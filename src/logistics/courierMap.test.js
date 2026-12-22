@@ -18,6 +18,7 @@ describe('serviceTypeOf: owner rules', () => {
   it('name words', () => {
     expect(serviceTypeOf('Bludart_Air')).toBe(SDD_NDD)
     expect(serviceTypeOf('Bludart__Air_Etail_COD')).toBe(SDD_NDD)
+    expect(serviceTypeOf('Zippee')).toBe(SDD_NDD)  // owner decision (22 Dec, round 3)
     expect(serviceTypeOf('Delhivery NDD')).toBe(SDD_NDD)
     expect(serviceTypeOf('DELHIVERY EXPRESS TIER 2')).toBe(SDD_NDD)
     expect(serviceTypeOf('Elasticrun_sdd&ndd')).toBe(SDD_NDD)
@@ -32,7 +33,7 @@ describe('serviceTypeOf: owner rules', () => {
     for (const n of ['ElasticRun', 'Elasticrun', 'Urban Bolt', 'Urbanbolt', 'Urbane Bolt', 'Skye Air', 'SkyAir', 'Blitz', 'Blitz (Formerly Grow Simplee)']) expect(serviceTypeOf(n)).toBe(SDD_NDD)
   })
   it('everything else is Standard', () => {
-    for (const n of ['Bluedart_b2c', 'Delhivery', 'Delhivery_heavy', 'DELHIVERY SURFACE TIER 2', 'Ekart_SPS', 'test', 'Zippee', 'Bluedart Reverse', 'Self Reverse', 'Hair care']) expect(serviceTypeOf(n)).toBe(STANDARD)
+    for (const n of ['Bluedart_b2c', 'Delhivery', 'Delhivery_heavy', 'DELHIVERY SURFACE TIER 2', 'Ekart_SPS', 'test', 'Bluedart Reverse', 'Self Reverse', 'Hair care']) expect(serviceTypeOf(n)).toBe(STANDARD)
   })
   it('display name counts too (Delhivery_HLD is Delhivery Hyperlocal)', () => expect(serviceTypeOf('Delhivery_HLD')).toBe(SDD_NDD))
   it('Safexpress (all four accounts) is Standard: a brand name, not a service type; no longer flagged', () => {

@@ -790,6 +790,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       const hasSddNdd = sddNdd && sddNdd !== 'all'
       const svcClient = !!hasSddNdd && raw.serviceFilter !== (sddNdd === 'SDD/NDD' ? 'SDD/NDD' : 'Standard')   // true only when this browser has to do the service filtering
       const sddNddFilter = svcClient ? serviceMatcher(sddNdd) : () => true
+      const sddNddFilterAcc = svcClient ? (x => serviceMatcher(sddNdd)(x.account || x.courier_group)) : () => true
       const hasShipmentType = shipmentType && shipmentType !== 'all'
       const shipmentTypeFilter = x => !hasShipmentType || x.shipment_type == null || (x.shipment_type || '').toLowerCase() === shipmentType.toLowerCase()
       const hasCategory = category?.length > 0
@@ -797,6 +798,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
       const categoryFilter = x => (!hasCategory || x.category == null || (category || []).map(c => c.toLowerCase()).includes((x.category || '').toLowerCase())) && (!hasSubCategory || x.sub_category == null || (subCategory || []).map(c => c.toLowerCase()).includes((x.sub_category || '').toLowerCase()))
       const hasWeightSlabs = weightSlabs?.length > 0
       const zoneFilter = x => !hasZone || !x.zone || (zone || []).map(z => z.toLowerCase()).includes((x.zone || '').toLowerCase())
+      const courierFilterAcc = x => (!hasCourier || couriers.includes(x.courier_group)) && sddNddFilterAcc(x) && shipmentTypeFilter(x) && categoryFilter(x) && zoneFilter(x)
       const courierFilter = x => (!hasCourier || couriers.includes(x.courier_group)) && sddNddFilter(x.courier_group) && shipmentTypeFilter(x) && categoryFilter(x) && (!hasWeightSlabs || !x.slab || (weightSlabs || []).includes(x.slab)) && zoneFilter(x)
 
       // build filtered byCourier rows
@@ -855,6 +857,13 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         kpis,
         byCourier: filteredCouriers,
         byAccount: (raw.byAccount || []).filter(x => (!hasCourier || couriers.includes(x.courier_group)) && (!svcClient || serviceMatcher(sddNdd)(x.account)) && shipmentTypeFilter(x) && zoneFilter(x)),
+        // account-level twins (api/_logisticsAcc.js): same filters, the service filter by ACCOUNT when this browser does it
+        byCourierDayAcc: (raw.byCourierDayAcc || []).filter(courierFilterAcc),
+        byCourierWeekAcc: (raw.byCourierWeekAcc || []).filter(courierFilterAcc),
+        byCourierMonthAcc: (raw.byCourierMonthAcc || []).filter(courierFilterAcc),
+        tatByCourierAcc: (raw.tatByCourierAcc || []).filter(courierFilterAcc),
+        rtoAgeingAcc: (raw.rtoAgeingAcc || []).filter(x => (!hasCourier || couriers.includes(x.courier_group)) && sddNddFilterAcc(x)),
+        ndrByCourierAcc: raw.ndrByCourierAcc || [],
         byCourierDay: (raw.byCourierDay || []).filter(courierFilter),
         byCourierWeek: (raw.byCourierWeek || []).filter(courierFilter),
         byCourierMonth: (raw.byCourierMonth || []).filter(courierFilter),
@@ -1113,9 +1122,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     const rows = [...m.entries()].map(([k, rs]) => ({ ...mergeRows(rs, { avg: DRILL_AVG }), courier_group: b.brand, _k: k, month_dt: rs[0].month_dt, _label: cDrill === 'zone' ? `Zone ${k}` : String(k) }))
     return rows.sort(cDrill === 'facility' ? (x, y) => y.total - x.total : cDrill === 'month' ? (x, y) => (x.month_dt < y.month_dt ? -1 : 1) : (x, y) => (x._k < y._k ? -1 : 1))
   }
+  const drillArg = drillOf ? { rowsOf: drillOf, level: { zone: 'Zone', facility: 'Facility', month: 'Month' }[cDrill] } : null
   // Daily / weekly / monthly courier tables: the same brand -> account rows, one merged cell per period
   const periodView = cView === 'daily' || cView === 'weekly' || cView === 'monthly'
-  const pbAll = periodView ? periodBrands(cView === 'daily' ? (data?.byCourierDay || []) : cView === 'weekly' ? (data?.byCourierWeek || []) : (breakdownSrc?.byCourierMonth || []), cView === 'monthly' ? 'month_label' : 'period_label') : null
+  const pbAll = periodView ? periodBrands(cView === 'daily' ? (data?.byCourierDayAcc?.length ? data.byCourierDayAcc : data?.byCourierDay || []) : cView === 'weekly' ? (data?.byCourierWeekAcc?.length ? data.byCourierWeekAcc : data?.byCourierWeek || []) : (breakdownSrc?.byCourierMonthAcc?.length ? breakdownSrc.byCourierMonthAcc : breakdownSrc?.byCourierMonth || []), cView === 'monthly' ? 'month_label' : 'period_label') : null
   const multiBrands = groupedView ? groups.brands.filter(b => cDrill || expandable(b.accounts, b.brand)).map(b => b.brand) : periodView ? pbAll.brands.filter(b => b.many).map(b => b.brand) : []
   // SDD/NDD view: two extra columns (delivered on the order date / the day after, over delivered); only where every row is SDD/NDD (not Reverse: no SDD/NDD reverse)
   const sddCols = groupedView && svcMode === 'SDD/NDD' && lFilters.shipmentType !== 'reverse'
@@ -1606,7 +1616,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
                     </div>
                   )
                 })
-                return [...tierToggles, <div key="sep-tier" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 16 }} />, ...payToggles, <div key="sep" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 20 }} />, ...viewToggles, ...(v2on ? [<div key="sep-x" className="xg-pvs" />, ...((groupedView || periodView) && multiBrands.length ? [<button key="ea" type="button" className="fpill" onClick={() => setBExpanded(multiBrands.every(m => bExpanded[m]) ? {} : Object.fromEntries(multiBrands.map(m => [m, true])))}>{multiBrands.every(m => bExpanded[m]) ? 'Collapse all' : 'Expand all'}</button>] : []), <button key="va" type="button" className="fpill" onClick={() => { setCwtSnap(groupedView ? { ...groupTable(groups, grpRow, t => SERVICE_LABEL[t], 'modal', sddCols), textCols: 3 } : periodView ? { ...periodTable(pbAll, 'modal'), textCols: 2 } : readDomTable(cwtRef.current?.querySelector('table'))); cwtAll.show() }}>View all</button>, <ExportButton key="ex" tableRef={cwtRef} get={groupedView ? () => groupTable(groups, grpRow, t => SERVICE_LABEL[t], 'export', sddCols) : periodView ? () => periodTable(pbAll, 'export') : undefined} fileName={() => exportFileName('logistics_courier_breakdown', [cView, filters.start, filters.end])} sheet="Courier breakdown" />] : [])]
+                return [...tierToggles, <div key="sep-tier" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 16 }} />, ...payToggles, <div key="sep" className={v2on ? 'xg-pvs' : undefined} style={v2on ? undefined : { width: 20 }} />, ...viewToggles, ...(v2on ? [<div key="sep-x" className="xg-pvs" />, ...((groupedView || periodView) && multiBrands.length ? [<button key="ea" type="button" className="fpill" onClick={() => setBExpanded(multiBrands.every(m => bExpanded[m]) ? {} : Object.fromEntries(multiBrands.map(m => [m, true])))}>{multiBrands.every(m => bExpanded[m]) ? 'Collapse all' : 'Expand all'}</button>] : []), <button key="va" type="button" className="fpill" onClick={() => { setCwtSnap(groupedView ? { ...groupTable(groups, grpRow, t => SERVICE_LABEL[t], 'modal', sddCols, drillArg), textCols: 3 } : periodView ? { ...periodTable(pbAll, 'modal'), textCols: 2 } : readDomTable(cwtRef.current?.querySelector('table'))); cwtAll.show() }}>View all</button>, <ExportButton key="ex" tableRef={cwtRef} get={groupedView ? () => groupTable(groups, grpRow, t => SERVICE_LABEL[t], 'export', sddCols, drillArg) : periodView ? () => periodTable(pbAll, 'export') : undefined} fileName={() => exportFileName('logistics_courier_breakdown', [cView, filters.start, filters.end])} sheet="Courier breakdown" />] : [])]
               })()}
             </div>
           </div>
@@ -3278,14 +3288,14 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         {/* ── NDR Analysis ── */}
         <LSectionTitle title="NDR Analysis" collapsed={secCollapsed['ndr']} onToggle={() => toggleSec('ndr')} />
         {(() => {
-          const allNdrRows = (data.ndrByCourier || [])
+          const allNdrRows = (data.ndrByCourierAcc?.length ? data.ndrByCourierAcc : data.ndrByCourier || [])
           if (!allNdrRows.length) return null
           // Aggregate rows by courier, filtered by payment mode
           const filtered = ndrPayFilter === 'All' ? allNdrRows : allNdrRows.filter(r => r.payment_mode === ndrPayFilter)
           const courierMap = {}
           filtered.forEach(r => {
-            if (!courierMap[r.courier]) courierMap[r.courier] = { courier: r.courier, total_shipments: 0, attempted_shipments: 0, ndr_count: 0, ndr_del: 0, ndr_rto: 0, del_att2: 0, del_att3: 0, del_att3plus: 0, _att_sum: 0, _att_n: 0, _tat_sum: 0, _tat_n: 0, _o2d_sum: 0, _o2d_n: 0 }
-            const c = courierMap[r.courier]
+            if (!courierMap[`${r.courier}|${r.account || ''}`]) courierMap[`${r.courier}|${r.account || ''}`] = { courier: r.courier, account: r.account, total_shipments: 0, attempted_shipments: 0, ndr_count: 0, ndr_del: 0, ndr_rto: 0, del_att2: 0, del_att3: 0, del_att3plus: 0, _att_sum: 0, _att_n: 0, _tat_sum: 0, _tat_n: 0, _o2d_sum: 0, _o2d_n: 0 }
+            const c = courierMap[`${r.courier}|${r.account || ''}`]
             c.total_shipments += r.total_shipments || 0
             c.attempted_shipments += r.attempted_shipments || 0
             c.ndr_count += r.ndr_count || 0

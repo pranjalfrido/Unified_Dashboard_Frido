@@ -1,4 +1,5 @@
 import { getBQ, requestTimer } from './_bq.js'
+import { withAccountTwins } from './_logisticsAcc.js'
 
 // Full-response cache keyed on the filter payload — modeled directly on api/logistics-cost.js's
 // respCache (read that file first; same shape: Map, FIFO eviction via RESP_CACHE_MAX, stable
@@ -25,11 +26,11 @@ const respCache = new Map()
 // logistics-cost.js's cacheKey) or the same filter set arriving in a different key order would
 // miss the cache.
 // SDD/NDD by the owner's courier-map rules (src/logistics/courierMap.js is the same rule set in JS): the account/courier name has the whole word Air, Express,
-// SDD, NDD or Hyperlocal (or Same day / Next day), or the courier is ElasticRun, Urban Bolt, Skye Air or Blitz. "Safexpress" is not "Express". Everything else is Standard.
+// SDD, NDD or Hyperlocal (or Same day / Next day), or the courier is ElasticRun, Urban Bolt, Skye Air, Blitz or Zippee. "Safexpress" is not "Express". Everything else is Standard.
 const SDD_NDD_SQL = `(
       REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(c.account_code,''),' ',IFNULL(c.courier_partner,''))), r'(^|[^a-z])(air|express|sdd|ndd|hyperlocal)([^a-z]|$)|same[ _-]?day|next[ _-]?day')
       OR LOWER(IFNULL(c.account_code,'')) = 'delhivery_hld'
-      OR REGEXP_CONTAINS(LOWER(IFNULL(c.courier_partner,'')), r'elastic|urban ?e? ?bolt|sk(y|ye) ?air|blitz')
+      OR REGEXP_CONTAINS(LOWER(IFNULL(c.courier_partner,'')), r'elastic|urban ?e? ?bolt|sk(y|ye) ?air|blitz|zippee')
       OR (LOWER(c.courier_partner) LIKE '%delhivery%' AND LEFT(c.awb, 4) = '5448')
     )`
 
@@ -1201,7 +1202,7 @@ SELECT
   try {
     const bq = getBQ()
     const qt0 = Date.now()
-    const [rows] = await bq.query({ query, maximumBytesBilled: '10000000000' })
+    const [rows] = await bq.query({ query: withAccountTwins(query), maximumBytesBilled: '10000000000' })
     timer.queryTimings.push({ key: 'logistics_main', ms: Date.now() - qt0 })
     if (!rows.length) {
       respCache.set(ck, { at: Date.now(), body: {} })
@@ -1214,6 +1215,9 @@ SELECT
       kpis: JSON.parse(r.kpis),
       byCourier: JSON.parse(r.by_courier),
       byAccount: JSON.parse(r.by_account),   // additive: one row per ClickPost account (courier map: src/logistics/courierMap.js)
+      // additive account-level twins of the grouped courier lists (api/_logisticsAcc.js): same fields + `account`
+      byCourierDayAcc: JSON.parse(r.by_courier_day_acc), byCourierWeekAcc: JSON.parse(r.by_courier_week_acc), byCourierMonthAcc: JSON.parse(r.by_courier_month_acc),
+      rtoAgeingAcc: JSON.parse(r.rto_ageing_acc), tatByCourierAcc: JSON.parse(r.tat_by_courier_acc), ndrByCourierAcc: JSON.parse(r.ndr_by_courier_acc),
       serviceFilter: sddNdd && sddNdd !== 'all' ? (sddNdd === 'SDD/NDD' ? 'SDD/NDD' : 'Standard') : 'all',
       byStatus: JSON.parse(r.by_status),
       byZone: JSON.parse(r.by_zone),

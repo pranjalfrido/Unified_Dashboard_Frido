@@ -22,7 +22,8 @@ const BASE_METRICS = [['Vol %', '_volPct'], ['Total', 'total'], ['Del %', '_delP
   ['Avg Processing (d)', 'avg_processing_days'], ['Avg Pickup (d)', 'avg_pickup_days'], ['Avg S2D (d)', 'avg_intransit_days'], ['Avg O2D (d)', 'avg_fulfilment_days'], ['Avg RTO TAT (d)', 'avg_rto_tat_days']]
 const SDD_METRICS = [['Same-day %', '_sameDayPct'], ['Next-day %', '_nextDayPct']]
 // sdd = true adds the two delivered-same-day / next-day columns after EDD Breach % (SDD/NDD view only)
-export function groupTable(groups, rowOf, serviceName, order = 'export', sdd = false) {
+// drill = { rowsOf(brand) -> rows (each with _label), level } : with a View-by drill the brand opens into its zones / facilities / months, so those rows are exported instead of the accounts
+export function groupTable(groups, rowOf, serviceName, order = 'export', sdd = false, drill = null) {
   const METRICS = sdd ? [...BASE_METRICS.slice(0, 8), ...SDD_METRICS, ...BASE_METRICS.slice(8)] : BASE_METRICS
   // export: plain numbers; modal: shown like the table (60,292, 84.8%, 0.8d)
   const val = (x, k) => {
@@ -35,7 +36,8 @@ export function groupTable(groups, rowOf, serviceName, order = 'export', sdd = f
   for (const b of groups.brands) {
     const mix = [...new Set(b.accounts.map(a => a._service))]
     rows.push([...lead('Brand', b.brand, mix.length === 1 ? serviceName(mix[0]) : 'Mixed'), ...METRICS.map(([, k]) => val(rowOf(b.row), k))])
-    for (const a of b.accounts) rows.push([...lead('Account', `${b.brand} \u203a ${a._label}`, serviceName(a._service)), ...METRICS.map(([, k]) => val(rowOf(a), k))])
+    if (drill) for (const z of drill.rowsOf(b)) rows.push([...lead(drill.level, `${b.brand} \u203a ${z._label}`, (mix.length === 1 ? serviceName(mix[0]) : 'Mixed')), ...METRICS.map(([, k]) => val(rowOf(z), k))])
+    else for (const a of b.accounts) rows.push([...lead('Account', `${b.brand} \u203a ${a._label}`, serviceName(a._service)), ...METRICS.map(([, k]) => val(rowOf(a), k))])
   }
   rows.push([...lead('Total', 'Total', ''), ...METRICS.map(([, k]) => val(rowOf(groups.total), k))])
   const head = order === 'export' ? ['Level', 'Courier', 'Service type'] : ['Courier', 'Service type', 'Level']

@@ -179,7 +179,7 @@ export const TAT_VIEWS = [
 export function tatTable(view, data) {
   const v = TAT_VIEWS.find(x => x.id === view)
   const tatByFacility = (data?.tatByFacility || []).filter(r => r.facility && r.facility.trim())
-  const tatByCourier = data?.tatByCourier || []
+  const tatByCourier = data?.tatByCourierAcc?.length ? data.tatByCourierAcc : data?.tatByCourier || []   // account rows when the API sends them: brand rows split into accounts
   const grouped = data?.tatByCourierGrouped || []
   const sumKeys = rows => rows.reduce((acc, r) => { for (const k of [...v.keys, 'delivered']) acc[k] = (acc[k] || 0) + (r[k] || 0); return acc }, {})
   const src = v.src === 'facility' ? tatByFacility : v.src === 'courier' ? tatByCourier : grouped
@@ -232,7 +232,7 @@ const bKey = (pfx, b) => (b === '0-1' ? `${pfx}_0_1` : b === '2-4' ? `${pfx}_2_4
 const pct1 = (v, tot) => (tot ? +((v / tot) * 100).toFixed(1) : null)
 // mode 'ageing' (base order | shipment | pickup) or 'delivery' (RTO mark → delivered back)
 export function rtoAgeingRows(data, mode, base) {
-  const ageing = (data?.rtoAgeing || []).filter(r => r.total_rto > 0)
+  const ageing = (data?.rtoAgeingAcc?.length ? data.rtoAgeingAcc : data?.rtoAgeing || []).filter(r => r.total_rto > 0)
   const pfx = mode === 'delivery' ? 'rtodel' : base
   const rowTotal = r => (mode === 'delivery' ? RTO_BUCKETS.reduce((s, b) => s + (r[bKey('rtodel', b)] || 0), 0) : r.total_rto)
   const shape = (name, counts, tot) => ({ name, total: tot, counts, pcts: counts.map(c => (c > 0 ? pct1(c, tot) : null)) })
@@ -250,7 +250,7 @@ export function rtoReasonRows(data) {
 
 // ── NDR (App.jsx "NDR Analysis"): rows by courier for the payment toggle, plus the Total row ──
 export function ndrTable(data, pay) {
-  const all = data?.ndrByCourier || []
+  const all = data?.ndrByCourierAcc?.length ? data.ndrByCourierAcc : data?.ndrByCourier || []
   const filtered = pay === 'All' ? all : all.filter(r => r.payment_mode === pay)
   const blank = () => ({ total_shipments: 0, attempted_shipments: 0, ndr_count: 0, ndr_del: 0, ndr_rto: 0, del_att2: 0, del_att3: 0, del_att3plus: 0, _att_sum: 0, _att_n: 0, _tat_sum: 0, _tat_n: 0, _o2d_sum: 0, _o2d_n: 0 })
   const add = (c, r) => {
@@ -261,7 +261,7 @@ export function ndrTable(data, pay) {
   }
   const fin = c => ({ ...c, avg_att: c._att_n ? +(c._att_sum / c._att_n).toFixed(2) : null, avg_intransit_days: c._tat_n ? +(c._tat_sum / c._tat_n).toFixed(2) : null, avg_o2d: c._o2d_n ? +(c._o2d_sum / c._o2d_n).toFixed(2) : null })
   const map = {}
-  for (const r of filtered) { if (!map[r.courier]) map[r.courier] = { courier: r.courier, ...blank() }; add(map[r.courier], r) }
+  for (const r of filtered) { const mk = `${r.courier}|${r.account || ''}`; if (!map[mk]) map[mk] = { courier: r.courier, account: r.account, ...blank() }; add(map[mk], r) }
   const flat = Object.values(map).sort((a, b) => b.ndr_count - a.ndr_count).map(fin)
   const tot = blank(); for (const r of flat) add(tot, r)
   const rows = groupByBrand(flat, { nameOf: r => r.courier, merge: ndrMerge, weight: r => r.ndr_count }).map(b => ({ ...b.row, courier: b.brand, many: b.many, kids: b.accounts.map(a => ({ ...a, courier: a._label })) }))

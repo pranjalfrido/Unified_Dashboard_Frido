@@ -83,7 +83,7 @@ function TatCard({ spec }) {
 
 export function TatSectionV2({ data, tatBands }) {
   const fac = (data.tatByFacility || []).filter(r => r.facility && r.facility.trim())
-  const cg = data.tatByCourierGrouped || [], tc = data.tatByCourier || []
+  const cg = data.tatByCourierGrouped || [], tc = data.tatByCourierAcc?.length ? data.tatByCourierAcc : data.tatByCourier || []
   const sum = (rows, keys) => keys.map(k => rows.reduce((t, r) => t + (r[k] || 0), 0))
   const vOf = (r, keys) => keys.map(k => r[k] || 0)
   const mkRows = (rows, nameKey, keys, totOf) => rows.map(r => ({ name: r[nameKey], v: vOf(r, keys), tot: totOf ? totOf(r) : vOf(r, keys).reduce((a, b) => a + b, 0) }))
@@ -171,7 +171,7 @@ export function WeightSectionV2({ data, metric, setMetric }) {
 // ───────── RTO ageing + delivery ageing ─────────
 export function AgeingSectionV2({ data, base, setBase }) {
   const [open, setOpen] = useState({})
-  const rows = (data.rtoAgeing || []).filter(r => r.total_rto > 0)
+  const rows = (data.rtoAgeingAcc?.length ? data.rtoAgeingAcc : data.rtoAgeing || []).filter(r => r.total_rto > 0)
   if (!rows.length) return null
   const B = [['0_1'], ['2_4'], ['5_7'], ['8_10', '10plus']]
   const sumB = (r, pfx) => B.map(ks => ks.reduce((t, k) => t + (r[`${pfx}_${k}`] || 0), 0))

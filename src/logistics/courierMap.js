@@ -11,7 +11,7 @@
 export const SDD_NDD = 'sdd_ndd'
 export const STANDARD = 'standard'
 export const SERVICE_LABEL = { [STANDARD]: 'Standard', [SDD_NDD]: 'SDD/NDD' }
-export const SDD_COURIER_BRANDS = ['ElasticRun', 'Urban Bolt', 'Skye Air', 'Blitz']
+export const SDD_COURIER_BRANDS = ['ElasticRun', 'Urban Bolt', 'Skye Air', 'Blitz', 'Zippee']
 
 // brand = one name per courier company; spelling variants merge here
 const BRAND_RULES = [
@@ -97,7 +97,7 @@ export function classify(name, alt) {
 }
 export const serviceTypeOf = (name, alt) => classify(name, KNOWN_ACCOUNTS[name] ? (alt || KNOWN_ACCOUNTS[name]) : alt).serviceType
 // accounts the owner has not yet confirmed (the 22 Dec decisions removed test, Safexpress, Shadofax_NDD_Large, Delhivery_HLD)
-const DOUBTFUL_CODES = new Set(['Zippee', 'Shiprocket-Shopify', 'Delhivery', 'Self Reverse'])  // left as mapped; not part of the 22 Dec decisions
+const DOUBTFUL_CODES = new Set(['Shiprocket-Shopify', 'Delhivery', 'Self Reverse'])  // left as mapped; not part of the 22 Dec decisions
 export function accountInfo(code, alt) {
   const c = classify(code, alt || KNOWN_ACCOUNTS[code])
   return { code, brand: c.brand, label: accountLabel(code), serviceType: c.serviceType, rule: c.rule, doubtful: c.doubtful || DOUBTFUL_CODES.has(code) }

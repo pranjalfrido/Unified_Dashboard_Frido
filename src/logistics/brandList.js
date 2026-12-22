@@ -3,7 +3,14 @@
 // courier group stands in as an account and groups under its brand through the courier map (Delhivery + Delhivery NDD -> Delhivery).
 // Counts add up; a rate is always computed from the summed counts by the caller; averages are weighted. The service toggle needs no work here:
 // the API already filters every list (or the page filters the cached lists by courier group before they get here).
-import { brandOf } from './courierMap.js'
+import { brandOf, accountLabel } from './courierMap.js'
+
+// A row from an account-level twin list (api/_logisticsAcc.js) carries `account`: its brand and label come from the account, so Bluedart Air
+// splits from Bluedart B2C. A row without it (old cached files, lists with no twin) stands in by its courier group, as before.
+const accOf = r => (r && typeof r.account === 'string' && r.account !== '' ? r.account : null)
+export const brandOfRow = (r, nameOf) => { const a = accOf(r); return a ? brandOf(a) : brandOf(nameOf(r)) }
+export const labelOfRow = (r, nameOf) => { const a = accOf(r); return a ? accountLabel(a) : nameOf(r) }
+
 
 const num = v => (v != null && Number.isFinite(+v) ? +v : 0)
 
@@ -26,8 +33,8 @@ export function mergeRows(rows, { avg = {}, skip = [] } = {}) {
 export function groupByBrand(rows, { nameOf = r => r.courier_group, merge = mergeRows, weight = r => r.total } = {}) {
   const m = new Map()
   for (const r of rows || []) {
-    const name = nameOf(r)
-    const b = brandOf(name)
+    const name = labelOfRow(r, nameOf)
+    const b = brandOfRow(r, nameOf)
     if (!m.has(b)) m.set(b, [])
     m.get(b).push({ ...r, _label: name, _brand: b })
   }
@@ -45,12 +52,15 @@ export const allOpen = (brands, open) => { const m = brands.filter(b => b.many);
 
 // Daily / weekly / monthly courier tables: rows are (courier group x period). -> brands with a merged row per period.
 export function periodBrands(periodRows, periodKey) {
-  const names = [...new Set((periodRows || []).map(r => r.courier_group))]
-  const byName = new Map(names.map(n => [n, (periodRows || []).filter(r => r.courier_group === n)]))
+  const rowsAll = periodRows || []
+  const nameOf = r => (accOf(r) ? accountLabel(accOf(r)) : r.courier_group)
+  const brandKey = r => brandOfRow(r, x => x.courier_group)
+  const names = [...new Set(rowsAll.map(nameOf))]
+  const byName = new Map(names.map(n => [n, rowsAll.filter(r => nameOf(r) === n)]))
   const m = new Map()
-  for (const n of names) { const b = brandOf(n); if (!m.has(b)) m.set(b, []); m.get(b).push(n) }
+  for (const n of names) { const b = brandKey(byName.get(n)[0]); if (!m.has(b)) m.set(b, []); m.get(b).push(n) }
   const cell = (rows, p) => { const x = rows.filter(r => r[periodKey] === p); return x.length ? mergeRows(x) : null }
-  const periods = [...new Set((periodRows || []).map(r => r[periodKey]))].sort()
+  const periods = [...new Set(rowsAll.map(r => r[periodKey]))].sort()
   const brands = [...m.entries()].map(([brand, accNames]) => {
     const all = accNames.flatMap(n => byName.get(n))
     const total = all.reduce((s, r) => s + num(r.total), 0)
@@ -60,7 +70,7 @@ export function periodBrands(periodRows, periodKey) {
       accounts: accNames.map(n => ({ name: n, cells: Object.fromEntries(periods.map(p => [p, cell(byName.get(n), p)])) })),
     }
   }).sort((a, b) => b.total - a.total)
-  const grand = Object.fromEntries(periods.map(p => [p, cell(periodRows || [], p)]))
+  const grand = Object.fromEntries(periods.map(p => [p, cell(rowsAll, p)]))
   return { periods, brands, grand }
 }
 

@@ -23,6 +23,12 @@ describe('export / View all table', () => {
     const t = groupTable(g, row, x => x, 'export'), i = t.headers.indexOf('RTO %')
     expect(t.rows[0][i]).toBeCloseTo(8.5, 5)   // (80 + 5) / 1000, not the mean of 10% and 2.5%
   })
+  it('with a View-by drill the export lists the drill rows (zone) under each brand instead of the accounts', () => {
+    const drill = { level: 'Zone', rowsOf: b => [{ _label: 'Zone A', total: b.row.total / 2 }, { _label: 'Zone B', total: b.row.total / 2 }] }
+    const t = groupTable(g, row, x => x, 'export', false, drill)
+    expect(t.rows.map(x => x[0])).toEqual(['Brand', 'Zone', 'Zone', 'Brand', 'Zone', 'Zone', 'Total'])
+    expect(t.rows[1][1]).toBe('Bluedart \u203a Zone A')
+  })
   it('modal order keeps the name first and formats like the table', () => {
     const t = groupTable(g, row, x => x, 'modal')
     expect(t.headers.slice(0, 3)).toEqual(['Courier', 'Service type', 'Level'])

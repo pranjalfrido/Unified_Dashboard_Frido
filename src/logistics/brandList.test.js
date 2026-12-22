@@ -57,3 +57,28 @@ describe('brand grouping of the other courier lists', () => {
     expect(TAT_KEYS.length).toBe(18)
   })
 })
+
+describe('account-level rows (API twins)', () => {
+  const rows = [
+    { courier_group: 'Bluedart', account: 'Bluedart_b2c', total: 100, delivered: 90, period_label: 'W1' },
+    { courier_group: 'Bluedart', account: 'Bludart_Air', total: 40, delivered: 38, period_label: 'W1' },
+    { courier_group: 'Delhivery', account: 'Delhivery_heavy', total: 10, delivered: 9, period_label: 'W1' },
+  ]
+  it('groupByBrand splits Bluedart Air from Bluedart B2C and adds them up in the brand row', () => {
+    const g = groupByBrand(rows)
+    const b = g.find(x => x.brand === 'Bluedart')
+    expect(b.row.total).toBe(140)
+    expect(b.accounts.map(a => a._label).sort()).toEqual(['Bluedart Air', 'Bluedart B2C'])
+    expect(b.many).toBe(true)
+  })
+  it('periodBrands does the same for the period tables', () => {
+    const pb = periodBrands(rows, 'period_label')
+    const b = pb.brands.find(x => x.brand === 'Bluedart')
+    expect(b.accounts.map(a => a.name).sort()).toEqual(['Bluedart Air', 'Bluedart B2C'])
+    expect(b.cells.W1.total).toBe(140)
+  })
+  it('rows without account keep the courier-group behaviour', () => {
+    const g = groupByBrand([{ courier_group: 'Delhivery NDD', total: 5 }, { courier_group: 'Delhivery', total: 7 }])
+    expect(g).toHaveLength(1); expect(g[0].row.total).toBe(12)
+  })
+})
