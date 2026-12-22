@@ -1,6 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { C } from '../utils.js'
-import { fmtSigned } from '../pnl/pnlUtils.js'
+import { fmtSigned as fmtSignedDesk } from '../pnl/pnlUtils.js'
+import { rsTotal } from './phoneMoney.js'
+import { isPhoneShell } from '../shell/seriesPalette.js'
+// Phone / tablet: Cr / L / K with one decimal (docs/responsive/NUMBER_FORMAT_PHONE.md); the shared formatter keeps desktop text as it is.
+const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 import { PNL_MATERIALITY } from '../config/metricTargets.js'
 import InfoPopover from './InfoPopover.jsx'
 import { SkeletonLine } from '../shell/Skeleton.jsx'

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { C, fmt, fmtN } from '../utils.js'
+import { C, fmtN } from '../utils.js'
+import { rsTotal as fmt, rsUnit } from '../responsive/phoneMoney.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import MobileRankedList from '../responsive/MobileRankedList.jsx'
@@ -14,7 +15,7 @@ import { DetailGate } from '../DetailGate.jsx'
 import { useDetailReady } from '../detailPhase.js'
 import PaceCardMobile from './PaceCardMobile.jsx'
 import GrossFlowMobile from './GrossFlowMobile.jsx'
-import { fmt as fmtD } from '../overview/desktop/money.js'
+import { rsTotal as fmtD } from '../responsive/phoneMoney.js'
 
 // Sales tab below 1024px (docs/responsive/SALES_MOBILE_REDESIGN_PROMPT.md). Display only: every
 // value comes in from the channel tab, which computes it exactly as its desktop view does; this
@@ -207,7 +208,7 @@ function StoresCard({ stores, total, period }) {
     { key: 'net', label: 'Net rev', value: r => r.net, format: r => fmt(r.net) },
     { key: 'orders', label: 'Orders', value: r => r.orders, format: r => fmtN(r.orders) },
     { key: 'units', label: 'Units', value: r => r.units, format: r => fmtN(r.units) },
-    { key: 'aov', label: 'AOV', value: r => r.aov, format: r => fmt(r.aov) },
+    { key: 'aov', label: 'AOV', value: r => r.aov, format: r => rsUnit(r.aov) },
     { key: 'cancelPct', label: 'Cancel %', value: r => r.cancelPct, format: r => p2(r.cancelPct), bar: 'bad' },
     { key: 'cirPct', label: 'CIR %', value: r => r.cirPct, format: r => p2(r.cirPct), bar: 'bad' },
     { key: 'returnPct', label: 'Booked return %', value: r => r.returnPct, format: r => p2(r.returnPct), bar: 'bad' },

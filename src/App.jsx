@@ -136,6 +136,7 @@ import PaceCardMobile from './sales/PaceCardMobile.jsx'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import GrossFlowMobile from './sales/GrossFlowMobile.jsx'
 import MarketingMobile from './overview/MarketingMobile.jsx'
+import { rsTotal, rsUnit } from './responsive/phoneMoney.js'
 import { useSalesParity, applyParity, flowCard } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
 import MobilePageHeader from './responsive/MobilePageHeader.jsx'
@@ -5894,7 +5895,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
+function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
   // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
   const sec = sections || OVERVIEW_ALL_SECTIONS
   const [productSearch, setProductSearch] = useState('')
@@ -6221,15 +6222,17 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
     ? heroTrendRaw.map((r, i) => ({ ...r, prevNetRevenue: sp.daily[i]?.netRevenue ?? null, prevUnits: sp.daily[i]?.units ?? null, prevOrders: sp.daily[i]?.orders ?? null }))
     : heroTrendRaw
   const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
+  // Phone / tablet Overview: totals in Cr / L / K (₹12.4 L), per-unit values in whole rupees (docs/responsive/NUMBER_FORMAT_PHONE.md); desktop keeps its own formatter.
+  const fmtOv = ovMobile ? rsTotal : fmt
   // Headline changes = the desktop headline model (net, orders, AOV, ASP in %, Return % in points; a partial current day is compared like for like).
   const ovHm = ovMobile ? headlineModel({ data, prev: sp, failed: spHidden, filters, today: todayIST() }) : null
   const ovD = ovHm?.deltas
   const trendMetrics = [
-    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmt(totalRev), delta: ovD?.gross ?? revDelta, deltasHidden: spHidden,
+    { key: 'gross', label: METRICS.gross.label, tileLabel: 'Gross rev', def: METRICS.gross.def, value: fmtOv(totalRev), delta: ovD?.gross ?? revDelta, deltasHidden: spHidden,
       sub: `${fmtN(nOrders)} orders · ${fmtN(totalQty)} units`,
-      point: r => r.revenue, prevPoint: r => r.prevRevenue, fmtPoint: fmt },
-    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmt(netRevenueCalc), delta: ovD?.net, deltaLoading: spLoading, deltasHidden: spHidden,
-      point: r => r.netRevenue, prevPoint: r => r.prevNetRevenue ?? null, fmtPoint: fmt },
+      point: r => r.revenue, prevPoint: r => r.prevRevenue, fmtPoint: fmtOv },
+    { key: 'net', label: METRICS.net.label, tileLabel: 'Net rev', def: METRICS.net.def, value: fmtOv(netRevenueCalc), delta: ovD?.net, deltaLoading: spLoading, deltasHidden: spHidden,
+      point: r => r.netRevenue, prevPoint: r => r.prevNetRevenue ?? null, fmtPoint: fmtOv },
     { key: 'orders', label: METRICS.orders.label, def: METRICS.orders.def, value: fmtN(nOrders), delta: ovD?.orders ?? ordDelta, deltaLoading: spLoading && ovD?.orders == null, deltasHidden: spHidden,
       point: r => r.orders, prevPoint: r => r.prevOrders ?? null, fmtPoint: fmtN },
     { key: 'units', label: METRICS.units.label, def: METRICS.units.def, value: fmtN(totalQty), delta: ovD?.units, deltaLoading: spLoading, deltasHidden: spHidden,
@@ -6261,9 +6264,9 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
     return {
       key: ch, name: ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch,
       logo: CHANNEL_LOGOS[ch], color: C.ch[ch] || C.acc,
-      value: fmt(v.rev), delta: prevChRev > 0 ? (v.rev - prevChRev) / prevChRev * 100 : null,
+      value: fmtOv(v.rev), delta: prevChRev > 0 ? (v.rev - prevChRev) / prevChRev * 100 : null,
       sharePct, shareText: `${sharePct.toFixed(1)}% of revenue · ${fmtN(v.orders)} orders`,
-      netRev: v.netRev != null ? fmt(v.netRev) : '—', aov: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—',
+      netRev: v.netRev != null ? fmtOv(v.netRev) : '—', aov: v.orders ? `₹${Math.round(aov).toLocaleString('en-IN')}` : '—',
       returnPct: chReturnPctMap[ch] ?? null,
     }
   })
@@ -6304,21 +6307,21 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
           name={g => g.subCategory} sub={g => g.category} groupOf={g => g.category} searchText={g => `${g.subCategory} ${g.category}`}
           sheetSubtitle={fmtDateRange(filters?.start, filters?.end)}
           sorts={[
-            { key: 'rev', label: 'Gross rev', value: g => g.rev, format: g => fmt(g.rev) },
-            { key: 'netRev', label: 'Net rev', value: g => g.netRev, format: g => (g.netRev != null ? fmt(g.netRev) : '—') },
+            { key: 'rev', label: 'Gross rev', value: g => g.rev, format: g => fmtOv(g.rev) },
+            { key: 'netRev', label: 'Net rev', value: g => g.netRev, format: g => (g.netRev != null ? fmtOv(g.netRev) : '—') },
             { key: 'units', label: 'Units', value: g => g.units, format: g => fmtN(g.units) },
             { key: 'asp', label: 'ASP', value: asp, format: g => rupees(asp(g)) },
             { key: 'returnPct', label: 'Return %', value: g => g.returnPct, format: pctText, bar: 'bad' },
           ]}
-          secondary={(g, k) => (k === 'rev' ? `${share(g)}% · Net ${g.netRev != null ? fmt(g.netRev) : '—'}` : `Gross ${fmt(g.rev)}`)}
+          secondary={(g, k) => (k === 'rev' ? `${share(g)}% · Net ${g.netRev != null ? fmtOv(g.netRev) : '—'}` : `Gross ${fmtOv(g.rev)}`)}
           details={[
             { label: 'Category', value: g => g.category },
-            { label: 'Revenue (Inc. GST)', value: g => fmt(g.rev) },
+            { label: 'Revenue (Inc. GST)', value: g => fmtOv(g.rev) },
             { label: 'Share', value: g => `${share(g)}%` },
             { label: 'Units', value: g => fmtN(g.units) },
             { label: 'ASP', value: g => rupees(asp(g)) },
             { label: 'Return %', value: pctText },
-            { label: 'Net Revenue', value: g => (g.netRev != null ? fmt(g.netRev) : '—') },
+            { label: 'Net Revenue', value: g => (g.netRev != null ? fmtOv(g.netRev) : '—') },
           ]} />
       </div>
     )
@@ -6350,7 +6353,7 @@ function OverviewPage({ sections, hideSalesTrend = false, hideChannels = false, 
         </div>}
 
         {/* One title for this section: the card's own "Logistics & Ops" heading. */}
-        {sec.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} />}
+        {sec.ads && <MarketingMobile data={data} custKpis={custKpis} custPrev={overviewCustData?.prevKpis || {}} partial={!!filters?.end && filters.end >= ovToday} onOpenAds={onOpenAds} />}
 
         {sec.logistics && (fwdM.failed || (logisticsError && !fwdH)) && <MCardState error={fwdM.failed ? true : logisticsError} retry={fwdM.failed ? fwdM.retry : onRetryLogistics} shape="hero" />}
         {sec.logistics && !(fwdM.failed || (logisticsError && !fwdH)) && <LogisticsOpsMobile m={logMp} prev={null} prevStatus="off" badgeText={logBadge} dataLoading={!fwdH} immature={!!fwdH && !fwdM.matured}
@@ -12577,6 +12580,7 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
 
   // ── Below 1024px: the mobile layout (ADS_MASTER_PLAN.md Part B §3), same values as the laptop cards ──
   if (adsMobileLayout) {
+    const fmt = rsTotal // phone: totals in Cr / L / K; per-unit values (cost / order, CPM, CAC, AOV) in whole rupees
     const chg = (cur, prev) => (prev > 0 && cur != null ? (cur - prev) / prev * 100 : null)
     // Desktop parity (MOBILE_PARITY M22 / M23 / N7): orders and cost / order from the Sales order counts (Overall = ad channels only),
     // breakeven ROAS from P&L (channel tabs: their own pass; Overall: the hidden Overall pass), CRED on its own phone cards.
@@ -12628,9 +12632,9 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       spend: { label: 'CRED ad spend', tileLabel: 'Spend', value: cv.spend != null ? fmt(cv.spend) : '—', deltasHidden: true, def: 'One monthly manual figure entered by the team, not read from an ad platform. Overall adds it to the total.', sub: cv.spend > 0 ? 'one monthly manual figure' : 'no spend entered this month' },
       revenue: { label: 'Revenue ex GST', tileLabel: 'Revenue', value: fmt(totalRevenue), deltasHidden: true, sub: 'CRED sales ex GST', def: `${TOTAL_SALES_ROAS_INFO}` },
       orders: { label: 'Orders', value: fmtN(Math.round(cv.orders || 0)), deltasHidden: true, def: 'Orders on CRED in the period.' },
-      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: cv.spend > 0 && cv.orders > 0 ? fmt(cv.spend / cv.orders) : '—', deltasHidden: true, def: 'The monthly CRED figure ÷ orders.', sub: 'spend ÷ orders' },
+      cpo: { label: 'Cost per order', tileLabel: 'Cost / order', value: cv.spend > 0 && cv.orders > 0 ? rsUnit(cv.spend / cv.orders) : '—', deltasHidden: true, def: 'The monthly CRED figure ÷ orders.', sub: 'spend ÷ orders' },
       units: { label: 'Units', value: fmtN(Math.round(cv.units || 0)), deltasHidden: true, def: 'Items sold on CRED in the period.' },
-      aov: { label: 'AOV', value: cv.aov != null ? fmt(cv.aov) : '—', deltasHidden: true, def: 'Average order value, gross inc GST.' },
+      aov: { label: 'AOV', value: cv.aov != null ? rsUnit(cv.aov) : '—', deltasHidden: true, def: 'Average order value, gross inc GST.' },
     } : null
     const metrics = isCredM ? ['revenue', 'spend', 'orders', 'cpo', 'units', 'aov'].map(k => ({ key: k, ...credAll[k] })) : keys.map(k => ({ key: k, ...all[k] }))
     const chLabel = ADS_PLATFORMS.find(p => p.id === (selPlatform || 'All'))?.label || 'Overall'
@@ -12653,10 +12657,12 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
       return Object.values(m)
     })()
     // Overall: the spending-at-a-loss rule needs each product's breakeven from the hidden Overall P&L pass (same rule as the desktop v2Watch)
-    const watchM = isCredM ? null : (selPlatform || !overallBeProdM ? adsWatch : computeAdsRules({
-      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: overallBeProdM, unattributed: adsUnattributed, totalSpend,
-      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null, channel: chLabel, fmt,
-    }))
+    // Always built here (not reused from adsWatch) so its text lines use the phone rupee format (fmt = rsTotal above).
+    const watchM = isCredM ? null : computeAdsRules({
+      rows: adsProductRows, prevByProd: adsPrevByProd, beRoasByProd: selPlatform || !overallBeProdM ? adsBeRoas : overallBeProdM, unattributed: adsUnattributed, totalSpend,
+      cpc: totalClicks > 0 ? totalSpend / totalClicks : null, prevCpc: prevClicks > 0 ? prevSpend / prevClicks : null,
+      channel: selPlatform ? (ADS_PLATFORMS.find(p => p.id === selPlatform)?.label || 'Overall') : chLabel, fmt,
+    })
     const lastAdsDateM = dailyArr.length ? dailyArr[dailyArr.length - 1].date : null
     const dayMsM = 86400000, ddM = x => Date.parse(`${x}T00:00:00Z`)
     const dataMatchesRangeM = dailyArr.length > 0 && Math.abs(ddM(dailyArr[0].date) - ddM(filters.start)) <= 3 * dayMsM && Math.abs(ddM(filters.end) - ddM(lastAdsDateM)) <= 3 * dayMsM
@@ -22552,7 +22558,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               {newShell
                 ? <OverviewDesktopV2 sections={ovSections} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
                     legacy={<OverviewPage sections={ovSections} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
-                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
+                : <OverviewPage sections={ovSections} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}

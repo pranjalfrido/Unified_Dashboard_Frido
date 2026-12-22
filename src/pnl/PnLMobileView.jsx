@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { C, fmtN, exportCSV } from '../utils.js'
-import { fmtSigned as fmt } from './pnlUtils.js'
+import { rsTotal as fmt } from '../responsive/phoneMoney.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
+import { BAR_ONE } from '../shell/seriesPalette.js'
 import { groupSumTrend } from '../responsive/trend.js'
 import { Card, ShowAllButton, KV } from '../responsive/CardKit.jsx'
 import InfoStrip from '../responsive/InfoStrip.jsx'
@@ -160,7 +161,7 @@ function StoresCard({ rows, renderTable }) {
           </div>
           <div style={{ fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums' }}>CM1 {p(s.cm1, s.netRev)} · CM2* {p(s.cm2, s.netRev)}</div>
           <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 4, height: 3, background: M.line, borderRadius: 2 }}>
-            <i style={{ display: 'block', height: '100%', width: `${Math.max(1, s.gross / max * 100)}%`, background: M.green, borderRadius: 2 }} />
+            <i style={{ display: 'block', height: '100%', width: `${Math.max(1, s.gross / max * 100)}%`, background: BAR_ONE, borderRadius: 2 }} />
           </span>
         </div>
       ))}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { C } from '../../utils.js'
 import { fmtNum, fmtInt, fmtDays } from '../theme.jsx'
+import { rsTotal } from '../../responsive/phoneMoney.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import MixBar, { MixLegend } from '../../responsive/MixBar.jsx'
@@ -59,7 +60,7 @@ function OosEntryRow({ data, error, retry, onOpen }) {
       <span style={{ flex: 1, minWidth: 0 }}>
         <b style={{ display: 'block', fontSize: 13.5 }}>Out-of-stock loss</b>
         <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 1 }}>
-          {s ? <><b style={{ color: M.down }}>₹{fmtNum(s.loss)}</b> lost so far · {fmtInt(s.skus) || 0} SKUs out</> : <Skeleton width={150} height={12} />}
+          {s ? <><b style={{ color: M.down }}>{rsTotal(s.loss)}</b> lost so far · {fmtInt(s.skus) || 0} SKUs out</> : <Skeleton width={150} height={12} />}
         </span>
       </span>
       <span aria-hidden="true" style={{ fontWeight: 700, color: M.green, fontSize: 18 }}>›</span>

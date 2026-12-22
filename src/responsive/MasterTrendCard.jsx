@@ -28,6 +28,8 @@ import { trendPartialIdx, trendParts } from './partialTrend.js'
 // note:    optional slim info strip at the top of the card (data availability etc.)
 // granularity: fix the chart grain (e.g. 'monthly' for billing-month ledgers); the "⋯" then offers
 //          windowMenu instead: { title, options: [{ id, label }], value, onChange } (e.g. 3M / 6M / 12M / All)
+// partialKeys: optional list of 'YYYY-MM' months (monthly grain only) that are only part-invoiced: drawn hatched with a dashed
+//          outline (same look as the desktop Cost charts) and named "Part-invoiced (hatched)" in the legend. Default off.
 // summary: summary mode for snapshots (no trend): metrics[0] is the hero, metrics[1..] the tiles
 //          (tap = definition, no switching), and this node (e.g. a split bar) sits between them.
 //          No chart, no ⋯; rawRows / groupTrend are not needed.
@@ -47,7 +49,7 @@ function pointLabel(key, gran) {
 
 const CHART_H = 120
 
-export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = 'phone', note = null, summary = null, granularity = null, windowMenu = null, fillLast = false }) {
+export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = 'phone', note = null, summary = null, granularity = null, windowMenu = null, fillLast = false, partialKeys = null }) {
   const M = C.m
   const [selKey, setSelKey] = useState(metrics[0].key)
   const [granOverride, setGranOverride] = useState('auto')
@@ -63,6 +65,8 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const hasSeries = typeof m.point === 'function'
   // Partial current day (IST): left out of the average guide, drawn faded, labelled "today, partial" (daily grain only).
   const pIdx = trendPartialIdx(rows, end, gran)
+  // Part-invoiced months (billing ledgers): row indexes to hatch.
+  const hatchIdx = useMemo(() => (partialKeys && partialKeys.length && gran === 'monthly' ? rows.map((r, i) => (partialKeys.includes(String(r.date).slice(0, 7)) ? i : -1)).filter(i => i >= 0) : []), [partialKeys, rows, gran])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -124,10 +128,11 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
   const chart = (
     <div style={{ margin: layout === 'landscape' ? '6px 0 0' : '6px -16px 0' }}>
       {hasSeries
-        ? <ScrubChart rows={rows} partialIdx={pIdx} point={m.point} prevPoint={prevAvailable ? m.prevPoint : null} scrub={scrub} setScrub={setScrub} label={`${m.label}, ${GRAN_LABEL[gran].toLowerCase()}`} />
+        ? <ScrubChart rows={rows} partialIdx={pIdx} hatchIdx={hatchIdx} point={m.point} prevPoint={prevAvailable ? m.prevPoint : null} scrub={scrub} setScrub={setScrub} label={`${m.label}, ${GRAN_LABEL[gran].toLowerCase()}`} />
         : <div style={{ height: CHART_H, display: 'flex', alignItems: 'center', justifyContent: 'center', color: M.muted, fontSize: 13 }}>No {granularity === 'monthly' ? 'monthly' : 'daily'} breakdown</div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: layout === 'landscape' ? '6px 0 0' : '6px 16px 0', fontSize: 12, color: M.muted, minHeight: 24 }}>
         {hasSeries && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: M.green, display: 'inline-block' }} />This period</span>}
+        {hasSeries && hatchIdx.length > 0 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, display: 'inline-block', border: '1px dashed #9aa39e', background: 'repeating-linear-gradient(45deg, #fff 0 2px, #b9c3c9 2px 4px)' }} />Part-invoiced</span>}
         {hasSeries && prevAvailable && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: M.prev, display: 'inline-block' }} />Prev period</span>}
         <span style={{ marginLeft: 'auto' }}>{GRAN_LABEL[gran]}{windowMenu ? ` · ${windowMenu.options.find(o => o.id === windowMenu.value)?.label || ''}` : granularity ? '' : granOverride === 'auto' ? ' · auto' : ''}</span>
       </div>
@@ -177,7 +182,7 @@ export default function MasterTrendCard({ metrics, rawRows, groupTrend, start, e
 
 // SVG line chart with no axes. Pointer down/move maps the finger's x to the nearest point;
 // touch-action pan-y keeps vertical page scrolling working while horizontal drags scrub.
-function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx = -1 }) {
+function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx = -1, hatchIdx = [] }) {
   const M = C.m
   const H = CHART_H, PAD_T = 8, PAD_B = 8
   const boxRef = useRef(null)
@@ -237,7 +242,18 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx
               <stop offset="0" stopColor={M.green} stopOpacity={0.18} />
               <stop offset="1" stopColor={M.green} stopOpacity={0} />
             </linearGradient>
+            {hatchIdx.length > 0 && (
+              <pattern id="mtcHatch" patternUnits="userSpaceOnUse" width={7} height={7} patternTransform="rotate(45)">
+                <rect width={7} height={7} fill="#fff" fillOpacity={0.55} />
+                <line x1={0} y1={0} x2={0} y2={7} stroke="#6b7c86" strokeOpacity={0.6} strokeWidth={2} />
+              </pattern>
+            )}
           </defs>
+          {hatchIdx.map(i => {
+            const half = Math.min(n > 1 ? w / (n - 1) / 2 : 22, 26)
+            const x0 = Math.max(0, x(i) - half), x1 = Math.min(w, x(i) + half)
+            return <rect key={`h${i}`} x={x0} y={0} width={Math.max(0, x1 - x0)} height={H} fill="url(#mtcHatch)" stroke="#9aa39e" strokeDasharray="3 3" pointerEvents="none"><title>Part-invoiced month</title></rect>
+          })}
           {avg != null && <line x1={0} x2={w} y1={y(avg)} y2={y(avg)} stroke={M.line} strokeWidth={1} />}
           {areaPath && <path d={areaPath} fill="url(#mtcGrad)" />}
           {prevPoint && <path d={path(prev)} fill="none" stroke={M.prev} strokeWidth={1.5} strokeDasharray="4 4" />}

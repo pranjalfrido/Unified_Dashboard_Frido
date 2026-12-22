@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { C, fmt, fmtN } from '../../utils.js'
+import { C, fmtN } from '../../utils.js'
+import { rsTotal as fmt, rsUnit } from '../../responsive/phoneMoney.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
@@ -9,6 +10,7 @@ import InfoStrip from '../../responsive/InfoStrip.jsx'
 import { Card, ShowAllButton, KV } from '../../responsive/CardKit.jsx'
 import { PartnerRow, SplitTop } from './CostOverviewMobile.jsx'
 import PartialNote from './PartialNote.jsx'
+import { partialMonthsOf } from './costMobileData.js'
 import { isPartialMonth } from '../costV2/costPartial.js'
 import { SERIES } from '../../shell/seriesPalette.js'
 
@@ -16,7 +18,7 @@ import { SERIES } from '../../shell/seriesPalette.js'
 // b2bHead, b2bTransRows, b2bVehicleRows, b2bLaneVehRows, b2bSpreadRows, b2bTypeRows and the trend
 // rows are LogisticsCostPage memos; formats and the Top-transporter > 60% red rule as desktop.
 const M = C.m
-const rsTrip = v => '₹' + Math.round(v).toLocaleString('en-IN')
+const rsTrip = rsUnit
 const FTL_WINDOWS = [{ id: 1, label: '1M' }, { id: 3, label: '3M' }, { id: 6, label: '6M' }, { id: 999, label: 'All' }]
 
 function FtlMaster({ b2b, b2bHead, b2bVariance, fixedVeh, vehicleRows, transRows, b2bSole, trendWindow, trendMonths, setTrendMonths, layout, onShowTable, headDelta }) {
@@ -42,7 +44,7 @@ function FtlMaster({ b2b, b2bHead, b2bVariance, fixedVeh, vehicleRows, transRows
   ]
   return (
     <div>
-      <MasterTrendCard metrics={metrics} rawRows={trendWindow} groupTrend={groupTrend} layout={layout} granularity="monthly"
+      <MasterTrendCard metrics={metrics} rawRows={trendWindow} partialKeys={partialMonthsOf(trendWindow, 'raw')} groupTrend={groupTrend} layout={layout} granularity="monthly"
         windowMenu={{ title: 'Show months', options: FTL_WINDOWS, value: trendMonths, onChange: setTrendMonths }} />
       <ShowAllButton onClick={onShowTable}>Show monthly table →</ShowAllButton>
     </div>

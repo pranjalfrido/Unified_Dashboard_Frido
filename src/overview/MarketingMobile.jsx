@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { C } from '../utils.js'
-import { fmt } from './desktop/money.js'
+import { BAR_ONE } from '../shell/seriesPalette.js'
+import { rsTotal as fmt, rsUnit } from '../responsive/phoneMoney.js'
 import { marketingData, ROAS_FORMULA } from './desktop/marketingData.js'
 import KpiTile from '../responsive/KpiTile.jsx'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
@@ -29,7 +30,7 @@ export default function MarketingMobile({ data, custKpis = {}, custPrev = {}, pa
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
         <KpiTile label="Ad spend" value={fmt(m.spend)} delta={d(m.spendDelta)} deltaNeutral def="Total ad spend across all platforms in the range (same as the Ads page)." />
         <KpiTile label="ROAS" value={roasTxt(m.roas)} deltaHidden def={ROAS_FORMULA} />
-        <KpiTile label="CAC (D2C)" value={m.cac != null ? `₹${Math.round(m.cac).toLocaleString('en-IN')}` : '—'} delta={d(m.cacDelta)} lowerIsBetter def="D2C customer acquisition cost (Customer page formula)." />
+        <KpiTile label="CAC (D2C)" value={m.cac != null ? rsUnit(m.cac) : '—'} delta={d(m.cacDelta)} lowerIsBetter def="D2C customer acquisition cost (Customer page formula)." />
         <KpiTile label="Ad spend % sales" value={m.spendPct != null ? `${m.spendPct.toFixed(1)}%` : '—'} delta={d(m.spendPctDelta)} deltaPts lowerIsBetter def="Ad spend ÷ ex-GST sales of the channels that run ads (1 ÷ ROAS). Change is in percentage points vs the previous period." />
       </div>
       <div style={{ marginTop: 12 }}>
@@ -40,7 +41,7 @@ export default function MarketingMobile({ data, custKpis = {}, custPrev = {}, pa
               <b style={{ fontSize: M.type.listValue, fontVariantNumeric: 'tabular-nums' }}>{fmt(r.spend)}</b>
               <span style={{ minWidth: 52, textAlign: 'right' }}>{partial || r.delta == null ? <span style={{ fontSize: 12, color: M.muted }}>—</span> : <DeltaBadge delta={r.delta} neutral size={12} />}</span>
             </span>
-            <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 3, background: M.line, borderRadius: 2, overflow: 'hidden', margin: '5px 0 3px' }}><i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, r.share))}%`, background: '#2f7a55', borderRadius: 2 }} /></span>
+            <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 3, background: M.line, borderRadius: 2, overflow: 'hidden', margin: '5px 0 3px' }}><i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, r.share))}%`, background: BAR_ONE, borderRadius: 2 }} /></span>
             <span style={{ gridColumn: '1 / -1', fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums' }}>{r.share.toFixed(1)}% of spend · ROAS {roasTxt(r.roas)}</span>
           </div>
         ))}
