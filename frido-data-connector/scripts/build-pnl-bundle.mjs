@@ -2,7 +2,11 @@
 // Bundles the dashboard's own src/pnl/PnLPage.jsx (from origin/main, byte-for-byte, plus ONE line that also reports
 // the page's kpiSummary through its existing summaryOnly/onSummary hook) into vendor/pnl/pnl-bundle.mjs.
 // The P&L formulas are therefore the page's own code, not a re-implementation.
+//   npm run vendor:pnl                               (= git fetch origin main + node scripts/build-pnl-bundle.mjs origin/main)
 //   node scripts/build-pnl-bundle.mjs [gitRef]      (default origin/main)
+// It also writes vendor/pnl/inputs.json: every dashboard source file esbuild bundled, with its git blob id at gitRef.
+// scripts/test-pnl-vendor-drift.mjs fails when any of those files differs on main, i.e. when the copy is older than main's P&L code.
+// After a rebuild, compare the numbers with scripts/compare-pnl-vendor.mjs (old vs new snapshot) before deploying.
 import { execSync } from 'child_process';
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
 import { createHash as hash } from 'crypto';
@@ -17,7 +21,7 @@ const work = path.join(here, '..', '.pnl-src');
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 const workPosix = work.split(path.sep).join('/');
-execSync(`git archive ${ref} src api/_pnlAgg.js api/_resolvedAgg.js | tar --force-local -x -C "${workPosix}"`, { cwd: repo, stdio: 'inherit', shell: 'bash' });
+execSync(`git archive ${ref} src api | tar --force-local -x -C "${workPosix}"`, { cwd: repo, stdio: 'inherit', shell: 'bash' });
 
 // the one patch: expose kpiSummary (CM1 %, COGS %, marketing % …) through the page's own onSummary callback
 const pagePath = path.join(work, 'src', 'pnl', 'PnLPage.jsx');
@@ -29,9 +33,13 @@ else if (page.includes(marker2)) page = page.replace(marker2, 'onSummary({\r\n  
 else throw new Error('PnLPage.jsx onSummary call changed — update scripts/build-pnl-bundle.mjs');
 // second patch (20 Dec 2026): the page's own Financial View rows already hold cm2 (= CM1 - the product's allocated marketing); report it and
 // the spend next to cm1 so the `pnl` tool answers product CM2 from the page's number (see lib/pnlTool.js)
+// The same text also appears in the Overall tab's channelKpis (added on main after 23 Nov), so patch the LAST copy before the
+// onSummary call (the summary's own margins), not the first one.
 const mOld = '[r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]';
-if (!page.includes(mOld)) throw new Error('PnLPage.jsx margins line changed — update scripts/build-pnl-bundle.mjs');
-page = page.replace(mOld, '[r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1, spend: r.spend, cm2: r.cm2 }]');
+const sumAt = page.indexOf('onSummary({');
+const mAt = page.lastIndexOf(mOld, sumAt);
+if (sumAt < 0 || mAt < 0 || sumAt - mAt > 1500) throw new Error('PnLPage.jsx margins line changed — update scripts/build-pnl-bundle.mjs');
+page = page.slice(0, mAt) + '[r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1, spend: r.spend, cm2: r.cm2 }]' + page.slice(mAt + mOld.length);
 // third patch (22 Dec 2026): every Financial View row as the table and the product drawer show it (units, ASP, gross, net,
 // returns %, COGS %, GM %, SnD %, CM1 %, spend, ROAS, CM2 %), so a product / category answer (lib/pnlProduct.js) prints
 // the drawer's own numbers. Same buildFinancialRows call as the margins line above; nothing is recomputed in the connector.
@@ -42,10 +50,10 @@ page = page.replace(rOld, `${rOld}\n      fvRows: withMargins ? buildFinancialRo
 writeFileSync(pagePath, page);
 writeFileSync(path.join(work, 'entry.jsx'), "export { default } from './src/pnl/PnLPage.jsx';\n");
 
-await build({
+const result = await build({
   entryPoints: [path.join(work, 'entry.jsx')],
   outfile: path.join(here, '..', 'vendor', 'pnl', 'pnl-bundle.mjs'),
-  bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', target: 'node22', logLevel: 'warning',
+  metafile: true, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', target: 'node22', logLevel: 'warning',
   nodePaths: [path.join(repo, 'node_modules')],
   external: ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client'],
   loader: { '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.woff2': 'empty', '.woff': 'empty' },
@@ -57,5 +65,12 @@ await build({
 const sha = hash('sha256').update(readFileSync(path.join(here, '..', 'vendor', 'pnl', 'pnl-bundle.mjs'))).digest('hex');
 const srcSha = execSync(`git rev-parse ${ref}`, { cwd: repo }).toString().trim();
 writeFileSync(path.join(here, '..', 'vendor', 'pnl', 'SOURCE.txt'), `source: ${ref} @ ${srcSha}\nbundle sha256: ${sha}\nTEMPORARY copy of PnLPage logic — replace with a shared module (docs/BACKLOG.md)\n`);
+// Every dashboard file that went into the bundle, with its blob id at ref: scripts/test-pnl-vendor-drift.mjs compares these with main.
+const inputs = Object.keys(result.metafile.inputs)
+  .map(f => path.relative(work, path.resolve(f)).split(path.sep).join('/'))
+  .filter(f => /^(src|api)\//.test(f)).sort()
+  .map(f => ({ path: f, blob: execSync(`git rev-parse "${ref}:${f}"`, { cwd: repo, env: { ...process.env, MSYS_NO_PATHCONV: '1' } }).toString().trim() }));
+if (!inputs.some(i => i.path === 'src/pnl/PnLPage.jsx')) throw new Error('inputs list is missing src/pnl/PnLPage.jsx');
+writeFileSync(path.join(here, '..', 'vendor', 'pnl', 'inputs.json'), JSON.stringify({ ref, commit: srcSha, inputs }, null, 1) + '\n');
 rmSync(work, { recursive: true, force: true });
-console.log('built vendor/pnl/pnl-bundle.mjs', ref, srcSha.slice(0, 8));
+console.log(`built vendor/pnl/pnl-bundle.mjs ${ref} ${srcSha.slice(0, 8)}; ${inputs.length} dashboard files recorded in vendor/pnl/inputs.json`);

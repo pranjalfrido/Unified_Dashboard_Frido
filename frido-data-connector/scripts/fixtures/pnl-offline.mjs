@@ -8,7 +8,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const PUBLIC = path.join(here, '..', '..', '..', 'public');
+// PNL_FIXTURE_PUBLIC: another folder holding the same four files (scripts/compare-pnl-vendor.mjs points it at main's current copies).
+export const PUBLIC = process.env.PNL_FIXTURE_PUBLIC || path.join(here, '..', '..', '..', 'public');
 const snd = JSON.parse(readFileSync(path.join(PUBLIC, 'snd-rates.json'), 'utf8'));
 const cogs = JSON.parse(readFileSync(path.join(PUBLIC, 'cogs-data.json'), 'utf8'));
 const months = (a, b) => { const out = []; let [y, m] = a.slice(0, 7).split('-').map(Number); const [y2, m2] = b.slice(0, 7).split('-').map(Number); while (y < y2 || (y === y2 && m <= m2)) { out.push(`${y}-${String(m).padStart(2, '0')}-01`); m++; if (m > 12) { m = 1; y++; } } return out; };
