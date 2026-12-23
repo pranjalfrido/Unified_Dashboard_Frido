@@ -181,7 +181,7 @@ export default function PnLMobileView({
   showMarketing, spendAllocated, returnsNotCaptured, inProgress, actualNet, margin, fvRows, adSpendReal,
   onSimulate, simulateLabel, tools = [], onTool, storeRows, renderStoreTable, notAvailableNote,
   creditNote = null, creditNotesStep = false, estimatedDays = 0, overall = null, cogsFailed = false,
-  offlinePnl = null,
+  offlinePnl = null, offlineSubRows = null,
 }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
@@ -429,6 +429,88 @@ export default function PnLMobileView({
           ))}
         </Card>
       )}
+
+      {offlineSubRows && (() => {
+        const { totalsBySub = [], prevBySub = [], offlineSub, cm1BySub, offlineCosts } = offlineSubRows
+        const isB2B = sc => sc === 'Shopify B2B' || sc?.startsWith('Offline_B2B')
+        const isStk = sc => sc?.startsWith('Stockist')
+        const dName = sc => sc === 'Shopify B2B' ? 'Savio' : sc.replace(/^(Offline_B2B_|Stockist_)/, '')
+        const costs = offlineCosts && !offlineCosts.noData ? offlineCosts : null
+        const buckets = {}
+        totalsBySub
+          .filter(r => offlineSub === 'b2b' ? isB2B(r.subChannel) : offlineSub === 'Stockist' ? isStk(r.subChannel) : offlineSub === 'misc' ? !isB2B(r.subChannel) && !isStk(r.subChannel) : true)
+          .forEach(r => {
+            const sc = r.subChannel
+            const name = dName(sc)
+            const type = isB2B(sc) ? 'B2B' : isStk(sc) ? 'Stockist' : 'Other'
+            if (!buckets[name]) buckets[name] = { name, type, gross: 0, netRev: 0, units: 0, cogsTotal: 0, sndTotal: 0 }
+            const g = buckets[name]
+            g.gross += +(r.revSales || 0)
+            g.netRev += +(r.excRevSales || 0) - Math.abs(+(r.cnExcRev || 0))
+            g.units += +(r.units || 0)
+            const sc2 = cm1BySub?.[sc]
+            if (sc2) { g.cogsTotal += sc2.cogs; g.sndTotal += sc2.snd }
+          })
+        const stockistNet = Object.values(buckets).filter(g => g.type === 'Stockist').reduce((s, g) => s + g.netRev, 0)
+        const rows = Object.values(buckets).map(g => {
+          const hasCosts = g.cogsTotal > 0 || g.sndTotal > 0
+          const gm = hasCosts ? g.netRev - g.cogsTotal : null
+          const cm1 = hasCosts ? gm - g.sndTotal : null
+          const gmPct = gm != null && g.netRev > 0 ? gm / g.netRev * 100 : null
+          const cm1Pct = cm1 != null && g.netRev > 0 ? cm1 / g.netRev * 100 : null
+          let cm2Pct = null, cm3Pct = null, ebitdaPct = null
+          if (costs && cm1 != null) {
+            let lc = null
+            if (g.type === 'B2B') lc = costs.b2b
+            else if (g.type === 'Stockist' && stockistNet > 0) {
+              const sh = g.netRev / stockistNet
+              lc = { cm2: (costs.Stockist?.cm2 || 0) * sh, cm3: (costs.Stockist?.cm3 || 0) * sh, ebitda: (costs.Stockist?.ebitda || 0) * sh }
+            }
+            if (lc && g.netRev > 0) {
+              const cm2 = cm1 - lc.cm2; const cm3 = cm2 - lc.cm3; const ebitda = cm3 - lc.ebitda
+              cm2Pct = cm2 / g.netRev * 100; cm3Pct = cm3 / g.netRev * 100; ebitdaPct = ebitda / g.netRev * 100
+            }
+          }
+          return { ...g, gmPct, cm1Pct, cm2Pct, cm3Pct, ebitdaPct }
+        }).filter(r => r.gross > 0).sort((a, b) => b.gross - a.gross)
+        if (!rows.length) return null
+        const TYPE_DOT = { B2B: '#1f5a3d', Stockist: '#2563eb', Other: '#64748b' }
+        const pctC = v => v == null ? M.muted : v >= 20 ? '#1f5a3d' : v >= 0 ? '#b45309' : '#c0392b'
+        const fmtP = v => v != null ? `${v.toFixed(1)}%` : '—'
+        const fmtRs = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1e7 ? `${s}₹${(a/1e7).toFixed(2)}Cr` : a >= 1e5 ? `${s}₹${(a/1e5).toFixed(1)}L` : `${s}₹${Math.round(a).toLocaleString('en-IN')}` }
+        return (
+          <Card title={`Sub-channels · ${rows.length} rows`}>
+            <div style={{ overflowX: 'auto', margin: '0 -16px', padding: '0 16px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 480 }}>
+                <thead>
+                  <tr>
+                    {['Sub-channel','Units','Net Rev','Revenue','GM%','CM1%','CM2%','CM3%','EBITDA%'].map((h, i) => (
+                      <th key={h} style={{ fontSize: 10, fontWeight: 600, color: M.muted, textTransform: 'uppercase', letterSpacing: '.04em', padding: '6px 8px', textAlign: i === 0 ? 'left' : 'right', borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(r => (
+                    <tr key={r.name}>
+                      <td style={{ padding: '9px 8px', fontSize: 12, fontWeight: 600, color: M.ink, borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>
+                        <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: TYPE_DOT[r.type] || M.muted, marginRight: 6 }} />{r.name}
+                      </td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', color: M.ink, borderBottom: `1px solid ${M.line}` }}>{r.units > 0 ? r.units.toLocaleString('en-IN') : '—'}</td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', color: M.ink, borderBottom: `1px solid ${M.line}` }}>{fmtRs(r.netRev)}</td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: M.ink, borderBottom: `1px solid ${M.line}` }}>{fmtRs(r.gross)}</td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.gmPct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.gmPct)}</td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.cm1Pct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.cm1Pct)}</td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.cm2Pct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.cm2Pct)}</td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.cm3Pct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.cm3Pct)}</td>
+                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.ebitdaPct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.ebitdaPct)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )
+      })()}
 
       {roomCard && <RoomCard view={{ ...roomCard, note: roomNote ? `${roomCard.note} ${roomNote}` : roomCard.note }} />}
 
