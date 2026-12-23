@@ -10,10 +10,11 @@ import SectionHeading from '../../shell/SectionHeading.jsx'
 
 const SHADES = SERIES
 const CSS = `
-.ws{display:flex;flex-direction:column}.ws .stk{display:grid;flex:1}.ws .pane{grid-area:1/1;min-width:0;display:flex;flex-direction:column}.ws .pane.off{visibility:hidden;pointer-events:none}
+.ws{display:flex;flex-direction:column}.ws .stk{display:grid;flex:1}.ws .pane{grid-area:1/1;min-width:0;display:flex;flex-direction:column}.ws .pane.off{display:none}
 .ws .stk{overflow-x:hidden}
 .ws .stk thead th{position:sticky;top:0;z-index:2;background:#fff}
-.ws .pane>table{flex:1;height:100%;table-layout:fixed;width:100%}
+.ws .pane>table{table-layout:fixed;width:100%}
+.ws .pane>table tbody tr{height:50px}.ws .pane>table tbody td{padding-top:0;padding-bottom:0}.ws .pane>table tbody tr.fold{height:40px}
 .ws .cn{display:flex;align-items:center;min-width:0;white-space:nowrap}.ws .cn .dot{flex:none}.ws .cn .cl{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;line-height:1.25}.ws .cn b,.ws .cn .m{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}.ws .cn .m{font-size:11.5px}
 .ws td,.ws th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws .mixr{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:#76807b}
@@ -21,12 +22,12 @@ const CSS = `
 .ws .why{margin:10px 0 12px;font-size:12px;color:#76807b}
 .ws .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:9px;vertical-align:-1px}
 .ws tr.fold td{background:#fafbfa;color:#76807b;font-size:12px}
-.ws .bs{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1}.ws .bs:last-child{border-bottom:0}
-.ws .bs .rk{color:#76807b;font-weight:600;text-align:center}.ws .bs .nm{min-width:0}.ws .bs .nm b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws .bs .nm span{display:block;font-size:11.5px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.ws .bs .bar{grid-column:2;height:5px;background:#eef1ef;border-radius:4px;position:relative}.ws .bs .bar i{position:absolute;left:0;top:0;bottom:0;background:#2f7a55;border-radius:4px}
-.ws .bs .vv{text-align:right;display:flex;flex-direction:column;gap:3px;align-items:flex-end;grid-row:1/3;grid-column:3}.ws .bs .vv b{font-size:13px}
+.ws .bs{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:3px 0;min-height:50px;line-height:1.25;box-sizing:border-box;border-bottom:1px solid #f0f3f1}.ws .bs:last-child{border-bottom:0}
+.ws .bs .rk{color:#76807b;font-weight:600;text-align:center}.ws .bs .nm{min-width:0}.ws .bs .nm b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws .bs .nm span{display:block;font-size:11.5px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.ws .bs .bar{grid-column:2;height:4px;background:#eef1ef;border-radius:4px;position:relative}.ws .bs .bar i{position:absolute;left:0;top:0;bottom:0;background:#2f7a55;border-radius:4px}
+.ws .bs .vv{text-align:right;display:flex;flex-direction:column;gap:1px;align-items:flex-end;grid-row:1/3;grid-column:3}.ws .bs .vv b{font-size:13px}
 .ws .new{font-size:11px;font-weight:700;color:#1f8a4c;background:#e3f2e9;border-radius:6px;padding:2px 7px}
-.ws .lst{flex:1;display:flex;flex-direction:column;min-height:0}.ws .lst .bs{flex:1}.ws .lst::-webkit-scrollbar{width:4px}.ws .lst::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
+.ws .lst{display:flex;flex-direction:column;min-height:0}.ws .lst .bs{flex:none}.ws .lst::-webkit-scrollbar{width:4px}.ws .lst::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
 `
 const pt = v => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} pt`)
 
@@ -108,7 +109,7 @@ export default function WhatSold({ data, prevState, note = null, foot = null }) 
   return (
     <>
       <SectionHeading title="Products and categories" note={note} />
-      <div className="g2" ref={needRef}><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
+      <div className="g2" ref={needRef} style={{ alignItems: 'start' }}><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
       {foot && <CardFootNote>{foot}</CardFootNote>}
     </>
   )

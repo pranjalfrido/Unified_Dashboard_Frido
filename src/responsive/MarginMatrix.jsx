@@ -4,6 +4,8 @@ import { rsTotal } from './phoneMoney.js'
 import { isPhoneShell } from '../shell/seriesPalette.js'
 const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 import { QUADRANTS, matrixPoints } from './marginMatrixPoints.js'
+import { axisFor } from '../shell/axisRule.js'
+import EdgeArrow from '../shell/EdgeArrow.jsx'
 
 // Margin matrix (PNL_MASTER_PLAN.md Part B §3.2 / §4): gross revenue (x) vs CM1 % (y) per product,
 // the channel's CM1 bar (dashed) and the median revenue (dotted). Quadrants:
@@ -21,14 +23,14 @@ export default function MarginMatrix({ rows, bar, variant = 'laptop', onSelect, 
   const { pts, median } = matrixPoints(rows, bar)
   if (!pts.length) return null
   const maxX = Math.sqrt(Math.max(...pts.map(p => p.x)) * 1.05)
-  const ys = pts.map(p => p.y)
-  const minY = Math.min(bar - 10, Math.floor(Math.min(...ys) / 10) * 10)
-  const maxY = Math.max(bar + 10, Math.ceil(Math.max(...ys) / 10) * 10)
-  const W = 600, H = variant === 'mobile' ? 150 : height, padL = variant === 'mobile' ? 4 : 44, padB = variant === 'mobile' ? 4 : 26, padT = 8, padR = 8
+  // y axis: the range of the products that are not outliers, at most 7 tick labels; an outlier is pinned to the edge with an arrow
+  // and its real CM1 % in the tooltip (shared rule: src/shell/axisRule.js)
+  const ax = axisFor(pts.map(p => p.y), { include: [bar], maxTicks: variant === 'mobile' ? 5 : 7, minSpan: 20 })
+  const minY = ax.min, maxY = ax.max
+  const W = 600, H = variant === 'mobile' ? 150 : height, padL = variant === 'mobile' ? 4 : 44, padB = variant === 'mobile' ? 4 : 26, padT = variant === 'mobile' ? 8 : 16, padR = 8
   const sx = x => padL + (Math.sqrt(Math.max(0, x)) / maxX) * (W - padL - padR)
   const sy = y => padT + (1 - (y - minY) / (maxY - minY)) * (H - padT - padB)
-  const ticks = []
-  for (let t = Math.ceil(minY / 10) * 10; t <= maxY; t += 10) ticks.push(t)
+  const ticks = ax.ticks
   const svg = (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={variant === 'mobile' ? 150 : height} role="img" aria-label={`Margin matrix: ${pts.length} products, revenue against CM1 %`} style={{ display: 'block' }}>
       {variant !== 'mobile' && ticks.map(t => (
@@ -48,12 +50,19 @@ export default function MarginMatrix({ rows, bar, variant = 'laptop', onSelect, 
           <text x={(W + padL) / 2} y={H - 4} textAnchor="middle" fontSize="11" fill={C.t3}>Gross revenue, square-root scale → (dotted line: median {fmtSigned(median)})</text>
         </>
       )}
-      {pts.map(p => (
-        <circle key={p.key} cx={sx(p.x)} cy={Math.max(padT, Math.min(H - padB, sy(p.y)))} r={variant === 'mobile' ? 4 : 6} fill={dot(p.y, bar)} fillOpacity="0.9"
-          style={{ cursor: onSelect ? 'pointer' : 'default' }} onClick={onSelect ? () => onSelect(p.key) : undefined}>
-          <title>{`${p.row.sc}: ${fmtSigned(p.x)} · CM1 ${p.y.toFixed(1)}%`}</title>
-        </circle>
-      ))}
+      {pts.map(p => {
+        const pl = ax.place(p.y), r = variant === 'mobile' ? 4 : 6, col = dot(p.y, bar), cx = sx(p.x)
+        const cy = pl.edge ? sy(pl.v) + (pl.edge === 'lo' ? -r - 1 : r + 1) : sy(p.y)
+        return (
+          <g key={p.key}>
+            <circle cx={cx} cy={cy} r={r} fill={col} fillOpacity="0.9"
+              style={{ cursor: onSelect ? 'pointer' : 'default' }} onClick={onSelect ? () => onSelect(p.key) : undefined}>
+              <title>{`${p.row.sc}: ${fmtSigned(p.x)} · CM1 ${p.y.toFixed(1)}%${pl.edge ? ' (off the scale)' : ''}`}</title>
+            </circle>
+            <EdgeArrow cx={cx} cy={cy} edge={pl.edge} r={r} fill={col} size={variant === 'mobile' ? 3.5 : 4.5} />
+          </g>
+        )
+      })}
     </svg>
   )
   if (variant !== 'mobile') return svg

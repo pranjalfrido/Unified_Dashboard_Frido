@@ -8,6 +8,8 @@ import ViewAllModal from '../../shell/ViewAllModal.jsx'
 import { useViewAll } from '../../shell/useViewAll.js'
 import { PNL_MATERIALITY } from '../../config/metricTargets.js'
 import { matrixPoints } from '../../responsive/marginMatrixPoints.js'
+import { axisFor } from '../../shell/axisRule.js'
+import EdgeArrow from '../../shell/EdgeArrow.jsx'
 
 // P&L desktop revamp, P1: "Where is margin leaking?" — the watchlist as a table (WatchlistV2) and the
 // margin matrix + biggest fixes pair (MatrixFixesV2). Purely presentational: the rule engine is
@@ -27,10 +29,10 @@ const CSS = `
 .pv2 .wl .imp i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--dn)}
 .pv2 .wl .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}
 .pv2 .wl .lk:hover{text-decoration:underline}
-.pv2 .mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.pv2 .mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .pv2 .mf .card{display:flex;flex-direction:column;min-height:0}
 .pv2 .mf .fx-scroll{flex:1 1 auto;min-height:0}
-.pv2 .fx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--ln2)}
+.pv2 .fx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px;padding:6px 0;min-height:50px;box-sizing:border-box;border-bottom:1px solid var(--ln2)}
 .pv2 .fx-row:last-child{border-bottom:0}
 .pv2 .fx-n{color:var(--mu);font-size:12px;font-weight:700;text-align:right}
 .pv2 .fx-nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -145,14 +147,13 @@ function MatrixSvg({ rows, bar, onSelect }) {
   const { pts, median } = matrixPoints(rows, bar)
   if (!pts.length) return <div className="empty">No product has enough data to plot.</div>
   const maxX = Math.sqrt(Math.max(...pts.map(p => p.x)) * 1.05)
-  const ys = pts.map(p => p.y)
-  const minY = Math.min(bar - 10, Math.floor(Math.min(...ys) / 10) * 10)
-  const maxY = Math.max(bar + 10, Math.ceil(Math.max(...ys) / 10) * 10)
-  const W = 600, H = 480, padL = 44, padB = 26, padT = 8, padR = 8
+  // y axis: shared rule (src/shell/axisRule.js): range of the non-outlier products, at most 7 tick labels, outliers pinned to the edge with an arrow
+  const ax = axisFor(pts.map(p => p.y), { include: [bar], maxTicks: 7, minSpan: 20 })
+  const minY = ax.min, maxY = ax.max
+  const W = 600, H = 420, padL = 44, padB = 26, padT = 16, padR = 8
   const sx = x => padL + (Math.sqrt(Math.max(0, x)) / maxX) * (W - padL - padR)
   const sy = y => padT + (1 - (y - minY) / (maxY - minY)) * (H - padT - padB)
-  const ticks = []
-  for (let t = Math.ceil(minY / 10) * 10; t <= maxY; t += 10) ticks.push(t)
+  const ticks = ax.ticks
   const maxG = Math.max(...pts.map(p => p.x))
   const dotCol = y => (y < bar ? M.down : y < 40 ? M.g2 : M.green)
   return (
@@ -169,12 +170,19 @@ function MatrixSvg({ rows, bar, onSelect }) {
       <text x={padL + 6} y={H - padB - 6} fontSize="11" fontWeight="700" fill={C.t3}>REVIEW</text>
       <text x={W - padR - 6} y={H - padB - 6} textAnchor="end" fontSize="11" fontWeight="700" fill={C.t3}>FIX FIRST</text>
       <text x={(W + padL) / 2} y={H - 4} textAnchor="middle" fontSize="11" fill={C.t3}>Gross revenue, square-root scale → (dotted line: median {fmt(median)})</text>
-      {pts.map(p => (
-        <circle key={p.key} cx={sx(p.x)} cy={Math.max(padT, Math.min(H - padB, sy(p.y)))} r={4 + 6 * Math.sqrt(p.x / maxG)} fill={dotCol(p.y)} fillOpacity="0.8"
-          style={{ cursor: onSelect ? 'pointer' : 'default' }} onClick={onSelect ? () => onSelect(p.key) : undefined}>
-          <title>{`${p.row.sc}: ${fmt(p.x)} · CM1 ${p.y.toFixed(1)}%`}</title>
-        </circle>
-      ))}
+      {pts.map(p => {
+        const pl = ax.place(p.y), r = 4 + 6 * Math.sqrt(p.x / maxG), col = dotCol(p.y), cx = sx(p.x)
+        const cy = pl.edge ? sy(pl.v) + (pl.edge === 'lo' ? -r - 1 : r + 1) : sy(p.y)
+        return (
+          <g key={p.key}>
+            <circle cx={cx} cy={cy} r={r} fill={col} fillOpacity="0.8"
+              style={{ cursor: onSelect ? 'pointer' : 'default' }} onClick={onSelect ? () => onSelect(p.key) : undefined}>
+              <title>{`${p.row.sc}: ${fmt(p.x)} · CM1 ${p.y.toFixed(1)}%${pl.edge ? ' (off the scale)' : ''}`}</title>
+            </circle>
+            <EdgeArrow cx={cx} cy={cy} edge={pl.edge} r={r} fill={col} />
+          </g>
+        )
+      })}
     </svg>
   )
 }

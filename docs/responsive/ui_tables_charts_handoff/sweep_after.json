@@ -1,0 +1,1304 @@
+{
+ "overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Needs attention � 5 rows of 69px (DIV.na-c)"
+  ]
+ },
+ "sales_all@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "DIV � 10 rows of 74px (BUTTON.)",
+   "Marketing � 4 rows of 67px (DIV.)"
+  ]
+ },
+ "sales_all@390": {
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigat"
+ },
+ "sales_shopify@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Loading sales � 4 rows of 96px (DIV.nsk-tile)"
+  ]
+ },
+ "sales_shopify@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_ebo@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_ebo@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_amazon@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_amazon@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_flipkart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_flipkart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_blinkit@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_blinkit@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_cred@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_cred@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_firstcry@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_firstcry@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_instamart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_instamart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_zepto@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_zepto@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_myntra@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_myntra@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_international@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_international@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_myfrido@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_myfrido@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_mobility@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_mobility@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_amz_sc@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_amz_sc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_amz_vc@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_amz_vc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_returns@1440": {
+  "nostick": [],
+  "tall": [
+   "Why customers return · 7 rows, 2 > 60px, max 86",
+   "By payment type · 4 rows, 3 > 60px, max 68"
+  ],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 65px (DIV.)"
+  ]
+ },
+ "sales_returns@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Top products · high returns � 8 rows of 74px (BUTTON.)",
+   "Exchange deep dive � 10 rows of 74px (BUTTON.)"
+  ]
+ },
+ "sales_offline_B2B@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline_B2B@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline_Stockist@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline_Stockist@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline_MTGT@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline_MTGT@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline_Miscellaneous@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_all@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "sales_offline_Miscellaneous@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_all@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_shopify@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Biggest fixes � 6 rows of 57px (DIV.fx-row)"
+  ]
+ },
+ "pnl_shopify@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_ebo@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_ebo@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_amazon@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Biggest fixes � 6 rows of 57px (DIV.fx-row)"
+  ]
+ },
+ "pnl_amazon@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_flipkart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Biggest fixes � 4 rows of 57px (DIV.fx-row)"
+  ]
+ },
+ "pnl_flipkart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_blinkit@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Biggest fixes � 6 rows of 57px (DIV.fx-row)"
+  ]
+ },
+ "pnl_cred@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_blinkit@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_cred@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_firstcry@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_firstcry@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_instamart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_instamart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_zepto@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Loading P&L detail (costs, SnD, margins) � 5 rows of 96px (DIV.nsk-tile)"
+  ]
+ },
+ "pnl_zepto@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_myntra@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_myntra@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_international@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_international@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_offline@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Biggest fixes � 6 rows of 57px (DIV.fx-row)"
+  ]
+ },
+ "pnl_offline@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_amz_vc@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Biggest fixes � 6 rows of 57px (DIV.fx-row)"
+  ]
+ },
+ "pnl_amz_vc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pnl_off_stockist@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Biggest fixes � 6 rows of 57px (DIV.fx-row)"
+  ]
+ },
+ "pc_overall@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pnl_off_stockist@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Financial view � 8 rows of 62px (BUTTON.ranked-row-line)"
+  ]
+ },
+ "pc_overall@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pc_domestic@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pc_domestic@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pc_import@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pc_import@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pc_inhouse@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "In-house products come in Phase 3 � 4 rows of 66px (DIV.)"
+  ]
+ },
+ "pc_inhouse@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pc_packaging@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "pc_packaging@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "ads_all@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_all@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_D2C@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_D2C@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_Amazon@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_Amazon@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_Flipkart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_Flipkart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_Myntra@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_Myntra@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_Blinkit@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_Blinkit@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_Zepto@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_Zepto@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_Instamart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_Instamart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "ads_CRED@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 79px (DIV.kpi)"
+  ]
+ },
+ "ads_CRED@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "By category · By product � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "inv_health@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "iv-krow � 5 rows of 78px (DIV.iv-kpi)"
+  ]
+ },
+ "inv_health@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Website vs warehouse � 5 rows of 74px (BUTTON.)",
+   "Website vs warehouse � 5 rows of 74px (BUTTON.)"
+  ]
+ },
+ "inv_sa@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Where orders ship from � 4 rows of 77px (DIV.iv-fk)"
+  ]
+ },
+ "inv_sa@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "inv_inward@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "inv_inward@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "DIV � 4 rows of 71px (BUTTON.)"
+  ]
+ },
+ "logi_fwd@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Headline · 15 y ticks",
+   "Shipments and RTO by weight slab · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 5 rows of 68px (DIV.xc-kpi)",
+   "Headline � 5 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "logi_fwd@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cost_overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "xgc-kpis � 5 rows of 75px (DIV.xgc-kpi)"
+  ]
+ },
+ "logi_rev@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Headline · 15 y ticks",
+   "Shipments and RTO by weight slab · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 5 rows of 68px (DIV.xc-kpi)",
+   "Headline � 5 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "logi_rev@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "NDR � 5 rows of 61px (BUTTON.)"
+  ]
+ },
+ "cost_overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Partners � 5 rows of 64px (BUTTON.)"
+  ]
+ },
+ "cost_b2c@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks",
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "xgc-kpis � 5 rows of 75px (DIV.xgc-kpi)"
+  ]
+ },
+ "cost_b2c@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Where the money goes � 5 rows of 64px (BUTTON.)",
+   "Weight slabs � 8 rows of 64px (BUTTON.)"
+  ]
+ },
+ "cost_ftl@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 15 y ticks",
+   "[object SVGAnimatedString] · 10 y ticks",
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "xgc-kpis � 5 rows of 75px (DIV.xgc-kpi)"
+  ]
+ },
+ "cost_ftl@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Vehicle types � 6 rows of 64px (BUTTON.)"
+  ]
+ },
+ "cost_3pl@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": []
+ },
+ "cost_3pl@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "alloc@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "k9row ch2-k � 5 rows of 77px (DIV.k9 nc)"
+  ]
+ },
+ "alloc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cn_received@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cn_received@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cust_overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "xu-krow � 4 rows of 74px (DIV.xu-kpi clk)",
+   "xu-krow � 4 rows of 74px (DIV.xu-kpi)"
+  ]
+ },
+ "cust_overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cust_Acquisition@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks",
+   "Spend and sales · 10 y ticks",
+   "Spend and CAC · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": []
+ },
+ "cust_Acquisition@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cust_Retention@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Cohort size vs retention · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "xu-krow � 4 rows of 74px (DIV.xu-kpi)"
+  ]
+ },
+ "cust_Retention@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cust_Purchasebehaviour@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "xu-krow � 4 rows of 74px (DIV.xu-kpi)"
+  ]
+ },
+ "cust_Purchasebehaviour@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "cust_SegmentsRFM@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Monetary distribution · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "xu-krow � 4 rows of 74px (DIV.xu-kpi)"
+  ]
+ },
+ "cust_SegmentsRFM@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Segments � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "cust_Spenddiscounts@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks",
+   "Discount distribution · 10 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "xu-krow � 5 rows of 74px (DIV.xu-kpi)"
+  ]
+ },
+ "cust_Spenddiscounts@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "support_overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 68px (DIV.xc-kpi)",
+   "Headline � 6 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "support_overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Agent leaderboard � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "support_Volume@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 68px (DIV.xc-kpi)",
+   "Headline � 6 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "support_Volume@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Agent leaderboard � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "support_SpeedSLA@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 68px (DIV.xc-kpi)",
+   "Headline � 6 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "support_SpeedSLA@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Agent leaderboard � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "support_Calls@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 68px (DIV.xc-kpi)",
+   "Headline � 6 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "support_Calls@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Agent leaderboard � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "support_Demand@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 68px (DIV.xc-kpi)",
+   "Headline � 6 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "support_Demand@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Agent leaderboard � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "support_Pending@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 68px (DIV.xc-kpi)",
+   "Headline � 6 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "support_Pending@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Agent leaderboard � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "support_DetailedKPIs@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": [],
+  "lists": [
+   "Headline � 6 rows of 68px (DIV.xc-kpi)",
+   "Headline � 6 rows of 68px (DIV.xc-kpi)"
+  ]
+ },
+ "support_DetailedKPIs@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": [
+   "Agent leaderboard � 8 rows of 74px (BUTTON.)"
+  ]
+ },
+ "agent@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ },
+ "agent@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": [],
+  "lists": []
+ }
+}

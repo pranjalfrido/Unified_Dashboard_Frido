@@ -3,9 +3,11 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import './pwa.js'
 import './focusModality.js'
+import { installStickyTables } from './shell/stickyTables.js'
 import App from './App.jsx'
 import { ToastProvider } from './toast.jsx'
 
+installStickyTables()
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <ToastProvider>

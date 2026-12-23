@@ -377,7 +377,7 @@ function Why({ data }) {
           <div className="l" style={{ marginBottom: 4 }}>Reasons</div>
           <p className="sub1">click a reason for its sub-reasons</p>
           <div className="tw sc">
-            <table className="t" style={{ minHeight: '100%' }}><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={hasPrev ? 'Change in this reason\'s share of all reason orders against the previous period of the same length, in points. Not shown when products are selected: the previous period has no per-product reasons.' : NEEDS.prevReasons} /></th></tr></thead>
+            <table className="t"><thead><tr><th className="tl">Reason</th><th className="tl">Owner</th><th /><th>Orders</th><th>Share</th><th>Revenue impact</th><th>vs prev <Info label="vs previous period" text={hasPrev ? 'Change in this reason\'s share of all reason orders against the previous period of the same length, in points. Not shown when products are selected: the previous period has no per-product reasons.' : NEEDS.prevReasons} /></th></tr></thead>
               <tbody>
                 {groups.map(g => (
                   <Fragment key={g.reason}>
@@ -476,7 +476,7 @@ function ByPayment({ data }) {
   return (
     <section className="card pc fh" aria-label="By payment type">
       <div className="ct"><div><h3>By payment type</h3><span className="s">where every ₹100 ordered ends up</span></div><Basis value={basis} onChange={setBasis} /></div>
-      <div className="grow"><table className="t" style={{ height: '100%' }}>
+      <div className="grow"><table className="t">
         <thead><tr><th className="tl">Payment</th><th className="tl">Where ₹100 goes</th><th>Cancel</th><th>RTO</th><th>CIR</th><th>Total</th><th>Retained</th></tr></thead>
         <tbody>
           {rows.map(r => (
