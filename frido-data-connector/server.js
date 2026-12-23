@@ -52,6 +52,7 @@ import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseC
 import { parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
 import { checkToolSource } from './lib/metricRegistry.js';
 import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
+import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
@@ -920,16 +921,30 @@ async function handleChat(req, res, inject = null) {
         if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('category_totals_prerun'); }
         else T.count('category_totals_not_covered');
       }
+      // navai/why (NAVAI_WHY=1): "why did <metric> change" — the metric's driver tree, both periods from the page's own source,
+      // the premise check and the metric's analyst checklist, all computed in code (lib/why). The model narrates the findings.
+      let whyPre = null;
+      if (whyEnabled() && intent && !preCompare && !isAcknowledgement(latestQ)) {
+        const doneW = out.status('Working out what drove the change');
+        const whyDeps = {
+          getSummary: pnlDeps.getSummary, access: pnlDeps.access, today: istDates().today,
+          fetch: async (endpoint, params) => { if (!checkEndpoint(user, endpoint, { params }).ok) throw new Error(`no access to ${endpoint}`); return (await fetchEndpoint(endpoint, params)).data; },
+        };
+        try { whyPre = await withDeadline(whyPrerun(intent, lastUserMsg, whyDeps), B.left() - 20000); } catch { whyPre = null; T.count('why_error'); }
+        doneW();
+        if (whyPre === TIMED_OUT) whyPre = null;
+        if (whyPre?.text) { toolTexts.push(whyPre.text); T.count(whyPre.meta.kind === 'why' ? 'why_prerun' : 'why_cant_tell'); T.set('why_node', whyPre.meta.node); }
+      }
       // P&L like-for-like compare (fix 5) for a P&L question the lane left to the model (a "why"): both periods computed here.
       let pnlPre = null;
-      if (intent?.comparison && !preCompare) {
+      if (intent?.comparison && !preCompare && !whyPre?.text) {
         const doneP = out.status('Comparing the two P&L periods');
         try { pnlPre = await withDeadline(pnlComparePrerun(intent, lastUserMsg, pnlDeps), B.left() - 20000); } catch { pnlPre = null; }
         doneP();
         if (pnlPre === TIMED_OUT) pnlPre = null;
         if (pnlPre?.text) { toolTexts.push(pnlPre.text); T.count('pnl_compare_prerun'); }
       }
-      const preBlock = [intentBlock(intent), periodNote, pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      const preBlock = [intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
@@ -983,7 +998,7 @@ ${last.content}`;
           max_tokens: wantOpus ? 16000 : 8192,
           system: systemBlocks,
           tools,
-          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && !pnlPre?.text && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
+          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && !pnlPre?.text && !whyPre?.text && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
           messages: withCache(loopMessages),
         };
         if (wantOpus) reqParams.thinking = { type: 'adaptive' };
