@@ -8,6 +8,7 @@
 //   { kind, label, start, end, phrase, compare?: { kind, label, start, end }, empty?: true }
 // Pure: no I/O. PULSE_NOW (via nowInstant) fixes the clock in tests.
 import { nowInstant, weekdayName, istDates } from './dates.js';
+import { normalizeText } from './normalize.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY = 86400000;
@@ -107,9 +108,18 @@ function parseDay(dStr, mStr, yStr, today) {
   return dt;
 }
 
+// "nov 26", "Nov 2026" written short: a month followed by a 2-digit number with no ordinal, between 20 and this year's two
+// digits, is that month of 20xx (24 Dec 2026 rule: "nov 26" = Nov 2026; "26 nov" / "nov 26th" / "on 26th" are days).
+function monthTwoDigitYear(t, today) {
+  const m = t.match(new RegExp(`${MONTH_RE}\\s*'?\\s*(\\d{2})(?![\\d/:.]|st|nd|rd|th|\\s*(?:to|-|till|until)\\s*\\d)`));
+  if (!m) return null;
+  const yy = Number(m[2]);
+  return yy >= 20 && yy <= today.getUTCFullYear() % 100 ? m : null;
+}
+
 export function resolveDateRange(text, now = nowInstant()) {
   if (!text) return null;
-  const t = ' ' + String(text).toLowerCase().replace(/[’']/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ') + ' ';
+  const t = ' ' + normalizeText(String(text)).toLowerCase().replace(/[’']/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ') + ' ';
   const today = todayIst(now);
   const yest = addDays(today, -1);
   const N = '(?<![\\w.])';
@@ -118,6 +128,16 @@ export function resolveDateRange(text, now = nowInstant()) {
   // 1. ISO dates: "2026-11-01 to 2026-11-15" or a single ISO date.
   if ((m = t.match(/(\d{4}-\d{2}-\d{2})\s*(?:to|-|till|until|through)\s*(\d{4}-\d{2}-\d{2})/))) {
     return mk('range', new Date(m[1] + 'T00:00:00Z'), new Date(m[2] + 'T00:00:00Z'), m[0].trim());
+  }
+
+  // 1b. "26/11", "26/11/2026", "26-11-26": day/month[/year] (Indian order)
+  if ((m = t.match(/(?<![\d/.-])(\d{1,2})[/](\d{1,2})(?:[/](\d{4}|\d{2}))?(?![\d/])/))) {
+    const mi = Number(m[2]) - 1, dd = Number(m[1]);
+    if (mi >= 0 && mi < 12 && dd >= 1 && dd <= 31) {
+      const yy = m[3] ? Number(m[3].length === 2 ? '20' + m[3] : m[3]) : (ymd(today.getUTCFullYear(), mi, dd) > today ? today.getUTCFullYear() - 1 : today.getUTCFullYear());
+      const d = ymd(yy, mi, dd);
+      if (d.getUTCMonth() === mi) return mk('day', d, d, m[0].trim());
+    }
   }
 
   // 2. "1 to 28 Oct 2026", "21-27 Oct", "from 1 to 28 October".
@@ -182,8 +202,14 @@ export function resolveDateRange(text, now = nowInstant()) {
   if (!/\b(?:vs\.?|versus|compared?)\b/.test(t)) {
     const dy = t.match(new RegExp(`${N}(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE},?\\s*(\\d{4})(?!\\d)`));
     if (dy) { const d = parseDay(dy[1], dy[2], dy[3], today); if (d) return mk('day', d, d, dy[0].trim()); }
-    const my = t.match(new RegExp(`${MONTH_RE}\\s*'?(\\d{4})(?!\\d)`));
+    const my = t.match(new RegExp(`${MONTH_RE}\\s*'?(\\d{4})(?!\\d)`)) || monthTwoDigitYear(t, today);
     if (my) { const { y, m: mi } = namedMonth(monthIdx(my[1]), my[2], today); return monthRange(y, mi, today, my[0].trim()); }
+  }
+  // A named FY: "FY26" / "FY 2025-26" = Apr 2025 – Mar 2026 (Indian FY); the FY in progress runs to yesterday.
+  if (!/\bq[1-4]\b/.test(t) && (m = t.match(/\bfy\s*'?(\d{2})(?!\d)|\bfy\s*(\d{4})\s*-\s*(\d{2})\b/))) {
+    const endY = m[1] ? 2000 + Number(m[1]) : Number(m[2]) + 1;
+    const s0 = ymd(endY - 1, 3, 1), e0 = ymd(endY, 2, 31);
+    if (s0 <= today) return mk(e0 >= today ? 'ytd' : 'fy', s0, e0 >= today ? yest : e0, `FY${String(endY).slice(2)} (Apr ${endY - 1} – Mar ${endY})`);
   }
   // Explicit FY quarter: "Q3", "Q3 FY26", "Q2 2026-27".
   if ((m = t.match(/\bq([1-4])(?:\s*(?:fy\s*'?|fy)?(\d{2,4})(?:-(\d{2}))?)?\b/))) {
@@ -232,11 +258,22 @@ export function resolveDateRange(text, now = nowInstant()) {
     if (d) return mk('day', d, d, m[0].trim());
     if (Number(m[1]) >= 1 && Number(m[1]) <= 31) return null; // "31 Nov": no such day, don't guess the month
   }
+  { const my2 = monthTwoDigitYear(t, today); if (my2) { const { y, m: mi } = namedMonth(monthIdx(my2[1]), my2[2], today); return monthRange(y, mi, today, my2[0].trim()); } }
   if ((m = t.match(new RegExp(`${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s*(\\d{4}))?(?!\\d)`)))) {
     const d = parseDay(m[2], m[1], m[3], today);
     if (d && !(Number(m[2]) > 31)) return mk('day', d, d, m[0].trim());
   }
 
+  // 6b. A day of the month without a month: "on 26th", "on the 3rd", "26th" → the latest such day not in the future
+  if ((m = t.match(/\b(?:on\s+(?:the\s+)?)?(\d{1,2})(st|nd|rd|th)\b/)) && !/\b\d{1,2}(?:st|nd|rd|th)\s+(?:week|day|month|quarter|time|largest|biggest|highest|lowest)\b/.test(t)) {
+    const dd = Number(m[1]);
+    if (dd >= 1 && dd <= 31) {
+      let y = today.getUTCFullYear(), mi = today.getUTCMonth();
+      if (dd >= today.getUTCDate()) { mi -= 1; if (mi < 0) { mi = 11; y -= 1; } }
+      const d = ymd(y, mi, dd);
+      if (d.getUTCMonth() === ((mi % 12) + 12) % 12) return mk('day', d, d, m[0].trim());
+    }
+  }
   // 7. A named month alone: "Sep 2026", "October", "in Oct'26".
   if ((m = t.match(new RegExp(`(?<![a-z])${MONTH_RE}(?![a-z])(?:\\s*'?(\\d{4}|\\d{2})(?!\\d))?`)))) {
     // "may" is also a verb: only take it with a year or after "in/for/of".

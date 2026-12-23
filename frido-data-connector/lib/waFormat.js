@@ -265,8 +265,8 @@ export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel
       if (prev !== 'text' && prev !== 'title') out.push('');
       out.push(cap ? short(b.text, 300) : b.text); prev = 'text';
     });
-    if (source) out.push('', `_${short(source.text, 200)}_`);
-    out.push('', `View in Navigator: ${link}`);
+    // source (+ data time) in italics, then the deep link — only for an answer with data (a refusal / question has neither)
+    if (source) out.push('', `_${short(source.text, 200)}_`, '', `View in Navigator: ${link}`);
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   };
   const drop = new Set();
