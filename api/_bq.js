@@ -590,7 +590,8 @@ SELECT
   -- ('true'/'1') at some point historically — CAST to STRING so this keeps working across
   -- either representation instead of erroring on a BOOL/STRING type mismatch.
   CASE WHEN CAST(u.RefundStatus AS STRING) IN ('true', '1') THEN 1 ELSE 0 END AS is_refund,
-  u.Clickpost_Status, u.Unicommerce_Status, u.Order_Status,
+  u.Clickpost_Status, u.Unicommerce_Status,
+  u.Order_Status,
   u.Dispatch_Date, u.Delivered_Date
 FROM \`frido-429506.production.fact_all_platform_sales_report\` u
 LEFT JOIN pincode_master pm ON u.Pincode IS NOT NULL AND TRIM(CAST(u.Pincode AS STRING)) = pm.pincode
@@ -613,6 +614,11 @@ WHERE u.OrderDate BETWEEN '${s}' AND '${e}'
   -- (not the 'S02-' OrderId prefix) since that's the actual, reliable signal — some RTV rows
   -- may not follow the S02- naming convention.
   AND NOT (u.Channel = 'Amazon' AND COALESCE(u.Order_Status, '') = 'RTV (Return to vendor)')
+  -- Amazon Vendor Central returns are not taken into account (decided 2026-12-23, matching the dbt
+  -- fact table's Vendor Central logic): its 'Return' rows are left out, so Vendor Central revenue
+  -- and units are its 'Sales' rows only, no Vendor Central query sees a return, and Return % is
+  -- not shown for it. Net revenue = those Sales rows ex GST.
+  AND NOT (u.SubChannel = 'Amazon Vendor Central' AND COALESCE(u.Order_Status, '') = 'Return')
   -- MT GT (Offline SubChannel 'MTGT') is removed from the dashboard (Dec 2026): its parties are now booked under Stockist
   -- (no MTGT rows since 15 Sep 2026), and the older MTGT rows are left out everywhere rather than moved.
   AND NOT (u.Channel = 'offline_sales' AND COALESCE(u.SubChannel, '') = 'MTGT')

@@ -44,7 +44,7 @@ export const SALES_MOBILE = {
   ebo: { tiles: ['gross', 'net', 'orders', 'units', 'returnPct', 'aov', 'asp', 'dailyNet', 'rtoPct', 'cirPct', 'cancelPct', 'exchangePct'], deltas: true, sections: ['categories', 'stores', 'reasons', 'regionTier', 'geo'], productSorts: DETAILED, sku: true },
   'amazon:all': { tiles: ['gross', 'grossSc', 'grossVc', 'net', 'orders', 'units', 'returnPct', 'aov', 'asp', 'dailyNet'], deltas: true, sections: ['categories', 'accounts', 'geo'], productSorts: SIMPLE, sku: true },
   'amazon:sc': { tiles: ['gross', 'net', 'orders', 'units', 'returnPct', 'aov', 'asp', 'gst', 'dailyNet', 'cancelPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
-  'amazon:vc': { tiles: ['gross', 'net', 'orders', 'units', 'returnPct', 'gst', 'dailyNet', 'asp'], deltas: true, sections: ['categories', 'accounts', 'geo'], productSorts: SIMPLE, sku: true },
+  'amazon:vc': { tiles: ['gross', 'net', 'orders', 'units', 'gst', 'dailyNet'] /* no returnPct (Vendor Central returns are not taken into account); ASP dropped to keep the tile count even */, deltas: true, sections: ['categories', 'accounts', 'geo'], productSorts: SIMPLE, sku: true },
   flipkart: { tiles: ['gross', 'net', 'orders', 'returnPct', 'delivered', 'aov', 'asp', 'gst', 'dailyNet', 'cancelPct'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: SIMPLE, sku: true },
   blinkit: QUICK,
   instamart: QUICK,

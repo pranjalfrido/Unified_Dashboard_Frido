@@ -54,7 +54,7 @@ export function buildParity({ id, data, prevState, filters, today = todayIST(), 
     const r0 = channelReturn(data, id, { sub: offlineSub, d2cSub, amzView })
     const resolved = id !== 'offline', vc = id === 'amazon' && amzView === 'vc'
     ret = { ...r0, label: resolved && !vc ? 'Expected return %' : 'Return %',
-      tip: vc ? 'Vendor Central: returns booked in the period ÷ ordered revenue, from the account rows, weighted by revenue. Vendor Central has no resolved (expected) return figure.' : resolved
+      tip: vc ? 'Vendor Central returns are not taken into account, so it has no Return %.' : resolved
         ? `Cancellations + RTO + customer returns as % of gross${d2cSub ? ` for ${d2cSub}` : scoped ? ` for ${amzView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post (so it is an expected figure until the data matures). For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points${d2cSub ? ' and is not shown on a sub-tab: the previous period has no return split by sub-channel' : ''}.`
         : `Credit notes (incl. GST) as % of gross for ${offSub ? 'this sub-channel' : 'Offline'}; Offline has no cancellations or RTO, credit notes are its returns. Same value as the Offline row of the Channels table on the Overview. Change is in points.` }
     extras = { ...extrasOf(data, id), ...(id === 'offline' ? { credit: offlineCredit(data, offlineSub) } : {}) }
