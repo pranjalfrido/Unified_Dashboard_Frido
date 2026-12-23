@@ -6953,7 +6953,8 @@ const TABS = [
   { id: 'international', label: 'International', ch: 'International' },
   { id: 'offline', label: 'Offline Sales', ch: 'offline_sales', logo: '/offline-sales.png' },
 ]
-const CHANNEL_LOGOS = Object.fromEntries(TABS.filter(t => t.logo).map(t => [t.ch, t.logo]))
+// Channels with no Sales tab of their own still get a logo (Nykaa Fashion / Scapia favicons, Dec 2026).
+const CHANNEL_LOGOS = { ...Object.fromEntries(TABS.filter(t => t.logo).map(t => [t.ch, t.logo])), Nykaa: '/logo-nykaa.jpg', Scapia: '/logo-scapia.png' }
 const OFFLINE_SUB_OPTIONS = [
   { id: 'all', label: 'Overall' },
   { id: 'b2b', label: 'B2B' },
