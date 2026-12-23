@@ -795,7 +795,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // Scoped to the selected offlineSub (all/b2b/Stockist/misc) the same way offSkuData/
   // offSubCatData above are; "all" combines every sub-channel's units/weight per SKU first, so a
   // SKU sold across multiple sub-channels is costed once on its true combined total.
-  const OFFLINE_TRANSPORT_PER_KG = 8
+  const OFFLINE_TRANSPORT_PER_KG = 20
   // Payment gateway fee = 1.1% of (gross, exc-GST) Sales revenue — confirmed 2026-08-20, applies
   // only to sub-channels that actually take card/UPI payment at point of sale (B2B, Stockist);
   // Miscellaneous settles by other means (credit terms / cash-and-carry) so no gateway
