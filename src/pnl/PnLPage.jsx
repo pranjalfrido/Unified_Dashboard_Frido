@@ -323,7 +323,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // applied against the whole sub-channel's CM1 (not per-product).
   const offlineCosts = useMemo(() => {
     if (!offlineCostsRaw) return null
-    if (offlineCostsRaw.noData) return null  // no cost data for this period → show — on CM2/CM3/EBITDA
+    if (offlineCostsRaw.noData) return { noData: true }  // no cost data → pass sentinel so tiles show —
     const t = offlineCostsRaw.teams
     if (!t) return null
     const sumLevel = (level, ...keys) => keys.reduce((s, k) => s + (t[k]?.[level] || 0), 0)
@@ -2071,6 +2071,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // Offline CM2/CM3/EBITDA for the current sub-channel view, derived from kpiSummary.cm1.
   const offlinePnl = useMemo(() => {
     if (activeTab !== 'offline' || !offlineCosts || kpiSummary?.cm1 == null) return null
+    if (offlineCosts.noData) return { cm2: null, cm3: null, ebitda: null, cm2Pct: null, cm3Pct: null, ebitdaPct: null, cm2Costs: 0, cm3Costs: 0, ebitdaCosts: 0 }
     const costs = offlineCosts[offlineSub] || offlineCosts.all
     const net = kpiSummary.cm1NetCovered > 0 ? kpiSummary.cm1NetCovered : null
     const cm1 = kpiSummary.cm1
@@ -2085,6 +2086,31 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       ebitdaPct: net ? ebitda / net * 100 : null,
     }
   }, [activeTab, offlineSub, offlineCosts, kpiSummary])
+
+  // CM1 by sub-channel for OfflineSubTable — COGS + S&D aggregated per subChannel from skuRows.
+  // netRev per sub-channel comes from totalsBySub; this provides the cost side only.
+  const cm1BySub = useMemo(() => {
+    if (activeTab !== 'offline') return null
+    const rows = data?.offline?.skuRows
+    if (!rows?.length || !cogsMonthlyMap || !sndRates) return null
+    const bySub = {}
+    rows.forEach(r => {
+      const sc = r.subChannel
+      if (!sc || !r.sku) return
+      if (!bySub[sc]) bySub[sc] = { cogs: 0, snd: 0, units: 0 }
+      const g = bySub[sc]
+      const asp = r.units > 0 ? (r.rev || 0) / r.units : 0
+      const { perUnitBlended } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp })
+      g.cogs += perUnitBlended * (r.units || 0)
+      g.units += r.units || 0
+      const transport = ((r.weightGms || 0) / 1000) * OFFLINE_TRANSPORT_PER_KG
+      const rate = fulfilmentForWeight(sndRates, r.unitWeightGms || 0)
+      const fulfilment = (rate ? rate.fulfilment : 0) * (r.units || 0)
+      const paymentGw = offlinePaymentGwSubChannels(sc) ? (r.excRev || 0) * OFFLINE_PAYMENT_GW_RATE : 0
+      g.snd += transport + fulfilment + paymentGw
+    })
+    return bySub
+  }, [activeTab, data, cogsMonthlyMap, sndRates, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Overall (new layout): every channel's own kpiSummary, computed from the same inputs its tab uses, with every sub-view on 'all'
   // (the sub-view state is reset while Overall is open, see the effect below).
@@ -2353,7 +2379,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           creditNotesStep={activeTab === 'offline'}
           creditNote={activeTab === 'offline' ? activeData.creditNote : null}
           offlinePnl={activeTab === 'offline' ? offlinePnl : null}
-          offlineSubRows={activeTab === 'offline' ? { totalsBySub: data?.offline?.totalsBySub || [], prevBySub: data?.offline?.prevBySub || [], offlineSub } : null}
+          offlineSubRows={activeTab === 'offline' ? { totalsBySub: data?.offline?.totalsBySub || [], prevBySub: data?.offline?.prevBySub || [], offlineSub, cm1BySub } : null}
           marginInfo={activeTab === 'offline' ? `Credit notes allocated by revenue share within sub-tab and sub-category; ${fmtSigned(activeData.cnUnallocated || 0)} had no sub-category and is spread across the sub-tab.` : null}
           estimatedDays={activeTab === 'flipkart' ? (data.flipkart?.estimatedDays || 0) : activeTab === 'myntra' ? (data.myntra?.estimatedDays || 0) : 0}
           startDate={filters.start}
