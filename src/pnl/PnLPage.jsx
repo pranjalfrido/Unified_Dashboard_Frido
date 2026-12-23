@@ -338,24 +338,6 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     }
   }, [offlineCostsRaw])
 
-  // Offline CM2/CM3/EBITDA for the current sub-channel view, derived from kpiSummary.cm1.
-  const offlinePnl = useMemo(() => {
-    if (activeTab !== 'offline' || !offlineCosts || kpiSummary?.cm1 == null) return null
-    const costs = offlineCosts[offlineSub] || offlineCosts.all
-    const net = kpiSummary.cm1NetCovered > 0 ? kpiSummary.cm1NetCovered : null
-    const cm1 = kpiSummary.cm1
-    const cm2 = cm1 - costs.cm2
-    const cm3 = cm2 - costs.cm3
-    const ebitda = cm3 - costs.ebitda
-    return {
-      cm2Costs: costs.cm2, cm3Costs: costs.cm3, ebitdaCosts: costs.ebitda,
-      cm2, cm3, ebitda,
-      cm2Pct: net ? cm2 / net * 100 : null,
-      cm3Pct: net ? cm3 / net * 100 : null,
-      ebitdaPct: net ? ebitda / net * 100 : null,
-    }
-  }, [activeTab, offlineSub, offlineCosts, kpiSummary])
-
   // Units-weighted average weight-SLAB per SKU — this is a courier-BILLING weight (real per-unit
   // weight × units in that order, bucketed to the courier's rate-card slabs), NOT the product's
   // actual single-unit weight. It's a legitimate input to a COST lookup (a fallback when a SKU's
@@ -2084,6 +2066,23 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // particular, since not every SKU has a cogs-data.json entry).
   const kpiSummary = useMemo(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]) // eslint-disable-line react-hooks/exhaustive-deps -- filters.start/end ride along with activeData
 
+  // Offline CM2/CM3/EBITDA for the current sub-channel view, derived from kpiSummary.cm1.
+  const offlinePnl = useMemo(() => {
+    if (activeTab !== 'offline' || !offlineCosts || kpiSummary?.cm1 == null) return null
+    const costs = offlineCosts[offlineSub] || offlineCosts.all
+    const net = kpiSummary.cm1NetCovered > 0 ? kpiSummary.cm1NetCovered : null
+    const cm1 = kpiSummary.cm1
+    const cm2 = cm1 - costs.cm2
+    const cm3 = cm2 - costs.cm3
+    const ebitda = cm3 - costs.ebitda
+    return {
+      cm2Costs: costs.cm2, cm3Costs: costs.cm3, ebitdaCosts: costs.ebitda,
+      cm2, cm3, ebitda,
+      cm2Pct: net ? cm2 / net * 100 : null,
+      cm3Pct: net ? cm3 / net * 100 : null,
+      ebitdaPct: net ? ebitda / net * 100 : null,
+    }
+  }, [activeTab, offlineSub, offlineCosts, kpiSummary])
 
   // Overall (new layout): every channel's own kpiSummary, computed from the same inputs its tab uses, with every sub-view on 'all'
   // (the sub-view state is reset while Overall is open, see the effect below).
