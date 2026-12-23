@@ -577,7 +577,7 @@ export default function PnLChannelTab({ title, note, gross, net, units, orders, 
         <WatchlistCard result={margin} channel={title} activeRule={activeRuleObj?.id || null} onRule={id => { setHighlightKey(null); setActiveRule(id) }} pendingPrev={pendingPrev} />
       )}
       {margin && cm1Rule && !isMob && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,3fr) minmax(0,2fr)', gap: 14, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,3fr) minmax(0,2fr)', gap: 14 }}>
           <div className="kpi-card" style={{ padding: '14px 16px' }}>
             <div style={{ fontWeight: 700, fontSize: 14, color: C.t1, marginBottom: 6 }}>Margin matrix <span style={{ fontWeight: 400, fontSize: 12, color: C.t3 }}>· revenue vs CM1 % · click a dot to find it in the table</span></div>
             <MarginMatrix rows={fvRows.filter(r => margin.derived[`${r.cat}::${r.sc}`]?.material)} bar={margin.bars.cm1} onSelect={selectProduct} />

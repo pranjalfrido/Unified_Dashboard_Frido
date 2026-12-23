@@ -2,6 +2,7 @@
 // comes from, and margin vs size. Every figure is a channel's own kpiSummary (the same one its tab shows); totals add only the
 // channels that have the figure and the table says so.
 import { useMemo, useState } from 'react'
+import { useBoxSize } from '../../shell/useBoxSize.js'
 import { fmt, fmtN } from '../../overview/desktop/money.js'
 import { rsTotal, rsTotalCol } from '../../shell/rupees.js'
 import ViewAllModal from '../../shell/ViewAllModal.jsx'
@@ -50,6 +51,8 @@ const Cell = ({ v, why, neg }) => (v == null ? <td className="na" title={why || 
 export default function PnLOverallV2({ model }) {
   const { returnPct, entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary, startDate, endDate, cogs, onPickTab } = model
   const [mode, setMode] = useState('profit')
+  const [dotBoxRef, dotBox] = useBoxSize({ w: 460, h: 270 }) // the scatter is drawn 1:1 in screen pixels (text stays 10.5–11.5 px at any card width)
+  const SW = Math.max(300, dotBox.w), PX = SW - 70 // plot width; right edge = 46 + PX
   const chAll = useViewAll()
   const [dotTip, setDotTip] = useState(null) // floating hover detail of the margin-vs-size dots (never in the page flow)
   const prevReady = prevSummary?.status === 'ready'
@@ -183,15 +186,15 @@ export default function PnLOverallV2({ model }) {
         <section className="card" aria-label="Margin vs size">
           <h3>Margin vs size</h3>
           <div className="sub">each dot is a channel · the three biggest are named, hover any dot for its figures</div>
-          <div style={{ position: 'relative' }} onMouseLeave={() => setDotTip(null)}>
-          <svg viewBox="0 0 460 270" width="100%" role="img" aria-label="Margin vs size: CM1 % against gross revenue, one dot per channel">
-            {[0, 10, 20, 30, 40, 50].map(t => { const y = 220 - (t + 10) / 60 * 200; return <g key={t}><line x1="46" y1={y} x2="450" y2={y} stroke={t === 0 ? '#c9d3ce' : '#eef2f0'} /><text x="40" y={y + 3.5} fontSize="10.5" fill="#76807b" textAnchor="end">{t}%</text></g> })}
-            {[0.1, 0.25, 0.5, 1].map(f => { const x = 46 + Math.sqrt(f) * 390; return <g key={f}><line x1={x} y1="20" x2={x} y2="220" stroke="#f3f6f4" /><text x={x} y="236" fontSize="10.5" fill="#76807b" textAnchor="middle">{fmt(sizeMax * f)}</text></g> })}
-            <text x="248" y="262" fontSize="10.5" fill="#76807b" textAnchor="middle">Gross revenue (spacing is square-root scale) →</text>
+          <div ref={dotBoxRef} style={{ position: 'relative' }} onMouseLeave={() => setDotTip(null)}>
+          <svg width={SW} height="270" role="img" aria-label="Margin vs size: CM1 % against gross revenue, one dot per channel">
+            {[0, 10, 20, 30, 40, 50].map(t => { const y = 220 - (t + 10) / 60 * 200; return <g key={t}><line x1="46" y1={y} x2={46 + PX + 14} y2={y} stroke={t === 0 ? '#c9d3ce' : '#eef2f0'} /><text x="40" y={y + 3.5} fontSize="10.5" fill="#76807b" textAnchor="end">{t}%</text></g> })}
+            {[0.1, 0.25, 0.5, 1].map(f => { const x = 46 + Math.sqrt(f) * PX; return <g key={f}><line x1={x} y1="20" x2={x} y2="220" stroke="#f3f6f4" /><text x={x} y="236" fontSize="10.5" fill="#76807b" textAnchor="middle">{fmt(sizeMax * f)}</text></g> })}
+            <text x={(SW + 46) / 2} y="262" fontSize="10.5" fill="#76807b" textAnchor="middle">Gross revenue (spacing is square-root scale) →</text>
             <text x="10" y="120" fontSize="10.5" fill="#76807b" textAnchor="middle" transform="rotate(-90 10 120)">CM1 % →</text>
             {withCost.filter(e => e.kpi.cm1Pct != null).map(e => {
-              const x = 46 + Math.sqrt(e.gross / sizeMax) * 390, y = 220 - Math.max(0, Math.min(1, (e.kpi.cm1Pct + 10) / 60)) * 200
-              const labelled = bigThree.has(e.id), right = x > 330
+              const x = 46 + Math.sqrt(e.gross / sizeMax) * PX, y = 220 - Math.max(0, Math.min(1, (e.kpi.cm1Pct + 10) / 60)) * 200
+              const labelled = bigThree.has(e.id), right = x > SW * 0.7
               return <g key={e.id} onMouseMove={ev => { const b = ev.currentTarget.closest('div').getBoundingClientRect(); setDotTip({ x: Math.min(Math.max(ev.clientX - b.left + 12, 4), Math.max(4, b.width - 200)), y: Math.max(ev.clientY - b.top - 48, 2), head: e.label, val: `gross ${fmt(e.gross)}, CM1 ${e.kpi.cm1Pct.toFixed(1)}%` }) }}><circle cx={x} cy={y} r={labelled ? 7 : 5} fill={e.kpi.cm1Pct < 0 ? '#c0392b' : '#1f5a3d'} fillOpacity=".75" />{labelled && <text x={right ? x - 11 : x + 11} y={y + 4} fontSize="11.5" fontWeight="700" fill="#18221d" textAnchor={right ? 'end' : 'start'}>{e.label} {e.kpi.cm1Pct.toFixed(1)}%</text>}</g>
             })}
           </svg>

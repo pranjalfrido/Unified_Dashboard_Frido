@@ -1,0 +1,38 @@
+{
+ "overview@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_all@1440": {
+  "rows": [
+   "Category mixhow each category's share sh | Best sellerstop 10ProductsSKUs -> 719 / 616"
+  ],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_amazon@1440": {
+  "rows": [
+   "Category mixhow each category's share sh | Best sellerstop 10ProductsSKUs -> 719 / 616"
+  ],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "pnl_all@1440": {
+  "rows": [],
+  "svgText": [
+   "Margin vs size: CM1 % against gross reve . scale 1.40 (vb 460x270)"
+  ]
+ },
+ "pnl_shopify@1440": {
+  "rows": [
+   "Margin matrixeach product: revenue vs CM | Biggest fixesall 24 below the 30% CM1 ba -> 527 / 439"
+  ],
+  "svgText": []
+ },
+ "ads_all@1440": {
+  "rows": [],
+  "svgText": []
+ }
+}
