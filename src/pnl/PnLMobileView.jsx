@@ -471,7 +471,7 @@ export default function PnLMobileView({
         ]
         return (
           <Card title={`Sub-channels · ${rows.length} rows`}>
-            <MobileRankedList key={offlineSub} noun="sub-channels" items={rows} itemKey={r => r.name} sorts={scSorts} flipOnRetap compact={false} rowLayout="line"
+            <MobileRankedList key={offlineSub} noun="sub-channels" items={rows} itemKey={r => r.name} sorts={scSorts} flipOnRetap compact={false} rowLayout="line" keepEmptySorts
               name={r => r.name}
               sub={(r, k) => [r.type, `${fmtN(r.units)} unit${r.units === 1 ? '' : 's'}`, k === 'gross' ? `CM1 ${fmtP(r.cm1Pct)}` : fmtRs(r.gross)].join(' · ')}
               badge={r => <span aria-hidden="true" style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: TYPE_DOT[r.type] || M.muted, marginRight: 6 }} />}

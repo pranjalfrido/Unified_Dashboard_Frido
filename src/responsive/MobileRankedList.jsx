@@ -24,7 +24,8 @@ import { rankItems, barMax, barPctOf, liveSorts } from './rankSort.js'
 //   scopeFor    sortKey => { keep: item => bool, label } | null: rank only the kept items for that sort
 //               (e.g. P&L % sorts skip tiny products), with a "Show all" link to include the rest
 //   rowLayout   passed to RankedRow ('line' = P&L one-line rows)
-export default function MobileRankedList({ title, noun = 'items', items, itemKey, sorts, defaultSort, name, sub, secondary, details, searchText, groupOf, topN = 10, sheetSubtitle, emptyText = 'No data for this period', compact = false, badge, subBadge, valueColor, renderSheet, onSelect, flipOnRetap = false, scopeFor, rowLayout }) {
+//   keepEmptySorts  show every sort chip, even one that is "—" on all rows (default: such chips are hidden)
+export default function MobileRankedList({ title, noun = 'items', items, itemKey, sorts, defaultSort, name, sub, secondary, details, searchText, groupOf, topN = 10, sheetSubtitle, emptyText = 'No data for this period', compact = false, badge, subBadge, valueColor, renderSheet, onSelect, flipOnRetap = false, scopeFor, rowLayout, keepEmptySorts = false }) {
   const M = C.m
   const [sortKey, setSortKey] = useState(defaultSort || sorts[0].key)
   const [dir, setDir] = useState('desc')
@@ -33,7 +34,7 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
   const [selected, setSelected] = useState(null)
 
   const sort = sorts.find(s => s.key === sortKey) || sorts[0]
-  const chipSorts = useMemo(() => liveSorts(items, sorts, sortKey), [items, sorts, sortKey])
+  const chipSorts = useMemo(() => (keepEmptySorts ? sorts : liveSorts(items, sorts, sortKey)), [keepEmptySorts, items, sorts, sortKey])
   const scope = scopeFor?.(sort.key) || null
   const pool = useMemo(() => (scope && !scopeAll ? items.filter(scope.keep) : items), [items, scope, scopeAll])
   const ranked = useMemo(() => rankItems(pool, sort.value, dir), [pool, sort, dir])
