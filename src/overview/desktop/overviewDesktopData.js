@@ -35,5 +35,5 @@ export function channelReturnPcts(data) {
   return Object.fromEntries(Object.entries(channelReturnParts(data)).map(([k, p]) => [k, p ? p.ret / p.gross * 100 : null]))
 }
 
-export const CHANNEL_LABEL = { Shopify: 'D2C (Shopify)', Amazon: 'Amazon', Flipkart: 'Flipkart', Myntra: 'Myntra', EBO: 'EBO', CRED: 'CRED', Firstcry: 'Firstcry', Blinkit: 'Blinkit', Instamart: 'Instamart', Zepto: 'Zepto', offline_sales: 'Offline', International: 'International' }
+export const CHANNEL_LABEL = { Shopify: 'D2C (Shopify)', Amazon: 'Amazon', Flipkart: 'Flipkart', Myntra: 'Myntra', EBO: 'EBO', CRED: 'CRED', Firstcry: 'Firstcry', Nykaa: 'Nykaa', Scapia: 'Scapia', Blinkit: 'Blinkit', Instamart: 'Instamart', Zepto: 'Zepto', offline_sales: 'Offline', International: 'International' }
 export const chLabel = k => CHANNEL_LABEL[k] || k

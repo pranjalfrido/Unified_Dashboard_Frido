@@ -339,7 +339,8 @@ const CHANNEL_GROUPS = {
   // 2026-08-19 (all 35k+ Retail Store rows since 2025-08-05 use Channel='Retail'). The old
   // Channel='Shopify' definition matched zero rows, silently breaking the channelGroup=ebo filter.
   ebo:           { channels: ['Retail'], subChannels: ['Retail Store'] },
-  marketplace:   { channels: ['Amazon', 'Flipkart', 'CRED', 'Myntra', 'Firstcry'] },
+  // Nykaa (Nykaa Fashion) and Scapia come from Unicommerce into the fact table as their own Channel (dbt, Dec 2026).
+  marketplace:   { channels: ['Amazon', 'Flipkart', 'CRED', 'Myntra', 'Firstcry', 'Nykaa', 'Scapia'] },
   quick_commerce:{ channels: ['Blinkit', 'Zepto', 'Instamart'] },
   offline:       { channels: ['offline_sales'] },
   // New unified International channel (both Amazon International + Shopify International sub-
