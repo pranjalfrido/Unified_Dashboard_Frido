@@ -12,7 +12,7 @@
 // WA_CHECKING_MS (1200: "⏳ Checking…" goes out when the answer is not ready by then), NAVIGATOR_URL (deep links).
 // Logs: masked number, question, timing, lane, status — never the answer text or any token.
 import { createHmac, timingSafeEqual } from 'crypto';
-import { toWhatsApp, menuMessage, QUICK } from './waFormat.js';
+import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
 import { createStore } from './waState.js';
 
@@ -23,6 +23,11 @@ export const LOOKUP_DOWN = "NavAI can't check your access right now. Please try 
 export const RESET_DONE = 'Started a new chat. Ask your question.';
 const GREETING = /^\s*(?:hi+|hello|hey|menu|help|start|options|\/start)\s*[!.]*\s*$/i;
 const RESET = /^\s*(?:reset|new chat|new|clear|start over)\s*[!.]*\s*$/i;
+// layout replies about the LAST answer (no new question): "more" = the next rows of its capped list, "full" / "details" = the
+// whole answer uncut (≤ 4 messages), "excel" = the page link (no attachments in v1)
+const LAYOUT = /^\s*(?:show\s+|send\s+)?(more|full|details|excel)(?:\s+(?:table|list|rows|details|file|sheet))?\s*(?:please|pls)?\s*[!.?]*\s*$/i;
+export const NOTHING_YET = 'Ask a question first — then reply "more", "full" or "excel" for that answer.';
+export const EXCEL_REPLY = link => `Excel isn't sent on WhatsApp yet. Open the full table in Navigator (download from the page): ${link}`;
 const STALE_MS = 15 * 60 * 1000;   // a message older than this (Meta re-delivering after downtime) is not answered
 const MAX_BODY = 1024 * 1024;
 
@@ -105,6 +110,7 @@ export function createWhatsApp(deps = {}) {
   const now = deps.now || (() => Date.now());
   const baseUrl = env.NAVIGATOR_URL || env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
   const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
+  const lastAns = new Map();   // number → { markdown, rest, link, q } of its last answer (for more / full / excel)
 
   // m has already passed triage (below): known number, enabled user with NavAI access → who.
   async function handleOne(m, e164, who) {
@@ -116,6 +122,15 @@ export function createWhatsApp(deps = {}) {
     const q = String(m.text).trim();
     if (RESET.test(q)) { store.reset(e164); await meta.text(m.from, RESET_DONE); return L({ email, allowed: true, status: 'reset' }); }
     if (GREETING.test(q)) { await meta.interactive(m.from, menuMessage({ pnl: hasPnl(who.access) })); return L({ email, allowed: true, status: 'menu' }); }
+    const lay = LAYOUT.exec(q);
+    if (lay) {
+      const c = lay[1].toLowerCase(), last = lastAns.get(e164);
+      if (!last) { await meta.text(m.from, NOTHING_YET); return L({ email, allowed: true, status: 'layout_nothing' }); }
+      if (c === 'more') { const mm = moreMessage(last.rest, last.link); last.rest = mm.rest; await meta.text(m.from, mm.text); }
+      else if (c === 'excel') await meta.text(m.from, EXCEL_REPLY(last.link));
+      else for (const part of fullMessages(last.markdown, { baseUrl, question: last.q })) await meta.text(m.from, part);
+      return L({ email, allowed: true, status: `layout_${c}` });
+    }
     const rate = store.take(e164);
     if (!rate.ok) { await meta.text(m.from, `You've reached ${Number(env.WA_RATE_PER_HOUR) || 30} questions this hour. Try again in ${rate.retryMin} min.`); return L({ email, allowed: true, status: 'rate_limited', question: q.slice(0, 300) }); }
     const prior = store.history(e164);
@@ -129,7 +144,9 @@ export function createWhatsApp(deps = {}) {
     clearTimeout(timer);
     const lane = r?.fast ? (r.model ? 'fast_lane_router' : 'lane') : r?.error ? 'error' : 'agent';
     if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, question: q.slice(0, 300), checking: checkingSent }); }
-    const wa = toWhatsApp(r.text, { baseUrl });
+    const wa = toWhatsApp(r.text, { baseUrl, question: q });
+    lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q });
+    if (lastAns.size > 2000) lastAns.delete(lastAns.keys().next().value);
     const sent = await meta.text(m.from, wa.text);
     store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });
     return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
@@ -207,7 +224,40 @@ export function createWhatsApp(deps = {}) {
     return { status: 200, work };
   }
 
-  return { handle, processPayload, store };
+  // Admin preview (POST /whatsapp/preview, server.js; never reached from Meta): what WhatsApp would send for { phone, text },
+  // through the same triage → handleOne → /chat pipeline, with a capturing Meta client (nothing is sent) and its own chat
+  // history per number (follow-ups work; real chats are untouched). Returns { ok, messages: [{ type, text }], answer, status }.
+  let pv = null;
+  async function preview({ phone, text } = {}) {
+    const e164 = toE164(phone);
+    if (!e164) return { ok: false, error: 'bad_phone' };
+    if (!text || !String(text).trim()) return { ok: false, error: 'no_text' };
+    const cur = { sent: [], answer: null, logs: [] };
+    if (!pv) {
+      const holder = { cur };
+      pv = { holder, wa: createWhatsApp({
+        ...deps, env: { ...env, WA_CHECKING_MS: '3600000', WA_PHONE_NUMBER_ID: env.WA_PHONE_NUMBER_ID || 'preview' },
+        store: createStore({ perHour: 500, now: deps.now }),
+        meta: {
+          text: async (to, body) => { holder.cur.sent.push({ type: 'text', text: body }); return { ok: true, status: 200 }; },
+          interactive: async (to, i) => { holder.cur.sent.push({ type: 'interactive', text: `${i?.body?.text || ''}\n[${i?.action?.button || 'list'}] ${(i?.action?.sections?.[0]?.rows || []).map(r => r.title).join(' | ')}`, interactive: i }); return { ok: true, status: 200 }; },
+        },
+        answer: async a => { const r = await deps.answer(a); holder.cur.answer = r; return r; },
+        log: l => { holder.cur.logs.push(l); log({ ...l, target: l.target === 'wa_webhook' ? 'wa_preview' : l.target, preview: true }); },
+      }) };
+    }
+    pv.holder.cur = cur;
+    const t0 = now();
+    const payload = { entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: env.WA_PHONE_NUMBER_ID || 'preview' },
+      messages: [{ from: e164.slice(1), id: `preview.${t0}.${Math.random().toString(36).slice(2, 8)}`, timestamp: String(Math.floor(t0 / 1000)), type: 'text', text: { body: String(text).slice(0, 2000) } }] } }] }] };
+    await pv.wa.processPayload(payload);
+    const hook = cur.logs.find(l => l.target === 'wa_webhook') || {};
+    const last = cur.logs.filter(l => l.target === 'whatsapp').at(-1) || {};
+    return { ok: true, status: last.status || hook.status || null, reason: hook.reason || null, lane: last.lane || null, ms: now() - t0,
+      messages: cur.sent.map(x => ({ type: x.type, text: x.text, chars: x.text.length })), answer: cur.answer?.text ?? null };
+  }
+
+  return { handle, processPayload, store, preview };
 }
 
 // The /chat pipeline in-process: a minimal res that collects what handleChat writes (a non-streamed JSON body).

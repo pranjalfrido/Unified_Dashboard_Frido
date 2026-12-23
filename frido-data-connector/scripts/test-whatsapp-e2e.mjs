@@ -7,7 +7,8 @@ import { createHmac } from 'crypto';
 process.env.PORT = '0';
 process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-not-used';
 process.env.LOG_STDOUT = '0';
-const { chatInProcess } = await import('../server.js');
+process.env.NAVAI_API_SECRET = 'e2e-navai-secret-0123456789-0123456789';   // test value only
+const { chatInProcess, httpServerForTests } = await import('../server.js');
 const { createWhatsApp } = await import('../lib/whatsapp.js');
 
 let n = 0; const fails = [];
@@ -38,6 +39,26 @@ ok(/^\*You don't have access to Inventory Health → Inventory cost detail on th
 // the same person and question through chatInProcess directly = the same text the dashboard would get
 const direct = await chatInProcess({ user: { email: 'b.user@myfrido.com', role: 'analyst', name: 'B' }, access: { isAdmin: false, tabs: ['ask', 'inventory'] }, messages: [{ role: 'user', content: 'What is our inventory value?' }] });
 ok(direct.text && reply.replace(/^\*|\*$/g, '') === direct.text.replace(/\.$/, '').replace(/\*\*/g, ''), 'WhatsApp text = the dashboard answer, only re-laid out');
+// POST /whatsapp/preview over real HTTP: only with x-navai-secret; the Meta signature does not open it
+{
+  const srv = httpServerForTests();
+  if (!srv.listening) await new Promise(r => srv.once('listening', r));
+  const url = `http://127.0.0.1:${srv.address().port}/whatsapp/preview`;
+  const { request } = await import('node:http');
+  const call = headers => new Promise(resolve => {
+    const body = JSON.stringify({ phone: 'abc', text: 'x' });
+    const r = request(url, { method: 'POST', agent: false, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), ...headers } }, res => {
+      let s = ''; res.on('data', c => { s += c; }); res.on('end', () => { let j = null; try { j = JSON.parse(s); } catch { /* */ } resolve({ status: res.statusCode, body: j }); });
+    });
+    r.on('error', () => resolve({ status: 0 })); r.end(body);
+  });
+  ok((await call({})).status === 401, 'preview without the secret → 401');
+  ok((await call({ 'x-navai-secret': 'e2e-navai-secret-0123456789-0123456789x' })).status === 401, 'preview with a wrong secret → 401');
+  ok((await call({ 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) })).status === 401, 'a Meta signature does not open preview');
+  const good = await call({ 'x-navai-secret': process.env.NAVAI_API_SECRET });
+  ok(good.status === 400 && good.body?.error === 'bad_phone', 'preview with the secret reaches the WhatsApp preview (bad phone → 400, no DB call)');
+  srv.closeAllConnections?.(); await new Promise(r => srv.close(() => r()));
+}
 if (fails.length) { console.log(fails.map(f => `FAIL ${f}`).join('\n')); console.log(`test-whatsapp-e2e: ${fails.length} failed, ${n} passed`); process.exit(1); }
 console.log(`test-whatsapp-e2e: ${n} checks passed (real handleChat in-process)`);
 process.exit(0);

@@ -11,6 +11,7 @@ import { runSupabase, queryRows } from './lib/supabase.js';
 import { runRepo } from './lib/repo.js';
 import { isAllowed, blockReason } from './lib/safety.js';
 import { log } from './lib/logger.js';
+import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
@@ -553,6 +554,11 @@ const httpServer = http.createServer(async (req, res) => {
     await whatsappWebhook(req, res);
     return;
   }
+  // Admin preview of a WhatsApp reply (no Meta call): x-navai-secret only, never the Meta webhook.
+  if (req.method === 'POST' && req.url === '/whatsapp/preview') {
+    await whatsappPreview(req, res);
+    return;
+  }
 
   res.writeHead(404);
   res.end('Not found');
@@ -560,6 +566,8 @@ const httpServer = http.createServer(async (req, res) => {
 
 // NavAI on WhatsApp (lib/whatsapp.js): the number → its Navigator user (read-only lookup), then the question goes through
 // handleChat below exactly as a dashboard question would, with that user's page access. Only the reply layout differs.
+// for in-process tests (scripts/test-whatsapp-e2e.mjs): the listening server
+export const httpServerForTests = () => httpServer;
 export async function chatInProcess({ user, access, messages }) {
   const cap = captureRes();
   await handleChat(null, cap.res, { user, body: { messages, access } });
@@ -570,6 +578,24 @@ export async function chatInProcess({ user, access, messages }) {
 }
 const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
+// POST /whatsapp/preview { phone, text } → { messages: what WhatsApp would send, answer: the dashboard answer, status }.
+// Protected by NAVAI_API_SECRET (header x-navai-secret, ≥ 32 chars, constant-time); the number's own Navigator access
+// applies (real lookup); nothing is sent to Meta; preview chats keep their own history (lib/whatsapp.js preview()).
+const NAVAI_SECRET_MIN = 32;
+const sameSecret = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length > 0 && x.length === y.length && cryptoTimingSafeEqual(x, y); };
+async function whatsappPreview(req, res) {
+  const secret = process.env.NAVAI_API_SECRET || '';
+  const given = String(req.headers['x-navai-secret'] || '');
+  const json = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  if (secret.length < NAVAI_SECRET_MIN || !sameSecret(given, secret)) {
+    log({ user: 'whatsapp', role: 'whatsapp', target: 'wa_preview', allowed: false, status: 'unauthorised' });
+    return json(401, { error: 'unauthorised' });
+  }
+  const body = await getBody(req);
+  if (!body || typeof body !== 'object') return json(400, { error: 'body must be JSON { phone, text }' });
+  try { const r = await whatsapp.preview({ phone: body.phone, text: body.text }); return json(r.ok ? 200 : 400, r); }
+  catch (e) { return json(500, { error: String(e?.message || e).slice(0, 200) }); }
+}
 
 // POST /chat. `inject` = { user, body } from an in-process caller (WhatsApp, lib/whatsapp.js): the caller has already
 // authenticated the person and read their page access from the database, so the API-key / token check and the request body

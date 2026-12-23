@@ -305,6 +305,8 @@ export const QUICK = {
   qr_stock: { title: '📦 Stock alerts', question: 'Critical and low SKUs' },
   qr_pnl: { title: '💰 D2C P&L', question: 'Full D2C P&L this month', pnl: true },
   qr_logistics: { title: '🚚 Logistics', question: 'RTO % this month' },
+  // the why engine (NAVAI_WHY=1) answers this with ranked, computed drivers
+  qr_why: { title: '📈 Why did X change?', question: 'Why did D2C CM2 % change last month?', pnl: true },
 };
 export function menuMessage({ pnl = true, text = 'Ask me anything about sales, inventory, P&L, ads or logistics — or pick a quick question.' } = {}) {
   const rows = Object.entries(QUICK).filter(([, q]) => pnl || !q.pnl).map(([id, q]) => ({ id, title: q.title }));

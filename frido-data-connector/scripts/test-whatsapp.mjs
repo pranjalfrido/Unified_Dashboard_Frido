@@ -225,7 +225,7 @@ async function post(wa, payload, { signature } = {}) {
   const h = harness();
   await post(h.wa, textMsg(ALLOWED, 'Hi'));
   const menu = h.sent.at(-1);
-  ok(menu.type === 'interactive' && menu.interactive.type === 'list' && menu.interactive.action.sections[0].rows.length === 4 && h.asked.length === 0, 'greeting → quick-question list (4 rows), no pipeline call');
+  ok(menu.type === 'interactive' && menu.interactive.type === 'list' && menu.interactive.action.sections[0].rows.length === 5 && h.asked.length === 0 && menu.interactive.action.sections[0].rows.some(r => r.id === 'qr_why'), 'greeting → quick-question list (5 rows incl. "Why did X change?"), no pipeline call');
   ok(menu.interactive.action.sections[0].rows.every(r => r.title.length <= 24 && r.id.length <= 200), 'row titles within Meta\'s 24-character limit');
   await post(h.wa, textMsg(NOPNL, 'menu'));
   ok(h.sent.at(-1).interactive.action.sections[0].rows.map(r => r.id).join() === 'qr_sales,qr_stock,qr_logistics', 'non-P&L user\'s menu has no D2C P&L row');
@@ -335,6 +335,43 @@ async function post(wa, payload, { signature } = {}) {
   await mc.text('919800000001', 'hi');
   ok(calls[0]?.url.endsWith('/1111/messages') && calls[0]?.auth === `Bearer ${TOKEN}`, 'Graph API call uses the trimmed id and token');
 }
+
+// ── 24 Dec: "more" / "full" / "excel" replies; admin preview ─────────────────────────────────────────────────────────────
+{
+  const h = harness({ answerImpl: () => ({ text: TABLE_ANSWER, fast: true }) });
+  await post(h.wa, textMsg(ALLOWED, 'more'));
+  ok(h.sent.at(-1).body.startsWith('Ask a question first') && h.asked.length === 0, '"more" before any answer → hint, no pipeline call');
+  await post(h.wa, textMsg(ALLOWED, 'Critical and low SKUs'));
+  ok(/\+4 more — reply 'more'/.test(h.sent.at(-1).body), 'capped list says "+4 more — reply \'more\'"');
+  await post(h.wa, textMsg(ALLOWED, 'more'));
+  const m1 = h.sent.at(-1).body;
+  ok(/^6\. FR-X-5 — Product 5 · 600 · 6/.test(m1) && /9\. FR-X-8/.test(m1) && !/more — reply/.test(m1) && h.asked.length === 1, '"more" → rows 6–9 of the last answer, no pipeline call');
+  await post(h.wa, textMsg(ALLOWED, 'more'));
+  ok(h.sent.at(-1).body.startsWith('Nothing more'), '"more" again → nothing more');
+  const before = h.sent.length;
+  await post(h.wa, textMsg(ALLOWED, 'full'));
+  const full = h.sent.slice(before).map(s => s.body).join('\n');
+  ok(/9\. FR-X-8 — Product 8 · 900 · 9/.test(full) && /\*Total — 4,500\*/.test(full) && h.asked.length === 1, '"full" → the whole table uncut');
+  await post(h.wa, textMsg(ALLOWED, 'excel'));
+  ok(h.sent.at(-1).body.includes('https://nav.example/inventory/inventory_health'), '"excel" → the page link');
+  await post(h.wa, textMsg(ALLOWED, 'show more details about posture corrector'));
+  ok(h.asked.length === 2, 'a real question that starts with "show more" still goes to the pipeline');
+}
+{
+  const h = harness();
+  const p = await h.wa.preview({ phone: '+91 98000 00001', text: 'Gross revenue yesterday' });
+  ok(p.ok && p.status === 'answered' && p.messages.length === 1 && /^\*Answer to: Gross revenue yesterday\*/.test(p.messages[0].text) && /Answer to/.test(p.answer || ''), 'preview → the WhatsApp text + the raw dashboard answer');
+  ok(h.sent.length === 0, 'preview sends nothing to Meta');
+  const p2 = await h.wa.preview({ phone: '919800000001', text: 'and CM2?' });
+  ok(p2.ok && h.asked.at(-1).messages.length === 3 && h.asked.at(-1).messages[0].content === 'Gross revenue yesterday', 'preview keeps its own history per number (follow-ups)');
+  await post(h.wa, textMsg(ALLOWED, 'Gross revenue yesterday'));
+  ok(h.asked.at(-1).messages.length === 1, 'real chat history untouched by preview');
+  const pu = await h.wa.preview({ phone: UNKNOWN, text: 'Gross revenue yesterday' });
+  ok(pu.ok && pu.status === 'unknown_number' && pu.messages[0].text === NOT_AUTHORISED, 'preview of an unknown number shows the refusal');
+  ok((await h.wa.preview({ phone: 'abc', text: 'x' })).error === 'bad_phone', 'preview: bad phone');
+}
+const srv = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+ok(/req\.url === '\/whatsapp\/preview'/.test(srv) && /x-navai-secret/.test(srv.slice(srv.indexOf('async function whatsappPreview'))) && /NAVAI_SECRET_MIN|length < 32/.test(srv.slice(srv.indexOf('async function whatsappPreview'))), 'server: /whatsapp/preview behind x-navai-secret (≥ 32 chars)');
 
 if (fails.length) { console.log(fails.map(f => `FAIL ${f}`).join('\n')); console.log(`test-whatsapp: ${fails.length} failed, ${n} passed`); process.exit(1); }
 console.log(`test-whatsapp: ${n} checks passed`);
