@@ -3,6 +3,8 @@
 // - /assets/* (hashed, never change): cached after the first load so the app opens fast
 // - API calls, data JSON and Supabase: never touched, so numbers are always live
 // To switch it off for everyone, replace this file with one that calls self.registration.unregister().
+// VERSION is replaced at build time with the git commit SHA (vite.config.js sw-version-stamp plugin).
+// Every Vercel deploy gets a new value → old caches are wiped → all users get fresh code automatically.
 const VERSION = 'v5'
 const SHELL = `shell-${VERSION}`
 const ASSETS = `assets-${VERSION}`

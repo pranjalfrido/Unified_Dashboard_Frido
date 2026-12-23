@@ -9,6 +9,19 @@ export default defineConfig({
     // file and looked like "a new version" to the update check, although no code had changed.
     name: 'app-version-meta',
     transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'app-version', content: (process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 8) }, injectTo: 'head' }],
+  }, {
+    // Stamp sw.js with the git commit SHA so every Vercel deploy gets a new SW version.
+    // This nukes old asset caches automatically — no manual VERSION bump ever needed.
+    name: 'sw-version-stamp',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const sha = (process.env.VERCEL_GIT_COMMIT_SHA || Date.now().toString(36)).slice(0, 12)
+      for (const [name, chunk] of Object.entries(bundle)) {
+        if (name === 'sw.js' && chunk.type === 'asset') {
+          chunk.source = String(chunk.source).replace(/const VERSION = '[^']*'/, `const VERSION = '${sha}'`)
+        }
+      }
+    },
   }],
   build: {
     chunkSizeWarningLimit: 1600,
