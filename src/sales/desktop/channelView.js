@@ -252,11 +252,6 @@ const pctOf = (rows, filter) => {
   return g > 0 ? f.reduce((a, x) => a + num(x.totalReturnRev), 0) / g * 100 : null
 }
 const aggPct = a => (a && a.gross > 0 ? a.totalReturnRev / a.gross * 100 : null)
-// Vendor Central: return % from its account rows (returns ÷ ordered revenue), the same figure as the Accounts table's rows weighted by revenue.
-export function vcAccountReturnPct(data) {
-  const acc = data.amzVC?.accounts || [], g = acc.reduce((t, a) => t + num(a.orderedRev), 0)
-  return g > 0 ? acc.reduce((t, a) => t + num(a.returnRev), 0) / g * 100 : null
-}
 // Return % of the view in front of the user. Same definition as the channel's existing figure (the Overview channel row):
 // D2C / Amazon / Flipkart / Myntra / EBO / CRED / Firstcry = resolved cancel + RTO + CIR + returns ÷ gross; Offline = credit notes ÷ gross.
 // A sub-tab uses its own rows. Blinkit, Zepto, Instamart and International have no return data → null ("Not available").
@@ -266,7 +261,8 @@ export function viewReturnPct(data, id, { sub = null, d2cSub = null, amzView = n
   if (id === 'amazon' && (amzView === 'sc' || amzView === 'vc')) {
     const ch = amzView === 'sc' ? data.amzSC : data.amzVC
     const own = ch?.resolvedDailySKU?.length ? pctOf(ch.resolvedDailySKU) : amzView === 'sc' ? aggPct(data.amzSC?.resolvedAgg) : null
-    return own != null || amzView !== 'vc' ? own : vcAccountReturnPct(data)
+    if (amzView === 'vc') return null // Vendor Central returns are not taken into account, so it has no Return %
+    return own
   }
   return channelReturnPcts(data)[CHANNELS[id].key] ?? null
 }
@@ -380,9 +376,9 @@ export function entityRows(data, id, { sub, prevSub = null, d2cSub = null } = {}
   if (id === 'amazon') {
     const rows = [
       ...(o.fulfillment || []).map(f => ({ key: `SC·${f.type}`, name: `SC · ${f.type}`, type: 'Seller Central', value: num(f.rev), net: null, orders: num(f.orders), units: num(f.units), returnPct: null, prev: f.type === 'FBA' && o.prevFbaRev != null ? num(o.prevFbaRev) : f.type === 'MFN' && o.prevRev != null && o.prevFbaRev != null && num(o.prevRev) - num(o.prevFbaRev) > 0 ? num(o.prevRev) - num(o.prevFbaRev) : null })), // MFN = Seller Central previous total minus its FBA part (both already in the payload)
-      ...((data.amzVC?.accounts) || []).map(a => ({ key: `VC·${a.account}`, name: a.account, type: 'Vendor Central', value: num(a.orderedRev), net: num(a.orderedExcRev), orders: num(a.orderedUnits), units: num(a.orderedUnits), returnPct: num(a.orderedRev) > 0 ? num(a.returnRev) / num(a.orderedRev) * 100 : null, prev: a.prevOrderedRev > 0 ? num(a.prevOrderedRev) : null })),
+      ...((data.amzVC?.accounts) || []).map(a => ({ key: `VC·${a.account}`, name: a.account, type: 'Vendor Central', value: num(a.orderedRev), net: num(a.orderedExcRev), orders: num(a.orderedUnits), units: num(a.orderedUnits), returnPct: null /* Vendor Central returns are not taken into account */, prev: a.prevOrderedRev > 0 ? num(a.prevOrderedRev) : null })),
     ]
-    return { title: 'Accounts', rows, hasType: true, netTip: 'Vendor Central rows show ordered revenue ex GST, before returns, so this column is higher than the Net revenue tile (which is after returns). Seller Central rows have no net per row.' }
+    return { title: 'Accounts', rows, hasType: true, netTip: 'Vendor Central rows show ordered revenue ex GST (Vendor Central returns are not taken into account). Seller Central rows have no net per row. Return % is for Seller Central only.' }
   }
   if (id === 'offline') {
     const prev = Object.fromEntries((o.prevBySub || []).map(r => [r.subChannel, r]))

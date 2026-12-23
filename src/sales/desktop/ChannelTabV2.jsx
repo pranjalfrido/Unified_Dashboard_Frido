@@ -70,13 +70,13 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
     const resolved = id !== 'offline'
     const vc = id === 'amazon' && amzView === 'vc'
     return { ...r, label: resolved && !vc ? 'Expected return %' : 'Return %',
-      tip: vc ? 'Vendor Central: returns booked in the period ÷ ordered revenue, from the account rows in the table below, weighted by revenue. Vendor Central has no resolved (expected) return figure.' : resolved
+      tip: vc ? 'Vendor Central returns are not taken into account, so it has no Return %.' : resolved
         ? `Cancellations + RTO + customer returns as % of gross${d2cSub ? ` for ${d2cSub}` : scoped ? ` for ${amzView === 'sc' ? 'Seller Central' : 'Vendor Central'}` : ''}. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post (so it is an expected figure until the data matures). For ${c.name}, same value as its row of the Channels table on the Overview. Change is in points${d2cSub ? ' and is not shown on a sub-tab: the previous period has no return split by sub-channel' : ''}. The Returns card below charts each rate by day where the channel has one.`
         : `Credit notes (incl. GST) as % of gross for ${offSub ? 'this sub-channel' : 'Offline'}; Offline has no cancellations or RTO, credit notes are its returns. Same value as the Offline row of the Channels table on the Overview. Change is in points.` }
   }, [data, id, c, offlineSub, offSub, d2cSub, amzView, scoped])
   const extras = useMemo(() => ({ ...extrasOf(data, id), ...(id === 'offline' ? { credit: offlineCredit(data, offlineSub) } : {}) }), [data, id, offlineSub])
   const cfg = useMemo(() => ({
-    cmpNote, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub), kpis: id === 'amazon' && amzView === 'vc' ? c.kpis.filter(k => k !== 'scGross' && k !== 'aov') : c.kpis, name: d2cSub ? `${c.name} · ${d2cSub}` : c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
+    cmpNote, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub), kpis: id === 'amazon' && amzView === 'vc' ? c.kpis.filter(k => k !== 'scGross' && k !== 'aov' && k !== 'returns') : c.kpis, name: d2cSub ? `${c.name} · ${d2cSub}` : c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
     ret,
   }), [c, id, extras, ret, data, cmpNote, scoped, amzView, view, d2cSub, offSub])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null, d2cSub }), [data, id, offlineSub, prevAll, d2cSub])

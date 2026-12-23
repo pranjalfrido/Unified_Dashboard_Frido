@@ -590,7 +590,11 @@ SELECT
   -- ('true'/'1') at some point historically — CAST to STRING so this keeps working across
   -- either representation instead of erroring on a BOOL/STRING type mismatch.
   CASE WHEN CAST(u.RefundStatus AS STRING) IN ('true', '1') THEN 1 ELSE 0 END AS is_refund,
-  u.Clickpost_Status, u.Unicommerce_Status, u.Order_Status,
+  u.Clickpost_Status, u.Unicommerce_Status,
+  -- Amazon Vendor Central returns are not taken into account (decided 2026-12-23): its 'Return'
+  -- rows stay in gross revenue but read as ordinary sales, so no Vendor Central query sees a
+  -- return (Return % is not shown for it, and its net revenue is gross ex GST).
+  CASE WHEN u.SubChannel = 'Amazon Vendor Central' AND u.Order_Status = 'Return' THEN 'Sales' ELSE u.Order_Status END AS Order_Status,
   u.Dispatch_Date, u.Delivered_Date
 FROM \`frido-429506.production.fact_all_platform_sales_report\` u
 LEFT JOIN pincode_master pm ON u.Pincode IS NOT NULL AND TRIM(CAST(u.Pincode AS STRING)) = pm.pincode
