@@ -22,6 +22,23 @@ function getPool() {
   return _pool;
 }
 
+// Record lookups (lib/lookup): a fixed statement with $1 parameters, read-only, 5 s cap. The id never becomes SQL text.
+export async function queryParams(sql, params = []) {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN READ ONLY');
+    await client.query('SET LOCAL statement_timeout = 5000');
+    const { rows } = await client.query(sql, params);
+    await client.query('COMMIT');
+    return rows;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Same read-only transaction as runSupabase, but returns the rows themselves (for tools that aggregate in code).
 export async function queryRows(sql) {
   const client = await getPool().connect();

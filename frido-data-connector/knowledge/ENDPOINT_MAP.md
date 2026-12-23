@@ -267,3 +267,23 @@ Everything below is additive to the endpoints above; paths and field names are a
 - **`amzVC.accounts[].prevOrderedRev`** (fast phase): Vendor Central ordered revenue of the previous period per account (`amzVCAccountsPrev` query); absent in cached sales files until the hourly job rebuilds them.
 - **B2C unpriced lines (`logistics-cost` / `logistics-cost-data.json`, `health.unpriced_rows`, `health.unpriced_cost`):** B2C invoice lines (total_cost > 0) in months where the pricing run has priced nothing yet; the Cost page shows "N invoice lines (₹X) are uploaded but not priced yet" and hides vs-previous while it is above 0. Same idea as FTL/PTL `b2bTotals.unpriced_rows` / `unpriced_cost`. Absent until the cost cache is rebuilt after release.
 - **Not changed:** `frido-data-connector/lib/` (no copy of the D2C net formula there). **After the merge to main: rebuild the P&L bundle and do a canary redeploy of NavAI** (merging does not redeploy Cloud Run).
+
+## Group 6 — Record lookups (connector-side, `lib/lookup`, 24 Dec 2026; no dashboard endpoint)
+
+One order / AWB / customer / ticket / GRN / PO / CN at a time. The connector answers itself with fixed, parameterised queries (`lib/lookup/queries.js`, named params, LIMIT, 8 GB bytes cap, 8 s job timeout). The model never writes SQL for these. The tables are the ones the dashboard pages read:
+
+| Lookup | Source table (page) | Key columns | Access (admins always) |
+|---|---|---|---|
+| Order (Shopify #MF… / #FM…, Amazon 123-…, AVC…, Flipkart OD…, Blinkit BLI…, Instamart INS…, Zepto ZEP…, International #FRUSA…) | `production.fact_all_platform_sales_report` (Sales), last 800 days, `OrderId` + exchanges `<id>_EX…` | Channel, SubChannel, OrderDate, masterskucode, SubCategory, ItemQty, SellingPrice_Inc_GST (line total), payment_type, Order_Status, Cancelled_At, City, Pincode | Customer Support, Logistics, or Sales for that channel (Sales → All or the channel tab) |
+| … shipment of the order | `production.Clickpost_Shipment_Tracking_Report` (Logistics → Performance), `order_id` / `awb` / `reference_number` / `invoice_number` | courier_partner, clickpost_unified_status, created/pickup/delivery/rto dates, OFD attempts, last failed reason, EDD, zone_by_frido, weight, invoice, from_warehouse | same as order |
+| … return / exchange + refund | `production.Clickpost_Returns_Exchange_Report` (Returns), `forward_order_id` / `forward_awb` / `awb` | return_status, reason, refund_status, refunded_amount, refund_method | same as order |
+| … D2C payment / refund | `production.fact_shopify_myfrido_mobility_all_orders`, `order_name` | financial_status, payment_type, refunded_total_incl_tax, refunds_processed_at | same as order |
+| AWB (11 / 14 digits, SF…MFR, R…MFR) | ClickPost tracking + returns (above) | as above | Logistics or Customer Support |
+| … freight billed | Supabase `public.logistics_invoices_b2c` (Logistics → Cost → B2C), `awb_number` | courier_name, month_year, zone, charged_weight_courier, total_cost | `logistics:cost:*` |
+| … CN | Supabase `public.cn_lost_damage` (Documents → Logistics CN), `awb` / `cn_number` | reason, month, expected_cn, cn_received_amt, cn_number | `documents:logistics-cn` or `logistics:cost:*` |
+| Customer (phone / email) | `fact_shopify_myfrido_mobility_all_orders` (phone / customer_email → customer_id), then `fact_all_platform_sales_report` (Shopify, `CustomerId`) | orders, first / last, spend, AOV, returns % (RTO + CIR ÷ orders), cancelled, last 5 | `customer` or `customer:support` |
+| Ticket (6 digits) / tickets of a customer | `production.cs_dashboard_unified` (Customer → Support), `record_type='ticket'`, `ticket_id` / `customer_key` | source, status, type, disposition, sub_category, created / resolved, SLA, TTR | `customer:support` |
+| GRN (G…), PO, supplier invoice | `production.unicommerce_grn_refined` (Inventory → Inward), `GRNCode` / `POCode` / `GRNInvoiceNo` | GRNDate, Facility, VendorName, ItemSkuCode, QuantityReceived / Rejected, value with taxes | `inventory:inward` |
+| Last N orders of a SKU | `fact_all_platform_sales_report`, last 90 days, `masterskucode` | order, date, channel, qty, price, status | any Sales key |
+
+Privacy: phone → last 4, email → first letter + domain, address → city + pincode; names are never shown. Same for every role and channel, because no dashboard page shows customer contact. Logs hold the lookup type, found and ms only; the missed-questions log (`target: navai_missed`) holds the question with ids, phones and emails scrubbed. Rate limit: `NAVAI_LOOKUP_PER_HOUR` per user (default 30). Not covered: customer search by name + city; Myntra (no orders in the fact table since Nov 2026); marketplace customers (no contact data); refunds outside Shopify.

@@ -1,0 +1,308 @@
+// Record-level lookups (24 Dec 2026), dashboard chat + WhatsApp: an order, AWB, customer, support ticket, GRN / PO, invoice,
+// credit note, or the last N orders of a SKU, answered in code from fixed parameterised queries (lib/lookup/queries.js) on the
+// tables the dashboard pages read. No model call; nothing PII leaves unmasked (lib/lookup/mask.js); access per area
+// (lib/pageAccess.js checkLookup); a per-person rate limit. Logged by the caller as type + found + ms only.
+//
+//   lookupAnswer(text, { user, deps, now }) → null (not a lookup) | { text, tableKeys, meta: { type, found, denied?, limited? } }
+//   deps: { bq(name, params) → rows, pg(name, params) → rows }
+import { detectLookup, optionPick } from './detect.js';
+import { checkLookup } from '../pageAccess.js';
+import { maskPhone, maskEmail, maskKey, phoneKey, emailKey } from './mask.js';
+import { formatRupees, indianInt } from '../format.js';
+
+// ── rate limit and pending options (in memory, per person; nothing about the record is kept) ──
+const PER_HOUR = Math.max(1, Number(process.env.NAVAI_LOOKUP_PER_HOUR) || 30);
+const hits = new Map();      // person → [ms]
+const pending = new Map();   // person → { at, options: [{ type, id, label }] }  (labels are masked)
+const PENDING_MS = 15 * 60 * 1000;
+const who = user => String(user?.email || user?.name || 'anon').toLowerCase();
+export function rateLimited(user, now = Date.now()) {
+  const k = who(user);
+  const list = (hits.get(k) || []).filter(t => now - t < 3600e3);
+  if (list.length >= PER_HOUR) { hits.set(k, list); return true; }
+  list.push(now); hits.set(k, list);
+  return false;
+}
+export function _resetLookups() { hits.clear(); pending.clear(); }
+
+// ── small formatters ──
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// "2026-12-18 14:22:11", "2026-12-18T08:52:11Z", "18-12-2026 14:22" → { iso: '2026-12-18', label: '18 Dec 2026' }
+export function day(v) {
+  const s = String(v ?? '').trim();
+  if (!s || /^(?:null|none|nan|undefined|-)$/i.test(s)) return null;
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (!m) { const x = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(s); if (x) m = [null, x[3], x[2].padStart(2, '0'), x[1].padStart(2, '0')]; }
+  if (!m) return null;
+  return { iso: `${m[1]}-${m[2]}-${m[3]}`, label: `${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}`, short: `${Number(m[3])} ${MON[Number(m[2]) - 1]}` };
+}
+const dl = v => day(v)?.label || null;
+const ds = v => day(v)?.short || null;
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+const rs = n => (n == null || !Number.isFinite(Number(n)) ? '—' : formatRupees(Number(n), { perUnit: Math.abs(Number(n)) < 1e5 }));
+const num = v => (v == null || v === '' ? null : Number(v));
+const last4 = s => `…${String(s).slice(-4)}`;
+const clean = v => (v == null || /^(?:null|none|nan|-)?$/i.test(String(v).trim()) ? null : String(v).trim());
+const CHANNEL_LABEL = { Shopify: 'D2C', Retail: 'EBO', offline_sales: 'Offline' };
+const chName = c => CHANNEL_LABEL[c] || c || '—';
+const STATUS = { InTransit: 'In transit', OutForDelivery: 'Out for delivery', FailedDelivery: 'Delivery failed (NDR)', PickedUp: 'Picked up', PickupPending: 'Pickup pending', OrderPlaced: 'AWB created, not picked up', OriginCityOut: 'In transit', 'RTO-InTransit': 'RTO in transit', 'RTO-Delivered': 'RTO delivered back', 'RTO-Marked': 'RTO marked', Delivered: 'Delivered', Lost: 'Lost', Damaged: 'Damaged' };
+const human = s => STATUS[String(s || '').replace(/\s+/g, '')] || clean(s) || null;
+const SOURCE = 'Source: Logistics (ClickPost tracking) + Sales orders + Returns + Customer Support';
+const notFound = (what, hint) => ({ text: [`**No record found for ${what}.**`, hint || 'Check the id (order ids look like #MF2612345678, 403-1234567-1234567 or OD…; AWBs are the courier\'s tracking number).', '', 'Searched: orders of the last 800 days, ClickPost shipments, returns, support tickets.'].join('\n'), tableKeys: [], meta: { found: false } });
+const deny = (r, type) => ({ text: r.text, tableKeys: [], meta: { type, found: null, denied: true } });
+
+// ── shipments: the forward shipment of an order, and its story ──
+function forward(ships) {
+  return [...ships].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    .find(s => !/reverse|rvp/i.test(String(s.shipment_type || ''))) || ships[0] || null;
+}
+function shipStatus(s) {
+  if (!s) return null;
+  if (clean(s.rto_mark_date)) return `RTO ${ds(s.rto_mark_date) || ''}`.trim() + (/rto-?delivered/i.test(s.clickpost_unified_status) ? ' (back at warehouse)' : '');
+  if (day(s.delivery_date)) return `Delivered ${ds(s.delivery_date)}`;
+  return human(s.clickpost_unified_status) || 'Shipped';
+}
+function timeline(s) {
+  const out = [];
+  if (!s) return out;
+  if (day(s.created_at)) out.push(`AWB created ${dl(s.created_at)}${clean(s.from_warehouse) ? ` · from ${s.from_warehouse}` : ''}`);
+  if (day(s.pickup_date)) out.push(`Picked up ${dl(s.pickup_date)}`);
+  const ofd = [s.out_for_delivery_1st_attempt, s.out_for_delivery_2nd_attempt, s.out_for_delivery_3rd_attempt].map(ds).filter(Boolean);
+  const n = num(s.out_for_delivery_attempts) || ofd.length;
+  if (n) out.push(`Out for delivery: ${n} attempt${n === 1 ? '' : 's'}${ofd.length ? ` (${ofd.join(', ')})` : ''}${clean(s.reason_for_last_failed_delivery) ? ` · last failed: ${s.reason_for_last_failed_delivery}${ds(s.time_stamp_of_last_failed_delivery) ? `, ${ds(s.time_stamp_of_last_failed_delivery)}` : ''}` : ''}`);
+  const edd = day(s.expected_delivery_date_by_courier_partner) || day(s.expected_date_of_delivery_max);
+  const del = day(s.delivery_date);
+  if (del) out.push(`Delivered ${del.label}${edd ? ` · EDD ${edd.short}: ${daysBetween(edd.iso, del.iso) > 0 ? `${daysBetween(edd.iso, del.iso)} day${daysBetween(edd.iso, del.iso) === 1 ? '' : 's'} late` : 'on time'}` : ''}`);
+  else if (edd && !clean(s.rto_mark_date)) out.push(`EDD ${edd.label}`);
+  if (day(s.rto_mark_date)) out.push(`RTO marked ${dl(s.rto_mark_date)}${clean(s.rto_awb) ? ` · return AWB ${s.rto_awb}` : ''}${/rto-?delivered/i.test(s.clickpost_unified_status) ? ' · delivered back' : ''}`);
+  if (!del && !clean(s.rto_mark_date) && clean(s.latest_remark)) out.push(`Latest: ${s.latest_remark}${ds(s.latest_timestamp) ? ` (${ds(s.latest_timestamp)})` : ''}`);
+  return out;
+}
+function returnLines(rets) {
+  return rets.slice(0, 3).map(r => {
+    const kind = clean(r.Return_Type) || (clean(r.exchange_order_id) ? 'Exchange' : 'Return');
+    const refund = num(r.refunded_amount) ? ` · refund ${rs(num(r.refunded_amount))}${clean(r.refund_method) ? ` (${r.refund_method})` : ''}${clean(r.refund_status) ? ` ${String(r.refund_status).toLowerCase()}` : ''}${ds(r.refund_processed_on) ? ` ${ds(r.refund_processed_on)}` : ''}` : clean(r.refund_status) ? ` · refund ${String(r.refund_status).toLowerCase()}` : '';
+    return `${kind} requested ${dl(r.created_at) || '—'}${clean(r.return_reason) ? ` (${r.return_reason}${clean(r.sub_reason) ? ` – ${r.sub_reason}` : ''})` : ''} · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'}${refund}${clean(r.exchange_order_id) ? ` · exchange order ${r.exchange_order_id}` : ''}`;
+  });
+}
+const ticketLine = t => `#${t.ticket_id} ${[clean(t.sub_category) || clean(t.disposition) || clean(t.ticket_type), clean(t.status) || (t.is_resolved ? 'Resolved' : 'Open')].filter(Boolean).join(' · ')} (${ds(t.created) || '—'}, ${clean(t.source) || '—'})`;
+const table = (head, rows) => [`| ${head.join(' | ')} |`, `| ${head.map((h, i) => (i ? '---:' : '---')).join(' | ')} |`, ...rows.map(r => `| ${r.join(' | ')} |`)];
+
+// ── order ──
+async function orderLookup(c, ctx) {
+  const ids = [...new Set(c.candidates.filter(x => x.type === 'order').map(x => x.id).concat(c.type === 'order' ? [c.id] : []))];
+  const base = ids.find(i => /^#MF\d{10}$/.test(i)) || '';
+  const named = ids.filter(i => i.startsWith('#'));
+  const [lines, ships, rets, shop] = await Promise.all([
+    ctx.deps.bq('orderLines', { ids, base }),
+    ctx.deps.bq('shipments', { ids }),
+    ctx.deps.bq('returns', { ids, awbs: [] }),
+    named.length ? ctx.deps.bq('shopifyOrder', { ids: named }) : [],
+  ]);
+  if (!lines.length && !ships.length) return null;
+  const id = lines[0]?.OrderId?.replace(/_EX\d+.*$/, '') || ships[0]?.order_id || c.id;
+  const own = lines.filter(l => l.OrderId === id);
+  const ex = [...new Set(lines.filter(l => l.OrderId !== id).map(l => l.OrderId))];
+  const channel = own[0]?.Channel || (/shopify/i.test(ships[0]?.channel_name || '') ? 'Shopify' : /amazon/i.test(ships[0]?.channel_name || '') ? 'Amazon' : null);
+  const acc = checkLookup(ctx.user, 'order', channel);
+  if (!acc.ok) return deny(acc, 'order');
+  const s = forward(ships.filter(x => !x.order_id || x.order_id === id || ids.includes(x.order_id)));
+  const L = own[0] || {};
+  const sh = shop[0] || {};
+  const cancelled = clean(L.Cancelled_At) || /cancel/i.test(L.Order_Status || '') ? (ds(L.Cancelled_At) ? `Cancelled ${ds(L.Cancelled_At)}` : 'Cancelled') : null;
+  const ret = /^(?:CIR|Exchange)$/i.test(L.Order_Status || '') ? ` · ${L.Order_Status === 'CIR' ? 'return (CIR)' : 'exchange'}` : '';
+  const status = cancelled || (s ? shipStatus(s) + ret : clean(L.Order_Status) || clean(L.FulfilmentStatus) || 'Placed, not shipped yet');
+  const head = `**Order ${id} · ${status}${s ? ` · ${clean(s.courier_partner) || 'courier'} AWB ${last4(s.awb)}` : ''}**`;
+  const value = own.reduce((a, l) => a + (num(l.SellingPrice_Inc_GST) || 0), 0);
+  const units = own.reduce((a, l) => a + (num(l.ItemQty) || 0), 0);
+  const pay = clean(L.payment_type) || clean(sh.payment_type) || clean(s?.payment_mode);
+  const facts = [`Placed ${dl(L.OrderDate) || dl(sh.order_date) || '—'} · ${chName(channel)}${clean(L.SubChannel) ? ` (${L.SubChannel})` : ''}`, pay && `${pay}`, own.length && `${rs(value)} · ${indianInt(units)} unit${units === 1 ? '' : 's'}`,
+    clean(L.City) || clean(s?.drop_city) ? `to ${clean(L.City) || clean(s?.drop_city)} ${clean(L.Pincode) || clean(s?.drop_pincode) || ''}`.trim() : null].filter(Boolean).join(' · ');
+  const out = [head, facts];
+  const tl = [...(cancelled && !s ? [`Cancelled ${dl(L.Cancelled_At) || ''}`.trim()] : []), ...timeline(s), ...returnLines(rets)];
+  if (num(sh.refunded) > 0) tl.push(`Refunded ${rs(num(sh.refunded))}${ds(sh.refunds_processed_at) ? ` on ${ds(sh.refunds_processed_at)}` : ''}${clean(sh.refund_status) ? ` (${String(sh.refund_status).toLowerCase()})` : ''}`);
+  if (clean(L.Customer_Return_Reason) && !rets.length) tl.push(`Return reason: ${L.Customer_Return_Reason}${clean(L.Customer_Sub_Reason) ? ` – ${L.Customer_Sub_Reason}` : ''}`);
+  if (tl.length) out.push('', ...tl.map(x => `- ${x}`));
+  if (own.length) out.push('', ...table(['SKU', 'Product', 'Qty', 'Price'], own.slice(0, 20).map(l => [clean(l.masterskucode) || '—', clean(l.SubCategory) || '—', indianInt(num(l.ItemQty) || 0), rs(num(l.SellingPrice_Inc_GST))])));
+  const more = [s && `AWB ${s.awb} (${clean(s.courier_partner) || '—'})`, s && clean(s.zone_by_frido || s.zone) && `zone ${s.zone_by_frido || s.zone}`, s && num(s.shipment_weight) && `${num(s.shipment_weight)} kg`,
+    s && clean(s.invoice_number) && `invoice ${s.invoice_number}${ds(s.invoice_date) ? ` (${ds(s.invoice_date)})` : ''}`, clean(L.Unicommerce_Status) && `Unicommerce: ${L.Unicommerce_Status}`, ex.length && `exchange orders: ${ex.join(', ')}`].filter(Boolean);
+  if (more.length) out.push('', `Details: ${more.join(' · ')}.`);
+  // customer (masked) and their support tickets (Customer Support access only)
+  const phone = sh.phone || s?.drop_phone, email = sh.email || s?.drop_email;
+  if (phone || email) out.push(`Customer: ${[phone && `phone ${maskPhone(phone)}`, email && maskEmail(email)].filter(Boolean).join(' · ')}.`);
+  if (checkLookup(ctx.user, 'ticket').ok) {
+    const keys = [phoneKey(phone), emailKey(email)].filter(Boolean);
+    const tix = keys.length ? await ctx.deps.bq('ticketsByCustomer', { keys }) : [];
+    if (tix.length) out.push(`Support tickets (this customer): ${tix.slice(0, 3).map(ticketLine).join('; ')}${tix.length > 3 ? `; +${tix.length - 3} more` : ''}.`);
+    else if (keys.length) out.push('Support tickets: none for this customer.');
+  }
+  if (!own.length) out.push('', 'Not in the Sales order table yet (shipment found in ClickPost only).');
+  out.push('', SOURCE + '.');
+  return { text: out.join('\n'), tableKeys: ['Qty', 'Price'], meta: { type: 'order', found: true } };
+}
+
+// ── AWB ──
+async function awbLookup(c, ctx) {
+  const ids = [c.id];
+  const [ships, rets] = await Promise.all([ctx.deps.bq('shipments', { ids }), ctx.deps.bq('returns', { ids: [], awbs: ids })]);
+  const s = ships.find(x => String(x.awb).toUpperCase() === c.id) || ships.find(x => String(x.rto_awb || '').toUpperCase() === c.id) || null;
+  if (!s) return rets.length ? returnAwb(rets[0]) : null;
+  const out = [`**AWB ${s.awb} · ${shipStatus(s)} · ${clean(s.courier_partner) || 'courier'}**`,
+    [clean(s.order_id) && `Order ${s.order_id}`, clean(s.payment_mode) && `${s.payment_mode}${num(s.cod_value) ? ` ${rs(num(s.cod_value))}` : ''}`, clean(s.zone_by_frido || s.zone) && `zone ${s.zone_by_frido || s.zone}`,
+      num(s.shipment_weight) && `${num(s.shipment_weight)} kg`, clean(s.drop_city) && `to ${s.drop_city} ${clean(s.drop_pincode) || ''}`.trim()].filter(Boolean).join(' · ')];
+  const tl = [...timeline(s), ...returnLines(rets)];
+  if (tl.length) out.push('', ...tl.map(x => `- ${x}`));
+  const extra = [];
+  if (checkLookup(ctx.user, 'freight').ok && ctx.deps.pg) {
+    const f = await ctx.deps.pg('freight', [s.awb]).catch(() => null);
+    if (f?.length) extra.push(`Freight billed: ${f.map(r => `${rs(num(r.total_cost))} (${clean(r.month_year) || '—'}${num(r.charged_weight_courier) ? `, ${num(r.charged_weight_courier)} kg charged` : ''}${clean(r.zone) ? `, zone ${r.zone}` : ''})`).join('; ')}`);
+    else if (f) extra.push('Freight: not billed yet (no courier invoice line for this AWB)');
+  }
+  if (checkLookup(ctx.user, 'cn').ok && ctx.deps.pg) {
+    const cn = await ctx.deps.pg('cnByAwb', [String(s.awb).toUpperCase()]).catch(() => null);
+    if (cn?.length) extra.push(`Credit note: ${cn.map(r => `${r.reason}: expected ${rs(num(r.expected_cn))}, ${r.cn_received_amt == null ? 'pending' : `received ${rs(num(r.cn_received_amt))}${clean(r.cn_number) ? ` (${r.cn_number})` : ''}`}`).join('; ')}`);
+  }
+  if (extra.length) out.push('', ...extra.map(x => `${x}.`));
+  out.push('', 'Source: Logistics → Performance (ClickPost tracking)' + (extra.length ? ' + Logistics → Cost / credit notes' : '') + '.');
+  return { text: out.join('\n'), tableKeys: [], meta: { type: 'awb', found: true } };
+}
+function returnAwb(r) {
+  return { text: [`**Return AWB ${r.awb} · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'} · ${clean(r.courier_partner) || 'courier'}**`,
+    [`Order ${clean(r.forward_order_id) || '—'}`, clean(r.Return_Type)].filter(Boolean).join(' · '), '', ...returnLines([r]).map(x => `- ${x}`), '', 'Source: Sales → Returns (ClickPost returns).'].join('\n'), tableKeys: [], meta: { type: 'awb', found: true } };
+}
+
+// ── customer (D2C: the Customer page's customers are Shopify customers) ──
+async function customerLookup(c, ctx) {
+  const phone = c.by === 'phone' ? String(c.id).replace(/\D/g, '').slice(-10) : '';
+  const email = c.by === 'email' ? String(c.id).toLowerCase() : '';
+  const cids = (await ctx.deps.bq('customerIds', { phone, email })).map(r => String(r.customer_id));
+  const keys = [phone || null, email || null].filter(Boolean);
+  const [orders, tix] = await Promise.all([cids.length ? ctx.deps.bq('customerOrders', { cids }) : [], checkLookup(ctx.user, 'ticket').ok ? ctx.deps.bq('ticketsByCustomer', { keys }) : null]);
+  const masked = phone ? `…${phone.slice(-4)}` : maskEmail(email);
+  if (!orders.length && !tix?.length) return null;
+  const live = orders.filter(o => !/cancel/i.test(o.Order_Status || ''));
+  const spend = live.reduce((a, o) => a + (num(o.value) || 0), 0);
+  const returned = orders.filter(o => /^(?:RTO|CIR)$/i.test(o.Order_Status || ''));
+  const dates = orders.map(o => day(o.OrderDate)?.iso).filter(Boolean).sort();
+  const open = (tix || []).filter(t => !t.is_resolved && !/resolved|closed/i.test(t.status || ''));
+  const out = [`**Customer ${masked} · ${indianInt(orders.length)} order${orders.length === 1 ? '' : 's'} · ${rs(spend)} spent · ${orders.length > 1 ? 'repeat' : orders.length ? 'new (1 order)' : 'no D2C orders'}**`];
+  if (orders.length) {
+    out.push([`First order ${dl(dates[0])}`, `last ${dl(dates.at(-1))}`, `AOV ${live.length ? rs(spend / live.length) : '—'}`, `returns ${indianInt(returned.length)} of ${indianInt(orders.length)} (${(returned.length / orders.length * 100).toFixed(0)}%: RTO + CIR)`,
+      `${indianInt(orders.length - live.length)} cancelled`].join(' · '));
+    out.push('', '**Last 5 orders**', '', ...table(['Order', 'Date', 'Status', 'Value', 'City'], orders.slice(0, 5).map(o => [o.OrderId, ds(o.OrderDate) || '—', clean(o.Order_Status) || '—', rs(num(o.value)), clean(o.City) || '—'])));
+  }
+  if (tix) out.push('', tix.length ? `Support tickets: ${indianInt(tix.length)}${tix.length === 10 ? '+' : ''} (${indianInt(open.length)} open) — ${tix.slice(0, 3).map(ticketLine).join('; ')}.` : 'Support tickets: none.');
+  out.push('', 'D2C (Shopify) orders of the last 800 days; returns % = orders that came back (RTO or customer return) ÷ orders. Contact details are masked.', '', 'Source: Customer (D2C orders) + Customer Support.');
+  return { text: out.join('\n'), tableKeys: ['Value'], meta: { type: 'customer', found: true } };
+}
+
+// ── support ticket ──
+async function ticketLookup(c, ctx) {
+  const rows = await ctx.deps.bq('ticket', { id: String(c.id) });
+  const t = rows[0];
+  if (!t) return null;
+  const ttr = num(t.ttr_hours);
+  const out = [`**Ticket #${t.ticket_id} · ${clean(t.status) || (t.is_resolved ? 'Resolved' : 'Open')} · ${clean(t.source) || '—'}**`,
+    [`Created ${dl(t.created) || '—'}`, day(t.resolved) && `resolved ${dl(t.resolved)}${ttr != null ? ` (${ttr < 48 ? `${ttr.toFixed(1)} h` : `${(ttr / 24).toFixed(1)} days`})` : ''}`, clean(t.sla_status) && `SLA ${t.sla_status}`, t.is_escalation && 'escalated'].filter(Boolean).join(' · '),
+    [clean(t.group_name) && `Team ${t.group_name}`, clean(t.ticket_type) && `type ${t.ticket_type}`, clean(t.disposition) && `disposition ${t.disposition}`, [t.sub_category, t.sub_category_2].map(clean).filter(Boolean).join(' › ')].filter(Boolean).join(' · '),
+    `Customer: ${maskKey(t.customer_key).replace(/\.$/, "")}.`];
+  out.push('', 'Source: Customer → Support.');
+  return { text: out.join('\n'), tableKeys: [], meta: { type: 'ticket', found: true } };
+}
+
+// ── GRN / PO / supplier invoice (Inventory → Inward) ──
+async function grnLookup(c, ctx) {
+  const rows = await ctx.deps.bq('grn', { id: c.id });
+  if (!rows.length) return null;
+  const grns = [...new Set(rows.map(r => r.GRNCode))];
+  const recv = rows.reduce((a, r) => a + (num(r.QuantityReceived) || 0), 0), rej = rows.reduce((a, r) => a + (num(r.QuantityRejected) || 0), 0);
+  const val = rows.reduce((a, r) => a + (num(r.ValuesofGoodsReceivedwithtaxes) || 0), 0);
+  const r0 = rows[0];
+  const isPo = grns.length > 1 || (r0.POCode === c.id && r0.GRNCode !== c.id);
+  const head = isPo ? `**PO ${c.id} · ${grns.length} GRN${grns.length === 1 ? '' : 's'} · ${indianInt(recv)} units received · ${clean(r0.VendorName) || '—'}**`
+    : `**GRN ${r0.GRNCode} · ${indianInt(recv)} units received · ${dl(r0.GRNDate) || '—'} · ${clean(r0.Facility) || '—'}**`;
+  const by = new Map();
+  for (const r of rows) { const k = r.ItemSkuCode; const e = by.get(k) || { name: clean(r.ItemTypeName), recv: 0, rej: 0 }; e.recv += num(r.QuantityReceived) || 0; e.rej += num(r.QuantityRejected) || 0; by.set(k, e); }
+  const list = [...by].sort((a, b) => b[1].recv - a[1].recv);
+  const out = [head, [clean(r0.VendorName) && `Vendor ${r0.VendorName}`, clean(r0.POCode) && `PO ${r0.POCode}${ds(r0.PODate) ? ` (${ds(r0.PODate)})` : ''}`, clean(r0.GRNInvoiceNo) && `invoice ${r0.GRNInvoiceNo}`,
+    `${indianInt(rej)} rejected${recv + rej > 0 ? ` (${(rej / (recv + rej) * 100).toFixed(1)}%)` : ''}`, val ? `value ${rs(val)} incl. tax` : null].filter(Boolean).join(' · '), '',
+    ...table(['SKU', 'Item', 'Received', 'Rejected'], list.slice(0, 25).map(([k, e]) => [k, e.name || '—', indianInt(e.recv), indianInt(e.rej)]))];
+  if (list.length > 25) out.push('', `${list.length - 25} more SKUs.`);
+  if (isPo) out.push('', `GRNs: ${grns.slice(0, 10).join(', ')}${grns.length > 10 ? ` +${grns.length - 10} more` : ''}.`);
+  out.push('', 'Source: Inventory → Inward (Unicommerce GRN).');
+  return { text: out.join('\n'), tableKeys: ['Received'], meta: { type: isPo ? 'po' : 'grn', found: true } };
+}
+
+// ── credit note (courier lost / damage / SLA CN) ──
+async function cnLookup(c, ctx) {
+  if (!ctx.deps.pg) return null;
+  const rows = await ctx.deps.pg('cnByNumber', [c.id]);
+  if (!rows.length) return null;
+  const got = rows.reduce((a, r) => a + (num(r.cn_received_amt) || 0), 0), exp = rows.reduce((a, r) => a + (num(r.expected_cn) || 0), 0);
+  return { text: [`**Credit note ${c.id} · ${rs(got)} received of ${rs(exp)} expected · ${rows.length} AWB${rows.length === 1 ? '' : 's'}**`, '',
+    ...table(['AWB', 'Reason', 'Month', 'Expected', 'Received'], rows.map(r => [r.awb, r.reason, ds(r.month) || '—', rs(num(r.expected_cn)), r.cn_received_amt == null ? 'pending' : rs(num(r.cn_received_amt))])),
+    '', 'Source: Documents → Logistics credit notes.'].join('\n'), tableKeys: ['Received'], meta: { type: 'cn', found: true } };
+}
+
+// ── last N orders of a SKU ──
+async function skuOrders(c, ctx) {
+  const rows = await ctx.deps.bq('skuOrders', { sku: c.id, n: c.n || 10 });
+  if (!rows.length) return { text: `**No orders of ${c.id} in the last 90 days.**\n\nSource: Sales orders.`, tableKeys: [], meta: { type: 'sku_orders', found: false } };
+  return { text: [`**Last ${rows.length} order${rows.length === 1 ? '' : 's'} of ${c.id}** · latest ${dl(rows[0].OrderDate)}`, '',
+    ...table(['Order', 'Date', 'Channel', 'Qty', 'Price', 'Status'], rows.map(r => [r.OrderId, ds(r.OrderDate) || '—', chName(r.Channel), indianInt(num(r.ItemQty) || 0), rs(num(r.SellingPrice_Inc_GST)), clean(r.Order_Status) || '—'])),
+    '', 'Last 90 days, all channels. Source: Sales orders.'].join('\n'), tableKeys: ['Qty'], meta: { type: 'sku_orders', found: true } };
+}
+
+const FLOW = { order: orderLookup, invoice: invoiceLookup, awb: awbLookup, customer: customerLookup, ticket: ticketLookup, grn: grnLookup, po: grnLookup, cn: cnLookup, sku_orders: skuOrders };
+async function invoiceLookup(c, ctx) {
+  const ships = await ctx.deps.bq('shipments', { ids: [c.id] });
+  const s = ships.find(x => String(x.invoice_number || '').toUpperCase() === c.id);
+  if (s?.order_id) return orderLookup({ type: 'order', id: s.order_id, candidates: [{ type: 'order', id: s.order_id }] }, ctx);
+  return grnLookup({ type: 'grn', id: c.id }, ctx);   // a supplier invoice on a GRN
+}
+const LABEL = { order: 'an order', awb: 'an AWB (shipment)', customer: 'a customer', ticket: 'a support ticket', grn: 'a GRN', po: 'a purchase order', invoice: 'an invoice', cn: 'a credit note' };
+const optLabel = (x, r) => {
+  const head = String(r.text.split('\n')[0]).replace(/\*\*/g, '');
+  return `${LABEL[x.type] || x.type}: ${head}`;
+};
+
+// Several systems could hold the id: run each, and either answer the one that matched or list the matches as options.
+async function resolve(d, ctx) {
+  const byType = new Map();
+  for (const x of d.candidates) { if (!byType.has(x.type)) byType.set(x.type, { ...x, candidates: d.candidates.filter(y => y.type === x.type) }); }
+  const tries = [...byType.values()].filter(x => checkLookup(ctx.user, x.type).ok);
+  if (!tries.length) { const t0 = [...byType.keys()][0]; return deny(checkLookup(ctx.user, t0), t0); }
+  const all = await Promise.all(tries.map(async x => ({ x, r: await FLOW[x.type](x, ctx) })));
+  const got = all.filter(g => g.r && !g.r.meta?.denied && g.r.meta?.found !== false);
+  if (!got.length && all.some(g => g.r?.meta?.denied)) return all.find(g => g.r?.meta?.denied).r;
+  if (!got.length) return null;
+  if (got.length === 1) return got[0].r;
+  const options = got.map((g, i) => ({ type: g.x.type, id: g.x.id, by: g.x.by, label: `${i + 1}. ${optLabel(g.x, g.r)}` }));
+  pending.set(who(ctx.user), { at: Date.now(), options });
+  return { text: [`**This id matches ${got.length} records.** Which one did you mean?`, '', ...options.map(o => o.label), '', 'Reply with the number.'].join('\n'), tableKeys: [], meta: { type: 'ambiguous', found: true, options: got.length } };
+}
+
+export async function lookupAnswer(text, { user, deps }) {
+  // a number reply to the options just shown
+  const pick = optionPick(text);
+  let d = null;
+  if (pick) {
+    const p = pending.get(who(user));
+    if (!p || Date.now() - p.at > PENDING_MS || !p.options[pick - 1]) return null;
+    const o = p.options[pick - 1];
+    pending.delete(who(user));
+    d = { type: o.type, id: o.id, by: o.by, candidates: [{ type: o.type, id: o.id, by: o.by }] };
+  } else d = detectLookup(text);
+  if (!d) return null;
+  const type = d.type;
+  if (type !== 'ambiguous') {
+    const acc = checkLookup(user, type);
+    if (!acc.ok) return deny(acc, type);
+  }
+  if (rateLimited(user)) return { text: `You've reached the lookup limit (${PER_HOUR} an hour). Try again later.`, tableKeys: [], meta: { type, found: null, limited: true } };
+  const ctx = { user, deps };
+  const r = type === 'ambiguous' ? await resolve(d, ctx) : await FLOW[type](d, ctx);
+  if (r) return { ...r, meta: { type, ...r.meta } };
+  const what = type === 'customer' ? (d.by === 'email' ? `customer ${maskEmail(d.id)}` : `customer ${maskPhone(d.id)}`) : `${LABEL[type] ? LABEL[type].replace(/^an? /, '') : 'id'} ${d.id}`;
+  return { ...notFound(what), meta: { type, found: false } };
+}

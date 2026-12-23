@@ -94,6 +94,36 @@ export function checkProductCost(user) {
   return { ...refuse('P&L → Product Cost Analysis (per-unit cost)'), text: `You don't have access to P&L → Product Cost Analysis on the dashboard, so NavAI can't show per-unit cost. Ask your admin for access.${pnl ? ' You can still ask for COGS by product and month, e.g. "COGS of slippers last month" (the P&L view: COGS amount, per unit and % of net revenue).' : ''}` };
 }
 
+// Record lookups (lib/lookup, 24 Dec 2026): a lookup is allowed only where the person's dashboard pages cover that area.
+//   order / invoice  admins, Customer Support, Logistics, or the Sales tab of the order's channel (sales:all = every channel)
+//   awb              admins, Logistics, Customer Support        · freight on it: Logistics → Cost      · CN: Logistics CN / Cost
+//   customer         admins, Customer Intelligence, Customer Support
+//   ticket           admins, Customer Support (also the tickets section of an order / customer answer)
+//   grn / po         admins, Inventory → Inward
+//   sku_orders       admins, any Sales tab
+const SALES_TAB = { Shopify: 'sales:shopify', Amazon: 'sales:amazon', Flipkart: 'sales:flipkart', Myntra: 'sales:myntra', Blinkit: 'sales:blinkit', Instamart: 'sales:instamart', Zepto: 'sales:zepto', International: 'sales:international', Retail: 'sales:ebo', offline_sales: 'sales:offline', CRED: 'sales:cred', Firstcry: 'sales:firstcry' };
+const LOOKUP_KEYS = {
+  order: ['customer:support', 'logistics', 'sales:*'], invoice: ['customer:support', 'logistics', 'sales:*'],
+  awb: ['logistics', 'customer:support'], freight: ['logistics:cost:*'], cn: ['documents:logistics-cn', 'logistics:cost:*'],
+  customer: ['customer', 'customer:support'], ticket: ['customer:support'], grn: ['inventory:inward'], po: ['inventory:inward'], sku_orders: ['sales:*'],
+};
+const LOOKUP_AREA = { order: 'orders (Sales, Logistics or Customer Support)', invoice: 'orders (Sales, Logistics or Customer Support)', awb: 'Logistics or Customer Support', freight: 'Logistics → Cost Analytics', cn: 'Logistics credit notes', customer: 'Customer Intelligence or Customer Support', ticket: 'Customer Support', grn: 'Inventory → Inward', po: 'Inventory → Inward', sku_orders: 'Sales' };
+// channel: the order's channel once known (an order of a channel whose Sales tab the person lacks is refused unless CS / Logistics)
+export function checkLookup(user, type, channel = null) {
+  if (!hasAccess(user)) return { ok: true };
+  const acc = user.access;
+  const keys = LOOKUP_KEYS[type];
+  if (!keys) return acc.isAdmin ? { ok: true } : { ok: false, denied: true, text: "I can't look that up." };
+  if (acc.isAdmin) return { ok: true };
+  const area = LOOKUP_AREA[type];
+  const deny = { ok: false, denied: true, text: `You don't have access to ${area} on the dashboard, so NavAI can't look this up. Ask your admin for access.` };
+  if ((type === 'order' || type === 'invoice') && channel) {
+    if (anyOf(acc, ['customer:support', 'logistics', 'sales:all'])) return { ok: true };
+    return acc.tabs.includes(SALES_TAB[channel]) ? { ok: true } : { ...deny, text: `You don't have access to Sales → ${channel === 'Retail' ? 'EBO' : channel} (or Logistics / Customer Support) on the dashboard, so NavAI can't show this order. Ask your admin for access.` };
+  }
+  return anyOf(acc, keys) ? { ok: true } : deny;
+}
+
 // inventory_cost tool: Inventory Health → "Inventory cost detail" card (permission inventory:cost).
 export function checkInventoryCost(user) {
   if (!hasAccess(user)) return { ok: true };

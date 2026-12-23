@@ -7,7 +7,11 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import Anthropic from '@anthropic-ai/sdk';
 import { runBigQuery } from './lib/bigquery.js';
-import { runSupabase, queryRows } from './lib/supabase.js';
+import { runSupabase, queryRows, queryParams } from './lib/supabase.js';
+import { lookupAnswer } from './lib/lookup/index.js';
+import { detectLookup, optionPick } from './lib/lookup/detect.js';
+import { liveRunners as lookupRunners } from './lib/lookup/queries.js';
+import { noteMissed } from './lib/missed.js';
 import { runRepo } from './lib/repo.js';
 import { isAllowed, blockReason } from './lib/safety.js';
 import { log } from './lib/logger.js';
@@ -676,11 +680,34 @@ async function handleChat(req, res, inject = null) {
           : c.kind === 'unclear' ? { mode: 'ask', kind: 'unclear' }
             : (isLiquidationTopic(lastUserMsg) ? { mode: 'plan', parse: false, args: {}, kind: 'new request' } : null);
     } else if (flow?.mode === 'ack') flow.kind = 'ack';
+    // Missed questions (lib/missed.js): every failed / "can't find" / hedged answer → one scrubbed log line (no PII, no answer text).
+    let sendMeta = null;
+    { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
       log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false });
       out.send(200, { text: denial, sql: null, model: null, tableKeys: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
       return;
+    }
+    // Record lookups (lib/lookup, 24 Dec 2026): an order / AWB / customer / ticket / GRN / PO / invoice / CN id, or the last N orders
+    // of a SKU, answered in code from fixed parameterised queries; access per area, PII masked, per-person rate limit. Logged as
+    // type + found + ms only (never the id or the record). A lookup that fails answers so — it never falls to free-form SQL.
+    if (!flow && (optionPick(lastUserMsg) || detectLookup(lastUserMsg))) {
+      const lt0 = Date.now();
+      let lk = null;
+      const done = out.status('Looking up the record');
+      try { lk = await withDeadline(lookupAnswer(lastUserMsg, { user, deps: lookupRunners({ getBQ, queryParams }) }), Math.max(3000, B.left() - 1000)); }
+      catch (e) { lk = { text: 'The lookup failed (the data source did not answer). Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: String(e?.code || e?.name || 'error').slice(0, 40) } }; }
+      finally { done?.(); }
+      if (lk === TIMED_OUT) lk = { text: 'The lookup took too long. Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: 'timeout' } };
+      if (lk?.text) {
+        sendMeta = { path: 'lookup', ...lk.meta };
+        const lkTiming = T.finish({ path: 'lookup', kind: lk.meta?.type || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_lookup', allowed: !lk.meta?.denied, type: lk.meta?.type || null, found: lk.meta?.found ?? null, limited: !!lk.meta?.limited, error: lk.meta?.error || null, channel: user.channel || 'dashboard', ms: Date.now() - lt0 });
+        if (lkTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...lkTiming });
+        out.send(200, { text: lk.text, sql: null, model: null, tableKeys: lk.tableKeys || [], fast: true, ...(lkTiming && body?.debugTiming === true ? { timing: lkTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
     }
     // Question understanding (22 Dec 2026, fix 1): metric, entity, channel, period, comparison, breakdown parsed in code before any
     // tool call; follow-ups take the chat's earlier ones. Logged as ids only (chat_timing.intent), never answer text.

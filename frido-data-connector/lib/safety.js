@@ -18,6 +18,8 @@ const PII_COLUMNS = [
   'customer_name', 'customer_email', 'customer_phone',
   'phone', 'mobile', 'contact', 'address', 'buyer_name',
   'buyer_phone', 'buyer_email', 'shipping_address',
+  // ClickPost tracking / returns contact columns (24 Dec 2026: record lookups read these only inside lib/lookup, masked)
+  'drop_phone', 'drop_email', 'drop_name', 'drop_address', 'pickup_phone', 'pickup_email', 'pickup_name', 'pickup_address', 'customer_key',
 ];
 
 // Blocked shell ops for repo target
@@ -47,7 +49,9 @@ function extractColumnsFromAst(ast) {
   function walk(node) {
     if (!node || typeof node !== 'object') return;
     if (node.type === 'column_ref' && node.column) {
-      const col = typeof node.column === 'string' ? node.column : (node.column?.name || node.column?.value || String(node.column));
+      // node-sql-parser 5 nests the name: column = { expr: { type: 'default', value: 'drop_phone' } } (fixed 24 Dec 2026; it read '[object Object]')
+      const c = node.column;
+      const col = typeof c === 'string' ? c : (c?.expr?.value ?? c?.name ?? c?.value ?? String(c));
       columns.push(col.toLowerCase());
     }
     if (node.type === 'select' && node.columns === '*') columns.push('*');
@@ -131,7 +135,7 @@ function checkSql(cmd, target) {
     const selectedCols = extractColumnsFromAst(ast);
     if (!selectedCols.includes('*')) {
       for (const col of selectedCols) {
-        if (PII_COLUMNS.includes(col)) {
+        if (PII_COLUMNS.includes(String(col).toLowerCase())) {
           return { ok: false, reason: `column '${col}' contains PII and cannot be selected` };
         }
       }

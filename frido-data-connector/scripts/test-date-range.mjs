@@ -331,6 +331,14 @@ const EXPECT = {
   293: "null",
   294: "null",
   295: "mtd 2026-12-01..2026-12-14",
+  296: "null",   // 24 Dec: record lookups (ids are never dates)
+  297: "null",
+  298: "null",
+  299: "null",
+  300: "null",
+  301: "null",
+  302: "null",
+  303: "null",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
