@@ -11,7 +11,7 @@
 //   intentBlock(intent) → the text put in front of the question for the model
 //   intentLog(intent)   → a small object for chat_timing (ids and kinds only)
 //   headlineGuard(text, intent, opts) → { text, fixed: reason | null }
-import { resolveDateRange, rangeLabel } from './dateRange.js';
+import { resolveDateRange, rangeLabel, previousPeriod } from './dateRange.js';
 import { METRICS, PNL_CHANNELS, periodType, sourcesFor } from './metricRegistry.js';
 import { buildCatalog, matchProducts, tokens } from './productMatch.js';
 import { nowInstant } from './dates.js';
@@ -101,6 +101,11 @@ function findEntity(text, names) {
   return null;
 }
 
+// "Why did <metric> rise / fall / change in <period>" is a comparison even without "vs": the period against its like-for-like
+// previous period (a month against the previous month, MTD against the same days, any range against the same length before), so
+// both sides come from the same page code and the answer states the change first (23 Dec 2026: "Why did D2C S&D % increase in
+// Nov" went to the agent with no comparison and quoted an Oct S&D % of 5.0% taken from another table).
+export const WHY_CHANGE = /\b(?:why|what (?:drove|caused|made|explains?)|reasons? (?:for|behind)|explain|how come|driver)\b[^?]*?\b(?:increas\w*|decreas\w*|rise|rising|rose|risen|fall\w*|fell|drop\w*|jump\w*|spik\w*|declin\w*|grow\w*|grew|(?:go|gone|went|going) (?:up|down)|chang\w*|mov\w*|improv\w*|worsen\w*|dip\w*|higher|lower|up|down)\b/i;
 function parseOne(text, { now, names }) {
   const t = lower(text);
   const { ids } = findMetrics(text);
@@ -118,6 +123,11 @@ function parseOne(text, { now, names }) {
       const d = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 864e5) + 1;
       comparison = { current: { start: range.start, end: range.end, label: range.label }, previous: { start: range.compare.start, end: range.compare.end, label: range.compare.label }, days: d(range.start, range.end), previousDays: d(range.compare.start, range.compare.end) };
       comparison.likeForLike = comparison.days === comparison.previousDays || (period.kind === 'month' && range.compare.kind === 'month');
+    } else if (WHY_CHANGE.test(t) && !range.empty && ['month', 'last_month', 'mtd', 'range', 'last_week', 'wtd', 'last_n_days'].includes(range.base_kind || range.kind)) {
+      const prev = previousPeriod({ kind: range.base_kind || range.kind, start: range.start, end: range.end });
+      const d = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 864e5) + 1;
+      comparison = { current: { start: range.start, end: range.end, label: range.label }, previous: { start: prev.start, end: prev.end, label: prev.label }, days: d(range.start, range.end), previousDays: d(prev.start, prev.end), implied: true };
+      comparison.likeForLike = comparison.days === comparison.previousDays || ['month', 'last_month'].includes(range.base_kind || range.kind);
     }
   }
   const b = BREAKDOWN.exec(t);
@@ -125,7 +135,7 @@ function parseOne(text, { now, names }) {
   let channels = chans;
   if (sub?.[2] && !channels.includes(sub[2])) channels = [...channels, sub[2]];
   if (sub?.[0] === 'quick_commerce' && !channels.length) channels = ['blinkit', 'zepto', 'instamart'];
-  return { metrics: ids, entity, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t) };
+  return { metrics: ids, entity, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
 }
 
 const isEmpty = p => !p.metrics.length && !p.entity && !p.channels.length && !p.period && !p.subChannel;

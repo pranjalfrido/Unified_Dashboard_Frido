@@ -65,8 +65,10 @@ const qa = 'Posture corrector pro D2C ROAS last month';
   const m3 = await ask('last 3 months', [...h, 'and CM2?']); show('last 3 months', m3);
   if (m3 !== 'skip') {
     for (const [mon, s, e] of [['Sep 2026', '2026-09-01', '2026-09-30'], ['Oct 2026', '2026-10-01', '2026-10-31'], ['Nov 2026', '2026-11-01', '2026-11-30']]) {
-      const x = await row('shopify', s, e, 'Orthotics Posture Corrector Pro');
+      // the 20 Oct saved Sep payload is an older shape the page code misreads (D2C net ₹1.77 Cr vs Sales ₹22.6 Cr): blank + note (23 Dec 2026)
+      let x = null; try { x = await row('shopify', s, e, 'Orthotics Posture Corrector Pro'); } catch (err) { if (err?.code !== 'PNL_MISREAD') throw err; }
       const c = cell(m3.text, mon);
+      if (!x) { ok(c && c.every(v => v === '—') && new RegExp(`${mon}: can't be read from the data`).test(m3.text), `"last 3 months" ${mon} misread payload = blank row + note (${c})`); continue; }
       ok(c && c[1] === R(x.cm2) && c[0] === (x.cm2Pct == null ? '—' : PC(x.cm2Pct)), `"last 3 months" ${mon} = page row (${c})`);
     }
   }

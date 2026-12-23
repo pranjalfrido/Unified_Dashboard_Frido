@@ -37,12 +37,35 @@ export function rowsFor(summary, entity) {
 }
 
 const MIN_REV = 100;   // financialRows.js MIN_REV_FOR_RATIOS
+// Implausible ratios (23 Dec 2026, "Why did D2C S&D % increase in Nov" quoted an Oct S&D % of 5.0%): every % is checked against
+// its own ₹ amount ÷ net revenue. The page divides by COVERED net (products with a cost / rate), so small gaps are normal; a %
+// outside its possible range, or more than 2x away from amount ÷ net (and over 5 points), is recomputed from the amounts, or
+// dropped (shown "—") when the amounts can't support one either. Never a number the amounts contradict.
+const RATIO = { cogsPct: ['cogs', 0, 100], sndPct: ['snd', 0, 100], spendPct: ['spend', 0, 300], gmPct: ['gm', -300, 100], cm1Pct: ['cm1', -300, 100], cm2Pct: ['cm2', -300, 100] };
+export function plausibleRatios(v) {
+  if (!v) return v;
+  const fixed = [];
+  for (const [k, [amt, lo, hi]] of Object.entries(RATIO)) {
+    if (!(k in v)) continue;
+    const p = v[k], a = v[amt], n = v.net;
+    const re = a != null && n > 0 ? a / n * 100 : null;
+    const inRange = x => x != null && Number.isFinite(x) && x >= lo && x <= hi;
+    if (p == null) continue;
+    const far = re != null && Math.abs(p - re) > 5 && (Math.sign(p) !== Math.sign(re) || Math.max(Math.abs(p), Math.abs(re)) / Math.max(1e-9, Math.min(Math.abs(p), Math.abs(re))) > 2);
+    if (inRange(p) && !far) continue;
+    v[k] = inRange(re) ? re : null;
+    fixed.push(k);
+  }
+  if (fixed.length) v.ratioFixed = fixed;
+  return v;
+}
+
 // One product row: the drawer's values as they are. Several rows (a category): the page's Total-row formula.
 export function valuesOf(rows) {
   if (!rows?.length) return null;
   if (rows.length === 1) {
     const r = rows[0];
-    return { units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnRev: r.totalReturnRev, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndPct: r.sndPct, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated };
+    return plausibleRatios({ units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnRev: r.totalReturnRev, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndPct: r.sndPct, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated });
   }
   const t = rows.reduce((s, r) => ({
     gross: s.gross + r.gross, excRev: s.excRev + r.excRev, net: s.net + r.net, units: s.units + r.units, totalReturnRev: s.totalReturnRev + r.totalReturnRev, spend: s.spend + (r.spend || 0),
@@ -53,12 +76,12 @@ export function valuesOf(rows) {
   const gm = t.anyCosted ? t.netCovered - t.cogs : null;
   const cm1 = t.anyCm1 ? t.cm1 : null;
   const cm2 = cm1 != null ? cm1 - t.spend : null;
-  return {
+  return plausibleRatios({
     units: t.units, asp: t.units > 0 ? t.gross / t.units : 0, gross: t.gross, excRev: t.excRev, net: t.net, returnRev: t.totalReturnRev, returnPct: t.gross > 0 ? t.totalReturnRev / t.gross * 100 : 0,
     cogs: t.anyCosted ? t.cogs : null, cogsPct: t.netCovered > MIN_REV ? t.cogs / t.netCovered * 100 : null, gm, gmPct: t.netCovered > MIN_REV && gm != null ? gm / t.netCovered * 100 : null,
     snd: t.anySnd ? t.snd : null, sndPct: t.sndNetCovered > MIN_REV ? t.snd / t.sndNetCovered * 100 : null, cm1, cm1Pct: cm1 != null && t.cm1NetCovered > MIN_REV ? cm1 / t.cm1NetCovered * 100 : null,
     spend: t.spend, roas: t.spend > 0 ? t.excRev / t.spend : null, beRoas: cm1 > 0 ? t.excRev / cm1 : null, cm2, cm2Pct: cm2 != null && t.cm1NetCovered > MIN_REV ? cm2 / t.cm1NetCovered * 100 : null,
-  };
+  });
 }
 
 // A channel tab's KPIs (the P&L page's own kpiSummary) in the same shape.
@@ -68,11 +91,11 @@ export function channelValues(s) {
   // gross ex GST is not in the channel summary: the page's ROAS × ad spend gives it back (ROAS = gross ex GST ÷ ad spend)
   const roas = k.roas ?? s.roas ?? null;
   const excRev = s.cm1ExcRev ?? k.cm1ExcRev ?? (roas != null && s.spend > 0 ? roas * s.spend : null);
-  return {
+  return plausibleRatios({
     units: s.units, orders: s.orders, asp: s.units > 0 ? s.gross / s.units : null, gross: s.gross, excRev, net: s.net, returnRev: s.returnRev, returnPct: s.returnRev != null && s.gross ? s.returnRev / s.gross * 100 : null,
     cogs: s.cogs, cogsPct: k.cogsPct ?? s.cogsPct, gm: s.gm, gmPct: k.gmPct ?? s.gmPct, snd: s.snd, sndPct: k.sndPct ?? s.sndPct, cm1: s.cm1, cm1Pct: k.cm1Pct ?? s.cm1Pct,
     spend: s.spend, spendPct: k.spendPct ?? s.spendPct, roas, beRoas: excRev != null && s.cm1 > 0 ? excRev / s.cm1 : null, cm2: s.cm2, cm2Pct: k.cm2Pct ?? s.cm2Pct,
-  };
+  });
 }
 
 // ── formatting ──

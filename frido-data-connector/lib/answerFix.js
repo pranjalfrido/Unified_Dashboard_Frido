@@ -540,6 +540,69 @@ export function quantityBackstop(question, text, missing = []) {
 }
 
 // ── all ──────────────────────────────────────────────────────────────────────
+
+// ── 5. answer-shape guards for every answer (23 Dec 2026) ───────────────────
+// (a) a heading that promises N items ("Top 5 drivers", "3 reasons:") carries the number of items actually under it.
+// (b) tables never keep an all-empty / all-"—" column, nor a row without a label.
+// (c) no raw decimals: 1602.98 → 1,603; 19.502375% → 19.5%; 3.62981x → 3.63x.
+const WORD_N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const ITEM_NOUN = '(?:drivers?|reasons?|factors?|causes?|things|items|points|takeaways|insights?|actions?|steps|checks?|products?|skus?|categories|couriers?|states?|channels?|campaigns?|risks?|changes|movers|highlights|issues|fixes|suggestions|recommendations)';
+const PROMISE = new RegExp(`^(\\s*(?:#{1,6}\\s+|\\*\\*)?[^|\\n]{0,60}?\\b(?:top\\s+)?)(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)(\\s+(?:[A-Za-z&-]+\\s+){0,2}${ITEM_NOUN}\\b)`, 'i');
+const isItem = l => /^\s*(?:[-*•]|\d{1,2}[.)])\s+\S/.test(l);
+export function headingCounts(text) {
+  const L = String(text).split('\n');
+  for (let i = 0; i < L.length; i++) {
+    const line = L[i];
+    if (isRow(line) || isItem(line)) continue;
+    const isHead = /^\s*#{1,6}\s/.test(line) || /^\s*\*\*[^*]+\*\*:?\s*$/.test(line) || /:\s*\**\s*$/.test(line);
+    if (!isHead) continue;
+    const m = PROMISE.exec(line); if (!m) continue;
+    const promised = WORD_N[m[2].toLowerCase()] ?? Number(m[2]);
+    let j = i + 1; while (j < L.length && !L[j].trim()) j++;
+    let n = 0;
+    if (isRow(L[j] || '') && isSep(L[j + 1] || '')) { let k = j + 2; while (k < L.length && isRow(L[k])) { if (!isTotalCell(cellsOf(L[k])[0])) n++; k++; } }
+    else { let k = j; while (k < L.length && (isItem(L[k]) || (L[k].trim() && /^\s{2,}\S/.test(L[k])))) { if (isItem(L[k]) && !/^\s{2,}/.test(L[k])) n++; k++; } }
+    if (!n || n === promised) continue;
+    const num = /^\d/.test(m[2]) ? String(n) : (Object.keys(WORD_N).find(w => WORD_N[w] === n) || String(n));
+    const word = /^[A-Z]/.test(m[2]) ? num[0].toUpperCase() + num.slice(1) : num;
+    L[i] = line.replace(PROMISE, (all, a, _n, c) => `${a}${word}${n === 1 ? c.replace(/s\b(?!.*\bs\b)/, '') : c}`);
+  }
+  return L.join('\n');
+}
+const EMPTY_CELL = c => /^(?:|—|–|-|n\/a|na|null|undefined)$/i.test(plainCell(c));
+export function tableLabels(text) {
+  const L = String(text).split('\n');
+  const blocks = tableBlocks(L).reverse();
+  for (const b of blocks) {
+    const head = cellsOf(L[b.start]);
+    const rows = L.slice(b.start + 2, b.end).map(cellsOf);
+    if (!rows.length) continue;
+    const keep = head.map((h, ci) => !(rows.every(r => EMPTY_CELL(r[ci] ?? '')) && (EMPTY_CELL(h) || ci === 0 || rows.length > 0)));
+    if (keep.every(k => !k)) continue;
+    const cut = r => r.filter((_, ci) => keep[ci]);
+    const kept = rows.filter(r => !EMPTY_CELL(cut(r)[0] ?? ''));
+    if (!kept.length) continue;
+    const out = [cut(head), cut(head).map(() => '---'), ...kept.map(cut)].map(r => `| ${r.join(' | ')} |`);
+    if (keep.every(Boolean) && kept.length === rows.length) continue;
+    L.splice(b.start, b.end - b.start, ...out);
+  }
+  return L.join('\n');
+}
+export function rawDecimals(text) {
+  return String(text).split('\n').map(line => {
+    if (/^\s*\|[\s:|-]+\|\s*$/.test(line) || /https?:\/\//.test(line)) return line;
+    return line
+      // 19.502375% → 19.5%
+      .replace(/(?<![\w.])(-?\d+\.\d{2,})(\s?%)/g, (m, v, p) => `${Number(v).toFixed(1)}${p}`)
+      // 3.62981x / ×
+      .replace(/(?<![\w.])(\d+\.\d{3,})(\s?[x×])(?![A-Za-z])/g, (m, v, p) => `${Number(v).toFixed(2)}${p}`)
+      // bare 1602.98 / 1602.9834 (no unit, not a date or version, not after ₹ which is handled elsewhere)
+      .replace(/(?<![\w.,₹\/:-])(\d{3,})\.(\d{1,})(?![\d.]|\s?(?:%|[x×]|Cr|L|K|cr|lakh|crore)\b)/g, (m, a, b) => indianInt(Math.round(Number(`${a}.${b}`))))
+      // bare 0.53821 / 12.34567 (3+ decimals, no unit) → 2 decimals
+      .replace(/(?<![\w.,₹\/:-])(\d{1,2})\.(\d{3,})(?![\d.%]|\s?(?:%|Cr|L|K)\b)/g, (m, a, b) => Number(`${a}.${b}`).toFixed(2));
+  }).join('\n');
+}
+
 export function finishAnswer(text, opts = {}) {
   const fixes = [];
   let t = String(text);
@@ -560,5 +623,8 @@ export function finishAnswer(text, opts = {}) {
   step('unsettled', unsettledFix(t, opts.unsettled));
   step('length', trimToLimit(t, opts.limit));
   step('table_titles', tableTitles(t));
+  step('raw_decimals', rawDecimals(t));
+  step('table_labels', tableLabels(t));
+  step('heading_count', headingCounts(t));
   return { text: t, fixes, claims: c.fixes };
 }

@@ -308,6 +308,7 @@ const EXPECT = {
   270: "null",
   271: "null",
   272: "mtd 2026-12-01..2026-12-14",
+  273: "month 2026-11-01..2026-11-30",   // 23 Dec: why-question, compare comes from lib/intent.js (implied)
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

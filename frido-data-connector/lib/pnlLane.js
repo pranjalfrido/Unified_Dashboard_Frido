@@ -100,7 +100,12 @@ export async function pnlLaneAnswer(intent, question, deps) {
     if (want.kind === 'months') {
       const ranges = monthRanges(period);
       const months = [];
-      for (const r of ranges) { const g = await deps.getSummary(tab, r.start, r.end); months.push({ ...r, values: valuesFor(g.summary, entity) }); }
+      // a month the page code cannot read as the page shows it (older data shape, lib/pnlHeadless.js misreadCheck) is shown as
+      // "—" with one line saying so; the other months stay (23 Dec 2026)
+      for (const r of ranges) {
+        try { const g = await deps.getSummary(tab, r.start, r.end); months.push({ ...r, values: valuesFor(g.summary, entity) }); }
+        catch (e) { if (e?.code !== 'PNL_MISREAD') throw e; months.push({ ...r, values: null }); notes.push(`${periodName(r.start, r.end)}: can't be read from the data as the P&L page shows it (older data), so it is left blank.`); }
+      }
       const t = monthsTable({ months, entity, channel: want.channel, metrics: want.metrics });
       return t ? { ...t, text: notes.length ? t.text.replace('\n\n', `\n${notes.join('\n')}\n\n`) : t.text, meta: { kind: 'pnl_months', tab, n: months.length } } : null;
     }

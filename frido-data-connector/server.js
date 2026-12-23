@@ -860,6 +860,7 @@ const httpServer = http.createServer(async (req, res) => {
       const toolTexts = [];     // everything the tools returned: the only numbers an answer may contain
       let syncCompare = null;   // complete-day compare when the current period's last day is still syncing (lib/syncDay.js)
       let lastTsv = '';         // the last table a tool returned (used to rebuild a table if the answer's numbers do not check out)
+      let tsvCount = 0;         // how many tool results carried a table: the rebuild is only safe when there was one (23 Dec 2026, see below)
       if (computed) toolTexts.push(computed.text);
       // Items 16/17: the period resolved in code (whole Mon–Sun weeks, same weekdays for "this week", weekday names from code).
       const latestQ = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
@@ -1065,7 +1066,7 @@ ${last.content}`;
           }
           if (result.ok && !result.denied && typeof result.text === 'string') {
             if (block.name !== 'load_knowledge') toolTexts.push(result.text);
-            if (block.name !== 'find_product' && block.name !== 'load_knowledge' && /\n[^\n]*\t/.test(result.text)) lastTsv = result.text;
+            if (block.name !== 'find_product' && block.name !== 'load_knowledge' && /\n[^\n]*\t/.test(result.text)) { lastTsv = result.text; tsvCount++; }
           }
           if (result.skus) for (const [k, v] of result.skus) seenSkus.set(k, v);
           if (result.note) syncNotes.add(result.note);
@@ -1211,7 +1212,9 @@ ${last.content}`;
         if (odd.length) {
           let replaced = 'none';
           if (computed) { finalText = computed.text; replaced = computed.kind; }
-          else if (lastTsv) {
+          // Only when ONE tool table came back: with several (Nov P&L, Oct P&L, the Dec pnl-data file) the last one can be another
+          // period, and swapping it in put a wrong-period figure under the asked heading (23 Dec 2026, Oct S&D % 5.0%). Else drop.
+          else if (lastTsv && tsvCount === 1) {
             const md = tsvToMarkdown(lastTsv);
             if (md) { finalText = replaceTables(finalText, md); replaced = 'last_tool_table'; }
             const oddSet = new Set(unverified(finalText, known));

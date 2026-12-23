@@ -92,6 +92,23 @@ async function loadPayload(start, end) {
   return data;
 }
 
+// Older-month guard (23 Dec 2026). The page code is today's; a payload saved or served in an older shape can be misread by it
+// (the 20 Oct saved Sep payload gives D2C net ₹1.77 Cr where Sales says ₹22.7 Cr, and its ratios are then nonsense). The same
+// payload carries the Sales page's own channel net (chMap), which the P&L net equals within 2.5% on every current payload
+// (checked on 5 saved months, all 11 tabs). More than 10% apart = the period was not read as the page shows it: fail the run,
+// so no answer quotes its numbers or ratios.
+const SALES_KEY = { shopify: 'Shopify', amazon: 'Amazon', flipkart: 'Flipkart', ebo: 'EBO', offline: 'offline_sales', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', cred: 'CRED', firstcry: 'Firstcry', myntra: 'Myntra' };
+export const MISREAD_LIMIT = 0.10;
+export function misreadCheck(tab, start, end, data, summary) {
+  const salesNet = Number(data?.chMap?.[SALES_KEY[tab]]?.netRev) || 0, pageNet = Number(summary?.net) || 0;
+  if (salesNet > 1e5 && Math.abs(pageNet / salesNet - 1) > MISREAD_LIMIT) {
+    const L = v => `₹${(v / 1e5).toFixed(2)} L`;
+    const err = new Error(`P&L for ${start} to ${end} could not be read as the P&L page shows it (page net ${L(pageNet)} vs Sales net ${L(salesNet)} in the same data — older data shape). Do not quote any P&L number or ratio for this period; say it can't be read from the data.`);
+    err.code = 'PNL_MISREAD';
+    throw err;
+  }
+}
+
 // tab: shopify (D2C) | amazon | flipkart | ebo | offline | blinkit | zepto | instamart | cred | firstcry | myntra
 // payload: an /api/bq-shaped object already in memory (the snapshot's pnl-data file, lib/pnlCache.js pre-warm); else fetched.
 async function runPnlOnce({ tab, start, end, data: payload }) {
@@ -111,6 +128,7 @@ async function runPnlOnce({ tab, start, end, data: payload }) {
         onSummary: values => { clearTimeout(timer); resolve(values); },
       }));
     });
+    misreadCheck(tab, start, end, data, summary);
     return summary;
   } finally {
     root.unmount();

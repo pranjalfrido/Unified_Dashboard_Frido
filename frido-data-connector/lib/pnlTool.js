@@ -136,7 +136,8 @@ export async function runPnlTool(args = {}, seen) {
   const got = await getPnlSummary(tab, start, end);
   const s = got.summary;
   const hit = got.source === 'live' ? null : got;
-  const k = s.kpi || {};
+  // the page's percentages, checked against their own ₹ amounts (lib/pnlProduct.js plausibleRatios)
+  const k = channelValues(s) || {};
   const exact = verified().has(tab) || verified().has(key);
   const cogsLines = await cogsMonths(start, end);
   const rows = [
@@ -156,6 +157,7 @@ export async function runPnlTool(args = {}, seen) {
     `returns_pct_of_gross\t${s.returnRev != null && s.gross ? pct((s.returnRev / s.gross) * 100) : 'n/a'}`,
     `cogs_pct_of_net\t${pct(k.cogsPct)}`, `gross_margin_pct\t${pct(k.gmPct)}`, `snd_pct\t${pct(k.sndPct)}`, `cm1_pct\t${pct(k.cm1Pct)}`,
     `marketing_pct_of_net\t${pct(k.spendPct)}`, `cm2_pct\t${pct(k.cm2Pct)}`, `roas\t${k.roas == null ? 'n/a' : k.roas.toFixed(2)}`,
+    k.ratioFixed ? `RATIO CHECK: ${k.ratioFixed.join(', ')} recomputed from the ₹ amounts (the page's % did not match them)${k.ratioFixed.some(x => k[x] == null) ? '; n/a = cannot tell from the data' : ''}.` : null,
     `orders\t${s.orders == null ? 'n/a' : indianInt(s.orders)}`, `units\t${s.units == null ? 'n/a' : indianInt(s.units)}`,
   ].filter(l => l != null);
   if (args.breakdown) lines.push(...productMarginLines(s.margins));
