@@ -25,6 +25,10 @@ const T = {
   shop: '`frido-429506.production.fact_shopify_myfrido_mobility_all_orders`',
   cs: '`frido-429506.production.cs_dashboard_unified`',
   grn: '`frido-429506.production.unicommerce_grn_refined`',
+  fulfil: '`frido-429506.production.fact_fulfillment`',
+  uc: '`frido-429506.production.Unicommerce_Sale_Orders_Report`',
+  fba: '`frido-429506.Frido_BigQuery.Frido_AmazonSeller_FBAAmazonFulfilledShipmentsReport`',
+  myntra: '`frido-429506.production.fact_myntra_orders_report`',
 };
 const DAYS = 800;   // customer history searched
 // id series key, same as scripts/build-lookup-anchors.mjs (prefix 3)
@@ -61,6 +65,46 @@ export const SQL = {
     FROM ${T.ship}
     WHERE awb IN UNNEST(@awbs)
     LIMIT 20`,
+  // 23 Dec 2026 (canary 00154: a Bluedart AWB from 18 Dec answered "No record found"): before "not found", every table that
+  // stores a tracking number is searched with NO date window, in one query reading only the id columns and one date column
+  // per table (awbWhere). The hit's own table is then read for that one AWB (awbDetail*; the raw ClickPost feed by partition).
+  // Ids are compared upper-cased and trimmed; the variants come from lib/lookup/index.js awbVariants.
+  // stage 1 (~330 MB billed): ClickPost report (all dates) + fulfilment (every aggregator) + ClickPost returns + Unicommerce + Myntra + Shopify
+  awbWhere: `SELECT src, id, day FROM (
+      SELECT 'clickpost' AS src, awb AS id, SUBSTR(created_at, 1, 10) AS day FROM ${T.ship} WHERE UPPER(TRIM(awb)) IN UNNEST(@awbs) OR UPPER(TRIM(rto_awb)) IN UNNEST(@awbs)
+      UNION ALL SELECT 'fulfillment', awb, CAST(DATE(fulfillment_creation_date) AS STRING) FROM ${T.fulfil} WHERE UPPER(TRIM(awb)) IN UNNEST(@awbs) OR UPPER(TRIM(rto_awb)) IN UNNEST(@awbs)
+      UNION ALL SELECT 'clickpost_returns', awb, CAST(partition_date AS STRING) FROM ${T.rawRet} WHERE UPPER(TRIM(awb)) IN UNNEST(@awbs) OR UPPER(TRIM(forward_awb)) IN UNNEST(@awbs)
+      UNION ALL SELECT 'unicommerce', TrackingNumber, CAST(DATE(OrderDate) AS STRING) FROM ${T.uc} WHERE UPPER(TRIM(TrackingNumber)) IN UNNEST(@awbs)
+      UNION ALL SELECT 'myntra', order_tracking_number, CAST(created_on AS STRING) FROM ${T.myntra} WHERE UPPER(TRIM(order_tracking_number)) IN UNNEST(@awbs)
+      UNION ALL SELECT 'shopify', waybill, CAST(order_date_ist AS STRING) FROM ${T.shop} WHERE UPPER(TRIM(waybill)) IN UNNEST(@awbs)
+    ) LIMIT 50`,
+  // stage 2, only when stage 1 found nothing (~900 MB): every partition of the raw ClickPost feed (AWB + RTO AWB) + Amazon FBA
+  awbWhereDeep: `SELECT src, id, day FROM (
+      SELECT 'clickpost' AS src, awb AS id, CAST(partition_date AS STRING) AS day FROM ${T.rawShip} WHERE UPPER(TRIM(awb)) IN UNNEST(@awbs) OR UPPER(TRIM(rto_awb)) IN UNNEST(@awbs)
+      UNION ALL SELECT 'amazon_fba', tracking_number, SUBSTR(shipment_date, 1, 10) FROM ${T.fba} WHERE UPPER(TRIM(tracking_number)) IN UNNEST(@awbs)
+    ) LIMIT 50`,
+  // the raw ClickPost keys of one AWB around a known day (also finds it when stored with spaces / lower case)
+  shipKeysNear: `SELECT DISTINCT awb, order_id, CAST(partition_date AS STRING) AS day
+    FROM ${T.rawShip}
+    WHERE partition_date BETWEEN @from AND @to AND (UPPER(TRIM(awb)) IN UNNEST(@awbs) OR UPPER(TRIM(rto_awb)) IN UNNEST(@awbs))
+    LIMIT 20`,
+  // detail of an AWB found only outside ClickPost (one AWB; read only when awbWhere found it there)
+  awbDetailFulfil: `SELECT awb, rto_awb, order_id, sales_channel AS channel, courier_partner AS courier, unified_status AS status, CAST(DATE(fulfillment_creation_date) AS STRING) AS created,
+      CAST(DATE(pickup_date) AS STRING) AS picked, CAST(actual_delivery_date AS STRING) AS delivered, CAST(DATE(rto_mark_date) AS STRING) AS rto_marked
+    FROM ${T.fulfil} WHERE UPPER(TRIM(awb)) IN UNNEST(@awbs) OR UPPER(TRIM(rto_awb)) IN UNNEST(@awbs)
+    ORDER BY updated_at DESC LIMIT 1`,
+  awbDetailUc: `SELECT TrackingNumber AS awb, DisplayOrderCode AS order_id, ChannelName AS channel, ShippingCourier AS courier, COALESCE(ShippingTrackingStatus, ShippingPackageStatusCode, SaleOrderItemStatus) AS status,
+      CAST(DATE(OrderDate) AS STRING) AS created, CAST(DATE(DispatchDate_dtm) AS STRING) AS picked, CAST(DATE(DeliveryTime_dtm) AS STRING) AS delivered, CAST(DATE(ReturnDate_dtm) AS STRING) AS rto_marked
+    FROM ${T.uc} WHERE UPPER(TRIM(TrackingNumber)) IN UNNEST(@awbs) LIMIT 1`,
+  awbDetailMyntra: `SELECT order_tracking_number AS awb, order_release_id AS order_id, 'Myntra' AS channel, courier_code AS courier, order_status AS status, CAST(created_on AS STRING) AS created,
+      CAST(shipped_on AS STRING) AS picked, CAST(delivered_on AS STRING) AS delivered, CAST(rto_creation_date AS STRING) AS rto_marked
+    FROM ${T.myntra} WHERE UPPER(TRIM(order_tracking_number)) IN UNNEST(@awbs) LIMIT 1`,
+  awbDetailShop: `SELECT waybill AS awb, order_name AS order_id, 'Shopify' AS channel, CAST(NULL AS STRING) AS courier, fulfillment_shipment_status AS status, CAST(order_date_ist AS STRING) AS created,
+      CAST(NULL AS STRING) AS picked, CAST(NULL AS STRING) AS delivered, CAST(NULL AS STRING) AS rto_marked
+    FROM ${T.shop} WHERE UPPER(TRIM(waybill)) IN UNNEST(@awbs) LIMIT 1`,
+  awbDetailFba: `SELECT tracking_number AS awb, amazon_order_id AS order_id, 'Amazon (FBA)' AS channel, carrier AS courier, 'Shipped by Amazon (FBA)' AS status, SUBSTR(purchase_date, 1, 10) AS created,
+      SUBSTR(shipment_date, 1, 10) AS picked, CAST(NULL AS STRING) AS delivered, CAST(NULL AS STRING) AS rto_marked
+    FROM ${T.fba} WHERE UPPER(TRIM(tracking_number)) IN UNNEST(@awbs) LIMIT 1`,
   shipDetail: `SELECT awb, order_id, courier_partner, clickpost_unified_status, created_at, pickup_date, delivery_date, rto_mark_date, rto_awb,
       out_for_delivery_attempts, out_for_delivery_1st_attempt, out_for_delivery_2nd_attempt, out_for_delivery_3rd_attempt,
       reason_for_last_failed_delivery, time_stamp_of_last_failed_delivery, expected_delivery_date_by_courier_partner, shipment_weight,

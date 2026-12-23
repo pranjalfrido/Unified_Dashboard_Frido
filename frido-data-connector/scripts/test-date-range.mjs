@@ -335,6 +335,9 @@ const EXPECT = {
   305: "last_month 2026-11-01..2026-11-30",
   306: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
   307: "null",
+  308: "null",   // 23 Dec: AWB lookup (no date), loss lists
+  309: "null",
+  310: "last_month 2026-11-01..2026-11-30",
   296: "null",   // 24 Dec: record lookups (ids are never dates)
   297: "null",
   298: "null",

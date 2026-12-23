@@ -36,7 +36,17 @@ const SHIP = [
   { awb: '20000000000001', order_id: '#MF2600000003', courier_partner: 'Delhivery', clickpost_unified_status: 'RTO-Delivered', created_at: '2026-11-02 12:00:00', pickup_date: '2026-11-03 12:00:00', rto_mark_date: '2026-11-09 12:00:00', rto_awb: '20000000000009', payment_mode: 'COD', cod_value: '1999', drop_city: 'Pune', drop_phone: P1 },
   { awb: '30000000002', order_id: '#MF9000000002', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-01 10:00:00', delivery_date: '2026-12-04 10:00:00', drop_city: 'Mumbai', drop_phone: P2 },
 ];
-const RET = [{ awb: 'R0000000001MFR', forward_order_id: '#MF2600000001', forward_awb: '10000000001', courier_partner: 'Delhivery', created_at: '2026-12-20 10:00:00', return_status: 'Approved', clickpost_unified_status: 'PickedUp', Return_Type: 'Return', return_reason: 'Size issue', sub_reason: 'Too small', refund_status: 'Processed', refunded_amount: '1999', refund_method: 'UPI', refund_processed_on: '2026-12-22' }];
+// 23 Dec 2026 golden case (canary 00154, "What's the status of the below awb …": a Bluedart AWB created 6 days earlier answered
+// "No record found"). Synthetic stand-ins: 90000000017 sits in a gap of its anchor series whose window misses its day; 90000000025
+// is 40 days old (outside every window); 90000000033 is stored with a trailing space and is only in the raw feed (not the report);
+// 70000000041 is only a Unicommerce tracking number; 90000000058 is only the forward AWB of a return pickup.
+SHIP.push(
+  { awb: '90000000017', order_id: '#MF2600000090', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-17 12:00:00', pickup_date: '2026-12-18 10:00:00', delivery_date: '2026-12-21 14:00:00', drop_city: 'Pune' },
+  { awb: '90000000025', order_id: '#MF2600000091', courier_partner: 'Bluedart', clickpost_unified_status: 'InTransit', created_at: '2026-11-13 12:00:00', pickup_date: '2026-11-14 10:00:00', drop_city: 'Pune' },
+  { awb: '90000000033 ', order_id: '#MF2600000092', courier_partner: 'Delhivery', clickpost_unified_status: 'Delivered', created_at: '2026-10-02 12:00:00', delivery_date: '2026-10-06 12:00:00', drop_city: 'Nashik', rawOnly: true },
+);
+const OTHER = [{ src: 'unicommerce', awb: '70000000041', order_id: 'MYN0000000001', channel: 'Myntra', courier: 'Ekart', status: 'DELIVERED', created: '2026-12-10', picked: '2026-12-11', delivered: '2026-12-14', rto_marked: null }];
+const RET = [{ awb: 'R0000000002MFR', forward_order_id: '#MF2600000093', forward_awb: '90000000058', courier_partner: 'Bluedart Reverse', created_at: '2026-12-22 10:00:00', return_status: 'Approved', clickpost_unified_status: 'PickupPending', Return_Type: 'Return', return_reason: 'Size issue' }, { awb: 'R0000000001MFR', forward_order_id: '#MF2600000001', forward_awb: '10000000001', courier_partner: 'Delhivery', created_at: '2026-12-20 10:00:00', return_status: 'Approved', clickpost_unified_status: 'PickedUp', Return_Type: 'Return', return_reason: 'Size issue', sub_reason: 'Too small', refund_status: 'Processed', refunded_amount: '1999', refund_method: 'UPI', refund_processed_on: '2026-12-22' }];
 const SHOP = [
   { order_name: '#MF2600000001', order_date: '2026-12-12', financial_status: 'paid', payment_type: 'Prepaid', refunded: 0, phone: P1, email: E1, customer_id: '7000000000001' },
   { order_name: '#MF2600000003', order_date: '2026-11-02', financial_status: 'pending', payment_type: 'COD', refunded: 0, phone: P1, email: E1, customer_id: '7000000000001' },
@@ -57,6 +67,7 @@ const CN = [{ awb: '20000000000001', reason: 'Lost/Damage', month: '2026-11-01',
 
 const calls = [];
 const in_ = (v, arr) => (arr || []).includes(v);
+const inU = (v, arr) => v != null && (arr || []).includes(String(v).toUpperCase().trim());   // the SQL's UPPER(TRIM(..)) IN UNNEST
 const dayOf = v => String(v || '').slice(0, 10);
 const inWin = (v, p) => { assert.ok(p.from && p.to, 'every windowed query gets from / to'); const d = dayOf(v); return d >= p.from && d <= p.to; };
 const TODAY = '2026-12-23';
@@ -64,7 +75,9 @@ const TODAY = '2026-12-23';
 const base = '2024-01-01', dn = iso => Math.round((Date.parse(iso) - Date.parse(base)) / 864e5);
 _setAnchors({ base, built: '2026-12-22', prefix: { orders: 3, awbs: 3 },
   orders: { 'MF|10|260|': [[dn('2026-12-11'), '2600000000', '2600000000'], [dn('2026-12-12'), '2600000001', '2600000002']] },
-  awbs: { '|11|100|': [[dn('2026-12-12'), '10000000001', '10000000002']] } });
+  awbs: { '|11|100|': [[dn('2026-12-12'), '10000000001', '10000000002']],
+    // the 900… series: 90000000017 falls between two days' ranges → an anchor window of 8–11 Dec that misses its real day (17 Dec)
+    '|11|900|': [[dn('2026-12-09'), '90000000001', '90000000010'], [dn('2026-12-10'), '90000000020', '90000000030']] } });
 const deps = {
   today: TODAY,
   bq: async (name, p) => {
@@ -75,6 +88,13 @@ const deps = {
       case 'orderDays': return [...new Set(FACT.filter(r => inWin(r.OrderDate, p) && (in_(r.OrderId, p.ids) || (p.base && r.OrderId.startsWith(`${p.base}_EX`)))).map(r => dayOf(r.OrderDate)))].sort().map(d => ({ d }));
       case 'shipKeysByOrder': return SHIP.filter(r => inWin(r.created_at, p) && in_(r.order_id, p.ids)).map(r => ({ awb: r.awb, order_id: r.order_id, day: dayOf(r.created_at) }));
       case 'shipKeysByAwb': return SHIP.filter(r => inWin(r.created_at, p) && in_(r.awb, p.awbs)).map(r => ({ awb: r.awb, day: dayOf(r.created_at) }));
+      case 'awbWhere': return [
+        ...SHIP.filter(r => !r.rawOnly && (inU(r.awb, p.awbs) || inU(r.rto_awb, p.awbs))).map(r => ({ src: 'clickpost', id: r.awb, day: dayOf(r.created_at) })),
+        ...RET.filter(r => inU(r.awb, p.awbs) || inU(r.forward_awb, p.awbs)).map(r => ({ src: 'clickpost_returns', id: r.awb, day: dayOf(r.created_at) })),
+        ...OTHER.filter(r => inU(r.awb, p.awbs)).map(r => ({ src: r.src, id: r.awb, day: r.created }))];
+      case 'awbWhereDeep': return SHIP.filter(r => inU(r.awb, p.awbs) || inU(r.rto_awb, p.awbs)).map(r => ({ src: 'clickpost', id: r.awb, day: dayOf(r.created_at) }));
+      case 'shipKeysNear': return SHIP.filter(r => inWin(r.created_at, p) && (inU(r.awb, p.awbs) || inU(r.rto_awb, p.awbs))).map(r => ({ awb: r.awb, order_id: r.order_id, day: dayOf(r.created_at) }));
+      case 'awbDetailUc': return OTHER.filter(r => r.src === 'unicommerce' && inU(r.awb, p.awbs));
       case 'awbDay': return SHIP.filter(r => in_(r.awb, p.awbs)).map(r => ({ awb: r.awb, order_id: r.order_id, day: dayOf(r.created_at) }));
       case 'shipDetailByAwb': return SHIP.filter(r => dayOf(r.created_at) === p.day && in_(r.awb, p.awbs)).map(r => ({ ...r, shipment_type: 'Forward' }));
       case 'shipDetail': return SHIP.filter(r => dayOf(r.created_at) === p.day && in_(r.order_id, p.ids) && in_(r.awb, p.awbs)).map(r => ({ ...r, shipment_type: 'Forward' }));
@@ -230,15 +250,30 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
   ok(!c.some(x => ['shipments', 'customerIds', 'customerOrders'].includes(x.name)), '7b no report-table / customer query on the order path');
   ok(c.filter(x => x.name === 'shipDetail').length === 1 && c.find(x => x.name === 'shipDetail').p.day === '2026-12-12', '7b shipment detail reads ONE partition (the AWB creation day)');
   ({ r, c } = await run('order MF2600000003'));   // newer than its anchor block, really placed 2 Nov → widened once
-  ok(r.meta.found && r.meta.widened === 1 && c.filter(x => x.name === 'orderLines').map(x => span(x.p)).join(',') === '13,1' && span(c.find(x => x.name === 'orderDays').p) === 91, `7b a miss in the id window widens to 90 days: day probe, then one day of full rows (${c.filter(x => x.name === 'orderLines').map(x => span(x.p))})`);
+  ok(r.meta.found && r.meta.widened === 2 && c.filter(x => x.name === 'orderLines').map(x => span(x.p)).join(',') === '13,1' && c.filter(x => x.name === 'orderDays').map(x => span(x.p)).join(',') === '15,91', `7b a miss in the id window still tries the 14-day default, then widens to 90 days: day probes, then one day of full rows (${c.filter(x => x.name === 'orderLines').map(x => span(x.p))})`);
   ({ r, c } = await run('order 403-0000000-0000001', u(['sales:amazon'])));
   ok(r.meta.found && r.meta.widened === 0 && span(c.find(x => x.name === 'orderDays').p) === LADDER.orders[0] + 1 && span(c.find(x => x.name === 'orderLines').p) === 1, '7b an Amazon id (no anchor) probes the 14-day default for its day, then reads that day');
   ({ r, c } = await run('awb 10000000001', LOG));
   ok(r.meta.found && span(c.find(x => x.name === 'shipKeysByAwb').p) <= 5 && !c.some(x => x.name === 'shipments'), '7b anchored AWB: a few days of keys, no report table');
   ({ r, c } = await run('awb 20000000000001', LOG));   // no anchor, created 2 Nov
-  ok(r.meta.found && r.meta.widened === 1 && c.filter(x => x.name === 'shipKeysByAwb').length === 1 && c.filter(x => x.name === 'awbDay').length === 1 && c.some(x => x.name === 'shipDetail'), '7b unanchored old AWB: 14 days, then one all-time day probe, then a pruned detail');
+  ok(r.meta.found && r.meta.widened === 1 && c.filter(x => x.name === 'shipKeysByAwb').length === 1 && c.filter(x => x.name === 'awbWhere').length === 1 && c.some(x => x.name === 'shipKeysNear') && c.some(x => x.name === 'shipDetail'), '7b unanchored old AWB: 14 days, then one no-window probe, then keys near its day and a pruned detail');
   ({ r, c } = await run('awb 99999999999', LOG));
-  ok(r.meta.found === false && c.filter(x => x.name === 'shipKeysByAwb').length === LADDER.awbs.length && c.filter(x => x.name === 'awbDay').length === 1 && r.meta.widened === 1, '7b not found only after the window and the all-time probe');
+  ok(r.meta.found === false && c.filter(x => x.name === 'shipKeysByAwb').length === LADDER.awbs.length && c.filter(x => x.name === 'awbWhere').length === 1 && c.filter(x => x.name === 'awbWhereDeep').length === 1 && r.meta.searchedAll, '7b not found only after the window and BOTH no-window stages (every partition)');
+  ok(/Searched every date in: ClickPost shipments \(incl\. RTO AWBs\) and returns, fulfilment/.test(r.text), '7b the not-found answer says every date and every source was searched');
+  // ── 23 Dec 2026 golden: the canary 00154 AWB miss ──
+  ({ r, c } = await run("What's the status of the below awb 90000000017", LOG));
+  ok(r.meta.found && /^\*\*AWB 90000000017 · Delivered 21 Dec · Bluedart\*\*/.test(r.text) && c.filter(x => x.name === 'shipKeysByAwb').length === 2 && !c.some(x => /^awbWhere/.test(x.name)), `7b golden: anchor window misses, the 14-day default still runs and finds it (${c.map(x => x.name).join(' ')})`);
+  ({ r, c } = await run("What's the status of the below awb\n90000000017", LOG));
+  ok(r.meta.found, '7b golden: the AWB on the next line');
+  ({ r, c } = await run('awb 9000 0000 025 status', LOG));
+  ok(r.meta.found && /AWB 90000000025 · /.test(r.text) && c.some(x => x.name === 'awbWhere') && !c.some(x => x.name === 'awbWhereDeep'), '7b typed in groups + 40 days old: stage-1 probe finds it, stage 2 not run');
+  ({ r, c } = await run('awb 0090000000033', LOG));
+  ok(r.meta.found && /AWB 90000000033/.test(r.text) && c.some(x => x.name === 'awbWhereDeep'), '7b leading zeros + stored with a trailing space + only in the raw feed: stage 2 (every partition) finds it');
+  ({ r, c } = await run('awb 70000000041', LOG));
+  ok(r.meta.found && r.meta.source === 'unicommerce' && /found in Unicommerce sale orders/.test(r.text) && /Delivered 14 Dec/.test(r.text), '7b only in Unicommerce: answered from that record, says where it was found');
+  ({ r, c } = await run('awb 90000000058', LOG));
+  ok(r.meta.found && /forward shipment of order #MF2600000093 · a return pickup was raised/.test(r.text), '7b only the forward AWB of a return pickup: answered from the returns feed');
+  ok(!JSON.stringify(r.meta).includes('90000000058'), '7b the lookup meta (logged) never carries the AWB');
   ok(c.every(x => x.name !== 'shipDetail' && x.name !== 'shipDetailByAwb'), '7b a miss reads no detail');
   ({ r, c } = await run('R0000000001MFR', LOG));
   ok(r.meta.found && /^\*\*Return AWB R0000000001MFR/.test(r.text) && c.every(x => x.name === 'returns'), '7b a return AWB reads only the returns feed');

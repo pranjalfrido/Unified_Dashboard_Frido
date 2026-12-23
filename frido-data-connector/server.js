@@ -58,6 +58,7 @@ import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseC
 import { parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
 import { checkToolSource } from './lib/metricRegistry.js';
 import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
+import { lossListAnswer } from './lib/lossList.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
@@ -765,7 +766,10 @@ async function handleChat(req, res, inject = null) {
     }
     if (intent && !flow) {
       let lane = null;
-      try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      // loss / negative-margin lists (lib/lossList.js, 23 Dec 2026): ranked by the asked margin, negatives only, ₹ + % per line
+      try { lane = await withDeadline(lossListAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (lane === TIMED_OUT) lane = null;
+      if (!lane?.text) try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) { lane = null; T.count('pnl_lane_timeout'); }
       if (lane?.text) {
         const laneTiming = T.finish({ path: 'pnl_lane', kind: lane.meta?.kind || (lane.denied ? 'denied' : null), ...out.timingExtra() });

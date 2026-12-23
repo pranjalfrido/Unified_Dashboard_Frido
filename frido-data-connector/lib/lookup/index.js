@@ -62,11 +62,22 @@ export const LADDER = { orders: [14, 90, 800], awbs: [14], returnAwbs: [30, 400]
 // after the order: returns are read for RET_DAYS, a customer's tickets for TIX_DAYS (the returns feed is not clustered, so
 // every extra day is billed; an old order with the default 200 days read ~48 MB of returns alone)
 export const RET_DAYS = 75, TIX_DAYS = 60;
-function windows(kind, id, today) {
+// the id's own window first, then every ladder window that the anchor window does not already cover (23 Dec 2026: an AWB's
+// anchor window replaced the whole AWB ladder, so a miss there skipped the default 14 days)
+export function windows(kind, id, today) {
   const a = windowFor(kind, id, today);
   const ladder = LADDER[kind].map(d => ({ from: addDays(today, -d), to: today, how: `${d}d` }));
-  return a ? [a, ...ladder.slice(1)] : ladder;
+  return a ? [a, ...ladder.filter(w => !(a.from <= w.from && w.to <= a.to))] : ladder;
 }
+// An AWB as people type it: spaces, dashes, dots, quotes, lower case, a leading zero added or dropped by a spreadsheet.
+// → the upper-cased forms to look for (the stored AWB is compared UPPER(TRIM(..)) in SQL).
+export function awbVariants(id) {
+  const core = String(id || '').toUpperCase().replace(/[\s.'"`_-]+/g, '');
+  const out = new Set([String(id || '').toUpperCase().trim(), core]);
+  if (/^\d+$/.test(core)) { out.add(core.replace(/^0+/, '')); if (core.length < 14) out.add(`0${core}`); }
+  return [...out].filter(x => x && x.length >= 6).slice(0, 6);
+}
+const sameAwb = (a, ids) => ids.includes(String(a || '').toUpperCase().trim()) || ids.includes(String(a || '').toUpperCase().replace(/[\s.'"`_-]+/g, ''));
 // keys (awb + order id + creation day) → the latest snapshot of each AWB, one partition per day, pruned by the order-id cluster
 async function shipmentRows(ctx, keys) {
   const byDay = new Map();
@@ -194,7 +205,7 @@ async function orderLookup(c, ctx) {
 
 // ── AWB ──
 async function awbLookup(c, ctx) {
-  const ids = [c.id];
+  const ids = awbVariants(c.id);
   const today = ctx.today;
   // a return pickup AWB (R…MFR) lives only in the returns feed
   if (/^R\d+MFR$/.test(c.id)) {
@@ -209,12 +220,32 @@ async function awbLookup(c, ctx) {
     keys = await ctx.deps.bq('shipKeysByAwb', { awbs: ids, from: w.from, to: w.to });
     if (keys.length) break;
   }
-  if (!keys.length) { tried++; keys = await ctx.deps.bq('awbDay', { awbs: ids }); }
+  // no window (23 Dec 2026): stage 1 = ClickPost report, fulfilment, returns, Unicommerce, Myntra, Shopify (~480 MB);
+  // stage 2 = every raw ClickPost partition + Amazon FBA (~1.2 GB), only when stage 1 found nothing
+  let where = [];
+  if (!keys.length) {
+    tried++; where = await ctx.deps.bq('awbWhere', { awbs: ids });
+    if (!where.length) { tried++; where = await ctx.deps.bq('awbWhereDeep', { awbs: ids }); }
+    ctx.searchedAll = true;
+    const days = [...new Set(where.filter(w => /^clickpost$|^fulfillment$|^shopify$|^unicommerce$/.test(w.src) && /^\d{4}-\d{2}-\d{2}/.test(w.day || '')).map(w => String(w.day).slice(0, 10)))].sort();
+    if (days.length) keys = await ctx.deps.bq('shipKeysNear', { awbs: ids, from: addDays(days[0], -3), to: minIso(today, addDays(days.at(-1), 10)) });
+  }
   ctx.widened = Math.max(0, tried - 1);
-  if (!keys.length) return null;
+  if (!keys.length) {
+    // found only outside the ClickPost shipment feed: a return pickup, or a marketplace / aggregator record
+    const ret = where.find(w => w.src === 'clickpost_returns');
+    if (ret) { const r = await ctx.deps.bq('returns', { ids: [], awbs: ids, from: String(ret.day).slice(0, 10), to: minIso(today, addDays(String(ret.day).slice(0, 10), 2)) }); if (r.length) return forwardFromReturn(r, ids) || returnAwb(r[0]); }
+    for (const src of ['fulfillment', 'unicommerce', 'myntra', 'shopify', 'amazon_fba']) {
+      if (!where.some(w => w.src === src)) continue;
+      const q = { fulfillment: 'awbDetailFulfil', unicommerce: 'awbDetailUc', myntra: 'awbDetailMyntra', shopify: 'awbDetailShop', amazon_fba: 'awbDetailFba' }[src];
+      const d = (await ctx.deps.bq(q, { awbs: ids }))[0];
+      if (d) return otherSourceAwb(d, src, ctx);
+    }
+    return null;
+  }
   const d0 = String(keys[0].day).slice(0, 10);
   const [ships, rets] = await Promise.all([shipmentRows(ctx, keys), ctx.deps.bq('returns', { ids: [], awbs: ids, from: d0, to: minIso(today, addDays(d0, RET_DAYS)) })]);
-  const s = ships.find(x => String(x.awb).toUpperCase() === c.id) || null;
+  const s = ships.find(x => sameAwb(x.awb, ids)) || ships.find(x => sameAwb(x.rto_awb, ids)) || null;
   if (!s) return rets.length ? returnAwb(rets[0]) : null;
   if (!clean(s.zone_by_frido || s.zone) && ctx.deps.pg) { const z = await ctx.deps.pg('zone', [s.awb]).catch(() => null); if (z?.[0]?.zone) s.zone = `${z[0].zone} (courier bill)`; }
   const out = [`**AWB ${s.awb} · ${shipStatus(s)} · ${clean(s.courier_partner) || 'courier'}**`,
@@ -235,6 +266,21 @@ async function awbLookup(c, ctx) {
   if (extra.length) out.push('', ...extra.map(x => `${x}.`));
   out.push('', 'Source: Logistics → Performance (ClickPost tracking)' + (extra.length ? ' + Logistics → Cost / credit notes' : '') + '.');
   return { text: out.join('\n'), tableKeys: [], meta: { type: 'awb', found: true, widened: ctx.widened } };
+}
+// the AWB asked about is the forward AWB of a return pickup (the forward shipment itself is not in the feed)
+function forwardFromReturn(rows, ids) {
+  const r = rows.find(x => sameAwb(x.forward_awb, ids));
+  if (!r) return null;
+  return { text: [`**AWB ${r.forward_awb} · forward shipment of order ${clean(r.forward_order_id) || '—'} · a return pickup was raised**`,
+    `Return AWB ${r.awb} (${clean(r.courier_partner) || 'courier'}) · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'}`, '', ...returnLines([r]).map(x => `- ${x}`), '',
+    'The forward shipment is not in the ClickPost shipment feed; this is from the returns feed.', '', 'Source: Sales → Returns (ClickPost returns).'].join('\n'), tableKeys: [], meta: { type: 'awb', found: true, source: 'clickpost_returns' } };
+}
+const SRC_LABEL = { fulfillment: 'Fulfilment (all couriers and aggregators)', unicommerce: 'Unicommerce sale orders', myntra: 'Myntra orders report', shopify: 'Shopify orders (waybill)', amazon_fba: 'Amazon FBA shipments' };
+function otherSourceAwb(d, src, ctx) {
+  const st = d.rto_marked ? `RTO ${ds(d.rto_marked) || ''}`.trim() : d.delivered ? `Delivered ${ds(d.delivered)}` : human(d.status) || clean(d.status) || 'status not recorded';
+  const tl = [d.created && `Created ${dl(d.created)}`, d.picked && `Picked up / dispatched ${dl(d.picked)}`, d.delivered && `Delivered ${dl(d.delivered)}`, d.rto_marked && `RTO marked ${dl(d.rto_marked)}`].filter(Boolean);
+  return { text: [`**AWB ${d.awb} · ${st}${clean(d.courier) ? ` · ${d.courier}` : ''}**`, [clean(d.order_id) && `Order ${d.order_id}`, clean(d.channel)].filter(Boolean).join(' · '),
+    ...(tl.length ? ['', ...tl.map(x => `- ${x}`)] : []), '', `Not in the ClickPost shipment feed; found in ${SRC_LABEL[src]}.`, '', `Source: ${SRC_LABEL[src]}.`].join('\n'), tableKeys: [], meta: { type: 'awb', found: true, source: src, widened: ctx.widened } };
 }
 function returnAwb(r) {
   return { text: [`**Return AWB ${r.awb} · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'} · ${clean(r.courier_partner) || 'courier'}**`,
@@ -375,6 +421,7 @@ export async function lookupAnswer(text, { user, deps }) {
   refreshTail(deps);   // newer ids than the anchors file (not awaited; at most every 12 h)
   const r = type === 'ambiguous' ? await resolve(d, ctx) : await FLOW[type](d, ctx);
   if (r) return { ...r, meta: { type, ...r.meta } };
+  if (type === 'awb') return { text: [`**No record found for AWB ${d.id}.**`, 'Searched every date in: ClickPost shipments (incl. RTO AWBs) and returns, fulfilment (all couriers and aggregators), Unicommerce, Myntra, Shopify waybills and Amazon FBA. Check the number with the courier.'].join('\n'), tableKeys: [], meta: { type, found: false, widened: ctx.widened, searchedAll: !!ctx.searchedAll } };
   const what = type === 'customer' ? (d.by === 'email' ? `customer ${maskEmail(d.id)}` : `customer ${maskPhone(d.id)}`) : `${LABEL[type] ? LABEL[type].replace(/^an? /, '') : 'id'} ${d.id}`;
   return { ...notFound(what), meta: { type, found: false, widened: ctx.widened } };
 }

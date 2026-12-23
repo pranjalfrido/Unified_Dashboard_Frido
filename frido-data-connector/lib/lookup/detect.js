@@ -77,6 +77,11 @@ export function detectLookup(text0) {
   if (PO_FORMAT.test(text) && (say.po || short)) return one('po', PO_FORMAT.exec(text)[0].toUpperCase());
   if (GRN_FORMAT.test(text) && short && words(t) <= 4) return one('grn', GRN_FORMAT.exec(text)[0].toUpperCase());
 
+  // an AWB typed in groups ("awb 9077 5455 993", "tracking no 1234-5678-901") → one id without the separators
+  if (say.awb) {
+    const m = /\b(?:awb|tracking|docket|waybill|consignment)\b[^\d\n]{0,24}(\d{2,8}(?:[ -]\d{2,8}){1,5})(?![\d])/i.exec(text);
+    if (m && m[1].replace(/\D/g, '').length >= 8 && m[1].replace(/\D/g, '').length <= 22) return one('awb', m[1].replace(/\D/g, ''));
+  }
   // an id word followed by a code with letters ("invoice INSOPS123456", "cn CN/BD/1234", "po DEL1234/2025-26")
   for (const k of ['invoice', 'cn', 'po', 'awb', 'ticket']) {
     if (!say[k]) continue;
