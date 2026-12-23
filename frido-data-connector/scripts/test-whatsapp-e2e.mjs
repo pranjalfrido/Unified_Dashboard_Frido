@@ -8,7 +8,8 @@ process.env.PORT = '0';
 process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-not-used';
 process.env.LOG_STDOUT = '0';
 process.env.NAVAI_API_SECRET = 'e2e-navai-secret-0123456789-0123456789';   // test value only
-const { chatInProcess, httpServerForTests } = await import('../server.js');
+process.env.CONNECTOR_API_KEY = 'e2e-connector-key-0123456789';   // test value only
+const { chatInProcess, httpServerForTests, previewAuth } = await import('../server.js');
 const { createWhatsApp } = await import('../lib/whatsapp.js');
 
 let n = 0; const fails = [];
@@ -45,8 +46,8 @@ ok(direct.text && reply.replace(/^\*|\*$/g, '') === direct.text.replace(/\.$/, '
   if (!srv.listening) await new Promise(r => srv.once('listening', r));
   const url = `http://127.0.0.1:${srv.address().port}/whatsapp/preview`;
   const { request } = await import('node:http');
-  const call = headers => new Promise(resolve => {
-    const body = JSON.stringify({ phone: 'abc', text: 'x' });
+  const call = (headers, extra = {}) => new Promise(resolve => {
+    const body = JSON.stringify({ phone: 'abc', text: 'x', ...extra });
     const r = request(url, { method: 'POST', agent: false, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), ...headers } }, res => {
       let s = ''; res.on('data', c => { s += c; }); res.on('end', () => { let j = null; try { j = JSON.parse(s); } catch { /* */ } resolve({ status: res.statusCode, body: j }); });
     });
@@ -57,6 +58,28 @@ ok(direct.text && reply.replace(/^\*|\*$/g, '') === direct.text.replace(/\.$/, '
   ok((await call({ 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) })).status === 401, 'a Meta signature does not open preview');
   const good = await call({ 'x-navai-secret': process.env.NAVAI_API_SECRET });
   ok(good.status === 400 && good.body?.error === 'bad_phone', 'preview with the secret reaches the WhatsApp preview (bad phone → 400, no DB call)');
+  // the same auth as /chat (what the canary scripts send), admins only (23 Dec 2026)
+  const KEY = process.env.CONNECTOR_API_KEY, ADMIN = { access: { isAdmin: true, tabs: [] } }, ANALYST = { access: { isAdmin: false, tabs: ['ask', 'sales:*'] } };
+  const ka = await call({ 'x-api-key': KEY }, ADMIN);
+  ok(ka.status === 400 && ka.body?.error === 'bad_phone' && ka.body?.auth === 'key_admin', `preview with the /chat key as an admin is allowed (${ka.status} ${JSON.stringify(ka.body)})`);
+  const kb = await call({ Authorization: `Bearer ${KEY}` }, ADMIN);
+  ok(kb.status === 400 && kb.body?.auth === 'key_admin', 'the key as Bearer works the same');
+  const kn = await call({ 'x-api-key': KEY }, ANALYST);
+  ok(kn.status === 403 && kn.body?.error === 'admins only', `the /chat key for a non-admin → 403 (${kn.status})`);
+  ok((await call({ 'x-api-key': KEY })).status === 403, 'the /chat key with no access stated → 403 (not admin)');
+  ok((await call({ 'x-api-key': 'wrong-key' }, ADMIN)).status === 401, 'a wrong key → 401, even claiming admin');
+  ok((await call({}, ADMIN)).status === 401, 'no auth → 401, even claiming admin');
+  ok((await call({ 'x-navai-secret': process.env.NAVAI_API_SECRET }, ANALYST)).status === 400, 'the secret path still works (access in the body does not matter there)');
+// previewAuth on the Azure AD path: the Navigator profile role decides (fake validator; no network)
+{
+  const req = h => ({ headers: h });
+  const token = role => async () => ({ ok: true, user: { email: 'x@myfrido.com', role } });
+  ok((await previewAuth(req({ authorization: 'Bearer t' }), {}, token('admin'))).via === 'token_admin', 'token with role admin → allowed');
+  const tn = await previewAuth(req({ authorization: 'Bearer t' }), { access: { isAdmin: true } }, token('analyst'));
+  ok(!tn.ok && tn.status === 403, 'token with role analyst → 403, even if the body claims admin');
+  ok((await previewAuth(req({}), {}, async () => ({ ok: false, status: 401 }))).status === 401, 'validator says no → 401');
+  ok((await previewAuth(req({}), {}, async () => { throw new Error('jwks down'); })).status === 401, 'validator error → 401 (fails closed)');
+}
   srv.closeAllConnections?.(); await new Promise(r => srv.close(() => r()));
 }
 if (fails.length) { console.log(fails.map(f => `FAIL ${f}`).join('\n')); console.log(`test-whatsapp-e2e: ${fails.length} failed, ${n} passed`); process.exit(1); }

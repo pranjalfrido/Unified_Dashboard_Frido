@@ -26,7 +26,10 @@ export function names() {
 
 // Questions the lane leaves to the agent: reasons, advice, plans, forecasts, lists across products, anything with a filter.
 const AGENT_WORDS = /\b(?:why|how come|explain|reason|because|cause|driver|drivers|suggest|recommend|should|plan|improve|fix|action|forecast|predict|what if|scenario|simulate|top \d+|bottom \d+|best|worst|which products?|rank|ranking|list|by product|product[- ]wise|by category|category[- ]wise|by sku|sku[- ]wise|by day|daily|weekly|trend(?!s? of)|insights?|analy[sz]e|analysis|summary of|commentary|excluding|except|only (?:cod|prepaid))\b/i;
-const CHANNEL_PNL = new Set(['pnl', 'cm1', 'cm2', 'cogs', 'gross_margin', 'snd']);
+// channel ad spend joined 23 Dec 2026: ₹ + per unit + per order + % of net revenue are now built in code (the card's cost
+// headline), not left to the agent's wording (rule 2j). The number = the P&L channel tab's ad spend (the Ads page's spend as
+// the P&L charges it to that channel). Platform questions ("Meta ad spend", "total ad spend") have no P&L channel and stay on the Ads page.
+const CHANNEL_PNL = new Set(['pnl', 'cm1', 'cm2', 'cogs', 'gross_margin', 'snd', 'ad_spend']);
 
 export function wantsLane(intent, question) {
   if (!intent || AGENT_WORDS.test(String(question || ''))) return null;
@@ -52,7 +55,7 @@ export function wantsLane(intent, question) {
     if (several && intent.entity.names.length >= 10) return null;   // true ambiguity: the agent asks which product
     return { kind: months ? 'months' : several ? 'family' : lvl, channel, defaulted: !intent.channel, metrics, months, pt };
   }
-  if (!lvl && intent.channel && PNL_CHANNELS.includes(intent.channel) && metrics.some(m => CHANNEL_PNL.has(m))) return { kind: months ? 'months' : 'channel', channel: intent.channel, metrics, months, pt };
+  if (!lvl && intent.channel && PNL_CHANNELS.includes(intent.channel) && metrics.some(m => CHANNEL_PNL.has(m))) return { kind: months ? 'months' : 'channel', channel: intent.channel, metrics, months, pt, adsOnly: metrics.every(m => m === 'ad_spend' || m === 'roas') };
   return null;
 }
 
@@ -73,7 +76,8 @@ export async function pnlLaneAnswer(intent, question, deps) {
   const tab = TABS[want.channel];
   if (!tab) return null;
   const acc = deps.access(tab);
-  if (!acc.ok) return { denied: true, text: acc.text || acc.message };
+  // ad spend alone without P&L access: the agent answers from the Ads page (which has its own access rule), not a refusal
+  if (!acc.ok) return want.adsOnly ? null : { denied: true, text: acc.text || acc.message };
   const notes = [];
   let period = intent.period;
   if (!period) {   // no period named: month to date, as the P&L page opens
@@ -82,6 +86,7 @@ export async function pnlLaneAnswer(intent, question, deps) {
     if (period.start > period.end) return null;
     notes.push(`No period named: showing this month (${periodName(period.start, period.end)}). Ask "last month" or a month for another period.`);
   }
+  if (want.adsOnly && want.kind !== 'months' && !intent.entity) notes.push(`Ad spend here = what the P&L charges to ${CHANNEL_LABEL[want.channel]} (the Ads page's spend mapped to this channel); per unit = ÷ units sold, per order = ÷ orders, % = of net revenue. By platform (Meta, Google, Amazon Ads …): ask "ad spend by platform".`);
   if (want.defaulted) notes.push(`Channel not named: showing ${CHANNEL_LABEL[want.channel]}. Ask "Amazon?" (or any channel) for another one.`);
   const done = deps.status?.(intent.comparison ? 'Comparing the two P&L periods' : 'Reading the P&L');
   try {

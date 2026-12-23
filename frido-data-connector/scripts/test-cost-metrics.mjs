@@ -60,8 +60,17 @@ for (const [q, key, label, pct] of [['SnD of posture corrector pro last month', 
 {
   const r = await lane('D2C SnD last month');
   ok(head(r.text).startsWith(`**SnD ${R(nov.snd)}** (${PU(nov.snd / nov.units)} per unit, ${PU(nov.snd / nov.orders)} per order) · ${PC(nov.kpi?.sndPct ?? nov.sndPct)} of net revenue · D2C`), `1c channel SnD: ${head(r.text)}`);
-  // channel ad spend alone is the Ads page's number (registry: bq.ads, agent path); the agent rule 2j asks ₹ + per unit + %
-  ok(!wantsLane(P('D2C marketing spend last month'), 'D2C marketing spend last month'), '1c channel ad spend stays on the Ads source');
+  // channel ad spend: ₹ + per unit + per order + % built in code (23 Dec 2026; was the agent's wording, rule 2j)
+  for (const q of ['D2C marketing spend last month', 'D2C ad spend last month', 'ad spend on D2C last month']) {
+    const a = await lane(q);
+    ok(a && head(a.text).startsWith(`**Ad spend ${R(nov.spend)}** (${PU(nov.spend / nov.units)} per unit, ${PU(nov.spend / nov.orders)} per order) · ${PC(nov.kpi?.spendPct ?? nov.spendPct)} of net revenue · D2C`), `1c channel ad spend ₹ + per unit + per order + %: ${q} → ${a ? head(a.text) : 'null'}`);
+    ok(a && /what the P&L charges to D2C/.test(a.text) && /\| \*\*Ad spend per unit\*\* \|/.test(a.text) && /\| \*\*Ad spend %\*\* \|/.test(a.text), `1c ${q}: source note + per unit and % rows`);
+  }
+  const noPnl = await pnlLaneAnswer(P('D2C ad spend last month'), 'D2C ad spend last month', { ...laneDeps, access: () => ({ ok: false, text: 'no' }) });
+  ok(noPnl === null, '1c channel ad spend without P&L access → the agent (Ads page), not a refusal');
+  ok(!wantsLane(P('Meta ad spend last month'), 'Meta ad spend last month') && !wantsLane(P('total ad spend last month'), 'total ad spend last month'), '1c platform / total ad spend stay on the Ads source');
+  const cmp = await lane('D2C ad spend this month vs last month');
+  ok(cmp && /^\*\*Ad spend ₹/.test(head(cmp.text)) && /Ad spend per unit ₹[\d,]+ vs ₹[\d,]+/.test(head(cmp.text)) && /Ad spend % of net revenue [\d.]+% vs [\d.]+%/.test(head(cmp.text)), `1c channel ad spend compare keeps ₹, per unit, %: ${cmp ? head(cmp.text) : 'null'}`);
   const c = await lane('D2C COGS last month');
   const costed = nov.fvRows.filter(r => r.anyCosted).reduce((a, r) => a + r.netUnits, 0);
   ok(head(c.text).startsWith(`**COGS ${R(nov.cogs)}** (${PU(nov.cogs / costed)} per net unit) · ${PC(nov.kpi?.cogsPct ?? nov.cogsPct)} of net revenue`), `1c channel COGS: ${head(c.text)}`);
@@ -203,6 +212,30 @@ for (const q of ['actual cost of slippers', 'landed cost of pcp', 'purchase pric
   const all = Object.values(rates).filter(v => v.category === 'Insoles' && v.cogs != null);
   ok(r?.text && head(r.text).startsWith(`**Average cost per unit ${PU(mean(all.map(v => v.cogs)))}** · Insoles (category): ${subs.length} products`), `2e category: ${head(r?.text)}`);
   ok(subs.every(x => r.text.includes(`| ${x} | `)), '2e every Insoles product listed');
+}
+// 2f. family average WEIGHTED BY NET UNITS SOLD (the Product Cost page's rule): Σ rate × units ÷ Σ units
+{
+  const fam = ['Cloud Comfort Slippers', 'Cloud Comfort Arch Support Slippers'];
+  const all = fam.flatMap(x => skusOf(x)).filter(x => x.sku !== NO_RATE);
+  const U = Object.fromEntries(all.map((x, i) => [x.sku, i === 0 ? 500 : i === 1 ? 0 : 3]));   // one best-seller dominates
+  const asked = [];
+  const withUnits = (fn) => ({ ...ucDeps(), units: async b => { asked.push(b); return fn(b); } });
+  const expW = all.reduce((t, x) => t + x.cogs * U[x.sku], 0) / all.reduce((t, x) => t + U[x.sku], 0);
+  let r = await uc('actual cogs of slippers', withUnits(b => b.skus.filter(k => U[k] != null).map(k => ({ sku: k, units: U[k] }))));
+  ok(head(r.text).startsWith(`**Weighted average cost per unit ${PU(expW)}** · "slipper": 2 products`), `2f weighted headline ${PU(expW)} (simple ${PU(mean(all.map(x => x.cogs)))}): ${head(r.text)}`);
+  ok(r.text.includes(`| **Total (all matching products)** | **${PU(expW)}** |`) && /\| Units sold \|/.test(r.text), '2f total row = the weighted average, units column shown');
+  ok(asked[0].from === '2026-11-19' && asked[0].to === '2026-12-18' && /weighted by net units sold in the last 30 days, 19 Nov 2026 – 18 Dec 2026 \(/.test(r.text), `2f this month → the last 30 complete days (${asked[0].from}..${asked[0].to})`);
+  for (const prod of fam) {
+    const ks = skusOf(prod).filter(x => x.sku !== NO_RATE), tot = ks.reduce((t, x) => t + U[x.sku], 0);
+    const want = tot ? `| ${prod} | ${PU(ks.reduce((t, x) => t + x.cogs * U[x.sku], 0) / tot)} |` : `| ${prod} | ${PU(mean(ks.map(x => x.cogs)))} * |`;
+    ok(r.text.includes(want), `2f product row weighted (or * when unsold): ${want}`);
+  }
+  r = await uc('actual cogs of slippers in Oct 2026', withUnits(b => b.skus.filter(k => U[k] != null).map(k => ({ sku: k, units: U[k] }))));
+  ok(asked.at(-1).from === '2026-10-01' && asked.at(-1).to === '2026-10-31' && /net units sold in Oct 2026/.test(r.text), `2f an asked month → that month's units (${asked.at(-1).from}..${asked.at(-1).to})`);
+  r = await uc('actual cogs of slippers', withUnits(() => []));
+  ok(head(r.text).startsWith(`**Average cost per unit ${PU(mean(all.map(x => x.cogs)))}**`) && /none of them sold in the last 30 days/.test(r.text), '2f no sales in the window → simple average, said so');
+  r = await uc('actual cogs of slippers', withUnits(() => { throw new Error('bq down'); }));
+  ok(head(r.text).startsWith(`**Average cost per unit ${PU(mean(all.map(x => x.cogs)))}**`) && /units sold could not be read/.test(r.text) && r.text.split('\n').filter(l => /^\| [A-Z][A-Z0-9]*-[A-Z0-9-]+ \| /.test(l)).every(l => l.includes('| — |')) && !/ \* \|/.test(r.text), '2f units source fails → simple average, said so, units shown as —');
 }
 // 1g. D2C returns from the hourly snapshot (Return Analysis): ₹ returned first, % second, ₹ per component
 {

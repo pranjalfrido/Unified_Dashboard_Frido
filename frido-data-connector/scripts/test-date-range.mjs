@@ -331,6 +331,10 @@ const EXPECT = {
   293: "null",
   294: "null",
   295: "mtd 2026-12-01..2026-12-14",
+  304: "last_month 2026-11-01..2026-11-30",   // 23 Dec: weighted unit cost, channel ad spend, lookup windows
+  305: "last_month 2026-11-01..2026-11-30",
+  306: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
+  307: "null",
   296: "null",   // 24 Dec: record lookups (ids are never dates)
   297: "null",
   298: "null",

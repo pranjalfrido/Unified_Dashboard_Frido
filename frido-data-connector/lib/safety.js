@@ -6,6 +6,19 @@ const { Parser } = nodeSqlParser;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const sqlParser = new Parser();
+import { piiGate, textTables, stripSql, PII_COLUMNS } from './piiGate.js';
+import { log } from './logger.js';
+
+// The table allowlist never fired before 24 Dec 2026 (parser shape bug). Replaying 14 days of live agent SQL showed 18 of 193
+// queries would now be refused (ad tables, product_cogs_monthly_view, Supabase schema look-ups), so enforcement is opt-in:
+// NAVAI_ENFORCE_TABLE_ALLOWLIST=1 refuses; otherwise the query runs and "allowlist_would_block" is logged with the table name
+// only. Personal data is always enforced (lib/piiGate.js), whatever this flag says.
+const enforceTables = () => process.env.NAVAI_ENFORCE_TABLE_ALLOWLIST === '1';
+function tableRefusal(reason, table, target) {
+  if (enforceTables()) return { ok: false, reason };
+  log({ target: 'allowlist_would_block', sql_target: target, table: String(table).slice(0, 120), reason });
+  return null;
+}
 
 function loadAllowlist() {
   const tables = JSON.parse(readFileSync(path.join(__dirname, '..', 'knowledge', 'tables.json'), 'utf8'));
@@ -13,14 +26,7 @@ function loadAllowlist() {
   return { tables, scope };
 }
 
-// PII columns that must never be returned
-const PII_COLUMNS = [
-  'customer_name', 'customer_email', 'customer_phone',
-  'phone', 'mobile', 'contact', 'address', 'buyer_name',
-  'buyer_phone', 'buyer_email', 'shipping_address',
-  // ClickPost tracking / returns contact columns (24 Dec 2026: record lookups read these only inside lib/lookup, masked)
-  'drop_phone', 'drop_email', 'drop_name', 'drop_address', 'pickup_phone', 'pickup_email', 'pickup_name', 'pickup_address', 'customer_key',
-];
+// PII columns / tables: lib/piiGate.js (text-level, also when the parser fails)
 
 // Blocked shell ops for repo target
 const BLOCKED_SHELL = /(\||>|>>|;|&&|\$\(|`|curl|wget|rm|mv|cp|chmod|chown|sudo|python|node|npm|sh |bash |exec)/i;
@@ -81,6 +87,10 @@ function checkSql(cmd, target) {
     return { ok: false, reason: 'only SELECT and WITH...SELECT queries are permitted' };
   }
 
+  // Personal data: columns, SELECT * and whole rows on tables that hold it (text-level, runs whatever the parser does)
+  const pii = piiGate(cmd);
+  if (pii) return { ok: false, reason: pii };
+
   // Try AST parse (BigQuery dialect for BQ, default for Supabase/pg)
   let ast;
   try {
@@ -89,6 +99,18 @@ function checkSql(cmd, target) {
   } catch {
     // Parser failed — fall back to regex checks (still safe because HARD_BLOCKED already ran)
     ast = null;
+  }
+
+  if (!ast) {
+    // The parser could not read it: check the table references found in the text against the allowlist instead
+    const { tables: allowlistTables } = loadAllowlist();
+    const allowed = (target === 'bigquery' ? allowlistTables.bigquery : allowlistTables.supabase).map(t => t.split('.').pop().toLowerCase());
+    for (const ref of textTables(cmd)) {
+      if (target === 'bigquery' && /information_schema/i.test(ref.full)) continue;
+      if (target === 'bigquery' && !ref.full.includes('.')) continue;   // an undotted name in BigQuery is a CTE / alias (a real table needs its dataset)
+      if (target === 'supabase' && /information_schema|pg_catalog|pg_tables/i.test(ref.full)) { const r = tableRefusal('access to system schema is not permitted', ref.full, target); if (r) return r; continue; }
+      if (!allowed.includes(ref.short.toLowerCase())) { const r = tableRefusal(`table '${ref.full}' is not in the allowlist`, ref.full, target); if (r) return r; }
+    }
   }
 
   if (ast) {
@@ -104,18 +126,29 @@ function checkSql(cmd, target) {
     // Check tables against allowlist
     const { tables: allowlistTables } = loadAllowlist();
     const allowed = target === 'bigquery' ? allowlistTables.bigquery : allowlistTables.supabase;
-    const referencedTables = extractTablesFromAst(ast);
+    // node-sql-parser 5 table nodes carry no type, so extractTablesFromAst found nothing and no table was ever checked
+    // (fixed 24 Dec 2026): use the parser's own tableList ("select::db::table"), minus CTE names.
+    const ctes = new Set([...stripSql(cmd).matchAll(/(?:\bwith\s+(?:recursive\s+)?|,\s*)([A-Za-z_]\w*)\s+as\s*\(/gi)].map(m => m[1].toLowerCase()));
+    let referencedTables = extractTablesFromAst(ast);
+    try {
+      const opt = target === 'bigquery' ? { database: 'BigQuery' } : {};
+      referencedTables = sqlParser.tableList(cmd, opt).map(e => {
+        const [, db, table] = e.split('::');
+        const parts = ((db && db !== 'null' ? `${db}.` : '') + table).replace(/`/g, '').split('.');
+        return { db: parts.length > 1 ? parts.slice(0, -1).join('.') : null, table: parts[parts.length - 1] };
+      }).filter(r => r.table && !ctes.has(r.table.toLowerCase()));
+    } catch { /* keep the AST walk */ }
 
     for (const ref of referencedTables) {
       const fullName = ref.db ? `${ref.db}.${ref.table}` : ref.table;
 
       // Block INFORMATION_SCHEMA / system tables on Supabase
       if (target === 'supabase' && /information_schema|pg_catalog|pg_tables/i.test(fullName)) {
-        return { ok: false, reason: 'access to system schema is not permitted' };
+        const r = tableRefusal('access to system schema is not permitted', fullName, target); if (r) return r; continue;
       }
 
       // Block cross-project refs in BigQuery
-      if (target === 'bigquery' && ref.db && !ref.db.includes('frido-429506')) {
+      if (target === 'bigquery' && ref.db && ref.db.split('.').length > 1 && !ref.db.includes('frido-429506')) {
         return { ok: false, reason: `cross-project table reference '${fullName}' is not permitted` };
       }
 
@@ -127,7 +160,7 @@ function checkSql(cmd, target) {
       if (!isAllowedTable && referencedTables.length > 0) {
         // Check if it's a schema-inspection query (ok for BQ)
         if (target === 'bigquery' && /INFORMATION_SCHEMA/i.test(cmd)) continue;
-        return { ok: false, reason: `table '${fullName}' is not in the allowlist` };
+        const r = tableRefusal(`table '${fullName}' is not in the allowlist`, fullName, target); if (r) return r;
       }
     }
 

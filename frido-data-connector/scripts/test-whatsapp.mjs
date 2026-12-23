@@ -371,7 +371,7 @@ async function post(wa, payload, { signature } = {}) {
   ok((await h.wa.preview({ phone: 'abc', text: 'x' })).error === 'bad_phone', 'preview: bad phone');
 }
 const srv = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-ok(/req\.url === '\/whatsapp\/preview'/.test(srv) && /x-navai-secret/.test(srv.slice(srv.indexOf('async function whatsappPreview'))) && /NAVAI_SECRET_MIN|length < 32/.test(srv.slice(srv.indexOf('async function whatsappPreview'))), 'server: /whatsapp/preview behind x-navai-secret (≥ 32 chars)');
+ok(/req\.url === '\/whatsapp\/preview'/.test(srv) && /x-navai-secret/.test(srv.slice(srv.indexOf('export async function previewAuth'))) && /NAVAI_SECRET_MIN/.test(srv.slice(srv.indexOf('export async function previewAuth'))) && /previewAuth\(req, body\)/.test(srv.slice(srv.indexOf('async function whatsappPreview'))), 'server: /whatsapp/preview behind previewAuth (x-navai-secret ≥ 32 chars, or an admin on /chat auth)');
 
 if (fails.length) { console.log(fails.map(f => `FAIL ${f}`).join('\n')); console.log(`test-whatsapp: ${fails.length} failed, ${n} passed`); process.exit(1); }
 console.log(`test-whatsapp: ${n} checks passed`);

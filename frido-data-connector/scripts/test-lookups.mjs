@@ -6,7 +6,8 @@ import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { detectLookup, optionPick } from '../lib/lookup/detect.js';
-import { lookupAnswer, _resetLookups, day } from '../lib/lookup/index.js';
+import { lookupAnswer, _resetLookups, day, LADDER } from '../lib/lookup/index.js';
+import { _setAnchors, windowFor, series } from '../lib/lookup/anchors.js';
 import { SQL, PG } from '../lib/lookup/queries.js';
 import { maskPhone, maskEmail, maskKey, scrub } from '../lib/lookup/mask.js';
 import { missReason, noteMissed } from '../lib/missed.js';
@@ -30,10 +31,10 @@ const FACT = [
   { OrderId: '#MF9000000002', Channel: 'Shopify', OrderDate: '2026-12-01', masterskucode: 'FR-TEST-A1', SubCategory: 'Test Posture Belt', ItemQty: 1, SellingPrice_Inc_GST: 1999, payment_type: 'Prepaid', Order_Status: 'Delivered', City: 'Mumbai', CustomerId: '7000000000002' },
 ];
 const SHIP = [
-  { awb: '10000000001', order_id: '#MF2600000001', reference_number: 'VADGOPS000001', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-12 18:00:00', pickup_date: '2026-12-13 11:00:00', delivery_date: '2026-12-18 15:20:00', expected_delivery_date_by_courier_partner: '2026-12-17', out_for_delivery_attempts: '2', out_for_delivery_1st_attempt: '2026-12-17 09:00:00', out_for_delivery_2nd_attempt: '2026-12-18 09:00:00', reason_for_last_failed_delivery: 'Customer not available', time_stamp_of_last_failed_delivery: '2026-12-17 13:00:00', zone_by_frido: 'D', shipment_weight: '0.5', payment_mode: 'PREPAID', invoice_number: 'INSOPS000001', invoice_date: '2026-12-12', from_warehouse: 'Vadgaon', channel_name: 'SHOPIFY', drop_city: 'Pune', drop_pincode: '411001', drop_phone: P1, drop_email: E1 },
-  { awb: 'SF0000000001MFR', order_id: '403-0000000-0000001', courier_partner: 'Shadowfax', clickpost_unified_status: 'FailedDelivery', created_at: '2026-12-15 10:00:00', pickup_date: '2026-12-16 10:00:00', out_for_delivery_attempts: '1', out_for_delivery_1st_attempt: '2026-12-19 10:00:00', reason_for_last_failed_delivery: 'Address incomplete', time_stamp_of_last_failed_delivery: '2026-12-19 16:00:00', expected_delivery_date_by_courier_partner: '2026-12-20', zone_by_frido: 'C', shipment_weight: '0.4', payment_mode: 'PREPAID', channel_name: 'AMAZON_EASYSHIP_SELFSHIP', drop_city: 'Delhi', drop_pincode: '110001', latest_remark: 'Consignee address incomplete', latest_timestamp: '2026-12-19 16:00:00' },
-  { awb: '20000000000001', order_id: '#MF2600000003', courier_partner: 'Delhivery', clickpost_unified_status: 'RTO-Delivered', created_at: '2026-11-02 12:00:00', pickup_date: '2026-11-03 12:00:00', rto_mark_date: '2026-11-09 12:00:00', rto_awb: '20000000000009', payment_mode: 'COD', cod_value: '1999', channel_name: 'SHOPIFY', drop_city: 'Pune', drop_phone: P1 },
-  { awb: '30000000002', order_id: '#MF9000000002', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-01 10:00:00', delivery_date: '2026-12-04 10:00:00', channel_name: 'SHOPIFY', drop_city: 'Mumbai', drop_phone: P2 },
+  { awb: '10000000001', order_id: '#MF2600000001', reference_number: 'VADGOPS000001', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-12 18:00:00', pickup_date: '2026-12-13 11:00:00', delivery_date: '2026-12-18 15:20:00', expected_delivery_date_by_courier_partner: '2026-12-17', out_for_delivery_attempts: '2', out_for_delivery_1st_attempt: '2026-12-17 09:00:00', out_for_delivery_2nd_attempt: '2026-12-18 09:00:00', reason_for_last_failed_delivery: 'Customer not available', time_stamp_of_last_failed_delivery: '2026-12-17 13:00:00', shipment_weight: '0.5', payment_mode: 'PREPAID', invoice_number: 'INSOPS000001', invoice_date: '2026-12-12', from_warehouse: 'Vadgaon', drop_city: 'Pune', drop_pincode: '411001', drop_phone: P1, drop_email: E1 },
+  { awb: 'SF0000000001MFR', order_id: '403-0000000-0000001', courier_partner: 'Shadowfax', clickpost_unified_status: 'FailedDelivery', created_at: '2026-12-15 10:00:00', pickup_date: '2026-12-16 10:00:00', out_for_delivery_attempts: '1', out_for_delivery_1st_attempt: '2026-12-19 10:00:00', reason_for_last_failed_delivery: 'Address incomplete', time_stamp_of_last_failed_delivery: '2026-12-19 16:00:00', expected_delivery_date_by_courier_partner: '2026-12-20', shipment_weight: '0.4', payment_mode: 'PREPAID', drop_city: 'Delhi', drop_pincode: '110001', latest_remark: 'Consignee address incomplete', latest_timestamp: '2026-12-19 16:00:00' },
+  { awb: '20000000000001', order_id: '#MF2600000003', courier_partner: 'Delhivery', clickpost_unified_status: 'RTO-Delivered', created_at: '2026-11-02 12:00:00', pickup_date: '2026-11-03 12:00:00', rto_mark_date: '2026-11-09 12:00:00', rto_awb: '20000000000009', payment_mode: 'COD', cod_value: '1999', drop_city: 'Pune', drop_phone: P1 },
+  { awb: '30000000002', order_id: '#MF9000000002', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-01 10:00:00', delivery_date: '2026-12-04 10:00:00', drop_city: 'Mumbai', drop_phone: P2 },
 ];
 const RET = [{ awb: 'R0000000001MFR', forward_order_id: '#MF2600000001', forward_awb: '10000000001', courier_partner: 'Delhivery', created_at: '2026-12-20 10:00:00', return_status: 'Approved', clickpost_unified_status: 'PickedUp', Return_Type: 'Return', return_reason: 'Size issue', sub_reason: 'Too small', refund_status: 'Processed', refunded_amount: '1999', refund_method: 'UPI', refund_processed_on: '2026-12-22' }];
 const SHOP = [
@@ -56,17 +57,31 @@ const CN = [{ awb: '20000000000001', reason: 'Lost/Damage', month: '2026-11-01',
 
 const calls = [];
 const in_ = (v, arr) => (arr || []).includes(v);
+const dayOf = v => String(v || '').slice(0, 10);
+const inWin = (v, p) => { assert.ok(p.from && p.to, 'every windowed query gets from / to'); const d = dayOf(v); return d >= p.from && d <= p.to; };
+const TODAY = '2026-12-23';
+// synthetic anchors: the MF 2600000001-2 block was issued on 12 Dec; AWB 1000000000x on 12 Dec
+const base = '2024-01-01', dn = iso => Math.round((Date.parse(iso) - Date.parse(base)) / 864e5);
+_setAnchors({ base, built: '2026-12-22', prefix: { orders: 3, awbs: 3 },
+  orders: { 'MF|10|260|': [[dn('2026-12-11'), '2600000000', '2600000000'], [dn('2026-12-12'), '2600000001', '2600000002']] },
+  awbs: { '|11|100|': [[dn('2026-12-12'), '10000000001', '10000000002']] } });
 const deps = {
+  today: TODAY,
   bq: async (name, p) => {
     calls.push({ name, p });
     assert.ok(SQL[name], `unknown query ${name}`);
     switch (name) {
-      case 'orderLines': return FACT.filter(r => in_(r.OrderId, p.ids) || (p.base && r.OrderId.startsWith(`${p.base}_EX`)));
+      case 'orderLines': return FACT.filter(r => inWin(r.OrderDate, p) && (in_(r.OrderId, p.ids) || (p.base && r.OrderId.startsWith(`${p.base}_EX`))));
+      case 'orderDays': return [...new Set(FACT.filter(r => inWin(r.OrderDate, p) && (in_(r.OrderId, p.ids) || (p.base && r.OrderId.startsWith(`${p.base}_EX`)))).map(r => dayOf(r.OrderDate)))].sort().map(d => ({ d }));
+      case 'shipKeysByOrder': return SHIP.filter(r => inWin(r.created_at, p) && in_(r.order_id, p.ids)).map(r => ({ awb: r.awb, order_id: r.order_id, day: dayOf(r.created_at) }));
+      case 'shipKeysByAwb': return SHIP.filter(r => inWin(r.created_at, p) && in_(r.awb, p.awbs)).map(r => ({ awb: r.awb, day: dayOf(r.created_at) }));
+      case 'awbDay': return SHIP.filter(r => in_(r.awb, p.awbs)).map(r => ({ awb: r.awb, order_id: r.order_id, day: dayOf(r.created_at) }));
+      case 'shipDetailByAwb': return SHIP.filter(r => dayOf(r.created_at) === p.day && in_(r.awb, p.awbs)).map(r => ({ ...r, shipment_type: 'Forward' }));
+      case 'shipDetail': return SHIP.filter(r => dayOf(r.created_at) === p.day && in_(r.order_id, p.ids) && in_(r.awb, p.awbs)).map(r => ({ ...r, shipment_type: 'Forward' }));
       case 'shipments': return SHIP.filter(r => in_(r.awb, p.ids) || in_(r.order_id, p.ids) || in_(r.reference_number, p.ids) || in_(r.invoice_number, p.ids));
-      case 'returns': return RET.filter(r => in_(r.forward_order_id, p.ids) || in_(r.forward_awb, p.awbs) || in_(r.awb, p.awbs));
-      case 'shopifyOrder': return SHOP.filter(r => in_(r.order_name, p.ids));
+      case 'returns': return RET.filter(r => inWin(r.created_at, p) && (in_(r.forward_order_id, p.ids) || in_(r.forward_awb, p.awbs) || in_(r.awb, p.awbs)));
       case 'ticket': return CS.filter(r => r.ticket_id === p.id);
-      case 'ticketsByCustomer': return CS.filter(r => in_(r.customer_key, p.keys));
+      case 'ticketsByCustomer': return CS.filter(r => inWin(r.created, p) && in_(r.customer_key, p.keys));
       case 'customerIds': return [...new Set(SHOP.filter(r => (p.phone && r.phone.endsWith(p.phone)) || (p.email && r.email.toLowerCase() === p.email)).map(r => r.customer_id))].map(customer_id => ({ customer_id }));
       case 'customerOrders': {
         const by = new Map();
@@ -84,6 +99,7 @@ const deps = {
     if (name === 'freight') return FREIGHT.filter(r => r.awb_number === p[0]);
     if (name === 'cnByAwb') return CN.filter(r => r.awb === p[0]);
     if (name === 'cnByNumber') return CN.filter(r => r.cn_number === p[0]);
+    if (name === 'zone') return FREIGHT.filter(r => r.awb_number === p[0]).map(r => ({ zone: r.zone }));
     return [];
   },
 };
@@ -143,7 +159,7 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
 {
   const r = await ask('awb 10000000001', LOG);
   ok(head(r) === '**AWB 10000000001 · Delivered 18 Dec · Bluedart**', `3 AWB headline: ${head(r)}`);
-  ok(/Order #MF2600000001 · PREPAID · zone D · 0.5 kg · to Pune 411001/.test(r.text), '3 AWB facts incl. zone + weight');
+  ok(/Order #MF2600000001 · PREPAID · zone D \(courier bill\) · 0.5 kg · to Pune 411001/.test(r.text), '3 AWB facts incl. zone (courier bill) + weight');
   ok(/Freight billed: ₹68\.50 \(Dec-2026, 0\.5 kg charged, zone D\)/.test(r.text), '3 freight for a Logistics-cost user');
   const plain = await ask('10000000001', u(['logistics']));
   ok(head(plain) === head(r) && !/Freight/.test(plain.text), '3 AWB alone; no freight without Logistics → Cost');
@@ -201,6 +217,32 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
   const s = await ask('last 5 orders of FR-TEST-A1', u(['sales:all']));
   ok(/^\*\*Last 4 orders of FR-TEST-A1\*\* · latest 15 Dec 2026/.test(head(s)) && /\| 403-0000000-0000001 \| 15 Dec \| Amazon \| 1 \| ₹2,199 \| Dispatched \|/.test(s.text), `7 SKU orders: ${head(s)}`);
 }
+// ── 7b. cost: order / AWB lookups read by date window, never the 4 GB report tables ──
+{
+  _resetLookups();
+  ok(windowFor('orders', '#MF2600000001', TODAY)?.from === '2026-12-11' && windowFor('orders', '#MF2600000001', TODAY)?.to === '2026-12-13', '7b an anchored order id → a 3-day window');
+  ok(windowFor('orders', '403-0000000-0000001', TODAY) === null && windowFor('orders', '#MF2600000001_EX1', TODAY) === null, '7b Amazon ids and exchange ids get no anchor');
+  ok(series('77330644484', 'awbs').key === '|11|773|' && series('SF0000000001MFR', 'awbs').key === 'SF|10|000|MFR', '7b series keys');
+  const run = async (q, user = ADMIN) => { calls.length = 0; const r = await lookupAnswer(q, { user, deps }); return { r, c: [...calls] }; };
+  const span = p => (Date.parse(p.to) - Date.parse(p.from)) / 864e5 + 1;
+  let { r, c } = await run('#MF2600000001');
+  ok(r.meta.found && r.meta.widened === 0 && c.filter(x => x.p.from).every(x => span(x.p) <= 25 || x.name === 'returns' || x.name === 'ticketsByCustomer'), `7b anchored order: every window ≤ 25 days (${c.map(x => x.name + ':' + (x.p.from ? span(x.p) : '-')).join(' ')})`);
+  ok(!c.some(x => ['shipments', 'customerIds', 'customerOrders'].includes(x.name)), '7b no report-table / customer query on the order path');
+  ok(c.filter(x => x.name === 'shipDetail').length === 1 && c.find(x => x.name === 'shipDetail').p.day === '2026-12-12', '7b shipment detail reads ONE partition (the AWB creation day)');
+  ({ r, c } = await run('order MF2600000003'));   // newer than its anchor block, really placed 2 Nov → widened once
+  ok(r.meta.found && r.meta.widened === 1 && c.filter(x => x.name === 'orderLines').map(x => span(x.p)).join(',') === '13,1' && span(c.find(x => x.name === 'orderDays').p) === 91, `7b a miss in the id window widens to 90 days: day probe, then one day of full rows (${c.filter(x => x.name === 'orderLines').map(x => span(x.p))})`);
+  ({ r, c } = await run('order 403-0000000-0000001', u(['sales:amazon'])));
+  ok(r.meta.found && r.meta.widened === 0 && span(c.find(x => x.name === 'orderDays').p) === LADDER.orders[0] + 1 && span(c.find(x => x.name === 'orderLines').p) === 1, '7b an Amazon id (no anchor) probes the 14-day default for its day, then reads that day');
+  ({ r, c } = await run('awb 10000000001', LOG));
+  ok(r.meta.found && span(c.find(x => x.name === 'shipKeysByAwb').p) <= 5 && !c.some(x => x.name === 'shipments'), '7b anchored AWB: a few days of keys, no report table');
+  ({ r, c } = await run('awb 20000000000001', LOG));   // no anchor, created 2 Nov
+  ok(r.meta.found && r.meta.widened === 1 && c.filter(x => x.name === 'shipKeysByAwb').length === 1 && c.filter(x => x.name === 'awbDay').length === 1 && c.some(x => x.name === 'shipDetail'), '7b unanchored old AWB: 14 days, then one all-time day probe, then a pruned detail');
+  ({ r, c } = await run('awb 99999999999', LOG));
+  ok(r.meta.found === false && c.filter(x => x.name === 'shipKeysByAwb').length === LADDER.awbs.length && c.filter(x => x.name === 'awbDay').length === 1 && r.meta.widened === 1, '7b not found only after the window and the all-time probe');
+  ok(c.every(x => x.name !== 'shipDetail' && x.name !== 'shipDetailByAwb'), '7b a miss reads no detail');
+  ({ r, c } = await run('R0000000001MFR', LOG));
+  ok(r.meta.found && /^\*\*Return AWB R0000000001MFR/.test(r.text) && c.every(x => x.name === 'returns'), '7b a return AWB reads only the returns feed');
+}
 // ── 8. WhatsApp layout: masked, status headline, "more" ──
 {
   const r = await ask('#MF2600000001', ADMIN);
@@ -240,7 +282,7 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
   noteMissed(l => logged.push(l), { user: { email: 'x@frido.test', role: 'analyst', channel: 'whatsapp' }, question: 'order 403-0000000-0000001 ka status, phone 9000000001', status: 200, text: '**No record found for order 403-0000000-0000001.**', meta: { found: false }, path: 'lookup' });
   ok(logged.length === 1 && logged[0].target === 'navai_missed' && logged[0].reason === 'not_found' && logged[0].channel === 'whatsapp' && !JSON.stringify(logged[0]).match(/0000001|9000000001|x@frido/), `10 missed log line has no PII: ${JSON.stringify(logged[0])}`);
   const cp = 'frido-429506.production.Clickpost_Shipment_Tracking_Report';
-  ok(!isAllowed(`SELECT awb, drop_phone FROM \`${cp}\` LIMIT 5`, 'bigquery') && /PII/.test(blockReason(`SELECT awb, DROP_EMAIL FROM \`${cp}\` LIMIT 5`, 'bigquery')), '10 free SQL cannot select ClickPost contact columns');
+  ok(!isAllowed(`SELECT awb, drop_phone FROM \`${cp}\` LIMIT 5`, 'bigquery') && /personal data/.test(blockReason(`SELECT awb, DROP_EMAIL FROM \`${cp}\` LIMIT 5`, 'bigquery')), '10 free SQL cannot select ClickPost contact columns');
   ok(day('18-12-2026 10:00')?.iso === '2026-12-18' && day('null') === null, '10 date parsing');
 }
 

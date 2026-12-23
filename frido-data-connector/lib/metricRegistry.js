@@ -108,7 +108,7 @@ export const REGISTRY = [
   ...['net_revenue', 'aov', 'asp'].map(m => R(m, 'sub_channel', ['closed_month', 'mtd', 'range'], 'bq.sales', 'Sales → channel → sub-channel', '/api/bq {start,end} with the sub-channel filter', 'tool:dashboard_api')),
   // ── P&L, channel level (one channel tab) ──
   ...['pnl', 'net_revenue', 'cogs', 'gross_margin', 'snd', 'cm1', 'cm2', 'ad_spend', 'roas', 'returns_pct'].map(m =>
-    R(m, 'channel', ALL_P, 'pnl.summary', 'P&L → channel tab KPIs', 'the P&L page kpiSummary (CM1 = GM − SnD, CM2 = CM1 − ad spend; % of net)', m === 'pnl' || m === 'cm1' || m === 'cm2' || m === 'cogs' || m === 'gross_margin' || m === 'snd' ? 'code:pnl_channel' : 'tool:pnl')),
+    R(m, 'channel', ALL_P, 'pnl.summary', 'P&L → channel tab KPIs', 'the P&L page kpiSummary (CM1 = GM − SnD, CM2 = CM1 − ad spend; % of net)', m === 'pnl' || m === 'cm1' || m === 'cm2' || m === 'cogs' || m === 'gross_margin' || m === 'snd' || m === 'ad_spend' ? 'code:pnl_channel' : 'tool:pnl')),
   // ── P&L, product (= the drawer) and category (= the Financial View Total row for that category) ──
   ...PNL_ROW_METRICS.flatMap(m => [
     R(m, 'product', ALL_P, 'pnl.row', 'P&L → channel → Financial View (product drawer)', 'the product row: ROAS = gross ex GST ÷ ad spend; breakeven ROAS = gross ex GST ÷ CM1; CM2 = CM1 − ad spend; % of covered net', 'code:pnl_card'),
@@ -123,7 +123,8 @@ export const REGISTRY = [
   R('ad_spend', 'company', SNAP_P, 'snapshot:pnl-data', 'Ads → Overall', 'all platforms + CRED marketing', 'fast'),
   R('ad_spend', 'company', ['range'], 'bq.ads', 'Ads → Overall', '/api/bq {start,end} ads.totals', 'tool:dashboard_api'),
   R('ad_spend', 'company', ['last_90_days'], 'ads-data.90d', 'Ads (rolling 90 days)', 'the rolling 90-day file', 'tool:dashboard_api'),
-  R('ad_spend', 'channel', ['range', 'closed_month', 'mtd'], 'bq.ads', 'Ads → platform', '/api/bq {start,end} ads by platform', 'tool:dashboard_api'),
+  // channel ad spend (D2C, Amazon … = a P&L channel): the P&L channel tab, in code with ₹ + per unit + per order + % (23 Dec 2026;
+  // was bq.ads through the agent). Platform spend (Meta, Google …) and the company total stay on the Ads page rows above.
   R('roas', 'channel', SNAP_P, 'snapshot:customer-data', 'Customers (D2C)', 'gross ex GST ÷ Meta + Google + additional', 'fast'),
   // ── customers (D2C) ──
   ...['cac', 'new_customers', 'repeat_rate', 'ltv_cac'].map(m => R(m, 'channel', SNAP_P, 'snapshot:customer-data', 'Customers (D2C)', 'the Customers page tile', 'fast')),

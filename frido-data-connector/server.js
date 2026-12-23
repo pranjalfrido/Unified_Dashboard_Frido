@@ -20,7 +20,7 @@ import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost } from './lib/pageAccess.js';
-import { unitCostAnswer, wantsUnitCost } from './lib/unitCost.js';
+import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
 import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
 import { formatTsv, unformattedNumbers, cogsSentence } from './lib/format.js';
@@ -559,7 +559,7 @@ const httpServer = http.createServer(async (req, res) => {
     await whatsappWebhook(req, res);
     return;
   }
-  // Admin preview of a WhatsApp reply (no Meta call): x-navai-secret only, never the Meta webhook.
+  // Admin preview of a WhatsApp reply (no Meta call): x-navai-secret, or /chat's key / token for an admin; never the Meta webhook.
   if (req.method === 'POST' && req.url === '/whatsapp/preview') {
     await whatsappPreview(req, res);
     return;
@@ -583,22 +583,35 @@ export async function chatInProcess({ user, access, messages }) {
 }
 const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
-// POST /whatsapp/preview { phone, text } → { messages: what WhatsApp would send, answer: the dashboard answer, status }.
-// Protected by NAVAI_API_SECRET (header x-navai-secret, ≥ 32 chars, constant-time); the number's own Navigator access
-// applies (real lookup); nothing is sent to Meta; preview chats keep their own history (lib/whatsapp.js preview()).
+// POST /whatsapp/preview { phone, text[, access] } → { messages: what WhatsApp would send, answer: the dashboard answer, status }.
+// Who may call it (previewAuth): (1) x-navai-secret = NAVAI_API_SECRET (≥ 32 chars, constant-time), as before; or (2) the same
+// auth as /chat, ADMINS ONLY (23 Dec 2026, so the canary scripts' key works without the Vercel-only secret): CONNECTOR_API_KEY
+// (x-api-key or Bearer) with body.access.isAdmin === true (the /chat trust model: the key holder states the person's access,
+// exactly as api/pulse.js does), or an Azure AD token whose Navigator profile role is 'admin'. Anyone else: 401 / 403.
+// The number's own Navigator access applies to the answer (real lookup); nothing is ever sent to Meta (lib/whatsapp.js
+// preview() swaps in a capturing client); preview chats keep their own history.
 const NAVAI_SECRET_MIN = 32;
 const sameSecret = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length > 0 && x.length === y.length && cryptoTimingSafeEqual(x, y); };
-async function whatsappPreview(req, res) {
+const CONNECTOR_USER = 'connector@myfrido.com';
+export async function previewAuth(req, body, validate = validateRequest) {
   const secret = process.env.NAVAI_API_SECRET || '';
-  const given = String(req.headers['x-navai-secret'] || '');
+  if (secret.length >= NAVAI_SECRET_MIN && sameSecret(String(req.headers['x-navai-secret'] || ''), secret)) return { ok: true, via: 'secret' };
+  const a = await validate(req).catch(() => ({ ok: false }));
+  if (!a?.ok) return { ok: false, status: 401, via: 'none' };
+  const isKey = a.user?.email === CONNECTOR_USER;
+  const admin = isKey ? normaliseAccess(body?.access).isAdmin : String(a.user?.role || '').toLowerCase() === 'admin';
+  return admin ? { ok: true, via: isKey ? 'key_admin' : 'token_admin', user: a.user } : { ok: false, status: 403, via: isKey ? 'key_not_admin' : 'token_not_admin' };
+}
+async function whatsappPreview(req, res) {
   const json = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
-  if (secret.length < NAVAI_SECRET_MIN || !sameSecret(given, secret)) {
-    log({ user: 'whatsapp', role: 'whatsapp', target: 'wa_preview', allowed: false, status: 'unauthorised' });
-    return json(401, { error: 'unauthorised' });
-  }
   const body = await getBody(req);
+  const auth = await previewAuth(req, body);
+  if (!auth.ok) {
+    log({ user: auth.user?.email || 'whatsapp', role: 'whatsapp', target: 'wa_preview', allowed: false, status: auth.status === 403 ? 'not_admin' : 'unauthorised', via: auth.via });
+    return json(auth.status, { error: auth.status === 403 ? 'admins only' : 'unauthorised' });
+  }
   if (!body || typeof body !== 'object') return json(400, { error: 'body must be JSON { phone, text }' });
-  try { const r = await whatsapp.preview({ phone: body.phone, text: body.text }); return json(r.ok ? 200 : 400, r); }
+  try { const r = await whatsapp.preview({ phone: body.phone, text: body.text }); return json(r.ok ? 200 : 400, { ...r, auth: auth.via }); }
   catch (e) { return json(500, { error: String(e?.message || e).slice(0, 200) }); }
 }
 
@@ -696,14 +709,15 @@ async function handleChat(req, res, inject = null) {
       const lt0 = Date.now();
       let lk = null;
       const done = out.status('Looking up the record');
-      try { lk = await withDeadline(lookupAnswer(lastUserMsg, { user, deps: lookupRunners({ getBQ, queryParams }) }), Math.max(3000, B.left() - 1000)); }
+      const lkDeps = lookupRunners({ getBQ, queryParams });
+      try { lk = await withDeadline(lookupAnswer(lastUserMsg, { user, deps: lkDeps }), Math.max(3000, B.left() - 1000)); }
       catch (e) { lk = { text: 'The lookup failed (the data source did not answer). Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: String(e?.code || e?.name || 'error').slice(0, 40) } }; }
       finally { done?.(); }
       if (lk === TIMED_OUT) lk = { text: 'The lookup took too long. Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: 'timeout' } };
       if (lk?.text) {
         sendMeta = { path: 'lookup', ...lk.meta };
         const lkTiming = T.finish({ path: 'lookup', kind: lk.meta?.type || null, ...out.timingExtra() });
-        log({ user: user.email, role: user.role, target: 'chat_lookup', allowed: !lk.meta?.denied, type: lk.meta?.type || null, found: lk.meta?.found ?? null, limited: !!lk.meta?.limited, error: lk.meta?.error || null, channel: user.channel || 'dashboard', ms: Date.now() - lt0 });
+        log({ user: user.email, role: user.role, target: 'chat_lookup', allowed: !lk.meta?.denied, type: lk.meta?.type || null, found: lk.meta?.found ?? null, limited: !!lk.meta?.limited, error: lk.meta?.error || null, channel: user.channel || 'dashboard', ms: Date.now() - lt0, mb: Math.round(lkDeps.stats.bytes / 1e5) / 10, queries: lkDeps.stats.queries, widened: lk.meta?.widened || 0 });
         if (lkTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...lkTiming });
         out.send(200, { text: lk.text, sql: null, model: null, tableKeys: lk.tableKeys || [], fast: true, ...(lkTiming && body?.debugTiming === true ? { timing: lkTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
@@ -734,6 +748,8 @@ async function handleChat(req, res, inject = null) {
         access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkProductCost(user); },
         catalog: () => loadCatalog().catch(() => null),
         cogsRows: async b => (await fetchEndpoint('cogs-monthly', b)).data?.rows || [],
+        // net units per SKU = the weights of the average (fixed read-only SQL, capped at 500 MB, 6 s)
+        units: async ({ skus, from, to }) => (await getBQ().query({ query: UNITS_SQL, params: { skus, from, to }, types: { from: 'DATE', to: 'DATE', skus: ['STRING'] }, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 6000 }))[0],
         today: istDates().today,
       };
       const done = out.status('Reading the COGS rate card');
