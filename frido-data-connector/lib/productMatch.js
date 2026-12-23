@@ -12,6 +12,7 @@
 //   * Nothing matches -> say so and offer the closest names; never answer 0 because a match failed.
 // Pure functions (buildCatalog, matchProducts, describeMatch) are unit-tested with a fixture; loadCatalog reads the master from BigQuery.
 import { getBQ, guardSql } from './bigquery.js';
+import { normalizeText } from './normalize.js';
 
 const TTL_MS = 60 * 60 * 1000;
 const MANY = 8; // more matching products than this: names only, filter by sub-category, top 10 + total
@@ -210,7 +211,9 @@ export const wantsSkuDetail = text => /\bskus?\b|\bsku[\s_-]*(?:wise|level|detai
 export const isAcknowledgement = text => /^\s*(ok(ay)?|k|kk|okk+|thanks?|thank\s*you|thx|ty|got\s*it|cool|great|fine|noted|alright|all\s*right|nice|perfect|👍|🙏|✅)(\s+(ok(ay)?|thanks?|thank\s*you|got\s*it|noted|cool|great))*[\s.!👍🙏]*$/iu.test(String(text || ''));
 
 // text -> { mentions: [{ text, kind: 'sku'|'one'|'several', matches: [{sub, category, skus, score, exact, sku?}] }], none: [{ text, closest: [] }] }
-export function matchProducts(catalog, text) {
+export function matchProducts(catalog, text0) {
+  // short forms / Hinglish / typos (lib/normalize.js): "PCP ka stock" = "posture corrector pro stock"
+  const text = normalizeText(text0);
   // "right now" / "right away" are time words, not the product word "right" (Right wrist brace)
   const raw = PHRASE_ALIASES.reduce((t, [re, to]) => t.replace(re, to), stripFacilities(String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text);
   const mentions = [];

@@ -43,11 +43,8 @@ const TYPO = [
   [/\bcompair\b|\bcomapre\b/g, 'compare'],
 ];
 export function normalizeText(text) {
-  let t = String(text || '');
-  const lower = t.toLowerCase();
-  let out = lower;
-  for (const [re, to] of [...TYPO, ...SHORT, ...HINGLISH]) out = out.replace(re, to);
-  out = out.replace(/\s{2,}/g, ' ').trim();
-  // keep the original casing when nothing changed (SKU codes, names)
-  return out === lower.replace(/\s{2,}/g, ' ').trim() ? t : out;
+  // case-insensitive replacements on the person's own text: words that are not replaced keep their case (SKU codes, names)
+  let out = String(text || '');
+  for (const [re, to] of [...TYPO, ...SHORT, ...HINGLISH]) out = out.replace(new RegExp(re.source, 'gi'), to);
+  return out === String(text || '') ? out : out.replace(/\s{2,}/g, ' ').trim();
 }

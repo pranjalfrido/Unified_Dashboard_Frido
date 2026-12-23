@@ -12,6 +12,7 @@
 //   intentLog(intent)   → a small object for chat_timing (ids and kinds only)
 //   headlineGuard(text, intent, opts) → { text, fixed: reason | null }
 import { resolveDateRange, rangeLabel, previousPeriod } from './dateRange.js';
+import { normalizeText } from './normalize.js';
 import { METRICS, PNL_CHANNELS, periodType, sourcesFor } from './metricRegistry.js';
 import { buildCatalog, matchProducts, tokens } from './productMatch.js';
 import { nowInstant } from './dates.js';
@@ -106,7 +107,9 @@ function findEntity(text, names) {
 // both sides come from the same page code and the answer states the change first (23 Dec 2026: "Why did D2C S&D % increase in
 // Nov" went to the agent with no comparison and quoted an Oct S&D % of 5.0% taken from another table).
 export const WHY_CHANGE = /\b(?:why|what (?:drove|caused|made|explains?)|reasons? (?:for|behind)|explain|how come|driver)\b[^?]*?\b(?:increas\w*|decreas\w*|rise|rising|rose|risen|fall\w*|fell|drop\w*|jump\w*|spik\w*|declin\w*|grow\w*|grew|(?:go|gone|went|going) (?:up|down)|chang\w*|mov\w*|improv\w*|worsen\w*|dip\w*|higher|lower|up|down)\b/i;
-function parseOne(text, { now, names }) {
+function parseOne(text0, { now, names }) {
+  // loose phrasing (Hinglish, short forms, typos) → the words below know (lib/normalize.js); unchanged text keeps its case
+  const text = normalizeText(text0);
   const t = lower(text);
   const { ids } = findMetrics(text);
   const chans = CHANNELS.filter(([, re]) => re.test(t)).map(([c]) => c);
@@ -164,6 +167,20 @@ function merge(prior, cur) {
   };
 }
 
+// Follow-ups about the previous answer (24 Dec 2026, WhatsApp + dashboard chat):
+//   "why?" / "kyu?" / "why is that" → the same metric / entity / period, why-mode, compared with the like-for-like previous
+//   period (or the earlier turn's own comparison);
+//   "compare with Oct" / "vs last month" / "against the week before" → the earlier period stays current, compared with the
+//   named one.
+const WHY_ALONE = /^\s*(?:why|why so|why is that|why that|how come|reason|reasons|what drove (?:it|that|this)|what caused (?:it|that|this)|why did (?:it|that|this) (?:\w+\s*){0,3})\s*[?.!]*\s*$/i;
+const COMPARE_WITH = /^\s*(?:and\s+)?(?:compare(?:d)?\s+(?:it\s+|this\s+|that\s+)?(?:with|to|against)|vs\.?|versus|against)\s+(.+?)\s*[?.!]*\s*$/i;
+const dayCount = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 864e5) + 1;
+function comparisonOf(cur, prev, implied = false) {
+  const c = { current: { start: cur.start, end: cur.end, label: cur.label }, previous: { start: prev.start, end: prev.end, label: prev.label }, days: dayCount(cur.start, cur.end), previousDays: dayCount(prev.start, prev.end), ...(implied ? { implied: true } : {}) };
+  c.likeForLike = c.days === c.previousDays || (['month', 'last_month'].includes(cur.kind) && ['month', 'last_month'].includes(prev.kind || 'month'));
+  return c;
+}
+
 export function parseIntent(text, { now = nowInstant(), history = [], names = null } = {}) {
   let prior = null;
   for (const h of history.slice(-4)) {
@@ -171,8 +188,21 @@ export function parseIntent(text, { now = nowInstant(), history = [], names = nu
     prior = prior && isFollowUp(h, p) ? merge(prior, p) : (isEmpty(p) ? prior : p);
   }
   const cur = parseOne(text, { now, names });
-  const followUp = !!prior && isFollowUp(text, cur);
-  const out = followUp ? merge(prior, cur) : cur;
+  const norm = normalizeText(String(text || ''));
+  let followUp = !!prior && isFollowUp(text, cur);
+  let out = followUp ? merge(prior, cur) : cur;
+  if (prior && WHY_ALONE.test(norm) && !cur.metrics.length && !cur.entity) {
+    const p = prior.period && !prior.period.empty ? prior.period : null;
+    const prev = !prior.comparison && p && ['month', 'last_month', 'mtd', 'range', 'last_week', 'wtd', 'last_n_days', 'day', 'yesterday'].includes(p.kind) ? previousPeriod(p) : null;
+    out = { ...prior, whyChange: true, comparison: prior.comparison || (prev ? comparisonOf(p, prev, true) : null) };
+    followUp = true;
+  } else if (prior?.period && COMPARE_WITH.test(norm) && !cur.metrics.length) {
+    const target = resolveDateRange(COMPARE_WITH.exec(norm)[1], now);
+    if (target && target.start && target.kind !== 'compare') {
+      out = { ...merge(prior, { ...cur, period: null, comparison: null }), period: prior.period, comparison: comparisonOf(prior.period, { ...target, kind: target.base_kind || target.kind }) };
+      followUp = true;
+    }
+  }
   const level = out.entity?.level || (out.subChannel ? 'sub_channel' : out.channel ? 'channel' : 'company');
   const pt = periodType(out);
   const sources = [...new Set(out.metrics.flatMap(m => sourcesFor(m, level, pt).map(r => `${r.source} (${r.page})`)))];

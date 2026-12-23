@@ -54,8 +54,8 @@ eq('1 to 15 Nov D2C sales', 'range', '2026-11-01', '2026-11-15');
 // normalizeText keeps text it does not change (SKU codes keep their case)
 const keep = 'FR-OPC-M1 stock in BLR';
 if (normalizeText(keep) === keep) n++; else fails.push('normalizeText changed a plain question');
-if (normalizeText('kitna stock hai PCP ka BLR mein') === 'how much stock posture corrector pro blr') n++; else fails.push(`Hinglish stock: ${normalizeText('kitna stock hai PCP ka BLR mein')}`);
-if (normalizeText('RTO kyu badha') === 'rto why increased') n++; else fails.push(`Hinglish why: ${normalizeText('RTO kyu badha')}`);
+if (normalizeText('kitna stock hai PCP ka BLR mein') === 'how much stock posture corrector pro BLR') n++; else fails.push(`Hinglish stock: ${normalizeText('kitna stock hai PCP ka BLR mein')}`);
+if (normalizeText('RTO kyu badha') === 'RTO why increased') n++; else fails.push(`Hinglish why: ${normalizeText('RTO kyu badha')}`);
 
 if (fails.length) { console.log(fails.map(f => `FAIL ${f}`).join('\n')); console.log(`test-dates-loose: ${fails.length} failed, ${n} passed`); process.exit(1); }
 console.log(`test-dates-loose: ${n} checks passed`);
