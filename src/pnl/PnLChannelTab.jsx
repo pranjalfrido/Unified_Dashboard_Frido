@@ -2,6 +2,15 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { C, fmtN, pct } from '../utils.js'
 import { fmtSigned as fmt } from './pnlUtils.js'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
+import { KPICard, Card, GROUP_OPTS, getGroupKey, ComposedChart, AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, chartLegendProps } from '../components.jsx'
+import PnLFinancialTable from './PnLFinancialTable.jsx'
+import InfoPopover from '../responsive/InfoPopover.jsx'
+import { buildFinancialRows } from './financialRows.js'
+import { useMarginRules } from '../responsive/useMarginRules.js'
+import WatchlistCard from '../responsive/WatchlistCard.jsx'
+import MarginMatrix from '../responsive/MarginMatrix.jsx'
+import BiggestFixes from '../responsive/BiggestFixes.jsx'
+import PnLMobileView from './PnLMobileView.jsx'
 
 // value === NOT_AVAILABLE (a card with no number): no sparkline, compact muted text that fits a 375px row.
 // One wording per meaning on the KPI cards (fix/pnl-data): "Not available" = no number can be shown
@@ -51,16 +60,6 @@ function PnLSparkKpiCard({ label, value, sparkData = [], accent }) {
     </div>
   )
 }
-import { KPICard, Card, GROUP_OPTS, getGroupKey, ComposedChart, AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, chartLegendProps } from '../components.jsx'
-import PnLFinancialTable from './PnLFinancialTable.jsx'
-import InfoPopover from '../responsive/InfoPopover.jsx'
-import { buildFinancialRows } from './financialRows.js'
-import { useMarginRules } from '../responsive/useMarginRules.js'
-import WatchlistCard from '../responsive/WatchlistCard.jsx'
-import MarginMatrix from '../responsive/MarginMatrix.jsx'
-import BiggestFixes from '../responsive/BiggestFixes.jsx'
-import PnLMobileView from './PnLMobileView.jsx'
-
 // Metric registry for the trend chart's slicer — order here is the canonical order everywhere
 // (legend, tooltip, checklist) so it always matches PnLFinancialTable.jsx's column order
 // (Gross(Inc) → Gross(Ex) → Units → Returns% → COGS% → GM% → SnD% → CM1% → CM2%). `axis: 'rev'`

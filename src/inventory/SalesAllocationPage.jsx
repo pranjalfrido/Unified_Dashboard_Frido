@@ -1,9 +1,9 @@
 import { useMemo, useState, useEffect, useRef, useCallback, Children, Fragment, lazy, Suspense } from 'react'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
 import SalesAllocMobile from './mobile/SalesAllocMobile.jsx'
+import { topProductsFrom, matrixBucketKeyFor, matrixCellsFor } from './mobile/saMobileData.js'
 // New desktop layout (admin "Use new layout"): loaded only when it is used, so the old layout's bundle is unchanged.
 const SalesDesktopV2 = lazy(() => import('./desktop/sales/SalesDesktopV2.jsx'))
-import { topProductsFrom, matrixBucketKeyFor, matrixCellsFor } from './mobile/saMobileData.js'
 import {
   ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts'
