@@ -21,10 +21,93 @@ const f1 = v => (v == null ? null : `${v.toFixed(1)}%`)
 const PNL_RET_KEY = { shopify: 'Shopify', amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', ebo: 'EBO', cred: 'CRED', firstcry: 'Firstcry', blinkit: 'Blinkit', instamart: 'Instamart', zepto: 'Zepto', offline: 'offline_sales' }
 const NOTE_CSS = `.pv2-note{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #e3e9e5;font-size:13px;color:#4a5750}.pv2-note b{font-size:11px;color:#b45309;border:1px solid #b45309;border-radius:999px;padding:1px 8px}.pv2-warn{border-color:#c0392b;color:#7a1a1a}`
 
+const isB2BSub = sc => sc === 'Shopify B2B' || sc?.startsWith('Offline_B2B')
+const isStockistSub = sc => sc?.startsWith('Stockist')
+const num = v => (typeof v === 'number' ? v : parseFloat(v) || 0)
+const fmtRs = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; if (a >= 1e7) return `${s}₹${(a / 1e7).toFixed(2)}Cr`; if (a >= 1e5) return `${s}₹${(a / 1e5).toFixed(1)}L`; return `${s}₹${Math.round(a).toLocaleString('en-IN')}` }
+const fmtPct = v => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`)
+const pctChg = (cur, prev) => (cur > 0 && prev > 0 ? (cur - prev) / prev * 100 : null)
+
+function OfflineSubTable({ totalsBySub, prevBySub, offlineSub }) {
+  const prev = Object.fromEntries((prevBySub || []).map(r => [r.subChannel, r]))
+  const rows = (totalsBySub || [])
+    .filter(r => {
+      if (offlineSub === 'b2b') return isB2BSub(r.subChannel)
+      if (offlineSub === 'Stockist') return isStockistSub(r.subChannel)
+      if (offlineSub === 'misc') return !isB2BSub(r.subChannel) && !isStockistSub(r.subChannel)
+      return true
+    })
+    .map(r => {
+      const gross = num(r.revSales), prevGross = num(prev[r.subChannel]?.revSales)
+      const netRev = num(r.excRevSales) - Math.abs(num(r.cnExcRev))
+      const cnPct = gross > 0 ? Math.abs(num(r.cnRev)) / gross * 100 : null
+      return { name: r.subChannel.replace(/^(Offline_B2B_|Stockist_)/, ''), type: isB2BSub(r.subChannel) ? 'B2B' : isStockistSub(r.subChannel) ? 'Stockist' : 'Other', gross, prevGross, netRev, orders: num(r.orders), aov: num(r.orders) > 0 ? gross / num(r.orders) : 0, cnPct }
+    })
+    .filter(r => r.gross > 0)
+    .sort((a, b) => b.gross - a.gross)
+
+  if (!rows.length) return null
+  const total = rows.reduce((s, r) => ({ gross: s.gross + r.gross, prevGross: s.prevGross + r.prevGross, netRev: s.netRev + r.netRev, orders: s.orders + r.orders }), { gross: 0, prevGross: 0, netRev: 0, orders: 0 })
+  const TYPE_COLOR = { B2B: '#1f5a3d', Stockist: '#2563eb', Other: '#64748b' }
+  const th = { fontSize: 11, fontWeight: 600, color: '#76807b', textTransform: 'uppercase', letterSpacing: '.04em', padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #eef2f0', whiteSpace: 'nowrap' }
+  const td = { padding: '10px 12px', fontSize: 13, color: '#1a2820', textAlign: 'right', borderBottom: '1px solid #f5f7f6' }
+  const tdf = { ...td, fontWeight: 700 }
+  return (
+    <div className="kpi-card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '12px 16px 10px', fontWeight: 700, fontSize: 14, color: '#1a2820', borderBottom: '1px solid #eef2f0' }}>Sub-channels · {rows.length} rows</div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead>
+            <tr>
+              <th style={{ ...th, textAlign: 'left' }}>Sub-channel</th>
+              <th style={th}>Type</th>
+              <th style={th}>Revenue</th>
+              <th style={th}>vs Prev</th>
+              <th style={th}>Orders</th>
+              <th style={th}>AOV</th>
+              <th style={th}>Net Rev</th>
+              <th style={th}>Credit notes %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => {
+              const chg = pctChg(r.gross, r.prevGross)
+              return (
+                <tr key={r.name}>
+                  <td style={{ ...td, textAlign: 'left', fontWeight: 600 }}><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: TYPE_COLOR[r.type] || '#64748b', marginRight: 8 }} />{r.name}</td>
+                  <td style={{ ...td, color: TYPE_COLOR[r.type] || '#64748b', fontWeight: 500 }}>{r.type}</td>
+                  <td style={{ ...td, fontWeight: 600 }}>{fmtRs(r.gross)}</td>
+                  <td style={{ ...td, color: chg == null ? '#76807b' : chg >= 0 ? '#1f5a3d' : '#c0392b', fontWeight: 600 }}>{chg == null ? '—' : fmtPct(chg)}</td>
+                  <td style={td}>{r.orders > 0 ? r.orders.toLocaleString('en-IN') : '—'}</td>
+                  <td style={td}>{r.aov > 0 ? `₹${Math.round(r.aov).toLocaleString('en-IN')}` : '—'}</td>
+                  <td style={td}>{fmtRs(r.netRev)}</td>
+                  <td style={{ ...td, color: r.cnPct != null && r.cnPct > 10 ? '#c0392b' : '#1a2820' }}>{r.cnPct != null ? `${r.cnPct.toFixed(1)}%` : '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot>
+            <tr style={{ background: '#f5f7f6' }}>
+              <td style={{ ...tdf, textAlign: 'left' }}>Total</td>
+              <td style={tdf} />
+              <td style={tdf}>{fmtRs(total.gross)}</td>
+              <td style={{ ...tdf, color: pctChg(total.gross, total.prevGross) == null ? '#76807b' : pctChg(total.gross, total.prevGross) >= 0 ? '#1f5a3d' : '#c0392b' }}>{pctChg(total.gross, total.prevGross) == null ? '—' : fmtPct(pctChg(total.gross, total.prevGross))}</td>
+              <td style={tdf}>{total.orders > 0 ? total.orders.toLocaleString('en-IN') : '—'}</td>
+              <td style={tdf}>{total.orders > 0 ? `₹${Math.round(total.gross / total.orders).toLocaleString('en-IN')}` : '—'}</td>
+              <td style={tdf}>{fmtRs(total.netRev)}</td>
+              <td style={tdf} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function PnLChannelTabV2(p) {
   const { title, note, gross, net, units, orders, returnRev, prevGross, subCatData, skuData, sndBySku, adSpendMap, showMarketing, daily, kpiSummary: kpi, prevSummary, inProgress,
     returnsNotCaptured, spendAllocated, creditNotesStep, marginInfo, estimatedDays = 0, startDate, endDate, tab, onSimulate, simulateLabel, includeUnmatched, mobilityNetBySubCat, mobNotListed, netScale, cogsMonthlyMap,
-    hasReturnBreakdown, creditNote = null, cogs = { loading: false, failed: false }, offlinePnl = null } = p
+    hasReturnBreakdown, creditNote = null, cogs = { loading: false, failed: false }, offlinePnl = null, offlineSubRows = null } = p
   const tableRef = useRef(null)
   const productRowsRef = useRef(null)
   const [activeRule, setActiveRule] = useState(null)
@@ -144,6 +227,7 @@ export default function PnLChannelTabV2(p) {
       {inProgress && <div role="note" className="pv2-note"><b>In progress</b> {inProgress}</div>}
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} estDays={estimatedDays} />
+      {offlineSubRows && <OfflineSubTable {...offlineSubRows} />}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
       <ProductTableV2 key={tab} m={m} rowsRef={productRowsRef} />
