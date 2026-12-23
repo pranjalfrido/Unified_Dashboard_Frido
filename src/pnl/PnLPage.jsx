@@ -303,6 +303,59 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     return () => { off = true }
   }, [filters?.start, filters?.end])
 
+  // Offline CM2/CM3/EBITDA costs — fetched from Supabase via /api/offline-costs when on the
+  // offline tab. Null while loading, {} on error (shows "—" for CM2+/CM3+/EBITDA).
+  const [offlineCostsRaw, setOfflineCostsRaw] = useState(null)
+  useEffect(() => {
+    if (!filters?.start || !filters?.end || activeTab !== 'offline') return
+    let cancelled = false
+    const startMonth = filters.start.slice(0, 7) + '-01'
+    const endMonth = filters.end.slice(0, 7) + '-01'
+    authFetch('/api/offline-costs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startMonth, endMonth }) })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (!cancelled) setOfflineCostsRaw(d || {}) })
+      .catch(() => { if (!cancelled) setOfflineCostsRaw({}) })
+    return () => { cancelled = true }
+  }, [activeTab, filters?.start, filters?.end])
+
+  // Aggregate offline costs by sub-channel (all / b2b / Stockist).
+  // Savio → b2b, Ravi + Sayball → Stockist. Each level (cm2/cm3/ebitda) is a total ₹ amount
+  // applied against the whole sub-channel's CM1 (not per-product).
+  const offlineCosts = useMemo(() => {
+    const t = offlineCostsRaw?.teams
+    if (!t) return null
+    const sumLevel = (level, ...keys) => keys.reduce((s, k) => s + (t[k]?.[level] || 0), 0)
+    const build = (...keys) => ({
+      cm2: sumLevel('cm2', ...keys),
+      cm3: sumLevel('cm3', ...keys),
+      ebitda: sumLevel('ebitda', ...keys),
+    })
+    return {
+      all: build('savio', 'ravi', 'sayball'),
+      b2b: build('savio'),
+      Stockist: build('ravi', 'sayball'),
+      misc: { cm2: 0, cm3: 0, ebitda: 0 },
+    }
+  }, [offlineCostsRaw])
+
+  // Offline CM2/CM3/EBITDA for the current sub-channel view, derived from kpiSummary.cm1.
+  const offlinePnl = useMemo(() => {
+    if (activeTab !== 'offline' || !offlineCosts || kpiSummary?.cm1 == null) return null
+    const costs = offlineCosts[offlineSub] || offlineCosts.all
+    const net = kpiSummary.cm1NetCovered > 0 ? kpiSummary.cm1NetCovered : null
+    const cm1 = kpiSummary.cm1
+    const cm2 = cm1 - costs.cm2
+    const cm3 = cm2 - costs.cm3
+    const ebitda = cm3 - costs.ebitda
+    return {
+      cm2Costs: costs.cm2, cm3Costs: costs.cm3, ebitdaCosts: costs.ebitda,
+      cm2, cm3, ebitda,
+      cm2Pct: net ? cm2 / net * 100 : null,
+      cm3Pct: net ? cm3 / net * 100 : null,
+      ebitdaPct: net ? ebitda / net * 100 : null,
+    }
+  }, [activeTab, offlineSub, offlineCosts, kpiSummary])
+
   // Units-weighted average weight-SLAB per SKU — this is a courier-BILLING weight (real per-unit
   // weight × units in that order, bucketed to the courier's rate-card slabs), NOT the product's
   // actual single-unit weight. It's a legitimate input to a COST lookup (a fallback when a SKU's
@@ -2298,6 +2351,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           spendAllocated={activeTab === 'ebo'}
           creditNotesStep={activeTab === 'offline'}
           creditNote={activeTab === 'offline' ? activeData.creditNote : null}
+          offlinePnl={activeTab === 'offline' ? offlinePnl : null}
           marginInfo={activeTab === 'offline' ? `Credit notes allocated by revenue share within sub-tab and sub-category; ${fmtSigned(activeData.cnUnallocated || 0)} had no sub-category and is spread across the sub-tab.` : null}
           estimatedDays={activeTab === 'flipkart' ? (data.flipkart?.estimatedDays || 0) : activeTab === 'myntra' ? (data.myntra?.estimatedDays || 0) : 0}
           startDate={filters.start}

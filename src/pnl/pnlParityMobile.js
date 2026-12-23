@@ -26,13 +26,13 @@ export function overallSummary(entries = []) {
   return { tot, room, adSpend: spendEntries.reduce((s, e) => s + e.kpi.spend, 0) }
 }
 
-// "Where each rupee goes" steps (desktop bridge): Gross, Expected returns / Credit notes, GST, Net, COGS, Gross margin, S&D, CM1, Ad spend, CM2.
-export function bridgeRows({ gross, returnRev, net, kpi, prevSummary, prevGross, flags, overall = null, estimatedDays = 0 }) {
+// "Where each rupee goes" steps (desktop bridge): Gross, Expected returns / Credit notes, GST, Net, COGS, Gross margin, S&D, CM1, [Ad spend, CM2], [offline: CM2, CM3, EBITDA].
+export function bridgeRows({ gross, returnRev, net, kpi, prevSummary, prevGross, flags, overall = null, estimatedDays = 0, offlinePnl = null }) {
   if (overall) {
     const { tot, adSpend } = overall
     return bridgeBars(bridgeSteps({ gross, returnRev: null, net, kpi: { gm: tot.gm.value, gmPct: tot.gm.pct, cm1: tot.cm1.value, cm1Pct: tot.cm1.pct, cm2: tot.cm2.value, cm2Pct: tot.cm2.pct, spend: adSpend || null, spendPct: net > 0 && adSpend ? adSpend / net * 100 : null }, prev: null, prevGross, flags: { returnsNotCaptured: true, showMarketing: false } }))
   }
-  return bridgeBars(bridgeSteps({ gross, returnRev, net, kpi: estimatedDays > 0 ? kpi : { ...kpi, actualNet: null }, prev: prevSummary, prevGross, flags }))
+  return bridgeBars(bridgeSteps({ gross, returnRev, net, kpi: estimatedDays > 0 ? kpi : { ...kpi, actualNet: null }, prev: prevSummary, prevGross, flags, offlinePnl }))
 }
 
 // Room for ads, as a short phone card: { tone, head, line, note } or null.

@@ -24,7 +24,7 @@ const NOTE_CSS = `.pv2-note{display:flex;gap:10px;align-items:center;padding:10p
 export default function PnLChannelTabV2(p) {
   const { title, note, gross, net, units, orders, returnRev, prevGross, subCatData, skuData, sndBySku, adSpendMap, showMarketing, daily, kpiSummary: kpi, prevSummary, inProgress,
     returnsNotCaptured, spendAllocated, creditNotesStep, marginInfo, estimatedDays = 0, startDate, endDate, tab, onSimulate, simulateLabel, includeUnmatched, mobilityNetBySubCat, mobNotListed, netScale, cogsMonthlyMap,
-    hasReturnBreakdown, creditNote = null, cogs = { loading: false, failed: false } } = p
+    hasReturnBreakdown, creditNote = null, cogs = { loading: false, failed: false }, offlinePnl = null } = p
   const tableRef = useRef(null)
   const productRowsRef = useRef(null)
   const [activeRule, setActiveRule] = useState(null)
@@ -65,6 +65,12 @@ export default function PnLChannelTabV2(p) {
       ...(allocated ? [] : [{ key: 'roas', neutral: estimatedDays > 0, label: 'ROAS', tip: 'Gross revenue ex GST ÷ ad spend.', value: kpi?.roas != null ? `${kpi.roas.toFixed(2)}x` : null, na: kpi?.roas == null, change: prevReady ? pctChange(kpi?.roas, pv('roas')) : null, unit: '%', inverse: false, sub: '' }]),
       { key: 'cm2', label: 'CM2', tip: 'CM1 minus ad spend, as % of net revenue.', value: f1(kpi?.cm2Pct), na: kpi?.cm2 == null, change: prevReady ? ptChange(kpi?.cm2Pct, pv('cm2Pct')) : null, unit: 'pt', inverse: false, sub: kpi?.cm2 != null ? fmt(kpi.cm2) : '', est },
     ] : []),
+    // Offline extra levels (CM2 / CM3 / EBITDA) — only shown on the offline tab
+    ...(offlinePnl ? [
+      { key: 'offCm2', label: 'CM2', tip: 'CM1 minus performance marketing. Applied to the whole sub-channel, not per product.', value: f1(offlinePnl.cm2Pct), na: offlinePnl.cm2 == null, change: null, unit: 'pt', inverse: false, sub: offlinePnl.cm2 != null ? fmt(offlinePnl.cm2) : '' },
+      { key: 'offCm3', label: 'CM3', tip: 'CM2 minus brand marketing and expo costs.', value: f1(offlinePnl.cm3Pct), na: offlinePnl.cm3 == null, change: null, unit: 'pt', inverse: false, sub: offlinePnl.cm3 != null ? fmt(offlinePnl.cm3) : '' },
+      { key: 'offEbitda', label: 'EBITDA', tip: 'CM3 minus fixed overhead: employee cost, rent, software, utilities and reimbursements.', value: f1(offlinePnl.ebitdaPct), na: offlinePnl.ebitda == null, change: null, unit: 'pt', inverse: false, sub: offlinePnl.ebitda != null ? fmt(offlinePnl.ebitda) : '' },
+    ] : []),
   ]
 
   const room = inProgress ? null : roomForAds({ roas: kpi?.roas, spend: kpi?.spend, cm1: kpi?.cm1, cm1ExcRev: kpi?.cm1ExcRev, cm1Pct: kpi?.cm1Pct, cm1Bar: margin?.bars?.cm1, allocated })
@@ -78,8 +84,8 @@ export default function PnLChannelTabV2(p) {
     return rows.map(r => ({ date: r.date, gross: r.gross, net: r.net, prevGross: r.prevGross, prevNet: r.prevExc != null ? r.prevExc * sc : null }))
   }, [daily, prevDaily, net]) // eslint-disable-line react-hooks/exhaustive-deps -- pv() reads prevSummary which prevDaily comes from
 
-  const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev, net, kpi: estimatedDays > 0 ? kpi : { ...kpi, actualNet: null }, prev: prevSummary, prevGross, flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated } })),
-    [gross, returnRev, net, kpi, estimatedDays, prevSummary, prevGross, returnsNotCaptured, inProgress, creditNotesStep, showMarketing, spendAllocated])
+  const steps = useMemo(() => bridgeBars(bridgeSteps({ gross, returnRev, net, kpi: estimatedDays > 0 ? kpi : { ...kpi, actualNet: null }, prev: prevSummary, prevGross, flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated }, offlinePnl })),
+    [gross, returnRev, net, kpi, estimatedDays, prevSummary, prevGross, returnsNotCaptured, inProgress, creditNotesStep, showMarketing, spendAllocated, offlinePnl])
 
   const selectProduct = key => { setActiveRule(null); setHighlightKey(key); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
   const pickRule = id => { setHighlightKey(null); setActiveRule(id); tableRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }

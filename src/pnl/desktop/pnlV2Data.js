@@ -9,11 +9,12 @@ const has = v => typeof v === 'number' && Number.isFinite(v)
 export const pctChange = (cur, prev) => (has(cur) && has(prev) && prev > 0 ? (cur - prev) / prev * 100 : null)
 export const pctOf = (n, d) => (has(n) && has(d) && d > 0 ? n / d * 100 : null)
 
-// ── Bridge: Gross → Returns → GST → Net → COGS → GM → S&D → CM1 → Ad spend → CM2 ──
+// ── Bridge: Gross → Returns → GST → Net → COGS → GM → S&D → CM1 → Ad spend → CM2 → CM3 → EBITDA ──
 // Steps with no source are dropped, never drawn as zero. GST is a residual (gross − returns − net), so the first four steps
 // always add up to gross exactly; it is the GST in what was kept plus a small reconciliation to the Sales net.
 // prev: prevSummary ({status:'ready', net, returnRev, cogs, gm, snd, cm1, spend, cm2}) or anything else (no change shown).
-export function bridgeSteps({ gross, returnRev, net, kpi, prev, prevGross, flags = {} }) {
+// offlinePnl: { cm2Costs, cm3Costs, ebitdaCosts, cm2, cm2Pct, cm3, cm3Pct, ebitda, ebitdaPct } — offline-only extra levels.
+export function bridgeSteps({ gross, returnRev, net, kpi, prev, prevGross, flags = {}, offlinePnl = null }) {
   const k = kpi || {}
   const ready = prev?.status === 'ready'
   const pv = key => (ready && has(prev[key]) ? prev[key] : null)
@@ -35,6 +36,15 @@ export function bridgeSteps({ gross, returnRev, net, kpi, prev, prevGross, flags
   totalStep('cm1', 'CM1', k.cm1, k.cm1Pct, 'cm1')
   if (flags.showMarketing) costStep('spend', flags.spendAllocated ? 'Marketing (allocated)' : 'Ad spend', k.spend, k.spendPct, 'spend')
   if (flags.showMarketing) totalStep('cm2', 'CM2', k.cm2, k.cm2Pct, 'cm2')
+  // Offline extra levels: CM2 (Performance Mktg) → CM3 (Brand Mktg + Expo) → EBITDA (fixed costs)
+  if (offlinePnl && has(offlinePnl.cm2)) {
+    if (offlinePnl.cm2Costs > 0 || has(offlinePnl.cm2)) costStep('offCm2Costs', 'Performance Mktg', offlinePnl.cm2Costs, offlinePnl.cm2Costs > 0 && k.cm1 > 0 ? offlinePnl.cm2Costs / (k.cm1NetCovered || net) * 100 : null, null)
+    totalStep('offCm2', 'CM2', offlinePnl.cm2, offlinePnl.cm2Pct, null)
+    if (offlinePnl.cm3Costs > 0 || has(offlinePnl.cm3)) costStep('offCm3Costs', 'Brand Mktg & Expo', offlinePnl.cm3Costs, offlinePnl.cm3Costs > 0 && k.cm1 > 0 ? offlinePnl.cm3Costs / (k.cm1NetCovered || net) * 100 : null, null)
+    totalStep('offCm3', 'CM3', offlinePnl.cm3, offlinePnl.cm3Pct, null)
+    if (offlinePnl.ebitdaCosts > 0 || has(offlinePnl.ebitda)) costStep('offEbitdaCosts', 'Fixed costs', offlinePnl.ebitdaCosts, offlinePnl.ebitdaCosts > 0 && k.cm1 > 0 ? offlinePnl.ebitdaCosts / (k.cm1NetCovered || net) * 100 : null, null)
+    totalStep('offEbitda', 'EBITDA', offlinePnl.ebitda, offlinePnl.ebitdaPct, null)
+  }
   return steps
 }
 

@@ -51,8 +51,8 @@ function tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptu
   if (overall) return ['gross', 'net', 'returns', 'gm', 'cm1', 'mktg', 'roas', 'cm2']
   if (inProgress) return ['gross', 'net', 'returns', 'units']
   if (tab === 'ebo') return ['gross', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1', 'units']
-  // Offline: credit notes (ex GST) is its own tile next to the booked Return % (desktop `cn` tile)
-  if (tab === 'offline') return ['gross', 'net', 'returns', 'cn', 'cogs', 'gm', 'snd', 'cm1']
+  // Offline: credit notes tile + extended P&L levels (CM2/CM3/EBITDA) when cost data available
+  if (tab === 'offline') return ['gross', 'net', 'returns', 'cn', 'cogs', 'gm', 'snd', 'cm1', 'offCm2', 'offCm3', 'offEbitda']
   if (tab === 'amazon' && amzView !== 'all') return ['gross', 'asp', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1']
   if (['cred', 'firstcry', 'myntra'].includes(tab)) return ['gross', 'net', 'returns', 'cogs', 'gm', 'units']
   const ads = showMarketing && !spendAllocated ? ['mktg', 'roas', 'cm2'] : []
@@ -111,12 +111,12 @@ function Ladder({ steps }) {
     <div key={s.key} style={{ padding: '7px 0' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, alignItems: 'baseline', fontSize: 13 }}>
         <b style={{ color: M.ink, fontWeight: s.kind === 'total' ? 700 : 600 }}>{s.label}</b>
-        <b style={{ color: s.key === 'cm2' && s.value < 0 ? M.down : M.ink, fontVariantNumeric: 'tabular-nums' }}>{fmt(s.value + 0)}</b>
+        <b style={{ color: (s.kind === 'total' && s.value < 0) ? M.down : M.ink, fontVariantNumeric: 'tabular-nums' }}>{fmt(s.value + 0)}</b>
         <span style={{ fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums' }}>{s.sub}</span>
         <span style={{ textAlign: 'right', minHeight: 16 }}>{s.change != null && <DeltaBadge delta={s.change} lowerIsBetter={!!s.inverse} size={12} />}</span>
       </div>
       <div style={{ height: 8, borderRadius: 4, background: M.soft, marginTop: 4, overflow: 'hidden' }}>
-        <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, Math.abs(s.value) / top * 100))}%`, background: s.key === 'cm2' && s.value < 0 ? M.down : s.kind === 'cost' ? M.g3 : s.minor ? M.g2 : M.green, borderRadius: 4 }} />
+        <i style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, Math.abs(s.value) / top * 100))}%`, background: (s.kind === 'total' && s.value < 0) ? M.down : s.kind === 'cost' ? M.g3 : s.minor ? M.g2 : M.green, borderRadius: 4 }} />
       </div>
     </div>
   ))
@@ -181,6 +181,7 @@ export default function PnLMobileView({
   showMarketing, spendAllocated, returnsNotCaptured, inProgress, actualNet, margin, fvRows, adSpendReal,
   onSimulate, simulateLabel, tools = [], onTool, storeRows, renderStoreTable, notAvailableNote,
   creditNote = null, creditNotesStep = false, estimatedDays = 0, overall = null, cogsFailed = false,
+  offlinePnl = null,
 }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
@@ -263,6 +264,10 @@ export default function PnLMobileView({
     mktg: ks.spend == null ? null : { label: 'Marketing spend', tileLabel: 'Mktg', def: 'Ad spend attributed to this channel.', value: fmt(ks.spend), tileValue: <>{fmt(ks.spend)}<Pct v={ks.spendPct} /></>, delta: chg(ks.spend, ps.spend), deltaLoading: prevLoading, lowerIsBetter: true, sub: `${pctTxt(ks.spendPct)} of net` },
     roas: ks.roas == null ? null : { label: 'ROAS', def: 'Gross revenue (ex GST) ÷ ad spend.', value: `${ks.roas.toFixed(2)}x`, delta: chg(ks.roas, ps.roas), deltaLoading: prevLoading, sub: 'Gross ex GST ÷ spend' },
     cm2: ks.cm2 == null ? null : { label: 'CM2', def: 'CM1 − marketing spend.', value: fmt(ks.cm2), tileValue: <>{fmt(ks.cm2)}<Pct v={ks.cm2Pct} /></>, valueColor: ks.cm2 < 0 ? M.down : undefined, delta: chg(ks.cm2, ps.cm2), deltaLoading: prevLoading, sub: `${pctTxt(ks.cm2Pct)}${onNet}${hasPct('cm2Pct') ? ' · chart: daily %' : ''}`, ...pctSeries('cm2Pct') },
+    // Offline extended levels — only present when offlinePnl is loaded
+    offCm2: offlinePnl?.cm2 == null ? null : { label: 'CM2', def: 'CM1 minus performance marketing. Applied to the whole sub-channel.', value: fmt(offlinePnl.cm2), tileValue: <>{fmt(offlinePnl.cm2)}<Pct v={offlinePnl.cm2Pct} /></>, valueColor: offlinePnl.cm2 < 0 ? M.down : undefined, sub: pctTxt(offlinePnl.cm2Pct) + ' of net' },
+    offCm3: offlinePnl?.cm3 == null ? null : { label: 'CM3', def: 'CM2 minus brand marketing and expo costs.', value: fmt(offlinePnl.cm3), tileValue: <>{fmt(offlinePnl.cm3)}<Pct v={offlinePnl.cm3Pct} /></>, valueColor: offlinePnl.cm3 < 0 ? M.down : undefined, sub: pctTxt(offlinePnl.cm3Pct) + ' of net' },
+    offEbitda: offlinePnl?.ebitda == null ? null : { label: 'EBITDA', def: 'CM3 minus fixed overhead: employee cost, rent, software, utilities and reimbursements.', value: fmt(offlinePnl.ebitda), tileValue: <>{fmt(offlinePnl.ebitda)}<Pct v={offlinePnl.ebitdaPct} /></>, valueColor: offlinePnl.ebitda < 0 ? M.down : undefined, sub: pctTxt(offlinePnl.ebitdaPct) + ' of net' },
   }
   if (ov) {
     // Overall (desktop PnLOverallV2): totals over the channels that have each figure; no change shown (the desktop shows none)
@@ -278,9 +283,13 @@ export default function PnLMobileView({
   }
   const wanted = tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptured, inProgress, overall: !!overall })
   // the tile shows the ₹ and the % (KpiTile drops the % to its own line when the tile is narrow, never cuts either)
-  let tiles = wanted.filter(k => all[k]).map(k => ({ key: k, ...all[k] }))
+  const OFFLINE_EXT = new Set(['offCm2', 'offCm3', 'offEbitda'])
+  let tiles = wanted.filter(k => all[k] && !OFFLINE_EXT.has(k)).map(k => ({ key: k, ...all[k] }))
   // Even grid: drop the last tile if a missing value left an odd count (the strip names what's missing)
   if (tiles.length % 2 && tiles.length > 1) tiles = tiles.slice(0, -1)
+  // Offline extended P&L levels (CM2/CM3/EBITDA) go into a separate card so the even-grid rule
+  // on the main KPI grid cannot drop EBITDA.
+  const extTiles = wanted.filter(k => OFFLINE_EXT.has(k) && all[k]).map(k => ({ key: k, ...all[k] }))
   // The laptop cards that say "Not available" on this tab are left out here; one strip names them.
   const laptopCards = ['cogs', 'gm', 'snd', 'cm1', ...(showMarketing ? ['mktg', ...(spendAllocated ? [] : ['roas']), 'cm2'] : [])]
   const missing = inProgress ? [] : [...laptopCards.filter(k => !all[k]), ...(returnsNotCaptured ? ['returns'] : [])].map(k => ({ cogs: 'COGS', gm: 'gross margin', snd: 'SnD', cm1: 'CM1', mktg: 'ad spend', roas: 'ROAS', cm2: 'CM2', returns: 'returns' }[k]))
@@ -386,7 +395,7 @@ export default function PnLMobileView({
   }, [fvRows, margin, tab, cols.spend])
 
   const steps = bridgeRows({ gross, returnRev, net, kpi: ks, prevSummary, prevGross, estimatedDays,
-    flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated }, overall: ov })
+    flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated }, overall: ov, offlinePnl })
   const room = ov ? (loadingCogs ? null : ov.room) : inProgress ? null : roomForAds({ roas: ks.roas, spend: ks.spend, cm1: ks.cm1, cm1ExcRev: ks.cm1ExcRev, cm1Pct: ks.cm1Pct, cm1Bar: margin?.bars?.cm1, allocated: !!spendAllocated })
   const roomCard = roomView(room)
   const roomNote = ov && ov.room.mode === 'ads' && ov.room.channels?.length ? `ROAS and breakeven are over ${ov.room.channels.join(', ')} (the channels with real ad spend).` : null
@@ -404,6 +413,22 @@ export default function PnLMobileView({
       {!inProgress && !PROGRESS_NOTE[tab] && missing.length > 0 && <InfoStrip text={notAvailableNote || `${listJoin(missing)} ${missing.length === 1 ? "isn't" : "aren't"} available for ${title} yet.`} />}
       {cogsFailed && <InfoStrip text="Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry." />}
       <MasterTrendCard key={`${tab}:${amzView}:${title}`} metrics={tiles} rawRows={rawRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} />
+      {extTiles.length > 0 && (
+        <Card title="Offline P&amp;L (overhead)">
+          {extTiles.map((t, i) => (
+            <div key={t.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, alignItems: 'center', padding: '10px 0', borderBottom: i < extTiles.length - 1 ? `1px solid ${M.line}` : 'none' }}>
+              <div>
+                <b style={{ fontSize: 14, fontWeight: 700, color: M.ink }}>{t.label}</b>
+                {t.def && <div style={{ fontSize: 12, color: M.muted, marginTop: 2 }}>{t.def}</div>}
+              </div>
+              <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: t.valueColor || M.ink }}>{t.value}</div>
+                {t.sub && <div style={{ fontSize: 12, color: M.muted }}>{t.sub}</div>}
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
 
       {roomCard && <RoomCard view={{ ...roomCard, note: roomNote ? `${roomCard.note} ${roomNote}` : roomCard.note }} />}
 

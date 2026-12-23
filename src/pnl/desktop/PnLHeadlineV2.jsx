@@ -173,7 +173,8 @@ export function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
   const mx = Math.max(1, ...levels), mn = Math.min(0, ...levels), span = mx - mn
   const pos = v => ((mx - v) / span) * 100 // % from top of plot
   const label = s => (mode === 'pct' ? (net > 0 ? `${s.value < 0 ? '−' : ''}${Math.abs(s.value / net * 100).toFixed(1)}%` : '—') : (s.value < 0 ? `−${fmt(Math.abs(s.value))}` : fmt(s.value)))
-  const cls = s => (s.kind === 'cost' ? 'cost' : s.key === 'cm2' ? (s.value < 0 ? 'neg' : 'cm2') : s.key === 'gm' || s.key === 'cm1' ? 'mid' : 'total')
+  const PROFIT_KEYS = new Set(['cm2', 'offCm2', 'offCm3', 'offEbitda'])
+  const cls = s => (s.kind === 'cost' ? 'cost' : PROFIT_KEYS.has(s.key) ? (s.value < 0 ? 'neg' : 'cm2') : s.key === 'gm' || s.key === 'cm1' ? 'mid' : 'total')
   return (
     <section className="card br" aria-label="Where each rupee goes">
       <style>{`${INFO_CSS}${CSS}`}</style>
