@@ -26,6 +26,8 @@ export const PERMISSION_TREE = [
           { key: 'sales:blinkit',       label: 'Blinkit' },
           { key: 'sales:cred',          label: 'CRED' },
           { key: 'sales:firstcry',      label: 'Firstcry' },
+          { key: 'sales:nykaa',         label: 'Nykaa' },
+          { key: 'sales:scapia',        label: 'Scapia' },
           { key: 'sales:instamart',     label: 'Instamart' },
           { key: 'sales:zepto',         label: 'Zepto' },
           { key: 'sales:myntra',        label: 'Myntra' },

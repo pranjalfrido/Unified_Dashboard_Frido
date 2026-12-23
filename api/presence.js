@@ -19,7 +19,7 @@ function getAdminClient() {
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
 }
 
-const SALES_CH = { all: 'Overall', shopify: 'D2C', ebo: 'EBO', amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra', international: 'International', offline: 'Offline Sales' }
+const SALES_CH = { all: 'Overall', shopify: 'D2C', ebo: 'EBO', amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', nykaa: 'Nykaa', scapia: 'Scapia', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra', international: 'International', offline: 'Offline Sales' }
 const PAGES = { overview: 'Overview', customer: 'Customers', 'customer-support': 'Customer Support', profile: 'Profile', documents: 'Documents', ask: 'NavAI',
   cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'purchase-ledger': 'Purchase Ledger', 'packaging-bom': 'Packaging BOM' }
 const titleCase = s => String(s).replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())

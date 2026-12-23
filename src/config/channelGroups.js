@@ -5,7 +5,7 @@ export const CHANNEL_GROUPS = [
   { id: 'd2c', label: 'D2C', members: ['Shopify'] },
   { id: 'ebo', label: 'EBO', members: ['EBO'] },
   { id: 'offline', label: 'Offline Sales', members: ['offline_sales'] },
-  { id: 'marketplace', label: 'Marketplace', members: ['Amazon', 'Myntra', 'Blinkit', 'Flipkart', 'Zepto', 'Instamart', 'Firstcry', 'CRED'] },
+  { id: 'marketplace', label: 'Marketplace', members: ['Amazon', 'Myntra', 'Blinkit', 'Flipkart', 'Zepto', 'Instamart', 'Firstcry', 'CRED', 'Nykaa', 'Scapia'] },
   { id: 'international', label: 'International', members: ['International'] },
 ]
 

@@ -1,3 +1,5 @@
+import { MIRROR_MARKETS } from '../../config/mirrorMarkets.js'
+
 // Data helpers for the desktop Overview. Pure; nothing here fetches.
 
 // Per-channel Return %, the same sums OverviewPage uses for its Channel scorecard (returned revenue ÷ gross).
@@ -27,6 +29,7 @@ export function channelReturnParts(data) {
     EBO: pickParts(data.ebo?.resolvedDailySKU, data.ebo?.resolvedAgg),
     CRED: pickParts(data.cred?.resolvedDailySKU, data.cred?.resolvedAgg),
     Firstcry: pickParts(data.firstcry?.resolvedDailySKU, data.firstcry?.resolvedAgg),
+    ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.channel, pickParts(data[m.id]?.resolvedDailySKU, data[m.id]?.resolvedAgg)])),
     offline_sales: off.rev > 0 ? { ret: off.returnRev || 0, gross: off.rev } : null,
   }
 }
@@ -35,5 +38,5 @@ export function channelReturnPcts(data) {
   return Object.fromEntries(Object.entries(channelReturnParts(data)).map(([k, p]) => [k, p ? p.ret / p.gross * 100 : null]))
 }
 
-export const CHANNEL_LABEL = { Shopify: 'D2C (Shopify)', Amazon: 'Amazon', Flipkart: 'Flipkart', Myntra: 'Myntra', EBO: 'EBO', CRED: 'CRED', Firstcry: 'Firstcry', Blinkit: 'Blinkit', Instamart: 'Instamart', Zepto: 'Zepto', offline_sales: 'Offline', International: 'International' }
+export const CHANNEL_LABEL = { Shopify: 'D2C (Shopify)', Amazon: 'Amazon', Flipkart: 'Flipkart', Myntra: 'Myntra', EBO: 'EBO', CRED: 'CRED', Firstcry: 'Firstcry', Nykaa: 'Nykaa', Scapia: 'Scapia', Blinkit: 'Blinkit', Instamart: 'Instamart', Zepto: 'Zepto', offline_sales: 'Offline', International: 'International' }
 export const chLabel = k => CHANNEL_LABEL[k] || k
