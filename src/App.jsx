@@ -4480,6 +4480,28 @@ function MobileSalesFilterPanel({ activeTab, setActiveTab, filters, setFilters, 
     )
   }
 
+  // Sub-toggle for EBO (MyFrido / Mobility — see EBO_SUB_OPTIONS)
+  const renderEboToggle = () => {
+    if (activeTab !== 'ebo') return null
+    const active = eboSubOf(filters.subChannel).id
+    return (
+      <div style={{ padding: '10px 16px 12px', borderBottom: `1px solid ${PV.border}` }}>
+        <div style={{ fontSize: 10, fontWeight: 800, color: PV.sub, letterSpacing: '.07em', textTransform: 'uppercase', marginBottom: 8 }}>Sub-channel</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {EBO_SUB_OPTIONS.map(opt => {
+            const isActive = active === opt.id
+            return (
+              <button key={opt.label} onClick={() => setFilters(f => ({ ...f, subChannel: opt.id }))}
+                style={{ padding: '5px 13px', borderRadius: 20, fontSize: 12, fontWeight: isActive ? 700 : 500, border: `1px solid ${isActive ? PV.accent : PV.border}`, background: isActive ? PV.accent : 'transparent', color: isActive ? PV.accentDark : PV.ink, cursor: 'pointer' }}>
+                {opt.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '78vh', fontFamily: 'Inter, system-ui, sans-serif' }}>
       {/* Header */}
@@ -4531,6 +4553,7 @@ function MobileSalesFilterPanel({ activeTab, setActiveTab, filters, setFilters, 
         {renderSubChannels()}
         {renderAmazonToggle()}
         {renderOfflineToggle()}
+        {renderEboToggle()}
 
         {/* Filters */}
         <div style={{ borderTop: `1px solid ${PV.border}` }}>
@@ -5498,9 +5521,10 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const subTabs = tab === 'shopify' && shopifyView !== 'returns' && d2cSubs.length ? [{ id: 'overall', label: 'Overall' }, ...d2cSubs.map(k => ({ id: k.toLowerCase(), label: k }))]
         : tab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }]
         : tab === 'offline' ? OFFLINE_SUB_OPTIONS
+        : tab === 'ebo' ? EBO_SUB_OPTIONS.map(o => ({ id: o.url, label: o.label }))
         : null
-      const activeSub = tab === 'shopify' ? (d2cActive ? d2cActive.toLowerCase() : 'overall') : tab === 'amazon' ? salesChannelView : tab === 'offline' ? salesOfflineSub : null
-      const onSub = id => { if (tab === 'shopify') goToSalesSub?.(id); else if (tab === 'amazon') setSalesChannelView(id); else if (tab === 'offline') setSalesOfflineSub(id) }
+      const activeSub = tab === 'shopify' ? (d2cActive ? d2cActive.toLowerCase() : 'overall') : tab === 'amazon' ? salesChannelView : tab === 'offline' ? salesOfflineSub : tab === 'ebo' ? eboSubOf(filters.subChannel).url : null
+      const onSub = id => { if (tab === 'shopify' || tab === 'ebo') goToSalesSub?.(id); else if (tab === 'amazon') setSalesChannelView(id); else if (tab === 'offline') setSalesOfflineSub(id) }
       // The sub-channel is the D2C sub-tab, not a filter, so it stays out of the "Filtered:" strip.
       const strip = { items: activeSalesFilters(filters).filter(i => i.key !== 'subChannel'), onRemove: key => setFilters(setSalesFilter(key, [])), onClear: () => setFilters(clearAllSalesFilters) }
       const date = datePill(filters, setFilters, onRefresh, loading)
@@ -9693,6 +9717,33 @@ function ShopifyReturnReasonsTable({ reasons = [] }) {
         </table>
       </div>
     </Card>
+  )
+}
+
+// EBO (Retail Store) sub-channels — the same MyFrido / Mobility split as D2C (rule: api/_bq.js
+// eboSubChannelCondition — '#FM' order = Mobility store, non-Mobility products count as MyFrido).
+// Carried in filters.subChannel as 'EBO-MyFrido' / 'EBO-Mobility' ('' = Overall), so the API
+// filters every EBO query server-side; URL seg2 is sales/ebo/overall | myfrido | mobility.
+const EBO_SUB_OPTIONS = [
+  { id: '', label: 'Overall', url: 'overall' },
+  { id: 'EBO-MyFrido', label: 'MyFrido', url: 'myfrido' },
+  { id: 'EBO-Mobility', label: 'Mobility', url: 'mobility' },
+]
+const eboSubOf = subChannel => EBO_SUB_OPTIONS.find(o => o.id && o.id === subChannel) || EBO_SUB_OPTIONS[0]
+function EBOSubChannelToggle({ filters, setFilters }) {
+  const active = eboSubOf(filters.subChannel).id
+  return (
+    <div style={{ display: 'flex', alignItems: 'center' }}>
+      {EBO_SUB_OPTIONS.map((opt, i) => {
+        const isActive = active === opt.id
+        return (
+          <div key={opt.label} style={{ display: 'flex', alignItems: 'center' }}>
+            {i > 0 && <div style={{ width: 1, height: 14, background: C.border2, margin: '0 8px' }} />}
+            <button onClick={() => setFilters(f => ({ ...f, subChannel: isActive ? '' : opt.id }))} style={{ fontSize: 12, fontWeight: isActive ? 700 : 500, padding: '3px 14px', borderRadius: 7, minWidth: 74, textAlign: 'center', border: 'none', outline: 'none', background: isActive ? C.acs : 'transparent', color: isActive ? C.acd : C.t2, cursor: 'pointer' }}>{opt.label}</button>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -16476,7 +16527,7 @@ function FilterIconPopover({ children, activeCount, drawer = false, chips = null
 
 const SALES_KEY_MAP = { 'all': 'sales:all', 'shopify': 'sales:shopify', 'ebo': 'sales:ebo', 'amazon': 'sales:amazon', 'flipkart': 'sales:flipkart', 'blinkit': 'sales:blinkit', 'cred': 'sales:cred', 'firstcry': 'sales:firstcry', 'instamart': 'sales:instamart', 'zepto': 'sales:zepto', 'myntra': 'sales:myntra', 'international': 'sales:international', 'offline': 'sales:offline' }
 const SALES_PREV_DETAILS = ['sales_detail']
-function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
+function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, eboSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
   const allowedSalesTabs = TABS.filter(t => !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[t.id]))
   // Exports read the sales_detail group of /api/bq (staged loading) — disabled until it has loaded.
   const salesDetailReady = useDetailReady()
@@ -17382,7 +17433,13 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     })
   }, [d2cSubChannelFromUrl, activeTab, desktopV2, shopifyView])
 
-  // Intercept setFilters to detect D2C subChannel changes and update URL
+  // Same for the EBO MyFrido / Mobility sub-tab (sales/ebo/<overall|myfrido|mobility>).
+  useEffect(() => {
+    if (activeTab !== 'ebo' || eboSubChannelFromUrl == null) return
+    setFilters(f => ((f.subChannel || '') === eboSubChannelFromUrl ? f : { ...f, subChannel: eboSubChannelFromUrl }))
+  }, [eboSubChannelFromUrl, activeTab])
+
+  // Intercept setFilters to detect D2C / EBO subChannel changes and update URL
   const setFiltersWrapped = useCallback((updater) => {
     setFilters(prev => {
       const next = typeof updater === 'function' ? updater(prev) : updater
@@ -17390,6 +17447,9 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         const sc = next.subChannel || ''
         const sub2 = sc === 'MyFrido' ? 'myfrido' : sc === 'Mobility' ? 'mobility' : 'overall'
         onD2cSubChange(sub2)
+      }
+      if (onD2cSubChange && activeTab === 'ebo' && next.subChannel !== prev.subChannel) {
+        onD2cSubChange(eboSubOf(next.subChannel).url)
       }
       return next
     })
@@ -17419,6 +17479,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     : activeTab === 'shopify' ? <D2CSubChannelToggle data={data} filters={filters} setFilters={setFiltersWrapped} />
     : activeTab === 'amazon' ? <AmazonChannelViewToggle channelView={channelView} setChannelView={setChannelView} />
     : activeTab === 'offline' ? <OfflineSubToggle sub={offlineSub} setSub={setOfflineSub} />
+    : activeTab === 'ebo' ? <EBOSubChannelToggle filters={filters} setFilters={setFiltersWrapped} />
     : desktopV2 ? null
     : <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 14px', borderRadius: 7, background: C.acs, color: C.acd, display: 'inline-block' }}>{TABS.find(t => t.id === activeTab)?.label || ''}</span>
 
@@ -17437,6 +17498,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     }
     if (activeTab === 'amazon') return { opts: [['all', 'Overall'], ['sc', 'Seller Central'], ['vc', 'Vendor Central']].map(([id, label]) => ({ id, label, active: channelView === id })), onPick: setChannelView }
     if (activeTab === 'offline') return { opts: OFFLINE_SUB_OPTIONS.map(o => ({ id: o.id, label: o.label, active: offlineSub === o.id })), onPick: setOfflineSub }
+    if (activeTab === 'ebo') { const active = eboSubOf(filters.subChannel).id; return { opts: EBO_SUB_OPTIONS.map(o => ({ id: o.id, label: o.label, active: active === o.id })), onPick: id => setFiltersWrapped(f => ({ ...f, subChannel: id || '' })) } }
     return null
   })()
   const v2CatDaily = useCallback((channel, subChannel) => authFetch(`${import.meta.env.VITE_API_URL || ''}/api/cat-daily`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: filters.start, end: filters.end, channel, ...(subChannel ? { subChannel } : {}) }) }).then(r => { if (!r.ok) throw new Error('cat-daily'); return r.json() }).then(j => j.subCatDateMap || {}), [filters.start, filters.end])
@@ -21540,6 +21602,10 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const d2cSubChannelFromUrl = activeTab === 'shopify'
     ? (salesSub2 === 'myfrido' ? 'MyFrido' : salesSub2 === 'mobility' ? 'Mobility' : salesSub2 === 'return_analysis' ? '' : 'ShopifyIndia')
     : null
+  // EBO MyFrido / Mobility sub-tab from URL seg2 (sales/ebo/myfrido | mobility; anything else = Overall)
+  const eboSubChannelFromUrl = activeTab === 'ebo'
+    ? (EBO_SUB_OPTIONS.find(o => o.url === salesSub2) || EBO_SUB_OPTIONS[0]).id
+    : null
 
   const setPage = (p) => {
     if (p === 'inventory') goTo('inventory', (allowedTabs?.includes('inventory') || allowedTabs?.includes('inventory:detail')) ? 'health' : 'sales')
@@ -22771,7 +22837,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
                 : <OverviewPage sections={ovSections} accessFailed={ovAccessFailed} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
-          {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
+          {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} eboSubChannelFromUrl={eboSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
           {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage v2={newShell} sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
           {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage desktopV2={newShell} filtersSlot={newShell ? (() => { const pc = Object.keys(data?.catMap || {}).filter(Boolean).sort(); const sel = filters.category?.length > 0 ? filters.category : null; const psc = [...new Set(Object.keys(data?.subCatMap || {}).filter(k => !sel || sel.includes(k.split('::')[0])).map(k => k.split('::')[1]).filter(Boolean))].sort(); return (<FilterIconPopover drawer chips={[...chipsFor('Category', filters.category, v => setFilters(f => ({ ...f, category: v, subCategory: [] })), 'category'), ...chipsFor('Sub-category', filters.subCategory, v => setFilters(f => ({ ...f, subCategory: v })), 'subCategory')]} onClear={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} activeCount={(filters.category?.length || 0) + (filters.subCategory?.length || 0)}><SearchableSelect multi options={pc} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" /><SearchableSelect multi options={psc} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} /><button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} className="fclr">✕ Clear</button></FilterIconPopover>) })() : null} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
           {page === 'ads' && (adsCache || data) && hasAdsAccess(allowedTabs) && (
