@@ -2,13 +2,14 @@
 // Bundles the dashboard's own src/pnl/PnLPage.jsx (from origin/main, byte-for-byte, plus ONE line that also reports
 // the page's kpiSummary through its existing summaryOnly/onSummary hook) into vendor/pnl/pnl-bundle.mjs.
 // The P&L formulas are therefore the page's own code, not a re-implementation.
-//   node scripts/build-pnl-bundle.mjs [gitRef]      (default origin/main)
-import { execSync } from 'child_process';
+//   node scripts/build-pnl-bundle.mjs [gitRef]      (default origin/main; works from PowerShell and Git Bash)
+import { execFileSync } from 'child_process';
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
 import { createHash as hash } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { build } from 'esbuild';
+import { exportFromGit } from './gitExport.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
@@ -16,8 +17,9 @@ const ref = process.argv[2] || 'origin/main';
 const work = path.join(here, '..', '.pnl-src');
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
-const workPosix = work.split(path.sep).join('/');
-execSync(`git archive ${ref} src api | tar --force-local -x -C "${workPosix}"`, { cwd: repo, stdio: 'inherit', shell: 'bash' });
+// api/_d2cNet.js: PnLPage imports it (D2C net option C + the Mobility whitelist guard). It imports ./_resolvedAgg.js (also listed).
+// Extracted with git alone (scripts/gitExport.mjs), no tar and no shell: works from PowerShell, cmd and Git Bash.
+exportFromGit(repo, ref, ['src', 'api/_pnlAgg.js', 'api/_resolvedAgg.js', 'api/_d2cNet.js'], work);
 
 // the one patch: expose kpiSummary (CM1 %, COGS %, marketing % …) through the page's own onSummary callback
 const pagePath = path.join(work, 'src', 'pnl', 'PnLPage.jsx');
@@ -43,7 +45,7 @@ await build({
   banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
 });
 const sha = hash('sha256').update(readFileSync(path.join(here, '..', 'vendor', 'pnl', 'pnl-bundle.mjs'))).digest('hex');
-const srcSha = execSync(`git rev-parse ${ref}`, { cwd: repo }).toString().trim();
+const srcSha = execFileSync('git', ['rev-parse', ref], { cwd: repo }).toString().trim();
 writeFileSync(path.join(here, '..', 'vendor', 'pnl', 'SOURCE.txt'), `source: ${ref} @ ${srcSha}\nbundle sha256: ${sha}\nTEMPORARY copy of PnLPage logic — replace with a shared module (docs/BACKLOG.md)\n`);
 rmSync(work, { recursive: true, force: true });
 console.log('built vendor/pnl/pnl-bundle.mjs', ref, srcSha.slice(0, 8));
