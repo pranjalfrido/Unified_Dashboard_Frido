@@ -347,6 +347,19 @@ const CHANNEL_GROUPS = {
   international: { channels: ['International'] },
 }
 
+// EBO (Retail Store) MyFrido / Mobility split — the same rule D2C uses. The POS rings each sale up on
+// one of the two Shopify stores, so the order number says which: '#FM…' = Mobility store, anything
+// else ('#MF…') = MyFrido store. Then, like D2C's reassignSubCh (api/bq.js), a Mobility-store line
+// whose product category isn't Mobility (or a spare part) counts as MyFrido.
+// Sent as filters.subChannel = 'EBO-MyFrido' / 'EBO-Mobility' by the EBO tab's sub-toggle.
+export const EBO_SUB_CHANNELS = { 'EBO-MyFrido': 'MyFrido', 'EBO-Mobility': 'Mobility' }
+export function eboSubChannelCondition(subChannel, { prefix = 'u.', categoryCol = 'im.Category_Name' } = {}) {
+  if (!EBO_SUB_CHANNELS[subChannel]) return null
+  const cat = `COALESCE(${categoryCol}, '')`
+  const isMobility = `(COALESCE(${prefix}OrderId, '') LIKE '#FM%' AND (${cat} = 'Mobility' OR REGEXP_CONTAINS(LOWER(${cat}), r'^sparepart')))`
+  return `(${prefix}Channel = 'Retail' AND ${prefix}SubChannel = 'Retail Store' AND ${subChannel === 'EBO-Mobility' ? isMobility : `NOT ${isMobility}`})`
+}
+
 export function buildQuery(s, e, filters = {}) {
   const { category, subCategory, state, sku, subChannel, voucher, region, tier, city, country, paymentType, channelGroup } = filters
   // Filters now reference the dbt fact table columns directly (u.Category, u.SubCategory, u.masterskucode).
@@ -427,7 +440,10 @@ export function buildQuery(s, e, filters = {}) {
     const vals = subChannel.split(',').map(v => v.trim()).filter(Boolean)
     // 'International' maps to SubChannel = 'Shopify International' in the main table.
     // 'ShopifyIndia' means Shopify but NOT international.
-    if (vals.length === 1 && vals[0] === 'International') {
+    if (vals.length === 1 && EBO_SUB_CHANNELS[vals[0]]) {
+      // EBO tab's MyFrido / Mobility sub-toggle (see eboSubChannelCondition above).
+      whereClauses.push(eboSubChannelCondition(vals[0]))
+    } else if (vals.length === 1 && vals[0] === 'International') {
       whereClauses.push(`u.SubChannel = 'Shopify International'`)
     } else if (vals.length === 1 && vals[0] === 'ShopifyIndia') {
       // International orders now carry Channel='International' (not 'Shopify'), so the old
