@@ -2,11 +2,11 @@ import { C } from '../utils.js'
 import { fmtSigned as fmtSignedDesk } from '../pnl/pnlUtils.js'
 import { rsTotal } from './phoneMoney.js'
 import { isPhoneShell } from '../shell/seriesPalette.js'
-const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 import { QUADRANTS, matrixPoints } from './marginMatrixPoints.js'
 import { axisFor } from '../shell/axisRule.js'
 import EdgeArrow from '../shell/EdgeArrow.jsx'
 import { useBoxSize } from '../shell/useBoxSize.js'
+const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 
 // Margin matrix (PNL_MASTER_PLAN.md Part B §3.2 / §4): gross revenue (x) vs CM1 % (y) per product,
 // the channel's CM1 bar (dashed) and the median revenue (dotted). Quadrants:
