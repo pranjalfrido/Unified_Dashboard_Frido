@@ -7,10 +7,6 @@ on:
         description: 'Also rebuild the logistics cost aggregates + JSON (heavy full-ledger queries on the live database - run outside business hours)'
         type: boolean
         default: false
-      refresh_alloc:
-        description: 'Also rebuild the Courier allocation JSON (public/alloc): one ClickPost BigQuery extract (about 1.4 GB), about 8 minutes. Normally runs only in the 21:00 UTC run.'
-        type: boolean
-        default: false
 
 # One run at a time. cron-job.org fires hourly and a slow run used to overlap the next one,
 # doubling the load on the shared Supabase database. A new run now waits instead.
@@ -37,18 +33,6 @@ jobs:
           if [ "${{ inputs.refresh_cost }}" = "true" ] || [ "$H" = "21" ]; then RUN=true; else RUN=false; fi
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
           echo "UTC hour $H, refresh_cost=${{ inputs.refresh_cost }} -> full logistics cost rebuild: $RUN"
-
-      # Courier allocation (docs/alloc/NIGHTLY_STEP.md, wired in the Part B round): runs in the 21:00 UTC run only (02:30 IST,
-      # outside the 09:00-10:25 IST zone_by_frido window) or when dispatched by hand with refresh_alloc. This workflow is started
-      # by cron-job.org (workflow_dispatch), so there is no github.event.schedule: the run's UTC hour is the nightly test,
-      # judged by the start time like the cost gate above.
-      - name: Decide whether to rebuild the Courier allocation JSON
-        id: allocgate
-        run: |
-          H=$(date -u +%H)
-          if [ "${{ inputs.refresh_alloc }}" = "true" ] || [ "$H" = "21" ]; then RUN=true; else RUN=false; fi
-          echo "run=$RUN" >> "$GITHUB_OUTPUT"
-          echo "UTC hour $H, refresh_alloc=${{ inputs.refresh_alloc }} -> Courier allocation rebuild: $RUN"
 
       - uses: actions/checkout@v4
         with:
@@ -171,58 +155,6 @@ jobs:
           LC_FULL_BUILD: ${{ steps.costgate.outputs.run }}
         run: node scripts/generate-logistics-cost-cache.mjs
 
-      # Courier allocation. Non-fatal (continue-on-error): a failure keeps last night's public/alloc files and must not cost this
-      # run's inventory / P&L / ads commit; the build step runs only if the extract succeeded.
-      - name: Courier allocation - set up Python
-        id: alloc_py
-        if: steps.allocgate.outputs.run == 'true'
-        continue-on-error: true
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - name: Courier allocation - install
-        id: alloc_pip
-        if: steps.allocgate.outputs.run == 'true' && steps.alloc_py.outcome == 'success'
-        continue-on-error: true
-        run: pip install -r scripts/alloc/requirements.txt
-
-      - name: Courier allocation - BigQuery extract (one query, ~1.4 GB)
-        id: alloc_extract
-        if: steps.allocgate.outputs.run == 'true' && steps.alloc_pip.outcome == 'success'
-        continue-on-error: true
-        run: |
-          # the bq CLI needs its own login (the node steps read sa_key.json directly)
-          gcloud auth activate-service-account --key-file=sa_key.json --project=frido-429506 --quiet
-          mkdir -p .alloc_cache
-          # base_template.sql filters one month (WHERE SUBSTR(c.created_at,1,7) = '__MONTH__'); the nightly job reads a rolling 13 months instead.
-          FROM=$(date -u -d "$(date -u +%Y-%m-01) -13 months" +%Y-%m)
-          sed "s/WHERE SUBSTR(c.created_at, 1, 7) = '__MONTH__'/WHERE SUBSTR(c.created_at, 1, 7) >= '${FROM}'/" scripts/alloc/sql/base_template.sql > /tmp/alloc_base.sql
-          grep -q "created_at, 1, 7) >= '${FROM}'" /tmp/alloc_base.sql || { echo "::error title=Courier allocation::month filter not applied to base_template.sql"; exit 1; }
-          bq query --use_legacy_sql=false --dry_run "$(cat /tmp/alloc_base.sql)"                     # logs the bytes
-          bq query --use_legacy_sql=false --maximum_bytes_billed=20000000000 --max_rows=5000000 --format=csv \
-             "$(cat /tmp/alloc_base.sql)" > .alloc_cache/base_${FROM}_rolling.csv
-          # state -> nearest warehouse (37 rows, ~1 KB) only when the lookup changes: api/data/alloc/state_nearest_wh.csv is committed.
-
-      - name: Courier allocation - build page JSON
-        id: alloc_build
-        if: steps.allocgate.outputs.run == 'true' && steps.alloc_extract.outcome == 'success'
-        continue-on-error: true
-        run: |
-          # Monday = publish day for proposals; other days pass the last Monday so the published set does not move.
-          PUB=$(date -u -d "last monday" +%F); [ "$(date -u +%u)" = "1" ] && PUB=$(date -u +%F)
-          # one as-of date for every window and card = the extract date (IST); all windows derive from it (scripts/alloc/asof.py)
-          ASOF=$(TZ=Asia/Kolkata date +%F)
-          # pincode lookup shards: monthly, on the first Monday of the month (day 1-7 and a Monday)
-          PINS=""; [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%d)" -le 7 ] && PINS="--pins"
-          python scripts/alloc/run_alloc.py --cache .alloc_cache --ledger public/logistics-cost-data.json \
-                 --out public/alloc --publish-date "$PUB" --as-of "$ASOF" --work .alloc_work $PINS
-
-      - name: Flag Courier allocation failure
-        if: ${{ !cancelled() && steps.allocgate.outputs.run == 'true' && (steps.alloc_py.outcome == 'failure' || steps.alloc_pip.outcome == 'failure' || steps.alloc_extract.outcome == 'failure' || steps.alloc_build.outcome == 'failure') }}
-        run: |
-          echo "::warning title=Courier allocation NOT refreshed::public/alloc was not rebuilt this run; the page keeps last night's files. Re-run by hand: dispatch this workflow with refresh_alloc (see docs/alloc/NIGHTLY_STEP_WIRED.md)."
-
       - name: Generate static ads JSON
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -270,12 +202,7 @@ jobs:
             if ! timeout 300 git fetch origin main; then echo "::warning::git fetch timed out or failed (attempt $try)"; sleep $((try * 10)); continue; fi
             git reset --hard origin/main
             node scripts/commit-data-cache.mjs --generated /tmp/public_generated --out /tmp/commit_list.txt
-            # Courier allocation files exist only when this run rebuilt them (nightly or refresh_alloc); other runs keep origin/main's.
-            if [ "${{ steps.allocgate.outputs.run }}" = "true" ] && [ "${{ steps.alloc_build.outcome }}" = "success" ]; then
-              mkdir -p public/alloc && cp -r /tmp/public_generated/alloc/. public/alloc/
-            fi
             xargs git add < /tmp/commit_list.txt
-            if [ "${{ steps.alloc_build.outcome }}" = "success" ]; then git add public/alloc; fi
             git diff --cached --quiet && { echo "No changes"; ok=1; break; }
             git commit -q -m "chore: update static data cache"
             echo "pushing: $(git show --stat --format= HEAD | tail -1)"

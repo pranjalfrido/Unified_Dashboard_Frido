@@ -1,0 +1,3 @@
+# Courier allocation nightly extract (scripts/alloc/extract_bq.py): BigQuery Storage Read API + Arrow. Ranges, not pins: only the extract uses them.
+google-cloud-bigquery[bqstorage]>=3.25,<4
+pyarrow>=21
