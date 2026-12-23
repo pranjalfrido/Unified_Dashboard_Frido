@@ -29,7 +29,10 @@ export const METRICS = {
   cm2: { label: 'CM2', unit: 'inr', family: 'pnl', words: String.raw`cm ?2|cm-2|contribution margin 2|profit after ads` },
   cm1: { label: 'CM1', unit: 'inr', family: 'pnl', words: String.raw`cm ?1|cm-1|contribution margin(?! 2)` },
   gross_margin: { label: 'Gross margin', unit: 'inr', family: 'pnl', words: String.raw`gross margin|gm ?%|\bgm\b` },
-  cogs: { label: 'COGS', unit: 'inr', family: 'pnl', words: String.raw`cogs|cost of goods(?: sold)?|product cost` },
+  cogs: { label: 'COGS', unit: 'inr', family: 'pnl', words: String.raw`cogs|cost of goods(?: sold)?` },
+  // per-unit purchase cost of a product / SKU (23 Dec 2026: "actual cogs of slipper" answered the same COGS % as "cogs of slipper").
+  // The COGS rate card the P&L uses (product_cogs_monthly via /api/cogs-monthly), per SKU and month, actual or carried forward.
+  unit_cost: { label: 'Cost per unit', unit: 'inr', family: 'cost', words: String.raw`(?:actual|exact|real|true|landed|purchase|purchasing|buying|unit|per[- ]unit|product|sku|item) (?:cost|cogs)s?|(?:purchase|buying|cost|landed) price|(?:cost|cogs) per (?:unit|piece|pc)|per (?:unit|piece) (?:cost|cogs)|unit[- ]wise cost|landed` },
   snd: { label: 'SnD', unit: 'inr', family: 'pnl', words: String.raw`snd|s ?& ?d|selling (?:and|&) distribution|logistics cost` },
   returns_pct: { label: 'Returns %', unit: 'pct', family: 'sales', words: String.raw`returns? ?%|returns? rate|return percentage|returns?(?! on ad)` },
   // sales
@@ -144,6 +147,8 @@ export const REGISTRY = [
     R(m, 'warehouse', ['now'], 'inventory.products', 'Inventory → Health (location)', 'one warehouse', 'fast'),
   ]),
   R('inward', 'product', ['closed_month', 'mtd', 'range'], 'inward', 'Inventory → Inward', 'GRN units, finished goods', 'code:product_metric'),
+  // ── product cost per unit (P&L → Product Cost; the COGS rate card, permission pnl:product-cost:*) ──
+  ...['product', 'category', 'sku'].map(l => R('unit_cost', l, ['closed_month', 'mtd'], 'cogs.rates', 'P&L → Product Cost (COGS rate card)', 'product_cogs_monthly per SKU for the month (actual, else carried forward); product = simple average of its SKUs', 'code:unit_cost')),
 ];
 
 export const sourcesFor = (metric, level, pt) => REGISTRY.filter(r => r.metric === metric && r.level === level && (!pt || r.periods.includes(pt)));

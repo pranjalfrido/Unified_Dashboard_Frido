@@ -225,7 +225,11 @@ function returnEntries(out, data, file) {
   for (const [key, v] of Object.entries(data?.views || {})) {
     let r; try { r = JSON.parse(key); } catch { continue; }
     const k = v?.kpis; if (!k || !r.start || r.subChannel) continue;
-    const parts = { rows: [['RTO', r2(k.rtoPct)], ['CIR', r2(k.cirPct)], ['Cancellations', r2(k.cancelPct)]], rowHead: ['Component', '% of revenue'] };
+    // ₹ next to every % (23 Dec 2026: a cost / returns answer never gives only a %): the page's own value columns
+    const amt = [k.rtoRev, k.cirRev, k.cancelRev].every(x => Number.isFinite(Number(x))) ? r2(Number(k.rtoRev) + Number(k.cirRev) + Number(k.cancelRev)) : null;
+    const parts = amt != null
+      ? { rows: [['RTO', r2(k.rtoPct), r2(k.rtoRev)], ['CIR', r2(k.cirPct), r2(k.cirRev)], ['Cancellations', r2(k.cancelPct), r2(k.cancelRev)]], rowHead: ['Component', '% of revenue', 'Amount'], amount: amt }
+      : { rows: [['RTO', r2(k.rtoPct)], ['CIR', r2(k.cirPct)], ['Cancellations', r2(k.cancelPct)]], rowHead: ['Component', '% of revenue'] };
     // "Still low" only while the period reaches into the page's latest-15-day window (statuses still arriving), not for a
     // closed month whose last day is more than 15 days before the file.
     const young = data?.asOf && Date.parse(data.asOf) - Date.parse(`${r.end}T23:59:59+05:30`) < 15 * 864e5;

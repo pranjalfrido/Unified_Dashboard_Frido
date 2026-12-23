@@ -44,7 +44,7 @@ const names = { products: nov.fvRows.filter(r => r.sc).map(r => ({ sub: r.sc, ca
 const snap = buildSnapshot(readFiles(), { builtAt: now.toISOString() });
 
 // the words people use for each metric, and what each level / period sounds like
-const WORD = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex GST', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'AOV', asp: 'ASP', pnl: 'P&L', breakeven_roas: 'breakeven ROAS', roas: 'ROAS', ad_spend: 'ad spend', cm2: 'CM2', cm1: 'CM1', gross_margin: 'gross margin', cogs: 'COGS', snd: 'SnD', returns_pct: 'returns %', cac: 'CAC', new_customers: 'new customers', repeat_rate: 'repeat rate', ltv_cac: 'LTV:CAC', cir_pct: 'CIR %', rto_pct: 'RTO %', delivered_pct: 'delivery %', ndr_pct: 'NDR %', fasr_pct: 'FASR', s2d_days: 'S2D', shipments: 'shipments', doi: 'DOI', stock: 'stock', inward: 'inward' };
+const WORD = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex GST', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'AOV', asp: 'ASP', pnl: 'P&L', breakeven_roas: 'breakeven ROAS', roas: 'ROAS', ad_spend: 'ad spend', cm2: 'CM2', cm1: 'CM1', gross_margin: 'gross margin', cogs: 'COGS', unit_cost: 'actual cost', snd: 'SnD', returns_pct: 'returns %', cac: 'CAC', new_customers: 'new customers', repeat_rate: 'repeat rate', ltv_cac: 'LTV:CAC', cir_pct: 'CIR %', rto_pct: 'RTO %', delivered_pct: 'delivery %', ndr_pct: 'NDR %', fasr_pct: 'FASR', s2d_days: 'S2D', shipments: 'shipments', doi: 'DOI', stock: 'stock', inward: 'inward' };
 const PERIOD = { closed_month: 'last month', mtd: 'this month', range: '1 Dec to 18 Dec', compare: 'this month vs last month', now: '', last_90_days: 'last 90 days' };
 const PRODUCT = 'Orthotics Posture Corrector Pro', CATEGORY = 'Footwear';
 function question(row, pt) {
@@ -60,20 +60,21 @@ function question(row, pt) {
 // the page's own value for one headline line (independent of lib/pnlProduct.js: raw row fields / the Total-row sums / KPIs)
 const MIN = 100;
 function pageValue(summary, level, key) {
-  if (level === 'channel') { const k = summary.kpi || {}; return { cm2Pct: k.cm2Pct ?? summary.cm2Pct, cm1Pct: k.cm1Pct ?? summary.cm1Pct, gmPct: k.gmPct ?? summary.gmPct, cogsPct: k.cogsPct ?? summary.cogsPct, sndPct: k.sndPct ?? summary.sndPct, net: summary.net }[key]; }
+  if (level === 'channel') { const k = summary.kpi || {}; return { cm2Pct: k.cm2Pct ?? summary.cm2Pct, cm1Pct: k.cm1Pct ?? summary.cm1Pct, gmPct: k.gmPct ?? summary.gmPct, cogsPct: k.cogsPct ?? summary.cogsPct, sndPct: k.sndPct ?? summary.sndPct, net: summary.net, cogs: summary.cogs, snd: summary.snd, spend: summary.spend, returnRev: summary.returnRev }[key]; }
   const rows = summary.fvRows.filter(r => (level === 'product' ? r.sc === PRODUCT : r.cat === CATEGORY));
   if (!rows.length) return undefined;
-  if (rows.length === 1) { const r = rows[0]; return key === 'beRoas' ? (r.cm1 > 0 ? r.excRev / r.cm1 : null) : r[key]; }
+  if (rows.length === 1) { const r = rows[0]; return key === 'beRoas' ? (r.cm1 > 0 ? r.excRev / r.cm1 : null) : key === 'returnRev' ? r.totalReturnRev : r[key]; }
   const S = (f, cond = () => true) => rows.reduce((a, r) => a + (cond(r) ? (r[f] || 0) : 0), 0);
   const netC = S('netCovered', r => r.anyCosted), cm1 = S('cm1', r => r.cm1Covered), cm1Net = S('netCovered', r => r.cm1Covered), spend = S('spend');
   return {
+    cogs: S('cogs', r => r.anyCosted), snd: S('snd', r => r.anySnd), returnRev: S('totalReturnRev'),
     units: S('units'), asp: S('gross') / S('units'), gross: S('gross'), net: S('net'), returnPct: S('totalReturnRev') / S('gross') * 100,
     cogsPct: netC > MIN ? S('cogs', r => r.anyCosted) / netC * 100 : null, gmPct: netC > MIN ? (netC - S('cogs', r => r.anyCosted)) / netC * 100 : null,
     sndPct: S('sndNetCovered', r => r.anySnd) > MIN ? S('snd', r => r.anySnd) / S('sndNetCovered', r => r.anySnd) * 100 : null,
     cm1Pct: cm1Net > MIN ? cm1 / cm1Net * 100 : null, spend, roas: spend > 0 ? S('excRev') / spend : null, beRoas: cm1 > 0 ? S('excRev') / cm1 : null, cm2Pct: cm1Net > MIN ? (cm1 - spend) / cm1Net * 100 : null,
   }[key];
 }
-const FMT = { units: indianInt, orders: indianInt, asp: n => formatRupees(n, { perUnit: true }), gross: n => formatRupees(n), net: n => formatRupees(n), spend: n => formatRupees(n), roas: n => `${n.toFixed(2)}x`, beRoas: n => `${n.toFixed(2)}x` };
+const FMT = { units: indianInt, orders: indianInt, asp: n => formatRupees(n, { perUnit: true }), gross: n => formatRupees(n), net: n => formatRupees(n), spend: n => formatRupees(n), cogs: n => formatRupees(n), snd: n => formatRupees(n), returnRev: n => formatRupees(n), roas: n => `${n.toFixed(2)}x`, beRoas: n => `${n.toFixed(2)}x` };
 const fmt = (key, n) => (n == null || !Number.isFinite(n) ? 'n/a' : (FMT[key] || (v => `${v.toFixed(1)}%`))(n));
 const RANGES = { closed_month: [['2026-11-01', '2026-11-30']], mtd: [['2026-12-01', '2026-12-18']], range: [['2026-12-01', '2026-12-18']], compare: [['2026-12-01', '2026-12-18'], ['2026-11-01', '2026-11-18']] };
 const FAST_METRIC = { gross_revenue: 'gross_revenue', gross_revenue_ex_gst: 'gross_revenue_ex_gst', net_revenue: 'net_revenue', orders: 'orders', units: 'units', aov: 'aov', asp: 'asp', ad_spend: 'total_ad_spend', roas: 'roas_d2c', cac: 'cac_d2c', new_customers: 'new_customers_d2c', repeat_rate: 'repeat_rate_d2c', ltv_cac: 'ltv_cac_d2c', returns_pct: 'return_pct_d2c', cir_pct: 'cir_pct_d2c', rto_pct: 'rto_pct', delivered_pct: 'delivered_pct', ndr_pct: 'ndr_pct', fasr_pct: 'fasr_pct', s2d_days: 's2d_days', shipments: 'shipments', doi: 'doi' };

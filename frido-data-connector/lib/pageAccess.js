@@ -27,7 +27,7 @@ export function normaliseAccess(a) {
 // 'sales:*' = any tab of that group (sales:shopify, sales:amazon …); anything else is an exact tab key.
 // 'pnl:*' = Channel-wise P&L only: the Product Cost keys ('pnl:product-cost:<source>', and the older single
 // 'pnl:product-cost') open P&L → Product Cost Analysis, never the channel P&L data (same rule as the dashboard's
-// 'pnl-channel' in api/_permissionMap.js). NavAI has no Product Cost tool, so those keys open nothing here.
+// 'pnl-channel' in api/_permissionMap.js). They open the per-unit cost answers only (checkProductCost, lib/unitCost.js).
 // Overview sections (dashboard: api/_overviewSections.js, 21 Dec 2026). Five keys; Sales and Logistics come with the bare
 // 'overview' key, the other three need their own key: overview:ads (ad spend), overview:customers, overview:inventory
 // (Inventory snapshot; also open to anyone with an Inventory page key). They only ever ADD access to the Overview section's
@@ -79,6 +79,19 @@ export function checkEndpoint(user, endpoint, args = {}) {
     else if (paths.some(p => /^(pnl|flipkart|myntra|ebo|blinkit|zepto|instamart|cred|firstcry|offline|international)/.test(p))) keys = ['pnl:*', 'sales:*'];
   }
   return anyOf(acc, keys) ? { ok: true } : refuse(`the page for "${endpoint}"`);
+}
+
+// Cost per unit answers (lib/unitCost.js): P&L → Product Cost Analysis, the dashboard's rule (api/_permissionMap.js pcSpecsFor):
+// admins, or any Product Cost key ('pnl:product-cost:<source>' or the older single 'pnl:product-cost'). A Channel-wise P&L key
+// alone does not open it (the P&L COGS ₹ / per unit / % stays available to those users through the P&L card).
+export function checkProductCost(user) {
+  if (!hasAccess(user)) return { ok: true };
+  const hid = checkHidden(user, 'pnl:product-cost', 'product-cost');
+  if (!hid.ok) return hid;
+  const acc = user.access;
+  if (acc.isAdmin || acc.tabs.some(isProductCostKey)) return { ok: true };
+  const pnl = has(acc, 'pnl:*');
+  return { ...refuse('P&L → Product Cost Analysis (per-unit cost)'), text: `You don't have access to P&L → Product Cost Analysis on the dashboard, so NavAI can't show per-unit cost. Ask your admin for access.${pnl ? ' You can still ask for COGS by product and month, e.g. "COGS of slippers last month" (the P&L view: COGS amount, per unit and % of net revenue).' : ''}` };
 }
 
 // inventory_cost tool: Inventory Health → "Inventory cost detail" card (permission inventory:cost).

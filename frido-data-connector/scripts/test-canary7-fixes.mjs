@@ -147,7 +147,7 @@ const fakeRes = () => { const r = { chunks: [], writableEnded: false, writeHead(
 const server = readFileSync(join(here, '..', 'server.js'), 'utf8');
 ok(/categoryProductFix\(finalText, toolTexts\)[^\n]*answer_fix_category_product/.test(server), 'server runs the category check');
 ok(/weekendFix\(finalText, toolTexts\)[^\n]*answer_fix_weekend/.test(server), 'server runs the weekend check');
-// fast lane, P&L lane (22 Dec 2026), liquidation flow, agent
-eq((server.match(/\.\.\.out\.timingExtra\(\)/g) || []).length, 4, 'every T.finish carries the stream facts');
+// fast lane, P&L lane (22 Dec 2026), cost per unit (23 Dec 2026), liquidation flow, agent
+eq((server.match(/\.\.\.out\.timingExtra\(\)/g) || []).length, 5, 'every T.finish carries the stream facts');
 
 console.log(`test-canary7-fixes: ${n} checks passed`);

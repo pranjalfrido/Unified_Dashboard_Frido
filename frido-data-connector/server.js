@@ -15,7 +15,8 @@ import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
-import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost } from './lib/pageAccess.js';
+import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost } from './lib/pageAccess.js';
+import { unitCostAnswer, wantsUnitCost } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
 import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
 import { formatTsv, unformattedNumbers, cogsSentence } from './lib/format.js';
@@ -698,6 +699,27 @@ async function handleChat(req, res, inject = null) {
       // the COGS basis sentence of a full P&L card ("Nov 2026 uses its own per-SKU cost (actual)"), memoised 1 h in pnlTool
       cogsNote: async (start, end) => { const l = await withDeadline(cogsMonths(start, end), 4000); return Array.isArray(l) && l.length ? cogsSentence(l.join('; ')) : null; },
     };
+    // Cost per unit ("actual cost of slippers", "landed cost of PCP"): the COGS rate card per SKU, Product Cost permission
+    // (lib/unitCost.js). Answered in code; anything it cannot answer goes on to the agent unchanged.
+    if (intent && !flow && wantsUnitCost(intent)) {
+      let uc = null;
+      const ucDeps = {
+        access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkProductCost(user); },
+        catalog: () => loadCatalog().catch(() => null),
+        cogsRows: async b => (await fetchEndpoint('cogs-monthly', b)).data?.rows || [],
+        today: istDates().today,
+      };
+      const done = out.status('Reading the COGS rate card');
+      try { uc = await withDeadline(unitCostAnswer(intent, lastUserMsg, ucDeps), B.left() - 1500); } catch (e) { T.set('unit_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
+      if (uc === TIMED_OUT) uc = null;
+      if (uc?.text) {
+        const ucTiming = T.finish({ path: 'unit_cost', kind: uc.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_unit_cost', allowed: !uc.denied, kind: uc.meta?.kind || null, intent: intentLog(intent) });
+        if (ucTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...ucTiming });
+        out.send(200, { text: uc.text, sql: null, model: null, tableKeys: uc.tableKeys || [], fast: true, ...(ucTiming && body?.debugTiming === true ? { timing: ucTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     if (intent && !flow) {
       let lane = null;
       try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }

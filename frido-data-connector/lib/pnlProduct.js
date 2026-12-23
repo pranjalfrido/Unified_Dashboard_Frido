@@ -61,32 +61,51 @@ export function plausibleRatios(v) {
 }
 
 // One product row: the drawer's values as they are. Several rows (a category): the page's Total-row formula.
-export function valuesOf(rows) {
+export const valuesOf = rows => withPerUnit(baseValues(rows));
+function baseValues(rows) {
   if (!rows?.length) return null;
   if (rows.length === 1) {
     const r = rows[0];
-    return plausibleRatios({ units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnRev: r.totalReturnRev, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndPct: r.sndPct, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated });
+    return plausibleRatios({ units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnRev: r.totalReturnRev, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsUnits: r.anyCosted ? r.netUnits : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndPct: r.sndPct, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, spendPct: r.spendPct, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated });
   }
   const t = rows.reduce((s, r) => ({
     gross: s.gross + r.gross, excRev: s.excRev + r.excRev, net: s.net + r.net, units: s.units + r.units, totalReturnRev: s.totalReturnRev + r.totalReturnRev, spend: s.spend + (r.spend || 0),
-    cogs: s.cogs + (r.anyCosted ? r.cogs : 0), netCovered: s.netCovered + (r.anyCosted ? r.netCovered : 0), anyCosted: s.anyCosted || r.anyCosted,
+    cogs: s.cogs + (r.anyCosted ? r.cogs : 0), cogsUnits: s.cogsUnits + (r.anyCosted ? (r.netUnits || 0) : 0), netCovered: s.netCovered + (r.anyCosted ? r.netCovered : 0), anyCosted: s.anyCosted || r.anyCosted,
     snd: s.snd + (r.anySnd ? r.snd : 0), sndNetCovered: s.sndNetCovered + (r.anySnd ? r.sndNetCovered : 0), anySnd: s.anySnd || r.anySnd,
     cm1: s.cm1 + (r.cm1Covered ? r.cm1 : 0), cm1NetCovered: s.cm1NetCovered + (r.cm1Covered ? r.netCovered : 0), anyCm1: s.anyCm1 || r.cm1Covered,
-  }), { gross: 0, excRev: 0, net: 0, units: 0, totalReturnRev: 0, spend: 0, cogs: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false, cm1: 0, cm1NetCovered: 0, anyCm1: false });
+  }), { gross: 0, excRev: 0, net: 0, units: 0, totalReturnRev: 0, spend: 0, cogs: 0, cogsUnits: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false, cm1: 0, cm1NetCovered: 0, anyCm1: false });
   const gm = t.anyCosted ? t.netCovered - t.cogs : null;
   const cm1 = t.anyCm1 ? t.cm1 : null;
   const cm2 = cm1 != null ? cm1 - t.spend : null;
   return plausibleRatios({
     units: t.units, asp: t.units > 0 ? t.gross / t.units : 0, gross: t.gross, excRev: t.excRev, net: t.net, returnRev: t.totalReturnRev, returnPct: t.gross > 0 ? t.totalReturnRev / t.gross * 100 : 0,
-    cogs: t.anyCosted ? t.cogs : null, cogsPct: t.netCovered > MIN_REV ? t.cogs / t.netCovered * 100 : null, gm, gmPct: t.netCovered > MIN_REV && gm != null ? gm / t.netCovered * 100 : null,
+    cogs: t.anyCosted ? t.cogs : null, cogsUnits: t.anyCosted ? t.cogsUnits : null, cogsPct: t.netCovered > MIN_REV ? t.cogs / t.netCovered * 100 : null, gm, gmPct: t.netCovered > MIN_REV && gm != null ? gm / t.netCovered * 100 : null,
     snd: t.anySnd ? t.snd : null, sndPct: t.sndNetCovered > MIN_REV ? t.snd / t.sndNetCovered * 100 : null, cm1, cm1Pct: cm1 != null && t.cm1NetCovered > MIN_REV ? cm1 / t.cm1NetCovered * 100 : null,
-    spend: t.spend, roas: t.spend > 0 ? t.excRev / t.spend : null, beRoas: cm1 > 0 ? t.excRev / cm1 : null, cm2, cm2Pct: cm2 != null && t.cm1NetCovered > MIN_REV ? cm2 / t.cm1NetCovered * 100 : null,
+    spend: t.spend, spendPct: t.net > MIN_REV ? t.spend / t.net * 100 : null, roas: t.spend > 0 ? t.excRev / t.spend : null, beRoas: cm1 > 0 ? t.excRev / cm1 : null, cm2, cm2Pct: cm2 != null && t.cm1NetCovered > MIN_REV ? cm2 / t.cm1NetCovered * 100 : null,
   });
+}
+
+// Cost metrics in ₹ per unit (23 Dec 2026, live: "Cogs of slippers" answered only "COGS 37.5%"). Never a % alone:
+//   COGS per unit  = COGS ÷ net units of the costed rows (units kept after returns — the units the P&L costs)
+//   SnD / ad spend / returns per unit = ₹ ÷ units sold; per order = ₹ ÷ orders (channel level only: product rows have no orders)
+const per = (a, b) => (a != null && Number.isFinite(a) && b > 0 ? a / b : null);
+export function withPerUnit(v) {
+  if (!v) return v;
+  v.cogsPerUnit = per(v.cogs, v.cogsUnits);
+  v.sndPerUnit = per(v.snd, v.units);
+  v.spendPerUnit = per(v.spend, v.units);
+  v.returnPerUnit = per(v.returnRev, v.units);
+  if (v.orders > 0) { v.sndPerOrder = per(v.snd, v.orders); v.spendPerOrder = per(v.spend, v.orders); }
+  return v;
 }
 
 // A channel tab's KPIs (the P&L page's own kpiSummary) in the same shape.
 export function channelValues(s) {
   if (!s) return null;
+  const costed = (s.fvRows || []).filter(r => r.anyCosted);
+  return withPerUnit({ ...baseChannel(s), cogsUnits: costed.length ? costed.reduce((a, r) => a + (r.netUnits || 0), 0) : null });
+}
+function baseChannel(s) {
   const k = s.kpi || {};
   // gross ex GST is not in the channel summary: the page's ROAS × ad spend gives it back (ROAS = gross ex GST ÷ ad spend)
   const roas = k.roas ?? s.roas ?? null;
@@ -109,15 +128,32 @@ const has = (v, k) => v?.[k] != null && Number.isFinite(v[k]);
 // [key, label, formatter, kind]  kind: money | pct | x | count (the change column: % change, or pp for percentages)
 export const LINES = [
   ['units', 'Units', ct, 'count'], ['orders', 'Orders', ct, 'count'], ['asp', 'ASP', n => rs(n, true), 'money'], ['gross', 'Gross revenue', rs, 'money'], ['net', 'Net revenue', rs, 'money'],
-  ['returnPct', 'Returns %', pc, 'pct'], ['cogsPct', 'COGS %', pc, 'pct'], ['gmPct', 'GM %', pc, 'pct'], ['sndPct', 'SnD %', pc, 'pct'],
-  ['cm1', 'CM1', rs, 'money'], ['cm1Pct', 'CM1 %', pc, 'pct'], ['spend', 'Ad spend', rs, 'money'], ['roas', 'ROAS', xx, 'x'], ['beRoas', 'Breakeven ROAS', xx, 'x'],
+  ['returnRev', 'Returns (₹)', rs, 'money'], ['returnPerUnit', 'Returns per unit sold', n => rs(n, true), 'money'], ['returnPct', 'Returns %', pc, 'pct'],
+  ['cogs', 'COGS', rs, 'money'], ['cogsPerUnit', 'COGS per unit', n => rs(n, true), 'money'], ['cogsPct', 'COGS %', pc, 'pct'], ['gmPct', 'GM %', pc, 'pct'],
+  ['snd', 'SnD', rs, 'money'], ['sndPerUnit', 'SnD per unit', n => rs(n, true), 'money'], ['sndPerOrder', 'SnD per order', n => rs(n, true), 'money'], ['sndPct', 'SnD %', pc, 'pct'],
+  ['cm1', 'CM1', rs, 'money'], ['cm1Pct', 'CM1 %', pc, 'pct'], ['spend', 'Ad spend', rs, 'money'], ['spendPerUnit', 'Ad spend per unit', n => rs(n, true), 'money'], ['spendPerOrder', 'Ad spend per order', n => rs(n, true), 'money'], ['spendPct', 'Ad spend %', pc, 'pct'],
+  ['roas', 'ROAS', xx, 'x'], ['beRoas', 'Breakeven ROAS', xx, 'x'],
   ['cm2', 'CM2', rs, 'money'], ['cm2Pct', 'CM2 %', pc, 'pct'],
 ];
+// Lines shown only when their metric is asked (the drawer table stays as the page shows it otherwise).
+const ASKED_ONLY = new Set(['returnRev', 'returnPerUnit', 'cogs', 'cogsPerUnit', 'snd', 'sndPerUnit', 'sndPerOrder', 'spendPerUnit', 'spendPerOrder', 'spendPct']);
+export const shownLine = (k, keys) => !ASKED_ONLY.has(k) || keys.includes(k);
+// Cost metrics: the ₹ amount leads, then ₹ per unit (and per order for a channel), then the % (of net revenue; returns: of gross).
+const COST_HEAD = { cogs: ['cogsPerUnit', null, 'cogsPct', 'net revenue'], snd: ['sndPerUnit', 'sndPerOrder', 'sndPct', 'net revenue'], spend: ['spendPerUnit', 'spendPerOrder', 'spendPct', 'net revenue'], returnRev: ['returnPerUnit', null, 'returnPct', 'gross revenue'] };
+export function costHead(main, v) {
+  const c = COST_HEAD[main];
+  if (!c || !has(v, main)) return null;
+  const [pu, po, pct, of] = c;
+  const parts = [];
+  if (has(v, pu)) parts.push(`${rs(v[pu], true).replace(/\/unit$/, '')}${main === 'cogs' ? ' per net unit' : ' per unit'}`);
+  if (po && has(v, po)) parts.push(`${rs(v[po], true).replace(/\/unit$/, '')} per order`);
+  return { bold: `${LINE[main][1]} ${rs(v[main])}`, rest: [parts.length ? `(${parts.join(', ')})` : null, has(v, pct) ? `${pc(v[pct])} of ${of}` : null].filter(Boolean) };
+}
 const LINE = Object.fromEntries(LINES.map(l => [l[0], l]));
 // registry metric id → the card line(s) that answer it (the first one is the headline value)
 export const METRIC_LINES = {
-  roas: ['roas', 'beRoas'], breakeven_roas: ['beRoas', 'roas'], ad_spend: ['spend', 'roas'], cm2: ['cm2Pct', 'cm2'], cm1: ['cm1Pct', 'cm1'], gross_margin: ['gmPct'],
-  cogs: ['cogsPct'], snd: ['sndPct'], returns_pct: ['returnPct'], net_revenue: ['net'], gross_revenue: ['gross'], gross_revenue_ex_gst: ['gross'], units: ['units'], asp: ['asp'], orders: ['orders'], pnl: ['net', 'cm2Pct'],
+  roas: ['roas', 'beRoas'], breakeven_roas: ['beRoas', 'roas'], ad_spend: ['spend', 'spendPerUnit', 'spendPerOrder', 'spendPct', 'roas'], cm2: ['cm2Pct', 'cm2'], cm1: ['cm1Pct', 'cm1'], gross_margin: ['gmPct'],
+  cogs: ['cogs', 'cogsPerUnit', 'cogsPct'], snd: ['snd', 'sndPerUnit', 'sndPerOrder', 'sndPct'], returns_pct: ['returnRev', 'returnPerUnit', 'returnPct'], net_revenue: ['net'], gross_revenue: ['gross'], gross_revenue_ex_gst: ['gross'], units: ['units'], asp: ['asp'], orders: ['orders'], pnl: ['net', 'cm2Pct'],
 };
 const fmtLine = (key, v) => LINE[key][2](v?.[key]);
 
@@ -141,9 +177,11 @@ const headValue = (key, v) => `${LINE[key][1]} ${fmtLine(key, v)}`;
 export function productCard({ values, entity, channel, start, end, metrics = [], asOf, notes = [] }) {
   const keys = [...new Set(metrics.flatMap(m => METRIC_LINES[m] || []))];
   const main = keys.find(k => has(values, k)) || 'net';
+  const cost = costHead(main, values);
   const extra = keys.slice(1, 3).filter(k => k !== main && has(values, k)).map(k => headValue(k, values));
-  const head = `**${headValue(main, values)}** · ${whoOf(entity, channel)} · ${periodName(start, end)}${extra.length ? ` — ${extra.join(', ')}` : ''}.`;
-  const show = LINES.filter(([k]) => has(values, k) && !(entity && k === 'orders'));
+  const head = cost ? `**${cost.bold}** ${cost.rest.join(' · ')} · ${whoOf(entity, channel)} · ${periodName(start, end)}.`
+    : `**${headValue(main, values)}** · ${whoOf(entity, channel)} · ${periodName(start, end)}${extra.length ? ` — ${extra.join(', ')}` : ''}.`;
+  const show = LINES.filter(([k]) => has(values, k) && !(entity && k === 'orders') && shownLine(k, keys));
   const body = show.map(([k, label]) => `| ${keys.includes(k) ? `**${label}**` : label} | ${keys.includes(k) ? `**${fmtLine(k, values)}**` : fmtLine(k, values)} |`);
   const text = [head, ...notes.filter(Boolean), '', '| Metric | Value |', '| --- | ---: |', ...body, '',
     `${values.cogsEstimated ? 'COGS is partly estimated from ASP for this product (no cost entry). ' : ''}ROAS = gross ex GST ÷ ad spend; breakeven ROAS = gross ex GST ÷ CM1 (CM2 turns negative below it); % columns are of net revenue.`,
@@ -155,11 +193,15 @@ export function productCard({ values, entity, channel, start, end, metrics = [],
 export function compareCard({ cur, prev, entity, channel, current, previous, metrics = [], asOf, prevAsOf, projection = null, notes = [] }) {
   const keys = [...new Set(metrics.flatMap(m => METRIC_LINES[m] || []))];
   const cl = periodName(current.start, current.end), pl = periodName(previous.start, previous.end);
-  const show = LINES.filter(([k]) => (has(cur, k) || has(prev, k)) && !(entity && k === 'orders'));
+  const show = LINES.filter(([k]) => (has(cur, k) || has(prev, k)) && !(entity && k === 'orders') && shownLine(k, keys));
   // headline: the asked metric; for a whole P&L, the CM2 % change plus net revenue (the most important two)
   const main = keys.length && !(metrics.length === 1 && metrics[0] === 'pnl') ? keys[0] : (cur.cm2Pct != null ? 'cm2Pct' : 'cm1Pct');
   const second = main === 'net' ? (cur.cm2Pct != null ? 'cm2Pct' : null) : 'net';
-  const head = `**${LINE[main][1]} ${fmtLine(main, cur)}** (${cl}) vs ${fmtLine(main, prev)} (${pl}), ${change(main, cur, prev)} · ${whoOf(entity, channel)}${second ? ` · ${LINE[second][1].toLowerCase()} ${fmtLine(second, cur)}, ${change(second, cur, prev)}` : ''}.`;
+  // a cost metric: ₹ first, then ₹ per unit and the % (each with both periods), never the % alone
+  const cc = COST_HEAD[main];
+  const costMore = cc ? [cc[0], cc[2]].filter(k => has(cur, k) || has(prev, k)).map(k => `${LINE[k][1].replace(/ %$/, ' % of ' + cc[3])} ${fmtLine(k, cur)} vs ${fmtLine(k, prev)}, ${change(k, cur, prev)}`) : [];
+  const head = cc ? `**${LINE[main][1]} ${fmtLine(main, cur)}** (${cl}) vs ${fmtLine(main, prev)} (${pl}), ${change(main, cur, prev)} · ${costMore.join(' · ')}${costMore.length ? ' · ' : ''}${whoOf(entity, channel)}.`
+    : `**${LINE[main][1]} ${fmtLine(main, cur)}** (${cl}) vs ${fmtLine(main, prev)} (${pl}), ${change(main, cur, prev)} · ${whoOf(entity, channel)}${second ? ` · ${LINE[second][1].toLowerCase()} ${fmtLine(second, cur)}, ${change(second, cur, prev)}` : ''}.`;
   const sameDays = current.days && previous.days ? current.days === previous.days : true;
   const rows = show.map(([k, label]) => `| ${keys.includes(k) ? `**${label}**` : label} | ${fmtLine(k, cur)} | ${fmtLine(k, prev)} | ${change(k, cur, prev)} |`);
   const lines = [head, ...notes.filter(Boolean), '', `| Metric | ${cl} | ${pl} | Change |`, '| --- | ---: | ---: | ---: |', ...rows, ''];
@@ -174,26 +216,34 @@ export function compareCard({ cur, prev, entity, channel, current, previous, met
 export function familyTable({ summary, entity, channel, start, end, metrics = [], asOf }) {
   const rows = rowsFor(summary, entity);
   if (!rows.length) return null;
-  const keys = [...new Set([...metrics.flatMap(m => METRIC_LINES[m] || []), 'gross', 'roas', 'cm2Pct'])].slice(0, 4);
   const list = rows.map(r => ({ name: r.sc, v: valuesOf([r]) })).sort((a, b) => (b.v.gross || 0) - (a.v.gross || 0));
   const tot = valuesOf(rows);
+  const keys = [...new Set([...metrics.flatMap(m => METRIC_LINES[m] || []), 'gross', 'roas', 'cm2Pct'])].filter(k => has(tot, k)).slice(0, 4);
   const main = keys[0];
   // the asked metric for the whole family (the page's Total-row formula over these rows: ROAS = Σ gross ex GST ÷ Σ ad spend)
   const how = { roas: 'Σ gross ex GST ÷ Σ ad spend', beRoas: 'Σ gross ex GST ÷ Σ CM1', cm2Pct: 'Σ CM2 ÷ Σ net revenue', cm1Pct: 'Σ CM1 ÷ Σ net revenue' }[main];
-  const head = `**${headValue(main, tot)}** · ${list.length} products matching "${entity.text || entity.name}" · ${CHANNEL_LABEL[channel] || channel} · ${periodName(start, end)}${how ? ` (${how})` : ''}.`;
+  const cost = costHead(main, tot);
+  const head = cost ? `**${cost.bold}** ${cost.rest.join(' · ')} · ${list.length} products matching "${entity.text || entity.name}" · ${CHANNEL_LABEL[channel] || channel} · ${periodName(start, end)}.`
+    : `**${headValue(main, tot)}** · ${list.length} products matching "${entity.text || entity.name}" · ${CHANNEL_LABEL[channel] || channel} · ${periodName(start, end)}${how ? ` (${how})` : ''}.`;
+  // every product the words match is accounted for (23 Dec 2026: "slippers" listed 2 products, Inventory shows 4 incl. combos)
+  const listed = new Set(list.map(r => r.name.toLowerCase()));
+  const absent = (entity.names || []).filter(n => !listed.has(String(n).toLowerCase()));
+  const absentLine = absent.length ? `Also matching "${entity.text || entity.name}" but not in this table (no ${CHANNEL_LABEL[channel] || channel} sales, so no P&L row, in ${periodName(start, end)}): ${absent.slice(0, 8).join(', ')}${absent.length > 8 ? ` and ${absent.length - 8} more` : ''}.` : null;
   const t = [`| Product | ${keys.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${keys.map(() => ' ---: |').join('')}`, ...list.slice(0, 10).map(r => `| ${r.name} | ${keys.map(k => fmtLine(k, r.v)).join(' | ')} |`), `| **Total** | ${keys.map(k => `**${fmtLine(k, tot)}**`).join(' | ')} |`];
-  return { text: [head, '', ...t, '', 'Ask for one product by name for its full P&L card.', '', `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].join('\n'), tableKeys: [main ? LINE[main][1] : null] };
+  return { text: [head, '', ...t, '', ...(absentLine ? [absentLine] : []), 'Ask for one product by name for its full P&L card.', '', `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].join('\n'), tableKeys: [main ? LINE[main][1] : null] };
 }
 
 // Month by month (a "last 3 months" follow-up): Month | asked metric(s) | gross | CM2 %.
 export function monthsTable({ months, entity, channel, metrics = [] }) {
-  const keys = [...new Set([...metrics.flatMap(m => METRIC_LINES[m] || []), 'gross', 'cm2Pct'])].slice(0, 4);
   const ok = months.filter(m => m.values);
+  const keys = [...new Set([...metrics.flatMap(m => METRIC_LINES[m] || []), 'gross', 'cm2Pct'])].filter(k => ok.some(m => has(m.values, k))).slice(0, 4);
   if (!ok.length) return null;
   const main = keys[0];
-  const has = ok.filter(m => m.values[main] != null && Number.isFinite(m.values[main]));
-  const first = has[0] || ok[0], last = has.at(-1) || ok.at(-1);
-  const head = `**${LINE[main][1]} ${fmtLine(main, last.values)}** in ${periodName(last.start, last.end)} vs ${fmtLine(main, first.values)} in ${periodName(first.start, first.end)} · ${whoOf(entity, channel)}.`;
+  const withMain = ok.filter(m => m.values[main] != null && Number.isFinite(m.values[main]));
+  const first = withMain[0] || ok[0], last = withMain.at(-1) || ok.at(-1);
+  const cc = COST_HEAD[main];
+  const costMore = cc ? [cc[0], cc[2]].filter(k => keys.includes(k)).map(k => `${LINE[k][1]} ${fmtLine(k, last.values)} vs ${fmtLine(k, first.values)}`) : [];
+  const head = `**${LINE[main][1]} ${fmtLine(main, last.values)}** in ${periodName(last.start, last.end)} vs ${fmtLine(main, first.values)} in ${periodName(first.start, first.end)}${costMore.length ? ` · ${costMore.join(' · ')}` : ''} · ${whoOf(entity, channel)}.`;
   const t = [`| Month | ${keys.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${keys.map(() => ' ---: |').join('')}`, ...months.map(m => `| ${periodName(m.start, m.end)} | ${keys.map(k => (m.values ? fmtLine(k, m.values) : NA)).join(' | ')} |`)];
   return { text: [head, '', ...t, '', `Source: ${SOURCE(channel, entity)}.`].join('\n'), tableKeys: [LINE[main][1]] };
 }
@@ -233,9 +283,10 @@ export function fullPnlCard({ values: v, entity, channel, start, end, asOf, cogs
   ].filter(([, n]) => n != null && Number.isFinite(n));
   const ratios = [has(v, 'roas') && `ROAS ${xx(v.roas)}`, has(v, 'beRoas') && `breakeven ROAS ${xx(v.beRoas)}`, has(v, 'units') && `${ct(v.units)} units`,
     has(v, 'orders') && !entity && `${ct(v.orders)} orders`, has(v, 'asp') && `ASP ${rs(v.asp, true)}`].filter(Boolean);
+  const perUnit = [has(v, 'cogsPerUnit') && `COGS ${rs(v.cogsPerUnit, true)}`, has(v, 'sndPerUnit') && `SnD ${rs(v.sndPerUnit, true)}`, has(v, 'spendPerUnit') && `ad spend ${rs(v.spendPerUnit, true)}`].filter(Boolean);
   const text = [head, ...notes.filter(Boolean), '', '**Waterfall: gross revenue to CM2**', '', '| Line | Amount | % of net revenue |', '| --- | ---: | ---: |',
     ...rows.map(([l, n, q]) => `| ${l} | ${l.startsWith('**') ? `**${rs(n)}**` : rs(n)} | ${q} |`), '',
-    ratios.length ? `${ratios.join(' · ')}.` : '', `COGS basis: ${cogsNote ? String(cogsNote).replace(/\.$/, '') : 'per-SKU cost as on the P&L page (month basis not available right now)'}.`,
+    ratios.length ? `${ratios.join(' · ')}.` : '', perUnit.length ? `Per unit: ${perUnit.join(' · ')} (COGS per net unit kept after returns; SnD and ad spend per unit sold).` : '', `COGS basis: ${cogsNote ? String(cogsNote).replace(/\.$/, '') : 'per-SKU cost as on the P&L page (month basis not available right now)'}.`,
     'ROAS = gross ex GST ÷ ad spend; breakeven ROAS = gross ex GST ÷ CM1; % of net revenue unless marked.', '',
     `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
   return { text, tableKeys: ['Amount'] };

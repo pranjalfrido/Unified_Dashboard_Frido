@@ -35,6 +35,7 @@
     "scripts/generate-logistics-cache.mjs",
     "api/cogs-monthly.js",
     "api/cogs-context.js",
+    "api/_permissionMap.js",
     "api/logistics-cost.js",
     "api/sales-allocation.js",
     "api/courier-allocation.js",

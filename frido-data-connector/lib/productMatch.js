@@ -66,7 +66,9 @@ const STOP = new Set(('a an and any are as at be by can could did do does for fr
   // 20 Dec 2026 live: "Need arch support sleepers inventory"
   'need needs needed want wants wanted kindly pls plz please check available availability remaining position level levels ' +
   // 22 Dec 2026: "… full month projection" fuzzy-matched "Protector". Comparison / projection words never name a product.
-  'projection projections projected project pace runrate run variance variances delta mom yoy wow qoq breakeven contribution').split(/\s+/));
+  'projection projections projected project pace runrate run variance variances delta mom yoy wow qoq breakeven contribution ' +
+  // 23 Dec 2026: cost words ("actual cost of slippers", "landed cost", "purchase price") never name a product
+  'cost costs costing landed purchase purchasing buying exact real').split(/\s+/));
 
 // Short names and common misspellings people type for product words (20 Dec 2026). Applied word by word, before matching.
 const ALIASES = { sleeper: 'slipper', sliper: 'slipper', slipr: 'slipper', chappal: 'slipper', insol: 'insole', inosle: 'insole', insloe: 'insole', cusion: 'cushion', cushon: 'cushion', corector: 'corrector', posure: 'posture' };

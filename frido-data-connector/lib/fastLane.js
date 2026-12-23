@@ -167,14 +167,15 @@ export function formatAnswer(metric, scope, entry) {
   // The number comes first, so no digit in a label (S2D, D2C, 12-month) is read before it.
   const head = metric === 'intransit_buckets'
     ? `**${fmtValue(entry.v, 'pct')}** of delivered shipments took 2–4 days in transit (largest band) · ${m.label}`
-    : `**${fmtValue(entry.v, entry.unit || m.unit, !!m.perUnit)}** · ${m.label}`;
+    : entry.amount != null ? `**${fmtValue(entry.amount, 'inr')}** (${fmtValue(entry.v, entry.unit || m.unit, !!m.perUnit)} of revenue) · ${m.label}`
+      : `**${fmtValue(entry.v, entry.unit || m.unit, !!m.perUnit)}** · ${m.label}`;
   const when = entry.start ? (entry.start === entry.end ? rangeLabel(entry.start, entry.end) : rangeLabel(entry.start, entry.end)) : `as of ${istTime(entry.asOf)}`;
   const out = [`${head} · ${scopeLabel(metric, scope, entry)} · ${when}`];
   if (entry.note) out.push(entry.note.charAt(0).toUpperCase() + entry.note.slice(1) + '.');
   if (entry.rows?.length) {
     const head2 = entry.rowHead || ['', ''];
     const cols = head2.length;
-    const unitOf = i => (i === 1 ? (metric === 'intransit_buckets' ? 'pct' : entry.unit || m.unit) : 'count');
+    const unitOf = i => (head2[i] === 'Amount' ? 'inr' : i === 1 ? (metric === 'intransit_buckets' ? 'pct' : entry.unit || m.unit) : 'count');
     const perOf = i => i === 1 && !!m.perUnit;
     out.push('', `| ${head2.join(' | ')} |`, `|${' --- |'.repeat(cols)}`);
     const shown = entry.rows.length <= CAP_MIN ? entry.rows : entry.rows.slice(0, LIST_TOP);
