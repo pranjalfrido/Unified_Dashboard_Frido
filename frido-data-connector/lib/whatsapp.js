@@ -50,7 +50,7 @@ export function inboundMessages(payload, phoneNumberId) {
   for (const e of payload?.entry || []) for (const ch of e?.changes || []) {
     const v = ch?.value || {};
     if (ch?.field && ch.field !== 'messages') continue;
-    if (phoneNumberId && v.metadata?.phone_number_id && String(v.metadata.phone_number_id) !== String(phoneNumberId)) continue;
+    if (phoneNumberId && v.metadata?.phone_number_id && String(v.metadata.phone_number_id).trim() !== String(phoneNumberId).trim()) continue;
     for (const m of v.messages || []) {
       let text = null, kind = m.type;
       if (m.type === 'text') text = m.text?.body ?? null;
@@ -85,9 +85,20 @@ export function metaClient({ env = process.env, fetchImpl = globalThis.fetch } =
   };
 }
 
+// WA_* settings (and the link base) with surrounding whitespace removed: a secret saved with a trailing newline or space
+// would otherwise fail every comparison (phone number id, verify token, app secret) without a sign. Other keys untouched.
+export function waConfig(env = process.env) {
+  const out = { ...env };
+  for (const k of Object.keys(env)) if (/^WA_/.test(k) || k === 'NAVIGATOR_URL' || k === 'DASHBOARD_URL') out[k] = typeof env[k] === 'string' ? env[k].trim() : env[k];
+  return out;
+}
+const last4 = s => { const d = String(s || '').replace(/\D/g, ''); return d ? `…${d.slice(-4)}` : '…none'; };
+const errCode = e => String(e?.code || e?.name || 'error').replace(/[^\w.-]/g, '').slice(0, 40) || 'error';
+const PERSON_REASON = { unknown: 'unknown_number' }; // personFrom reasons: unknown / disabled / inactive_user / no_navai
+
 // deps: { env, lookup(e164) → row, answer({ user, access, messages }) → { text, fast, model, error }, meta, store, log, now }
 export function createWhatsApp(deps = {}) {
-  const env = deps.env || process.env;
+  const env = waConfig(deps.env || process.env);
   const store = deps.store || createStore({ perHour: Number(env.WA_RATE_PER_HOUR) || 30, now: deps.now });
   const meta = deps.meta || metaClient({ env });
   const log = deps.log || (() => {});
@@ -95,16 +106,11 @@ export function createWhatsApp(deps = {}) {
   const baseUrl = env.NAVIGATOR_URL || env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
   const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
 
-  async function handleOne(m) {
+  // m has already passed triage (below): known number, enabled user with NavAI access → who.
+  async function handleOne(m, e164, who) {
     const t0 = now();
-    const e164 = toE164(m.from);
     const masked = maskPhone(e164 || m.from);
     const L = extra => log({ user: extra.email || 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: !!extra.allowed, phone: masked, kind: m.kind, ms: now() - t0, ...extra });
-    if (!e164) return L({ status: 'bad_number' });
-    let row;
-    try { row = await deps.lookup(e164); } catch { await meta.text(m.from, LOOKUP_DOWN); return L({ status: 'lookup_error' }); }
-    const who = personFrom(row);
-    if (!who.ok) { await meta.text(m.from, who.reply); return L({ status: who.reason }); }
     const email = who.user.email;
     if (m.text == null || !String(m.text).trim()) { await meta.text(m.from, NON_TEXT); return L({ email, allowed: true, status: 'non_text' }); }
     const q = String(m.text).trim();
@@ -129,18 +135,51 @@ export function createWhatsApp(deps = {}) {
     return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
   }
 
-  // POST body already verified → handle each new message, one at a time per number. Returns when all are done (tests await it).
-  async function processPayload(payload) {
-    const msgs = inboundMessages(payload, env.WA_PHONE_NUMBER_ID);
-    const work = [];
-    for (const m of msgs) {
-      if (!m.id || store.seen(m.id)) { log({ user: 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: true, phone: maskPhone(m.from), status: 'duplicate' }); continue; }
-      if (m.ts && now() - m.ts > STALE_MS) { log({ user: 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: true, phone: maskPhone(m.from), status: 'stale' }); continue; }
-      const e164 = toE164(m.from) || m.from;
-      work.push(store.serial(e164, () => handleOne(m).catch(() => {})));
+  // One log line per webhook POST (target "wa_webhook"): a reason code and counts only — no message text, no phone digits
+  // (the business phone-number id shows its last 4 only on a mismatch), no tokens.
+  const webhookLog = (status, extra = {}) => log({ user: 'whatsapp', role: 'whatsapp', target: 'wa_webhook', allowed: status === 'accepted', status,
+    reason: status === 'accepted' ? 'accepted' : `wa_ignored: ${extra.detail || status}`, ...extra, detail: undefined });
+
+  // Sort a verified payload: which messages are answered, and why every other part is not. Runs the number lookup, so the
+  // POST's log line can say "unknown_number" / "disabled" / "lookup_error: <code>". Replies for refused numbers go out here.
+  async function triage(payload) {
+    let statuses = 0, otherField = 0; const otherIds = [];
+    for (const e of payload?.entry || []) for (const ch of e?.changes || []) {
+      const v = ch?.value || {};
+      if (ch?.field && ch.field !== 'messages') { otherField++; continue; }
+      statuses += (v.statuses || []).length;
+      const pid = v.metadata?.phone_number_id;
+      if (env.WA_PHONE_NUMBER_ID && pid && String(pid).trim() !== env.WA_PHONE_NUMBER_ID && (v.messages || []).length) otherIds.push(String(pid));
     }
-    await Promise.all(work);
-    return msgs.length;
+    const msgs = inboundMessages(payload, env.WA_PHONE_NUMBER_ID);
+    const accepted = [], ignored = [];
+    for (const m of msgs) {
+      if (!m.id || store.seen(m.id)) { ignored.push('duplicate'); continue; }
+      if (m.ts && now() - m.ts > STALE_MS) { ignored.push('stale'); continue; }
+      const e164 = toE164(m.from);
+      if (!e164) { ignored.push('bad_number'); continue; }
+      let row;
+      try { row = await deps.lookup(e164); } catch (e) { ignored.push(`lookup_error: ${errCode(e)}`); await meta.text(m.from, LOOKUP_DOWN).catch(() => {}); continue; }
+      const who = personFrom(row);
+      if (!who.ok) { ignored.push(PERSON_REASON[who.reason] || who.reason); await meta.text(m.from, who.reply).catch(() => {}); continue; }
+      accepted.push({ m, e164, who });
+    }
+    const counts = { messages: msgs.length, accepted: accepted.length, ignored: ignored.length ? ignored : undefined, statuses: statuses || undefined };
+    if (accepted.length) webhookLog('accepted', counts);
+    else if (ignored.length) { const code = ignored[0]; webhookLog(code.split(':')[0], { ...counts, detail: code }); }
+    else if (otherIds.length) webhookLog('other_phone_id', { ...counts, detail: `other_phone_id (got ${last4(otherIds[0])} vs expected ${last4(env.WA_PHONE_NUMBER_ID)})` });
+    else if (statuses) webhookLog('status_callback', counts);
+    else if (otherField) webhookLog('other_field', counts);
+    else webhookLog('no_messages', counts);
+    return accepted;
+  }
+
+  // POST body already verified → triage, then answer each accepted message, one at a time per number. Returns when all are
+  // done (tests await it).
+  async function processPayload(payload) {
+    const accepted = await triage(payload);
+    await Promise.all(accepted.map(({ m, e164, who }) => store.serial(e164, () => handleOne(m, e164, who).catch(() => {}))));
+    return accepted.length;
   }
 
   // HTTP entry. Returns { status, work } — work = the background promise (undefined when nothing is processed).
@@ -154,16 +193,17 @@ export function createWhatsApp(deps = {}) {
       res.writeHead(403); res.end(); return { status: 403 };
     }
     if (req.method !== 'POST') { res.writeHead(405); res.end(); return { status: 405 }; }
-    if (!env.WA_APP_SECRET) { res.writeHead(503); res.end(); return { status: 503 }; }
+    if (!env.WA_APP_SECRET) { webhookLog('disabled', { detail: 'disabled (WA_APP_SECRET not set)' }); res.writeHead(503); res.end(); return { status: 503 }; }
     const raw = await readRaw(req);
     if (!raw || !signatureOk(raw, req.headers['x-hub-signature-256'], env.WA_APP_SECRET)) {
-      log({ user: 'whatsapp', role: 'whatsapp', target: 'whatsapp_webhook', allowed: false, status: raw ? 'bad_signature' : 'body_too_large' });
+      webhookLog(raw ? 'bad_signature' : 'body_too_large');
       res.writeHead(401); res.end(); return { status: 401 };
     }
     let payload = null;
     try { payload = JSON.parse(raw.toString('utf8')); } catch { /* acknowledged anyway: Meta would only retry it */ }
     res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('EVENT_RECEIVED');
-    const work = payload ? processPayload(payload).catch(() => 0) : undefined;
+    if (!payload) webhookLog('bad_json');
+    const work = payload ? processPayload(payload).catch(e => { webhookLog('error', { detail: `error: ${errCode(e)}` }); return 0; }) : undefined;
     return { status: 200, work };
   }
 

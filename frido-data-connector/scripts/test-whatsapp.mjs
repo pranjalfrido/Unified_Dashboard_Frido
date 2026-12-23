@@ -270,6 +270,71 @@ async function post(wa, payload, { signature } = {}) {
   ok(/const authResult = inject \? \{ ok: true, user: inject\.user \}/.test(server) && /const user = \{ \.\.\.authResult\.user, access: normaliseAccess\(body\?\.access\) \}/.test(server), 'injected user + access go through the same normaliseAccess / page checks');
 }
 
+// ── 24 Dec: one "wa_webhook" log line per POST with a reason code; WA_* values trimmed ─────────────────────────────────────
+{
+  const { waConfig } = await import('../lib/whatsapp.js');
+  const wl = h => h.logs.filter(l => l.target === 'wa_webhook');
+  const lastWl = h => wl(h).at(-1) || {};
+  const PII = /9800000|9899999|Gross revenue|EAAG|test-app-secret|test-verify-token/;
+  const noPii = h => wl(h).every(l => !PII.test(JSON.stringify(l)));
+
+  let h = harness();
+  await post(h.wa, textMsg(ALLOWED, 'Gross revenue yesterday'));
+  ok(wl(h).length === 1 && lastWl(h).status === 'accepted' && lastWl(h).reason === 'accepted' && lastWl(h).accepted === 1 && h.asked.length === 1, 'webhook log: accepted (one line per POST)');
+
+  h = harness();
+  const other = textMsg(ALLOWED, 'Gross revenue yesterday'); other.entry[0].changes[0].value.metadata.phone_number_id = '987654321';
+  await post(h.wa, other);
+  ok(wl(h).length === 1 && lastWl(h).status === 'other_phone_id' && lastWl(h).reason === 'wa_ignored: other_phone_id (got …4321 vs expected …1111)' && h.asked.length === 0, 'webhook log: other_phone_id with last 4 of both ids');
+
+  h = harness(); await post(h.wa, statusCb);
+  ok(wl(h).length === 1 && lastWl(h).status === 'status_callback' && lastWl(h).reason === 'wa_ignored: status_callback', 'webhook log: status_callback');
+
+  h = harness(); const dup = textMsg(ALLOWED, 'Gross revenue yesterday', 'wamid.dup-1'); await post(h.wa, dup); await post(h.wa, dup);
+  ok(wl(h).length === 2 && lastWl(h).status === 'duplicate' && h.asked.length === 1, 'webhook log: duplicate');
+
+  h = harness(); const old = textMsg(ALLOWED, 'Gross revenue yesterday'); old.entry[0].changes[0].value.messages[0].timestamp = String(Math.floor(Date.now() / 1000) - 3600);
+  await post(h.wa, old);
+  ok(lastWl(h).status === 'stale' && h.asked.length === 0, 'webhook log: stale');
+
+  h = harness(); await post(h.wa, textMsg(UNKNOWN, 'Gross revenue yesterday'));
+  ok(lastWl(h).status === 'unknown_number' && lastWl(h).reason === 'wa_ignored: unknown_number' && h.sent.some(s => s.body === NOT_AUTHORISED), 'webhook log: unknown_number (and the number is told)');
+
+  h = harness(); await post(h.wa, textMsg(DISABLED, 'Gross revenue yesterday'));
+  ok(lastWl(h).status === 'disabled' && h.asked.length === 0, 'webhook log: disabled');
+
+  const sent = [], logs = [];
+  const down = createWhatsApp({ env, log: l => logs.push(l), meta: { text: async (to, body) => { sent.push(body); return { ok: true }; }, interactive: async () => ({ ok: true }) },
+    lookup: async () => { const e = new Error('connect'); e.code = 'ECONNREFUSED'; throw e; }, answer: async () => ({ text: 'x' }) });
+  await post(down, textMsg(ALLOWED, 'Gross revenue yesterday'));
+  const dl = logs.filter(l => l.target === 'wa_webhook').at(-1) || {};
+  ok(dl.status === 'lookup_error' && dl.reason === 'wa_ignored: lookup_error: ECONNREFUSED' && sent.length === 1, 'webhook log: lookup_error: <code>');
+
+  h = harness(); await post(h.wa, textMsg(ALLOWED, 'Gross revenue yesterday'), { signature: 'sha256=' + '0'.repeat(64) });
+  ok(lastWl(h).status === 'bad_signature', 'webhook log: bad_signature');
+  const offLogs = []; const off = createWhatsApp({ env: { ...env, WA_APP_SECRET: '' }, log: l => offLogs.push(l), meta: {}, lookup: async () => null, answer: async () => ({}) });
+  await off.handle(fakeReq('POST', '/whatsapp/webhook', '{}', {}), fakeRes());
+  ok(offLogs.some(l => l.target === 'wa_webhook' && l.status === 'disabled'), 'webhook log: disabled (no app secret)');
+  ok(noPii(h) && logs.every(l => l.target !== 'wa_webhook' || !PII.test(JSON.stringify(l))), 'webhook log lines carry no message text, phone digits or secrets');
+
+  // whitespace around WA_* values (a secret saved with a trailing newline) no longer breaks the checks
+  const cfg = waConfig({ WA_PHONE_NUMBER_ID: ' 1111\n', WA_APP_SECRET: `${SECRET}\n`, WA_VERIFY_TOKEN: ` ${VERIFY} `, WA_ACCESS_TOKEN: `${TOKEN}\r\n`, NAVIGATOR_URL: 'https://nav.example \n', OTHER: ' keep ' });
+  ok(cfg.WA_PHONE_NUMBER_ID === '1111' && cfg.WA_APP_SECRET === SECRET && cfg.WA_VERIFY_TOKEN === VERIFY && cfg.WA_ACCESS_TOKEN === TOKEN && cfg.NAVIGATOR_URL === 'https://nav.example' && cfg.OTHER === ' keep ', 'waConfig trims WA_* and the link base only');
+  const padded = { ...env, WA_PHONE_NUMBER_ID: '1111\n', WA_APP_SECRET: `${SECRET}\n`, WA_VERIFY_TOKEN: `${VERIFY}\n` };
+  const asked2 = [], logs2 = [], sent2 = [];
+  const wp = createWhatsApp({ env: padded, log: l => logs2.push(l), meta: { text: async (to, body) => { sent2.push(body); return { ok: true, status: 200 }; }, interactive: async () => ({ ok: true }) },
+    lookup: async e => ROWS[e] || null, answer: async a => { asked2.push(a); return { text: '**ok**', fast: true }; } });
+  await post(wp, textMsg(ALLOWED, 'Gross revenue yesterday'));
+  ok(asked2.length === 1 && logs2.some(l => l.target === 'wa_webhook' && l.status === 'accepted'), 'padded WA_PHONE_NUMBER_ID / WA_APP_SECRET: message still accepted');
+  const vr = fakeRes(); await wp.handle(fakeReq('GET', `/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=${VERIFY}&hub.challenge=42`, null), vr);
+  ok(vr.status === 200 && vr.body === '42', 'padded WA_VERIFY_TOKEN: verify still works');
+  const calls = [];
+  const { metaClient } = await import('../lib/whatsapp.js');
+  const mc = metaClient({ env: waConfig({ WA_ACCESS_TOKEN: `${TOKEN}\n`, WA_PHONE_NUMBER_ID: '1111\n' }), fetchImpl: async (url, init) => { calls.push({ url, auth: init.headers.Authorization }); return { ok: true, status: 200 }; } });
+  await mc.text('919800000001', 'hi');
+  ok(calls[0]?.url.endsWith('/1111/messages') && calls[0]?.auth === `Bearer ${TOKEN}`, 'Graph API call uses the trimmed id and token');
+}
+
 if (fails.length) { console.log(fails.map(f => `FAIL ${f}`).join('\n')); console.log(`test-whatsapp: ${fails.length} failed, ${n} passed`); process.exit(1); }
 console.log(`test-whatsapp: ${n} checks passed`);
 process.exit(0);
