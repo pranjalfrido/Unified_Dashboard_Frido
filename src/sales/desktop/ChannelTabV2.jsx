@@ -15,7 +15,7 @@ import { SV2_CSS, Delta } from './ui.jsx'
 import { pctChange } from '../../responsive/format.js'
 import { titleCase } from './overallV2Data.js'
 import { mobilityNotListed, mobilityNotListedPill, MOBILITY_NOT_LISTED_TIP } from '../../../api/_d2cNet.js'
-import { CHANNELS, channelView, amazonScope, entityRows, extrasOf, channelReturn, d2cSubOf, d2cSubPrevSummary, offlineSubPrevSummary, offlineCredit, channelTotals } from './channelView.js'
+import { CHANNELS, channelView, amazonScope, entityRows, extrasOf, channelReturn, d2cSubOf, eboSubOf, d2cSubPrevSummary, offlineSubPrevSummary, offlineCredit, channelTotals } from './channelView.js'
 
 const CSS = `
 .sv2.page{padding:0;display:flex;flex-direction:column;gap:16px}
@@ -51,6 +51,7 @@ function estTipFor(name, o, view) {
 export default function ChannelTabV2({ id, data, filters, prevState, logos, subTabs = null, offlineSub, amzView, onOpenAnalysis, renderMatrix, catDailyFetch, reasonsNode = null }) {
   const c = CHANNELS[id]
   const d2cSub = id === 'shopify' ? d2cSubOf(filters) : null
+  const eboSub = id === 'ebo' ? eboSubOf(filters) : null // EBO MyFrido / Mobility: the payload is already filtered; label + no pace only
   // Mobility whitelist guard: products with Mobility gross but not on the whitelist (shown labelled in the product table; amber pill on the sub-tab)
   const mobNL = useMemo(() => (d2cSub === 'Mobility' ? mobilityNotListed(data.shopify) : null), [d2cSub, data.shopify])
   const offSub = id === 'offline' && offlineSub && offlineSub !== 'all' ? offlineSub : null
@@ -76,9 +77,9 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   }, [data, id, c, offlineSub, offSub, d2cSub, amzView, scoped])
   const extras = useMemo(() => ({ ...extrasOf(data, id), ...(id === 'offline' ? { credit: offlineCredit(data, offlineSub) } : {}) }), [data, id, offlineSub])
   const cfg = useMemo(() => ({
-    cmpNote, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub), kpis: id === 'amazon' && amzView === 'vc' ? c.kpis.filter(k => k !== 'scGross' && k !== 'aov' && k !== 'returns') : c.kpis, name: d2cSub ? `${c.name} · ${d2cSub}` : c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
+    cmpNote, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub || eboSub), kpis: id === 'amazon' && amzView === 'vc' ? c.kpis.filter(k => k !== 'scGross' && k !== 'aov' && k !== 'returns') : c.kpis, name: d2cSub || eboSub ? `${c.name} · ${d2cSub || eboSub}` : c.name, estDays: c.estimate ? num0(data[c.obj]?.estimatedDays) : 0, estTip: estTipFor(c.name, data[c.obj], view), chKey: c.dailyKeys.join(','), extras,
     ret,
-  }), [c, id, extras, ret, data, cmpNote, scoped, amzView, view, d2cSub, offSub])
+  }), [c, id, extras, ret, data, cmpNote, scoped, amzView, view, d2cSub, offSub, eboSub])
   const ent = useMemo(() => entityRows(data, id, { sub: offlineSub, prevSub: prevAll?.subRev || null, d2cSub }), [data, id, offlineSub, prevAll, d2cSub])
   const entRows = id === 'amazon' && amzView === 'sc' ? ent.rows.filter(r => r.type === 'Seller Central') : id === 'amazon' && amzView === 'vc' ? ent.rows.filter(r => r.type === 'Vendor Central') : ent.rows
   // D2C net is the sum of its sub-channel nets (api/_d2cNet.js, applied in api/bq.js), so the table total equals the headline. Only a cached file built before that rule (gap above Rs 50,000) still needs a labelled row, until the next data refresh.
