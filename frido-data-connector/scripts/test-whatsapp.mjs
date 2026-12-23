@@ -95,6 +95,15 @@ async function post(wa, payload, { signature } = {}) {
   ok(h.logs.some(l => l.status === 'bad_signature'), 'bad signature logged');
   const good = await post(h.wa, textMsg(ALLOWED, 'Gross revenue yesterday'));
   ok(good.res.status === 200 && good.res.body === 'EVENT_RECEIVED' && h.asked.length === 1, 'POST valid signature → 200 at once, then processed');
+  // the 200 goes out BEFORE the answer is ready: handle() returns with the response ended while the answer is still pending
+  // (Meta retries a webhook that is slow to answer; Cloud Run keeps CPU after the response: cpu-throttling=false)
+  let release; const gate = new Promise(r => { release = r; });
+  const slow = harness({ answerImpl: async () => { await gate; return { text: 'late answer', fast: false }; } });
+  const sraw = JSON.stringify(textMsg(ALLOWED, 'Gross revenue yesterday')); const sres = fakeRes();
+  const sout = await slow.wa.handle(fakeReq('POST', '/whatsapp/webhook', sraw, { 'x-hub-signature-256': sign(sraw) }), sres);
+  ok(sres.status === 200 && sres.ended && sout.work && slow.sent.length === 0, 'POST → 200 sent while the answer is still being worked out');
+  release(); await sout.work;
+  ok(slow.sent.some(s => String(s.body || '').includes('late answer')), 'the held answer is sent afterwards in the background');
   const noSecret = createWhatsApp({ env: { ...env, WA_APP_SECRET: '' }, meta: {}, lookup: async () => null, answer: async () => ({}) });
   const r3 = fakeRes(); await noSecret.handle(fakeReq('POST', '/whatsapp/webhook', '{}', {}), r3);
   ok(r3.status === 503, 'POST without WA_APP_SECRET configured → 503');

@@ -117,6 +117,10 @@ console.log(`test-answer-fix: ${n} checks passed (with items 11, 16, 18, 21)`);
   eq(changeHeadline(q, 'MyFrido revenue went from ₹1.41 Cr to ₹1.20 Cr.'), 'MyFrido revenue went from ₹1.41 Cr to ₹1.20 Cr (−14.9%).');
   eq(changeHeadline('RTO % this month compared to last month', '**RTO 7.4%, down from 6.9%** last month.'), '**RTO 7.4%, down from 6.9%** (+0.5 pp) last month.');
   eq(changeHeadline('D2C orders last week vs the week before', 'D2C orders: 12,400 vs 10,000.'), 'D2C orders: 12,400 vs 10,000 (+24.0%).');
+  // canary8 row 210 (23 Dec): a long bracket with period + counts after the current value still gets the pp change
+  eq(changeHeadline('Bluedart RTO % this month vs last month',
+    '**Not comparable yet** — Bluedart RTO % is **6.7%** (1–22 Dec 2026, 6,844 RTOs of 1,01,469 shipments), vs **12.3%** (1–22 Nov 2026, 10,053 of 81,976 shipments).'),
+    '**Not comparable yet** — Bluedart RTO % is **6.7%** (1–22 Dec 2026, 6,844 RTOs of 1,01,469 shipments), vs **12.3%** (−5.6 pp) (1–22 Nov 2026, 10,053 of 81,976 shipments).');
   const has = '**MyFrido revenue ₹1.20 Cr, down 14.9%** vs ₹1.41 Cr.';
   eq(changeHeadline(q, has), has, 'a headline that already gives the change is left alone');
   eq(changeHeadline(q, '**MyFrido revenue ₹1.20 Cr (−14.9%)** vs ₹1.41 Cr.'), '**MyFrido revenue ₹1.20 Cr (−14.9%)** vs ₹1.41 Cr.');

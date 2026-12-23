@@ -25342,7 +25342,7 @@ var require_ChartUtils = __commonJS({
         categoricalDomain,
         tickCount,
         ticks,
-        niceTicks,
+        niceTicks: niceTicks2,
         axisType
       } = axis;
       if (!scale) {
@@ -25351,8 +25351,8 @@ var require_ChartUtils = __commonJS({
       var offsetForBand = realScaleType === "scaleBand" && scale.bandwidth ? scale.bandwidth() / 2 : 2;
       var offset = (isGrid || isAll) && type === "category" && scale.bandwidth ? scale.bandwidth() / offsetForBand : 0;
       offset = axisType === "angleAxis" && range && range.length >= 2 ? (0, _DataUtils.mathSign)(range[0] - range[1]) * 2 * offset : offset;
-      if (isGrid && (ticks || niceTicks)) {
-        var result = (ticks || niceTicks || []).map((entry, index) => {
+      if (isGrid && (ticks || niceTicks2)) {
+        var result = (ticks || niceTicks2 || []).map((entry, index) => {
           var scaleContent = duplicateDomain ? duplicateDomain.indexOf(entry) : entry;
           var scaled = scale.map(scaleContent);
           if (!(0, _isWellBehavedNumber.isWellBehavedNumber)(scaled)) {
@@ -43983,22 +43983,22 @@ var require_axisSelectors = __commonJS({
     var selectRealScaleType = exports.selectRealScaleType = (0, _reselect.createSelector)([selectBaseAxis, selectHasBar, _rootPropsSelectors.selectChartName], _combineRealScaleType.combineRealScaleType);
     var combineNiceTicks = (axisDomain, axisSettings, realScaleType) => {
       var {
-        niceTicks
+        niceTicks: niceTicks2
       } = axisSettings;
-      if (niceTicks === "none") {
+      if (niceTicks2 === "none") {
         return void 0;
       }
       var domainDefinition = getDomainDefinition(axisSettings);
       var hasDomainAutoKeyword = Array.isArray(domainDefinition) && (domainDefinition[0] === "auto" || domainDefinition[1] === "auto");
-      if ((niceTicks === "snap125" || niceTicks === "adaptive") && axisSettings != null && axisSettings.tickCount && (0, _isDomainSpecifiedByUser.isWellFormedNumberDomain)(axisDomain)) {
+      if ((niceTicks2 === "snap125" || niceTicks2 === "adaptive") && axisSettings != null && axisSettings.tickCount && (0, _isDomainSpecifiedByUser.isWellFormedNumberDomain)(axisDomain)) {
         if (hasDomainAutoKeyword) {
-          return (0, _scale.getNiceTickValues)(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks);
+          return (0, _scale.getNiceTickValues)(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks2);
         }
         if (axisSettings.type === "number") {
-          return (0, _scale.getTickValuesFixedDomain)(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks);
+          return (0, _scale.getTickValuesFixedDomain)(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks2);
         }
       }
-      if (niceTicks === "auto" && realScaleType === "linear" && axisSettings != null && axisSettings.tickCount) {
+      if (niceTicks2 === "auto" && realScaleType === "linear" && axisSettings != null && axisSettings.tickCount) {
         if (hasDomainAutoKeyword && (0, _isDomainSpecifiedByUser.isWellFormedNumberDomain)(axisDomain)) {
           return (0, _scale.getNiceTickValues)(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, "adaptive");
         }
@@ -44010,7 +44010,7 @@ var require_axisSelectors = __commonJS({
     };
     exports.combineNiceTicks = combineNiceTicks;
     var selectNiceTicks = exports.selectNiceTicks = (0, _reselect.createSelector)([selectAxisDomain, selectRenderableAxisSettings, selectRealScaleType], combineNiceTicks);
-    var combineAxisDomainWithNiceTicks = (axisSettings, domain, niceTicks, axisType) => {
+    var combineAxisDomainWithNiceTicks = (axisSettings, domain, niceTicks2, axisType) => {
       if (
         /*
          * Angle axis for some reason uses nice ticks when rendering axis tick labels,
@@ -44018,13 +44018,13 @@ var require_axisSelectors = __commonJS({
          * Not really sure why? Is there a good reason,
          * or is it just because someone added support for nice ticks to the other axes and forgot this one?
          */
-        axisType !== "angleAxis" && (axisSettings === null || axisSettings === void 0 ? void 0 : axisSettings.type) === "number" && (0, _isDomainSpecifiedByUser.isWellFormedNumberDomain)(domain) && Array.isArray(niceTicks) && niceTicks.length > 0
+        axisType !== "angleAxis" && (axisSettings === null || axisSettings === void 0 ? void 0 : axisSettings.type) === "number" && (0, _isDomainSpecifiedByUser.isWellFormedNumberDomain)(domain) && Array.isArray(niceTicks2) && niceTicks2.length > 0
       ) {
         var _niceTicks$, _niceTicks;
         var minFromDomain = domain[0];
-        var minFromTicks = (_niceTicks$ = niceTicks[0]) !== null && _niceTicks$ !== void 0 ? _niceTicks$ : 0;
+        var minFromTicks = (_niceTicks$ = niceTicks2[0]) !== null && _niceTicks$ !== void 0 ? _niceTicks$ : 0;
         var maxFromDomain = domain[1];
-        var maxFromTicks = (_niceTicks = niceTicks[niceTicks.length - 1]) !== null && _niceTicks !== void 0 ? _niceTicks : 0;
+        var maxFromTicks = (_niceTicks = niceTicks2[niceTicks2.length - 1]) !== null && _niceTicks !== void 0 ? _niceTicks : 0;
         return [Math.min(minFromDomain, minFromTicks), Math.max(maxFromDomain, maxFromTicks)];
       }
       return domain;
@@ -44355,7 +44355,7 @@ var require_axisSelectors = __commonJS({
     };
     exports.combineDuplicateDomain = combineDuplicateDomain;
     var selectDuplicateDomain = exports.selectDuplicateDomain = (0, _reselect.createSelector)([_chartLayoutContext.selectChartLayout, selectAllAppliedValues, selectBaseAxis, _pickAxisType.pickAxisType], combineDuplicateDomain);
-    var selectAxisPropsNeededForCartesianGridTicksGenerator = exports.selectAxisPropsNeededForCartesianGridTicksGenerator = (0, _reselect.createSelector)([_chartLayoutContext.selectChartLayout, selectCartesianAxisSettings, selectRealScaleType, selectAxisScale, selectDuplicateDomain, selectCategoricalDomain, selectAxisRange, selectNiceTicks, _pickAxisType.pickAxisType], (layout, axis, realScaleType, scale, duplicateDomain, categoricalDomain, axisRange, niceTicks, axisType) => {
+    var selectAxisPropsNeededForCartesianGridTicksGenerator = exports.selectAxisPropsNeededForCartesianGridTicksGenerator = (0, _reselect.createSelector)([_chartLayoutContext.selectChartLayout, selectCartesianAxisSettings, selectRealScaleType, selectAxisScale, selectDuplicateDomain, selectCategoricalDomain, selectAxisRange, selectNiceTicks, _pickAxisType.pickAxisType], (layout, axis, realScaleType, scale, duplicateDomain, categoricalDomain, axisRange, niceTicks2, axisType) => {
       if (axis == null) {
         return void 0;
       }
@@ -44375,13 +44375,13 @@ var require_axisSelectors = __commonJS({
         categoricalDomain,
         duplicateDomain,
         isCategorical,
-        niceTicks,
+        niceTicks: niceTicks2,
         range: axisRange,
         realScaleType,
         scale
       };
     });
-    var combineAxisTicks = (layout, axis, realScaleType, scale, niceTicks, axisRange, duplicateDomain, categoricalDomain, axisType) => {
+    var combineAxisTicks = (layout, axis, realScaleType, scale, niceTicks2, axisRange, duplicateDomain, categoricalDomain, axisType) => {
       if (axis == null || scale == null) {
         return void 0;
       }
@@ -44397,7 +44397,7 @@ var require_axisSelectors = __commonJS({
       );
       var offset = type === "category" && scale.bandwidth ? scale.bandwidth() / offsetForBand : 0;
       offset = axisType === "angleAxis" && axisRange != null && axisRange.length >= 2 ? (0, _DataUtils.mathSign)(axisRange[0] - axisRange[1]) * 2 * offset : offset;
-      var ticksOrNiceTicks = ticks || niceTicks;
+      var ticksOrNiceTicks = ticks || niceTicks2;
       if (ticksOrNiceTicks) {
         return ticksOrNiceTicks.map((entry, index) => {
           var scaleContent = duplicateDomain ? duplicateDomain.indexOf(entry) : entry;
@@ -124658,7 +124658,7 @@ var init_intlSplit = __esm({
 
 // .pnl-src/src/toast.jsx
 import { createContext as createContext3, useCallback, useContext as useContext3, useEffect as useEffect23, useRef as useRef21, useState as useState30 } from "react";
-import { jsx as jsx43, jsxs as jsxs40 } from "react/jsx-runtime";
+import { jsx as jsx44, jsxs as jsxs40 } from "react/jsx-runtime";
 var Ctx;
 var init_toast = __esm({
   ".pnl-src/src/toast.jsx"() {
@@ -127137,8 +127137,69 @@ function matrixPoints(rows, bar) {
   return { pts, median };
 }
 
+// .pnl-src/src/shell/axisRule.js
+init_define_import_meta_env();
+var quant = (sorted, q) => {
+  if (!sorted.length) return 0;
+  const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+};
+function robustRange(values, { fence = 1.5 } = {}) {
+  const v = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!v.length) return { lo: 0, hi: 1 };
+  const q1 = quant(v, 0.25), q3 = quant(v, 0.75), iqr = q3 - q1;
+  const lo = Math.max(v[0], q1 - fence * iqr), hi = Math.min(v[v.length - 1], q3 + fence * iqr);
+  const inside = v.filter((x) => x >= lo && x <= hi);
+  return { lo: inside.length ? inside[0] : lo, hi: inside.length ? inside[inside.length - 1] : hi };
+}
+function niceTicks(min, max, maxTicks = 7) {
+  if (!(max > min)) {
+    min -= 1;
+    max += 1;
+  }
+  const raw = (max - min) / Math.max(1, maxTicks - 1);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const steps = [];
+  for (let k = 0; k < 4; k++) for (const m of [1, 2, 2.5, 5]) steps.push(m * mag * Math.pow(10, k));
+  let step = steps[steps.length - 1];
+  for (const s of steps) if (Math.floor(max / s + 1e-9) - Math.ceil(min / s - 1e-9) + 1 <= maxTicks && s >= raw * 0.999) {
+    step = s;
+    break;
+  }
+  const lo = Math.floor(min / step + 1e-9) * step, hi = Math.ceil(max / step - 1e-9) * step;
+  const ticks = [];
+  for (let t = lo; t <= hi + step * 1e-6; t += step) ticks.push(Math.round(t / step) * step);
+  return { min: lo, max: hi, step, ticks };
+}
+function axisFor(values, { include = [], maxTicks = 7, pad = 0.06, hardMin = -Infinity, hardMax = Infinity, minSpan = 0 } = {}) {
+  const r = robustRange(values);
+  let lo = Math.min(r.lo, ...include), hi = Math.max(r.hi, ...include);
+  if (hi - lo < minSpan) {
+    const mid = (hi + lo) / 2;
+    lo = mid - minSpan / 2;
+    hi = mid + minSpan / 2;
+  }
+  const p = (hi - lo) * pad;
+  lo = Math.max(hardMin, lo - p);
+  hi = Math.min(hardMax, hi + p);
+  const n2 = niceTicks(lo, hi, maxTicks);
+  const min = Math.max(hardMin, n2.min), max = Math.min(hardMax, n2.max);
+  const ticks = n2.ticks.filter((t) => t >= min - 1e-9 && t <= max + 1e-9);
+  return { min, max, step: n2.step, ticks, place: (v) => v < min ? { v: min, edge: "lo" } : v > max ? { v: max, edge: "hi" } : { v, edge: null } };
+}
+
+// .pnl-src/src/shell/EdgeArrow.jsx
+init_define_import_meta_env();
+import { jsx as jsx9 } from "react/jsx-runtime";
+function EdgeArrow({ cx, cy, edge, r = 6, fill = "#c0392b", size = 4.5 }) {
+  if (!edge) return null;
+  const d = edge === "lo" ? 1 : -1;
+  const y0 = cy + d * (r + 1.5), y1 = y0 + d * (size + 1.5);
+  return /* @__PURE__ */ jsx9("path", { d: `M${cx - size},${y0} L${cx + size},${y0} L${cx},${y1} Z`, fill, pointerEvents: "none", "aria-hidden": "true" });
+}
+
 // .pnl-src/src/responsive/MarginMatrix.jsx
-import { Fragment as Fragment5, jsx as jsx9, jsxs as jsxs9 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
 var fmtSigned3 = (v) => isPhoneShell() ? rsTotal2(v) : fmtSigned(v);
 var M3 = C.m;
 var dot = (y, bar) => y < bar ? M3.down : y < 40 ? M3.g2 : M3.green;
@@ -127146,59 +127207,63 @@ function MarginMatrix({ rows, bar, variant = "laptop", onSelect, onQuadrant, hei
   const { pts, median } = matrixPoints(rows, bar);
   if (!pts.length) return null;
   const maxX = Math.sqrt(Math.max(...pts.map((p) => p.x)) * 1.05);
-  const ys = pts.map((p) => p.y);
-  const minY = Math.min(bar - 10, Math.floor(Math.min(...ys) / 10) * 10);
-  const maxY = Math.max(bar + 10, Math.ceil(Math.max(...ys) / 10) * 10);
-  const W = 600, H = variant === "mobile" ? 150 : height, padL = variant === "mobile" ? 4 : 44, padB = variant === "mobile" ? 4 : 26, padT = 8, padR = 8;
+  const ax = axisFor(pts.map((p) => p.y), { include: [bar], maxTicks: variant === "mobile" ? 5 : 7, minSpan: 20 });
+  const minY = ax.min, maxY = ax.max;
+  const W = 600, H = variant === "mobile" ? 150 : height, padL = variant === "mobile" ? 4 : 44, padB = variant === "mobile" ? 4 : 26, padT = variant === "mobile" ? 8 : 16, padR = 8;
   const sx = (x) => padL + Math.sqrt(Math.max(0, x)) / maxX * (W - padL - padR);
   const sy = (y) => padT + (1 - (y - minY) / (maxY - minY)) * (H - padT - padB);
-  const ticks = [];
-  for (let t = Math.ceil(minY / 10) * 10; t <= maxY; t += 10) ticks.push(t);
+  const ticks = ax.ticks;
   const svg = /* @__PURE__ */ jsxs9("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", height: variant === "mobile" ? 150 : height, role: "img", "aria-label": `Margin matrix: ${pts.length} products, revenue against CM1 %`, style: { display: "block" }, children: [
     variant !== "mobile" && ticks.map((t) => /* @__PURE__ */ jsxs9("g", { children: [
-      /* @__PURE__ */ jsx9("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: C.border, strokeWidth: "1" }),
+      /* @__PURE__ */ jsx10("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: C.border, strokeWidth: "1" }),
       /* @__PURE__ */ jsxs9("text", { x: padL - 6, y: sy(t) + 4, textAnchor: "end", fontSize: "11", fill: C.t3, children: [
         t,
         "%"
       ] })
     ] }, t)),
-    /* @__PURE__ */ jsx9("line", { x1: padL, x2: W - padR, y1: sy(bar), y2: sy(bar), stroke: M3.ink, strokeWidth: "1.2", strokeDasharray: "5 4" }),
+    /* @__PURE__ */ jsx10("line", { x1: padL, x2: W - padR, y1: sy(bar), y2: sy(bar), stroke: M3.ink, strokeWidth: "1.2", strokeDasharray: "5 4" }),
     /* @__PURE__ */ jsxs9("text", { x: W - padR - 4, y: sy(bar) - 4, textAnchor: "end", fontSize: variant === "mobile" ? 22 : 11, fill: M3.muted, children: [
       bar,
       "% CM1"
     ] }),
-    /* @__PURE__ */ jsx9("line", { x1: sx(median), x2: sx(median), y1: padT, y2: H - padB, stroke: variant === "mobile" ? M3.g4 : C.border2, strokeWidth: "1", strokeDasharray: "2 3" }),
+    /* @__PURE__ */ jsx10("line", { x1: sx(median), x2: sx(median), y1: padT, y2: H - padB, stroke: variant === "mobile" ? M3.g4 : C.border2, strokeWidth: "1", strokeDasharray: "2 3" }),
     variant !== "mobile" && /* @__PURE__ */ jsxs9(Fragment5, { children: [
-      /* @__PURE__ */ jsx9("text", { x: padL + 6, y: padT + 14, fontSize: "11", fontWeight: "700", fill: C.t3, children: "GROW" }),
-      /* @__PURE__ */ jsx9("text", { x: W - padR - 6, y: padT + 14, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "STARS" }),
-      /* @__PURE__ */ jsx9("text", { x: padL + 6, y: H - padB - 6, fontSize: "11", fontWeight: "700", fill: C.t3, children: "REVIEW" }),
-      /* @__PURE__ */ jsx9("text", { x: W - padR - 6, y: H - padB - 6, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "FIX" }),
+      /* @__PURE__ */ jsx10("text", { x: padL + 6, y: padT + 14, fontSize: "11", fontWeight: "700", fill: C.t3, children: "GROW" }),
+      /* @__PURE__ */ jsx10("text", { x: W - padR - 6, y: padT + 14, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "STARS" }),
+      /* @__PURE__ */ jsx10("text", { x: padL + 6, y: H - padB - 6, fontSize: "11", fontWeight: "700", fill: C.t3, children: "REVIEW" }),
+      /* @__PURE__ */ jsx10("text", { x: W - padR - 6, y: H - padB - 6, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "FIX" }),
       /* @__PURE__ */ jsxs9("text", { x: (W + padL) / 2, y: H - 4, textAnchor: "middle", fontSize: "11", fill: C.t3, children: [
         "Gross revenue, square-root scale \u2192 (dotted line: median ",
         fmtSigned3(median),
         ")"
       ] })
     ] }),
-    pts.map((p) => /* @__PURE__ */ jsx9(
-      "circle",
-      {
-        cx: sx(p.x),
-        cy: Math.max(padT, Math.min(H - padB, sy(p.y))),
-        r: variant === "mobile" ? 4 : 6,
-        fill: dot(p.y, bar),
-        fillOpacity: "0.9",
-        style: { cursor: onSelect ? "pointer" : "default" },
-        onClick: onSelect ? () => onSelect(p.key) : void 0,
-        children: /* @__PURE__ */ jsx9("title", { children: `${p.row.sc}: ${fmtSigned3(p.x)} \xB7 CM1 ${p.y.toFixed(1)}%` })
-      },
-      p.key
-    ))
+    pts.map((p) => {
+      const pl = ax.place(p.y), r = variant === "mobile" ? 4 : 6, col = dot(p.y, bar), cx = sx(p.x);
+      const cy = pl.edge ? sy(pl.v) + (pl.edge === "lo" ? -r - 1 : r + 1) : sy(p.y);
+      return /* @__PURE__ */ jsxs9("g", { children: [
+        /* @__PURE__ */ jsx10(
+          "circle",
+          {
+            cx,
+            cy,
+            r,
+            fill: col,
+            fillOpacity: "0.9",
+            style: { cursor: onSelect ? "pointer" : "default" },
+            onClick: onSelect ? () => onSelect(p.key) : void 0,
+            children: /* @__PURE__ */ jsx10("title", { children: `${p.row.sc}: ${fmtSigned3(p.x)} \xB7 CM1 ${p.y.toFixed(1)}%${pl.edge ? " (off the scale)" : ""}` })
+          }
+        ),
+        /* @__PURE__ */ jsx10(EdgeArrow, { cx, cy, edge: pl.edge, r, fill: col, size: variant === "mobile" ? 3.5 : 4.5 })
+      ] }, p.key);
+    })
   ] });
   if (variant !== "mobile") return svg;
   const byQ = Object.fromEntries(QUADRANTS.map((q) => [q.id, pts.filter((p) => p.q === q.id)]));
   return /* @__PURE__ */ jsxs9(Fragment5, { children: [
     svg,
-    /* @__PURE__ */ jsx9("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8, marginTop: 10 }, children: QUADRANTS.map((q) => /* @__PURE__ */ jsxs9(
+    /* @__PURE__ */ jsx10("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8, marginTop: 10 }, children: QUADRANTS.map((q) => /* @__PURE__ */ jsxs9(
       "button",
       {
         type: "button",
@@ -127206,7 +127271,7 @@ function MarginMatrix({ rows, bar, variant = "laptop", onSelect, onQuadrant, hei
         disabled: !byQ[q.id].length,
         style: { textAlign: "left", minHeight: 56, padding: "8px 10px", borderRadius: M3.radius.tile, border: `1px solid ${M3.tileBorder}`, background: "#fff", fontFamily: "var(--font)", cursor: byQ[q.id].length ? "pointer" : "default", color: M3.ink },
         children: [
-          /* @__PURE__ */ jsx9("span", { style: { display: "block", fontSize: 12, fontWeight: 600, textTransform: "uppercase", color: M3.muted }, children: q.label }),
+          /* @__PURE__ */ jsx10("span", { style: { display: "block", fontSize: 12, fontWeight: 600, textTransform: "uppercase", color: M3.muted }, children: q.label }),
           /* @__PURE__ */ jsxs9("span", { style: { display: "block", fontSize: 14, fontWeight: 700, fontVariantNumeric: "tabular-nums" }, children: [
             byQ[q.id].length,
             " \xB7 ",
@@ -127221,7 +127286,7 @@ function MarginMatrix({ rows, bar, variant = "laptop", onSelect, onQuadrant, hei
 
 // .pnl-src/src/responsive/BiggestFixes.jsx
 init_define_import_meta_env();
-import { jsx as jsx10, jsxs as jsxs10 } from "react/jsx-runtime";
+import { jsx as jsx11, jsxs as jsxs10 } from "react/jsx-runtime";
 var fmtSigned4 = (v) => isPhoneShell() ? rsTotal2(v) : fmtSigned(v);
 var M4 = C.m;
 var pct2 = (v) => v != null ? `${v.toFixed(1)}%` : "\u2014";
@@ -127230,19 +127295,19 @@ function BiggestFixes({ items = [], bar, variant = "laptop", onSimulate, onAll, 
   const top = items.slice(0, limit ?? (variant === "mobile" ? 3 : 6));
   const mobile = variant === "mobile";
   return /* @__PURE__ */ jsxs10("div", { children: [
-    !top.length && /* @__PURE__ */ jsx10("div", { style: { fontSize: 13, color: mobile ? M4.muted : C.t3, padding: "8px 0" }, children: "All clear for this period" }),
+    !top.length && /* @__PURE__ */ jsx11("div", { style: { fontSize: 13, color: mobile ? M4.muted : C.t3, padding: "8px 0" }, children: "All clear for this period" }),
     top.map((x, i) => {
       const r = x.row;
       return /* @__PURE__ */ jsxs10("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto auto", alignItems: "center", gap: 10, padding: mobile ? "8px 0" : "9px 0", borderBottom: i < top.length - 1 ? `1px solid ${mobile ? M4.line : C.border}` : "none" }, children: [
         /* @__PURE__ */ jsxs10("div", { style: { minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx10("div", { style: { fontSize: mobile ? 13.5 : 13, fontWeight: 600, color: mobile ? M4.ink : C.t1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: r.sc, children: r.sc }),
-          /* @__PURE__ */ jsx10("div", { style: { fontSize: 12, color: mobile ? M4.muted : C.t3, fontVariantNumeric: "tabular-nums" }, children: mobile ? `${fmtAbs(x.impact)} short \xB7 CM1 ${pct2(r.cm1Pct)}` : `CM1 ${pct2(r.cm1Pct)} \xB7 GM ${pct2(r.gmPct)} \xB7 SnD ${pct2(r.sndPct)} \xB7 COGS ${pct2(r.cogsPct)}` })
+          /* @__PURE__ */ jsx11("div", { style: { fontSize: mobile ? 13.5 : 13, fontWeight: 600, color: mobile ? M4.ink : C.t1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: r.sc, children: r.sc }),
+          /* @__PURE__ */ jsx11("div", { style: { fontSize: 12, color: mobile ? M4.muted : C.t3, fontVariantNumeric: "tabular-nums" }, children: mobile ? `${fmtAbs(x.impact)} short \xB7 CM1 ${pct2(r.cm1Pct)}` : `CM1 ${pct2(r.cm1Pct)} \xB7 GM ${pct2(r.gmPct)} \xB7 SnD ${pct2(r.sndPct)} \xB7 COGS ${pct2(r.cogsPct)}` })
         ] }),
         mobile ? /* @__PURE__ */ jsxs10("span", { style: { textAlign: "right", whiteSpace: "nowrap" }, children: [
-          /* @__PURE__ */ jsx10("span", { style: { display: "block", fontSize: 13.5, fontWeight: 700, color: r.cm1 < 0 ? M4.down : M4.ink, fontVariantNumeric: "tabular-nums" }, children: fmtSigned4(r.cm1) }),
-          /* @__PURE__ */ jsx10("span", { style: { display: "block", fontSize: 11, color: M4.muted }, children: "CM1" })
-        ] }) : /* @__PURE__ */ jsx10("span", { style: { fontSize: 13.5, fontWeight: 700, color: C.red.tx, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }, title: `\u20B9 CM1 below the ${bar}% bar`, children: fmtSigned4(x.impact) }),
-        onSimulate ? /* @__PURE__ */ jsx10("button", { type: "button", onClick: () => onSimulate(x.key), style: { minHeight: mobile ? 36 : 28, padding: "0 10px", borderRadius: 8, border: `1px solid ${mobile ? M4.line : C.border2}`, background: "#fff", color: mobile ? M4.green : C.t1, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font)", whiteSpace: "nowrap" }, children: mobile ? "Sim \u2197" : "Simulate \u2197" }) : /* @__PURE__ */ jsx10("span", {})
+          /* @__PURE__ */ jsx11("span", { style: { display: "block", fontSize: 13.5, fontWeight: 700, color: r.cm1 < 0 ? M4.down : M4.ink, fontVariantNumeric: "tabular-nums" }, children: fmtSigned4(r.cm1) }),
+          /* @__PURE__ */ jsx11("span", { style: { display: "block", fontSize: 11, color: M4.muted }, children: "CM1" })
+        ] }) : /* @__PURE__ */ jsx11("span", { style: { fontSize: 13.5, fontWeight: 700, color: C.red.tx, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }, title: `\u20B9 CM1 below the ${bar}% bar`, children: fmtSigned4(x.impact) }),
+        onSimulate ? /* @__PURE__ */ jsx11("button", { type: "button", onClick: () => onSimulate(x.key), style: { minHeight: mobile ? 36 : 28, padding: "0 10px", borderRadius: 8, border: `1px solid ${mobile ? M4.line : C.border2}`, background: "#fff", color: mobile ? M4.green : C.t1, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font)", whiteSpace: "nowrap" }, children: mobile ? "Sim \u2197" : "Simulate \u2197" }) : /* @__PURE__ */ jsx11("span", {})
       ] }, x.key);
     }),
     mobile && items.length > top.length && /* @__PURE__ */ jsxs10("button", { type: "button", onClick: onAll, style: { marginTop: 10, width: "100%", minHeight: 44, borderRadius: 12, border: `1px solid ${M4.line}`, background: "#fff", color: M4.green, fontSize: 13.5, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font)" }, children: [
@@ -127270,9 +127335,9 @@ var SHOW_PERIOD_DELTAS = true;
 
 // .pnl-src/src/responsive/Skeleton.jsx
 init_define_import_meta_env();
-import { jsx as jsx11 } from "react/jsx-runtime";
+import { jsx as jsx12 } from "react/jsx-runtime";
 function Skeleton2({ width = "60%", height = 14, radius = 6, round = false, label = "Loading", className = "", style }) {
-  return /* @__PURE__ */ jsx11(
+  return /* @__PURE__ */ jsx12(
     "span",
     {
       className: `m-skeleton ${className}`.trim(),
@@ -127284,17 +127349,17 @@ function Skeleton2({ width = "60%", height = 14, radius = 6, round = false, labe
 }
 
 // .pnl-src/src/responsive/DeltaBadge.jsx
-import { jsx as jsx12, jsxs as jsxs11 } from "react/jsx-runtime";
+import { jsx as jsx13, jsxs as jsxs11 } from "react/jsx-runtime";
 function DeltaBadge({ delta, lowerIsBetter = false, loading = false, hidden = false, size = 12, pts = false, neutral = false }) {
   if (!SHOW_PERIOD_DELTAS || hidden) return null;
   if (loading) {
-    return /* @__PURE__ */ jsx12(Skeleton2, { className: "delta-shimmer", label: "Loading change vs previous period", width: size * 3.6, height: size * 0.95, radius: 4 });
+    return /* @__PURE__ */ jsx13(Skeleton2, { className: "delta-shimmer", label: "Loading change vs previous period", width: size * 3.6, height: size * 0.95, radius: 4 });
   }
   if (delta == null || !isFinite(delta)) {
-    return /* @__PURE__ */ jsx12("span", { "aria-label": "No previous-period value", style: { fontSize: size, fontWeight: 600, color: C.m.muted, whiteSpace: "nowrap", flexShrink: 0 }, children: "\u2014" });
+    return /* @__PURE__ */ jsx13("span", { "aria-label": "No previous-period value", style: { fontSize: size, fontWeight: 600, color: C.m.muted, whiteSpace: "nowrap", flexShrink: 0 }, children: "\u2014" });
   }
   if (Math.abs(delta) < 0.05) {
-    return /* @__PURE__ */ jsx12("span", { "aria-label": "No change vs previous period", style: { fontSize: size, fontWeight: 600, color: C.m.muted, whiteSpace: "nowrap", flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: pts ? "0.0 pts" : "0.0%" });
+    return /* @__PURE__ */ jsx13("span", { "aria-label": "No change vs previous period", style: { fontSize: size, fontWeight: 600, color: C.m.muted, whiteSpace: "nowrap", flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: pts ? "0.0 pts" : "0.0%" });
   }
   const up = delta >= 0;
   const good = lowerIsBetter ? !up : up;
@@ -127314,7 +127379,7 @@ function DeltaBadge({ delta, lowerIsBetter = false, loading = false, hidden = fa
 
 // .pnl-src/src/responsive/KpiTile.jsx
 init_define_import_meta_env();
-import { Fragment as Fragment6, jsx as jsx13, jsxs as jsxs12 } from "react/jsx-runtime";
+import { Fragment as Fragment6, jsx as jsx14, jsxs as jsxs12 } from "react/jsx-runtime";
 function KpiTile({ label, value, valueColor, loading = false, delta, deltaLoading, deltaHidden, deltaPts, deltaNeutral, deltaText, deltaColor, lowerIsBetter, selected, onSelect, def, status, onGradient = false }) {
   const M8 = C.m;
   const dot2 = status && !loading ? { good: M8.up, warn: M8.amber, bad: M8.down }[status] : null;
@@ -127322,12 +127387,12 @@ function KpiTile({ label, value, valueColor, loading = false, delta, deltaLoadin
   const withDelta = deltaText != null || !deltaHidden;
   const body = /* @__PURE__ */ jsxs12(Fragment6, { children: [
     /* @__PURE__ */ jsxs12("span", { style: { display: "flex", alignItems: "center", gap: 4, minWidth: 0 }, children: [
-      /* @__PURE__ */ jsx13("span", { style: { fontSize: M8.type.label, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0, color: M8.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }, children: label }),
-      dot2 && /* @__PURE__ */ jsx13("span", { "aria-label": `status ${status}`, style: { width: 7, height: 7, borderRadius: "50%", background: dot2, flexShrink: 0 } })
+      /* @__PURE__ */ jsx14("span", { style: { fontSize: M8.type.label, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0, color: M8.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }, children: label }),
+      dot2 && /* @__PURE__ */ jsx14("span", { "aria-label": `status ${status}`, style: { width: 7, height: 7, borderRadius: "50%", background: dot2, flexShrink: 0 } })
     ] }),
     /* @__PURE__ */ jsxs12("span", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 6, marginTop: 3, minWidth: 0 }, children: [
-      /* @__PURE__ */ jsx13("span", { style: { fontSize: M8.type.tileValue, fontWeight: 700, color: valueColor || M8.ink, fontVariantNumeric: "tabular-nums", minWidth: 0, ...rich ? { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 5, whiteSpace: "nowrap", ...withDelta ? { flexDirection: "column", alignItems: "flex-start" } : null } : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, children: loading ? /* @__PURE__ */ jsx13(Skeleton2, { width: "55%", height: 15 }) : value }),
-      deltaText != null ? /* @__PURE__ */ jsx13("span", { style: { fontSize: 11.5, fontWeight: 700, color: deltaColor || M8.muted, whiteSpace: "nowrap", flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: deltaText }) : !deltaHidden && /* @__PURE__ */ jsx13(DeltaBadge, { delta, loading: deltaLoading, hidden: deltaHidden, lowerIsBetter, pts: deltaPts, neutral: deltaNeutral, size: 11.5 })
+      /* @__PURE__ */ jsx14("span", { style: { fontSize: M8.type.tileValue, fontWeight: 700, color: valueColor || M8.ink, fontVariantNumeric: "tabular-nums", minWidth: 0, ...rich ? { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 5, whiteSpace: "nowrap", ...withDelta ? { flexDirection: "column", alignItems: "flex-start" } : null } : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, children: loading ? /* @__PURE__ */ jsx14(Skeleton2, { width: "55%", height: 15 }) : value }),
+      deltaText != null ? /* @__PURE__ */ jsx14("span", { style: { fontSize: 11.5, fontWeight: 700, color: deltaColor || M8.muted, whiteSpace: "nowrap", flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: deltaText }) : !deltaHidden && /* @__PURE__ */ jsx14(DeltaBadge, { delta, loading: deltaLoading, hidden: deltaHidden, lowerIsBetter, pts: deltaPts, neutral: deltaNeutral, size: 11.5 })
     ] })
   ] });
   const style = {
@@ -127346,9 +127411,9 @@ function KpiTile({ label, value, valueColor, loading = false, delta, deltaLoadin
     cursor: "pointer"
   };
   if (onSelect) {
-    return /* @__PURE__ */ jsx13("button", { type: "button", "aria-pressed": !!selected, onClick: onSelect, style, children: body });
+    return /* @__PURE__ */ jsx14("button", { type: "button", "aria-pressed": !!selected, onClick: onSelect, style, children: body });
   }
-  return /* @__PURE__ */ jsx13(InfoPopover, { asChild: true, title: label, text: def, style, children: body });
+  return /* @__PURE__ */ jsx14(InfoPopover, { asChild: true, title: label, text: def, style, children: body });
 }
 
 // .pnl-src/src/responsive/partialTrend.js
@@ -127374,7 +127439,7 @@ function trendParts(values, pIdx) {
 }
 
 // .pnl-src/src/responsive/MasterTrendCard.jsx
-import { Fragment as Fragment7, jsx as jsx14, jsxs as jsxs13 } from "react/jsx-runtime";
+import { Fragment as Fragment7, jsx as jsx15, jsxs as jsxs13 } from "react/jsx-runtime";
 function autoGranularity(start, end) {
   if (!start || !end) return "daily";
   const days = Math.round((new Date(end) - new Date(start)) / 864e5) + 1;
@@ -127418,11 +127483,11 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
   const hero = /* @__PURE__ */ jsxs13("div", { children: [
     /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }, children: [
       /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx14("span", { style: { fontSize: M8.type.label, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em", color: M8.muted, whiteSpace: "nowrap" }, children: m.label }),
-        m.def && /* @__PURE__ */ jsx14(InfoPopover, { title: m.label, text: m.def })
+        /* @__PURE__ */ jsx15("span", { style: { fontSize: M8.type.label, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em", color: M8.muted, whiteSpace: "nowrap" }, children: m.label }),
+        m.def && /* @__PURE__ */ jsx15(InfoPopover, { title: m.label, text: m.def })
       ] }),
       !isSummary && /* @__PURE__ */ jsxs13("div", { ref: menuRef, style: { position: "relative" }, children: [
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15(
           "button",
           {
             type: "button",
@@ -127435,7 +127500,7 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
           }
         ),
         menuOpen && /* @__PURE__ */ jsxs13("div", { role: "menu", style: { position: "absolute", right: -6, top: "100%", zIndex: C.z.dropdown, background: "#fff", border: `1px solid ${M8.line}`, borderRadius: 12, boxShadow: C.sh3, padding: 6, minWidth: 200 }, children: [
-          /* @__PURE__ */ jsx14("div", { style: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".05em", color: M8.muted, padding: "6px 10px 4px" }, children: windowMenu ? windowMenu.title : "Show as" }),
+          /* @__PURE__ */ jsx15("div", { style: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".05em", color: M8.muted, padding: "6px 10px 4px" }, children: windowMenu ? windowMenu.title : "Show as" }),
           (windowMenu ? windowMenu.options.map((o) => [o.id, o.label]) : [["auto", `Auto (${GRAN_LABEL[auto]})`], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]]).map(([id, label]) => {
             const on = windowMenu ? windowMenu.value === id : granOverride === id;
             return /* @__PURE__ */ jsxs13(
@@ -127453,7 +127518,7 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
                 style: { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 44, padding: "0 10px", border: "none", borderRadius: 8, background: on ? M8.soft : "transparent", color: M8.ink, fontSize: 14, fontWeight: on ? 700 : 500, fontFamily: "var(--font)", cursor: "pointer", textAlign: "left" },
                 children: [
                   label,
-                  on && /* @__PURE__ */ jsx14("span", { "aria-hidden": "true", children: "\u2713" })
+                  on && /* @__PURE__ */ jsx15("span", { "aria-hidden": "true", children: "\u2713" })
                 ]
               },
               id
@@ -127463,8 +127528,8 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
       ] })
     ] }),
     /* @__PURE__ */ jsxs13("div", { "aria-live": "polite", children: [
-      /* @__PURE__ */ jsx14("div", { style: { fontSize: M8.type.hero, fontWeight: 700, color: !scrubRow && m.valueColor || M8.ink, letterSpacing: "-.02em", lineHeight: 1.2, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: scrubRow && hasSeries ? scrubVal == null ? "\u2014" : m.fmtPoint(scrubVal) : m.value }),
-      /* @__PURE__ */ jsx14("div", { style: { fontSize: 12.5, lineHeight: "18px", height: 36, overflow: "hidden", color: M8.muted }, children: scrubRow ? /* @__PURE__ */ jsxs13(Fragment7, { children: [
+      /* @__PURE__ */ jsx15("div", { style: { fontSize: M8.type.hero, fontWeight: 700, color: !scrubRow && m.valueColor || M8.ink, letterSpacing: "-.02em", lineHeight: 1.2, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: scrubRow && hasSeries ? scrubVal == null ? "\u2014" : m.fmtPoint(scrubVal) : m.value }),
+      /* @__PURE__ */ jsx15("div", { style: { fontSize: 12.5, lineHeight: "18px", height: 36, overflow: "hidden", color: M8.muted }, children: scrubRow ? /* @__PURE__ */ jsxs13(Fragment7, { children: [
         pointLabel(scrubRow.date, gran),
         scrub === pIdx && " \xB7 today, partial",
         scrubPrev != null && /* @__PURE__ */ jsxs13(Fragment7, { children: [
@@ -127474,7 +127539,7 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
       ] }) : m.compare && !m.deltasHidden ? /* @__PURE__ */ jsxs13(Fragment7, { children: [
         m.compare.map((c, i) => /* @__PURE__ */ jsxs13("span", { children: [
           i > 0 && " \xB7 ",
-          /* @__PURE__ */ jsx14(DeltaBadge, { delta: c.delta, lowerIsBetter: m.lowerIsBetter, size: 12.5 }),
+          /* @__PURE__ */ jsx15(DeltaBadge, { delta: c.delta, lowerIsBetter: m.lowerIsBetter, size: 12.5 }),
           " ",
           c.label
         ] }, c.label)),
@@ -127483,7 +127548,7 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
           m.sub
         ] })
       ] }) : m.deltaText != null ? /* @__PURE__ */ jsxs13(Fragment7, { children: [
-        /* @__PURE__ */ jsx14("span", { style: { fontWeight: 700, color: m.deltaColor || M8.muted, fontVariantNumeric: "tabular-nums" }, children: m.deltaText }),
+        /* @__PURE__ */ jsx15("span", { style: { fontWeight: 700, color: m.deltaColor || M8.muted, fontVariantNumeric: "tabular-nums" }, children: m.deltaText }),
         m.deltaTextSuffix ?? "",
         m.sub ? /* @__PURE__ */ jsxs13(Fragment7, { children: [
           " \xB7 ",
@@ -127491,7 +127556,7 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
         ] }) : ""
       ] }) : /* @__PURE__ */ jsxs13(Fragment7, { children: [
         !m.deltasHidden && /* @__PURE__ */ jsxs13(Fragment7, { children: [
-          /* @__PURE__ */ jsx14(DeltaBadge, { delta: m.delta, loading: m.deltaLoading, lowerIsBetter: m.lowerIsBetter, pts: m.deltaPts, neutral: m.deltaNeutral, size: 12.5 }),
+          /* @__PURE__ */ jsx15(DeltaBadge, { delta: m.delta, loading: m.deltaLoading, lowerIsBetter: m.lowerIsBetter, pts: m.deltaPts, neutral: m.deltaNeutral, size: 12.5 }),
           " vs prev"
         ] }),
         m.sub ? /* @__PURE__ */ jsxs13(Fragment7, { children: [
@@ -127502,22 +127567,22 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
     ] })
   ] });
   const chart = /* @__PURE__ */ jsxs13("div", { style: { margin: layout === "landscape" ? "6px 0 0" : "6px -16px 0" }, children: [
-    hasSeries ? /* @__PURE__ */ jsx14(ScrubChart, { rows, partialIdx: pIdx, hatchIdx, point: m.point, prevPoint: prevAvailable ? m.prevPoint : null, scrub, setScrub, label: `${m.label}, ${GRAN_LABEL[gran].toLowerCase()}` }) : /* @__PURE__ */ jsxs13("div", { style: { height: CHART_H, display: "flex", alignItems: "center", justifyContent: "center", color: M8.muted, fontSize: 13 }, children: [
+    hasSeries ? /* @__PURE__ */ jsx15(ScrubChart, { rows, partialIdx: pIdx, hatchIdx, point: m.point, prevPoint: prevAvailable ? m.prevPoint : null, scrub, setScrub, label: `${m.label}, ${GRAN_LABEL[gran].toLowerCase()}` }) : /* @__PURE__ */ jsxs13("div", { style: { height: CHART_H, display: "flex", alignItems: "center", justifyContent: "center", color: M8.muted, fontSize: 13 }, children: [
       "No ",
       granularity === "monthly" ? "monthly" : "daily",
       " breakdown"
     ] }),
     /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 12, padding: layout === "landscape" ? "6px 0 0" : "6px 16px 0", fontSize: 12, color: M8.muted, minHeight: 24 }, children: [
       hasSeries && /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
-        /* @__PURE__ */ jsx14("i", { style: { width: 9, height: 9, borderRadius: 2, background: M8.green, display: "inline-block" } }),
+        /* @__PURE__ */ jsx15("i", { style: { width: 9, height: 9, borderRadius: 2, background: M8.green, display: "inline-block" } }),
         "This period"
       ] }),
       hasSeries && hatchIdx.length > 0 && /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
-        /* @__PURE__ */ jsx14("i", { "aria-hidden": "true", style: { width: 9, height: 9, borderRadius: 2, display: "inline-block", border: "1px dashed #9aa39e", background: "repeating-linear-gradient(45deg, #fff 0 2px, #b9c3c9 2px 4px)" } }),
+        /* @__PURE__ */ jsx15("i", { "aria-hidden": "true", style: { width: 9, height: 9, borderRadius: 2, display: "inline-block", border: "1px dashed #9aa39e", background: "repeating-linear-gradient(45deg, #fff 0 2px, #b9c3c9 2px 4px)" } }),
         "Part-invoiced"
       ] }),
       hasSeries && prevAvailable && /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
-        /* @__PURE__ */ jsx14("i", { style: { width: 9, height: 9, borderRadius: 2, background: M8.prev, display: "inline-block" } }),
+        /* @__PURE__ */ jsx15("i", { style: { width: 9, height: 9, borderRadius: 2, background: M8.prev, display: "inline-block" } }),
         "Prev period"
       ] }),
       /* @__PURE__ */ jsxs13("span", { style: { marginLeft: "auto" }, children: [
@@ -127529,8 +127594,8 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
   const tileMetrics = isSummary ? metrics.slice(1) : metrics;
   const n2 = tileMetrics.length;
   const cols = layout === "tablet" ? n2 % 3 === 0 && n2 % 4 !== 0 ? 3 : 4 : 2;
-  const tiles = /* @__PURE__ */ jsx14("div", { role: "group", "aria-label": isSummary ? "Metrics" : "Choose metric", className: "master-tiles", style: { display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, gap: 8, marginTop: layout === "landscape" ? 0 : 10 }, children: tileMetrics.map((x, ti) => {
-    const tile = /* @__PURE__ */ jsx14(
+  const tiles = /* @__PURE__ */ jsx15("div", { role: "group", "aria-label": isSummary ? "Metrics" : "Choose metric", className: "master-tiles", style: { display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, gap: 8, marginTop: layout === "landscape" ? 0 : 10 }, children: tileMetrics.map((x, ti) => {
+    const tile = /* @__PURE__ */ jsx15(
       KpiTile,
       {
         label: x.tileLabel || x.label,
@@ -127555,11 +127620,11 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
       },
       x.key
     );
-    return fillLast && ti === n2 - 1 && layout !== "landscape" && n2 % cols !== 0 ? /* @__PURE__ */ jsx14("div", { style: { gridColumn: `span ${cols - n2 % cols + 1}`, display: "grid", minWidth: 0 }, children: tile }, x.key) : tile;
+    return fillLast && ti === n2 - 1 && layout !== "landscape" && n2 % cols !== 0 ? /* @__PURE__ */ jsx15("div", { style: { gridColumn: `span ${cols - n2 % cols + 1}`, display: "grid", minWidth: 0 }, children: tile }, x.key) : tile;
   }) });
   if (isSummary) {
     return /* @__PURE__ */ jsxs13("div", { className: "master-card", style: { background: M8.masterGrad, border: `1px solid ${M8.masterBorder}`, borderRadius: M8.radius.card, padding: 16, boxShadow: M8.cardShadow, overflow: "hidden" }, children: [
-      note && /* @__PURE__ */ jsx14("div", { style: { marginBottom: 10 }, children: note }),
+      note && /* @__PURE__ */ jsx15("div", { style: { marginBottom: 10 }, children: note }),
       layout === "landscape" ? /* @__PURE__ */ jsxs13("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)", gap: 16, alignItems: "start" }, children: [
         /* @__PURE__ */ jsxs13("div", { children: [
           hero,
@@ -127574,7 +127639,7 @@ function MasterTrendCard({ metrics, rawRows, groupTrend, start, end, layout = "p
     ] });
   }
   return /* @__PURE__ */ jsxs13("div", { className: "master-card", style: { background: M8.masterGrad, border: `1px solid ${M8.masterBorder}`, borderRadius: M8.radius.card, padding: 16, boxShadow: M8.cardShadow, overflow: "hidden" }, children: [
-    note && /* @__PURE__ */ jsx14("div", { style: { marginBottom: 10 }, children: note }),
+    note && /* @__PURE__ */ jsx15("div", { style: { marginBottom: 10 }, children: note }),
     layout === "landscape" ? /* @__PURE__ */ jsxs13("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)", gap: 16, alignItems: "start" }, children: [
       /* @__PURE__ */ jsxs13("div", { children: [
         hero,
@@ -127646,7 +127711,7 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx
     setScrub(null);
   };
   const sv = scrub != null ? cur[scrub] : null;
-  return /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsx15(
     "div",
     {
       ref: boxRef,
@@ -127661,28 +127726,28 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx
       children: w > 0 && /* @__PURE__ */ jsxs13("svg", { width: w, height: H, style: { display: "block", overflow: "visible" }, children: [
         /* @__PURE__ */ jsxs13("defs", { children: [
           /* @__PURE__ */ jsxs13("linearGradient", { id: "mtcGrad", x1: "0", y1: "0", x2: "0", y2: "1", children: [
-            /* @__PURE__ */ jsx14("stop", { offset: "0", stopColor: M8.green, stopOpacity: 0.18 }),
-            /* @__PURE__ */ jsx14("stop", { offset: "1", stopColor: M8.green, stopOpacity: 0 })
+            /* @__PURE__ */ jsx15("stop", { offset: "0", stopColor: M8.green, stopOpacity: 0.18 }),
+            /* @__PURE__ */ jsx15("stop", { offset: "1", stopColor: M8.green, stopOpacity: 0 })
           ] }),
           hatchIdx.length > 0 && /* @__PURE__ */ jsxs13("pattern", { id: "mtcHatch", patternUnits: "userSpaceOnUse", width: 7, height: 7, patternTransform: "rotate(45)", children: [
-            /* @__PURE__ */ jsx14("rect", { width: 7, height: 7, fill: "#fff", fillOpacity: 0.55 }),
-            /* @__PURE__ */ jsx14("line", { x1: 0, y1: 0, x2: 0, y2: 7, stroke: "#6b7c86", strokeOpacity: 0.6, strokeWidth: 2 })
+            /* @__PURE__ */ jsx15("rect", { width: 7, height: 7, fill: "#fff", fillOpacity: 0.55 }),
+            /* @__PURE__ */ jsx15("line", { x1: 0, y1: 0, x2: 0, y2: 7, stroke: "#6b7c86", strokeOpacity: 0.6, strokeWidth: 2 })
           ] })
         ] }),
         hatchIdx.map((i) => {
           const half = Math.min(n2 > 1 ? w / (n2 - 1) / 2 : 22, 26);
           const x0 = Math.max(0, x(i) - half), x1 = Math.min(w, x(i) + half);
-          return /* @__PURE__ */ jsx14("rect", { x: x0, y: 0, width: Math.max(0, x1 - x0), height: H, fill: "url(#mtcHatch)", stroke: "#9aa39e", strokeDasharray: "3 3", pointerEvents: "none", children: /* @__PURE__ */ jsx14("title", { children: "Part-invoiced month" }) }, `h${i}`);
+          return /* @__PURE__ */ jsx15("rect", { x: x0, y: 0, width: Math.max(0, x1 - x0), height: H, fill: "url(#mtcHatch)", stroke: "#9aa39e", strokeDasharray: "3 3", pointerEvents: "none", children: /* @__PURE__ */ jsx15("title", { children: "Part-invoiced month" }) }, `h${i}`);
         }),
-        avg != null && /* @__PURE__ */ jsx14("line", { x1: 0, x2: w, y1: y(avg), y2: y(avg), stroke: M8.line, strokeWidth: 1 }),
-        areaPath && /* @__PURE__ */ jsx14("path", { d: areaPath, fill: "url(#mtcGrad)" }),
-        prevPoint && /* @__PURE__ */ jsx14("path", { d: path(prev), fill: "none", stroke: M8.prev, strokeWidth: 1.5, strokeDasharray: "4 4" }),
-        /* @__PURE__ */ jsx14("path", { d: curPath, fill: "none", stroke: M8.green, strokeWidth: 2.4, strokeLinejoin: "round", strokeLinecap: "round" }),
-        partialSeg && /* @__PURE__ */ jsx14("path", { d: partialSeg, fill: "none", stroke: M8.green, strokeOpacity: 0.45, strokeWidth: 2.4, strokeDasharray: "3 3", strokeLinecap: "round" }),
-        pv != null && isFinite(pv) && /* @__PURE__ */ jsx14("circle", { cx: x(partialIdx), cy: y(pv), r: 3.5, fill: "#fff", stroke: M8.green, strokeOpacity: 0.6, strokeWidth: 1.8 }),
+        avg != null && /* @__PURE__ */ jsx15("line", { x1: 0, x2: w, y1: y(avg), y2: y(avg), stroke: M8.line, strokeWidth: 1 }),
+        areaPath && /* @__PURE__ */ jsx15("path", { d: areaPath, fill: "url(#mtcGrad)" }),
+        prevPoint && /* @__PURE__ */ jsx15("path", { d: path(prev), fill: "none", stroke: M8.prev, strokeWidth: 1.5, strokeDasharray: "4 4" }),
+        /* @__PURE__ */ jsx15("path", { d: curPath, fill: "none", stroke: M8.green, strokeWidth: 2.4, strokeLinejoin: "round", strokeLinecap: "round" }),
+        partialSeg && /* @__PURE__ */ jsx15("path", { d: partialSeg, fill: "none", stroke: M8.green, strokeOpacity: 0.45, strokeWidth: 2.4, strokeDasharray: "3 3", strokeLinecap: "round" }),
+        pv != null && isFinite(pv) && /* @__PURE__ */ jsx15("circle", { cx: x(partialIdx), cy: y(pv), r: 3.5, fill: "#fff", stroke: M8.green, strokeOpacity: 0.6, strokeWidth: 1.8 }),
         scrub != null && /* @__PURE__ */ jsxs13("g", { children: [
-          /* @__PURE__ */ jsx14("line", { x1: x(scrub), x2: x(scrub), y1: 0, y2: H, stroke: M8.ink, strokeOpacity: 0.3, strokeWidth: 1 }),
-          sv != null && /* @__PURE__ */ jsx14("circle", { cx: x(scrub), cy: y(sv), r: 5, fill: "#fff", stroke: M8.green, strokeWidth: 2.5 })
+          /* @__PURE__ */ jsx15("line", { x1: x(scrub), x2: x(scrub), y1: 0, y2: H, stroke: M8.ink, strokeOpacity: 0.3, strokeWidth: 1 }),
+          sv != null && /* @__PURE__ */ jsx15("circle", { cx: x(scrub), cy: y(sv), r: 5, fill: "#fff", stroke: M8.green, strokeWidth: 2.5 })
         ] })
       ] })
     }
@@ -127717,20 +127782,20 @@ function groupSumTrend(rows, gran) {
 
 // .pnl-src/src/responsive/CardKit.jsx
 init_define_import_meta_env();
-import { jsx as jsx15, jsxs as jsxs14 } from "react/jsx-runtime";
+import { jsx as jsx16, jsxs as jsxs14 } from "react/jsx-runtime";
 var M5 = C.m;
 function Card2({ title, right, sub, children, id }) {
   return /* @__PURE__ */ jsxs14("section", { id, style: { background: M5.card, borderRadius: M5.radius.card, padding: 16, boxShadow: M5.cardShadow, minWidth: 0, scrollMarginTop: 12 }, children: [
     (title || right) && /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: sub ? 2 : 10 }, children: [
-      /* @__PURE__ */ jsx15("h2", { style: { margin: 0, fontSize: M5.type.cardTitle, fontWeight: 700, color: M5.ink }, children: title }),
+      /* @__PURE__ */ jsx16("h2", { style: { margin: 0, fontSize: M5.type.cardTitle, fontWeight: 700, color: M5.ink }, children: title }),
       right
     ] }),
-    sub && /* @__PURE__ */ jsx15("div", { style: { fontSize: 12, color: M5.muted, marginBottom: 10 }, children: sub }),
+    sub && /* @__PURE__ */ jsx16("div", { style: { fontSize: 12, color: M5.muted, marginBottom: 10 }, children: sub }),
     children
   ] });
 }
 function ShowAllButton({ children, onClick }) {
-  return /* @__PURE__ */ jsx15(
+  return /* @__PURE__ */ jsx16(
     "button",
     {
       type: "button",
@@ -127741,16 +127806,16 @@ function ShowAllButton({ children, onClick }) {
   );
 }
 function KV({ items }) {
-  return /* @__PURE__ */ jsx15("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: items.map((d) => /* @__PURE__ */ jsxs14("div", { style: { background: M5.soft, borderRadius: M5.radius.tile, padding: "10px 12px", minWidth: 0 }, children: [
-    /* @__PURE__ */ jsx15("div", { style: { fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".03em", color: M5.muted }, children: d.label }),
-    /* @__PURE__ */ jsx15("div", { style: { fontSize: 16, fontWeight: 700, color: d.color || M5.ink, marginTop: 3, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: d.value })
+  return /* @__PURE__ */ jsx16("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: items.map((d) => /* @__PURE__ */ jsxs14("div", { style: { background: M5.soft, borderRadius: M5.radius.tile, padding: "10px 12px", minWidth: 0 }, children: [
+    /* @__PURE__ */ jsx16("div", { style: { fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".03em", color: M5.muted }, children: d.label }),
+    /* @__PURE__ */ jsx16("div", { style: { fontSize: 16, fontWeight: 700, color: d.color || M5.ink, marginTop: 3, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: d.value })
   ] }, d.label)) });
 }
 
 // .pnl-src/src/responsive/InfoStrip.jsx
 init_define_import_meta_env();
 import { useState as useState11 } from "react";
-import { jsx as jsx16, jsxs as jsxs15 } from "react/jsx-runtime";
+import { jsx as jsx17, jsxs as jsxs15 } from "react/jsx-runtime";
 function InfoStrip({ text, detail, icon = "\u24D8", style }) {
   const M8 = C.m;
   const [open, setOpen] = useState11(false);
@@ -127779,10 +127844,10 @@ function InfoStrip({ text, detail, icon = "\u24D8", style }) {
         ...style
       },
       children: [
-        /* @__PURE__ */ jsx16("span", { "aria-hidden": "true", style: { flexShrink: 0 }, children: icon }),
+        /* @__PURE__ */ jsx17("span", { "aria-hidden": "true", style: { flexShrink: 0 }, children: icon }),
         /* @__PURE__ */ jsxs15("span", { style: { minWidth: 0 }, children: [
           text,
-          open && detail && /* @__PURE__ */ jsx16("span", { style: { display: "block", marginTop: 4, color: M8.ink }, children: detail })
+          open && detail && /* @__PURE__ */ jsx17("span", { style: { display: "block", marginTop: 4, color: M8.ink }, children: detail })
         ] })
       ]
     }
@@ -127791,12 +127856,12 @@ function InfoStrip({ text, detail, icon = "\u24D8", style }) {
 
 // .pnl-src/src/responsive/SegmentToggle.jsx
 init_define_import_meta_env();
-import { jsx as jsx17 } from "react/jsx-runtime";
+import { jsx as jsx18 } from "react/jsx-runtime";
 function SegmentToggle({ options, value, onChange: onChange2, label, full = false, style, tall = false }) {
   const M8 = C.m;
-  return /* @__PURE__ */ jsx17("div", { role: "tablist", "aria-label": label, style: { display: full ? "flex" : "inline-flex", background: M8.soft, borderRadius: 9, padding: 2, ...style }, children: options.map((o) => {
+  return /* @__PURE__ */ jsx18("div", { role: "tablist", "aria-label": label, style: { display: full ? "flex" : "inline-flex", background: M8.soft, borderRadius: 9, padding: 2, ...style }, children: options.map((o) => {
     const on = o.id === value;
-    return /* @__PURE__ */ jsx17(
+    return /* @__PURE__ */ jsx18(
       "button",
       {
         type: "button",
@@ -127834,7 +127899,7 @@ import { useMemo as useMemo6, useState as useState15 } from "react";
 init_define_import_meta_env();
 import { useEffect as useEffect10, useRef as useRef10 } from "react";
 import { createPortal as createPortal3 } from "react-dom";
-import { jsx as jsx18, jsxs as jsxs16 } from "react/jsx-runtime";
+import { jsx as jsx19, jsxs as jsxs16 } from "react/jsx-runtime";
 function BottomSheet({ open, onClose, title, subtitle, children }) {
   const sheetRef = useRef10(null);
   const closeRef = useRef10(onClose);
@@ -127878,7 +127943,7 @@ function BottomSheet({ open, onClose, title, subtitle, children }) {
   if (!open) return null;
   return createPortal3(
     /* @__PURE__ */ jsxs16("div", { style: { position: "fixed", inset: 0, zIndex: C.z.modal }, children: [
-      /* @__PURE__ */ jsx18("div", { onClick: onClose, style: { position: "absolute", inset: 0, background: "rgba(0,0,0,.35)" } }),
+      /* @__PURE__ */ jsx19("div", { onClick: onClose, style: { position: "absolute", inset: 0, background: "rgba(0,0,0,.35)" } }),
       /* @__PURE__ */ jsxs16(
         "div",
         {
@@ -127905,13 +127970,13 @@ function BottomSheet({ open, onClose, title, subtitle, children }) {
             boxShadow: "0 -8px 30px rgba(0,0,0,.18)"
           },
           children: [
-            /* @__PURE__ */ jsx18("div", { "aria-hidden": "true", style: { width: 40, height: 5, borderRadius: 3, background: C.m.g4, margin: "0 auto 12px" } }),
+            /* @__PURE__ */ jsx19("div", { "aria-hidden": "true", style: { width: 40, height: 5, borderRadius: 3, background: C.m.g4, margin: "0 auto 12px" } }),
             /* @__PURE__ */ jsxs16("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }, children: [
               /* @__PURE__ */ jsxs16("div", { style: { minWidth: 0 }, children: [
-                /* @__PURE__ */ jsx18("div", { style: { fontSize: 16, fontWeight: 700, color: C.m.ink, lineHeight: 1.3 }, children: title }),
-                subtitle && /* @__PURE__ */ jsx18("div", { style: { fontSize: 12, color: C.m.muted, marginTop: 2 }, children: subtitle })
+                /* @__PURE__ */ jsx19("div", { style: { fontSize: 16, fontWeight: 700, color: C.m.ink, lineHeight: 1.3 }, children: title }),
+                subtitle && /* @__PURE__ */ jsx19("div", { style: { fontSize: 12, color: C.m.muted, marginTop: 2 }, children: subtitle })
               ] }),
-              /* @__PURE__ */ jsx18(
+              /* @__PURE__ */ jsx19(
                 "button",
                 {
                   type: "button",
@@ -127922,7 +127987,7 @@ function BottomSheet({ open, onClose, title, subtitle, children }) {
                 }
               )
             ] }),
-            /* @__PURE__ */ jsx18("div", { style: { marginTop: 12 }, children })
+            /* @__PURE__ */ jsx19("div", { style: { marginTop: 12 }, children })
           ]
         }
       )
@@ -127933,7 +127998,7 @@ function BottomSheet({ open, onClose, title, subtitle, children }) {
 
 // .pnl-src/src/responsive/RankedRow.jsx
 init_define_import_meta_env();
-import { jsx as jsx19, jsxs as jsxs17 } from "react/jsx-runtime";
+import { jsx as jsx20, jsxs as jsxs17 } from "react/jsx-runtime";
 function RankedRow({ rank, name, sub, value, secondary, barPct, barTone, onClick, compact = false, badge = null, subBadge = null, valueColor, layout }) {
   const M8 = C.m;
   if (layout === "line") {
@@ -127968,9 +128033,9 @@ function RankedRow({ rank, name, sub, value, secondary, barPct, barTone, onClick
             badge,
             name
           ] }),
-          /* @__PURE__ */ jsx19("span", { style: { fontSize: M8.type.listValue, fontWeight: 700, lineHeight: "18px", whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums", color: valueColor || void 0 }, children: value }),
-          /* @__PURE__ */ jsx19("span", { style: { gridColumn: "1 / -1", fontSize: 12, lineHeight: "15px", color: M8.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontVariantNumeric: "tabular-nums" }, children: sub }),
-          /* @__PURE__ */ jsx19("span", { "aria-hidden": "true", style: { gridColumn: "1 / -1", height: 3, marginTop: 4, background: M8.line, borderRadius: 2, overflow: "hidden" }, children: /* @__PURE__ */ jsx19("i", { className: "rk-bar", style: { display: "block", height: "100%", width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === "bad" ? M8.down : barTone === "warn" ? M8.amber : BAR_ONE, borderRadius: 2 } }) })
+          /* @__PURE__ */ jsx20("span", { style: { fontSize: M8.type.listValue, fontWeight: 700, lineHeight: "18px", whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums", color: valueColor || void 0 }, children: value }),
+          /* @__PURE__ */ jsx20("span", { style: { gridColumn: "1 / -1", fontSize: 12, lineHeight: "15px", color: M8.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontVariantNumeric: "tabular-nums" }, children: sub }),
+          /* @__PURE__ */ jsx20("span", { "aria-hidden": "true", style: { gridColumn: "1 / -1", height: 3, marginTop: 4, background: M8.line, borderRadius: 2, overflow: "hidden" }, children: /* @__PURE__ */ jsx20("i", { className: "rk-bar", style: { display: "block", height: "100%", width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === "bad" ? M8.down : barTone === "warn" ? M8.amber : BAR_ONE, borderRadius: 2 } }) })
         ]
       }
     );
@@ -128011,10 +128076,10 @@ function RankedRow({ rank, name, sub, value, secondary, barPct, barTone, onClick
           ] })
         ] }),
         /* @__PURE__ */ jsxs17("span", { style: { textAlign: "right" }, children: [
-          /* @__PURE__ */ jsx19("span", { style: { display: "block", fontSize: M8.type.listValue, fontWeight: 700, lineHeight: "17px", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: valueColor || void 0 }, children: value }),
-          secondary && /* @__PURE__ */ jsx19("span", { style: { display: "block", fontSize: 12, lineHeight: "15px", color: M8.muted, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }, children: secondary })
+          /* @__PURE__ */ jsx20("span", { style: { display: "block", fontSize: M8.type.listValue, fontWeight: 700, lineHeight: "17px", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: valueColor || void 0 }, children: value }),
+          secondary && /* @__PURE__ */ jsx20("span", { style: { display: "block", fontSize: 12, lineHeight: "15px", color: M8.muted, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }, children: secondary })
         ] }),
-        /* @__PURE__ */ jsx19("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, bottom: 5, height: 3, background: M8.line, borderRadius: 2, overflow: "hidden" }, children: /* @__PURE__ */ jsx19("i", { className: "rk-bar", style: { display: "block", height: "100%", width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === "bad" ? M8.down : barTone === "warn" ? M8.amber : BAR_ONE, borderRadius: 2 } }) })
+        /* @__PURE__ */ jsx20("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, bottom: 5, height: 3, background: M8.line, borderRadius: 2, overflow: "hidden" }, children: /* @__PURE__ */ jsx20("i", { className: "rk-bar", style: { display: "block", height: "100%", width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barTone === "bad" ? M8.down : barTone === "warn" ? M8.amber : BAR_ONE, borderRadius: 2 } }) })
       ]
     }
   );
@@ -128032,7 +128097,7 @@ import { createPortal as createPortal4 } from "react-dom";
 
 // .pnl-src/src/responsive/FilteredStrip.jsx
 init_define_import_meta_env();
-import { jsx as jsx20, jsxs as jsxs18 } from "react/jsx-runtime";
+import { jsx as jsx21, jsxs as jsxs18 } from "react/jsx-runtime";
 function FilteredStrip({ items, onRemove, onClear, tone = "dark" }) {
   if (!items?.length) return null;
   const dark = tone === "dark";
@@ -128054,7 +128119,7 @@ function FilteredStrip({ items, onRemove, onClear, tone = "dark" }) {
         borderBottom: dark ? "none" : `1px solid ${M8.line}`
       },
       children: [
-        /* @__PURE__ */ jsx20("span", { style: { flex: "0 0 auto", fontSize: 12, fontWeight: 600, color: dark ? "rgba(255,255,255,.65)" : M8.muted }, children: "Filtered:" }),
+        /* @__PURE__ */ jsx21("span", { style: { flex: "0 0 auto", fontSize: 12, fontWeight: 600, color: dark ? "rgba(255,255,255,.65)" : M8.muted }, children: "Filtered:" }),
         items.map((i) => /* @__PURE__ */ jsxs18(
           "button",
           {
@@ -128086,12 +128151,12 @@ function FilteredStrip({ items, onRemove, onClear, tone = "dark" }) {
                 " ",
                 i.text
               ] }),
-              /* @__PURE__ */ jsx20("span", { "aria-hidden": "true", style: { opacity: 0.8 }, children: "\u2715" })
+              /* @__PURE__ */ jsx21("span", { "aria-hidden": "true", style: { opacity: 0.8 }, children: "\u2715" })
             ]
           },
           i.key
         )),
-        /* @__PURE__ */ jsx20(
+        /* @__PURE__ */ jsx21(
           "button",
           {
             type: "button",
@@ -128108,11 +128173,11 @@ function FilteredStrip({ items, onRemove, onClear, tone = "dark" }) {
 // .pnl-src/src/responsive/ActionMenu.jsx
 init_define_import_meta_env();
 import { useState as useState12 } from "react";
-import { Fragment as Fragment8, jsx as jsx21, jsxs as jsxs19 } from "react/jsx-runtime";
+import { Fragment as Fragment8, jsx as jsx22, jsxs as jsxs19 } from "react/jsx-runtime";
 var MoreIcon = /* @__PURE__ */ jsxs19("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", "aria-hidden": "true", children: [
-  /* @__PURE__ */ jsx21("circle", { cx: "5", cy: "12", r: "1.5" }),
-  /* @__PURE__ */ jsx21("circle", { cx: "12", cy: "12", r: "1.5" }),
-  /* @__PURE__ */ jsx21("circle", { cx: "19", cy: "12", r: "1.5" })
+  /* @__PURE__ */ jsx22("circle", { cx: "5", cy: "12", r: "1.5" }),
+  /* @__PURE__ */ jsx22("circle", { cx: "12", cy: "12", r: "1.5" }),
+  /* @__PURE__ */ jsx22("circle", { cx: "19", cy: "12", r: "1.5" })
 ] });
 function ActionMenu({ items, title = "Actions", tone = "dark", label = "More actions", note, dot: dot2 = false, size = 34 }) {
   const M8 = C.m;
@@ -128123,8 +128188,8 @@ function ActionMenu({ items, title = "Actions", tone = "dark", label = "More act
   return /* @__PURE__ */ jsxs19(Fragment8, { children: [
     dark ? /* @__PURE__ */ jsxs19("button", { type: "button", className: "m-action-btn mph-ib", "data-ctl": "more", onClick: () => setOpen(true), "aria-label": label, "aria-haspopup": "dialog", children: [
       MoreIcon,
-      dot2 && /* @__PURE__ */ jsx21("span", { className: "mph-dot", "aria-hidden": "true" })
-    ] }) : /* @__PURE__ */ jsx21(
+      dot2 && /* @__PURE__ */ jsx22("span", { className: "mph-dot", "aria-hidden": "true" })
+    ] }) : /* @__PURE__ */ jsx22(
       "button",
       {
         type: "button",
@@ -128151,10 +128216,10 @@ function ActionMenu({ items, title = "Actions", tone = "dark", label = "More act
       }
     ),
     /* @__PURE__ */ jsxs19(BottomSheet, { open, onClose: () => setOpen(false), title, children: [
-      note && /* @__PURE__ */ jsx21("div", { style: { fontSize: 13, color: M8.muted, padding: "2px 0 10px" }, children: note }),
+      note && /* @__PURE__ */ jsx22("div", { style: { fontSize: 13, color: M8.muted, padding: "2px 0 10px" }, children: note }),
       groups.map((g) => /* @__PURE__ */ jsxs19("div", { children: [
-        g && /* @__PURE__ */ jsx21("div", { style: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".04em", color: M8.muted, padding: "10px 0 4px" }, children: g }),
-        items.filter((i) => (i.group || "") === g).map((i) => /* @__PURE__ */ jsx21(
+        g && /* @__PURE__ */ jsx22("div", { style: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".04em", color: M8.muted, padding: "10px 0 4px" }, children: g }),
+        items.filter((i) => (i.group || "") === g).map((i) => /* @__PURE__ */ jsx22(
           "button",
           {
             type: "button",
@@ -128203,8 +128268,8 @@ var NOOP = { open() {
 var useFeedback = () => useContext(FeedbackCtx) || NOOP;
 
 // .pnl-src/src/responsive/MobilePageHeader.jsx
-import { jsx as jsx22, jsxs as jsxs20 } from "react/jsx-runtime";
-var BackIcon = /* @__PURE__ */ jsx22("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ jsx22("path", { d: "M15 18l-6-6 6-6" }) });
+import { jsx as jsx23, jsxs as jsxs20 } from "react/jsx-runtime";
+var BackIcon = /* @__PURE__ */ jsx23("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ jsx23("path", { d: "M15 18l-6-6 6-6" }) });
 function MobilePageHeader({ onBack, backLabel, lead, tag, title, sub, caption, stacked = false, switcher, date, filter, menu, notifications, right, chips, activeChip, onChip, subTabs, activeSub, onSub, subTabs2, activeSub2, onSub2, subTabs2Scroll = false, strip, chipsClear = false }) {
   const chipRow = useRef11(null);
   useEffect11(() => {
@@ -128233,30 +128298,30 @@ function MobilePageHeader({ onBack, backLabel, lead, tag, title, sub, caption, s
     ...menu?.items || [],
     { id: "send-feedback", label: "Send feedback", onSelect: () => setTimeout(() => fbk.open(), 350), group: menu?.items?.length ? "Help" : "" }
   ];
-  const more = items.length || menu?.note ? /* @__PURE__ */ jsx22(ActionMenu, { items, title: menu?.title || "More", note: menu?.note, dot: n2 > 0, label: n2 > 0 ? `More, ${n2} notifications` : "More actions" }) : null;
+  const more = items.length || menu?.note ? /* @__PURE__ */ jsx23(ActionMenu, { items, title: menu?.title || "More", note: menu?.note, dot: n2 > 0, label: n2 > 0 ? `More, ${n2} notifications` : "More actions" }) : null;
   const context = sub || caption;
   return /* @__PURE__ */ jsxs20("div", { className: "mph", children: [
     /* @__PURE__ */ jsxs20("div", { className: "mph-bar", children: [
       /* @__PURE__ */ jsxs20("div", { className: `mph-r1${onBack || lead ? " mph-has-back" : ""}`, children: [
-        onBack && /* @__PURE__ */ jsx22("button", { type: "button", className: "mph-ib mph-back", onClick: onBack, "aria-label": backLabel ? `Back to ${backLabel}` : "Back", children: BackIcon }),
+        onBack && /* @__PURE__ */ jsx23("button", { type: "button", className: "mph-ib mph-back", onClick: onBack, "aria-label": backLabel ? `Back to ${backLabel}` : "Back", children: BackIcon }),
         lead,
-        switcher?.items?.length > 1 ? /* @__PURE__ */ jsx22(TitleSwitcher, { title, context, switcher }) : /* @__PURE__ */ jsxs20("div", { className: `mph-title${stacked ? " mph-stack" : ""}`, children: [
-          /* @__PURE__ */ jsx22("b", { children: title }),
-          tag && /* @__PURE__ */ jsx22("i", { className: "mph-tag", children: tag }),
-          context && /* @__PURE__ */ jsx22("span", { children: context })
+        switcher?.items?.length > 1 ? /* @__PURE__ */ jsx23(TitleSwitcher, { title, context, switcher }) : /* @__PURE__ */ jsxs20("div", { className: `mph-title${stacked ? " mph-stack" : ""}`, children: [
+          /* @__PURE__ */ jsx23("b", { children: title }),
+          tag && /* @__PURE__ */ jsx23("i", { className: "mph-tag", children: tag }),
+          context && /* @__PURE__ */ jsx23("span", { children: context })
         ] }),
         /* @__PURE__ */ jsxs20("div", { className: "mph-ctl", children: [
-          date && /* @__PURE__ */ jsx22("span", { className: "mph-date", children: date }),
-          filter && /* @__PURE__ */ jsx22("span", { className: "mph-filter", "data-ctl": "filter", children: filter }),
+          date && /* @__PURE__ */ jsx23("span", { className: "mph-date", children: date }),
+          filter && /* @__PURE__ */ jsx23("span", { className: "mph-filter", "data-ctl": "filter", children: filter }),
           right,
           more
         ] })
       ] }),
-      chips?.length > 0 && /* @__PURE__ */ jsx22("div", { ref: chipRow, role: "group", "aria-label": "Choose", className: `mph-r2${chipsClear ? " mph-r2-end" : ""}`, children: chips.map((c) => /* @__PURE__ */ jsx22("button", { type: "button", className: `mph-chip${c.dim ? " mph-dim" : ""}`, "aria-pressed": c.id === activeChip, disabled: c.disabled, onClick: () => onChip(c.id), children: c.label }, c.id)) }),
-      subTabs?.length > 0 && /* @__PURE__ */ jsx22("div", { role: "tablist", "aria-label": "View", className: `mph-r3${subTabs.length <= 4 ? " mph-even" : ""}`, children: subTabs.map((t) => /* @__PURE__ */ jsx22("button", { type: "button", role: "tab", className: "mph-tab", "aria-selected": t.id === activeSub, onClick: () => onSub(t.id), children: t.label }, t.id)) }),
-      subTabs2?.length > 0 && /* @__PURE__ */ jsx22("div", { ref: sub2Row, role: "tablist", "aria-label": "Section", className: `mph-r3 mph-r3b${subTabs2Scroll ? "" : " mph-even"}`, children: subTabs2.map((t) => /* @__PURE__ */ jsx22("button", { type: "button", role: "tab", className: "mph-tab", "aria-selected": t.id === activeSub2, onClick: () => onSub2(t.id), children: t.label }, t.id)) })
+      chips?.length > 0 && /* @__PURE__ */ jsx23("div", { ref: chipRow, role: "group", "aria-label": "Choose", className: `mph-r2${chipsClear ? " mph-r2-end" : ""}`, children: chips.map((c) => /* @__PURE__ */ jsx23("button", { type: "button", className: `mph-chip${c.dim ? " mph-dim" : ""}`, "aria-pressed": c.id === activeChip, disabled: c.disabled, onClick: () => onChip(c.id), children: c.label }, c.id)) }),
+      subTabs?.length > 0 && /* @__PURE__ */ jsx23("div", { role: "tablist", "aria-label": "View", className: `mph-r3${subTabs.length <= 4 ? " mph-even" : ""}`, children: subTabs.map((t) => /* @__PURE__ */ jsx23("button", { type: "button", role: "tab", className: "mph-tab", "aria-selected": t.id === activeSub, onClick: () => onSub(t.id), children: t.label }, t.id)) }),
+      subTabs2?.length > 0 && /* @__PURE__ */ jsx23("div", { ref: sub2Row, role: "tablist", "aria-label": "Section", className: `mph-r3 mph-r3b${subTabs2Scroll ? "" : " mph-even"}`, children: subTabs2.map((t) => /* @__PURE__ */ jsx23("button", { type: "button", role: "tab", className: "mph-tab", "aria-selected": t.id === activeSub2, onClick: () => onSub2(t.id), children: t.label }, t.id)) })
     ] }),
-    hasStrip && /* @__PURE__ */ jsx22(FilteredStrip, { ...strip, tone: "light" })
+    hasStrip && /* @__PURE__ */ jsx23(FilteredStrip, { ...strip, tone: "light" })
   ] });
 }
 function TitleSwitcher({ title, context, switcher }) {
@@ -128289,23 +128354,23 @@ function TitleSwitcher({ title, context, switcher }) {
     if (!it.current) it.onSelect?.();
   };
   return /* @__PURE__ */ jsxs20("div", { className: "mph-title mph-title-sw", children: [
-    /* @__PURE__ */ jsx22("button", { ref: btn, type: "button", className: "mph-switch", "aria-haspopup": "menu", "aria-expanded": open, "aria-label": `${switcher.label || "Switch page"}: ${title}${context ? `, ${context}` : ""}`, onClick: toggle, children: /* @__PURE__ */ jsxs20("span", { className: "mph-swin", children: [
-      /* @__PURE__ */ jsx22("b", { children: title }),
-      /* @__PURE__ */ jsx22("svg", { className: "mph-caret", width: "9", height: "6", viewBox: "0 0 9 6", "aria-hidden": "true", children: /* @__PURE__ */ jsx22("path", { d: "M0.5 0.5h8L4.5 5.5z", fill: "currentColor" }) }),
-      context && /* @__PURE__ */ jsx22("span", { children: context })
+    /* @__PURE__ */ jsx23("button", { ref: btn, type: "button", className: "mph-switch", "aria-haspopup": "menu", "aria-expanded": open, "aria-label": `${switcher.label || "Switch page"}: ${title}${context ? `, ${context}` : ""}`, onClick: toggle, children: /* @__PURE__ */ jsxs20("span", { className: "mph-swin", children: [
+      /* @__PURE__ */ jsx23("b", { children: title }),
+      /* @__PURE__ */ jsx23("svg", { className: "mph-caret", width: "9", height: "6", viewBox: "0 0 9 6", "aria-hidden": "true", children: /* @__PURE__ */ jsx23("path", { d: "M0.5 0.5h8L4.5 5.5z", fill: "currentColor" }) }),
+      context && /* @__PURE__ */ jsx23("span", { children: context })
     ] }) }),
     open && createPortal4(
       /* @__PURE__ */ jsxs20("div", { className: "mph-swmenu-wrap", children: [
-        /* @__PURE__ */ jsx22("div", { className: "mph-swmenu-back", onClick: close }),
+        /* @__PURE__ */ jsx23("div", { className: "mph-swmenu-back", onClick: close }),
         /* @__PURE__ */ jsxs20("div", { ref: menu, role: "menu", "aria-label": switcher.label || "Switch to", className: "mph-swmenu", style: { top: at.top, left: at.left }, children: [
-          /* @__PURE__ */ jsx22("div", { className: "mph-swmenu-h", children: "Switch to" }),
+          /* @__PURE__ */ jsx23("div", { className: "mph-swmenu-h", children: "Switch to" }),
           switcher.items.map((it) => /* @__PURE__ */ jsxs20("button", { type: "button", role: "menuitem", "aria-current": it.current ? "page" : void 0, className: `mph-switem${it.current ? " mph-swcur" : ""}`, onClick: () => pick3(it), children: [
-            /* @__PURE__ */ jsx22("span", { className: "mph-swicon", "aria-hidden": "true", children: it.icon }),
+            /* @__PURE__ */ jsx23("span", { className: "mph-swicon", "aria-hidden": "true", children: it.icon }),
             /* @__PURE__ */ jsxs20("span", { className: "mph-swtext", children: [
-              /* @__PURE__ */ jsx22("b", { children: it.label }),
-              it.desc && /* @__PURE__ */ jsx22("span", { children: it.desc })
+              /* @__PURE__ */ jsx23("b", { children: it.label }),
+              it.desc && /* @__PURE__ */ jsx23("span", { children: it.desc })
             ] }),
-            /* @__PURE__ */ jsx22("span", { className: "mph-swmark", "aria-hidden": "true", children: it.current ? "\u2713" : "" })
+            /* @__PURE__ */ jsx23("span", { className: "mph-swmark", "aria-hidden": "true", children: it.current ? "\u2713" : "" })
           ] }, it.id))
         ] })
       ] }),
@@ -128332,7 +128397,7 @@ var isDashText = (t) => t == null || /^[\s—–-]*$/.test(String(t));
 var liveSorts = (items, sorts, keepKey) => items?.length ? sorts.filter((s) => s.key === keepKey || items.some((it) => !isDashText(s.format ? s.format(it) : s.value(it)))) : sorts;
 
 // .pnl-src/src/responsive/FullScreenList.jsx
-import { Fragment as Fragment9, jsx as jsx23, jsxs as jsxs21 } from "react/jsx-runtime";
+import { Fragment as Fragment9, jsx as jsx24, jsxs as jsxs21 } from "react/jsx-runtime";
 var PAGE = 20;
 function FullScreenList({ open, onClose, title, noun = "items", items, sorts, initialSort, name, sub, secondary, searchText, groupOf, onSelect, badge, subBadge, valueColor, flipOnRetap = false, initialDir = "desc", scopeFor, initialScopeAll = false, rowLayout, autoFocusSearch = false, renderRow, extraControls, footer, tallChips = false, menu, initialGroup = "All" }) {
   const M8 = C.m;
@@ -128404,17 +128469,17 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
     setShown(PAGE);
   };
   if (!open) return null;
-  const chip = (on, label, onClick) => tallChips ? /* @__PURE__ */ jsx23(
+  const chip = (on, label, onClick) => tallChips ? /* @__PURE__ */ jsx24(
     "button",
     {
       type: "button",
       "aria-pressed": on,
       onClick,
       style: { flex: "0 0 auto", minHeight: 44, padding: "0 2px", border: "none", background: "none", fontFamily: "var(--font)", cursor: "pointer" },
-      children: /* @__PURE__ */ jsx23("span", { style: { display: "inline-flex", alignItems: "center", height: 32, padding: "0 11px", borderRadius: 999, whiteSpace: "nowrap", border: `1px solid ${on ? M8.green : M8.line}`, background: on ? M8.green : "#fff", color: on ? "#fff" : M8.ink, fontSize: 12.5, fontWeight: on ? 700 : 500 }, children: label })
+      children: /* @__PURE__ */ jsx24("span", { style: { display: "inline-flex", alignItems: "center", height: 32, padding: "0 11px", borderRadius: 999, whiteSpace: "nowrap", border: `1px solid ${on ? M8.green : M8.line}`, background: on ? M8.green : "#fff", color: on ? "#fff" : M8.ink, fontSize: 12.5, fontWeight: on ? 700 : 500 }, children: label })
     },
     label
-  ) : /* @__PURE__ */ jsx23(
+  ) : /* @__PURE__ */ jsx24(
     "button",
     {
       type: "button",
@@ -128435,9 +128500,9 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
         className: "fullscreen-list",
         style: { position: "fixed", inset: 0, zIndex: C.z.modal, background: M8.bg, display: "flex", flexDirection: "column", paddingTop: "var(--safe-top)" },
         children: [
-          /* @__PURE__ */ jsx23(MobilePageHeader, { onBack: onClose, title, sub: `${list.length} ${noun}`, menu }),
+          /* @__PURE__ */ jsx24(MobilePageHeader, { onBack: onClose, title, sub: `${list.length} ${noun}`, menu }),
           /* @__PURE__ */ jsxs21("div", { style: { background: "#fff", padding: "10px 14px 10px", borderBottom: `1px solid ${M8.line}` }, children: [
-            /* @__PURE__ */ jsx23(
+            /* @__PURE__ */ jsx24(
               "input",
               {
                 type: "search",
@@ -128449,7 +128514,7 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
                 style: { width: "100%", marginTop: 0, fontSize: 16, padding: "10px 12px", borderRadius: 12, border: `1px solid ${M8.line}`, background: M8.soft, color: M8.ink, outline: "none", fontFamily: "var(--font)" }
               }
             ),
-            /* @__PURE__ */ jsx23("div", { role: "group", "aria-label": "Sort by", style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 8, scrollbarWidth: "none" }, children: chipSorts.map((s) => chip(s.key === sortKey, s.label, reset(() => pickSort(s.key)))) }),
+            /* @__PURE__ */ jsx24("div", { role: "group", "aria-label": "Sort by", style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 8, scrollbarWidth: "none" }, children: chipSorts.map((s) => chip(s.key === sortKey, s.label, reset(() => pickSort(s.key)))) }),
             (flipOnRetap || scope) && /* @__PURE__ */ jsxs21("div", { style: { fontSize: 12, color: M8.muted, marginTop: 6 }, children: [
               "by ",
               sort.label,
@@ -128458,7 +128523,7 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
                 " \xB7 ",
                 scopeAll ? `all ${noun}` : scope.label,
                 " \xB7 ",
-                /* @__PURE__ */ jsx23(
+                /* @__PURE__ */ jsx24(
                   "button",
                   {
                     type: "button",
@@ -128470,7 +128535,7 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
               ] })
             ] }),
             extraControls,
-            groups.length > 2 && /* @__PURE__ */ jsx23("div", { role: "group", "aria-label": "Filter by group", style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 8, scrollbarWidth: "none" }, children: groups.map((g) => chip(g === group, g, reset(() => setGroup(g)))) })
+            groups.length > 2 && /* @__PURE__ */ jsx24("div", { role: "group", "aria-label": "Filter by group", style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 8, scrollbarWidth: "none" }, children: groups.map((g) => chip(g === group, g, reset(() => setGroup(g)))) })
           ] }),
           /* @__PURE__ */ jsxs21("div", { style: { flex: 1, overflowY: "auto", overscrollBehavior: "contain", background: "#fff", padding: `4px 14px calc(20px + var(--safe-bottom))` }, children: [
             !list.length && /* @__PURE__ */ jsxs21("div", { style: { padding: 16, textAlign: "center", color: M8.muted, fontSize: 13 }, children: [
@@ -128478,7 +128543,7 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
               noun,
               " match."
             ] }),
-            list.slice(0, shown).map((it, i) => renderRow ? /* @__PURE__ */ jsx23("div", { children: renderRow(it, i, sortKey) }, i + "-" + name(it)) : /* @__PURE__ */ jsx23(
+            list.slice(0, shown).map((it, i) => renderRow ? /* @__PURE__ */ jsx24("div", { children: renderRow(it, i, sortKey) }, i + "-" + name(it)) : /* @__PURE__ */ jsx24(
               RankedRow,
               {
                 rank: i + 1,
@@ -128522,7 +128587,7 @@ function FullScreenList({ open, onClose, title, noun = "items", items, sorts, in
 }
 
 // .pnl-src/src/responsive/MobileRankedList.jsx
-import { Fragment as Fragment10, jsx as jsx24, jsxs as jsxs22 } from "react/jsx-runtime";
+import { Fragment as Fragment10, jsx as jsx25, jsxs as jsxs22 } from "react/jsx-runtime";
 function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaultSort, name, sub, secondary, details, searchText, groupOf, topN = 10, sheetSubtitle, emptyText = "No data for this period", compact = false, badge, subBadge, valueColor, renderSheet, onSelect, flipOnRetap = false, scopeFor, rowLayout }) {
   const M8 = C.m;
   const [sortKey, setSortKey] = useState15(defaultSort || sorts[0].key);
@@ -128547,7 +128612,7 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
   };
   const linkStyle = { border: "none", background: "none", padding: 0, color: M8.green, fontWeight: 600, fontSize: 12, fontFamily: "var(--font)", cursor: "pointer" };
   return /* @__PURE__ */ jsxs22("div", { className: "ranked-list", children: [
-    title && /* @__PURE__ */ jsx24("div", { style: { fontSize: M8.type.cardTitle, fontWeight: 700, color: M8.ink }, children: title }),
+    title && /* @__PURE__ */ jsx25("div", { style: { fontSize: M8.type.cardTitle, fontWeight: 700, color: M8.ink }, children: title }),
     items.length > 0 && /* @__PURE__ */ jsxs22("div", { className: "ranked-list-line", style: { fontSize: 12, color: M8.muted, marginTop: 2 }, children: [
       `Top ${Math.min(topN, ranked.length)} of ${ranked.length} ${noun} \xB7 by ${sort.label}${flipOnRetap ? dir === "desc" ? " \xB7 highest first" : " \xB7 lowest first" : ""}`,
       scope && (scopeAll ? /* @__PURE__ */ jsxs22(Fragment10, { children: [
@@ -128562,12 +128627,12 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
         " \xB7 ",
         scope.label,
         " \xB7 ",
-        /* @__PURE__ */ jsx24("button", { type: "button", onClick: () => setScopeAll(true), style: linkStyle, children: "Show all" })
+        /* @__PURE__ */ jsx25("button", { type: "button", onClick: () => setScopeAll(true), style: linkStyle, children: "Show all" })
       ] }))
     ] }),
-    items.length > 0 && /* @__PURE__ */ jsx24("div", { role: "group", "aria-label": "Sort by", style: { display: "flex", gap: 6, overflowX: "auto", margin: "10px -16px 2px", padding: "2px 16px", scrollbarWidth: "none" }, children: chipSorts.map((s) => {
+    items.length > 0 && /* @__PURE__ */ jsx25("div", { role: "group", "aria-label": "Sort by", style: { display: "flex", gap: 6, overflowX: "auto", margin: "10px -16px 2px", padding: "2px 16px", scrollbarWidth: "none" }, children: chipSorts.map((s) => {
       const on = s.key === sortKey;
-      return /* @__PURE__ */ jsx24(
+      return /* @__PURE__ */ jsx25(
         "button",
         {
           type: "button",
@@ -128591,8 +128656,8 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
         s.key
       );
     }) }),
-    !visible2.length && /* @__PURE__ */ jsx24("div", { style: { padding: "16px 0", textAlign: "center", color: M8.muted, fontSize: 13 }, children: emptyText }),
-    /* @__PURE__ */ jsx24("div", { children: visible2.map((it, i) => /* @__PURE__ */ jsx24(
+    !visible2.length && /* @__PURE__ */ jsx25("div", { style: { padding: "16px 0", textAlign: "center", color: M8.muted, fontSize: 13 }, children: emptyText }),
+    /* @__PURE__ */ jsx25("div", { children: visible2.map((it, i) => /* @__PURE__ */ jsx25(
       RankedRow,
       {
         rank: i + 1,
@@ -128626,7 +128691,7 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
         ]
       }
     ),
-    /* @__PURE__ */ jsx24(
+    /* @__PURE__ */ jsx25(
       FullScreenList,
       {
         open: fullOpen,
@@ -128657,9 +128722,9 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
     ),
     /* @__PURE__ */ jsxs22(BottomSheet, { open: !!selected, onClose: () => setSelected(null), title: selected ? name(selected) : "", subtitle: selected && sub ? [sub(selected), sheetSubtitle].filter(Boolean).join(" \xB7 ") : sheetSubtitle, children: [
       selected && renderSheet && renderSheet(selected),
-      selected && !renderSheet && /* @__PURE__ */ jsx24("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: details.map((d) => /* @__PURE__ */ jsxs22("div", { style: { background: M8.soft, borderRadius: M8.radius.tile, padding: "10px 12px", minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx24("div", { style: { fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".03em", color: M8.muted }, children: d.label }),
-        /* @__PURE__ */ jsx24("div", { style: { fontSize: 16, fontWeight: 700, color: M8.ink, marginTop: 3, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: d.value(selected) })
+      selected && !renderSheet && /* @__PURE__ */ jsx25("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: details.map((d) => /* @__PURE__ */ jsxs22("div", { style: { background: M8.soft, borderRadius: M8.radius.tile, padding: "10px 12px", minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx25("div", { style: { fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".03em", color: M8.muted }, children: d.label }),
+        /* @__PURE__ */ jsx25("div", { style: { fontSize: 16, fontWeight: 700, color: M8.ink, marginTop: 3, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: d.value(selected) })
       ] }, d.label)) })
     ] })
   ] });
@@ -128815,7 +128880,7 @@ function roomView(room) {
 }
 
 // .pnl-src/src/pnl/PnLMobileView.jsx
-import { Fragment as Fragment11, jsx as jsx25, jsxs as jsxs23 } from "react/jsx-runtime";
+import { Fragment as Fragment11, jsx as jsx26, jsxs as jsxs23 } from "react/jsx-runtime";
 var M6 = C.m;
 var pctTxt = (v) => v != null && isFinite(v) ? `${v.toFixed(1)}%` : "\u2014";
 var chg = (cur, prev) => cur != null && prev != null && prev > 0 ? (cur - prev) / prev * 100 : null;
@@ -128859,8 +128924,8 @@ function ProductSheet({ row, flags, ruleName, derived, tabLabel, period, cols, o
       " \xB7 ",
       period
     ] }),
-    derived?.excluded && /* @__PURE__ */ jsx25("div", { style: { marginBottom: 10 }, children: /* @__PURE__ */ jsx25(InfoStrip, { text: PNL_OTHERS_INFO }) }),
-    flags.length > 0 && /* @__PURE__ */ jsx25("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }, children: flags.map((id) => /* @__PURE__ */ jsxs23("span", { style: {
+    derived?.excluded && /* @__PURE__ */ jsx26("div", { style: { marginBottom: 10 }, children: /* @__PURE__ */ jsx26(InfoStrip, { text: PNL_OTHERS_INFO }) }),
+    flags.length > 0 && /* @__PURE__ */ jsx26("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }, children: flags.map((id) => /* @__PURE__ */ jsxs23("span", { style: {
       display: "inline-flex",
       alignItems: "center",
       gap: 5,
@@ -128871,10 +128936,10 @@ function ProductSheet({ row, flags, ruleName, derived, tabLabel, period, cols, o
       background: id === "loss" ? "rgba(192,57,43,.1)" : "rgba(200,134,10,.12)",
       color: id === "loss" ? M6.down : "#8a5a00"
     }, children: [
-      /* @__PURE__ */ jsx25("i", { style: { width: 7, height: 7, borderRadius: "50%", background: id === "loss" ? M6.down : M6.amber, display: "inline-block" } }),
+      /* @__PURE__ */ jsx26("i", { style: { width: 7, height: 7, borderRadius: "50%", background: id === "loss" ? M6.down : M6.amber, display: "inline-block" } }),
       ruleName[id] || id
     ] }, id)) }),
-    /* @__PURE__ */ jsx25(KV, { items }),
+    /* @__PURE__ */ jsx26(KV, { items }),
     onSimulate && /* @__PURE__ */ jsxs23(
       "button",
       {
@@ -128897,26 +128962,26 @@ function Ladder({ steps }) {
   const top = Math.max(1, ...steps.map((s) => Math.abs(s.value)));
   return steps.map((s) => /* @__PURE__ */ jsxs23("div", { style: { padding: "7px 0" }, children: [
     /* @__PURE__ */ jsxs23("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", columnGap: 10, alignItems: "baseline", fontSize: 13 }, children: [
-      /* @__PURE__ */ jsx25("b", { style: { color: M6.ink, fontWeight: s.kind === "total" ? 700 : 600 }, children: s.label }),
-      /* @__PURE__ */ jsx25("b", { style: { color: s.key === "cm2" && s.value < 0 ? M6.down : M6.ink, fontVariantNumeric: "tabular-nums" }, children: rsTotal2(s.value + 0) }),
-      /* @__PURE__ */ jsx25("span", { style: { fontSize: 12, color: M6.muted, fontVariantNumeric: "tabular-nums" }, children: s.sub }),
-      /* @__PURE__ */ jsx25("span", { style: { textAlign: "right", minHeight: 16 }, children: s.change != null && /* @__PURE__ */ jsx25(DeltaBadge, { delta: s.change, lowerIsBetter: !!s.inverse, size: 12 }) })
+      /* @__PURE__ */ jsx26("b", { style: { color: M6.ink, fontWeight: s.kind === "total" ? 700 : 600 }, children: s.label }),
+      /* @__PURE__ */ jsx26("b", { style: { color: s.key === "cm2" && s.value < 0 ? M6.down : M6.ink, fontVariantNumeric: "tabular-nums" }, children: rsTotal2(s.value + 0) }),
+      /* @__PURE__ */ jsx26("span", { style: { fontSize: 12, color: M6.muted, fontVariantNumeric: "tabular-nums" }, children: s.sub }),
+      /* @__PURE__ */ jsx26("span", { style: { textAlign: "right", minHeight: 16 }, children: s.change != null && /* @__PURE__ */ jsx26(DeltaBadge, { delta: s.change, lowerIsBetter: !!s.inverse, size: 12 }) })
     ] }),
-    /* @__PURE__ */ jsx25("div", { style: { height: 8, borderRadius: 4, background: M6.soft, marginTop: 4, overflow: "hidden" }, children: /* @__PURE__ */ jsx25("i", { style: { display: "block", height: "100%", width: `${Math.max(1, Math.min(100, Math.abs(s.value) / top * 100))}%`, background: s.key === "cm2" && s.value < 0 ? M6.down : s.kind === "cost" ? M6.g3 : s.minor ? M6.g2 : M6.green, borderRadius: 4 } }) })
+    /* @__PURE__ */ jsx26("div", { style: { height: 8, borderRadius: 4, background: M6.soft, marginTop: 4, overflow: "hidden" }, children: /* @__PURE__ */ jsx26("i", { style: { display: "block", height: "100%", width: `${Math.max(1, Math.min(100, Math.abs(s.value) / top * 100))}%`, background: s.key === "cm2" && s.value < 0 ? M6.down : s.kind === "cost" ? M6.g3 : s.minor ? M6.g2 : M6.green, borderRadius: 4 } }) })
   ] }, s.key));
 }
 function RoomCard({ view }) {
   const col = view.tone === "bad" ? M6.down : view.tone === "warn" ? M6.amber : M6.up;
-  return /* @__PURE__ */ jsxs23(Card2, { title: "Room for ads", right: /* @__PURE__ */ jsx25("b", { style: { fontSize: 14, color: col, fontVariantNumeric: "tabular-nums" }, children: view.head }), children: [
+  return /* @__PURE__ */ jsxs23(Card2, { title: "Room for ads", right: /* @__PURE__ */ jsx26("b", { style: { fontSize: 14, color: col, fontVariantNumeric: "tabular-nums" }, children: view.head }), children: [
     view.fill != null && /* @__PURE__ */ jsxs23("div", { role: "img", "aria-label": `${view.left} against ${view.right}`, style: { position: "relative", height: 8, borderRadius: 4, background: M6.soft, overflow: "hidden" }, children: [
-      /* @__PURE__ */ jsx25("i", { style: { display: "block", height: "100%", width: `${view.fill}%`, background: col, borderRadius: 4 } }),
-      /* @__PURE__ */ jsx25("u", { "aria-hidden": "true", style: { position: "absolute", left: "50%", top: 0, bottom: 0, width: 2, background: M6.ink, opacity: 0.55, textDecoration: "none" } })
+      /* @__PURE__ */ jsx26("i", { style: { display: "block", height: "100%", width: `${view.fill}%`, background: col, borderRadius: 4 } }),
+      /* @__PURE__ */ jsx26("u", { "aria-hidden": "true", style: { position: "absolute", left: "50%", top: 0, bottom: 0, width: 2, background: M6.ink, opacity: 0.55, textDecoration: "none" } })
     ] }),
     view.left && /* @__PURE__ */ jsxs23("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, color: M6.muted, marginTop: 6, fontVariantNumeric: "tabular-nums" }, children: [
-      /* @__PURE__ */ jsx25("span", { children: view.left }),
-      /* @__PURE__ */ jsx25("span", { children: view.right })
+      /* @__PURE__ */ jsx26("span", { children: view.left }),
+      /* @__PURE__ */ jsx26("span", { children: view.right })
     ] }),
-    /* @__PURE__ */ jsx25("div", { style: { fontSize: 12, color: M6.muted, marginTop: 6, lineHeight: 1.4 }, children: view.note })
+    /* @__PURE__ */ jsx26("div", { style: { fontSize: 12, color: M6.muted, marginTop: 6, lineHeight: 1.4 }, children: view.note })
   ] });
 }
 function StoresCard({ rows, renderTable }) {
@@ -128940,7 +129005,7 @@ function StoresCard({ rows, renderTable }) {
           ". ",
           s.storeName
         ] }),
-        /* @__PURE__ */ jsx25("span", { style: { fontSize: M6.type.listValue, fontWeight: 700, fontVariantNumeric: "tabular-nums" }, children: rsTotal2(s.gross) })
+        /* @__PURE__ */ jsx26("span", { style: { fontSize: M6.type.listValue, fontWeight: 700, fontVariantNumeric: "tabular-nums" }, children: rsTotal2(s.gross) })
       ] }),
       /* @__PURE__ */ jsxs23("div", { style: { fontSize: 12, color: M6.muted, fontVariantNumeric: "tabular-nums" }, children: [
         "CM1 ",
@@ -128948,7 +129013,7 @@ function StoresCard({ rows, renderTable }) {
         " \xB7 CM2* ",
         p(s.cm2, s.netRev)
       ] }),
-      /* @__PURE__ */ jsx25("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, bottom: 4, height: 3, background: M6.line, borderRadius: 2 }, children: /* @__PURE__ */ jsx25("i", { style: { display: "block", height: "100%", width: `${Math.max(1, s.gross / max * 100)}%`, background: BAR_ONE, borderRadius: 2 } }) })
+      /* @__PURE__ */ jsx26("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, bottom: 4, height: 3, background: M6.line, borderRadius: 2 }, children: /* @__PURE__ */ jsx26("i", { style: { display: "block", height: "100%", width: `${Math.max(1, s.gross / max * 100)}%`, background: BAR_ONE, borderRadius: 2 } }) })
     ] }, s.storeName)),
     /* @__PURE__ */ jsxs23(ShowAllButton, { onClick: () => setFull(true), children: [
       "Full store table (all ",
@@ -128956,8 +129021,8 @@ function StoresCard({ rows, renderTable }) {
       " rows, all columns) \u2192"
     ] }),
     full && /* @__PURE__ */ jsxs23("div", { role: "dialog", "aria-label": "Store P&L", style: { position: "fixed", inset: 0, zIndex: C.z.modal, background: M6.bg, display: "flex", flexDirection: "column", paddingTop: "var(--safe-top)" }, children: [
-      /* @__PURE__ */ jsx25(MobilePageHeader, { onBack: () => setFull(false), title: "Store P&L", sub: `${rows.length} stores` }),
-      /* @__PURE__ */ jsx25("div", { className: "pnl-store-full", style: { flex: 1, overflow: "auto", WebkitOverflowScrolling: "touch", padding: 8 }, children: renderTable() })
+      /* @__PURE__ */ jsx26(MobilePageHeader, { onBack: () => setFull(false), title: "Store P&L", sub: `${rows.length} stores` }),
+      /* @__PURE__ */ jsx26("div", { className: "pnl-store-full", style: { flex: 1, overflow: "auto", WebkitOverflowScrolling: "touch", padding: 8 }, children: renderTable() })
     ] })
   ] });
 }
@@ -129113,28 +129178,28 @@ function PnLMobileView({
     },
     cogs: ks.cogs == null ? null : { label: "COGS", def: `Cost of goods sold (% ${onNet.trim()}).`, value: rsTotal2(ks.cogs), tileValue: /* @__PURE__ */ jsxs23(Fragment11, { children: [
       rsTotal2(ks.cogs),
-      /* @__PURE__ */ jsx25(Pct, { v: ks.cogsPct })
+      /* @__PURE__ */ jsx26(Pct, { v: ks.cogsPct })
     ] }), delta: chg(ks.cogs, ps.cogs), deltaLoading: prevLoading, lowerIsBetter: true, sub: `${pctTxt(ks.cogsPct)}${onNet}${hasPct("cogsPct") ? " \xB7 chart: daily %" : ""}`, ...pctSeries("cogsPct") },
     gm: ks.gm == null ? null : { label: "Gross margin", tileLabel: "GM", def: `Net revenue \u2212 COGS (% ${onNet.trim()}).`, value: rsTotal2(ks.gm), tileValue: /* @__PURE__ */ jsxs23(Fragment11, { children: [
       rsTotal2(ks.gm),
-      /* @__PURE__ */ jsx25(Pct, { v: ks.gmPct })
+      /* @__PURE__ */ jsx26(Pct, { v: ks.gmPct })
     ] }), delta: chg(ks.gm, ps.gm), deltaLoading: prevLoading, sub: `${pctTxt(ks.gmPct)}${onNet}${hasPct("gmPct") ? " \xB7 chart: daily %" : ""}`, ...pctSeries("gmPct") },
     snd: ks.snd == null ? null : { label: "SnD cost", tileLabel: "SnD", def: "Selling & distribution cost.", value: rsTotal2(ks.snd), tileValue: /* @__PURE__ */ jsxs23(Fragment11, { children: [
       rsTotal2(ks.snd),
-      /* @__PURE__ */ jsx25(Pct, { v: ks.sndPct })
+      /* @__PURE__ */ jsx26(Pct, { v: ks.sndPct })
     ] }), delta: chg(ks.snd, ps.snd), deltaLoading: prevLoading, lowerIsBetter: true, sub: `${pctTxt(ks.sndPct)}${onNet}${hasPct("sndPct") ? " \xB7 chart: daily %" : ""}`, ...pctSeries("sndPct") },
     cm1: ks.cm1 == null ? null : { label: "CM1", def: "Gross margin \u2212 SnD.", value: rsTotal2(ks.cm1), tileValue: /* @__PURE__ */ jsxs23(Fragment11, { children: [
       rsTotal2(ks.cm1),
-      /* @__PURE__ */ jsx25(Pct, { v: ks.cm1Pct })
+      /* @__PURE__ */ jsx26(Pct, { v: ks.cm1Pct })
     ] }), valueColor: ks.cm1 < 0 ? M6.down : void 0, delta: chg(ks.cm1, ps.cm1), deltaLoading: prevLoading, sub: `${pctTxt(ks.cm1Pct)}${onNet}${hasPct("cm1Pct") ? " \xB7 chart: daily %" : ""}`, ...pctSeries("cm1Pct") },
     mktg: ks.spend == null ? null : { label: "Marketing spend", tileLabel: "Mktg", def: "Ad spend attributed to this channel.", value: rsTotal2(ks.spend), tileValue: /* @__PURE__ */ jsxs23(Fragment11, { children: [
       rsTotal2(ks.spend),
-      /* @__PURE__ */ jsx25(Pct, { v: ks.spendPct })
+      /* @__PURE__ */ jsx26(Pct, { v: ks.spendPct })
     ] }), delta: chg(ks.spend, ps.spend), deltaLoading: prevLoading, lowerIsBetter: true, sub: `${pctTxt(ks.spendPct)} of net` },
     roas: ks.roas == null ? null : { label: "ROAS", def: "Gross revenue (ex GST) \xF7 ad spend.", value: `${ks.roas.toFixed(2)}x`, delta: chg(ks.roas, ps.roas), deltaLoading: prevLoading, sub: "Gross ex GST \xF7 spend" },
     cm2: ks.cm2 == null ? null : { label: "CM2", def: "CM1 \u2212 marketing spend.", value: rsTotal2(ks.cm2), tileValue: /* @__PURE__ */ jsxs23(Fragment11, { children: [
       rsTotal2(ks.cm2),
-      /* @__PURE__ */ jsx25(Pct, { v: ks.cm2Pct })
+      /* @__PURE__ */ jsx26(Pct, { v: ks.cm2Pct })
     ] }), valueColor: ks.cm2 < 0 ? M6.down : void 0, delta: chg(ks.cm2, ps.cm2), deltaLoading: prevLoading, sub: `${pctTxt(ks.cm2Pct)}${onNet}${hasPct("cm2Pct") ? " \xB7 chart: daily %" : ""}`, ...pctSeries("cm2Pct") }
   };
   if (ov) {
@@ -129142,7 +129207,7 @@ function PnLMobileView({
     const wait = (v) => loadingCogs ? "\u2026" : v;
     const money2 = (x, pct3) => ({ value: wait(x != null ? rsTotal2(x) : "\u2014"), tileValue: loadingCogs ? "\u2026" : x != null ? /* @__PURE__ */ jsxs23(Fragment11, { children: [
       rsTotal2(x),
-      /* @__PURE__ */ jsx25(Pct, { v: pct3 })
+      /* @__PURE__ */ jsx26(Pct, { v: pct3 })
     ] }) : "\u2014", deltasHidden: true });
     all.gm = { label: "Gross margin", tileLabel: "GM", def: `Over the ${tot.gm.n} channels that have COGS.`, ...money2(tot.gm.value, tot.gm.pct), sub: `${pctTxt(tot.gm.pct)} of net \xB7 ${tot.gm.n} channels` };
     all.cm1 = { label: "CM1", def: `Over the ${tot.cm1.n} channels that have CM1.`, ...money2(tot.cm1.value, tot.cm1.pct), sub: `${pctTxt(tot.cm1.pct)} of net \xB7 ${tot.cm1.n} channels` };
@@ -129276,7 +129341,7 @@ function PnLMobileView({
     rowLayout: "line",
     searchText: (r) => `${r.sc} ${r.cat}`,
     groupOf: (r) => r.cat,
-    badge: (r) => r.isCat ? null : /* @__PURE__ */ jsx25(FlagChips, { ids: flagsOf(rowKey(r)), names: margin?.ruleName, variant: "mobile" }),
+    badge: (r) => r.isCat ? null : /* @__PURE__ */ jsx26(FlagChips, { ids: flagsOf(rowKey(r)), names: margin?.ruleName, variant: "mobile" }),
     valueColor: (r, k) => !r.isCat && breaksFor[k] && flagsOf(rowKey(r)).includes(breaksFor[k]) ? M6.down : void 0
   };
   useEffect13(() => {
@@ -129316,16 +129381,16 @@ function PnLMobileView({
     name: (x) => x.row.sc,
     searchText: (x) => `${x.row.sc} ${x.row.cat}`,
     groupOf: (x) => x.row.cat,
-    badge: (x) => /* @__PURE__ */ jsx25(FlagChips, { ids: flagsOf(x.key), names: margin?.ruleName, variant: "mobile" }),
+    badge: (x) => /* @__PURE__ */ jsx26(FlagChips, { ids: flagsOf(x.key), names: margin?.ruleName, variant: "mobile" }),
     onSelect: (x) => openProduct(x.key)
   };
   return /* @__PURE__ */ jsxs23("div", { className: "pnl-mobile ov-mobile", style: { display: "flex", flexDirection: "column", gap: 12, paddingBottom: 24, color: M6.ink }, children: [
-    tab !== "all" && (inProgress || PROGRESS_NOTE[tab]) && /* @__PURE__ */ jsx25(InfoStrip, { icon: "\u25D4", text: `In progress. ${inProgress || PROGRESS_NOTE[tab]}` }),
-    !inProgress && !PROGRESS_NOTE[tab] && missing.length > 0 && /* @__PURE__ */ jsx25(InfoStrip, { text: notAvailableNote || `${listJoin(missing)} ${missing.length === 1 ? "isn't" : "aren't"} available for ${title} yet.` }),
-    cogsFailed && /* @__PURE__ */ jsx25(InfoStrip, { text: "Cost sheet couldn\u2019t be loaded: COGS and margins are estimates from ASP. Refresh to retry." }),
-    /* @__PURE__ */ jsx25(MasterTrendCard, { metrics: tiles, rawRows, groupTrend: groupSumTrend, start, end, layout }, `${tab}:${amzView}:${title}`),
-    roomCard && /* @__PURE__ */ jsx25(RoomCard, { view: { ...roomCard, note: roomNote ? `${roomCard.note} ${roomNote}` : roomCard.note } }),
-    margin && /* @__PURE__ */ jsx25(
+    tab !== "all" && (inProgress || PROGRESS_NOTE[tab]) && /* @__PURE__ */ jsx26(InfoStrip, { icon: "\u25D4", text: `In progress. ${inProgress || PROGRESS_NOTE[tab]}` }),
+    !inProgress && !PROGRESS_NOTE[tab] && missing.length > 0 && /* @__PURE__ */ jsx26(InfoStrip, { text: notAvailableNote || `${listJoin(missing)} ${missing.length === 1 ? "isn't" : "aren't"} available for ${title} yet.` }),
+    cogsFailed && /* @__PURE__ */ jsx26(InfoStrip, { text: "Cost sheet couldn\u2019t be loaded: COGS and margins are estimates from ASP. Refresh to retry." }),
+    /* @__PURE__ */ jsx26(MasterTrendCard, { metrics: tiles, rawRows, groupTrend: groupSumTrend, start, end, layout }, `${tab}:${amzView}:${title}`),
+    roomCard && /* @__PURE__ */ jsx26(RoomCard, { view: { ...roomCard, note: roomNote ? `${roomCard.note} ${roomNote}` : roomCard.note } }),
+    margin && /* @__PURE__ */ jsx26(
       WatchlistCard,
       {
         result: margin,
@@ -129335,17 +129400,17 @@ function PnLMobileView({
         pendingPrev: prevLoading ? [`ASP down > ${margin.bars.aspDrop}%`, ...margin.bars.retUp != null && !returnsNotCaptured ? [`Returns up > ${margin.bars.retUp} pts`] : []] : []
       }
     ),
-    margin && cm1Rule && /* @__PURE__ */ jsx25(Card2, { title: "Margin matrix", right: /* @__PURE__ */ jsx25("span", { style: { fontSize: 12, color: M6.muted }, children: "Revenue \u2192 \xB7 CM1 % \u2191" }), children: /* @__PURE__ */ jsx25(MarginMatrix, { rows: (fvRows || []).filter((r) => margin.derived[`${r.cat}::${r.sc}`]?.material), bar: margin.bars.cm1, variant: "mobile", onQuadrant: (id, pts) => setQuad({ id, pts }) }) }),
-    margin && cm1Rule && /* @__PURE__ */ jsx25(Card2, { title: "Biggest fixes", right: /* @__PURE__ */ jsxs23("span", { style: { fontSize: 12, color: M6.muted }, children: [
+    margin && cm1Rule && /* @__PURE__ */ jsx26(Card2, { title: "Margin matrix", right: /* @__PURE__ */ jsx26("span", { style: { fontSize: 12, color: M6.muted }, children: "Revenue \u2192 \xB7 CM1 % \u2191" }), children: /* @__PURE__ */ jsx26(MarginMatrix, { rows: (fvRows || []).filter((r) => margin.derived[`${r.cat}::${r.sc}`]?.material), bar: margin.bars.cm1, variant: "mobile", onQuadrant: (id, pts) => setQuad({ id, pts }) }) }),
+    margin && cm1Rule && /* @__PURE__ */ jsx26(Card2, { title: "Biggest fixes", right: /* @__PURE__ */ jsxs23("span", { style: { fontSize: 12, color: M6.muted }, children: [
       "CM1 below ",
       margin.bars.cm1,
       "%"
-    ] }), children: /* @__PURE__ */ jsx25(BiggestFixes, { items: cm1Rule.items, bar: margin.bars.cm1, variant: "mobile", onSimulate: simulate, onAll: () => setFixesOpen(true) }) }),
-    steps.length > 2 && /* @__PURE__ */ jsx25(Card2, { title: "Where each rupee goes", sub: `gross to ${inProgress && !overall ? "net" : "profit after ads"} \xB7 \u25B2/\u25BC vs previous period`, children: /* @__PURE__ */ jsx25(Ladder, { steps }) }),
-    (fvRows || []).length > 0 && /* @__PURE__ */ jsxs23(Card2, { title: "Financial view", right: /* @__PURE__ */ jsx25("span", { style: { fontSize: 12, color: M6.muted }, children: grp === "prod" ? `${fvRows.length} products` : `${catRows.length} categories` }), children: [
-      /* @__PURE__ */ jsx25(SegmentToggle, { options: [{ id: "cat", label: "Category" }, { id: "prod", label: "Product" }], value: grp, onChange: setGrp, label: "Group by", full: true }),
-      /* @__PURE__ */ jsx25("div", { style: { height: 6 } }),
-      /* @__PURE__ */ jsx25(
+    ] }), children: /* @__PURE__ */ jsx26(BiggestFixes, { items: cm1Rule.items, bar: margin.bars.cm1, variant: "mobile", onSimulate: simulate, onAll: () => setFixesOpen(true) }) }),
+    steps.length > 2 && /* @__PURE__ */ jsx26(Card2, { title: "Where each rupee goes", sub: `gross to ${inProgress && !overall ? "net" : "profit after ads"} \xB7 \u25B2/\u25BC vs previous period`, children: /* @__PURE__ */ jsx26(Ladder, { steps }) }),
+    (fvRows || []).length > 0 && /* @__PURE__ */ jsxs23(Card2, { title: "Financial view", right: /* @__PURE__ */ jsx26("span", { style: { fontSize: 12, color: M6.muted }, children: grp === "prod" ? `${fvRows.length} products` : `${catRows.length} categories` }), children: [
+      /* @__PURE__ */ jsx26(SegmentToggle, { options: [{ id: "cat", label: "Category" }, { id: "prod", label: "Product" }], value: grp, onChange: setGrp, label: "Group by", full: true }),
+      /* @__PURE__ */ jsx26("div", { style: { height: 6 } }),
+      /* @__PURE__ */ jsx26(
         MobileRankedList,
         {
           noun: grp === "prod" ? "products" : "categories",
@@ -129358,25 +129423,25 @@ function PnLMobileView({
         grp
       )
     ] }),
-    storeRows?.length > 0 && /* @__PURE__ */ jsx25(StoresCard, { rows: storeRows, renderTable: renderStoreTable }),
-    tools.length > 0 && /* @__PURE__ */ jsx25(Card2, { title: "Tools", right: /* @__PURE__ */ jsx25("span", { style: { fontSize: 12, color: M6.muted }, children: title }), children: tools.map((t, i) => /* @__PURE__ */ jsxs23(
+    storeRows?.length > 0 && /* @__PURE__ */ jsx26(StoresCard, { rows: storeRows, renderTable: renderStoreTable }),
+    tools.length > 0 && /* @__PURE__ */ jsx26(Card2, { title: "Tools", right: /* @__PURE__ */ jsx26("span", { style: { fontSize: 12, color: M6.muted }, children: title }), children: tools.map((t, i) => /* @__PURE__ */ jsxs23(
       "button",
       {
         type: "button",
         onClick: () => onTool(t.id),
         style: { display: "grid", gridTemplateColumns: "32px minmax(0,1fr) 14px", alignItems: "center", gap: 10, width: "100%", minHeight: 56, padding: "6px 0", border: "none", borderBottom: i < tools.length - 1 ? `1px solid ${M6.line}` : "none", background: "transparent", textAlign: "left", fontFamily: "var(--font)", color: M6.ink, cursor: "pointer" },
         children: [
-          /* @__PURE__ */ jsx25("span", { "aria-hidden": "true", style: { width: 32, height: 32, borderRadius: 10, background: M6.soft, display: "grid", placeItems: "center", color: M6.green, fontSize: 15 }, children: t.icon }),
+          /* @__PURE__ */ jsx26("span", { "aria-hidden": "true", style: { width: 32, height: 32, borderRadius: 10, background: M6.soft, display: "grid", placeItems: "center", color: M6.green, fontSize: 15 }, children: t.icon }),
           /* @__PURE__ */ jsxs23("span", { style: { minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx25("b", { style: { display: "block", fontSize: 13.5 }, children: t.label }),
-            /* @__PURE__ */ jsx25("span", { style: { display: "block", fontSize: 12, color: M6.muted }, children: t.desc })
+            /* @__PURE__ */ jsx26("b", { style: { display: "block", fontSize: 13.5 }, children: t.label }),
+            /* @__PURE__ */ jsx26("span", { style: { display: "block", fontSize: 12, color: M6.muted }, children: t.desc })
           ] }),
-          /* @__PURE__ */ jsx25("span", { "aria-hidden": "true", style: { color: M6.muted, fontSize: 16 }, children: "\u203A" })
+          /* @__PURE__ */ jsx26("span", { "aria-hidden": "true", style: { color: M6.muted, fontSize: 16 }, children: "\u203A" })
         ]
       },
       t.id
     )) }),
-    /* @__PURE__ */ jsx25(
+    /* @__PURE__ */ jsx26(
       FullScreenList,
       {
         open: !!rule,
@@ -129391,7 +129456,7 @@ function PnLMobileView({
         ...productListProps
       }
     ),
-    /* @__PURE__ */ jsx25(
+    /* @__PURE__ */ jsx26(
       FullScreenList,
       {
         open: !!quad,
@@ -129406,7 +129471,7 @@ function PnLMobileView({
         ...productListProps
       }
     ),
-    /* @__PURE__ */ jsx25(
+    /* @__PURE__ */ jsx26(
       FullScreenList,
       {
         open: fixesOpen,
@@ -129420,7 +129485,7 @@ function PnLMobileView({
         ...productListProps
       }
     ),
-    /* @__PURE__ */ jsx25(
+    /* @__PURE__ */ jsx26(
       FullScreenList,
       {
         open: !!catOpen,
@@ -129434,7 +129499,7 @@ function PnLMobileView({
         onSelect: (r) => openProduct(rowKey(r))
       }
     ),
-    /* @__PURE__ */ jsx25(BottomSheet, { open: !!sheetRow, onClose: () => setSheetKey(null), title: sheetRow?.sc || "", children: sheetRow && /* @__PURE__ */ jsx25(
+    /* @__PURE__ */ jsx26(BottomSheet, { open: !!sheetRow, onClose: () => setSheetKey(null), title: sheetRow?.sc || "", children: sheetRow && /* @__PURE__ */ jsx26(
       ProductSheet,
       {
         row: sheetRow,
@@ -129467,7 +129532,7 @@ function cap(s) {
 }
 
 // .pnl-src/src/pnl/PnLChannelTab.jsx
-import { Fragment as Fragment12, jsx as jsx26, jsxs as jsxs24 } from "react/jsx-runtime";
+import { Fragment as Fragment12, jsx as jsx27, jsxs as jsxs24 } from "react/jsx-runtime";
 var NOT_AVAILABLE = "Not available";
 function PnLSparkKpiCard({ label, value, sparkData = [], accent }) {
   const unavailable = value === NOT_AVAILABLE;
@@ -129496,16 +129561,16 @@ function PnLSparkKpiCard({ label, value, sparkData = [], accent }) {
   }, "") : "";
   const fill = !flat && path ? `${path} L${coords[coords.length - 1][0]},${H} L${coords[0][0]},${H} Z` : "";
   return /* @__PURE__ */ jsxs24("div", { style: { background: "#fff", border: `1px solid ${C.border}`, borderRadius: 12, padding: "0 14px", display: "flex", alignItems: "center", height: 45, gap: 0 }, children: [
-    /* @__PURE__ */ jsx26("div", { style: { flex: 1, fontSize: 13, fontWeight: 700, color: C.t2, letterSpacing: ".03em", textTransform: "uppercase" }, children: label }),
+    /* @__PURE__ */ jsx27("div", { style: { flex: 1, fontSize: 13, fontWeight: 700, color: C.t2, letterSpacing: ".03em", textTransform: "uppercase" }, children: label }),
     coords.length > 1 ? /* @__PURE__ */ jsxs24("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: { overflow: "hidden", flexShrink: 0, borderRadius: 4 }, children: [
-      /* @__PURE__ */ jsx26("defs", { children: /* @__PURE__ */ jsxs24("linearGradient", { id: gid, x1: "0", y1: "0", x2: "0", y2: "1", children: [
-        /* @__PURE__ */ jsx26("stop", { offset: "0%", stopColor: spark, stopOpacity: "0.28" }),
-        /* @__PURE__ */ jsx26("stop", { offset: "100%", stopColor: spark, stopOpacity: "0.02" })
+      /* @__PURE__ */ jsx27("defs", { children: /* @__PURE__ */ jsxs24("linearGradient", { id: gid, x1: "0", y1: "0", x2: "0", y2: "1", children: [
+        /* @__PURE__ */ jsx27("stop", { offset: "0%", stopColor: spark, stopOpacity: "0.28" }),
+        /* @__PURE__ */ jsx27("stop", { offset: "100%", stopColor: spark, stopOpacity: "0.02" })
       ] }) }),
-      fill && /* @__PURE__ */ jsx26("path", { d: fill, fill: `url(#${gid})` }),
-      /* @__PURE__ */ jsx26("path", { d: path, fill: "none", stroke: spark, strokeWidth: "1.8", strokeLinejoin: "round", strokeLinecap: "round" })
-    ] }) : /* @__PURE__ */ jsx26("div", { style: { width: W, flexShrink: 0 } }),
-    /* @__PURE__ */ jsx26("div", { style: unavailable ? { width: 90, fontSize: 12, fontWeight: 600, color: C.t3, lineHeight: 1.1, textAlign: "right", paddingLeft: 8, whiteSpace: "nowrap" } : { width: 90, fontSize: 15, fontWeight: 800, color: accent || C.t1, lineHeight: 1.1, textAlign: "right", paddingLeft: 8, whiteSpace: "nowrap" }, children: value })
+      fill && /* @__PURE__ */ jsx27("path", { d: fill, fill: `url(#${gid})` }),
+      /* @__PURE__ */ jsx27("path", { d: path, fill: "none", stroke: spark, strokeWidth: "1.8", strokeLinejoin: "round", strokeLinecap: "round" })
+    ] }) : /* @__PURE__ */ jsx27("div", { style: { width: W, flexShrink: 0 } }),
+    /* @__PURE__ */ jsx27("div", { style: unavailable ? { width: 90, fontSize: 12, fontWeight: 600, color: C.t3, lineHeight: 1.1, textAlign: "right", paddingLeft: 8, whiteSpace: "nowrap" } : { width: 90, fontSize: 15, fontWeight: 800, color: accent || C.t1, lineHeight: 1.1, textAlign: "right", paddingLeft: 8, whiteSpace: "nowrap" }, children: value })
   ] });
 }
 var TREND_METRICS = [
@@ -129538,7 +129603,7 @@ function MetricPicker({ options, selected, onToggle, onSelectAll, onClearAll, co
       "Metrics (",
       selected.length,
       ") ",
-      /* @__PURE__ */ jsx26("span", { style: { fontSize: 9, color: C.t3 }, children: open ? "\u25B2" : "\u25BC" })
+      /* @__PURE__ */ jsx27("span", { style: { fontSize: 9, color: C.t3 }, children: open ? "\u25B2" : "\u25BC" })
     ] }),
     open && /* @__PURE__ */ jsxs24("div", { style: { position: "absolute", top: "100%", right: 0, marginTop: 4, background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,.12)", padding: 6, zIndex: 20, minWidth: 150 }, children: [
       /* @__PURE__ */ jsxs24(
@@ -129548,7 +129613,7 @@ function MetricPicker({ options, selected, onToggle, onSelectAll, onClearAll, co
           onMouseEnter: (e) => e.currentTarget.style.background = C.bg,
           onMouseLeave: (e) => e.currentTarget.style.background = "transparent",
           children: [
-            /* @__PURE__ */ jsx26("input", { type: "checkbox", checked: allSelected, onChange: () => allSelected ? onClearAll() : onSelectAll(), style: { accentColor: C.acc, cursor: "pointer" } }),
+            /* @__PURE__ */ jsx27("input", { type: "checkbox", checked: allSelected, onChange: () => allSelected ? onClearAll() : onSelectAll(), style: { accentColor: C.acc, cursor: "pointer" } }),
             "Select All"
           ]
         }
@@ -129560,8 +129625,8 @@ function MetricPicker({ options, selected, onToggle, onSelectAll, onClearAll, co
           onMouseEnter: (e) => e.currentTarget.style.background = C.bg,
           onMouseLeave: (e) => e.currentTarget.style.background = "transparent",
           children: [
-            /* @__PURE__ */ jsx26("input", { type: "checkbox", checked: selected.includes(m.key), onChange: () => onToggle(m.key), style: { accentColor: C.acc, cursor: "pointer" } }),
-            /* @__PURE__ */ jsx26("span", { style: { width: 8, height: 8, borderRadius: "50%", background: m.color || C.acc, flexShrink: 0 } }),
+            /* @__PURE__ */ jsx27("input", { type: "checkbox", checked: selected.includes(m.key), onChange: () => onToggle(m.key), style: { accentColor: C.acc, cursor: "pointer" } }),
+            /* @__PURE__ */ jsx27("span", { style: { width: 8, height: 8, borderRadius: "50%", background: m.color || C.acc, flexShrink: 0 } }),
             m.label
           ]
         },
@@ -129581,7 +129646,7 @@ function PnLWaterfallCard({ gross, net, gm, cm1, cm2, showMarketing, actualNet =
     showMarketing && cm2 != null && { label: "CM2", value: cm2, tone: "total", pct: pcts.cm2 }
   ].filter(Boolean);
   const scaleMax = Math.max(gross, 1);
-  return /* @__PURE__ */ jsx26(Card, { fill: true, title: "Contribution Waterfall", style: { width: "100%" }, children: /* @__PURE__ */ jsx26("div", { style: { display: "flex", flexDirection: "column", gap: 10, height: "100%", justifyContent: "center" }, children: steps.map((s, i) => {
+  return /* @__PURE__ */ jsx27(Card, { fill: true, title: "Contribution Waterfall", style: { width: "100%" }, children: /* @__PURE__ */ jsx27("div", { style: { display: "flex", flexDirection: "column", gap: 10, height: "100%", justifyContent: "center" }, children: steps.map((s, i) => {
     const barPct = Math.max(Math.abs(s.value) > 0 ? 3 : 0, Math.min(100, Math.abs(s.value) / scaleMax * 100));
     const negative = s.value < 0;
     const color = s.tone === "cost" ? C.t3 : s.tone === "total" ? s.value < 0 ? C.red.tx : C.green.tx : s.tone === "subtotal" ? C.acm : C.acc;
@@ -129592,7 +129657,7 @@ function PnLWaterfallCard({ gross, net, gm, cm1, cm2, showMarketing, actualNet =
       /* @__PURE__ */ jsxs24("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: s.tone === "start" || s.tone === "total" ? 12.5 : 11.5, fontWeight: s.tone === "start" || s.tone === "total" ? 700 : 500, color: s.tone === "start" || s.tone === "total" ? C.t1 : C.t2 }, children: [
         /* @__PURE__ */ jsxs24("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
           s.label,
-          s.info && /* @__PURE__ */ jsx26(InfoPopover, { title: "Credit notes", text: s.info, style: { width: 20, height: 20, margin: "-4px 0" } })
+          s.info && /* @__PURE__ */ jsx27(InfoPopover, { title: "Credit notes", text: s.info, style: { width: 20, height: 20, margin: "-4px 0" } })
         ] }),
         /* @__PURE__ */ jsxs24("span", { style: { display: "flex", alignItems: "baseline", gap: 6 }, children: [
           s.tone !== "start" && /* @__PURE__ */ jsxs24("span", { style: { fontSize: 10.5, fontWeight: 600, color: C.t3 }, children: [
@@ -129605,7 +129670,7 @@ function PnLWaterfallCard({ gross, net, gm, cm1, cm2, showMarketing, actualNet =
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ jsx26("div", { style: { position: "relative", height: 14, background: C.bg, borderRadius: 4, overflow: "hidden" }, children: /* @__PURE__ */ jsx26("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: gradient, borderRadius: 4, transition: "width 120ms ease-out" } }) })
+      /* @__PURE__ */ jsx27("div", { style: { position: "relative", height: 14, background: C.bg, borderRadius: 4, overflow: "hidden" }, children: /* @__PURE__ */ jsx27("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: gradient, borderRadius: 4, transition: "width 120ms ease-out" } }) })
     ] }, i);
   }) }) });
 }
@@ -129684,29 +129749,29 @@ function PnLTrendCard({ title, daily, dailyPnL, grossColor, grossGradId, boxHeig
   })();
   const mobSelStyle = { ...selStyle, fontSize: 10, padding: "2px 4px" };
   return /* @__PURE__ */ jsxs24(Card, { fill: true, title: isMob ? "Revenue Trend" : title, style: isMob ? { width: "100%" } : boxHeight ? { height: boxHeight, width: "100%" } : void 0, action: /* @__PURE__ */ jsxs24("div", { style: { display: "flex", gap: isMob ? 4 : 6 }, children: [
-    /* @__PURE__ */ jsx26(MetricPicker, { options: availableMetrics, selected: selectedKeys, onToggle: toggleMetric, onSelectAll: selectAllMetrics, onClearAll: clearAllMetrics, compact: isMob }),
-    /* @__PURE__ */ jsx26("select", { value: groupBy, onChange: (e) => setGroupBy(e.target.value), style: isMob ? mobSelStyle : selStyle, children: GROUP_OPTS.map((x) => /* @__PURE__ */ jsx26("option", { value: x.id, children: x.label }, x.id)) })
+    /* @__PURE__ */ jsx27(MetricPicker, { options: availableMetrics, selected: selectedKeys, onToggle: toggleMetric, onSelectAll: selectAllMetrics, onClearAll: clearAllMetrics, compact: isMob }),
+    /* @__PURE__ */ jsx27("select", { value: groupBy, onChange: (e) => setGroupBy(e.target.value), style: isMob ? mobSelStyle : selStyle, children: GROUP_OPTS.map((x) => /* @__PURE__ */ jsx27("option", { value: x.id, children: x.label }, x.id)) })
   ] }), children: [
-    selectedMetrics.length === 0 ? /* @__PURE__ */ jsx26("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.t3, fontSize: 12 }, children: "Select at least one metric to plot" }) : /* @__PURE__ */ jsx26("div", { style: isMob ? { margin: "0 -28px" } : {}, children: /* @__PURE__ */ jsx26(import_recharts.ResponsiveContainer, { width: "100%", height: isMob ? 220 : "100%", minHeight: 220, children: /* @__PURE__ */ jsxs24(import_recharts.ComposedChart, { data: grouped, margin: { top: 4, right: isMob ? 44 : 40, bottom: 0, left: isMob ? 44 : 0 }, children: [
+    selectedMetrics.length === 0 ? /* @__PURE__ */ jsx27("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.t3, fontSize: 12 }, children: "Select at least one metric to plot" }) : /* @__PURE__ */ jsx27("div", { style: isMob ? { margin: "0 -28px" } : {}, children: /* @__PURE__ */ jsx27(import_recharts.ResponsiveContainer, { width: "100%", height: isMob ? 220 : "100%", minHeight: 220, children: /* @__PURE__ */ jsxs24(import_recharts.ComposedChart, { data: grouped, margin: { top: 4, right: isMob ? 44 : 40, bottom: 0, left: isMob ? 44 : 0 }, children: [
       /* @__PURE__ */ jsxs24("defs", { children: [
         /* @__PURE__ */ jsxs24("linearGradient", { id: gradId, x1: "0", y1: "0", x2: "0", y2: "1", children: [
-          /* @__PURE__ */ jsx26("stop", { offset: "5%", stopColor: grossColor, stopOpacity: 0.2 }),
-          /* @__PURE__ */ jsx26("stop", { offset: "95%", stopColor: grossColor, stopOpacity: 0 })
+          /* @__PURE__ */ jsx27("stop", { offset: "5%", stopColor: grossColor, stopOpacity: 0.2 }),
+          /* @__PURE__ */ jsx27("stop", { offset: "95%", stopColor: grossColor, stopOpacity: 0 })
         ] }),
         /* @__PURE__ */ jsxs24("linearGradient", { id: gradId + "_net", x1: "0", y1: "0", x2: "0", y2: "1", children: [
-          /* @__PURE__ */ jsx26("stop", { offset: "5%", stopColor: "#0D9E68", stopOpacity: 0.1 }),
-          /* @__PURE__ */ jsx26("stop", { offset: "95%", stopColor: "#0D9E68", stopOpacity: 0 })
+          /* @__PURE__ */ jsx27("stop", { offset: "5%", stopColor: "#0D9E68", stopOpacity: 0.1 }),
+          /* @__PURE__ */ jsx27("stop", { offset: "95%", stopColor: "#0D9E68", stopOpacity: 0 })
         ] })
       ] }),
-      /* @__PURE__ */ jsx26(import_recharts.CartesianGrid, { strokeDasharray: "3 3", stroke: C.border, vertical: false }),
-      /* @__PURE__ */ jsx26(import_recharts.XAxis, { dataKey: "date", tick: { fontSize: 10, fill: C.t3 }, tickFormatter: (d) => d?.slice(5), ticks: isMob ? mobXTicks : void 0, height: isMob ? 24 : 20 }),
-      hasAxis("rev") && /* @__PURE__ */ jsx26(import_recharts.YAxis, { yAxisId: "rev", tick: { fontSize: 10, fill: C.t3 }, tickFormatter: fmtTick, width: 55, hide: isMob }),
-      hasAxis("units") && /* @__PURE__ */ jsx26(import_recharts.YAxis, { yAxisId: "units", orientation: "right", tick: { fontSize: 10, fill: "#2E74CC" }, tickFormatter: (v) => fmtN(v), width: 36, hide: isMob }),
-      hasAxis("pct") && /* @__PURE__ */ jsx26(import_recharts.YAxis, { yAxisId: "pct", orientation: "right", tick: { fontSize: 10, fill: "#9B56B6" }, tickFormatter: (v) => `${v.toFixed(0)}%`, width: 40, hide: isMob || hasAxis("units") }),
-      /* @__PURE__ */ jsx26(import_recharts.Tooltip, { content: ({ active, payload, label }) => active && payload?.length ? /* @__PURE__ */ jsxs24("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 7, padding: "7px 11px", fontSize: 11 }, children: [
-        /* @__PURE__ */ jsx26("div", { style: { fontWeight: 700, marginBottom: 4, color: C.t2 }, children: label?.slice(5) || label }),
+      /* @__PURE__ */ jsx27(import_recharts.CartesianGrid, { strokeDasharray: "3 3", stroke: C.border, vertical: false }),
+      /* @__PURE__ */ jsx27(import_recharts.XAxis, { dataKey: "date", tick: { fontSize: 10, fill: C.t3 }, tickFormatter: (d) => d?.slice(5), ticks: isMob ? mobXTicks : void 0, height: isMob ? 24 : 20 }),
+      hasAxis("rev") && /* @__PURE__ */ jsx27(import_recharts.YAxis, { yAxisId: "rev", tick: { fontSize: 10, fill: C.t3 }, tickFormatter: fmtTick, width: 55, hide: isMob }),
+      hasAxis("units") && /* @__PURE__ */ jsx27(import_recharts.YAxis, { yAxisId: "units", orientation: "right", tick: { fontSize: 10, fill: "#2E74CC" }, tickFormatter: (v) => fmtN(v), width: 36, hide: isMob }),
+      hasAxis("pct") && /* @__PURE__ */ jsx27(import_recharts.YAxis, { yAxisId: "pct", orientation: "right", tick: { fontSize: 10, fill: "#9B56B6" }, tickFormatter: (v) => `${v.toFixed(0)}%`, width: 40, hide: isMob || hasAxis("units") }),
+      /* @__PURE__ */ jsx27(import_recharts.Tooltip, { content: ({ active, payload, label }) => active && payload?.length ? /* @__PURE__ */ jsxs24("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 7, padding: "7px 11px", fontSize: 11 }, children: [
+        /* @__PURE__ */ jsx27("div", { style: { fontWeight: 700, marginBottom: 4, color: C.t2 }, children: label?.slice(5) || label }),
         payload.map((p) => /* @__PURE__ */ jsxs24("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
-          /* @__PURE__ */ jsx26("span", { style: { width: 7, height: 7, borderRadius: "50%", background: p.color, display: "inline-block", flexShrink: 0 } }),
+          /* @__PURE__ */ jsx27("span", { style: { width: 7, height: 7, borderRadius: "50%", background: p.color, display: "inline-block", flexShrink: 0 } }),
           /* @__PURE__ */ jsxs24("span", { style: { color: C.t2 }, children: [
             p.name,
             ": ",
@@ -129714,8 +129779,8 @@ function PnLTrendCard({ title, daily, dailyPnL, grossColor, grossGradId, boxHeig
           ] })
         ] }, p.name))
       ] }) : null }),
-      !isMob && /* @__PURE__ */ jsx26(import_recharts.Legend, { ...chartLegendProps({ fontSize: 11 }) }),
-      selectedMetrics.map((m) => m.isArea ? /* @__PURE__ */ jsx26(
+      !isMob && /* @__PURE__ */ jsx27(import_recharts.Legend, { ...chartLegendProps({ fontSize: 11 }) }),
+      selectedMetrics.map((m) => m.isArea ? /* @__PURE__ */ jsx27(
         import_recharts.Area,
         {
           yAxisId: m.axis,
@@ -129729,7 +129794,7 @@ function PnLTrendCard({ title, daily, dailyPnL, grossColor, grossGradId, boxHeig
           strokeDasharray: isMob ? void 0 : m.dash
         },
         m.key
-      ) : /* @__PURE__ */ jsx26(
+      ) : /* @__PURE__ */ jsx27(
         import_recharts.Line,
         {
           yAxisId: m.axis,
@@ -129745,8 +129810,8 @@ function PnLTrendCard({ title, daily, dailyPnL, grossColor, grossGradId, boxHeig
         m.key
       ))
     ] }) }) }),
-    isMob && selectedMetrics.length > 0 && /* @__PURE__ */ jsx26("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 10, justifyContent: "center" }, children: selectedMetrics.map((m) => /* @__PURE__ */ jsxs24("div", { style: { display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: C.t2 }, children: [
-      /* @__PURE__ */ jsx26("span", { style: { width: 10, height: 3, background: m.color || grossColor, display: "inline-block", borderRadius: 2 } }),
+    isMob && selectedMetrics.length > 0 && /* @__PURE__ */ jsx27("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 10, justifyContent: "center" }, children: selectedMetrics.map((m) => /* @__PURE__ */ jsxs24("div", { style: { display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: C.t2 }, children: [
+      /* @__PURE__ */ jsx27("span", { style: { width: 10, height: 3, background: m.color || grossColor, display: "inline-block", borderRadius: 2 } }),
       m.label
     ] }, m.key)) })
   ] });
@@ -129796,7 +129861,7 @@ function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prev
       "%"
     ] });
   };
-  const noDelta = (title2) => /* @__PURE__ */ jsx26("span", { title: title2, style: { fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: C.bg, color: C.t3, flexShrink: 0 }, children: "\u2014" });
+  const noDelta = (title2) => /* @__PURE__ */ jsx27("span", { title: title2, style: { fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: C.bg, color: C.t3, flexShrink: 0 }, children: "\u2014" });
   const prevStatus = prevSummary2?.status || "off";
   const prevBadge = (cur, key, invert = false) => {
     if (prevStatus === "off" || cur == null) return null;
@@ -129851,7 +129916,7 @@ function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prev
   const heroSpark = dailyArr.map((d) => ({ cur: d.rev || 0 }));
   const heroSub = grossOfTotalPct != null ? `${fmtN(units)} units \xB7 ${grossOfTotalPct.toFixed(1)}% of total` : `${fmtN(units)} units${note ? ` \xB7 ${note}` : ""}`;
   if (mobileLayout && mobileExtras) {
-    return /* @__PURE__ */ jsx26(
+    return /* @__PURE__ */ jsx27(
       PnLMobileView,
       {
         tab,
@@ -129886,61 +129951,61 @@ function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prev
     );
   }
   const heroCard = /* @__PURE__ */ jsxs24("div", { className: "kpi-card sales-kpi-hero", style: { display: "flex", flexDirection: "column", gap: 8, padding: "16px 18px", background: `linear-gradient(135deg, ${C.acl}66 0%, ${C.card} 60%)` }, children: [
-    /* @__PURE__ */ jsx26("div", { className: "kpi-label", style: { fontSize: 11 }, children: "Gross Revenue Inc GST" }),
+    /* @__PURE__ */ jsx27("div", { className: "kpi-label", style: { fontSize: 11 }, children: "Gross Revenue Inc GST" }),
     /* @__PURE__ */ jsxs24("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 6 }, children: [
-      /* @__PURE__ */ jsx26("div", { className: "kpi-value", style: { fontSize: 32, fontWeight: 800, whiteSpace: "nowrap" }, children: fmtSigned(gross) }),
+      /* @__PURE__ */ jsx27("div", { className: "kpi-value", style: { fontSize: 32, fontWeight: 800, whiteSpace: "nowrap" }, children: fmtSigned(gross) }),
       grossBadge
     ] }),
-    /* @__PURE__ */ jsx26("div", { className: "kpi-sub", style: { fontSize: 13 }, children: heroSub }),
-    /* @__PURE__ */ jsx26("div", { style: { height: 30, flexShrink: 0 }, children: /* @__PURE__ */ jsx26(import_recharts.ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxs24(import_recharts.AreaChart, { data: heroSpark, margin: { top: 4, right: 0, bottom: 0, left: 0 }, children: [
-      /* @__PURE__ */ jsx26("defs", { children: /* @__PURE__ */ jsxs24("linearGradient", { id: `${gradId}Hero`, x1: "0", y1: "0", x2: "0", y2: "1", children: [
-        /* @__PURE__ */ jsx26("stop", { offset: "5%", stopColor: C.acc, stopOpacity: 0.25 }),
-        /* @__PURE__ */ jsx26("stop", { offset: "95%", stopColor: C.acc, stopOpacity: 0 })
+    /* @__PURE__ */ jsx27("div", { className: "kpi-sub", style: { fontSize: 13 }, children: heroSub }),
+    /* @__PURE__ */ jsx27("div", { style: { height: 30, flexShrink: 0 }, children: /* @__PURE__ */ jsx27(import_recharts.ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxs24(import_recharts.AreaChart, { data: heroSpark, margin: { top: 4, right: 0, bottom: 0, left: 0 }, children: [
+      /* @__PURE__ */ jsx27("defs", { children: /* @__PURE__ */ jsxs24("linearGradient", { id: `${gradId}Hero`, x1: "0", y1: "0", x2: "0", y2: "1", children: [
+        /* @__PURE__ */ jsx27("stop", { offset: "5%", stopColor: C.acc, stopOpacity: 0.25 }),
+        /* @__PURE__ */ jsx27("stop", { offset: "95%", stopColor: C.acc, stopOpacity: 0 })
       ] }) }),
-      /* @__PURE__ */ jsx26(import_recharts.Area, { type: "monotone", dataKey: "cur", name: "Gross Revenue", stroke: C.acc, strokeWidth: 2, fill: `url(#${gradId}Hero)`, dot: false, connectNulls: true }),
-      /* @__PURE__ */ jsx26(import_recharts.Tooltip, { content: ({ active, payload }) => active && payload?.length ? /* @__PURE__ */ jsx26("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "4px 8px", fontSize: 10 }, children: fmtSigned(payload[0].value) }) : null })
+      /* @__PURE__ */ jsx27(import_recharts.Area, { type: "monotone", dataKey: "cur", name: "Gross Revenue", stroke: C.acc, strokeWidth: 2, fill: `url(#${gradId}Hero)`, dot: false, connectNulls: true }),
+      /* @__PURE__ */ jsx27(import_recharts.Tooltip, { content: ({ active, payload }) => active && payload?.length ? /* @__PURE__ */ jsx27("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "4px 8px", fontSize: 10 }, children: fmtSigned(payload[0].value) }) : null })
     ] }) }) })
   ] });
   return /* @__PURE__ */ jsxs24("div", { style: { display: "flex", flexDirection: "column", gap: 14 }, children: [
     inProgress && /* @__PURE__ */ jsxs24("div", { role: "note", style: { display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 10, background: C.card, border: `1px solid ${C.border}`, fontSize: 12.5, color: C.t2 }, children: [
-      /* @__PURE__ */ jsx26("span", { style: { flexShrink: 0, fontSize: 11, fontWeight: 700, color: "#B45309", border: "1px solid #B45309", borderRadius: 999, padding: "1px 8px" }, children: "In progress" }),
-      /* @__PURE__ */ jsx26("span", { children: inProgress })
+      /* @__PURE__ */ jsx27("span", { style: { flexShrink: 0, fontSize: 11, fontWeight: 700, color: "#B45309", border: "1px solid #B45309", borderRadius: 999, padding: "1px 8px" }, children: "In progress" }),
+      /* @__PURE__ */ jsx27("span", { children: inProgress })
     ] }),
-    isMob && /* @__PURE__ */ jsx26("div", { className: "ads-kpi-list", style: { display: "flex", flexDirection: "column", gap: 10 }, children: (kpiSummary ? mobKpisWithSummary : mobKpisSimple).map((k) => /* @__PURE__ */ jsx26(PnLSparkKpiCard, { label: k.label, value: k.value, sparkData: k.spark, accent: k.accent }, k.label)) }),
+    isMob && /* @__PURE__ */ jsx27("div", { className: "ads-kpi-list", style: { display: "flex", flexDirection: "column", gap: 10 }, children: (kpiSummary ? mobKpisWithSummary : mobKpisSimple).map((k) => /* @__PURE__ */ jsx27(PnLSparkKpiCard, { label: k.label, value: k.value, sparkData: k.spark, accent: k.accent }, k.label)) }),
     kpiSummary ? /* @__PURE__ */ jsxs24("div", { className: isMob ? "mob-hidden" : "", style: { display: "grid", gridTemplateColumns: "1.2fr 5fr", gap: 10, alignItems: "stretch" }, children: [
       heroCard,
       /* @__PURE__ */ jsxs24("div", { style: { display: "grid", gridTemplateColumns: `repeat(${Math.ceil((showMarketing ? spendAllocated ? 8 : 9 : 7) / 2)},1fr)`, gridTemplateRows: "repeat(2,1fr)", gap: 10, alignItems: "stretch" }, children: [
-        !showMarketing && /* @__PURE__ */ jsx26(KPICard, { label: "ASP", value: `\u20B9${Math.round(asp).toLocaleString("en-IN")}`, sub: "ASP Inc GST", plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: "Net Revenue", value: fmtSigned(net), sub: returnsNotCaptured ? "= Gross ex GST (returns not captured)" : netSub ? netSub : gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : void 0, badge: netBadge, plain: true }),
-        returnsNotCaptured ? /* @__PURE__ */ jsx26(KPICard, { label: "Returns", value: NOT_AVAILABLE, sub: "Not captured for this channel", plain: true }) : /* @__PURE__ */ jsx26(KPICard, { label: "Returns", value: fmtSigned(returnRev), sub: `${returnPct} of Gross`, accent: !noReturnAccent && parseFloat(returnPct) > 15 ? "#7A1A1A" : void 0, badge: returnBadge, plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: "COGS", value: kpiSummary.cogs != null ? fmtSigned(kpiSummary.cogs) : NOT_AVAILABLE, sub: kpiSummary.cogs != null ? `${fmtPctSub(kpiSummary.cogsPct)} of ${onNet ? "actual net" : "Net Rev"}` : void 0, badge: cogsBadge, plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: marginInfo ? /* @__PURE__ */ jsxs24("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
+        !showMarketing && /* @__PURE__ */ jsx27(KPICard, { label: "ASP", value: `\u20B9${Math.round(asp).toLocaleString("en-IN")}`, sub: "ASP Inc GST", plain: true }),
+        /* @__PURE__ */ jsx27(KPICard, { label: "Net Revenue", value: fmtSigned(net), sub: returnsNotCaptured ? "= Gross ex GST (returns not captured)" : netSub ? netSub : gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : void 0, badge: netBadge, plain: true }),
+        returnsNotCaptured ? /* @__PURE__ */ jsx27(KPICard, { label: "Returns", value: NOT_AVAILABLE, sub: "Not captured for this channel", plain: true }) : /* @__PURE__ */ jsx27(KPICard, { label: "Returns", value: fmtSigned(returnRev), sub: `${returnPct} of Gross`, accent: !noReturnAccent && parseFloat(returnPct) > 15 ? "#7A1A1A" : void 0, badge: returnBadge, plain: true }),
+        /* @__PURE__ */ jsx27(KPICard, { label: "COGS", value: kpiSummary.cogs != null ? fmtSigned(kpiSummary.cogs) : NOT_AVAILABLE, sub: kpiSummary.cogs != null ? `${fmtPctSub(kpiSummary.cogsPct)} of ${onNet ? "actual net" : "Net Rev"}` : void 0, badge: cogsBadge, plain: true }),
+        /* @__PURE__ */ jsx27(KPICard, { label: marginInfo ? /* @__PURE__ */ jsxs24("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
           "Gross Margin",
-          /* @__PURE__ */ jsx26(InfoPopover, { title: "Credit notes", text: marginInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
+          /* @__PURE__ */ jsx27(InfoPopover, { title: "Credit notes", text: marginInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
         ] }) : "Gross Margin", value: kpiSummary.gm != null ? fmtSigned(kpiSummary.gm) : NOT_AVAILABLE, sub: kpiSummary.gm != null ? `GM% ${fmtPctSub(kpiSummary.gmPct)}${kpiSummary.gmPct != null ? onNet : ""}` : void 0, badge: gmBadge, plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: "SnD Cost", value: kpiSummary.snd != null ? fmtSigned(kpiSummary.snd) : NOT_AVAILABLE, sub: kpiSummary.snd != null ? `${fmtPctSub(kpiSummary.sndPct)} of ${onNet && kpiSummary.sndPct != null ? "actual net" : "Net Rev"}` : void 0, badge: sndBadge, plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: marginInfo ? /* @__PURE__ */ jsxs24("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
+        /* @__PURE__ */ jsx27(KPICard, { label: "SnD Cost", value: kpiSummary.snd != null ? fmtSigned(kpiSummary.snd) : NOT_AVAILABLE, sub: kpiSummary.snd != null ? `${fmtPctSub(kpiSummary.sndPct)} of ${onNet && kpiSummary.sndPct != null ? "actual net" : "Net Rev"}` : void 0, badge: sndBadge, plain: true }),
+        /* @__PURE__ */ jsx27(KPICard, { label: marginInfo ? /* @__PURE__ */ jsxs24("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
           "CM1",
-          /* @__PURE__ */ jsx26(InfoPopover, { title: "Credit notes", text: marginInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
+          /* @__PURE__ */ jsx27(InfoPopover, { title: "Credit notes", text: marginInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
         ] }) : "CM1", value: kpiSummary.cm1 != null ? fmtSigned(kpiSummary.cm1) : NOT_AVAILABLE, sub: kpiSummary.cm1 != null ? `CM1% ${fmtPctSub(kpiSummary.cm1Pct)}${kpiSummary.cm1Pct != null ? onNet : ""}` : void 0, accent: negAccent(kpiSummary.cm1), badge: cm1Badge, plain: true }),
         showMarketing && /* @__PURE__ */ jsxs24(Fragment12, { children: [
-          /* @__PURE__ */ jsx26(KPICard, { label: spendAllocated ? "Mktg (allocated 1.5% of Net)" : "Mktg Spend", value: kpiSummary.spend != null ? fmtSigned(kpiSummary.spend) : NOT_AVAILABLE, sub: kpiSummary.spend != null ? `${fmtPctSub(kpiSummary.spendPct)} of Net Rev` : "No ad spend source", badge: spendBadge, plain: true }),
-          !spendAllocated && /* @__PURE__ */ jsx26(KPICard, { label: "ROAS", value: kpiSummary.roas != null ? `${kpiSummary.roas.toFixed(2)}x` : NOT_AVAILABLE, sub: kpiSummary.roas != null ? "Gross Rev (Ex GST) / Spend" : void 0, accent: kpiSummary.roas != null ? kpiSummary.roas >= 2 ? "#0D9E68" : kpiSummary.roas >= 1 ? "#D97706" : "#B91C1C" : void 0, badge: roasBadge, plain: true }),
-          /* @__PURE__ */ jsx26(KPICard, { label: "CM2", value: kpiSummary.cm2 != null ? fmtSigned(kpiSummary.cm2) : NOT_AVAILABLE, sub: kpiSummary.cm2 != null ? `CM2% ${fmtPctSub(kpiSummary.cm2Pct)}${kpiSummary.cm2Pct != null ? onNet : ""}` : void 0, accent: negAccent(kpiSummary.cm2), badge: cm2Badge, plain: true })
+          /* @__PURE__ */ jsx27(KPICard, { label: spendAllocated ? "Mktg (allocated 1.5% of Net)" : "Mktg Spend", value: kpiSummary.spend != null ? fmtSigned(kpiSummary.spend) : NOT_AVAILABLE, sub: kpiSummary.spend != null ? `${fmtPctSub(kpiSummary.spendPct)} of Net Rev` : "No ad spend source", badge: spendBadge, plain: true }),
+          !spendAllocated && /* @__PURE__ */ jsx27(KPICard, { label: "ROAS", value: kpiSummary.roas != null ? `${kpiSummary.roas.toFixed(2)}x` : NOT_AVAILABLE, sub: kpiSummary.roas != null ? "Gross Rev (Ex GST) / Spend" : void 0, accent: kpiSummary.roas != null ? kpiSummary.roas >= 2 ? "#0D9E68" : kpiSummary.roas >= 1 ? "#D97706" : "#B91C1C" : void 0, badge: roasBadge, plain: true }),
+          /* @__PURE__ */ jsx27(KPICard, { label: "CM2", value: kpiSummary.cm2 != null ? fmtSigned(kpiSummary.cm2) : NOT_AVAILABLE, sub: kpiSummary.cm2 != null ? `CM2% ${fmtPctSub(kpiSummary.cm2Pct)}${kpiSummary.cm2Pct != null ? onNet : ""}` : void 0, accent: negAccent(kpiSummary.cm2), badge: cm2Badge, plain: true })
         ] })
       ] })
     ] }) : /* @__PURE__ */ jsxs24("div", { className: isMob ? "mob-hidden" : "", style: { display: "grid", gridTemplateColumns: "1.2fr 5fr", gap: 10, alignItems: "stretch" }, children: [
       heroCard,
       /* @__PURE__ */ jsxs24("div", { style: { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8, alignItems: "stretch" }, children: [
-        /* @__PURE__ */ jsx26(KPICard, { label: "Net Revenue", value: fmtSigned(net), sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : void 0, badge: netBadge, plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: "Returns", value: fmtSigned(returnRev), sub: `${returnPct} of gross`, accent: parseFloat(returnPct) > 15 ? "#7A1A1A" : void 0, badge: returnBadge, plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: "Orders", value: fmtN(orders), sub: `${fmtN(units)} units`, badge: ordersBadge, plain: true }),
-        /* @__PURE__ */ jsx26(KPICard, { label: "AOV / ASP", value: `\u20B9${Math.round(aov).toLocaleString("en-IN")}`, sub: `ASP \u20B9${Math.round(asp).toLocaleString("en-IN")}`, plain: true })
+        /* @__PURE__ */ jsx27(KPICard, { label: "Net Revenue", value: fmtSigned(net), sub: gross > 0 ? `${(net / gross * 100).toFixed(1)}% of gross` : void 0, badge: netBadge, plain: true }),
+        /* @__PURE__ */ jsx27(KPICard, { label: "Returns", value: fmtSigned(returnRev), sub: `${returnPct} of gross`, accent: parseFloat(returnPct) > 15 ? "#7A1A1A" : void 0, badge: returnBadge, plain: true }),
+        /* @__PURE__ */ jsx27(KPICard, { label: "Orders", value: fmtN(orders), sub: `${fmtN(units)} units`, badge: ordersBadge, plain: true }),
+        /* @__PURE__ */ jsx27(KPICard, { label: "AOV / ASP", value: `\u20B9${Math.round(aov).toLocaleString("en-IN")}`, sub: `ASP \u20B9${Math.round(asp).toLocaleString("en-IN")}`, plain: true })
       ] })
     ] }),
     /* @__PURE__ */ jsxs24("div", { style: { display: "flex", gap: 14, alignItems: "stretch", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx26("div", { style: { flex: "2 1 480px", display: "flex" }, children: /* @__PURE__ */ jsx26(PnLTrendCard, { title: `${title}${note ? ` \xB7 ${note}` : ""} \u2014 Revenue Trend`, daily, dailyPnL, grossColor, grossGradId: gradId, boxHeight: 300, showMarketing, hideUnits: hideTrendUnits }) }),
-      /* @__PURE__ */ jsx26("div", { style: { flex: "1 1 260px", display: "flex" }, children: /* @__PURE__ */ jsx26(
+      /* @__PURE__ */ jsx27("div", { style: { flex: "2 1 480px", display: "flex" }, children: /* @__PURE__ */ jsx27(PnLTrendCard, { title: `${title}${note ? ` \xB7 ${note}` : ""} \u2014 Revenue Trend`, daily, dailyPnL, grossColor, grossGradId: gradId, boxHeight: 300, showMarketing, hideUnits: hideTrendUnits }) }),
+      /* @__PURE__ */ jsx27("div", { style: { flex: "1 1 260px", display: "flex" }, children: /* @__PURE__ */ jsx27(
         PnLWaterfallCard,
         {
           gross,
@@ -129956,30 +130021,30 @@ function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prev
         }
       ) })
     ] }),
-    margin && !isMob && /* @__PURE__ */ jsx26(WatchlistCard, { result: margin, channel: title, activeRule: activeRuleObj?.id || null, onRule: (id) => {
+    margin && !isMob && /* @__PURE__ */ jsx27(WatchlistCard, { result: margin, channel: title, activeRule: activeRuleObj?.id || null, onRule: (id) => {
       setHighlightKey(null);
       setActiveRule(id);
     }, pendingPrev }),
-    margin && cm1Rule && !isMob && /* @__PURE__ */ jsxs24("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,3fr) minmax(0,2fr)", gap: 14 }, children: [
+    margin && cm1Rule && !isMob && /* @__PURE__ */ jsxs24("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,3fr) minmax(0,2fr)", gap: 14, alignItems: "start" }, children: [
       /* @__PURE__ */ jsxs24("div", { className: "kpi-card", style: { padding: "14px 16px" }, children: [
         /* @__PURE__ */ jsxs24("div", { style: { fontWeight: 700, fontSize: 14, color: C.t1, marginBottom: 6 }, children: [
           "Margin matrix ",
-          /* @__PURE__ */ jsx26("span", { style: { fontWeight: 400, fontSize: 12, color: C.t3 }, children: "\xB7 revenue vs CM1 % \xB7 click a dot to find it in the table" })
+          /* @__PURE__ */ jsx27("span", { style: { fontWeight: 400, fontSize: 12, color: C.t3 }, children: "\xB7 revenue vs CM1 % \xB7 click a dot to find it in the table" })
         ] }),
-        /* @__PURE__ */ jsx26(MarginMatrix, { rows: fvRows.filter((r) => margin.derived[`${r.cat}::${r.sc}`]?.material), bar: margin.bars.cm1, onSelect: selectProduct })
+        /* @__PURE__ */ jsx27(MarginMatrix, { rows: fvRows.filter((r) => margin.derived[`${r.cat}::${r.sc}`]?.material), bar: margin.bars.cm1, onSelect: selectProduct })
       ] }),
       /* @__PURE__ */ jsxs24("div", { className: "kpi-card", style: { padding: "14px 16px" }, children: [
-        /* @__PURE__ */ jsx26("div", { style: { fontWeight: 700, fontSize: 14, color: C.t1, marginBottom: 2 }, children: "Biggest fixes" }),
+        /* @__PURE__ */ jsx27("div", { style: { fontWeight: 700, fontSize: 14, color: C.t1, marginBottom: 2 }, children: "Biggest fixes" }),
         /* @__PURE__ */ jsxs24("div", { style: { fontSize: 12, color: C.t3, marginBottom: 4 }, children: [
           "\u20B9 CM1 below the ",
           margin.bars.cm1,
           "% bar, largest first"
         ] }),
-        /* @__PURE__ */ jsx26(BiggestFixes, { items: cm1Rule.items, bar: margin.bars.cm1, onSimulate })
+        /* @__PURE__ */ jsx27(BiggestFixes, { items: cm1Rule.items, bar: margin.bars.cm1, onSimulate })
       ] })
     ] }),
-    /* @__PURE__ */ jsx26("div", { ref: fvRef, style: { scrollMarginTop: 80 } }),
-    /* @__PURE__ */ jsx26(
+    /* @__PURE__ */ jsx27("div", { ref: fvRef, style: { scrollMarginTop: 80 } }),
+    /* @__PURE__ */ jsx27(
       PnLFinancialTable,
       {
         subCatData,
@@ -130160,17 +130225,17 @@ function ensureSegCss() {
 }
 
 // .pnl-src/src/shell/Seg.jsx
-import { jsx as jsx27, jsxs as jsxs25 } from "react/jsx-runtime";
+import { jsx as jsx28, jsxs as jsxs25 } from "react/jsx-runtime";
 var norm = (o) => Array.isArray(o) ? { v: o[0], label: o[1], ...o[2] || {} } : { v: o.id !== void 0 ? o.id : o.value, label: o.label, title: o.title, dot: o.dot, count: o.count, disabled: o.disabled };
 function Seg({ value, options, onChange: onChange2, label, className = "", style, as: As = "span", wrap = false }) {
   ensureSegCss();
-  return /* @__PURE__ */ jsx27(As, { className: `nseg${wrap ? " wrap" : ""}${className ? " " + className : ""}`, role: "group", "aria-label": label, style, children: options.map((o0) => {
+  return /* @__PURE__ */ jsx28(As, { className: `nseg${wrap ? " wrap" : ""}${className ? " " + className : ""}`, role: "group", "aria-label": label, style, children: options.map((o0) => {
     const o = norm(o0);
     const on = value === o.v;
     return /* @__PURE__ */ jsxs25("button", { type: "button", "aria-pressed": on, disabled: o.disabled, title: o.title, onClick: () => onChange2(o.v), children: [
-      o.dot && /* @__PURE__ */ jsx27("i", { className: "d", style: { background: o.dot } }),
+      o.dot && /* @__PURE__ */ jsx28("i", { className: "d", style: { background: o.dot } }),
       o.label,
-      o.count != null && /* @__PURE__ */ jsx27("em", { children: o.count })
+      o.count != null && /* @__PURE__ */ jsx28("em", { children: o.count })
     ] }, String(o.v));
   }) });
 }
@@ -130189,7 +130254,7 @@ function deltaView(value, { lowerIsBetter = false, unit = "%" } = {}) {
 
 // .pnl-src/src/overview/desktop/Spark.jsx
 init_define_import_meta_env();
-import { jsx as jsx28, jsxs as jsxs26 } from "react/jsx-runtime";
+import { jsx as jsx29, jsxs as jsxs26 } from "react/jsx-runtime";
 
 // .pnl-src/src/overview/desktop/useSalesPrev.js
 init_define_import_meta_env();
@@ -130361,7 +130426,7 @@ var isWeekend = (date) => {
 init_define_import_meta_env();
 
 // .pnl-src/src/overview/desktop/SalesTrend.jsx
-import { Fragment as Fragment13, jsx as jsx29, jsxs as jsxs27 } from "react/jsx-runtime";
+import { Fragment as Fragment13, jsx as jsx30, jsxs as jsxs27 } from "react/jsx-runtime";
 var G = "#1f5a3d";
 var CSS2 = `
 .st{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:var(--card-pad,18px 20px 14px);margin:0;min-width:0;font-variant-numeric:tabular-nums}
@@ -130448,46 +130513,46 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, sh
     prevLabel = `prev (${dayLabel(d.toISOString().slice(0, 10))})`;
   }
   return /* @__PURE__ */ jsxs27("div", { className: "st-chart", ref, children: [
-    /* @__PURE__ */ jsx29("style", { children: CHART_CSS }),
+    /* @__PURE__ */ jsx30("style", { children: CHART_CSS }),
     /* @__PURE__ */ jsxs27("svg", { width: w, height: H, onMouseMove: onMove, onMouseLeave: () => setHover(null), role: "img", "aria-label": `${metric.label} trend chart`, children: [
       ticks.map((t, i) => /* @__PURE__ */ jsxs27("g", { children: [
-        /* @__PURE__ */ jsx29("line", { x1: L, x2: w - R, y1: y(t), y2: y(t), stroke: "#eef0ee" }),
-        /* @__PURE__ */ jsx29("text", { x: L - 8, y: y(t) + 4, fontSize: "10.5", fill: "#7b847f", textAnchor: "end", children: t === 0 ? "0" : metric.axis(t) })
+        /* @__PURE__ */ jsx30("line", { x1: L, x2: w - R, y1: y(t), y2: y(t), stroke: "#eef0ee" }),
+        /* @__PURE__ */ jsx30("text", { x: L - 8, y: y(t) + 4, fontSize: "10.5", fill: "#7b847f", textAnchor: "end", children: t === 0 ? "0" : metric.axis(t) })
       ] }, i)),
-      shade && groupBy === "daily" && rows.map((r, i) => isWeekend(r.date) ? /* @__PURE__ */ jsx29("rect", { x: Math.max(L, x(i) - step / 2), width: Math.min(step, n2 > 1 ? step : iw), y: T, height: ih, fill: "#f3f5f3" }, r.date) : null),
-      shade && groupBy === "daily" && n2 <= 62 && rows.some((r) => isWeekend(r.date)) && /* @__PURE__ */ jsx29("text", { x: x(rows.findIndex((r) => isWeekend(r.date))), y: T - 4, fontSize: "10", fill: "#a3aaa6", textAnchor: "middle", children: "weekend" }),
+      shade && groupBy === "daily" && rows.map((r, i) => isWeekend(r.date) ? /* @__PURE__ */ jsx30("rect", { x: Math.max(L, x(i) - step / 2), width: Math.min(step, n2 > 1 ? step : iw), y: T, height: ih, fill: "#f3f5f3" }, r.date) : null),
+      shade && groupBy === "daily" && n2 <= 62 && rows.some((r) => isWeekend(r.date)) && /* @__PURE__ */ jsx30("text", { x: x(rows.findIndex((r) => isWeekend(r.date))), y: T - 4, fontSize: "10", fill: "#a3aaa6", textAnchor: "middle", children: "weekend" }),
       limit != null && /* @__PURE__ */ jsxs27("g", { children: [
-        /* @__PURE__ */ jsx29("line", { x1: L, x2: w - R, y1: y(limit), y2: y(limit), stroke: "#c0392b", strokeWidth: "1.3", strokeDasharray: "6 4" }),
+        /* @__PURE__ */ jsx30("line", { x1: L, x2: w - R, y1: y(limit), y2: y(limit), stroke: "#c0392b", strokeWidth: "1.3", strokeDasharray: "6 4" }),
         /* @__PURE__ */ jsxs27("text", { x: w - R, y: y(limit) - 5, fontSize: "10.5", fill: "#c0392b", textAnchor: "end", children: [
           "limit ",
           metric.axis(limit)
         ] })
       ] }),
-      prevPts.length > 1 && /* @__PURE__ */ jsx29("polyline", { points: prevPts.map((p) => p.join(",")).join(" "), fill: "none", stroke: "#9aa39e", strokeWidth: "1.6", strokeDasharray: "5 4" }),
-      main.length > 1 && /* @__PURE__ */ jsx29("polygon", { points: `${main[0][0]},${y(0)} ${main.map((p) => p.join(",")).join(" ")} ${main[main.length - 1][0]},${y(0)}`, fill: G, opacity: ".07" }),
-      main.length > 1 && /* @__PURE__ */ jsx29("polyline", { points: main.map((p) => p.join(",")).join(" "), fill: "none", stroke: G, strokeWidth: "2.6", strokeLinejoin: "round" }),
+      prevPts.length > 1 && /* @__PURE__ */ jsx30("polyline", { points: prevPts.map((p) => p.join(",")).join(" "), fill: "none", stroke: "#9aa39e", strokeWidth: "1.6", strokeDasharray: "5 4" }),
+      main.length > 1 && /* @__PURE__ */ jsx30("polygon", { points: `${main[0][0]},${y(0)} ${main.map((p) => p.join(",")).join(" ")} ${main[main.length - 1][0]},${y(0)}`, fill: G, opacity: ".07" }),
+      main.length > 1 && /* @__PURE__ */ jsx30("polyline", { points: main.map((p) => p.join(",")).join(" "), fill: "none", stroke: G, strokeWidth: "2.6", strokeLinejoin: "round" }),
       est != null && estPts.length > 1 && /* @__PURE__ */ jsxs27(Fragment13, { children: [
-        /* @__PURE__ */ jsx29("polyline", { points: estPts.map((p) => p.join(",")).join(" "), fill: "none", stroke: G, strokeWidth: "2.6", strokeLinejoin: "round", strokeOpacity: EST.fillOpacity, strokeDasharray: EST.dash }),
-        /* @__PURE__ */ jsx29("line", { x1: x(est), x2: x(est), y1: T, y2: T + ih, stroke: "#b9c2bd", strokeDasharray: EST.dash }),
-        /* @__PURE__ */ jsx29("text", { x: x(est) + 5, y: T + 10, fontSize: "10.5", fill: "#76807b", children: EST.word })
+        /* @__PURE__ */ jsx30("polyline", { points: estPts.map((p) => p.join(",")).join(" "), fill: "none", stroke: G, strokeWidth: "2.6", strokeLinejoin: "round", strokeOpacity: EST.fillOpacity, strokeDasharray: EST.dash }),
+        /* @__PURE__ */ jsx30("line", { x1: x(est), x2: x(est), y1: T, y2: T + ih, stroke: "#b9c2bd", strokeDasharray: EST.dash }),
+        /* @__PURE__ */ jsx30("text", { x: x(est) + 5, y: T + 10, fontSize: "10.5", fill: "#76807b", children: EST.word })
       ] }),
-      main.length === 1 && /* @__PURE__ */ jsx29("circle", { cx: main[0][0], cy: main[0][1], r: "3.5", fill: G }),
+      main.length === 1 && /* @__PURE__ */ jsx30("circle", { cx: main[0][0], cy: main[0][1], r: "3.5", fill: G }),
       partialLast && main.length > 0 && cur[n2 - 1] != null && /* @__PURE__ */ jsxs27(Fragment13, { children: [
-        /* @__PURE__ */ jsx29("line", { x1: main[main.length - 1][0], y1: main[main.length - 1][1], x2: x(n2 - 1), y2: y(cur[n2 - 1]), stroke: G, strokeWidth: "2.2", strokeDasharray: EST.dash, strokeOpacity: EST.fillOpacity }),
-        /* @__PURE__ */ jsx29("line", { x1: x(n2 - 2), x2: x(n2 - 2), y1: T, y2: T + ih, stroke: "#b9c2bd", strokeDasharray: EST.dash }),
-        /* @__PURE__ */ jsx29("circle", { cx: x(n2 - 1), cy: y(cur[n2 - 1]), r: "4", fill: "#fff", stroke: G, strokeWidth: "2" }),
+        /* @__PURE__ */ jsx30("line", { x1: main[main.length - 1][0], y1: main[main.length - 1][1], x2: x(n2 - 1), y2: y(cur[n2 - 1]), stroke: G, strokeWidth: "2.2", strokeDasharray: EST.dash, strokeOpacity: EST.fillOpacity }),
+        /* @__PURE__ */ jsx30("line", { x1: x(n2 - 2), x2: x(n2 - 2), y1: T, y2: T + ih, stroke: "#b9c2bd", strokeDasharray: EST.dash }),
+        /* @__PURE__ */ jsx30("circle", { cx: x(n2 - 1), cy: y(cur[n2 - 1]), r: "4", fill: "#fff", stroke: G, strokeWidth: "2" }),
         /* @__PURE__ */ jsxs27("g", { transform: `translate(${Math.min(x(n2 - 1) - 33, w - R - 70)},${Math.min(y(cur[n2 - 1]) + 10, H - B - 22)})`, children: [
-          /* @__PURE__ */ jsx29("rect", { width: "68", height: "20", rx: "6", fill: "#fff", stroke: "#e3e7e4" }),
-          /* @__PURE__ */ jsx29("text", { x: "34", y: "14", fontSize: "10.5", fill: "#7b847f", textAnchor: "middle", children: "today \xB7 partial" })
+          /* @__PURE__ */ jsx30("rect", { width: "68", height: "20", rx: "6", fill: "#fff", stroke: "#e3e7e4" }),
+          /* @__PURE__ */ jsx30("text", { x: "34", y: "14", fontSize: "10.5", fill: "#7b847f", textAnchor: "middle", children: "today \xB7 partial" })
         ] })
       ] }),
-      rows.map((r, i) => i % labelEvery === 0 ? /* @__PURE__ */ jsx29("text", { x: x(i), y: H - 10, fontSize: "10.5", fill: "#7b847f", textAnchor: "middle", children: axisLabel(r.date, groupBy) }, r.date) : null),
-      marks?.best && cur[marks.best.i] != null && /* @__PURE__ */ jsx29("circle", { cx: x(marks.best.i), cy: y(cur[marks.best.i]), r: "4.5", fill: "#1f8a4c", stroke: "#fff", strokeWidth: "2", children: /* @__PURE__ */ jsx29("title", { children: marks.best.title }) }),
-      marks?.low && cur[marks.low.i] != null && /* @__PURE__ */ jsx29("circle", { cx: x(marks.low.i), cy: y(cur[marks.low.i]), r: "4.5", fill: "#c0392b", stroke: "#fff", strokeWidth: "2", children: /* @__PURE__ */ jsx29("title", { children: marks.low.title }) }),
+      rows.map((r, i) => i % labelEvery === 0 ? /* @__PURE__ */ jsx30("text", { x: x(i), y: H - 10, fontSize: "10.5", fill: "#7b847f", textAnchor: "middle", children: axisLabel(r.date, groupBy) }, r.date) : null),
+      marks?.best && cur[marks.best.i] != null && /* @__PURE__ */ jsx30("circle", { cx: x(marks.best.i), cy: y(cur[marks.best.i]), r: "4.5", fill: "#1f8a4c", stroke: "#fff", strokeWidth: "2", children: /* @__PURE__ */ jsx30("title", { children: marks.best.title }) }),
+      marks?.low && cur[marks.low.i] != null && /* @__PURE__ */ jsx30("circle", { cx: x(marks.low.i), cy: y(cur[marks.low.i]), r: "4.5", fill: "#c0392b", stroke: "#fff", strokeWidth: "2", children: /* @__PURE__ */ jsx30("title", { children: marks.low.title }) }),
       hi != null && /* @__PURE__ */ jsxs27(Fragment13, { children: [
-        /* @__PURE__ */ jsx29("line", { x1: x(hi), x2: x(hi), y1: T, y2: T + ih, stroke: G, strokeOpacity: ".35" }),
-        hv != null && /* @__PURE__ */ jsx29("circle", { cx: x(hi), cy: y(hv), r: "4.5", fill: G, stroke: "#fff", strokeWidth: "2" }),
-        hp != null && /* @__PURE__ */ jsx29("circle", { cx: x(hi), cy: y(hp), r: "3.5", fill: "#fff", stroke: "#9aa39e", strokeWidth: "2" })
+        /* @__PURE__ */ jsx30("line", { x1: x(hi), x2: x(hi), y1: T, y2: T + ih, stroke: G, strokeOpacity: ".35" }),
+        hv != null && /* @__PURE__ */ jsx30("circle", { cx: x(hi), cy: y(hv), r: "4.5", fill: G, stroke: "#fff", strokeWidth: "2" }),
+        hp != null && /* @__PURE__ */ jsx30("circle", { cx: x(hi), cy: y(hp), r: "3.5", fill: "#fff", stroke: "#9aa39e", strokeWidth: "2" })
       ] })
     ] }),
     hr && hv != null && /* @__PURE__ */ jsxs27("div", { className: "st-tip", style: { left: Math.min(x(hi) + 14, w - 190), top: 22 }, children: [
@@ -130515,7 +130580,7 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, sh
 // .pnl-src/src/shell/EstimatePieces.jsx
 init_define_import_meta_env();
 import { useRef as useRef15, useState as useState20 } from "react";
-import { jsx as jsx30, jsxs as jsxs28 } from "react/jsx-runtime";
+import { jsx as jsx31, jsxs as jsxs28 } from "react/jsx-runtime";
 var EST_CSS = `
 .estp{position:relative;display:inline-flex;vertical-align:middle}
 .estp>button{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:999px;background:${EST.amberSoft};color:${EST.amberText};font:600 11.5px var(--font,inherit);padding:2px 9px;line-height:18px;cursor:help}
@@ -130527,7 +130592,7 @@ var EST_CSS = `
 `;
 function EstimatedPill({ days, note, label }) {
   if (!(days > 0)) return null;
-  return /* @__PURE__ */ jsx30(NotePill, { label: label || estimatedPillText(days), note });
+  return /* @__PURE__ */ jsx31(NotePill, { label: label || estimatedPillText(days), note });
 }
 function NotePill({ label, note, tone = "amber" }) {
   const ref = useRef15(null);
@@ -130541,19 +130606,19 @@ function NotePill({ label, note, tone = "amber" }) {
     setPos({ left, top: below ? r.bottom + 8 : void 0, bottom: below ? void 0 : window.innerHeight - r.top + 8 });
   };
   return /* @__PURE__ */ jsxs28("span", { className: "estp", children: [
-    /* @__PURE__ */ jsx30("style", { children: EST_CSS }),
+    /* @__PURE__ */ jsx31("style", { children: EST_CSS }),
     /* @__PURE__ */ jsxs28("button", { type: "button", ref, className: tone === "grey" ? "grey" : void 0, onMouseEnter: show, onMouseLeave: () => setPos(null), onFocus: show, onBlur: () => setPos(null), "aria-label": note ? `${label}. ${note}` : label, children: [
       label,
-      /* @__PURE__ */ jsx30("i", { "aria-hidden": "true", children: "i" })
+      /* @__PURE__ */ jsx31("i", { "aria-hidden": "true", children: "i" })
     ] }),
-    pos && note && /* @__PURE__ */ jsx30("span", { className: "estpop", role: "tooltip", style: pos, children: note })
+    pos && note && /* @__PURE__ */ jsx31("span", { className: "estpop", role: "tooltip", style: pos, children: note })
   ] });
 }
 
 // .pnl-src/src/overview/desktop/InfoTip.jsx
 init_define_import_meta_env();
 import { useState as useState21 } from "react";
-import { jsx as jsx31, jsxs as jsxs29 } from "react/jsx-runtime";
+import { jsx as jsx32, jsxs as jsxs29 } from "react/jsx-runtime";
 var INFO_CSS = `
 .rc-info{display:inline-flex;flex:none}
 .rc-info>button{width:15px;height:15px;border-radius:50%;border:1px solid #b9c2bd;background:#fff;color:#76807b;font:inherit;font-size:10px;font-weight:700;line-height:1;cursor:help;padding:0;display:flex;align-items:center;justify-content:center}
@@ -130566,14 +130631,14 @@ function Info({ text, label }) {
     setPos({ left: Math.max(8, Math.min(r.left - 8, window.innerWidth - 262)), bottom: window.innerHeight - r.top + 8 });
   };
   return /* @__PURE__ */ jsxs29("span", { className: "rc-info", children: [
-    /* @__PURE__ */ jsx31("button", { type: "button", "aria-label": label, onMouseEnter: show, onFocus: show, onMouseLeave: () => setPos(null), onBlur: () => setPos(null), children: "i" }),
-    pos && /* @__PURE__ */ jsx31("span", { className: "rc-tip", role: "tooltip", style: { left: pos.left, bottom: pos.bottom }, children: text })
+    /* @__PURE__ */ jsx32("button", { type: "button", "aria-label": label, onMouseEnter: show, onFocus: show, onMouseLeave: () => setPos(null), onBlur: () => setPos(null), children: "i" }),
+    pos && /* @__PURE__ */ jsx32("span", { className: "rc-tip", role: "tooltip", style: { left: pos.left, bottom: pos.bottom }, children: text })
   ] });
 }
 
 // .pnl-src/src/sales/desktop/ui.jsx
 init_define_import_meta_env();
-import { jsx as jsx32, jsxs as jsxs30 } from "react/jsx-runtime";
+import { jsx as jsx33, jsxs as jsxs30 } from "react/jsx-runtime";
 var SV2_CSS = `
 .sv2{--g:#1f5a3d;--gl:#e6f0ea;--ln:#e6ebe8;--ln2:#f0f3f1;--tx:#18221d;--mu:#76807b;--up:#1f8a4c;--dn:#c0392b;--am:#b7791f;font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px}
 .sv2 *{box-sizing:border-box}
@@ -130613,7 +130678,7 @@ var SV2_CSS = `
 `;
 function Delta({ value, lowerIsBetter, unit, neutral }) {
   const v = deltaView(value, { lowerIsBetter, unit });
-  if (!v) return /* @__PURE__ */ jsx32("span", { className: "dl nu", children: "\u2014" });
+  if (!v) return /* @__PURE__ */ jsx33("span", { className: "dl nu", children: "\u2014" });
   return /* @__PURE__ */ jsxs30("span", { className: `dl ${v.zero || neutral ? "nu" : v.good ? "up" : "dn"}`, children: [
     v.arrow && `${v.arrow} `,
     v.text
@@ -130621,7 +130686,7 @@ function Delta({ value, lowerIsBetter, unit, neutral }) {
 }
 
 // .pnl-src/src/pnl/desktop/PnLHeadlineV2.jsx
-import { Fragment as Fragment14, jsx as jsx33, jsxs as jsxs31 } from "react/jsx-runtime";
+import { Fragment as Fragment14, jsx as jsx34, jsxs as jsxs31 } from "react/jsx-runtime";
 var CSS3 = `
 .pv2 .hc{display:flex;flex-direction:column;gap:0}
 .pv2 .hc .top{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap}
@@ -130676,42 +130741,42 @@ function RoomBox({ room, note }) {
   if (room.mode === "ads") {
     const hr = room.headroom;
     const fill = Math.max(0, Math.min(100, room.roas / (room.breakeven * 2) * 100));
-    head2 = /* @__PURE__ */ jsx33("b", { children: hr < 0 ? `${Math.abs(Math.round(hr))}% below breakeven` : `${Math.round(hr)}% headroom` });
+    head2 = /* @__PURE__ */ jsx34("b", { children: hr < 0 ? `${Math.abs(Math.round(hr))}% below breakeven` : `${Math.round(hr)}% headroom` });
     body = /* @__PURE__ */ jsxs31(Fragment14, { children: [
       /* @__PURE__ */ jsxs31("div", { className: "rbar", role: "img", "aria-label": `ROAS ${room.roas.toFixed(2)}x against breakeven ${room.breakeven.toFixed(2)}x`, children: [
-        /* @__PURE__ */ jsx33("i", { style: { width: `${fill}%` } }),
-        /* @__PURE__ */ jsx33("u", { style: { left: "50%" } })
+        /* @__PURE__ */ jsx34("i", { style: { width: `${fill}%` } }),
+        /* @__PURE__ */ jsx34("u", { style: { left: "50%" } })
       ] }),
       /* @__PURE__ */ jsxs31("div", { className: "pl", children: [
-        /* @__PURE__ */ jsx33("span", { children: `ROAS ${room.roas.toFixed(2)}x` }),
-        /* @__PURE__ */ jsx33("span", { children: `breakeven ${room.breakeven.toFixed(2)}x` })
+        /* @__PURE__ */ jsx34("span", { children: `ROAS ${room.roas.toFixed(2)}x` }),
+        /* @__PURE__ */ jsx34("span", { children: `breakeven ${room.breakeven.toFixed(2)}x` })
       ] }),
-      /* @__PURE__ */ jsx33("div", { className: "sn", children: `Ads use ${Math.round(room.adsUse)}% of CM1. If ROAS falls below ${room.breakeven.toFixed(2)}x, CM2 turns negative.` })
+      /* @__PURE__ */ jsx34("div", { className: "sn", children: `Ads use ${Math.round(room.adsUse)}% of CM1. If ROAS falls below ${room.breakeven.toFixed(2)}x, CM2 turns negative.` })
     ] });
   } else if (room.mode === "nobe") {
-    head2 = /* @__PURE__ */ jsx33("b", { children: "No breakeven" });
-    body = /* @__PURE__ */ jsx33("div", { className: "sn", children: room.text });
+    head2 = /* @__PURE__ */ jsx34("b", { children: "No breakeven" });
+    body = /* @__PURE__ */ jsx34("div", { className: "sn", children: room.text });
   } else if (room.mode === "cm1") {
-    head2 = /* @__PURE__ */ jsx33("b", { children: `${room.gap >= 0 ? "+" : "\u2212"}${Math.abs(room.gap).toFixed(1)} pt` });
+    head2 = /* @__PURE__ */ jsx34("b", { children: `${room.gap >= 0 ? "+" : "\u2212"}${Math.abs(room.gap).toFixed(1)} pt` });
     const fill = Math.max(0, Math.min(100, room.cm1Pct / (room.bar * 2 || 1) * 100));
     body = /* @__PURE__ */ jsxs31(Fragment14, { children: [
       /* @__PURE__ */ jsxs31("div", { className: "rbar", children: [
-        /* @__PURE__ */ jsx33("i", { style: { width: `${fill}%` } }),
-        /* @__PURE__ */ jsx33("u", { style: { left: "50%" } })
+        /* @__PURE__ */ jsx34("i", { style: { width: `${fill}%` } }),
+        /* @__PURE__ */ jsx34("u", { style: { left: "50%" } })
       ] }),
-      /* @__PURE__ */ jsx33("div", { className: "sn", children: `CM1 ${room.cm1Pct.toFixed(1)}% vs ${room.bar}% bar` })
+      /* @__PURE__ */ jsx34("div", { className: "sn", children: `CM1 ${room.cm1Pct.toFixed(1)}% vs ${room.bar}% bar` })
     ] });
   }
   return /* @__PURE__ */ jsxs31("div", { className: `room ${tone}`, children: [
     /* @__PURE__ */ jsxs31("div", { className: "h", children: [
       /* @__PURE__ */ jsxs31("span", { children: [
         "Room for ads ",
-        /* @__PURE__ */ jsx33(Info, { label: "What is Room for ads?", text: "How far ROAS can fall before CM2 (profit after ads) turns negative. Breakeven ROAS = gross ex GST of the products with a cost \xF7 their CM1." })
+        /* @__PURE__ */ jsx34(Info, { label: "What is Room for ads?", text: "How far ROAS can fall before CM2 (profit after ads) turns negative. Breakeven ROAS = gross ex GST of the products with a cost \xF7 their CM1." })
       ] }),
       head2
     ] }),
     body,
-    note && /* @__PURE__ */ jsx33("div", { className: "rn", children: note })
+    note && /* @__PURE__ */ jsx34("div", { className: "rn", children: note })
   ] });
 }
 function PnLHeadlineV2({ h }) {
@@ -130743,75 +130808,75 @@ function PnLHeadlineV2({ h }) {
   const signed = (p) => `${p >= 0 ? "+" : "\u2212"}${Math.abs(Math.round(p))}%`;
   const kpis = h.kpis || [];
   return /* @__PURE__ */ jsxs31("section", { className: "card hc", "aria-label": "P&L headline", children: [
-    /* @__PURE__ */ jsx33("style", { children: `${INFO_CSS}${CSS3}` }),
-    h.banner && /* @__PURE__ */ jsx33("div", { className: "banner", role: "status", children: h.banner }),
+    /* @__PURE__ */ jsx34("style", { children: `${INFO_CSS}${CSS3}` }),
+    h.banner && /* @__PURE__ */ jsx34("div", { className: "banner", role: "status", children: h.banner }),
     /* @__PURE__ */ jsxs31("div", { className: "top", children: [
       /* @__PURE__ */ jsxs31("div", { style: { minWidth: 0 }, children: [
         /* @__PURE__ */ jsxs31("div", { className: "lab", children: [
           h.label,
           " ",
-          h.tip && /* @__PURE__ */ jsx33(Info, { label: `What is ${h.label}?`, text: h.tip })
+          h.tip && /* @__PURE__ */ jsx34(Info, { label: `What is ${h.label}?`, text: h.tip })
         ] }),
         /* @__PURE__ */ jsxs31("div", { className: "big", children: [
-          /* @__PURE__ */ jsx33("b", { children: fmt2(h.gross) }),
-          /* @__PURE__ */ jsx33(Delta, { value: signedNum(h.grossChange), neutral: !!h.grossNeutral || h.estDays > 0 }),
-          h.estDays > 0 && /* @__PURE__ */ jsx33(Fragment14, { children: /* @__PURE__ */ jsx33(EstimatedPill, { days: h.estDays, note: h.estTip }) })
+          /* @__PURE__ */ jsx34("b", { children: fmt2(h.gross) }),
+          /* @__PURE__ */ jsx34(Delta, { value: signedNum(h.grossChange), neutral: !!h.grossNeutral || h.estDays > 0 }),
+          h.estDays > 0 && /* @__PURE__ */ jsx34(Fragment14, { children: /* @__PURE__ */ jsx34(EstimatedPill, { days: h.estDays, note: h.estTip }) })
         ] }),
-        h.ctx && /* @__PURE__ */ jsx33("div", { className: "ctx", children: h.ctx })
+        h.ctx && /* @__PURE__ */ jsx34("div", { className: "ctx", children: h.ctx })
       ] }),
-      /* @__PURE__ */ jsx33(RoomBox, { room: h.room, note: h.roomNote })
+      /* @__PURE__ */ jsx34(RoomBox, { room: h.room, note: h.roomNote })
     ] }),
-    /* @__PURE__ */ jsx33("div", { className: "kpis", role: "group", "aria-label": "Click Net revenue to chart it", style: { gridTemplateColumns: `repeat(${Math.max(1, kpis.length)},minmax(0,1fr))` }, children: kpis.map((q) => {
+    /* @__PURE__ */ jsx34("div", { className: "kpis", role: "group", "aria-label": "Click Net revenue to chart it", style: { gridTemplateColumns: `repeat(${Math.max(1, kpis.length)},minmax(0,1fr))` }, children: kpis.map((q) => {
       const body = /* @__PURE__ */ jsxs31(Fragment14, { children: [
         /* @__PURE__ */ jsxs31("span", { className: "l", children: [
           q.label,
-          q.tip && /* @__PURE__ */ jsx33(Info, { label: `What is ${q.label}?`, text: q.tip })
+          q.tip && /* @__PURE__ */ jsx34(Info, { label: `What is ${q.label}?`, text: q.tip })
         ] }),
-        q.na ? /* @__PURE__ */ jsx33("span", { className: "v na", children: q.naText || "Not available" }) : /* @__PURE__ */ jsxs31("span", { className: "vr", children: [
-          /* @__PURE__ */ jsx33("span", { className: "v", children: q.value }),
-          q.change != null && /* @__PURE__ */ jsx33(Delta, { value: q.change, lowerIsBetter: !!q.inverse, unit: q.unit === "pt" ? "pts" : void 0, neutral: !!q.neutral })
+        q.na ? /* @__PURE__ */ jsx34("span", { className: "v na", children: q.naText || "Not available" }) : /* @__PURE__ */ jsxs31("span", { className: "vr", children: [
+          /* @__PURE__ */ jsx34("span", { className: "v", children: q.value }),
+          q.change != null && /* @__PURE__ */ jsx34(Delta, { value: q.change, lowerIsBetter: !!q.inverse, unit: q.unit === "pt" ? "pts" : void 0, neutral: !!q.neutral })
         ] }),
-        /* @__PURE__ */ jsx33("span", { className: "f", children: q.subNode || (q.sub ? /* @__PURE__ */ jsx33("span", { children: q.sub }) : null) })
+        /* @__PURE__ */ jsx34("span", { className: "f", children: q.subNode || (q.sub ? /* @__PURE__ */ jsx34("span", { children: q.sub }) : null) })
       ] });
-      return q.key === "net" && q.chartable !== false ? /* @__PURE__ */ jsx33("div", { role: "button", tabIndex: 0, className: "kpi", "aria-pressed": sel === "net", onClick: () => setSel(sel === "net" ? "gross" : "net"), onKeyDown: (ev) => {
+      return q.key === "net" && q.chartable !== false ? /* @__PURE__ */ jsx34("div", { role: "button", tabIndex: 0, className: "kpi", "aria-pressed": sel === "net", onClick: () => setSel(sel === "net" ? "gross" : "net"), onKeyDown: (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
           setSel(sel === "net" ? "gross" : "net");
         }
-      }, children: body }, q.key) : /* @__PURE__ */ jsx33("div", { className: "kpi static", title: "Shown for the whole range", children: body }, q.key);
+      }, children: body }, q.key) : /* @__PURE__ */ jsx34("div", { className: "kpi static", title: "Shown for the whole range", children: body }, q.key);
     }) }),
     /* @__PURE__ */ jsxs31("div", { className: "cl", children: [
       /* @__PURE__ */ jsxs31("span", { children: [
         "Charting ",
-        /* @__PURE__ */ jsx33("b", { children: sel === "net" ? "net revenue" : "gross revenue incl. GST" }),
+        /* @__PURE__ */ jsx34("b", { children: sel === "net" ? "net revenue" : "gross revenue incl. GST" }),
         " \xB7 click Net revenue above to chart it"
       ] }),
       /* @__PURE__ */ jsxs31("select", { "aria-label": "Group the chart by", value: grp, onChange: (e) => setGrp(e.target.value), children: [
-        /* @__PURE__ */ jsx33("option", { value: "daily", children: "Daily" }),
-        /* @__PURE__ */ jsx33("option", { value: "weekly", children: "Weekly" }),
-        /* @__PURE__ */ jsx33("option", { value: "monthly", children: "Monthly" })
+        /* @__PURE__ */ jsx34("option", { value: "daily", children: "Daily" }),
+        /* @__PURE__ */ jsx34("option", { value: "weekly", children: "Weekly" }),
+        /* @__PURE__ */ jsx34("option", { value: "monthly", children: "Monthly" })
       ] })
     ] }),
-    /* @__PURE__ */ jsx33(Chart, { rows: series, metric, groupBy: grp, partialLast, height: vw >= 1440 ? 230 : 156, shade: false, marks, estFrom: h.estDays > 0 ? series.length - h.estDays : null }),
+    /* @__PURE__ */ jsx34(Chart, { rows: series, metric, groupBy: grp, partialLast, height: vw >= 1440 ? 230 : 156, shade: false, marks, estFrom: h.estDays > 0 ? series.length - h.estDays : null }),
     /* @__PURE__ */ jsxs31("div", { className: "leg", children: [
       /* @__PURE__ */ jsxs31("span", { children: [
-        /* @__PURE__ */ jsx33("i", {}),
+        /* @__PURE__ */ jsx34("i", {}),
         h.chart?.curLabel
       ] }),
       /* @__PURE__ */ jsxs31("span", { children: [
-        /* @__PURE__ */ jsx33("i", { className: "p" }),
+        /* @__PURE__ */ jsx34("i", { className: "p" }),
         h.chart?.prevLabel
       ] }),
-      /* @__PURE__ */ jsx33("span", { className: "sp" }),
+      /* @__PURE__ */ jsx34("span", { className: "sp" }),
       marks.best && /* @__PURE__ */ jsxs31("span", { children: [
-        /* @__PURE__ */ jsx33("span", { className: "dot", style: { background: "#1f8a4c" } }),
+        /* @__PURE__ */ jsx34("span", { className: "dot", style: { background: "#1f8a4c" } }),
         dayName(marks.best.i),
         " best day \xB7 ",
         signed(marks.best.pct),
         " vs average"
       ] }),
       marks.low && /* @__PURE__ */ jsxs31("span", { children: [
-        /* @__PURE__ */ jsx33("span", { className: "dot", style: { background: "#c0392b" } }),
+        /* @__PURE__ */ jsx34("span", { className: "dot", style: { background: "#c0392b" } }),
         dayName(marks.low.i),
         " lowest \xB7 ",
         signed(marks.low.pct),
@@ -130837,44 +130902,44 @@ function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
   const label = (s) => mode === "pct" ? net > 0 ? `${s.value < 0 ? "\u2212" : ""}${Math.abs(s.value / net * 100).toFixed(1)}%` : "\u2014" : s.value < 0 ? `\u2212${fmt2(Math.abs(s.value))}` : fmt2(s.value);
   const cls = (s) => s.kind === "cost" ? "cost" : s.key === "cm2" ? s.value < 0 ? "neg" : "cm2" : s.key === "gm" || s.key === "cm1" ? "mid" : "total";
   return /* @__PURE__ */ jsxs31("section", { className: "card br", "aria-label": "Where each rupee goes", children: [
-    /* @__PURE__ */ jsx33("style", { children: `${INFO_CSS}${CSS3}` }),
+    /* @__PURE__ */ jsx34("style", { children: `${INFO_CSS}${CSS3}` }),
     /* @__PURE__ */ jsxs31("div", { className: "ct", children: [
       /* @__PURE__ */ jsxs31("div", { children: [
-        /* @__PURE__ */ jsx33("h3", { children: "Where each rupee goes" }),
+        /* @__PURE__ */ jsx34("h3", { children: "Where each rupee goes" }),
         /* @__PURE__ */ jsxs31("span", { className: "s", children: [
           "gross to profit after ads \xB7 \u25B2/\u25BC vs ",
           prevLabel || "previous period",
           estDays > 0 ? ` \xB7 revenue changes in grey include ${estDays} estimated day${estDays === 1 ? "" : "s"}` : ""
         ] })
       ] }),
-      /* @__PURE__ */ jsx33(Seg, { value: mode, onChange: setMode, label: "Show as", options: [["rupees", "\u20B9"], ["pct", "% of net"]] })
+      /* @__PURE__ */ jsx34(Seg, { value: mode, onChange: setMode, label: "Show as", options: [["rupees", "\u20B9"], ["pct", "% of net"]] })
     ] }),
-    /* @__PURE__ */ jsx33("div", { className: "cols", children: list.map((s) => {
+    /* @__PURE__ */ jsx34("div", { className: "cols", children: list.map((s) => {
       const a = Math.max(s.from ?? 0, s.to ?? s.value ?? 0), b = Math.min(s.from ?? 0, s.to ?? s.value ?? 0);
       const topPct = pos(a), hPct = Math.max(0.8, pos(b) - pos(a));
       return /* @__PURE__ */ jsxs31("div", { className: `col${s.minor ? " minor" : ""}`, children: [
         /* @__PURE__ */ jsxs31("div", { className: "plot", children: [
-          /* @__PURE__ */ jsx33("div", { className: `bar ${cls(s)}`, style: { top: `${topPct}%`, height: `${hPct}%` } }),
-          /* @__PURE__ */ jsx33("div", { className: "val", style: { top: `${topPct}%` }, children: label(s) })
+          /* @__PURE__ */ jsx34("div", { className: `bar ${cls(s)}`, style: { top: `${topPct}%`, height: `${hPct}%` } }),
+          /* @__PURE__ */ jsx34("div", { className: "val", style: { top: `${topPct}%` }, children: label(s) })
         ] }),
         /* @__PURE__ */ jsxs31("div", { className: "lb", children: [
           /* @__PURE__ */ jsxs31("div", { className: "nm", children: [
             s.label,
-            tipFor(s) && /* @__PURE__ */ jsx33(Info, { label: `What is ${s.label}?`, text: tipFor(s) })
+            tipFor(s) && /* @__PURE__ */ jsx34(Info, { label: `What is ${s.label}?`, text: tipFor(s) })
           ] }),
-          /* @__PURE__ */ jsx33("div", { className: "sb", children: s.sub }),
-          /* @__PURE__ */ jsx33("div", { className: "ch", children: s.change != null && /* @__PURE__ */ jsx33(Delta, { value: s.change, lowerIsBetter: !!s.inverse, neutral: estDays > 0 && EST_KEYS.includes(s.key) }) })
+          /* @__PURE__ */ jsx34("div", { className: "sb", children: s.sub }),
+          /* @__PURE__ */ jsx34("div", { className: "ch", children: s.change != null && /* @__PURE__ */ jsx34(Delta, { value: s.change, lowerIsBetter: !!s.inverse, neutral: estDays > 0 && EST_KEYS.includes(s.key) }) })
         ] })
       ] }, s.key);
     }) }),
-    /* @__PURE__ */ jsx33("div", { className: "fn", children: "Returns, COGS, S&D and ad spend: \u25BC is good. S&D = shipping, fulfilment, payment gateway and software per unit (rate-card model)." })
+    /* @__PURE__ */ jsx34("div", { className: "fn", children: "Returns, COGS, S&D and ad spend: \u25BC is good. S&D = shipping, fulfilment, payment gateway and software per unit (rate-card model)." })
   ] });
 }
 
 // .pnl-src/src/pnl/desktop/PnLWatchV2.jsx
 init_define_import_meta_env();
 import { useState as useState23, useRef as useRef16, useEffect as useEffect17 } from "react";
-import { jsx as jsx34, jsxs as jsxs32 } from "react/jsx-runtime";
+import { jsx as jsx35, jsxs as jsxs32 } from "react/jsx-runtime";
 var M7 = C.m;
 var CSS4 = `
 .pv2 .wl-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -130889,10 +130954,10 @@ var CSS4 = `
 .pv2 .wl .imp i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--dn)}
 .pv2 .wl .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}
 .pv2 .wl .lk:hover{text-decoration:underline}
-.pv2 .mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.pv2 .mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .pv2 .mf .card{display:flex;flex-direction:column;min-height:0}
 .pv2 .mf .fx-scroll{flex:1 1 auto;min-height:0}
-.pv2 .fx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--ln2)}
+.pv2 .fx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px;padding:6px 0;min-height:50px;box-sizing:border-box;border-bottom:1px solid var(--ln2)}
 .pv2 .fx-row:last-child{border-bottom:0}
 .pv2 .fx-n{color:var(--mu);font-size:12px;font-weight:700;text-align:right}
 .pv2 .fx-nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -130950,7 +131015,7 @@ function RulesPop({ bars, title }) {
         "\xB7 ",
         l
       ] }, l)),
-      /* @__PURE__ */ jsx34("div", { style: { marginTop: 6, color: "var(--mu)" }, children: "Set in src/config/metricTargets.js" })
+      /* @__PURE__ */ jsx35("div", { style: { marginTop: 6, color: "var(--mu)" }, children: "Set in src/config/metricTargets.js" })
     ] })
   ] });
 }
@@ -130970,7 +131035,7 @@ function WatchlistV2({ m }) {
     /* @__PURE__ */ jsxs32("div", { className: "card", "data-testid": "watchlist-v2", children: [
       /* @__PURE__ */ jsxs32("div", { className: "wl-head", children: [
         /* @__PURE__ */ jsxs32("div", { children: [
-          /* @__PURE__ */ jsx34("h3", { children: "Margin watchlist" }),
+          /* @__PURE__ */ jsx35("h3", { children: "Margin watchlist" }),
           /* @__PURE__ */ jsxs32("span", { className: "s", children: [
             needs,
             " product",
@@ -130982,42 +131047,42 @@ function WatchlistV2({ m }) {
             " checked"
           ] })
         ] }),
-        /* @__PURE__ */ jsx34(RulesPop, { bars: mg.bars, title: m.title })
+        /* @__PURE__ */ jsx35(RulesPop, { bars: mg.bars, title: m.title })
       ] }),
       /* @__PURE__ */ jsxs32("table", { className: "wl", children: [
-        /* @__PURE__ */ jsx34("thead", { children: /* @__PURE__ */ jsxs32("tr", { children: [
-          /* @__PURE__ */ jsx34("th", { children: "Rule" }),
-          /* @__PURE__ */ jsx34("th", { children: "Bar" }),
-          /* @__PURE__ */ jsx34("th", { className: "r", children: "Products" }),
-          /* @__PURE__ */ jsx34("th", { children: "Impact" }),
-          /* @__PURE__ */ jsx34("th", { children: "\u20B9 at stake" }),
-          /* @__PURE__ */ jsx34("th", { className: "r", children: "Revenue" }),
-          /* @__PURE__ */ jsx34("th", {})
+        /* @__PURE__ */ jsx35("thead", { children: /* @__PURE__ */ jsxs32("tr", { children: [
+          /* @__PURE__ */ jsx35("th", { children: "Rule" }),
+          /* @__PURE__ */ jsx35("th", { children: "Bar" }),
+          /* @__PURE__ */ jsx35("th", { className: "r", children: "Products" }),
+          /* @__PURE__ */ jsx35("th", { children: "Impact" }),
+          /* @__PURE__ */ jsx35("th", { children: "\u20B9 at stake" }),
+          /* @__PURE__ */ jsx35("th", { className: "r", children: "Revenue" }),
+          /* @__PURE__ */ jsx35("th", {})
         ] }) }),
         /* @__PURE__ */ jsxs32("tbody", { children: [
           rules.map((r) => {
             const on = m.activeRule === r.id;
             return /* @__PURE__ */ jsxs32("tr", { className: on ? "on" : void 0, "aria-selected": on, children: [
               /* @__PURE__ */ jsxs32("td", { className: "nw", children: [
-                /* @__PURE__ */ jsx34("span", { className: "dot", "aria-hidden": "true", style: { background: r.count ? r.red ? "var(--dn)" : "var(--am)" : "#cfd8d3" } }),
-                /* @__PURE__ */ jsx34("span", { className: "b", children: r.name }),
+                /* @__PURE__ */ jsx35("span", { className: "dot", "aria-hidden": "true", style: { background: r.count ? r.red ? "var(--dn)" : "var(--am)" : "#cfd8d3" } }),
+                /* @__PURE__ */ jsx35("span", { className: "b", children: r.name }),
                 " ",
-                r.info && /* @__PURE__ */ jsx34(Info, { text: r.info, label: `About ${r.name}` })
+                r.info && /* @__PURE__ */ jsx35(Info, { text: r.info, label: `About ${r.name}` })
               ] }),
-              /* @__PURE__ */ jsx34("td", { className: "m nw", children: barLine(r.id, mg.bars, m.prevLabel) }),
-              /* @__PURE__ */ jsx34("td", { className: "r b", children: r.count }),
-              /* @__PURE__ */ jsx34("td", { children: r.count > 0 && /* @__PURE__ */ jsx34("span", { className: "imp", children: /* @__PURE__ */ jsx34("i", { style: { width: `${Math.max(4, Math.round(Math.abs(r.impact) / maxImp * 100))}%` } }) }) }),
-              /* @__PURE__ */ jsx34("td", { className: "nw", style: { color: r.count ? "var(--dn)" : "var(--mu)", fontWeight: r.count ? 700 : 500 }, children: r.count ? `${fmt2(r.impact)} ${r.what}` : "All clear" }),
-              /* @__PURE__ */ jsx34("td", { className: "r", children: r.count ? fmt2(r.revenue) : "\u2014" }),
-              /* @__PURE__ */ jsx34("td", { className: "r", children: r.count > 0 && /* @__PURE__ */ jsx34("button", { type: "button", className: "lk", onClick: () => m.onPickRule?.(r.id), children: "Show in table \u203A" }) })
+              /* @__PURE__ */ jsx35("td", { className: "m nw", children: barLine(r.id, mg.bars, m.prevLabel) }),
+              /* @__PURE__ */ jsx35("td", { className: "r b", children: r.count }),
+              /* @__PURE__ */ jsx35("td", { children: r.count > 0 && /* @__PURE__ */ jsx35("span", { className: "imp", children: /* @__PURE__ */ jsx35("i", { style: { width: `${Math.max(4, Math.round(Math.abs(r.impact) / maxImp * 100))}%` } }) }) }),
+              /* @__PURE__ */ jsx35("td", { className: "nw", style: { color: r.count ? "var(--dn)" : "var(--mu)", fontWeight: r.count ? 700 : 500 }, children: r.count ? `${fmt2(r.impact)} ${r.what}` : "All clear" }),
+              /* @__PURE__ */ jsx35("td", { className: "r", children: r.count ? fmt2(r.revenue) : "\u2014" }),
+              /* @__PURE__ */ jsx35("td", { className: "r", children: r.count > 0 && /* @__PURE__ */ jsx35("button", { type: "button", className: "lk", onClick: () => m.onPickRule?.(r.id), children: "Show in table \u203A" }) })
             ] }, r.id);
           }),
           pending.map((name) => /* @__PURE__ */ jsxs32("tr", { "aria-busy": "true", children: [
             /* @__PURE__ */ jsxs32("td", { className: "b", style: { color: "var(--mu)" }, children: [
-              /* @__PURE__ */ jsx34("span", { className: "dot", "aria-hidden": "true", style: { background: "#cfd8d3" } }),
+              /* @__PURE__ */ jsx35("span", { className: "dot", "aria-hidden": "true", style: { background: "#cfd8d3" } }),
               name
             ] }),
-            /* @__PURE__ */ jsx34("td", { className: "m", colSpan: 6, children: "waiting for the previous period\u2026" })
+            /* @__PURE__ */ jsx35("td", { className: "m", colSpan: 6, children: "waiting for the previous period\u2026" })
           ] }, name))
         ] })
       ] }),
@@ -131030,55 +131095,59 @@ function WatchlistV2({ m }) {
 }
 function MatrixSvg({ rows, bar, onSelect }) {
   const { pts, median } = matrixPoints(rows, bar);
-  if (!pts.length) return /* @__PURE__ */ jsx34("div", { className: "empty", children: "No product has enough data to plot." });
+  if (!pts.length) return /* @__PURE__ */ jsx35("div", { className: "empty", children: "No product has enough data to plot." });
   const maxX = Math.sqrt(Math.max(...pts.map((p) => p.x)) * 1.05);
-  const ys = pts.map((p) => p.y);
-  const minY = Math.min(bar - 10, Math.floor(Math.min(...ys) / 10) * 10);
-  const maxY = Math.max(bar + 10, Math.ceil(Math.max(...ys) / 10) * 10);
-  const W = 600, H = 480, padL = 44, padB = 26, padT = 8, padR = 8;
+  const ax = axisFor(pts.map((p) => p.y), { include: [bar], maxTicks: 7, minSpan: 20 });
+  const minY = ax.min, maxY = ax.max;
+  const W = 600, H = 420, padL = 44, padB = 26, padT = 16, padR = 8;
   const sx = (x) => padL + Math.sqrt(Math.max(0, x)) / maxX * (W - padL - padR);
   const sy = (y) => padT + (1 - (y - minY) / (maxY - minY)) * (H - padT - padB);
-  const ticks = [];
-  for (let t = Math.ceil(minY / 10) * 10; t <= maxY; t += 10) ticks.push(t);
+  const ticks = ax.ticks;
   const maxG = Math.max(...pts.map((p) => p.x));
   const dotCol = (y) => y < bar ? M7.down : y < 40 ? M7.g2 : M7.green;
   return /* @__PURE__ */ jsxs32("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": `Margin matrix: ${pts.length} products, revenue against CM1 %`, style: { display: "block" }, children: [
     ticks.map((t) => /* @__PURE__ */ jsxs32("g", { children: [
-      /* @__PURE__ */ jsx34("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: C.border, strokeWidth: "1" }),
+      /* @__PURE__ */ jsx35("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: C.border, strokeWidth: "1" }),
       /* @__PURE__ */ jsxs32("text", { x: padL - 6, y: sy(t) + 4, textAnchor: "end", fontSize: "11", fill: C.t3, children: [
         t,
         "%"
       ] })
     ] }, t)),
-    /* @__PURE__ */ jsx34("line", { x1: padL, x2: W - padR, y1: sy(bar), y2: sy(bar), stroke: M7.ink, strokeWidth: "1.2", strokeDasharray: "5 4" }),
+    /* @__PURE__ */ jsx35("line", { x1: padL, x2: W - padR, y1: sy(bar), y2: sy(bar), stroke: M7.ink, strokeWidth: "1.2", strokeDasharray: "5 4" }),
     /* @__PURE__ */ jsxs32("text", { x: W - padR - 4, y: sy(bar) - 4, textAnchor: "end", fontSize: "11", fill: M7.muted, children: [
       bar,
       "% CM1 bar"
     ] }),
-    /* @__PURE__ */ jsx34("line", { x1: sx(median), x2: sx(median), y1: padT, y2: H - padB, stroke: C.border2, strokeWidth: "1", strokeDasharray: "2 3" }),
-    /* @__PURE__ */ jsx34("text", { x: padL + 6, y: padT + 14, fontSize: "11", fontWeight: "700", fill: C.t3, children: "GROW" }),
-    /* @__PURE__ */ jsx34("text", { x: W - padR - 6, y: padT + 14, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "STARS" }),
-    /* @__PURE__ */ jsx34("text", { x: padL + 6, y: H - padB - 6, fontSize: "11", fontWeight: "700", fill: C.t3, children: "REVIEW" }),
-    /* @__PURE__ */ jsx34("text", { x: W - padR - 6, y: H - padB - 6, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "FIX FIRST" }),
+    /* @__PURE__ */ jsx35("line", { x1: sx(median), x2: sx(median), y1: padT, y2: H - padB, stroke: C.border2, strokeWidth: "1", strokeDasharray: "2 3" }),
+    /* @__PURE__ */ jsx35("text", { x: padL + 6, y: padT + 14, fontSize: "11", fontWeight: "700", fill: C.t3, children: "GROW" }),
+    /* @__PURE__ */ jsx35("text", { x: W - padR - 6, y: padT + 14, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "STARS" }),
+    /* @__PURE__ */ jsx35("text", { x: padL + 6, y: H - padB - 6, fontSize: "11", fontWeight: "700", fill: C.t3, children: "REVIEW" }),
+    /* @__PURE__ */ jsx35("text", { x: W - padR - 6, y: H - padB - 6, textAnchor: "end", fontSize: "11", fontWeight: "700", fill: C.t3, children: "FIX FIRST" }),
     /* @__PURE__ */ jsxs32("text", { x: (W + padL) / 2, y: H - 4, textAnchor: "middle", fontSize: "11", fill: C.t3, children: [
       "Gross revenue, square-root scale \u2192 (dotted line: median ",
       fmt2(median),
       ")"
     ] }),
-    pts.map((p) => /* @__PURE__ */ jsx34(
-      "circle",
-      {
-        cx: sx(p.x),
-        cy: Math.max(padT, Math.min(H - padB, sy(p.y))),
-        r: 4 + 6 * Math.sqrt(p.x / maxG),
-        fill: dotCol(p.y),
-        fillOpacity: "0.8",
-        style: { cursor: onSelect ? "pointer" : "default" },
-        onClick: onSelect ? () => onSelect(p.key) : void 0,
-        children: /* @__PURE__ */ jsx34("title", { children: `${p.row.sc}: ${fmt2(p.x)} \xB7 CM1 ${p.y.toFixed(1)}%` })
-      },
-      p.key
-    ))
+    pts.map((p) => {
+      const pl = ax.place(p.y), r = 4 + 6 * Math.sqrt(p.x / maxG), col = dotCol(p.y), cx = sx(p.x);
+      const cy = pl.edge ? sy(pl.v) + (pl.edge === "lo" ? -r - 1 : r + 1) : sy(p.y);
+      return /* @__PURE__ */ jsxs32("g", { children: [
+        /* @__PURE__ */ jsx35(
+          "circle",
+          {
+            cx,
+            cy,
+            r,
+            fill: col,
+            fillOpacity: "0.8",
+            style: { cursor: onSelect ? "pointer" : "default" },
+            onClick: onSelect ? () => onSelect(p.key) : void 0,
+            children: /* @__PURE__ */ jsx35("title", { children: `${p.row.sc}: ${fmt2(p.x)} \xB7 CM1 ${p.y.toFixed(1)}%${pl.edge ? " (off the scale)" : ""}` })
+          }
+        ),
+        /* @__PURE__ */ jsx35(EdgeArrow, { cx, cy, edge: pl.edge, r, fill: col })
+      ] }, p.key);
+    })
   ] });
 }
 var pc = (v) => v != null ? `${v.toFixed(1)}%` : "\u2014";
@@ -131102,15 +131171,15 @@ function MatrixFixesV2({ m }) {
     ] }),
     /* @__PURE__ */ jsxs32("div", { className: "mf", "data-testid": "matrix-fixes-v2", children: [
       /* @__PURE__ */ jsxs32("div", { className: "card", children: [
-        /* @__PURE__ */ jsx34("div", { className: "ct", children: /* @__PURE__ */ jsxs32("div", { children: [
-          /* @__PURE__ */ jsx34("h3", { children: "Margin matrix" }),
-          /* @__PURE__ */ jsx34("span", { className: "s", children: "each product: revenue vs CM1 % \xB7 click a dot to find it in the table" })
+        /* @__PURE__ */ jsx35("div", { className: "ct", children: /* @__PURE__ */ jsxs32("div", { children: [
+          /* @__PURE__ */ jsx35("h3", { children: "Margin matrix" }),
+          /* @__PURE__ */ jsx35("span", { className: "s", children: "each product: revenue vs CM1 % \xB7 click a dot to find it in the table" })
         ] }) }),
-        /* @__PURE__ */ jsx34(MatrixSvg, { rows, bar, onSelect: m.selectProduct })
+        /* @__PURE__ */ jsx35(MatrixSvg, { rows, bar, onSelect: m.selectProduct })
       ] }),
       /* @__PURE__ */ jsxs32("div", { className: "card", style: { position: "relative" }, children: [
-        /* @__PURE__ */ jsx34("div", { className: "ct", children: /* @__PURE__ */ jsxs32("div", { children: [
-          /* @__PURE__ */ jsx34("h3", { children: "Biggest fixes" }),
+        /* @__PURE__ */ jsx35("div", { className: "ct", children: /* @__PURE__ */ jsxs32("div", { children: [
+          /* @__PURE__ */ jsx35("h3", { children: "Biggest fixes" }),
           /* @__PURE__ */ jsxs32("span", { className: "s", children: [
             "all ",
             items.length,
@@ -131121,11 +131190,11 @@ function MatrixFixesV2({ m }) {
         ] }) }),
         /* @__PURE__ */ jsxs32("div", { className: "fx-scroll", children: [
           /* @__PURE__ */ jsxs32("div", { children: [
-            !items.length && /* @__PURE__ */ jsx34("div", { className: "empty", children: "All clear for this period" }),
+            !items.length && /* @__PURE__ */ jsx35("div", { className: "empty", children: "All clear for this period" }),
             items.slice(0, FX_TOP).map((x, i) => /* @__PURE__ */ jsxs32("div", { className: "fx-row", children: [
-              /* @__PURE__ */ jsx34("span", { className: "fx-n", children: i + 1 }),
+              /* @__PURE__ */ jsx35("span", { className: "fx-n", children: i + 1 }),
               /* @__PURE__ */ jsxs32("div", { style: { minWidth: 0 }, children: [
-                /* @__PURE__ */ jsx34("div", { className: "fx-nm", title: x.row.sc, children: x.row.sc }),
+                /* @__PURE__ */ jsx35("div", { className: "fx-nm", title: x.row.sc, children: x.row.sc }),
                 /* @__PURE__ */ jsxs32("div", { className: "fx-sub", title: `CM1 ${pc(x.row.cm1Pct)} \xB7 S&D ${pc(x.row.sndPct)} \xB7 COGS ${pc(x.row.cogsPct)}`, children: [
                   "CM1 ",
                   pc(x.row.cm1Pct),
@@ -131135,9 +131204,9 @@ function MatrixFixesV2({ m }) {
                   pc(x.row.cogsPct)
                 ] })
               ] }),
-              /* @__PURE__ */ jsx34("span", { className: "fx-tag", style: { margin: 0 }, children: dragTag(x.row) }),
-              /* @__PURE__ */ jsx34("span", { className: "fx-amt", title: `\u20B9 CM1 below the ${bar}% bar`, children: fxFmt(x.impact) }),
-              m.onSimulate ? /* @__PURE__ */ jsx34("button", { type: "button", className: "fx-sim", title: `${simTitle}: ${x.row.sc}`, onClick: () => m.onSimulate(x.key), children: "Simulate" }) : /* @__PURE__ */ jsx34("span", {})
+              /* @__PURE__ */ jsx35("span", { className: "fx-tag", style: { margin: 0 }, children: dragTag(x.row) }),
+              /* @__PURE__ */ jsx35("span", { className: "fx-amt", title: `\u20B9 CM1 below the ${bar}% bar`, children: fxFmt(x.impact) }),
+              m.onSimulate ? /* @__PURE__ */ jsx35("button", { type: "button", className: "fx-sim", title: `${simTitle}: ${x.row.sc}`, onClick: () => m.onSimulate(x.key), children: "Simulate" }) : /* @__PURE__ */ jsx35("span", {})
             ] }, x.key))
           ] }),
           items.length > FX_TOP && /* @__PURE__ */ jsxs32("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, fontSize: 12, color: "var(--mu)" }, children: [
@@ -131154,7 +131223,7 @@ function MatrixFixesV2({ m }) {
             ] })
           ] })
         ] }),
-        fxAll.open && /* @__PURE__ */ jsx34(ViewAllModal, { title: "Biggest fixes", sub: `Products below the ${bar}% CM1 bar \xB7 biggest \u20B9 gap first`, noun: "products", rows: items, rowKey: (x) => x.key, fileName: "pnl_biggest_fixes", onClose: fxAll.close, columns: [
+        fxAll.open && /* @__PURE__ */ jsx35(ViewAllModal, { title: "Biggest fixes", sub: `Products below the ${bar}% CM1 bar \xB7 biggest \u20B9 gap first`, noun: "products", rows: items, rowKey: (x) => x.key, fileName: "pnl_biggest_fixes", onClose: fxAll.close, columns: [
           { key: "n", label: "#", num: true, value: (x) => items.indexOf(x) + 1 },
           { key: "sc", label: "Product", value: (x) => x.row.sc, render: (x) => x.row.sc },
           { key: "cm1", label: "CM1 %", num: true, value: (x) => x.row.cm1Pct, render: (x) => pc(x.row.cm1Pct), text: (x) => pc(x.row.cm1Pct) },
@@ -131188,7 +131257,7 @@ function sndPillThreshold(totalSndPct) {
 var sndOverRows = (rows, x) => rows.filter((r) => r.sndPct != null && r.sndPct > x);
 
 // .pnl-src/src/pnl/desktop/PnLProductTableV2.jsx
-import { Fragment as Fragment16, jsx as jsx35, jsxs as jsxs33 } from "react/jsx-runtime";
+import { Fragment as Fragment16, jsx as jsx36, jsxs as jsxs33 } from "react/jsx-runtime";
 var OPTIONAL_DEFAULT_OFF = ["units", "asp", "excRev"];
 var MARGIN_IDS = /* @__PURE__ */ new Set(["cogsPct", "gmPct", "sndPct", "cm1Pct", "spendPct", "roas", "cm2Pct", "flags"]);
 var RULE_PILLS = ["loss", "thin", "cm1", "ret", "cogs", "gm"];
@@ -131415,13 +131484,13 @@ function ProductTableV2({ m: model, rowsRef }) {
   void totCogsPct;
   void totGmPct;
   void totSndPct;
-  const dash = /* @__PURE__ */ jsx35("span", { style: { color: C.t3 }, children: "\u2014" });
-  const noCost = /* @__PURE__ */ jsx35("span", { style: { color: C.t3 }, title: "No cost entry for this SKU/product yet", children: "\u2014" });
+  const dash = /* @__PURE__ */ jsx36("span", { style: { color: C.t3 }, children: "\u2014" });
+  const noCost = /* @__PURE__ */ jsx36("span", { style: { color: C.t3 }, title: "No cost entry for this SKU/product yet", children: "\u2014" });
   const pctCellOf = (val, base) => base > 0 ? `${pctOf2(val, base).toFixed(1)}%` : noCost;
-  const tone = (kind, text) => kind === "red" ? /* @__PURE__ */ jsx35("span", { style: { color: RED, fontWeight: 700 }, children: text }) : kind === "amber" ? /* @__PURE__ */ jsx35("span", { style: { color: AMBER, fontWeight: 600 }, children: text }) : text;
-  const dimTd = (id, node) => loading && MARGIN_IDS.has(id) ? /* @__PURE__ */ jsx35("span", { className: "dim", title: "Cost sheet is loading", children: "\u2026" }) : node;
-  const hdr = (short, full) => /* @__PURE__ */ jsx35("span", { title: full, children: short });
-  const estMark = (r) => r.cogs != null && (failed || r.cogsEstimated) ? /* @__PURE__ */ jsx35("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }) : null;
+  const tone = (kind, text) => kind === "red" ? /* @__PURE__ */ jsx36("span", { style: { color: RED, fontWeight: 700 }, children: text }) : kind === "amber" ? /* @__PURE__ */ jsx36("span", { style: { color: AMBER, fontWeight: 600 }, children: text }) : text;
+  const dimTd = (id, node) => loading && MARGIN_IDS.has(id) ? /* @__PURE__ */ jsx36("span", { className: "dim", title: "Cost sheet is loading", children: "\u2026" }) : node;
+  const hdr = (short, full) => /* @__PURE__ */ jsx36("span", { title: full, children: short });
+  const estMark = (r) => r.cogs != null && (failed || r.cogsEstimated) ? /* @__PURE__ */ jsx36("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }) : null;
   const ALL = [
     {
       id: "units",
@@ -131488,7 +131557,7 @@ function ProductTableV2({ m: model, rowsRef }) {
       ] }) : noCost,
       sku: (sk) => sk._costed && sk.net > MIN_REV_FOR_RATIOS ? `${pctOf2(sk._cogs, sk.net).toFixed(1)}%` : noCost,
       total: () => /* @__PURE__ */ jsxs33(Fragment16, { children: [
-        failed && tot.cogs > 0 && /* @__PURE__ */ jsx35("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }),
+        failed && tot.cogs > 0 && /* @__PURE__ */ jsx36("span", { title: "COGS estimated from ASP", style: { color: AMBER }, children: "~" }),
         pctCellOf(tot.cogs, tot.netCovered)
       ] })
     },
@@ -131527,7 +131596,7 @@ function ProductTableV2({ m: model, rowsRef }) {
         sortKey: "spendPct",
         row: (r) => r.spend > 0 ? `${r.spendPct.toFixed(1)}%` : dash,
         sku: () => dash,
-        total: () => /* @__PURE__ */ jsx35("span", { title: unmatchedSpend > 0 ? `includes \u20B9${Math.round(unmatchedSpend).toLocaleString("en-IN")} ad spend not matched to a product` : void 0, children: totSpend > 0 ? `${totSpendPct.toFixed(1)}%` : "\u2014" })
+        total: () => /* @__PURE__ */ jsx36("span", { title: unmatchedSpend > 0 ? `includes \u20B9${Math.round(unmatchedSpend).toLocaleString("en-IN")} ad spend not matched to a product` : void 0, children: totSpend > 0 ? `${totSpendPct.toFixed(1)}%` : "\u2014" })
       },
       ...!spendAllocated ? [{
         id: "roas",
@@ -131536,10 +131605,10 @@ function ProductTableV2({ m: model, rowsRef }) {
         sortKey: "roas",
         row: (r) => r.roas != null ? /* @__PURE__ */ jsxs33(Fragment16, { children: [
           tone(breaks(r, "loss") ? "red" : breaks(r, "thin") ? "amber" : null, `${r.roas.toFixed(2)}x`),
-          showBe && /* @__PURE__ */ jsx35("span", { className: "be", children: beOf(r) != null ? `BE ${beOf(r).toFixed(2)}` : "BE \u2014" })
+          showBe && /* @__PURE__ */ jsx36("span", { className: "be", children: beOf(r) != null ? `BE ${beOf(r).toFixed(2)}` : "BE \u2014" })
         ] }) : /* @__PURE__ */ jsxs33(Fragment16, { children: [
           dash,
-          showBe && beOf(r) != null && /* @__PURE__ */ jsx35("span", { className: "be", children: `BE ${beOf(r).toFixed(2)}` })
+          showBe && beOf(r) != null && /* @__PURE__ */ jsx36("span", { className: "be", children: `BE ${beOf(r).toFixed(2)}` })
         ] }),
         sku: () => dash,
         total: () => totRoas != null ? `${totRoas.toFixed(2)}x` : "\u2014"
@@ -131550,7 +131619,7 @@ function ProductTableV2({ m: model, rowsRef }) {
         label: hdr("CM2", "Contribution margin 2 (after ad spend) % of net revenue"),
         sortKey: "cm2Pct",
         row: (r) => r.cm2Pct != null ? tone(breaks(r, "loss") ? "red" : breaks(r, "thin") ? "amber" : null, `${r.cm2Pct.toFixed(1)}%`) : noCost,
-        sku: () => /* @__PURE__ */ jsx35("span", { style: { color: C.t3 }, title: "Pending data \u2014 see PNL_TAB_ROADMAP.md", children: "\u2014" }),
+        sku: () => /* @__PURE__ */ jsx36("span", { style: { color: C.t3 }, title: "Pending data \u2014 see PNL_TAB_ROADMAP.md", children: "\u2014" }),
         total: () => totCm2 != null ? `${totCm2Pct.toFixed(1)}%` : noCost
       }
     ] : [],
@@ -131560,7 +131629,7 @@ function ProductTableV2({ m: model, rowsRef }) {
       left: true,
       label: hdr("Flags", "Margin watchlist rules this product breaks"),
       sortKey: "flags",
-      row: (r) => /* @__PURE__ */ jsx35(FlagChips, { ids: flagsOf(r), names: margin.ruleName, max: 1 }),
+      row: (r) => /* @__PURE__ */ jsx36(FlagChips, { ids: flagsOf(r), names: margin.ruleName, max: 1 }),
       sku: () => null,
       total: () => margin.flaggedProducts ? `${margin.flaggedProducts} flagged` : ""
     }] : []
@@ -131705,19 +131774,19 @@ function ProductTableV2({ m: model, rowsRef }) {
   const scale = availW > 0 ? Math.max(1, (availW - catW - prodW) / baseSum) : 1;
   const colW = (c) => Math.floor(c.w * scale);
   const tableMin = catW + PROD_MIN + baseSum;
-  const scBlock = (limit, ref) => /* @__PURE__ */ jsx35("div", { className: limit ? "sc nsc" : "sc", ref, children: /* @__PURE__ */ jsxs33("table", { className: showCat ? "hcat" : void 0, style: { minWidth: tableMin, "--cw": `${CAT_W}px` }, children: [
+  const scBlock = (limit, ref) => /* @__PURE__ */ jsx36("div", { className: limit ? "sc nsc" : "sc", ref, children: /* @__PURE__ */ jsxs33("table", { className: showCat ? "hcat" : void 0, style: { minWidth: tableMin, "--cw": `${CAT_W}px` }, children: [
     /* @__PURE__ */ jsxs33("colgroup", { children: [
-      showCat && /* @__PURE__ */ jsx35("col", { style: { width: CAT_W } }),
-      /* @__PURE__ */ jsx35("col", { style: { width: prodW } }),
-      cols.map((c) => /* @__PURE__ */ jsx35("col", { style: { width: colW(c) } }, c.id))
+      showCat && /* @__PURE__ */ jsx36("col", { style: { width: CAT_W } }),
+      /* @__PURE__ */ jsx36("col", { style: { width: prodW } }),
+      cols.map((c) => /* @__PURE__ */ jsx36("col", { style: { width: colW(c) } }, c.id))
     ] }),
-    /* @__PURE__ */ jsx35("thead", { children: /* @__PURE__ */ jsxs33("tr", { children: [
-      showCat && /* @__PURE__ */ jsx35(Th, { label: "Category", sortKey: "cat", style: { textAlign: "left", paddingLeft: 12 }, align: "left" }),
-      /* @__PURE__ */ jsx35(Th, { label: "Product", sortKey: "sc", style: { textAlign: "left", paddingLeft: showCat ? 6 : 12 }, align: "left" }),
-      cols.map((c) => /* @__PURE__ */ jsx35(Th, { label: c.label, sortKey: c.sortKey, style: { textAlign: c.left ? "left" : "right" }, align: c.left ? "left" : "right" }, c.id))
+    /* @__PURE__ */ jsx36("thead", { children: /* @__PURE__ */ jsxs33("tr", { children: [
+      showCat && /* @__PURE__ */ jsx36(Th, { label: "Category", sortKey: "cat", style: { textAlign: "left", paddingLeft: 12 }, align: "left" }),
+      /* @__PURE__ */ jsx36(Th, { label: "Product", sortKey: "sc", style: { textAlign: "left", paddingLeft: showCat ? 6 : 12 }, align: "left" }),
+      cols.map((c) => /* @__PURE__ */ jsx36(Th, { label: c.label, sortKey: c.sortKey, style: { textAlign: c.left ? "left" : "right" }, align: c.left ? "left" : "right" }, c.id))
     ] }) }),
     /* @__PURE__ */ jsxs33("tbody", { children: [
-      rows.length === 0 && /* @__PURE__ */ jsx35("tr", { children: /* @__PURE__ */ jsx35("td", { colSpan: cols.length + 1 + (showCat ? 1 : 0), className: "empty", style: { textAlign: "center" }, children: "No products match these filters." }) }),
+      rows.length === 0 && /* @__PURE__ */ jsx36("tr", { children: /* @__PURE__ */ jsx36("td", { colSpan: cols.length + 1 + (showCat ? 1 : 0), className: "empty", style: { textAlign: "center" }, children: "No products match these filters." }) }),
       (limit ? shownRows : rows).map((r) => {
         const key = `${r.cat}::${r.sc}`;
         const isOpen = !!expanded[key];
@@ -131726,23 +131795,23 @@ function ProductTableV2({ m: model, rowsRef }) {
         const hasSkus = allSkus.length > 0;
         return /* @__PURE__ */ jsxs33(Fragment15, { children: [
           /* @__PURE__ */ jsxs33("tr", { className: `pr${m.highlightKey === key ? " hl" : ""}${nlMuted(r) ? " nl" : ""}`, "data-key": key, onClick: () => hasSkus && setExpanded((p) => ({ ...p, [key]: !p[key] })), children: [
-            showCat && /* @__PURE__ */ jsx35("td", { className: "l", style: { paddingLeft: 12 }, title: r.cat, children: r.cat }),
+            showCat && /* @__PURE__ */ jsx36("td", { className: "l", style: { paddingLeft: 12 }, title: r.cat, children: r.cat }),
             /* @__PURE__ */ jsxs33("td", { className: "l", style: { paddingLeft: showCat ? 6 : 12 }, title: `${r.sc} \xB7 ${fmtN(r.units)} units \xB7 ASP ${r.asp > 0 ? "\u20B9" + Math.round(r.asp).toLocaleString("en-IN") : "\u2014"}`, children: [
               /* @__PURE__ */ jsxs33("div", { className: "nm", children: [
-                hasSkus && /* @__PURE__ */ jsx35("span", { className: "car", style: { transform: isOpen ? "rotate(90deg)" : "none" }, children: "\u25B6" }),
-                /* @__PURE__ */ jsx35("span", { className: "t", children: r.sc }),
-                PNL_WATCHLIST_EXCLUDE.has(r.sc) && /* @__PURE__ */ jsx35(InfoPopover, { title: r.sc, text: PNL_OTHERS_INFO, style: { width: 20, height: 20, margin: "-4px 0", flexShrink: 0 } }),
-                m.onSimulate && /* @__PURE__ */ jsx35("button", { type: "button", className: "sim", onClick: (e) => {
+                hasSkus && /* @__PURE__ */ jsx36("span", { className: "car", style: { transform: isOpen ? "rotate(90deg)" : "none" }, children: "\u25B6" }),
+                /* @__PURE__ */ jsx36("span", { className: "t", children: r.sc }),
+                PNL_WATCHLIST_EXCLUDE.has(r.sc) && /* @__PURE__ */ jsx36(InfoPopover, { title: r.sc, text: PNL_OTHERS_INFO, style: { width: 20, height: 20, margin: "-4px 0", flexShrink: 0 } }),
+                m.onSimulate && /* @__PURE__ */ jsx36("button", { type: "button", className: "sim", onClick: (e) => {
                   e.stopPropagation();
                   m.onSimulate(key);
                 }, title: `${m.simulateLabel || "Simulate"}: ${r.sc}`, children: "Simulate \u203A" })
               ] }),
               nlOf(r) != null && /* @__PURE__ */ jsxs33("div", { className: "nlr", style: { marginLeft: hasSkus ? 15 : 0 }, children: [
-                /* @__PURE__ */ jsx35("span", { className: "nlt", children: MOBILITY_NOT_LISTED_LABEL }),
-                /* @__PURE__ */ jsx35(InfoPopover, { title: `${r.sc} \xB7 ${MOBILITY_NOT_LISTED_LABEL}`, text: `${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmtSigned(nlOf(r))}.`, style: { width: 16, height: 16, margin: 0, flexShrink: 0 } })
+                /* @__PURE__ */ jsx36("span", { className: "nlt", children: MOBILITY_NOT_LISTED_LABEL }),
+                /* @__PURE__ */ jsx36(InfoPopover, { title: `${r.sc} \xB7 ${MOBILITY_NOT_LISTED_LABEL}`, text: `${MOBILITY_NOT_LISTED_TIP}. Mobility gross: ${fmtSigned(nlOf(r))}.`, style: { width: 16, height: 16, margin: 0, flexShrink: 0 } })
               ] })
             ] }),
-            cols.map((c) => /* @__PURE__ */ jsx35("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.row(r)) }, c.id))
+            cols.map((c) => /* @__PURE__ */ jsx36("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.row(r)) }, c.id))
           ] }),
           isOpen && skus.map((sk_) => {
             const skAsp = sk_.units > 0 ? sk_.gross / sk_.units : 0;
@@ -131754,32 +131823,32 @@ function ProductTableV2({ m: model, rowsRef }) {
             const skCm1 = costed && skSnd != null ? skGm - skSnd : null;
             const sk = { ...sk_, _costed: costed, _cogs: skCogs, _gm: skGm, _snd: skSnd, _cm1: skCm1 };
             return /* @__PURE__ */ jsxs33("tr", { className: "sk", children: [
-              showCat && /* @__PURE__ */ jsx35("td", {}),
+              showCat && /* @__PURE__ */ jsx36("td", {}),
               /* @__PURE__ */ jsxs33("td", { className: "l", style: { paddingLeft: 26, fontFamily: "var(--font)" }, title: sk.sku, children: [
                 "\u2514 ",
                 sk.sku
               ] }),
-              cols.map((c) => /* @__PURE__ */ jsx35("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.sku(sk)) }, c.id))
+              cols.map((c) => /* @__PURE__ */ jsx36("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.sku(sk)) }, c.id))
             ] }, sk.sku);
           })
         ] }, key);
       })
     ] }),
-    /* @__PURE__ */ jsx35("tfoot", { children: /* @__PURE__ */ jsxs33("tr", { children: [
-      showCat && /* @__PURE__ */ jsx35("td", { className: "l", style: { paddingLeft: 12 }, children: "Total" }),
-      /* @__PURE__ */ jsx35("td", { className: "l", style: { paddingLeft: showCat ? 6 : 12 }, children: showCat ? "" : "Total" }),
-      cols.map((c) => /* @__PURE__ */ jsx35("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.total()) }, c.id))
+    /* @__PURE__ */ jsx36("tfoot", { children: /* @__PURE__ */ jsxs33("tr", { children: [
+      showCat && /* @__PURE__ */ jsx36("td", { className: "l", style: { paddingLeft: 12 }, children: "Total" }),
+      /* @__PURE__ */ jsx36("td", { className: "l", style: { paddingLeft: showCat ? 6 : 12 }, children: showCat ? "" : "Total" }),
+      cols.map((c) => /* @__PURE__ */ jsx36("td", { className: c.left ? "l" : void 0, children: dimTd(c.id, c.total()) }, c.id))
     ] }) })
   ] }) });
   return /* @__PURE__ */ jsxs33("div", { className: "ptv2", ref: setRoot, "data-testid": "product-table-v2", children: [
-    /* @__PURE__ */ jsx35("style", { children: PT_CSS }),
+    /* @__PURE__ */ jsx36("style", { children: PT_CSS }),
     /* @__PURE__ */ jsxs33("div", { className: "hd", children: [
       /* @__PURE__ */ jsxs33("div", { children: [
         /* @__PURE__ */ jsxs33("div", { className: "ttl", style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
           title,
-          headerInfo && /* @__PURE__ */ jsx35(InfoPopover, { title: "GM % / CM1 % and credit notes", text: headerInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
+          headerInfo && /* @__PURE__ */ jsx36(InfoPopover, { title: "GM % / CM1 % and credit notes", text: headerInfo, style: { width: 20, height: 20, margin: "-4px 0" } })
         ] }),
-        /* @__PURE__ */ jsx35("div", { className: "sub", children: subtitle })
+        /* @__PURE__ */ jsx36("div", { className: "sub", children: subtitle })
       ] }),
       /* @__PURE__ */ jsxs33("div", { className: "ctl", children: [
         /* @__PURE__ */ jsxs33("button", { type: "button", className: "btn", onClick: () => setOpen(open === "cat" ? null : "cat"), children: [
@@ -131787,15 +131856,15 @@ function ProductTableV2({ m: model, rowsRef }) {
           cats.size === 0 ? "All" : cats.size === 1 ? [...cats][0] : `${cats.size} selected`,
           " \u25BE"
         ] }),
-        /* @__PURE__ */ jsx35("input", { className: "srch", value: search, onChange: (e) => setSearch(e.target.value), placeholder: "Search product or SKU\u2026", "aria-label": "Search products" }),
-        /* @__PURE__ */ jsx35("button", { type: "button", className: "btn", onClick: () => setOpen(open === "cols" ? null : "cols"), children: "Columns \u25BE" }),
+        /* @__PURE__ */ jsx36("input", { className: "srch", value: search, onChange: (e) => setSearch(e.target.value), placeholder: "Search product or SKU\u2026", "aria-label": "Search products" }),
+        /* @__PURE__ */ jsx36("button", { type: "button", className: "btn", onClick: () => setOpen(open === "cols" ? null : "cols"), children: "Columns \u25BE" }),
         open === "cat" && /* @__PURE__ */ jsxs33("div", { className: "pop", role: "menu", children: [
           /* @__PURE__ */ jsxs33("div", { className: "it", onClick: () => setCats(/* @__PURE__ */ new Set()), children: [
-            /* @__PURE__ */ jsx35("span", { children: "All categories" }),
-            cats.size === 0 && /* @__PURE__ */ jsx35("span", { children: "\u2713" })
+            /* @__PURE__ */ jsx36("span", { children: "All categories" }),
+            cats.size === 0 && /* @__PURE__ */ jsx36("span", { children: "\u2713" })
           ] }),
           catList.map((c) => /* @__PURE__ */ jsxs33("label", { children: [
-            /* @__PURE__ */ jsx35("input", { type: "checkbox", checked: cats.has(c), onChange: () => setCats((prev) => {
+            /* @__PURE__ */ jsx36("input", { type: "checkbox", checked: cats.has(c), onChange: () => setCats((prev) => {
               const nx = new Set(prev);
               if (nx.has(c)) nx.delete(c);
               else nx.add(c);
@@ -131804,8 +131873,8 @@ function ProductTableV2({ m: model, rowsRef }) {
             c
           ] }, c))
         ] }),
-        open === "cols" && /* @__PURE__ */ jsx35("div", { className: "pop", role: "menu", children: chooserList.map((c) => /* @__PURE__ */ jsxs33("label", { children: [
-          /* @__PURE__ */ jsx35("input", { type: "checkbox", checked: vis.has(c.id), onChange: () => toggleCol(c.id) }),
+        open === "cols" && /* @__PURE__ */ jsx36("div", { className: "pop", role: "menu", children: chooserList.map((c) => /* @__PURE__ */ jsxs33("label", { children: [
+          /* @__PURE__ */ jsx36("input", { type: "checkbox", checked: vis.has(c.id), onChange: () => toggleCol(c.id) }),
           c.label
         ] }, c.id)) })
       ] })
@@ -131813,28 +131882,28 @@ function ProductTableV2({ m: model, rowsRef }) {
     /* @__PURE__ */ jsxs33("div", { className: "pills", children: [
       /* @__PURE__ */ jsxs33("button", { type: "button", className: `pl${noFilter ? " on" : ""}`, onClick: clearAll, children: [
         "All ",
-        /* @__PURE__ */ jsx35("b", { children: allRows.length })
+        /* @__PURE__ */ jsx36("b", { children: allRows.length })
       ] }),
       rulePills.map((r) => /* @__PURE__ */ jsxs33("button", { type: "button", className: `pl${activeRule === r.id && !estActive ? " on" : ""}`, onClick: () => pickRule(activeRule === r.id ? null : r.id), children: [
         ruleLabel(r.id),
         " ",
-        /* @__PURE__ */ jsx35("b", { children: r.count })
+        /* @__PURE__ */ jsx36("b", { children: r.count })
       ] }, r.id)),
       /* @__PURE__ */ jsxs33("button", { type: "button", className: `pl${estActive ? " on" : ""}`, onClick: pickEst, title: "Products where more than half of the COGS is estimated from ASP", children: [
         "COGS estimated ",
-        /* @__PURE__ */ jsx35("b", { children: estCount })
+        /* @__PURE__ */ jsx36("b", { children: estCount })
       ] }),
       /* @__PURE__ */ jsxs33("button", { type: "button", className: `pl${sndActive ? " on" : ""}`, onClick: pickSnd, title: `Products whose S&D % of net revenue is above ${sndX}% (this tab's total S&D rounded up to the next 5, plus 5)`, children: [
         "S&D > ",
         sndX,
         "% ",
-        /* @__PURE__ */ jsx35("b", { children: sndCount })
+        /* @__PURE__ */ jsx36("b", { children: sndCount })
       ] }),
       activeRule === "needs" && /* @__PURE__ */ jsxs33("button", { type: "button", className: "pl on", onClick: clearAll, children: [
         "Needs action ",
-        /* @__PURE__ */ jsx35("b", { children: margin?.needsAction?.length ?? 0 })
+        /* @__PURE__ */ jsx36("b", { children: margin?.needsAction?.length ?? 0 })
       ] }),
-      nlMap && /* @__PURE__ */ jsx35("span", { className: "pl am", role: "note", title: MOBILITY_NOT_LISTED_TIP, "data-testid": "mob-not-listed-pill", children: mobilityNotListedPill(mobNotListed.count) }),
+      nlMap && /* @__PURE__ */ jsx36("span", { className: "pl am", role: "note", title: MOBILITY_NOT_LISTED_TIP, "data-testid": "mob-not-listed-pill", children: mobilityNotListedPill(mobNotListed.count) }),
       hasVs && /* @__PURE__ */ jsxs33(
         "button",
         {
@@ -131845,15 +131914,15 @@ function ProductTableV2({ m: model, rowsRef }) {
           onClick: () => setOpen(open === "vs" ? null : "vs"),
           children: [
             vsActive ? `${vsActive.name} ` : "vs last period ",
-            /* @__PURE__ */ jsx35("b", { children: vsActive ? vsActive.count : "\u25BE" })
+            /* @__PURE__ */ jsx36("b", { children: vsActive ? vsActive.count : "\u25BE" })
           ]
         }
       ),
       open === "vs" && m.prevReady && /* @__PURE__ */ jsxs33("div", { className: "pop", style: { left: 0, right: "auto", top: "100%" }, role: "menu", children: [
-        vsRules.length === 0 && /* @__PURE__ */ jsx35("div", { className: "it off", children: "No comparison rules on this tab" }),
+        vsRules.length === 0 && /* @__PURE__ */ jsx36("div", { className: "it off", children: "No comparison rules on this tab" }),
         vsRules.map((r) => /* @__PURE__ */ jsxs33("div", { className: "it", onClick: () => pickRule(activeRule === r.id ? null : r.id), children: [
-          /* @__PURE__ */ jsx35("span", { children: r.name }),
-          /* @__PURE__ */ jsx35("b", { children: r.count })
+          /* @__PURE__ */ jsx36("span", { children: r.name }),
+          /* @__PURE__ */ jsx36("b", { children: r.count })
         ] }, r.id))
       ] })
     ] }),
@@ -131873,12 +131942,12 @@ function ProductTableV2({ m: model, rowsRef }) {
       ] })
     ] }),
     va.open && createPortal6(
-      /* @__PURE__ */ jsx35("div", { className: "ptv2 ptm-ov", onMouseDown: (e) => {
+      /* @__PURE__ */ jsx36("div", { className: "ptv2 ptm-ov", onMouseDown: (e) => {
         if (e.target === e.currentTarget) va.close();
       }, children: /* @__PURE__ */ jsxs33("div", { className: "ptm", role: "dialog", "aria-modal": "true", "aria-label": "All products", children: [
         /* @__PURE__ */ jsxs33("div", { className: "ptm-h", children: [
           /* @__PURE__ */ jsxs33("div", { children: [
-            /* @__PURE__ */ jsx35("div", { className: "ttl", children: title }),
+            /* @__PURE__ */ jsx36("div", { className: "ttl", children: title }),
             /* @__PURE__ */ jsxs33("div", { className: "sub", children: [
               "All ",
               rows.length.toLocaleString("en-IN"),
@@ -131886,8 +131955,8 @@ function ProductTableV2({ m: model, rowsRef }) {
             ] })
           ] }),
           /* @__PURE__ */ jsxs33("div", { style: { display: "flex", gap: 8 }, children: [
-            /* @__PURE__ */ jsx35("button", { type: "button", className: "btn", onClick: handleExport, children: "Export CSV \u2193" }),
-            /* @__PURE__ */ jsx35("button", { type: "button", className: "btn", onClick: va.close, "aria-label": "Close", children: "\u2715" })
+            /* @__PURE__ */ jsx36("button", { type: "button", className: "btn", onClick: handleExport, children: "Export CSV \u2193" }),
+            /* @__PURE__ */ jsx36("button", { type: "button", className: "btn", onClick: va.close, "aria-label": "Close", children: "\u2715" })
           ] })
         ] }),
         scBlock(0, null)
@@ -131895,14 +131964,14 @@ function ProductTableV2({ m: model, rowsRef }) {
       document.body
     ),
     /* @__PURE__ */ jsxs33("div", { className: "ft", children: [
-      /* @__PURE__ */ jsx35("div", { className: "lg", children: /* @__PURE__ */ jsx35("span", { children: "~ = COGS estimated from ASP" }) }),
-      /* @__PURE__ */ jsx35("button", { type: "button", className: "btn", "data-pv2-export": "product", onClick: handleExport, children: "Export CSV \u2193" })
+      /* @__PURE__ */ jsx36("div", { className: "lg", children: /* @__PURE__ */ jsx36("span", { children: "~ = COGS estimated from ASP" }) }),
+      /* @__PURE__ */ jsx36("button", { type: "button", className: "btn", "data-pv2-export": "product", onClick: handleExport, children: "Export CSV \u2193" })
     ] })
   ] });
 }
 
 // .pnl-src/src/pnl/desktop/PnLChannelTabV2.jsx
-import { jsx as jsx36, jsxs as jsxs34 } from "react/jsx-runtime";
+import { jsx as jsx37, jsxs as jsxs34 } from "react/jsx-runtime";
 var ptChange = (cur, prev) => typeof cur === "number" && typeof prev === "number" ? cur - prev : null;
 var f1 = (v) => v == null ? null : `${v.toFixed(1)}%`;
 var PNL_RET_KEY2 = { shopify: "Shopify", amazon: "Amazon", flipkart: "Flipkart", myntra: "Myntra", ebo: "EBO", cred: "CRED", firstcry: "Firstcry", blinkit: "Blinkit", instamart: "Instamart", zepto: "Zepto", offline: "offline_sales" };
@@ -132089,22 +132158,22 @@ function PnLChannelTabV2(p) {
       NOTE_CSS
     ] }),
     inProgress && /* @__PURE__ */ jsxs34("div", { role: "note", className: "pv2-note", children: [
-      /* @__PURE__ */ jsx36("b", { children: "In progress" }),
+      /* @__PURE__ */ jsx37("b", { children: "In progress" }),
       " ",
       inProgress
     ] }),
-    /* @__PURE__ */ jsx36(PnLHeadlineV2, { h }),
-    /* @__PURE__ */ jsx36(PnLBridgeV2, { steps, prevLabel, estDays: estimatedDays }),
-    margin && !inProgress && /* @__PURE__ */ jsx36(WatchlistV2, { m: { ...m, flags: { returnsNotCaptured } } }),
-    margin && !inProgress && /* @__PURE__ */ jsx36(MatrixFixesV2, { m }),
-    /* @__PURE__ */ jsx36(ProductTableV2, { m, rowsRef: productRowsRef }, tab)
+    /* @__PURE__ */ jsx37(PnLHeadlineV2, { h }),
+    /* @__PURE__ */ jsx37(PnLBridgeV2, { steps, prevLabel, estDays: estimatedDays }),
+    margin && !inProgress && /* @__PURE__ */ jsx37(WatchlistV2, { m: { ...m, flags: { returnsNotCaptured } } }),
+    margin && !inProgress && /* @__PURE__ */ jsx37(MatrixFixesV2, { m }),
+    /* @__PURE__ */ jsx37(ProductTableV2, { m, rowsRef: productRowsRef }, tab)
   ] });
 }
 
 // .pnl-src/src/pnl/desktop/PnLOverallV2.jsx
 init_define_import_meta_env();
 import { useMemo as useMemo11, useState as useState26 } from "react";
-import { Fragment as Fragment17, jsx as jsx37, jsxs as jsxs35 } from "react/jsx-runtime";
+import { Fragment as Fragment17, jsx as jsx38, jsxs as jsxs35 } from "react/jsx-runtime";
 var CSS5 = `
 .pvo{display:flex;flex-direction:column;gap:16px}
 .pvo .dottip{position:absolute;z-index:5;pointer-events:none;background:#17211c;color:#fff;border-radius:10px;padding:7px 11px;font-size:11px;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:1px}.pvo .dottip b{font-size:12.5px}.pvo .dottip span{color:#b9c2bd}
@@ -132135,7 +132204,7 @@ var f12 = (v) => v == null ? null : `${v.toFixed(1)}%`;
 var NET_REASON = {};
 var NET_REASON_DEFAULT = "The returns total that scales net revenue is read from the P&L detail data, which can be a little older or newer than the figure Sales uses.";
 var NET_TOL = 100;
-var Cell2 = ({ v, why, neg }) => v == null ? /* @__PURE__ */ jsx37("td", { className: "na", title: why || "Not available", children: "\u2014" }) : /* @__PURE__ */ jsx37("td", { className: neg ? "neg" : "", children: v });
+var Cell2 = ({ v, why, neg }) => v == null ? /* @__PURE__ */ jsx38("td", { className: "na", title: why || "Not available", children: "\u2014" }) : /* @__PURE__ */ jsx38("td", { className: neg ? "neg" : "", children: v });
 function PnLOverallV2({ model }) {
   const { returnPct, entries, gross, net, units, orders, daily, prevDaily, prevGrossAll, prevSummary: prevSummary2, startDate, endDate, cogs, onPickTab } = model;
   const [mode, setMode] = useState26("profit");
@@ -132206,53 +132275,53 @@ function PnLOverallV2({ model }) {
       SV2_CSS,
       CSS5
     ] }),
-    /* @__PURE__ */ jsx37(PnLHeadlineV2, { h }),
-    /* @__PURE__ */ jsx37(PnLBridgeV2, { steps, prevLabel }),
+    /* @__PURE__ */ jsx38(PnLHeadlineV2, { h }),
+    /* @__PURE__ */ jsx38(PnLBridgeV2, { steps, prevLabel }),
     /* @__PURE__ */ jsxs35("section", { className: "card", "aria-label": "Channels", children: [
-      /* @__PURE__ */ jsx37("h3", { children: "Channels" }),
-      /* @__PURE__ */ jsx37("div", { className: "sub", children: "gross and net are each channel\u2019s own; margins only where costs exist \xB7 click a channel to open its tab" }),
-      /* @__PURE__ */ jsx37("div", { className: "wrap", children: /* @__PURE__ */ jsxs35("table", { children: [
-        /* @__PURE__ */ jsx37("thead", { children: /* @__PURE__ */ jsxs35("tr", { children: [
-          /* @__PURE__ */ jsx37("th", { children: "Channel" }),
-          /* @__PURE__ */ jsx37("th", { children: "Gross" }),
-          /* @__PURE__ */ jsx37("th", { children: "Net" }),
-          /* @__PURE__ */ jsx37("th", { children: "GM %" }),
-          /* @__PURE__ */ jsx37("th", { children: "CM1 %" }),
-          /* @__PURE__ */ jsx37("th", { children: "Ad spend" }),
-          /* @__PURE__ */ jsx37("th", { children: "ROAS" }),
-          /* @__PURE__ */ jsx37("th", { children: "CM2" }),
-          /* @__PURE__ */ jsx37("th", { children: "CM2 %" })
+      /* @__PURE__ */ jsx38("h3", { children: "Channels" }),
+      /* @__PURE__ */ jsx38("div", { className: "sub", children: "gross and net are each channel\u2019s own; margins only where costs exist \xB7 click a channel to open its tab" }),
+      /* @__PURE__ */ jsx38("div", { className: "wrap", children: /* @__PURE__ */ jsxs35("table", { children: [
+        /* @__PURE__ */ jsx38("thead", { children: /* @__PURE__ */ jsxs35("tr", { children: [
+          /* @__PURE__ */ jsx38("th", { children: "Channel" }),
+          /* @__PURE__ */ jsx38("th", { children: "Gross" }),
+          /* @__PURE__ */ jsx38("th", { children: "Net" }),
+          /* @__PURE__ */ jsx38("th", { children: "GM %" }),
+          /* @__PURE__ */ jsx38("th", { children: "CM1 %" }),
+          /* @__PURE__ */ jsx38("th", { children: "Ad spend" }),
+          /* @__PURE__ */ jsx38("th", { children: "ROAS" }),
+          /* @__PURE__ */ jsx38("th", { children: "CM2" }),
+          /* @__PURE__ */ jsx38("th", { children: "CM2 %" })
         ] }) }),
         /* @__PURE__ */ jsxs35("tbody", { children: [
           sortedIn.slice(0, TOP).map((e) => {
             const k = e.kpi;
             return /* @__PURE__ */ jsxs35("tr", { children: [
-              /* @__PURE__ */ jsx37("td", { className: "nm", children: /* @__PURE__ */ jsx37("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
-              /* @__PURE__ */ jsx37("td", { children: gcell(e) }),
+              /* @__PURE__ */ jsx38("td", { className: "nm", children: /* @__PURE__ */ jsx38("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
+              /* @__PURE__ */ jsx38("td", { children: gcell(e) }),
               /* @__PURE__ */ jsxs35("td", { children: [
                 fN(e.net),
-                e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && /* @__PURE__ */ jsx37("sup", { title: `Differs from Sales by ${fmt2(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`, style: { color: "#b7791f", marginLeft: 3, cursor: "help" }, children: "\u2020" })
+                e.salesNet != null && Math.abs(e.net - e.salesNet) > NET_TOL && /* @__PURE__ */ jsx38("sup", { title: `Differs from Sales by ${fmt2(Math.abs(e.net - e.salesNet))}: ${NET_REASON[e.id] || NET_REASON_DEFAULT}`, style: { color: "#b7791f", marginLeft: 3, cursor: "help" }, children: "\u2020" })
               ] }),
-              /* @__PURE__ */ jsx37(Cell2, { v: M8(f12(k.gmPct)), why: e.why?.gm }),
-              /* @__PURE__ */ jsx37(Cell2, { v: M8(f12(k.cm1Pct)), why: e.why?.cm1, neg: k.cm1 < 0 }),
-              /* @__PURE__ */ jsx37(Cell2, { v: e.allocated ? null : k.spend != null ? fS(k.spend) : null, why: e.allocated ? "EBO\u2019s marketing is a flat 1.5% allocation, not ad spend" : e.why?.spend }),
-              /* @__PURE__ */ jsx37(Cell2, { v: e.allocated || k.roas == null ? null : M8(`${k.roas.toFixed(2)}x`), why: e.why?.spend }),
-              /* @__PURE__ */ jsx37(Cell2, { v: k.cm2 != null ? M8(fC(k.cm2)) : null, why: e.why?.cm2, neg: k.cm2 < 0 }),
-              /* @__PURE__ */ jsx37(Cell2, { v: M8(f12(k.cm2Pct)), why: e.why?.cm2, neg: k.cm2 < 0 })
+              /* @__PURE__ */ jsx38(Cell2, { v: M8(f12(k.gmPct)), why: e.why?.gm }),
+              /* @__PURE__ */ jsx38(Cell2, { v: M8(f12(k.cm1Pct)), why: e.why?.cm1, neg: k.cm1 < 0 }),
+              /* @__PURE__ */ jsx38(Cell2, { v: e.allocated ? null : k.spend != null ? fS(k.spend) : null, why: e.allocated ? "EBO\u2019s marketing is a flat 1.5% allocation, not ad spend" : e.why?.spend }),
+              /* @__PURE__ */ jsx38(Cell2, { v: e.allocated || k.roas == null ? null : M8(`${k.roas.toFixed(2)}x`), why: e.why?.spend }),
+              /* @__PURE__ */ jsx38(Cell2, { v: k.cm2 != null ? M8(fC(k.cm2)) : null, why: e.why?.cm2, neg: k.cm2 < 0 }),
+              /* @__PURE__ */ jsx38(Cell2, { v: M8(f12(k.cm2Pct)), why: e.why?.cm2, neg: k.cm2 < 0 })
             ] }, e.id);
           }),
           /* @__PURE__ */ jsxs35("tr", { className: "tot", children: [
-            /* @__PURE__ */ jsx37("td", { children: "Total" }),
-            /* @__PURE__ */ jsx37("td", { children: fG(gross) }),
-            /* @__PURE__ */ jsx37("td", { children: fN(net) }),
-            /* @__PURE__ */ jsx37("td", { children: M8(f12(tot.gm.pct) || "\u2014") }),
-            /* @__PURE__ */ jsx37("td", { children: M8(f12(tot.cm1.pct) || "\u2014") }),
-            /* @__PURE__ */ jsx37("td", { children: tot.spend.value != null ? fS(tot.spend.value) : "\u2014" }),
-            /* @__PURE__ */ jsx37("td", { children: loadingCogs ? "\u2026" : room.mode === "ads" ? `${room.roas.toFixed(2)}x` : "\u2014" }),
-            /* @__PURE__ */ jsx37("td", { children: M8(tot.cm2.value != null ? fC(tot.cm2.value) : "\u2014") }),
-            /* @__PURE__ */ jsx37("td", { children: M8(f12(tot.cm2.pct) || "\u2014") })
+            /* @__PURE__ */ jsx38("td", { children: "Total" }),
+            /* @__PURE__ */ jsx38("td", { children: fG(gross) }),
+            /* @__PURE__ */ jsx38("td", { children: fN(net) }),
+            /* @__PURE__ */ jsx38("td", { children: M8(f12(tot.gm.pct) || "\u2014") }),
+            /* @__PURE__ */ jsx38("td", { children: M8(f12(tot.cm1.pct) || "\u2014") }),
+            /* @__PURE__ */ jsx38("td", { children: tot.spend.value != null ? fS(tot.spend.value) : "\u2014" }),
+            /* @__PURE__ */ jsx38("td", { children: loadingCogs ? "\u2026" : room.mode === "ads" ? `${room.roas.toFixed(2)}x` : "\u2014" }),
+            /* @__PURE__ */ jsx38("td", { children: M8(tot.cm2.value != null ? fC(tot.cm2.value) : "\u2014") }),
+            /* @__PURE__ */ jsx38("td", { children: M8(f12(tot.cm2.pct) || "\u2014") })
           ] }),
-          Math.abs(tot.gross - gross) > 0.5 && /* @__PURE__ */ jsx37("tr", { className: "sep", children: /* @__PURE__ */ jsxs35("td", { colSpan: 9, title: "Channels' own gross adds to a slightly different figure than the Sales total", children: [
+          Math.abs(tot.gross - gross) > 0.5 && /* @__PURE__ */ jsx38("tr", { className: "sep", children: /* @__PURE__ */ jsxs35("td", { colSpan: 9, title: "Channels' own gross adds to a slightly different figure than the Sales total", children: [
             "Not in the page total: ",
             rsTotal(tot.gross - gross),
             " gross, ",
@@ -132263,12 +132332,12 @@ function PnLOverallV2({ model }) {
             fN(tot.net),
             ")"
           ] }) }),
-          without.length > 0 && /* @__PURE__ */ jsx37("tr", { className: "sep", children: /* @__PURE__ */ jsx37("td", { colSpan: 9, children: "Not in the margin totals (no cost data yet)" }) }),
+          without.length > 0 && /* @__PURE__ */ jsx38("tr", { className: "sep", children: /* @__PURE__ */ jsx38("td", { colSpan: 9, children: "Not in the margin totals (no cost data yet)" }) }),
           without.map((e) => /* @__PURE__ */ jsxs35("tr", { children: [
-            /* @__PURE__ */ jsx37("td", { className: "nm", children: /* @__PURE__ */ jsx37("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
-            /* @__PURE__ */ jsx37("td", { children: fG(e.gross) }),
-            /* @__PURE__ */ jsx37("td", { children: fN(e.net) }),
-            /* @__PURE__ */ jsx37("td", { className: "na", colSpan: 6, style: { textAlign: "left" }, children: e.why?.gm || "No cost data for this channel yet" })
+            /* @__PURE__ */ jsx38("td", { className: "nm", children: /* @__PURE__ */ jsx38("button", { type: "button", onClick: () => onPickTab(e.id), style: { all: "unset", cursor: "pointer", color: "#1f5a3d", fontWeight: 700 }, children: e.label }) }),
+            /* @__PURE__ */ jsx38("td", { children: fG(e.gross) }),
+            /* @__PURE__ */ jsx38("td", { children: fN(e.net) }),
+            /* @__PURE__ */ jsx38("td", { className: "na", colSpan: 6, style: { textAlign: "left" }, children: e.why?.gm || "No cost data for this channel yet" })
           ] }, e.id))
         ] })
       ] }) }),
@@ -132286,7 +132355,7 @@ function PnLOverallV2({ model }) {
           " \u2192"
         ] })
       ] }),
-      chAll.open && /* @__PURE__ */ jsx37(ViewAllModal, { title: "Channels", sub: "Sorted by gross revenue", noun: "channels", rows: sortedIn, rowKey: (e) => e.id, fileName: "pnl_channels", onClose: chAll.close, columns: [
+      chAll.open && /* @__PURE__ */ jsx38(ViewAllModal, { title: "Channels", sub: "Sorted by gross revenue", noun: "channels", rows: sortedIn, rowKey: (e) => e.id, fileName: "pnl_channels", onClose: chAll.close, columns: [
         { key: "ch", label: "Channel", value: (e) => e.label, render: (e) => e.label },
         { key: "gross", label: "Gross", num: true, value: (e) => e.gross, render: (e) => gcell(e), text: (e) => fG(e.gross) },
         { key: "net", label: "Net", num: true, value: (e) => e.net, render: (e) => fN(e.net), text: (e) => fN(e.net) },
@@ -132319,30 +132388,30 @@ function PnLOverallV2({ model }) {
     ] }),
     /* @__PURE__ */ jsxs35("div", { className: "two", children: [
       /* @__PURE__ */ jsxs35("section", { className: "card", "aria-label": "Where the profit comes from", children: [
-        /* @__PURE__ */ jsx37("h3", { children: "Where the profit comes from" }),
+        /* @__PURE__ */ jsx38("h3", { children: "Where the profit comes from" }),
         /* @__PURE__ */ jsxs35("div", { className: "sub", children: [
           "each channel\u2019s ",
           mode === "profit" ? "CM2 (CM1 when it has no ad cost)" : "gross revenue"
         ] }),
-        /* @__PURE__ */ jsx37("div", { style: { marginBottom: 10 }, children: /* @__PURE__ */ jsx37(Seg, { label: "Basis", value: mode, onChange: setMode, options: [["profit", "Profit"], ["size", "Size"]] }) }),
-        /* @__PURE__ */ jsx37("div", { className: "bars", children: [...withCost].sort((a, b) => mode === "profit" ? (b.kpi.cm2 ?? b.kpi.cm1) - (a.kpi.cm2 ?? a.kpi.cm1) : b.gross - a.gross).map((e) => {
+        /* @__PURE__ */ jsx38("div", { style: { marginBottom: 10 }, children: /* @__PURE__ */ jsx38(Seg, { label: "Basis", value: mode, onChange: setMode, options: [["profit", "Profit"], ["size", "Size"]] }) }),
+        /* @__PURE__ */ jsx38("div", { className: "bars", children: [...withCost].sort((a, b) => mode === "profit" ? (b.kpi.cm2 ?? b.kpi.cm1) - (a.kpi.cm2 ?? a.kpi.cm1) : b.gross - a.gross).map((e) => {
           const v = mode === "profit" ? e.kpi.cm2 ?? e.kpi.cm1 : e.gross;
           return /* @__PURE__ */ jsxs35("div", { className: "pbr", children: [
-            /* @__PURE__ */ jsx37("span", { children: e.label }),
-            /* @__PURE__ */ jsx37("div", { className: "tr", children: /* @__PURE__ */ jsx37("div", { className: `fl${v < 0 ? " neg" : ""}`, style: { width: `${Math.max(2, Math.abs(v) / maxProfit * 100)}%` } }) }),
-            /* @__PURE__ */ jsx37("span", { style: { textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmt2(v) })
+            /* @__PURE__ */ jsx38("span", { children: e.label }),
+            /* @__PURE__ */ jsx38("div", { className: "tr", children: /* @__PURE__ */ jsx38("div", { className: `fl${v < 0 ? " neg" : ""}`, style: { width: `${Math.max(2, Math.abs(v) / maxProfit * 100)}%` } }) }),
+            /* @__PURE__ */ jsx38("span", { style: { textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmt2(v) })
           ] }, e.id);
         }) })
       ] }),
       /* @__PURE__ */ jsxs35("section", { className: "card", "aria-label": "Margin vs size", children: [
-        /* @__PURE__ */ jsx37("h3", { children: "Margin vs size" }),
-        /* @__PURE__ */ jsx37("div", { className: "sub", children: "each dot is a channel \xB7 the three biggest are named, hover any dot for its figures" }),
+        /* @__PURE__ */ jsx38("h3", { children: "Margin vs size" }),
+        /* @__PURE__ */ jsx38("div", { className: "sub", children: "each dot is a channel \xB7 the three biggest are named, hover any dot for its figures" }),
         /* @__PURE__ */ jsxs35("div", { style: { position: "relative" }, onMouseLeave: () => setDotTip(null), children: [
           /* @__PURE__ */ jsxs35("svg", { viewBox: "0 0 460 270", width: "100%", role: "img", "aria-label": "Margin vs size: CM1 % against gross revenue, one dot per channel", children: [
             [0, 10, 20, 30, 40, 50].map((t) => {
               const y = 220 - (t + 10) / 60 * 200;
               return /* @__PURE__ */ jsxs35("g", { children: [
-                /* @__PURE__ */ jsx37("line", { x1: "46", y1: y, x2: "450", y2: y, stroke: t === 0 ? "#c9d3ce" : "#eef2f0" }),
+                /* @__PURE__ */ jsx38("line", { x1: "46", y1: y, x2: "450", y2: y, stroke: t === 0 ? "#c9d3ce" : "#eef2f0" }),
                 /* @__PURE__ */ jsxs35("text", { x: "40", y: y + 3.5, fontSize: "10.5", fill: "#76807b", textAnchor: "end", children: [
                   t,
                   "%"
@@ -132352,12 +132421,12 @@ function PnLOverallV2({ model }) {
             [0.1, 0.25, 0.5, 1].map((f) => {
               const x = 46 + Math.sqrt(f) * 390;
               return /* @__PURE__ */ jsxs35("g", { children: [
-                /* @__PURE__ */ jsx37("line", { x1: x, y1: "20", x2: x, y2: "220", stroke: "#f3f6f4" }),
-                /* @__PURE__ */ jsx37("text", { x, y: "236", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: fmt2(sizeMax * f) })
+                /* @__PURE__ */ jsx38("line", { x1: x, y1: "20", x2: x, y2: "220", stroke: "#f3f6f4" }),
+                /* @__PURE__ */ jsx38("text", { x, y: "236", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: fmt2(sizeMax * f) })
               ] }, f);
             }),
-            /* @__PURE__ */ jsx37("text", { x: "248", y: "262", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: "Gross revenue (spacing is square-root scale) \u2192" }),
-            /* @__PURE__ */ jsx37("text", { x: "10", y: "120", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", transform: "rotate(-90 10 120)", children: "CM1 % \u2192" }),
+            /* @__PURE__ */ jsx38("text", { x: "248", y: "262", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", children: "Gross revenue (spacing is square-root scale) \u2192" }),
+            /* @__PURE__ */ jsx38("text", { x: "10", y: "120", fontSize: "10.5", fill: "#76807b", textAnchor: "middle", transform: "rotate(-90 10 120)", children: "CM1 % \u2192" }),
             withCost.filter((e) => e.kpi.cm1Pct != null).map((e) => {
               const x = 46 + Math.sqrt(e.gross / sizeMax) * 390, y = 220 - Math.max(0, Math.min(1, (e.kpi.cm1Pct + 10) / 60)) * 200;
               const labelled = bigThree.has(e.id), right = x > 330;
@@ -132365,7 +132434,7 @@ function PnLOverallV2({ model }) {
                 const b = ev.currentTarget.closest("div").getBoundingClientRect();
                 setDotTip({ x: Math.min(Math.max(ev.clientX - b.left + 12, 4), Math.max(4, b.width - 200)), y: Math.max(ev.clientY - b.top - 48, 2), head: e.label, val: `gross ${fmt2(e.gross)}, CM1 ${e.kpi.cm1Pct.toFixed(1)}%` });
               }, children: [
-                /* @__PURE__ */ jsx37("circle", { cx: x, cy: y, r: labelled ? 7 : 5, fill: e.kpi.cm1Pct < 0 ? "#c0392b" : "#1f5a3d", fillOpacity: ".75" }),
+                /* @__PURE__ */ jsx38("circle", { cx: x, cy: y, r: labelled ? 7 : 5, fill: e.kpi.cm1Pct < 0 ? "#c0392b" : "#1f5a3d", fillOpacity: ".75" }),
                 labelled && /* @__PURE__ */ jsxs35("text", { x: right ? x - 11 : x + 11, y: y + 4, fontSize: "11.5", fontWeight: "700", fill: "#18221d", textAnchor: right ? "end" : "start", children: [
                   e.label,
                   " ",
@@ -132376,8 +132445,8 @@ function PnLOverallV2({ model }) {
             })
           ] }),
           dotTip && /* @__PURE__ */ jsxs35("div", { className: "dottip", style: { left: dotTip.x, top: dotTip.y }, children: [
-            /* @__PURE__ */ jsx37("b", { children: dotTip.head }),
-            /* @__PURE__ */ jsx37("span", { children: dotTip.val })
+            /* @__PURE__ */ jsx38("b", { children: dotTip.head }),
+            /* @__PURE__ */ jsx38("span", { children: dotTip.val })
           ] })
         ] })
       ] })
@@ -132388,7 +132457,7 @@ function PnLOverallV2({ model }) {
 // .pnl-src/src/pnl/desktop/PnLFrameV2.jsx
 init_define_import_meta_env();
 import { useEffect as useEffect20, useRef as useRef19, useState as useState27 } from "react";
-import { jsx as jsx38, jsxs as jsxs36 } from "react/jsx-runtime";
+import { jsx as jsx39, jsxs as jsxs36 } from "react/jsx-runtime";
 var PNL_V2_CSS = `
 .pv2-ctl{display:flex;align-items:center;gap:10px}
 .pv2-ctl .pv2-btn{height:34px;padding:0 14px;border:1px solid #e1e8e4;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#18221d;display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-family:var(--font)}
@@ -132424,14 +132493,14 @@ function PnLStripControls({ exportItems, filtersNode = null }) {
   }, [open]);
   return /* @__PURE__ */ jsxs36("div", { className: "pv2-ctl", children: [
     filtersNode || /* @__PURE__ */ jsxs36("button", { type: "button", className: "pv2-btn", disabled: true, title: "Filters for P&L come in the next step", "aria-label": "Filters (coming in the next step)", children: [
-      /* @__PURE__ */ jsx38("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: /* @__PURE__ */ jsx38("path", { d: "M3 5h18l-7 8v6l-4 2v-8z" }) }),
+      /* @__PURE__ */ jsx39("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: /* @__PURE__ */ jsx39("path", { d: "M3 5h18l-7 8v6l-4 2v-8z" }) }),
       "Filters"
     ] }),
     /* @__PURE__ */ jsxs36("div", { ref, style: { position: "relative" }, children: [
-      /* @__PURE__ */ jsx38("button", { type: "button", className: "pv2-btn", "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpen((o) => !o), children: "Export \u25BE" }),
+      /* @__PURE__ */ jsx39("button", { type: "button", className: "pv2-btn", "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpen((o) => !o), children: "Export \u25BE" }),
       open && /* @__PURE__ */ jsxs36("div", { className: "pv2-menu", role: "menu", children: [
-        exportItems.length === 0 && /* @__PURE__ */ jsx38("div", { style: { padding: "8px 10px", fontSize: 12.5, color: "#76807b" }, children: "Nothing to export on this tab" }),
-        exportItems.map((it) => /* @__PURE__ */ jsx38("button", { type: "button", role: "menuitem", onClick: () => {
+        exportItems.length === 0 && /* @__PURE__ */ jsx39("div", { style: { padding: "8px 10px", fontSize: 12.5, color: "#76807b" }, children: "Nothing to export on this tab" }),
+        exportItems.map((it) => /* @__PURE__ */ jsx39("button", { type: "button", role: "menuitem", onClick: () => {
           setOpen(false);
           it.onClick();
         }, children: it.label }, it.label))
@@ -132442,10 +132511,10 @@ function PnLStripControls({ exportItems, filtersNode = null }) {
 function PnLSubRow({ opts, tools }) {
   if (!opts?.length && !tools?.length) return null;
   return /* @__PURE__ */ jsxs36("div", { className: "pv2-sr", role: "tablist", "aria-label": "Sub-view", children: [
-    opts?.map((o) => /* @__PURE__ */ jsx38("button", { type: "button", role: "tab", className: "tb", "aria-pressed": !!o.active, "aria-selected": !!o.active, onClick: o.onPick, children: o.label }, o.id)),
-    /* @__PURE__ */ jsx38("span", { className: "sp" }),
-    tools?.length > 0 && /* @__PURE__ */ jsx38("span", { className: "tlh", children: "Planning tools" }),
-    tools?.map((t) => /* @__PURE__ */ jsx38("button", { type: "button", className: "tl", "aria-pressed": !!t.active, onClick: t.onPick, children: t.label }, t.id))
+    opts?.map((o) => /* @__PURE__ */ jsx39("button", { type: "button", role: "tab", className: "tb", "aria-pressed": !!o.active, "aria-selected": !!o.active, onClick: o.onPick, children: o.label }, o.id)),
+    /* @__PURE__ */ jsx39("span", { className: "sp" }),
+    tools?.length > 0 && /* @__PURE__ */ jsx39("span", { className: "tlh", children: "Planning tools" }),
+    tools?.map((t) => /* @__PURE__ */ jsx39("button", { type: "button", className: "tl", "aria-pressed": !!t.active, onClick: t.onPick, children: t.label }, t.id))
   ] });
 }
 
@@ -132460,7 +132529,7 @@ var ChipSlotCtx = createContext2(null);
 var InlineFlyoutCtx = createContext2(false);
 
 // .pnl-src/src/sales/desktop/ScrollTabs.jsx
-import { Fragment as Fragment18, jsx as jsx39, jsxs as jsxs37 } from "react/jsx-runtime";
+import { Fragment as Fragment18, jsx as jsx40, jsxs as jsxs37 } from "react/jsx-runtime";
 var CSS6 = `
 .st2-strip{display:flex;align-items:center;gap:12px;box-sizing:content-box;height:40px;padding:8px var(--gut,24px) 0;background:#eef2f0;flex:none;position:relative;z-index:20}
 .st2-wrap{position:relative;flex:1 1 auto;min-width:0}
@@ -132504,23 +132573,23 @@ function ScrollTabs({ children, activeKey, right }) {
   }, [activeKey]);
   return /* @__PURE__ */ jsxs37(Fragment18, { children: [
     /* @__PURE__ */ jsxs37("div", { className: "st2-strip", children: [
-      /* @__PURE__ */ jsx39("style", { children: CSS6 }),
-      /* @__PURE__ */ jsx39("div", { className: `st2-wrap${edge.l ? " more-l" : ""}${edge.r ? " more-r" : ""}`, children: /* @__PURE__ */ jsx39("div", { className: "sales-tabs st2", ref, onScroll: measure, role: "tablist", children }) }),
-      right && /* @__PURE__ */ jsx39("div", { className: "st2-ctl", children: /* @__PURE__ */ jsx39(ChipSlotCtx.Provider, { value: chipSlot, children: right }) })
+      /* @__PURE__ */ jsx40("style", { children: CSS6 }),
+      /* @__PURE__ */ jsx40("div", { className: `st2-wrap${edge.l ? " more-l" : ""}${edge.r ? " more-r" : ""}`, children: /* @__PURE__ */ jsx40("div", { className: "sales-tabs st2", ref, onScroll: measure, role: "tablist", children }) }),
+      right && /* @__PURE__ */ jsx40("div", { className: "st2-ctl", children: /* @__PURE__ */ jsx40(ChipSlotCtx.Provider, { value: chipSlot, children: right }) })
     ] }),
-    /* @__PURE__ */ jsx39("div", { className: "fd-chips", ref: setChipSlot })
+    /* @__PURE__ */ jsx40("div", { className: "fd-chips", ref: setChipSlot })
   ] });
 }
 
 // .pnl-src/src/pnl/StorePnLTable.jsx
 init_define_import_meta_env();
-import { jsx as jsx40, jsxs as jsxs38 } from "react/jsx-runtime";
+import { jsx as jsx41, jsxs as jsxs38 } from "react/jsx-runtime";
 var CELL = {
   get noCost() {
-    return /* @__PURE__ */ jsx40("span", { style: { color: C.t3 }, children: "\u2014" });
+    return /* @__PURE__ */ jsx41("span", { style: { color: C.t3 }, children: "\u2014" });
   },
   get notAvailable() {
-    return /* @__PURE__ */ jsx40("span", { style: { color: C.t3 }, title: "No row in the store cost sheet for this period", children: "Not available" });
+    return /* @__PURE__ */ jsx41("span", { style: { color: C.t3 }, title: "No row in the store cost sheet for this period", children: "Not available" });
   }
 };
 var FIXED_KEYS = ["rent", "utilities", "employeeCost", "cam", "software", "volumetricRent"];
@@ -132624,43 +132693,43 @@ function StorePnLTable({ rows = [], stickyFirst = false }) {
   return /* @__PURE__ */ jsxs38("div", { className: "kpi-card", style: { padding: "14px 16px", display: "flex", flexDirection: "column", marginTop: 16, minWidth: 0 }, children: [
     /* @__PURE__ */ jsxs38("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }, children: [
       /* @__PURE__ */ jsxs38("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx40("div", { style: { fontWeight: 700, fontSize: 13, color: C.t1 }, children: "Store-wise P&L \xB7 EBO" }),
+        /* @__PURE__ */ jsx41("div", { style: { fontWeight: 700, fontSize: 13, color: C.t1 }, children: "Store-wise P&L \xB7 EBO" }),
         /* @__PURE__ */ jsxs38("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 2 }, children: [
           "EBITDA is partial (rent + utilities only)",
           proRated ? "; rent and utilities pro-rated to the selected days" : "",
           ". Employee cost, CAM, software and volumetric rent: not available yet."
         ] })
       ] }),
-      /* @__PURE__ */ jsx40("button", { onClick: handleExport, style: { fontSize: 10, color: C.t2, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "3px 8px", cursor: "pointer" }, children: "\u2B73 Export" })
+      /* @__PURE__ */ jsx41("button", { onClick: handleExport, style: { fontSize: 10, color: C.t2, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "3px 8px", cursor: "pointer" }, children: "\u2B73 Export" })
     ] }),
-    /* @__PURE__ */ jsx40("div", { style: { overflowX: "auto", overflowY: "auto", maxHeight: 560, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs38("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", minWidth: 2280 }, children: [
+    /* @__PURE__ */ jsx41("div", { style: { overflowX: "auto", overflowY: "auto", maxHeight: 560, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs38("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", minWidth: 2280 }, children: [
       /* @__PURE__ */ jsxs38("colgroup", { children: [
-        /* @__PURE__ */ jsx40("col", { style: { width: stickyFirst ? 150 : "10%" } }),
-        Array.from({ length: 23 }).map((_, i) => /* @__PURE__ */ jsx40("col", { style: { width: `${90 / 23}%` } }, i))
+        /* @__PURE__ */ jsx41("col", { style: { width: stickyFirst ? 150 : "10%" } }),
+        Array.from({ length: 23 }).map((_, i) => /* @__PURE__ */ jsx41("col", { style: { width: `${90 / 23}%` } }, i))
       ] }),
-      /* @__PURE__ */ jsx40("thead", { className: "tbl-head", children: /* @__PURE__ */ jsxs38("tr", { children: [
-        /* @__PURE__ */ jsx40(Th, { label: "Store", sortKey: "storeName", style: { ...thStyleL, position: "sticky", top: 0, background: C.ach, zIndex: 3, ...stickyFirst ? { left: 0, zIndex: 5, background: C.ach } : {} }, align: "left" }),
-        /* @__PURE__ */ jsx40(Th, { label: "Gross (Inc GST)", sortKey: "gross", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "Units", sortKey: "units", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "Net Rev", sortKey: "netRev", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "COGS", sortKey: "cogs", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "GM %", sortKey: "gmPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "SnD %", sortKey: "sndPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "CM1 %", sortKey: "cm1Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "Mktg % (allocated)", sortKey: "spendPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "CM2", sortKey: "cm2", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "CM2 %", sortKey: "cm2Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: proRated ? "Rent (pro-rated)" : "Rent", sortKey: "rent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: proRated ? "Utilities (pro-rated)" : "Utilities", sortKey: "utilities", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "Employee Cost", sortKey: "employeeCost", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "CAM", sortKey: "cam", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "Software", sortKey: "software", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "Volumetric Rent", sortKey: "volumetricRent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "Fixed Costs", sortKey: "totalFixedCosts", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "EBITDA (partial)", sortKey: "ebitda", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
-        /* @__PURE__ */ jsx40(Th, { label: "EBITDA % (partial)", sortKey: "ebitdaPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } })
+      /* @__PURE__ */ jsx41("thead", { className: "tbl-head", children: /* @__PURE__ */ jsxs38("tr", { children: [
+        /* @__PURE__ */ jsx41(Th, { label: "Store", sortKey: "storeName", style: { ...thStyleL, position: "sticky", top: 0, background: C.ach, zIndex: 3, ...stickyFirst ? { left: 0, zIndex: 5, background: C.ach } : {} }, align: "left" }),
+        /* @__PURE__ */ jsx41(Th, { label: "Gross (Inc GST)", sortKey: "gross", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "Units", sortKey: "units", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "Net Rev", sortKey: "netRev", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "COGS", sortKey: "cogs", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "GM %", sortKey: "gmPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "SnD %", sortKey: "sndPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "CM1 %", sortKey: "cm1Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "Mktg % (allocated)", sortKey: "spendPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "CM2", sortKey: "cm2", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "CM2 %", sortKey: "cm2Pct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: proRated ? "Rent (pro-rated)" : "Rent", sortKey: "rent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: proRated ? "Utilities (pro-rated)" : "Utilities", sortKey: "utilities", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "Employee Cost", sortKey: "employeeCost", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "CAM", sortKey: "cam", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "Software", sortKey: "software", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "Volumetric Rent", sortKey: "volumetricRent", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "Fixed Costs", sortKey: "totalFixedCosts", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "EBITDA (partial)", sortKey: "ebitda", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } }),
+        /* @__PURE__ */ jsx41(Th, { label: "EBITDA % (partial)", sortKey: "ebitdaPct", style: { ...thStyle, position: "sticky", top: 0, background: C.ach, zIndex: 3 } })
       ] }) }),
-      /* @__PURE__ */ jsx40("tbody", { children: sorted.map((r) => {
+      /* @__PURE__ */ jsx41("tbody", { children: sorted.map((r) => {
         const gmPct = pctOf3(r.gm, r.netRev);
         const sndPct = pctOf3(r.snd, r.netRev);
         const cm1Pct = pctOf3(r.cm1, r.netRev);
@@ -132668,39 +132737,39 @@ function StorePnLTable({ rows = [], stickyFirst = false }) {
         const cm2Pct = pctOf3(r.cm2, r.netRev);
         const ebitdaPct = r.ebitda != null ? pctOf3(r.ebitda, r.netRev) : null;
         return /* @__PURE__ */ jsxs38("tr", { className: "tbl-row", style: { cursor: "default" }, children: [
-          /* @__PURE__ */ jsx40("td", { style: { ...tdStyleL, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...r.isBucket ? { fontStyle: "italic", color: C.t2 } : {}, ...stick(2) }, title: r.isBucket ? `${r.storeName}: EBO sales from POS ids not mapped to a store` : r.storeName, children: r.storeName }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: fmtSigned(r.gross) }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: r.units.toLocaleString("en-IN") }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: fmtSigned(r.netRev) }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: r.cogs != null ? fmtSigned(r.cogs) : CELL.noCost }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: gmPct != null ? `${gmPct.toFixed(1)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: sndPct != null ? `${sndPct.toFixed(1)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: cm1Pct != null ? `${cm1Pct.toFixed(1)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: spendPct != null ? `${spendPct.toFixed(2)}%` : CELL.noCost }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: r.cm2 != null ? fmtSigned(r.cm2) : CELL.noCost }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: cm2Pct != null ? `${cm2Pct.toFixed(1)}%` : CELL.noCost }),
-          FIXED_KEYS.map((k) => /* @__PURE__ */ jsx40("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.fixedCosts[k] != null ? fmtSigned(r.fixedCosts[k]) : CELL.notAvailable }, k)),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.totalFixedCosts != null ? fmtSigned(r.totalFixedCosts) : CELL.notAvailable }),
-          /* @__PURE__ */ jsx40("td", { style: { ...tdStyle, fontWeight: 700 }, children: r.ebitda != null ? fmtSigned(r.ebitda) : CELL.noCost }),
-          /* @__PURE__ */ jsx40("td", { style: tdStyle, children: ebitdaPct != null ? `${ebitdaPct.toFixed(1)}%` : CELL.noCost })
+          /* @__PURE__ */ jsx41("td", { style: { ...tdStyleL, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...r.isBucket ? { fontStyle: "italic", color: C.t2 } : {}, ...stick(2) }, title: r.isBucket ? `${r.storeName}: EBO sales from POS ids not mapped to a store` : r.storeName, children: r.storeName }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: fmtSigned(r.gross) }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: r.units.toLocaleString("en-IN") }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: fmtSigned(r.netRev) }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: r.cogs != null ? fmtSigned(r.cogs) : CELL.noCost }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: gmPct != null ? `${gmPct.toFixed(1)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: sndPct != null ? `${sndPct.toFixed(1)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: cm1Pct != null ? `${cm1Pct.toFixed(1)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: spendPct != null ? `${spendPct.toFixed(2)}%` : CELL.noCost }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: r.cm2 != null ? fmtSigned(r.cm2) : CELL.noCost }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: cm2Pct != null ? `${cm2Pct.toFixed(1)}%` : CELL.noCost }),
+          FIXED_KEYS.map((k) => /* @__PURE__ */ jsx41("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.fixedCosts[k] != null ? fmtSigned(r.fixedCosts[k]) : CELL.notAvailable }, k)),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: r.isBucket ? CELL.noCost : r.totalFixedCosts != null ? fmtSigned(r.totalFixedCosts) : CELL.notAvailable }),
+          /* @__PURE__ */ jsx41("td", { style: { ...tdStyle, fontWeight: 700 }, children: r.ebitda != null ? fmtSigned(r.ebitda) : CELL.noCost }),
+          /* @__PURE__ */ jsx41("td", { style: tdStyle, children: ebitdaPct != null ? `${ebitdaPct.toFixed(1)}%` : CELL.noCost })
         ] }, r.storeName);
       }) }),
-      /* @__PURE__ */ jsx40("tfoot", { className: "tbl-foot", children: /* @__PURE__ */ jsxs38("tr", { children: [
-        /* @__PURE__ */ jsx40("td", { style: { ...totalTdStyle, textAlign: "left", ...stickyFirst ? { left: 0, zIndex: 4 } : {} }, children: "Total" }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: fmtSigned(tot.gross) }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.units.toLocaleString("en-IN") }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: fmtSigned(tot.netRev) }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.anyCogs ? fmtSigned(tot.cogs) : CELL.noCost }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.anyGm ? `${pctOf3(tot.gm, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.anySnd ? `${pctOf3(tot.snd, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.anyCm1 ? `${pctOf3(tot.cm1, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: `${pctOf3(tot.spend, tot.netRev)?.toFixed(2) ?? "0.00"}%` }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.anyCm2 ? fmtSigned(tot.cm2) : CELL.noCost }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.anyCm2 ? `${pctOf3(tot.cm2, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
-        FIXED_KEYS.map((k) => /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot[k] != null ? fmtSigned(tot[k]) : CELL.notAvailable }, k)),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.totalFixedCosts != null ? fmtSigned(tot.totalFixedCosts) : CELL.notAvailable }),
-        /* @__PURE__ */ jsx40("td", { style: { ...totalTdStyle, fontWeight: 700 }, children: tot.anyEbitda ? fmtSigned(tot.ebitda) : CELL.noCost }),
-        /* @__PURE__ */ jsx40("td", { style: totalTdStyle, children: tot.anyEbitda ? `${pctOf3(tot.ebitda, tot.ebitdaNet)?.toFixed(1) ?? "0.0"}%` : CELL.noCost })
+      /* @__PURE__ */ jsx41("tfoot", { className: "tbl-foot", children: /* @__PURE__ */ jsxs38("tr", { children: [
+        /* @__PURE__ */ jsx41("td", { style: { ...totalTdStyle, textAlign: "left", ...stickyFirst ? { left: 0, zIndex: 4 } : {} }, children: "Total" }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: fmtSigned(tot.gross) }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.units.toLocaleString("en-IN") }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: fmtSigned(tot.netRev) }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.anyCogs ? fmtSigned(tot.cogs) : CELL.noCost }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.anyGm ? `${pctOf3(tot.gm, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.anySnd ? `${pctOf3(tot.snd, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.anyCm1 ? `${pctOf3(tot.cm1, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: `${pctOf3(tot.spend, tot.netRev)?.toFixed(2) ?? "0.00"}%` }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.anyCm2 ? fmtSigned(tot.cm2) : CELL.noCost }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.anyCm2 ? `${pctOf3(tot.cm2, tot.netRev)?.toFixed(1) ?? "0.0"}%` : CELL.noCost }),
+        FIXED_KEYS.map((k) => /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot[k] != null ? fmtSigned(tot[k]) : CELL.notAvailable }, k)),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.totalFixedCosts != null ? fmtSigned(tot.totalFixedCosts) : CELL.notAvailable }),
+        /* @__PURE__ */ jsx41("td", { style: { ...totalTdStyle, fontWeight: 700 }, children: tot.anyEbitda ? fmtSigned(tot.ebitda) : CELL.noCost }),
+        /* @__PURE__ */ jsx41("td", { style: totalTdStyle, children: tot.anyEbitda ? `${pctOf3(tot.ebitda, tot.ebitdaNet)?.toFixed(1) ?? "0.0"}%` : CELL.noCost })
       ] }) })
     ] }) })
   ] });
@@ -132712,12 +132781,12 @@ import { useState as useState31, useMemo as useMemo12, useEffect as useEffect24,
 
 // .pnl-src/src/pnl/ToolIntro.jsx
 init_define_import_meta_env();
-import { jsx as jsx41, jsxs as jsxs39 } from "react/jsx-runtime";
+import { jsx as jsx42, jsxs as jsxs39 } from "react/jsx-runtime";
 function ToolIntro({ title, short, long }) {
   const M8 = C.m;
   return /* @__PURE__ */ jsxs39("div", { style: { display: "flex", alignItems: "flex-start", gap: 6, margin: "2px 0 4px" }, children: [
-    /* @__PURE__ */ jsx41("span", { style: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: "17px", color: M8.muted, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: short }),
-    long && /* @__PURE__ */ jsx41(InfoPopover, { title, text: long, style: { width: 22, height: 22, flexShrink: 0, marginTop: -2 } })
+    /* @__PURE__ */ jsx42("span", { style: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: "17px", color: M8.muted, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: short }),
+    long && /* @__PURE__ */ jsx42(InfoPopover, { title, text: long, style: { width: 22, height: 22, flexShrink: 0, marginTop: -2 } })
   ] });
 }
 
@@ -132725,7 +132794,7 @@ function ToolIntro({ title, short, long }) {
 init_define_import_meta_env();
 import { useEffect as useEffect22, useState as useState29 } from "react";
 import { createPortal as createPortal7 } from "react-dom";
-import { jsx as jsx42 } from "react/jsx-runtime";
+import { jsx as jsx43 } from "react/jsx-runtime";
 var isField = (el) => !!el && (el.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(el.type) || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
 function ToolResultBar({ children, tone }) {
   const M8 = C.m;
@@ -132742,7 +132811,7 @@ function ToolResultBar({ children, tone }) {
   }, []);
   if (typing || !children) return null;
   return createPortal7(
-    /* @__PURE__ */ jsx42(
+    /* @__PURE__ */ jsx43(
       "div",
       {
         role: "status",
@@ -132768,7 +132837,7 @@ function ToolResultBar({ children, tone }) {
           fontVariantNumeric: "tabular-nums",
           fontFamily: "var(--font)"
         },
-        children: /* @__PURE__ */ jsx42("div", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children })
+        children: /* @__PURE__ */ jsx43("div", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children })
       }
     ),
     document.body
@@ -132803,7 +132872,7 @@ function usePnlTool() {
 
 // .pnl-src/src/pnl/PriceSimulator.jsx
 init_authFetch();
-import { jsx as jsx44, jsxs as jsxs41 } from "react/jsx-runtime";
+import { jsx as jsx45, jsxs as jsxs41 } from "react/jsx-runtime";
 var fmtPrice = (v) => v == null || isNaN(v) ? "\u20B90" : `\u20B9${Math.round(v).toLocaleString("en-IN")}`;
 var sndRatesPromise = null;
 function loadSndRates() {
@@ -132816,10 +132885,10 @@ var PICK_MODES = [
   { id: "variant", label: "Product Variant" }
 ];
 function Card3({ children, style }) {
-  return /* @__PURE__ */ jsx44("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx45("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel({ children }) {
-  return /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumberInputField({ label, value, onChange: onChange2, min, max, step, prefix, suffix, accent }) {
   const [text, setText] = useState31(value == null ? "" : String(value));
@@ -132838,7 +132907,7 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
     setText(String(clamped));
   };
   return /* @__PURE__ */ jsxs41("div", { children: [
-    /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: label }),
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: label }),
     /* @__PURE__ */ jsxs41(
       "div",
       {
@@ -132864,8 +132933,8 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
           cursor: "text"
         },
         children: [
-          prefix && /* @__PURE__ */ jsx44("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: prefix }),
-          /* @__PURE__ */ jsx44(
+          prefix && /* @__PURE__ */ jsx45("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: prefix }),
+          /* @__PURE__ */ jsx45(
             "input",
             {
               ref: inputRef,
@@ -132895,8 +132964,8 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
               }
             }
           ),
-          suffix && /* @__PURE__ */ jsx44("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: suffix }),
-          /* @__PURE__ */ jsx44("span", { style: { flex: 1 } })
+          suffix && /* @__PURE__ */ jsx45("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: suffix }),
+          /* @__PURE__ */ jsx45("span", { style: { flex: 1 } })
         ]
       }
     )
@@ -132906,12 +132975,12 @@ function SliderField({ label, value, onChange: onChange2, min, max, step, format
   const pctOfTrack = (value - min) / (max - min) * 100;
   return /* @__PURE__ */ jsxs41("div", { children: [
     /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }, children: [
-      /* @__PURE__ */ jsx44("span", { style: { fontSize: 12.5, fontWeight: 600, color: C.t2 }, children: label }),
-      /* @__PURE__ */ jsx44("span", { style: { fontSize: 16, fontWeight: 800, color: valueColor || accent || C.acd, fontVariantNumeric: "tabular-nums" }, children: formatValue(value) })
+      /* @__PURE__ */ jsx45("span", { style: { fontSize: 12.5, fontWeight: 600, color: C.t2 }, children: label }),
+      /* @__PURE__ */ jsx45("span", { style: { fontSize: 16, fontWeight: 800, color: valueColor || accent || C.acd, fontVariantNumeric: "tabular-nums" }, children: formatValue(value) })
     ] }),
     /* @__PURE__ */ jsxs41("div", { style: { position: "relative", height: 6, borderRadius: 4, background: C.border2 }, children: [
-      /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${pctOfTrack}%`, borderRadius: 4, background: accent || C.acc, transition: "width 60ms linear" } }),
-      /* @__PURE__ */ jsx44(
+      /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${pctOfTrack}%`, borderRadius: 4, background: accent || C.acc, transition: "width 60ms linear" } }),
+      /* @__PURE__ */ jsx45(
         "input",
         {
           type: "range",
@@ -132923,7 +132992,7 @@ function SliderField({ label, value, onChange: onChange2, min, max, step, format
           style: { position: "absolute", inset: 0, width: "100%", height: "100%", margin: 0, opacity: 0, cursor: "pointer" }
         }
       ),
-      /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `calc(${pctOfTrack}% - 8px)`, top: -5, width: 16, height: 16, borderRadius: "50%", background: "#fff", border: `2.5px solid ${accent || C.acc}`, boxShadow: "0 1px 3px rgba(0,0,0,0.25)", pointerEvents: "none" } })
+      /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `calc(${pctOfTrack}% - 8px)`, top: -5, width: 16, height: 16, borderRadius: "50%", background: "#fff", border: `2.5px solid ${accent || C.acc}`, boxShadow: "0 1px 3px rgba(0,0,0,0.25)", pointerEvents: "none" } })
     ] })
   ] });
 }
@@ -132950,14 +133019,14 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
     const M8 = C.m;
     const w = (v) => `${v !== 0 ? Math.max(2, barLen(v)) : 0}%`;
     return /* @__PURE__ */ jsxs41("div", { children: [
-      minVal < 0 && /* @__PURE__ */ jsx44("div", { style: { fontSize: 12, fontWeight: 600, color: M8.down, marginBottom: 6 }, children: "Bars left of the line are a loss" }),
+      minVal < 0 && /* @__PURE__ */ jsx45("div", { style: { fontSize: 12, fontWeight: 600, color: M8.down, marginBottom: 6 }, children: "Bars left of the line are a loss" }),
       stages.map((stage) => {
         const b = before[stage.key], a = after[stage.key];
         return /* @__PURE__ */ jsxs41("div", { style: { padding: "6px 0" }, children: [
           /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 13 }, children: [
-            /* @__PURE__ */ jsx44("b", { style: { color: M8.ink }, children: stage.label }),
+            /* @__PURE__ */ jsx45("b", { style: { color: M8.ink }, children: stage.label }),
             /* @__PURE__ */ jsxs41("span", { style: { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }, children: [
-              /* @__PURE__ */ jsx44("b", { style: { color: a < 0 ? M8.down : M8.ink }, children: fmtSigned(a) }),
+              /* @__PURE__ */ jsx45("b", { style: { color: a < 0 ? M8.down : M8.ink }, children: fmtSigned(a) }),
               /* @__PURE__ */ jsxs41("span", { style: { fontSize: 12, color: M8.muted }, children: [
                 " from ",
                 fmtSigned(b)
@@ -132965,34 +133034,34 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
             ] })
           ] }),
           [[b, M8.g4 || C.border2], [a, a < 0 ? M8.down : M8.green]].map(([v, color], i) => /* @__PURE__ */ jsxs41("div", { style: { position: "relative", height: 8, marginTop: i ? 3 : 5 }, children: [
-            /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `${zeroPct}%`, top: -2, bottom: -2, width: 1, background: C.border2 } }),
-            /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `${barLeft(v)}%`, width: w(v), top: 0, bottom: 0, background: color, borderRadius: 4 } })
+            /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `${zeroPct}%`, top: -2, bottom: -2, width: 1, background: C.border2 } }),
+            /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `${barLeft(v)}%`, width: w(v), top: 0, bottom: 0, background: color, borderRadius: 4 } })
           ] }, i))
         ] }, stage.key);
       }),
       /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 14, justifyContent: "center", marginTop: 10, fontSize: 12, color: M8.muted }, children: [
         /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-          /* @__PURE__ */ jsx44("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.g4 || C.border2, display: "inline-block" } }),
+          /* @__PURE__ */ jsx45("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.g4 || C.border2, display: "inline-block" } }),
           "Current (mature-normalised)"
         ] }),
         /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-          /* @__PURE__ */ jsx44("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.green, display: "inline-block" } }),
+          /* @__PURE__ */ jsx45("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.green, display: "inline-block" } }),
           "Planned"
         ] })
       ] })
     ] });
   }
   return /* @__PURE__ */ jsxs41("div", { children: [
-    minVal < 0 && /* @__PURE__ */ jsx44("div", { style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, marginBottom: 8, textAlign: "right" }, children: "\u25C0 loss zone left of the line" }),
-    /* @__PURE__ */ jsx44("div", { style: { display: "flex", flexDirection: "column", gap: ROW_GAP }, children: stages.map((stage) => {
+    minVal < 0 && /* @__PURE__ */ jsx45("div", { style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, marginBottom: 8, textAlign: "right" }, children: "\u25C0 loss zone left of the line" }),
+    /* @__PURE__ */ jsx45("div", { style: { display: "flex", flexDirection: "column", gap: ROW_GAP }, children: stages.map((stage) => {
       const b = before[stage.key], a = after[stage.key];
       const aNegative = a < 0;
       return /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center", gap: 14 }, children: [
-        /* @__PURE__ */ jsx44("div", { style: { flex: "0 0 100px", fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: stage.label }),
+        /* @__PURE__ */ jsx45("div", { style: { flex: "0 0 100px", fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: stage.label }),
         /* @__PURE__ */ jsxs41("div", { style: { flex: 1, position: "relative" }, children: [
-          /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `${zeroPct}%`, top: 0, bottom: 0, width: 1, background: C.border2, zIndex: 0 } }),
+          /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `${zeroPct}%`, top: 0, bottom: 0, width: 1, background: C.border2, zIndex: 0 } }),
           /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: BAR_GAP }, children: [
-            /* @__PURE__ */ jsx44("div", { style: { position: "relative", height: BAR_H }, title: `Current ${stage.label}: ${fmtSigned(b)}`, children: /* @__PURE__ */ jsx44("div", { style: {
+            /* @__PURE__ */ jsx45("div", { style: { position: "relative", height: BAR_H }, title: `Current ${stage.label}: ${fmtSigned(b)}`, children: /* @__PURE__ */ jsx45("div", { style: {
               position: "absolute",
               left: `${barLeft(b)}%`,
               width: `${Math.max(barLen(b), b !== 0 ? 0.6 : 0)}%`,
@@ -133001,7 +133070,7 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
               background: C.border2,
               borderRadius: 4
             } }) }),
-            /* @__PURE__ */ jsx44("div", { style: { position: "relative", height: BAR_H }, title: `Planned ${stage.label}: ${fmtSigned(a)}`, children: /* @__PURE__ */ jsx44("div", { style: {
+            /* @__PURE__ */ jsx45("div", { style: { position: "relative", height: BAR_H }, title: `Planned ${stage.label}: ${fmtSigned(a)}`, children: /* @__PURE__ */ jsx45("div", { style: {
               position: "absolute",
               left: `${barLeft(a)}%`,
               width: `${Math.max(barLen(a), a !== 0 ? 0.6 : 0)}%`,
@@ -133015,7 +133084,7 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
           ] })
         ] }),
         /* @__PURE__ */ jsxs41("div", { style: { flex: "0 0 128px", textAlign: "right" }, children: [
-          /* @__PURE__ */ jsx44("div", { style: { fontSize: 13.5, fontWeight: 800, color: aNegative ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums" }, children: fmtSigned(a) }),
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 13.5, fontWeight: 800, color: aNegative ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums" }, children: fmtSigned(a) }),
           /* @__PURE__ */ jsxs41("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 1 }, children: [
             "from ",
             fmtSigned(b)
@@ -133025,11 +133094,11 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
     }) }),
     /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 16, justifyContent: "center", marginTop: 16, fontSize: 11, color: C.t3 }, children: [
       /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-        /* @__PURE__ */ jsx44("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.border2, display: "inline-block" } }),
+        /* @__PURE__ */ jsx45("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.border2, display: "inline-block" } }),
         "Current (mature-normalised)"
       ] }),
       /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-        /* @__PURE__ */ jsx44("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.acc, display: "inline-block" } }),
+        /* @__PURE__ */ jsx45("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.acc, display: "inline-block" } }),
         "Planned"
       ] })
     ] })
@@ -133041,11 +133110,11 @@ function MiniStatCard({ label, from, to, format, higherIsBetter }) {
   const improved = higherIsBetter == null || delta == null || Math.abs(delta) < 1e-9 ? null : higherIsBetter ? delta > 0 : delta < 0;
   const tone = improved == null ? C.t1 : improved ? C.green.tx : C.red.tx;
   return /* @__PURE__ */ jsxs41("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
     /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 6, alignItems: "baseline", marginTop: 4, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx44("span", { style: { fontSize: 12, color: C.t3 }, children: format(from) }),
-      /* @__PURE__ */ jsx44("span", { style: { fontSize: 12, color: improved == null ? C.t3 : tone }, children: "\u2192" }),
-      /* @__PURE__ */ jsx44("span", { style: { fontSize: 16, fontWeight: 800, color: tone }, children: format(to) })
+      /* @__PURE__ */ jsx45("span", { style: { fontSize: 12, color: C.t3 }, children: format(from) }),
+      /* @__PURE__ */ jsx45("span", { style: { fontSize: 12, color: improved == null ? C.t3 : tone }, children: "\u2192" }),
+      /* @__PURE__ */ jsx45("span", { style: { fontSize: 16, fontWeight: 800, color: tone }, children: format(to) })
     ] })
   ] });
 }
@@ -133070,11 +133139,11 @@ function Cm2HeroCard({ before, after, beforePct, afterPct }) {
     /* @__PURE__ */ jsxs41("div", { children: [
       /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
         "Planned Contribution Margin 2 (CM2) ",
-        negative && /* @__PURE__ */ jsx44("span", { style: { color: statePalette.tx }, children: "\u2014 LOSS" })
+        negative && /* @__PURE__ */ jsx45("span", { style: { color: statePalette.tx }, children: "\u2014 LOSS" })
       ] }),
       /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 4 }, children: [
-        /* @__PURE__ */ jsx44("span", { style: { fontSize: 28, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: C.t1 }, children: fmtSigned(after) }),
-        /* @__PURE__ */ jsx44("span", { style: { fontSize: 14, fontWeight: 600, color: statePalette.tx }, children: afterPct != null ? `${afterPct.toFixed(1)}%` : "\u2014" })
+        /* @__PURE__ */ jsx45("span", { style: { fontSize: 28, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: C.t1 }, children: fmtSigned(after) }),
+        /* @__PURE__ */ jsx45("span", { style: { fontSize: 14, fontWeight: 600, color: statePalette.tx }, children: afterPct != null ? `${afterPct.toFixed(1)}%` : "\u2014" })
       ] })
     ] }),
     /* @__PURE__ */ jsxs41("div", { style: { textAlign: "right" }, children: [
@@ -133088,7 +133157,7 @@ function Cm2HeroCard({ before, after, beforePct, afterPct }) {
       /* @__PURE__ */ jsxs41("div", { style: { fontSize: 14, fontWeight: 700, color: trendPalette ? trendPalette.tx : C.t2, marginTop: 2 }, children: [
         trendPalette ? `${improved ? "\u25B2" : "\u25BC"} ${fmtSigned(Math.abs(delta))}` : `${delta >= 0 ? "+" : ""}${fmtSigned(delta)}`,
         " ",
-        trendPalette && /* @__PURE__ */ jsx44("span", { style: { fontWeight: 500 }, children: improved ? "improvement" : "decline" })
+        trendPalette && /* @__PURE__ */ jsx45("span", { style: { fontWeight: 500 }, children: improved ? "improvement" : "decline" })
       ] })
     ] })
   ] });
@@ -133102,9 +133171,9 @@ function BaselineStat({ label, value, sub, accent, divider = true }) {
     paddingRight: divider ? 14 : 0,
     borderRight: divider ? `1px solid ${C.border}` : "none"
   }, children: [
-    /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.3 }, children: label }),
-    /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 800, color: accent || C.t1, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: value }),
-    sub && /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, color: C.t3, marginTop: 1 }, children: sub })
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.3 }, children: label }),
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: accent || C.t1, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: value }),
+    sub && /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, color: C.t3, marginTop: 1 }, children: sub })
   ] });
 }
 function PriceSimulator({ variantProducts = [], productGroups = [], initialProductKey = null, phone = false }) {
@@ -133303,12 +133372,12 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
   const cm2PctBefore = hasBaseline && baseline.net > 0 ? baseline.cm2 / baseline.net * 100 : null;
   const cm2PctAfter = simulated && simulated.net > 0 ? simulated.cm2 / simulated.net * 100 : null;
   return /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
-    /* @__PURE__ */ jsx44("style", { children: `
+    /* @__PURE__ */ jsx45("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsx44(
+    phone ? /* @__PURE__ */ jsx45(
       ToolIntro,
       {
         title: "Price Simulator",
@@ -133316,14 +133385,14 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         long: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly, all against its real listing price and cost data. Current is rebuilt on the product's mature (settled) return rates."
       }
     ) : /* @__PURE__ */ jsxs41("div", { children: [
-      /* @__PURE__ */ jsx44("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Price Simulator" }),
-      /* @__PURE__ */ jsx44("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly \u2014 all against its real listing price and cost data." })
+      /* @__PURE__ */ jsx45("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Price Simulator" }),
+      /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly \u2014 all against its real listing price and cost data." })
     ] }),
     /* @__PURE__ */ jsxs41(Card3, { style: { padding: "16px 22px", gap: 10 }, children: [
       /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
-        phone ? /* @__PURE__ */ jsx44(SegmentToggle, { options: PICK_MODES, value: pickMode, onChange: handlePickModeChange, label: "Pick by", full: true, style: { width: "100%" } }) : /* @__PURE__ */ jsx44("div", { style: { display: "flex", gap: 4 }, children: PICK_MODES.map((m, i) => /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center" }, children: [
-          i > 0 && /* @__PURE__ */ jsx44("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
-          /* @__PURE__ */ jsx44(
+        phone ? /* @__PURE__ */ jsx45(SegmentToggle, { options: PICK_MODES, value: pickMode, onChange: handlePickModeChange, label: "Pick by", full: true, style: { width: "100%" } }) : /* @__PURE__ */ jsx45("div", { style: { display: "flex", gap: 4 }, children: PICK_MODES.map((m, i) => /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center" }, children: [
+          i > 0 && /* @__PURE__ */ jsx45("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
+          /* @__PURE__ */ jsx45(
             "button",
             {
               onClick: () => handlePickModeChange(m.id),
@@ -133342,12 +133411,12 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             }
           )
         ] }, m.id)) }),
-        /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, color: C.t3 }, children: pickMode === "product" ? "A Product blends all its color/size variants, weighted by units sold." : "A Variant is one exact SKU / product-id from the item master." })
+        /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: C.t3 }, children: pickMode === "product" ? "A Product blends all its color/size variants, weighted by units sold." : "A Variant is one exact SKU / product-id from the item master." })
       ] }),
-      /* @__PURE__ */ jsx44("div", { style: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }, children: /* @__PURE__ */ jsxs41("div", { style: { position: "relative", flex: "1 1 340px" }, children: [
+      /* @__PURE__ */ jsx45("div", { style: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }, children: /* @__PURE__ */ jsxs41("div", { style: { position: "relative", flex: "1 1 340px" }, children: [
         /* @__PURE__ */ jsxs41("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ jsx44("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: pickMode === "product" ? "Product" : "Product Variant (SKU)" }),
-          /* @__PURE__ */ jsx44(
+          /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: pickMode === "product" ? "Product" : "Product Variant (SKU)" }),
+          /* @__PURE__ */ jsx45(
             "input",
             {
               value: search,
@@ -133383,7 +133452,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             }
           )
         ] }),
-        suggestOpen && suggestions.length > 0 && /* @__PURE__ */ jsx44("div", { style: {
+        suggestOpen && suggestions.length > 0 && /* @__PURE__ */ jsx45("div", { style: {
           position: "absolute",
           top: "100%",
           left: 0,
@@ -133413,7 +133482,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               borderBottom: i < suggestions.length - 1 ? `1px solid ${C.border}` : "none"
             },
             children: [
-              /* @__PURE__ */ jsx44("div", { style: { fontWeight: 700, color: C.t1 }, children: pickMode === "product" ? p.name : p.sku }),
+              /* @__PURE__ */ jsx45("div", { style: { fontWeight: 700, color: C.t1 }, children: pickMode === "product" ? p.name : p.sku }),
               /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 1 }, children: [
                 pickMode === "product" ? `${p.variantCount} variant${p.variantCount === 1 ? "" : "s"}` : p.name,
                 " \xB7 ",
@@ -133427,7 +133496,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         )) })
       ] }) }),
       hasBaseline && phone && // Phone (PNL_REVIEW_FIXES.md §3): 3 × 3 in P&L order, full values, nothing cut
-      /* @__PURE__ */ jsx44("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "10px 8px", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+      /* @__PURE__ */ jsx45("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "10px 8px", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
         ["Gross", fmtSigned(baseline.gross)],
         ["Units", fmtN(baseline.units)],
         ["ASP", fmtPrice(baseline.prepaidAsp ?? baseline.asp)],
@@ -133438,26 +133507,26 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         ["CM2 %", pct(baseline.cm2, baseline.net)],
         ["DRR", `${fmtN(Math.round(baseline.drr))}/day`]
       ].map(([label, value]) => /* @__PURE__ */ jsxs41("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx44("div", { style: { fontSize: 12, fontWeight: 600, color: C.m.muted }, children: label }),
-        /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: value })
+        /* @__PURE__ */ jsx45("div", { style: { fontSize: 12, fontWeight: 600, color: C.m.muted }, children: label }),
+        /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: value })
       ] }, label)) }),
       hasBaseline && !phone && /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: `repeat(${baseline.gross != null ? 9 : 8}, 1fr)`, gap: 10, overflowX: "auto", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-        baseline.gross != null && /* @__PURE__ */ jsx44(BaselineStat, { label: "Gross Revenue", value: fmtSigned(baseline.gross) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "Units Sold", value: fmtN(baseline.units) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "DRR (Units/Day)", value: fmtN(Math.round(baseline.drr)) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "ASP", value: fmtPrice(baseline.prepaidAsp ?? baseline.asp) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "Net Revenue", value: fmtSigned(baseline.net) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "COGS / Unit", value: fmtPrice(selectedProduct.cogsPerUnit) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "GM %", value: pct(baseline.gm, baseline.net) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "CM1 %", value: pct(baseline.cm1, baseline.net) }),
-        /* @__PURE__ */ jsx44(BaselineStat, { label: "CM2 %", value: pct(baseline.cm2, baseline.net), divider: false })
+        baseline.gross != null && /* @__PURE__ */ jsx45(BaselineStat, { label: "Gross Revenue", value: fmtSigned(baseline.gross) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "Units Sold", value: fmtN(baseline.units) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "DRR (Units/Day)", value: fmtN(Math.round(baseline.drr)) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "ASP", value: fmtPrice(baseline.prepaidAsp ?? baseline.asp) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "Net Revenue", value: fmtSigned(baseline.net) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "COGS / Unit", value: fmtPrice(selectedProduct.cogsPerUnit) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "GM %", value: pct(baseline.gm, baseline.net) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "CM1 %", value: pct(baseline.cm1, baseline.net) }),
+        /* @__PURE__ */ jsx45(BaselineStat, { label: "CM2 %", value: pct(baseline.cm2, baseline.net), divider: false })
       ] })
     ] }),
-    !selectedProduct ? /* @__PURE__ */ jsx44("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Search for a product or variant above to start simulating a discount, volume, and ROAS scenario against its real numbers." }) : !hasBaseline ? /* @__PURE__ */ jsx44("div", { style: { background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.amber.tx }, children: "This product has no S&D coverage for the selected date range, so it can't be simulated yet \u2014 try a different product or widen the date range." }) : /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-      /* @__PURE__ */ jsx44("div", { style: { flex: "1 1 340px", display: "flex" }, children: /* @__PURE__ */ jsxs41(Card3, { style: { flex: 1, gap: 12, padding: 16 }, children: [
+    !selectedProduct ? /* @__PURE__ */ jsx45("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Search for a product or variant above to start simulating a discount, volume, and ROAS scenario against its real numbers." }) : !hasBaseline ? /* @__PURE__ */ jsx45("div", { style: { background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.amber.tx }, children: "This product has no S&D coverage for the selected date range, so it can't be simulated yet \u2014 try a different product or widen the date range." }) : /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
+      /* @__PURE__ */ jsx45("div", { style: { flex: "1 1 340px", display: "flex" }, children: /* @__PURE__ */ jsxs41(Card3, { style: { flex: 1, gap: 12, padding: 16 }, children: [
         /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-          /* @__PURE__ */ jsx44(SectionLabel, { children: "Promo Levers" }),
-          !phone && /* @__PURE__ */ jsx44(
+          /* @__PURE__ */ jsx45(SectionLabel, { children: "Promo Levers" }),
+          !phone && /* @__PURE__ */ jsx45(
             "button",
             {
               onClick: () => resetLevers(selectedProduct),
@@ -133491,14 +133560,14 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
                 e.currentTarget.style.transform = "rotate(0deg)";
               },
               children: /* @__PURE__ */ jsxs41("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx44("path", { d: "M3 12a9 9 0 1 1 2.64 6.36" }),
-                /* @__PURE__ */ jsx44("path", { d: "M3 21v-6h6" })
+                /* @__PURE__ */ jsx45("path", { d: "M3 12a9 9 0 1 1 2.64 6.36" }),
+                /* @__PURE__ */ jsx45("path", { d: "M3 21v-6h6" })
               ] })
             }
           )
         ] }),
         /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx44(
+          /* @__PURE__ */ jsx45(
             NumberInputField,
             {
               label: "Listing Price",
@@ -133510,7 +133579,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               prefix: "\u20B9"
             }
           ),
-          /* @__PURE__ */ jsx44(NumberInputField, { label: "Discount", value: discountPct, onChange: (v) => {
+          /* @__PURE__ */ jsx45(NumberInputField, { label: "Discount", value: discountPct, onChange: (v) => {
             setDiscountPct(Math.round(v * 100) / 100);
             setDiscountPctIsDefault(false);
           }, min: 0, max: 70, step: 0.01, suffix: "%" })
@@ -133540,16 +133609,16 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         ] }),
         /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center", gap: 10, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px" }, children: [
           /* @__PURE__ */ jsxs41("div", { style: { flex: 1 }, children: [
-            /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase" }, children: "Current Selling Price" }),
-            /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 700, color: C.t3 }, children: fmtPrice(Math.min(baseline?.prepaidAsp ?? baseline?.asp ?? 0, referencePrice ?? Infinity)) })
+            /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase" }, children: "Current Selling Price" }),
+            /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.t3 }, children: fmtPrice(Math.min(baseline?.prepaidAsp ?? baseline?.asp ?? 0, referencePrice ?? Infinity)) })
           ] }),
-          /* @__PURE__ */ jsx44("div", { style: { fontSize: 16, color: C.t3 }, children: "\u2192" }),
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 16, color: C.t3 }, children: "\u2192" }),
           /* @__PURE__ */ jsxs41("div", { style: { flex: 1, textAlign: "right" }, children: [
-            /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.acd, textTransform: "uppercase" }, children: "New Selling Price" }),
-            /* @__PURE__ */ jsx44("div", { style: { fontSize: 17, fontWeight: 800, color: C.acd }, children: fmtPrice(plannedSellingPrice ?? baseline?.prepaidAsp ?? baseline?.asp ?? 0) })
+            /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.acd, textTransform: "uppercase" }, children: "New Selling Price" }),
+            /* @__PURE__ */ jsx45("div", { style: { fontSize: 17, fontWeight: 800, color: C.acd }, children: fmtPrice(plannedSellingPrice ?? baseline?.prepaidAsp ?? baseline?.asp ?? 0) })
           ] })
         ] }),
-        /* @__PURE__ */ jsx44(
+        /* @__PURE__ */ jsx45(
           SliderField,
           {
             label: "Volume Change",
@@ -133563,7 +133632,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             valueColor: phone ? C.m.ink : void 0
           }
         ),
-        /* @__PURE__ */ jsx44(
+        /* @__PURE__ */ jsx45(
           SliderField,
           {
             label: "Target ROAS (Gross ex GST \xF7 spend)",
@@ -133581,7 +133650,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
           }
         ),
         selectedProduct && baseline?.returnRevRate != null && /* @__PURE__ */ jsxs41("div", { children: [
-          /* @__PURE__ */ jsx44(
+          /* @__PURE__ */ jsx45(
             SliderField,
             {
               label: "Return Rate",
@@ -133611,19 +133680,19 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
           ] })
         ] }),
         /* @__PURE__ */ jsxs41("div", { style: { background: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acl : C.red.bg, border: `1px solid ${breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.border2 : C.red.bd}`, borderRadius: 10, padding: "12px 14px" }, children: [
-          /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, fontWeight: 700, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, textTransform: "uppercase", letterSpacing: 0.3 }, children: "Breakeven Discount" }),
-          /* @__PURE__ */ jsx44("div", { style: { fontSize: 24, fontWeight: 800, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, marginTop: 2 }, children: breakevenDiscountPct == null ? "\u2014" : `${breakevenDiscountPct.toFixed(1)}%` }),
-          /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, opacity: 0.85, marginTop: 2 }, children: breakevenDiscountPct == null ? "CM2 cannot reach zero at this Volume Change / Target ROAS combination" : breakevenDiscountPct < 0 ? `Already unprofitable at 0% discount, ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS \u2014 a ${Math.abs(breakevenDiscountPct).toFixed(1)}% price INCREASE would be needed just to break even` : `Max discount before CM2 turns negative, at ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS` })
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, textTransform: "uppercase", letterSpacing: 0.3 }, children: "Breakeven Discount" }),
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 24, fontWeight: 800, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, marginTop: 2 }, children: breakevenDiscountPct == null ? "\u2014" : `${breakevenDiscountPct.toFixed(1)}%` }),
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, opacity: 0.85, marginTop: 2 }, children: breakevenDiscountPct == null ? "CM2 cannot reach zero at this Volume Change / Target ROAS combination" : breakevenDiscountPct < 0 ? `Already unprofitable at 0% discount, ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS \u2014 a ${Math.abs(breakevenDiscountPct).toFixed(1)}% price INCREASE would be needed just to break even` : `Max discount before CM2 turns negative, at ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS` })
         ] })
       ] }) }),
       /* @__PURE__ */ jsxs41("div", { style: { flex: "1 1 460px", display: "flex", flexDirection: "column", gap: 12 }, children: [
-        /* @__PURE__ */ jsx44(Cm2HeroCard, { before: baseline.cm2, after: simulated.cm2, beforePct: cm2PctBefore, afterPct: cm2PctAfter }),
+        /* @__PURE__ */ jsx45(Cm2HeroCard, { before: baseline.cm2, after: simulated.cm2, beforePct: cm2PctBefore, afterPct: cm2PctAfter }),
         /* @__PURE__ */ jsxs41(Card3, { style: { gap: 12, padding: 16 }, children: [
           /* @__PURE__ */ jsxs41("div", { children: [
-            /* @__PURE__ */ jsx44(SectionLabel, { children: "Contribution Waterfall" }),
-            /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 700, color: C.t1, marginTop: 2 }, children: pickMode === "product" ? selectedProduct.name : selectedProduct.sku })
+            /* @__PURE__ */ jsx45(SectionLabel, { children: "Contribution Waterfall" }),
+            /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.t1, marginTop: 2 }, children: pickMode === "product" ? selectedProduct.name : selectedProduct.sku })
           ] }),
-          /* @__PURE__ */ jsx44(
+          /* @__PURE__ */ jsx45(
             WaterfallChart,
             {
               before: { gross: baseline.gross || 0, net: baseline.net, gm: baseline.gm, cm1: baseline.cm1, cm2: baseline.cm2 },
@@ -133633,10 +133702,10 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             }
           ),
           /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx44(MiniStatCard, { label: "GM %", from: gmPctBefore, to: gmPctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
-            /* @__PURE__ */ jsx44(MiniStatCard, { label: "S&D %", from: pctNum(baseline.snd, baseline.net), to: pctNum(simulated.snd, simulated.net), format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: false }),
-            /* @__PURE__ */ jsx44(MiniStatCard, { label: "CM1 %", from: cm1PctBefore, to: cm1PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
-            /* @__PURE__ */ jsx44(MiniStatCard, { label: "CM2 %", from: cm2PctBefore, to: cm2PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true })
+            /* @__PURE__ */ jsx45(MiniStatCard, { label: "GM %", from: gmPctBefore, to: gmPctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
+            /* @__PURE__ */ jsx45(MiniStatCard, { label: "S&D %", from: pctNum(baseline.snd, baseline.net), to: pctNum(simulated.snd, simulated.net), format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: false }),
+            /* @__PURE__ */ jsx45(MiniStatCard, { label: "CM1 %", from: cm1PctBefore, to: cm1PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
+            /* @__PURE__ */ jsx45(MiniStatCard, { label: "CM2 %", from: cm2PctBefore, to: cm2PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true })
           ] })
         ] })
       ] })
@@ -133656,7 +133725,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
 init_define_import_meta_env();
 import { useState as useState32, useMemo as useMemo13, useEffect as useEffect25, Fragment as Fragment19 } from "react";
 init_authFetch();
-import { Fragment as Fragment20, jsx as jsx45, jsxs as jsxs42 } from "react/jsx-runtime";
+import { Fragment as Fragment20, jsx as jsx46, jsxs as jsxs42 } from "react/jsx-runtime";
 var sndRatesPromise2 = null;
 function loadSndRates2() {
   if (!sndRatesPromise2) sndRatesPromise2 = authFetch("/snd-rates.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : []).catch(() => []);
@@ -133665,24 +133734,24 @@ function loadSndRates2() {
 var GST_PRESETS = [0, 5, 18];
 var LAUNCH_DISCOUNT_DEFAULT = 7;
 function Card4({ children, style }) {
-  return /* @__PURE__ */ jsx45("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 18, ...style }, children });
+  return /* @__PURE__ */ jsx46("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 18, ...style }, children });
 }
 function SectionLabel2({ children }) {
-  return /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function KpiTile2({ label, value, amount, negative }) {
   return /* @__PURE__ */ jsxs42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", minWidth: 0 }, children: [
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx46("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
     /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, marginTop: 4 }, children: [
-      /* @__PURE__ */ jsx45("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1 }, children: value }),
-      amount != null && /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: amount })
+      /* @__PURE__ */ jsx46("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1 }, children: value }),
+      amount != null && /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: amount })
     ] })
   ] });
 }
 function NumField({ label, value, onChange: onChange2, suffix, placeholder, min = 0, step = "any", width, onBlurResolve }) {
   const text = value === "" || value == null ? "" : String(value);
   return /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
     /* @__PURE__ */ jsxs42("div", { style: {
       display: "flex",
       alignItems: "center",
@@ -133694,7 +133763,7 @@ function NumField({ label, value, onChange: onChange2, suffix, placeholder, min 
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      /* @__PURE__ */ jsx45(
+      /* @__PURE__ */ jsx46(
         "input",
         {
           type: "number",
@@ -133724,15 +133793,15 @@ function NumField({ label, value, onChange: onChange2, suffix, placeholder, min 
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx45("span", { style: { fontSize: 12, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx45("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx46("span", { style: { fontSize: 12, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx46("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function PctField({ label, value, onChange: onChange2, accent }) {
   const text = value === "" || value == null ? "" : String(value);
   return /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
     /* @__PURE__ */ jsxs42("div", { style: {
       display: "flex",
       alignItems: "center",
@@ -133744,7 +133813,7 @@ function PctField({ label, value, onChange: onChange2, accent }) {
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      /* @__PURE__ */ jsx45(
+      /* @__PURE__ */ jsx46(
         "input",
         {
           type: "number",
@@ -133771,8 +133840,8 @@ function PctField({ label, value, onChange: onChange2, accent }) {
           }
         }
       ),
-      /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" }),
-      /* @__PURE__ */ jsx45("span", { style: { flex: 1 } })
+      /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" }),
+      /* @__PURE__ */ jsx46("span", { style: { flex: 1 } })
     ] })
   ] });
 }
@@ -133783,13 +133852,13 @@ function WaterfallBar({ label, value, scaleMax, tone, color: colorOverride }) {
   const color = colorOverride || (negative ? C.red.tx : tone === "total" ? C.acc : C.t3);
   return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
     /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx45("span", { children: label }),
+      /* @__PURE__ */ jsx46("span", { children: label }),
       /* @__PURE__ */ jsxs42("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: negative ? C.red.tx : C.t1, whiteSpace: "nowrap" }, children: [
         negative ? "\u2212" : "",
         fmtSigned(Math.abs(value))
       ] })
     ] }),
-    /* @__PURE__ */ jsx45("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    /* @__PURE__ */ jsx46("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx46("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ReferenceProductPicker({ productGroups, onApply }) {
@@ -133808,10 +133877,10 @@ function ReferenceProductPicker({ productGroups, onApply }) {
   };
   if (!productGroups.length) return null;
   return /* @__PURE__ */ jsxs42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6 }, children: [
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: "Check an already-launched product" }),
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10.5, color: C.t3, marginTop: -4 }, children: "Fills Listing Price, Discount, COGS, Weight, and all 4 outcome %s from this product's real figures." }),
+    /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: "Check an already-launched product" }),
+    /* @__PURE__ */ jsx46("div", { style: { fontSize: 10.5, color: C.t3, marginTop: -4 }, children: "Fills Listing Price, Discount, COGS, Weight, and all 4 outcome %s from this product's real figures." }),
     /* @__PURE__ */ jsxs42("div", { style: { position: "relative" }, children: [
-      /* @__PURE__ */ jsx45(
+      /* @__PURE__ */ jsx46(
         "input",
         {
           value: search,
@@ -133842,14 +133911,14 @@ function ReferenceProductPicker({ productGroups, onApply }) {
           style: { width: "100%", boxSizing: "border-box", padding: "6px 10px", borderRadius: 8, border: `1px solid ${C.border2}`, fontSize: 13, fontWeight: 600, color: C.t1, background: "#fff", outline: "none" }
         }
       ),
-      open && suggestions.length > 0 && /* @__PURE__ */ jsx45("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 220, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs42(
+      open && suggestions.length > 0 && /* @__PURE__ */ jsx46("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 220, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs42(
         "div",
         {
           onMouseDown: () => pick3(p),
           onMouseEnter: () => setHighlightIdx(i),
           style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
           children: [
-            /* @__PURE__ */ jsx45("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+            /* @__PURE__ */ jsx46("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
             /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
               p.listingPrice != null ? `\u20B9${Math.round(p.listingPrice).toLocaleString("en-IN")} listing` : "no listing price on record",
               " \xB7 COGS \u20B9",
@@ -134018,12 +134087,12 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
   return (
     // UI: wider max width on desktop so the tool uses the screen instead of leaving the right half empty.
     /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 12 : 20 }, children: [
-      /* @__PURE__ */ jsx45("style", { children: `
+      /* @__PURE__ */ jsx46("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-      phone ? /* @__PURE__ */ jsx45(
+      phone ? /* @__PURE__ */ jsx46(
         ToolIntro,
         {
           title: "Breakeven ROAS",
@@ -134032,10 +134101,10 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
         }
       ) : /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
         /* @__PURE__ */ jsxs42("div", { children: [
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 20, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Breakeven ROAS Calculator" }),
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 13, color: C.t3, marginTop: 3 }, children: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS \u2014 find the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2." })
+          /* @__PURE__ */ jsx46("div", { style: { fontSize: 20, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Breakeven ROAS Calculator" }),
+          /* @__PURE__ */ jsx46("div", { style: { fontSize: 13, color: C.t3, marginTop: 3 }, children: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS \u2014 find the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2." })
         ] }),
-        /* @__PURE__ */ jsx45(
+        /* @__PURE__ */ jsx46(
           "button",
           {
             onClick: resetAll,
@@ -134045,8 +134114,8 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
         )
       ] }),
       /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-        /* @__PURE__ */ jsx45("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs42(Card4, { style: { flex: 1, gap: 10, padding: 16, minWidth: 0 }, children: [
-          phone ? /* @__PURE__ */ jsx45(SegmentToggle, { options: [{ id: "new", label: "New product" }, { id: "launched", label: "Already launched" }], value: mode, onChange: setMode, label: "Product", full: true }) : /* @__PURE__ */ jsx45("div", { style: { display: "flex", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: 3, gap: 3 }, children: [{ id: "new", label: "New Product" }, { id: "launched", label: "Already Launched" }].map((opt) => /* @__PURE__ */ jsx45(
+        /* @__PURE__ */ jsx46("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs42(Card4, { style: { flex: 1, gap: 10, padding: 16, minWidth: 0 }, children: [
+          phone ? /* @__PURE__ */ jsx46(SegmentToggle, { options: [{ id: "new", label: "New product" }, { id: "launched", label: "Already launched" }], value: mode, onChange: setMode, label: "Product", full: true }) : /* @__PURE__ */ jsx46("div", { style: { display: "flex", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: 3, gap: 3 }, children: [{ id: "new", label: "New Product" }, { id: "launched", label: "Already Launched" }].map((opt) => /* @__PURE__ */ jsx46(
             "button",
             {
               onClick: () => setMode(opt.id),
@@ -134067,9 +134136,9 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
             },
             opt.id
           )) }),
-          mode === "launched" ? /* @__PURE__ */ jsx45(ReferenceProductPicker, { productGroups, onApply: applyReferenceRates }, resetSignal) : /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-            /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product Name" }),
-            /* @__PURE__ */ jsx45(
+          mode === "launched" ? /* @__PURE__ */ jsx46(ReferenceProductPicker, { productGroups, onApply: applyReferenceRates }, resetSignal) : /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+            /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product Name" }),
+            /* @__PURE__ */ jsx46(
               "input",
               {
                 value: productName,
@@ -134080,17 +134149,17 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
             )
           ] }),
           /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 6, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx45(SectionLabel2, { children: "Pricing" }),
+            /* @__PURE__ */ jsx46(SectionLabel2, { children: "Pricing" }),
             /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 10 }, children: [
-              /* @__PURE__ */ jsx45(NumField, { label: "Listing Price", value: listingPrice, onChange: setListingPrice, suffix: "\u20B9", width: "100%" }),
-              /* @__PURE__ */ jsx45(NumField, { label: "Launch Discount", value: discountPct, onChange: setDiscountPct, suffix: "%", width: "100%" })
+              /* @__PURE__ */ jsx46(NumField, { label: "Listing Price", value: listingPrice, onChange: setListingPrice, suffix: "\u20B9", width: "100%" }),
+              /* @__PURE__ */ jsx46(NumField, { label: "Launch Discount", value: discountPct, onChange: setDiscountPct, suffix: "%", width: "100%" })
             ] })
           ] }),
           /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx45(SectionLabel2, { children: "Cost Basis" }),
+            /* @__PURE__ */ jsx46(SectionLabel2, { children: "Cost Basis" }),
             /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 10 }, children: [
-              /* @__PURE__ */ jsx45(NumField, { label: "COGS / Unit", value: cogs, onChange: setCogs, suffix: "\u20B9", width: "100%", placeholder: "auto if blank" }),
-              /* @__PURE__ */ jsx45(
+              /* @__PURE__ */ jsx46(NumField, { label: "COGS / Unit", value: cogs, onChange: setCogs, suffix: "\u20B9", width: "100%", placeholder: "auto if blank" }),
+              /* @__PURE__ */ jsx46(
                 NumField,
                 {
                   label: "Weight",
@@ -134103,9 +134172,9 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               )
             ] }),
             /* @__PURE__ */ jsxs42("div", { children: [
-              /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "GST Rate" }),
-              phone ? /* @__PURE__ */ jsx45(SegmentToggle, { options: GST_PRESETS.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST rate", full: true, style: { marginTop: 4 } }) : /* @__PURE__ */ jsx45("div", { style: { display: "flex", gap: 4, marginTop: 4 }, children: GST_PRESETS.map((g, i) => /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "center" }, children: [
-                i > 0 && /* @__PURE__ */ jsx45("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
+              /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "GST Rate" }),
+              phone ? /* @__PURE__ */ jsx46(SegmentToggle, { options: GST_PRESETS.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST rate", full: true, style: { marginTop: 4 } }) : /* @__PURE__ */ jsx46("div", { style: { display: "flex", gap: 4, marginTop: 4 }, children: GST_PRESETS.map((g, i) => /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "center" }, children: [
+                i > 0 && /* @__PURE__ */ jsx46("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
                 /* @__PURE__ */ jsxs42(
                   "button",
                   {
@@ -134131,12 +134200,12 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
             ] })
           ] }),
           /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx45(SectionLabel2, { children: "Expected Order Outcomes" }),
+            /* @__PURE__ */ jsx46(SectionLabel2, { children: "Expected Order Outcomes" }),
             /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-              /* @__PURE__ */ jsx45(PctField, { label: "Cancellation %", value: cancelPct, onChange: setCancelPct, accent: C.blue.tx }),
-              /* @__PURE__ */ jsx45(PctField, { label: "RTO %", value: rtoPct, onChange: setRtoPct, accent: C.amber.tx }),
-              /* @__PURE__ */ jsx45(PctField, { label: "CIR %", value: cirPct, onChange: setCirPct, accent: C.t2 }),
-              /* @__PURE__ */ jsx45(PctField, { label: "Exchange %", value: exchangePct, onChange: setExchangePct, accent: C.t2 })
+              /* @__PURE__ */ jsx46(PctField, { label: "Cancellation %", value: cancelPct, onChange: setCancelPct, accent: C.blue.tx }),
+              /* @__PURE__ */ jsx46(PctField, { label: "RTO %", value: rtoPct, onChange: setRtoPct, accent: C.amber.tx }),
+              /* @__PURE__ */ jsx46(PctField, { label: "CIR %", value: cirPct, onChange: setCirPct, accent: C.t2 }),
+              /* @__PURE__ */ jsx46(PctField, { label: "Exchange %", value: exchangePct, onChange: setExchangePct, accent: C.t2 })
             ] })
           ] }),
           lossOver100 && /* @__PURE__ */ jsxs42("div", { style: { fontSize: 12, fontWeight: 600, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 8, padding: "8px 12px" }, children: [
@@ -134148,49 +134217,49 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
         /* @__PURE__ */ jsxs42("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: [
           /* @__PURE__ */ jsxs42(Card4, { style: phone ? { padding: 16, minWidth: 0 } : { flex: 1, minWidth: 0, gap: 0 }, children: [
             waterfall && /* @__PURE__ */ jsxs42("div", { style: { marginBottom: phone ? 16 : 18 }, children: [
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: 16, fontWeight: 700, color: C.t1, marginBottom: 8 }, children: productName || "Your product" }),
-              /* @__PURE__ */ jsx45("div", { style: { height: 3, marginBottom: 10, borderRadius: 2, background: "linear-gradient(90deg, rgba(27,94,32,0.22) 0%, rgba(27,94,32,0.05) 60%, rgba(27,94,32,0) 100%)" } }),
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: 16, fontWeight: 700, color: C.t1, marginBottom: 8 }, children: productName || "Your product" }),
+              /* @__PURE__ */ jsx46("div", { style: { height: 3, marginBottom: 10, borderRadius: 2, background: "linear-gradient(90deg, rgba(27,94,32,0.22) 0%, rgba(27,94,32,0.05) 60%, rgba(27,94,32,0) 100%)" } }),
               phone ? (
                 // Phone (PNL_REVIEW_FIXES.md §4): the four summary values as 2 × 2 chips
-                /* @__PURE__ */ jsx45("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: [
+                /* @__PURE__ */ jsx46("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: [
                   ["MRP", mrp != null ? `\u20B9${mrp.toLocaleString("en-IN")}` : "\u2014", false],
                   ["Listing", listingPrice !== "" ? `\u20B9${Math.round(listingPrice).toLocaleString("en-IN")}` : "\u2014", false],
                   ["COGS", cogs !== "" ? `\u20B9${Math.round(cogs).toLocaleString("en-IN")}` : "\u2014", false],
                   ["GST", `${gstPct}%`, false],
                   ["Return %", `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`, true]
                 ].map(([label, value, wide]) => /* @__PURE__ */ jsxs42("div", { style: { background: C.m.soft, borderRadius: 10, padding: "8px 10px", minWidth: 0, ...wide ? { gridColumn: "span 2" } : {} }, children: [
-                  /* @__PURE__ */ jsx45("div", { style: { fontSize: 12, color: C.m.muted }, children: label }),
-                  /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums" }, children: value })
+                  /* @__PURE__ */ jsx46("div", { style: { fontSize: 12, color: C.m.muted }, children: label }),
+                  /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums" }, children: value })
                 ] }, label)) })
               ) : (
                 // UI: wraps onto a second line instead of being cut off / scrolling sideways.
-                /* @__PURE__ */ jsx45("div", { style: { display: "flex", flexWrap: "nowrap", alignItems: "baseline", columnGap: 8, rowGap: 6, paddingTop: 4, overflow: "hidden" }, children: [
+                /* @__PURE__ */ jsx46("div", { style: { display: "flex", flexWrap: "nowrap", alignItems: "baseline", columnGap: 8, rowGap: 6, paddingTop: 4, overflow: "hidden" }, children: [
                   ["MRP", mrp != null ? `\u20B9${mrp.toLocaleString("en-IN")}` : "\u2014", false],
                   ["Listing", listingPrice !== "" ? `\u20B9${Math.round(listingPrice).toLocaleString("en-IN")}` : "\u2014", true],
                   ["COGS", cogs !== "" ? `\u20B9${Math.round(cogs).toLocaleString("en-IN")}` : "\u2014", false],
                   ["GST", `${gstPct}%`, false],
                   ["Return %", `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`, false]
                 ].map(([label, value, isHero], i) => /* @__PURE__ */ jsxs42(Fragment19, { children: [
-                  i > 0 && /* @__PURE__ */ jsx45("span", { style: { display: "inline-flex", alignItems: "center", height: "1em", flexShrink: 0 }, children: /* @__PURE__ */ jsx45("span", { style: { width: 2, height: 16, background: "#d8dce1", borderRadius: 1, display: "inline-block" } }) }),
+                  i > 0 && /* @__PURE__ */ jsx46("span", { style: { display: "inline-flex", alignItems: "center", height: "1em", flexShrink: 0 }, children: /* @__PURE__ */ jsx46("span", { style: { width: 2, height: 16, background: "#d8dce1", borderRadius: 1, display: "inline-block" } }) }),
                   /* @__PURE__ */ jsxs42("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 3, whiteSpace: "nowrap", flexShrink: 0 }, children: [
-                    /* @__PURE__ */ jsx45("span", { style: { fontSize: 15, fontWeight: 800, color: C.t1, fontVariantNumeric: "tabular-nums" }, children: value }),
-                    /* @__PURE__ */ jsx45("span", { style: { fontSize: 11, fontWeight: 500, color: C.t3 }, children: label })
+                    /* @__PURE__ */ jsx46("span", { style: { fontSize: 15, fontWeight: 800, color: C.t1, fontVariantNumeric: "tabular-nums" }, children: value }),
+                    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11, fontWeight: 500, color: C.t3 }, children: label })
                   ] })
                 ] }, label)) })
               )
             ] }),
-            !waterfall ? /* @__PURE__ */ jsx45("div", { style: { fontSize: 13, color: C.t3, padding: "20px 0" }, children: "Enter a listing price to see the breakdown." }) : /* @__PURE__ */ jsxs42(Fragment20, { children: [
+            !waterfall ? /* @__PURE__ */ jsx46("div", { style: { fontSize: 13, color: C.t3, padding: "20px 0" }, children: "Enter a listing price to see the breakdown." }) : /* @__PURE__ */ jsxs42(Fragment20, { children: [
               /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 14 : 18, marginTop: 4, marginBottom: 18 }, children: [
-                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Selling Price (Inc. GST, after discount)", value: waterfall.grossIncGst, scaleMax: waterfallScaleMax, tone: "total", color: C.acc }),
-                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Net Revenue (Ex. GST, after returns)", value: waterfall.netRev, scaleMax: waterfallScaleMax, tone: "total", color: C.acm }),
-                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Gross Margin (GM)", value: waterfall.gm, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.gm >= 0 ? C.acd : void 0 }),
-                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Contribution Margin 1 (CM1)", value: waterfall.cm1, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.cm1 >= 0 ? C.t1 : void 0 })
+                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Selling Price (Inc. GST, after discount)", value: waterfall.grossIncGst, scaleMax: waterfallScaleMax, tone: "total", color: C.acc }),
+                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Net Revenue (Ex. GST, after returns)", value: waterfall.netRev, scaleMax: waterfallScaleMax, tone: "total", color: C.acm }),
+                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Gross Margin (GM)", value: waterfall.gm, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.gm >= 0 ? C.acd : void 0 }),
+                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Contribution Margin 1 (CM1)", value: waterfall.cm1, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.cm1 >= 0 ? C.t1 : void 0 })
               ] }),
               /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0,1fr))" : "repeat(4, minmax(0,1fr))", gap: phone ? 8 : 10, paddingTop: 16, borderTop: `1px solid ${C.border}`, marginTop: phone ? 0 : "auto" }, children: [
-                /* @__PURE__ */ jsx45(KpiTile2, { label: "COGS %", value: waterfall.netRev > 0 ? `${(waterfall.cogs / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.cogs) }),
-                /* @__PURE__ */ jsx45(KpiTile2, { label: "GM %", value: waterfall.netRev > 0 ? `${(waterfall.gm / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.gm) }),
-                /* @__PURE__ */ jsx45(KpiTile2, { label: "S&D %", value: waterfall.netRev > 0 ? `${(waterfall.snd / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.snd) }),
-                /* @__PURE__ */ jsx45(KpiTile2, { label: "CM1 %", value: waterfall.netRev > 0 ? `${(waterfall.cm1 / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: `${waterfall.cm1 < 0 ? "\u2212" : ""}${fmtSigned(Math.abs(waterfall.cm1))}`, negative: waterfall.cm1 < 0 })
+                /* @__PURE__ */ jsx46(KpiTile2, { label: "COGS %", value: waterfall.netRev > 0 ? `${(waterfall.cogs / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.cogs) }),
+                /* @__PURE__ */ jsx46(KpiTile2, { label: "GM %", value: waterfall.netRev > 0 ? `${(waterfall.gm / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.gm) }),
+                /* @__PURE__ */ jsx46(KpiTile2, { label: "S&D %", value: waterfall.netRev > 0 ? `${(waterfall.snd / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.snd) }),
+                /* @__PURE__ */ jsx46(KpiTile2, { label: "CM1 %", value: waterfall.netRev > 0 ? `${(waterfall.cm1 / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: `${waterfall.cm1 < 0 ? "\u2212" : ""}${fmtSigned(Math.abs(waterfall.cm1))}`, negative: waterfall.cm1 < 0 })
               ] })
             ] })
           ] }),
@@ -134203,9 +134272,9 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               borderRadius: 16,
               padding: phone ? "12px 12px" : "14px 22px"
             }, children: [
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Breakeven ROAS" }),
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas2 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas2 != null ? `${breakevenRoas2.toFixed(2)}x` : "\u2014" }),
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas2 != null ? "Minimum ROAS to not lose money" : "Unprofitable even with zero ad spend" })
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Breakeven ROAS" }),
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas2 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas2 != null ? `${breakevenRoas2.toFixed(2)}x` : "\u2014" }),
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas2 != null ? "Minimum ROAS to not lose money" : "Unprofitable even with zero ad spend" })
             ] }),
             /* @__PURE__ */ jsxs42("div", { style: {
               flex: phone ? "1 1 0" : "1 1 240px",
@@ -134215,14 +134284,14 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               borderRadius: 16,
               padding: phone ? "12px 12px" : "14px 22px"
             }, children: [
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "CM2 @ 15%" }),
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas15 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014" }),
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas15 != null ? "ROAS needed for a healthy 15% CM2" : "Can't hit 15% CM2 even with zero ad spend" })
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "CM2 @ 15%" }),
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas15 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014" }),
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas15 != null ? "ROAS needed for a healthy 15% CM2" : "Can't hit 15% CM2 even with zero ad spend" })
             ] })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ jsx45(
+      /* @__PURE__ */ jsx46(
         "button",
         {
           onClick: saveScenario,
@@ -134242,8 +134311,8 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
           children: "+ Save This Scenario"
         }
       ),
-      savedScenarios.length > 0 && /* @__PURE__ */ jsx45(SavedScenariosTable, { scenarios: savedScenarios, onRemove: removeScenario, onReset: resetAll, phone }),
-      phone && waterfall && /* @__PURE__ */ jsx45(ToolResultBar, { tone: breakevenRoas2 == null ? "bad" : void 0, children: breakevenRoas2 != null ? `Breakeven ${breakevenRoas2.toFixed(2)}x \xB7 Healthy ${breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014"}` : "Unprofitable even with zero ad spend" })
+      savedScenarios.length > 0 && /* @__PURE__ */ jsx46(SavedScenariosTable, { scenarios: savedScenarios, onRemove: removeScenario, onReset: resetAll, phone }),
+      phone && waterfall && /* @__PURE__ */ jsx46(ToolResultBar, { tone: breakevenRoas2 == null ? "bad" : void 0, children: breakevenRoas2 != null ? `Breakeven ${breakevenRoas2.toFixed(2)}x \xB7 Healthy ${breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014"}` : "Unprofitable even with zero ad spend" })
     ] })
   );
 }
@@ -134268,8 +134337,8 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
     return `${v < 0 ? "\u2212" : ""}\u20B9${Math.round(abs).toLocaleString("en-IN")}`;
   };
   const ValPct = ({ val, pct: pct3, highlight }) => /* @__PURE__ */ jsxs42("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 6, fontVariantNumeric: "tabular-nums" }, children: [
-    /* @__PURE__ */ jsx45("span", { style: { fontWeight: 800, color: highlight ? C.acd : C.t1 }, children: val }),
-    /* @__PURE__ */ jsx45("span", { style: { fontWeight: 700, color: C.acc, fontSize: 11 }, children: pct3 })
+    /* @__PURE__ */ jsx46("span", { style: { fontWeight: 800, color: highlight ? C.acd : C.t1 }, children: val }),
+    /* @__PURE__ */ jsx46("span", { style: { fontWeight: 700, color: C.acc, fontSize: 11 }, children: pct3 })
   ] });
   const enriched = scenarios.map((s) => ({
     ...s,
@@ -134292,10 +134361,10 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
     { section: "UNIT ECONOMICS (PER UNIT)" },
     { key: "sellingPrice", label: "Selling price (inc. GST, after discount)", render: (s) => kFmt(s.sellingPrice) },
     { key: "netRev", bold: true, label: "Net revenue (ex. GST, after returns)", render: (s) => kFmt(s.netRev) },
-    { key: "cogsRow", label: "COGS  \u20B9 \xB7 % of net revenue", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.cogs), pct: pct1(s.netRev > 0 ? s.cogs / s.netRev * 100 : null) }) },
-    { key: "gm", bold: true, highlight: true, label: "Gross margin (GM)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.gm), pct: pct1(s.gmPct), highlight: true }) },
-    { key: "snd", label: "S&D  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.snd), pct: pct1(s.sndPct) }) },
-    { key: "cm1", bold: true, highlight: true, label: "Contribution margin 1 (CM1)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.cm1), pct: pct1(s.cm1Pct), highlight: true }) },
+    { key: "cogsRow", label: "COGS  \u20B9 \xB7 % of net revenue", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.cogs), pct: pct1(s.netRev > 0 ? s.cogs / s.netRev * 100 : null) }) },
+    { key: "gm", bold: true, highlight: true, label: "Gross margin (GM)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.gm), pct: pct1(s.gmPct), highlight: true }) },
+    { key: "snd", label: "S&D  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.snd), pct: pct1(s.sndPct) }) },
+    { key: "cm1", bold: true, highlight: true, label: "Contribution margin 1 (CM1)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.cm1), pct: pct1(s.cm1Pct), highlight: true }) },
     { section: "ROAS" },
     { key: "breakevenRoas", label: "Breakeven ROAS", valueBold: true, render: (s) => roasFmt(s.breakevenRoas) },
     { key: "breakevenRoas15", label: "ROAS for 15% CM2", valueBold: true, render: (s) => roasFmt(s.breakevenRoas15) }
@@ -134305,10 +134374,10 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
     return /* @__PURE__ */ jsxs42("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 12 }, children: [
       /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }, children: [
         /* @__PURE__ */ jsxs42("div", { style: { minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios" }),
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
+          /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios" }),
+          /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
         ] }),
-        /* @__PURE__ */ jsx45(
+        /* @__PURE__ */ jsx46(
           "button",
           {
             onClick: onReset,
@@ -134317,14 +134386,14 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsx45("div", { style: { borderTop: `1px solid ${C.border}`, marginTop: 4 }, children: enriched.map((s) => /* @__PURE__ */ jsxs42(
+      /* @__PURE__ */ jsx46("div", { style: { borderTop: `1px solid ${C.border}`, marginTop: 4 }, children: enriched.map((s) => /* @__PURE__ */ jsxs42(
         "button",
         {
           onClick: () => setOpenId(s.id),
           style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "13px 0", borderTop: "none", borderLeft: "none", borderRight: "none", borderBottom: `1px solid ${C.border}`, background: "transparent", cursor: "pointer", textAlign: "left", width: "100%" },
           children: [
             /* @__PURE__ */ jsxs42("div", { style: { minWidth: 0, flex: 1 }, children: [
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: 13, fontWeight: 700, color: C.t1, marginBottom: 3 }, children: s.productName }),
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: 13, fontWeight: 700, color: C.t1, marginBottom: 3 }, children: s.productName }),
               /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
                 /* @__PURE__ */ jsxs42("span", { children: [
                   "LP ",
@@ -134353,21 +134422,21 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
               ] })
             ] }),
             /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5, flexShrink: 0 }, children: [
-              /* @__PURE__ */ jsx45("span", { style: { fontSize: 15, fontWeight: 700, color: C.t1 }, children: roasFmt(s.breakevenRoas) }),
-              /* @__PURE__ */ jsx45("div", { style: { background: C.acl, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: C.acd }, children: "BE ROAS" })
+              /* @__PURE__ */ jsx46("span", { style: { fontSize: 15, fontWeight: 700, color: C.t1 }, children: roasFmt(s.breakevenRoas) }),
+              /* @__PURE__ */ jsx46("div", { style: { background: C.acl, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: C.acd }, children: "BE ROAS" })
             ] })
           ]
         },
         s.id
       )) }),
       sheetOpen && openScenario && /* @__PURE__ */ jsxs42("div", { style: { position: "fixed", inset: 0, zIndex: 1e3 }, children: [
-        /* @__PURE__ */ jsx45("div", { onClick: () => setOpenId(null), style: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)" } }),
+        /* @__PURE__ */ jsx46("div", { onClick: () => setOpenId(null), style: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)" } }),
         /* @__PURE__ */ jsxs42("div", { style: { position: "absolute", bottom: 0, left: 0, right: 0, background: C.card, borderRadius: "20px 20px 0 0", maxHeight: "82vh", display: "flex", flexDirection: "column", overflow: "hidden" }, children: [
           /* @__PURE__ */ jsxs42("div", { style: { padding: "12px 16px 10px", borderBottom: `1px solid ${C.border}`, flexShrink: 0 }, children: [
-            /* @__PURE__ */ jsx45("div", { style: { width: 36, height: 4, borderRadius: 2, background: C.border2, margin: "0 auto 12px" } }),
+            /* @__PURE__ */ jsx46("div", { style: { width: 36, height: 4, borderRadius: 2, background: C.border2, margin: "0 auto 12px" } }),
             /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-              /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: openScenario.productName }),
-              /* @__PURE__ */ jsx45(
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: openScenario.productName }),
+              /* @__PURE__ */ jsx46(
                 "button",
                 {
                   onClick: () => setOpenId(null),
@@ -134380,15 +134449,15 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
           /* @__PURE__ */ jsxs42("div", { style: { overflowY: "auto", flex: 1, padding: "10px 0" }, children: [
             ROWS.map((row) => {
               if (row.section) {
-                return /* @__PURE__ */ jsx45("div", { style: { padding: "8px 16px 4px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6 }, children: row.section }, row.section);
+                return /* @__PURE__ */ jsx46("div", { style: { padding: "8px 16px 4px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6 }, children: row.section }, row.section);
               }
               const rowBg = row.highlight ? "#edf7f0" : "transparent";
               return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 16px", background: rowBg, borderBottom: `1px solid ${C.border}` }, children: [
-                /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, flex: 1, minWidth: 0, paddingRight: 12 }, children: row.label }),
-                /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: row.render(openScenario) })
+                /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, flex: 1, minWidth: 0, paddingRight: 12 }, children: row.label }),
+                /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: row.render(openScenario) })
               ] }, row.key);
             }),
-            /* @__PURE__ */ jsx45("div", { style: { fontSize: 11, color: C.t3, padding: "10px 16px" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
+            /* @__PURE__ */ jsx46("div", { style: { fontSize: 11, color: C.t3, padding: "10px 16px" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
           ] })
         ] })
       ] })
@@ -134400,10 +134469,10 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
   return /* @__PURE__ */ jsxs42("div", { style: { width: "fit-content", alignSelf: "flex-start", background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14, boxSizing: "border-box" }, children: [
     /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }, children: [
       /* @__PURE__ */ jsxs42("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios \u2014 MRP, Selling Price & Unit Economics" }),
-        /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
+        /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios \u2014 MRP, Selling Price & Unit Economics" }),
+        /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
       ] }),
-      /* @__PURE__ */ jsx45(
+      /* @__PURE__ */ jsx46(
         "button",
         {
           onClick: onReset,
@@ -134412,16 +134481,16 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
         }
       )
     ] }),
-    /* @__PURE__ */ jsx45("div", { style: { borderRadius: 10, border: `1px solid ${C.border}` }, children: /* @__PURE__ */ jsxs42("table", { style: { borderCollapse: "collapse", tableLayout: "fixed", width: 230 + scenarios.length * 220, minWidth: "100%" }, children: [
+    /* @__PURE__ */ jsx46("div", { style: { borderRadius: 10, border: `1px solid ${C.border}` }, children: /* @__PURE__ */ jsxs42("table", { style: { borderCollapse: "collapse", tableLayout: "fixed", width: 230 + scenarios.length * 220, minWidth: "100%" }, children: [
       /* @__PURE__ */ jsxs42("colgroup", { children: [
-        /* @__PURE__ */ jsx45("col", { style: { width: 230 } }),
-        enriched.map((s) => /* @__PURE__ */ jsx45("col", { style: { width: 220 } }, s.id))
+        /* @__PURE__ */ jsx46("col", { style: { width: 230 } }),
+        enriched.map((s) => /* @__PURE__ */ jsx46("col", { style: { width: 220 } }, s.id))
       ] }),
-      /* @__PURE__ */ jsx45("thead", { children: /* @__PURE__ */ jsxs42("tr", { children: [
-        /* @__PURE__ */ jsx45("th", { style: { ...thSt, ...stickyCol, background: C.acd, zIndex: 2, textAlign: "left", verticalAlign: "top" }, children: "Line item" }),
-        enriched.map((s) => /* @__PURE__ */ jsx45("th", { style: { ...thSt, textAlign: "right", whiteSpace: "normal", verticalAlign: "top" }, children: /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "flex-end", gap: 6, minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx45("span", { style: { minWidth: 0, flex: "0 1 auto", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.35, textAlign: "left" }, children: s.productName }),
-          /* @__PURE__ */ jsx45(
+      /* @__PURE__ */ jsx46("thead", { children: /* @__PURE__ */ jsxs42("tr", { children: [
+        /* @__PURE__ */ jsx46("th", { style: { ...thSt, ...stickyCol, background: C.acd, zIndex: 2, textAlign: "left", verticalAlign: "top" }, children: "Line item" }),
+        enriched.map((s) => /* @__PURE__ */ jsx46("th", { style: { ...thSt, textAlign: "right", whiteSpace: "normal", verticalAlign: "top" }, children: /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "flex-end", gap: 6, minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx46("span", { style: { minWidth: 0, flex: "0 1 auto", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.35, textAlign: "left" }, children: s.productName }),
+          /* @__PURE__ */ jsx46(
             "button",
             {
               onClick: () => onRemove(s.id),
@@ -134432,25 +134501,25 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
           )
         ] }) }, s.id))
       ] }) }),
-      /* @__PURE__ */ jsx45("tbody", { children: ROWS.map((row) => {
+      /* @__PURE__ */ jsx46("tbody", { children: ROWS.map((row) => {
         if (row.section) {
-          return /* @__PURE__ */ jsx45("tr", { children: /* @__PURE__ */ jsx45("td", { colSpan: enriched.length + 1, style: { padding: "6px 16px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6, background: C.acl, borderBottom: `1px solid ${C.border}` }, children: row.section }) }, row.section);
+          return /* @__PURE__ */ jsx46("tr", { children: /* @__PURE__ */ jsx46("td", { colSpan: enriched.length + 1, style: { padding: "6px 16px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6, background: C.acl, borderBottom: `1px solid ${C.border}` }, children: row.section }) }, row.section);
         }
         const rowBg = row.highlight ? "#edf7f0" : "#fff";
         return /* @__PURE__ */ jsxs42("tr", { style: { background: rowBg }, children: [
-          /* @__PURE__ */ jsx45("td", { style: { ...tdSt, ...stickyCol, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.label }),
-          enriched.map((s) => /* @__PURE__ */ jsx45("td", { style: { ...tdSt, textAlign: "right", fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.render(s) }, s.id))
+          /* @__PURE__ */ jsx46("td", { style: { ...tdSt, ...stickyCol, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.label }),
+          enriched.map((s) => /* @__PURE__ */ jsx46("td", { style: { ...tdSt, textAlign: "right", fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.render(s) }, s.id))
         ] }, row.key);
       }) })
     ] }) }),
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 11, color: C.t3, width: 0, minWidth: "100%" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
+    /* @__PURE__ */ jsx46("div", { style: { fontSize: 11, color: C.t3, width: 0, minWidth: "100%" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
   ] });
 }
 
 // .pnl-src/src/pnl/B2BCostingCalculator.jsx
 init_define_import_meta_env();
 import { useState as useState33, useMemo as useMemo14 } from "react";
-import { Fragment as Fragment21, jsx as jsx46, jsxs as jsxs43 } from "react/jsx-runtime";
+import { Fragment as Fragment21, jsx as jsx47, jsxs as jsxs43 } from "react/jsx-runtime";
 var DEFAULT_ASSUMPTIONS = {
   inboundRatePct: 10,
   // % of COGS
@@ -134475,15 +134544,15 @@ var MODES = [
   { id: "profit", label: "Solve for Profit", sub: "A buyer named a price \u2192 calculate my real profit" }
 ];
 function Card5({ children, style }) {
-  return /* @__PURE__ */ jsx46("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx47("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel3({ children }) {
-  return /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0, step = "any", width }) {
   const text = value === "" || value == null ? "" : String(value);
   return /* @__PURE__ */ jsxs43("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
     /* @__PURE__ */ jsxs43("div", { style: {
       display: "flex",
       alignItems: "center",
@@ -134495,8 +134564,8 @@ function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0,
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      prefix && /* @__PURE__ */ jsx46("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
-      /* @__PURE__ */ jsx46(
+      prefix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
+      /* @__PURE__ */ jsx47(
         "input",
         {
           type: "number",
@@ -134522,16 +134591,16 @@ function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0,
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx46("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx47("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function KpiTile3({ label, value, sub, negative }) {
   return /* @__PURE__ */ jsxs43("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx46("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsx46("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
-    sub && /* @__PURE__ */ jsx46("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
+    /* @__PURE__ */ jsx47("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx47("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
+    sub && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
   ] });
 }
 function CostBar({ label, value, scaleMax, tone }) {
@@ -134539,10 +134608,10 @@ function CostBar({ label, value, scaleMax, tone }) {
   const color = tone === "total" ? C.acc : C.t3;
   return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
     /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx46("span", { children: label }),
-      /* @__PURE__ */ jsx46("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: C.t1 }, children: fmtSigned(value) })
+      /* @__PURE__ */ jsx47("span", { children: label }),
+      /* @__PURE__ */ jsx47("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: C.t1 }, children: fmtSigned(value) })
     ] }),
-    /* @__PURE__ */ jsx46("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx46("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    /* @__PURE__ */ jsx47("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx47("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ProductPicker({ productGroups, onApply, initialName = "" }) {
@@ -134561,8 +134630,8 @@ function ProductPicker({ productGroups, onApply, initialName = "" }) {
   };
   return /* @__PURE__ */ jsxs43("div", { style: { position: "relative" }, children: [
     /* @__PURE__ */ jsxs43("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-      /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
-      /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
+      /* @__PURE__ */ jsx47(
         "input",
         {
           value: search,
@@ -134594,14 +134663,14 @@ function ProductPicker({ productGroups, onApply, initialName = "" }) {
         }
       )
     ] }),
-    open && suggestions.length > 0 && /* @__PURE__ */ jsx46("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs43(
+    open && suggestions.length > 0 && /* @__PURE__ */ jsx47("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs43(
       "div",
       {
         onMouseDown: () => pick3(p),
         onMouseEnter: () => setHighlightIdx(i),
         style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
         children: [
-          /* @__PURE__ */ jsx46("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+          /* @__PURE__ */ jsx47("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
           /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
             "COGS \u20B9",
             Math.round(p.cogsPerUnit),
@@ -134625,7 +134694,7 @@ function newExtraCostRow() {
 }
 function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
   return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 8, alignItems: "center" }, children: [
-    /* @__PURE__ */ jsx46(
+    /* @__PURE__ */ jsx47(
       "input",
       {
         value: row.label,
@@ -134635,8 +134704,8 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
       }
     ),
     /* @__PURE__ */ jsxs43("div", { style: { display: "flex", alignItems: "center", gap: 4, flex: "0 0 auto", border: `1px solid ${C.border2}`, borderRadius: 8, padding: "4px 8px", background: "#fff" }, children: [
-      row.unit === "flat" && /* @__PURE__ */ jsx46("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: "\u20B9" }),
-      /* @__PURE__ */ jsx46(
+      row.unit === "flat" && /* @__PURE__ */ jsx47("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: "\u20B9" }),
+      /* @__PURE__ */ jsx47(
         "input",
         {
           type: "number",
@@ -134651,9 +134720,9 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
           style: { width: `${Math.max(2, String(row.value ?? "").length)}ch`, border: "none", outline: "none", fontSize: 12.5, fontWeight: 700, color: C.t1, background: "transparent" }
         }
       ),
-      row.unit === "pctOfSp" && /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" })
+      row.unit === "pctOfSp" && /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" })
     ] }),
-    /* @__PURE__ */ jsx46(
+    /* @__PURE__ */ jsx47(
       "button",
       {
         onClick: () => onChange2({ ...row, unit: row.unit === "flat" ? "pctOfSp" : "flat" }),
@@ -134662,7 +134731,7 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
         children: row.unit === "flat" ? "\u20B9/unit" : "% of SP"
       }
     ),
-    /* @__PURE__ */ jsx46(
+    /* @__PURE__ */ jsx47(
       "button",
       {
         onClick: onRemove,
@@ -134695,13 +134764,13 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
   const [assumptionsOpen, setAssumptionsOpen] = useState33(false);
   const assumptionSummary = `Inbound ${assumptions.inboundRatePct}% \xB7 Fwd \u20B9${assumptions.forwardRatePerKg}/kg \xB7 Incentive ${assumptions.sellingIncentivesPct}% \xB7 T&E ${assumptions.travelEventsPct}% \xB7 Employee ${assumptions.employeeCostPct}% \xB7 Office ${assumptions.officeOverheadsPct}% \xB7 PG ${assumptions.pgFinanceCostPct}%`;
   const assumptionFields = /* @__PURE__ */ jsxs43(Fragment21, { children: [
-    /* @__PURE__ */ jsx46(NumField2, { label: "Inbound Logistics Rate", value: assumptions.inboundRatePct, onChange: (v) => setAssumption("inboundRatePct", v), suffix: "% of COGS", step: 0.1 }),
-    /* @__PURE__ */ jsx46(NumField2, { label: "Forward Logistics Rate", value: assumptions.forwardRatePerKg, onChange: (v) => setAssumption("forwardRatePerKg", v), prefix: "\u20B9", suffix: "/ kg", step: 0.5 }),
-    /* @__PURE__ */ jsx46(NumField2, { label: "Selling Incentives", value: assumptions.sellingIncentivesPct, onChange: (v) => setAssumption("sellingIncentivesPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx46(NumField2, { label: "Travelling & Events", value: assumptions.travelEventsPct, onChange: (v) => setAssumption("travelEventsPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx46(NumField2, { label: "Employee Cost", value: assumptions.employeeCostPct, onChange: (v) => setAssumption("employeeCostPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx46(NumField2, { label: "Office Overheads", value: assumptions.officeOverheadsPct, onChange: (v) => setAssumption("officeOverheadsPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx46(NumField2, { label: "PG / Finance Cost", value: assumptions.pgFinanceCostPct, onChange: (v) => setAssumption("pgFinanceCostPct", v), suffix: "% of SP", step: 0.1 })
+    /* @__PURE__ */ jsx47(NumField2, { label: "Inbound Logistics Rate", value: assumptions.inboundRatePct, onChange: (v) => setAssumption("inboundRatePct", v), suffix: "% of COGS", step: 0.1 }),
+    /* @__PURE__ */ jsx47(NumField2, { label: "Forward Logistics Rate", value: assumptions.forwardRatePerKg, onChange: (v) => setAssumption("forwardRatePerKg", v), prefix: "\u20B9", suffix: "/ kg", step: 0.5 }),
+    /* @__PURE__ */ jsx47(NumField2, { label: "Selling Incentives", value: assumptions.sellingIncentivesPct, onChange: (v) => setAssumption("sellingIncentivesPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx47(NumField2, { label: "Travelling & Events", value: assumptions.travelEventsPct, onChange: (v) => setAssumption("travelEventsPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx47(NumField2, { label: "Employee Cost", value: assumptions.employeeCostPct, onChange: (v) => setAssumption("employeeCostPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx47(NumField2, { label: "Office Overheads", value: assumptions.officeOverheadsPct, onChange: (v) => setAssumption("officeOverheadsPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx47(NumField2, { label: "PG / Finance Cost", value: assumptions.pgFinanceCostPct, onChange: (v) => setAssumption("pgFinanceCostPct", v), suffix: "% of SP", step: 0.1 })
   ] });
   const addExtraCost = () => setExtraCosts((prev) => [...prev, newExtraCostRow()]);
   const updateExtraCost = (id, next) => setExtraCosts((prev) => prev.map((r) => r.id === id ? next : r));
@@ -134764,13 +134833,13 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
     };
   }, [cogsPerUnit, volWeightKg, listingPrice, gstPct, ebitdaTargetPct, givenSellingPriceExGst, qty, assumptions, extraCosts, mode]);
   return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
-    /* @__PURE__ */ jsx46("style", { children: `
+    /* @__PURE__ */ jsx47("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
     phone ? /* @__PURE__ */ jsxs43(Fragment21, { children: [
-      /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx47(
         ToolIntro,
         {
           title: "B2B Costing",
@@ -134778,13 +134847,13 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
           long: "Cost-plus pricing from the business's B2B costing sheet: COGS, inbound and forward logistics, then selling incentives, travel, employee, office and PG / finance costs as % of the selling price. Solve for Price: the price that meets the EBITDA target. Solve for Profit: the EBITDA a named price leaves."
         }
       ),
-      /* @__PURE__ */ jsx46(SegmentToggle, { options: MODES, value: mode, onChange: setMode, label: "Calculation", full: true })
+      /* @__PURE__ */ jsx47(SegmentToggle, { options: MODES, value: mode, onChange: setMode, label: "Calculation", full: true })
     ] }) : /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
       /* @__PURE__ */ jsxs43("div", { children: [
-        /* @__PURE__ */ jsx46("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "B2B Costing Calculator" }),
-        /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: mode === "price" ? "Enter a product's cost and target EBITDA% to work out the Selling Price to quote a B2B/Stockist buyer." : "Enter the Selling Price a buyer has named to see the real EBITDA%/profit it leaves you." })
+        /* @__PURE__ */ jsx47("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "B2B Costing Calculator" }),
+        /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: mode === "price" ? "Enter a product's cost and target EBITDA% to work out the Selling Price to quote a B2B/Stockist buyer." : "Enter the Selling Price a buyer has named to see the real EBITDA%/profit it leaves you." })
       ] }),
-      /* @__PURE__ */ jsx46("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4 }, children: MODES.map((m) => /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx47("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4 }, children: MODES.map((m) => /* @__PURE__ */ jsx47(
         "button",
         {
           onClick: () => setMode(m.id),
@@ -134813,41 +134882,41 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
         style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 56, padding: "10px 14px", border: `1px solid ${C.border}`, borderRadius: 14, background: C.card, textAlign: "left", fontFamily: "var(--font)", cursor: "pointer" },
         children: [
           /* @__PURE__ */ jsxs43("span", { style: { flex: 1, minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx46("b", { style: { display: "block", fontSize: 13.5, color: C.m.ink }, children: "Assumptions \xB7 7 set" }),
-            /* @__PURE__ */ jsx46("span", { style: { display: "block", fontSize: 12, color: C.m.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: assumptionSummary })
+            /* @__PURE__ */ jsx47("b", { style: { display: "block", fontSize: 13.5, color: C.m.ink }, children: "Assumptions \xB7 7 set" }),
+            /* @__PURE__ */ jsx47("span", { style: { display: "block", fontSize: 12, color: C.m.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: assumptionSummary })
           ] }),
-          /* @__PURE__ */ jsx46("span", { "aria-hidden": "true", style: { color: C.m.muted, fontSize: 16 }, children: "\u203A" })
+          /* @__PURE__ */ jsx47("span", { "aria-hidden": "true", style: { color: C.m.muted, fontSize: 16 }, children: "\u203A" })
         ]
       }
     ),
-    /* @__PURE__ */ jsx46(BottomSheet, { open: phone && assumptionsOpen, onClose: () => setAssumptionsOpen(false), title: "Assumptions", children: /* @__PURE__ */ jsx46("div", { className: "pnl-tool-phone", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12, paddingBottom: 8 }, children: assumptionFields }) }),
+    /* @__PURE__ */ jsx47(BottomSheet, { open: phone && assumptionsOpen, onClose: () => setAssumptionsOpen(false), title: "Assumptions", children: /* @__PURE__ */ jsx47("div", { className: "pnl-tool-phone", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12, paddingBottom: 8 }, children: assumptionFields }) }),
     !phone && /* @__PURE__ */ jsxs43(Card5, { style: { padding: "16px 22px", gap: 12 }, children: [
-      /* @__PURE__ */ jsx46(SectionLabel3, { children: "Shared Assumptions \u2014 adjust to match your business" }),
-      /* @__PURE__ */ jsx46("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }, children: assumptionFields })
+      /* @__PURE__ */ jsx47(SectionLabel3, { children: "Shared Assumptions \u2014 adjust to match your business" }),
+      /* @__PURE__ */ jsx47("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }, children: assumptionFields })
     ] }),
     /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-      /* @__PURE__ */ jsx46("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs43(Card5, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx46(SectionLabel3, { children: "Product Inputs" }),
-        /* @__PURE__ */ jsx46(ProductPicker, { productGroups, onApply: applyProduct, initialName: initProduct?.name || "" }),
-        productName && /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, fontWeight: 700, color: C.t1 }, children: productName }),
+      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs43(Card5, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx47(SectionLabel3, { children: "Product Inputs" }),
+        /* @__PURE__ */ jsx47(ProductPicker, { productGroups, onApply: applyProduct, initialName: initProduct?.name || "" }),
+        productName && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, fontWeight: 700, color: C.t1 }, children: productName }),
         /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx46(NumField2, { label: "COGS / Unit", value: cogsPerUnit, onChange: setCogsPerUnit, prefix: "\u20B9", step: 0.01 }),
-          /* @__PURE__ */ jsx46(NumField2, { label: "Vol. Weight", value: volWeightKg, onChange: setVolWeightKg, suffix: "kg/unit", step: 0.01 })
+          /* @__PURE__ */ jsx47(NumField2, { label: "COGS / Unit", value: cogsPerUnit, onChange: setCogsPerUnit, prefix: "\u20B9", step: 0.01 }),
+          /* @__PURE__ */ jsx47(NumField2, { label: "Vol. Weight", value: volWeightKg, onChange: setVolWeightKg, suffix: "kg/unit", step: 0.01 })
         ] }),
         phone ? (
           // Phone (§5): Listing Price, then GST as its own full-width segmented row
           /* @__PURE__ */ jsxs43(Fragment21, { children: [
-            /* @__PURE__ */ jsx46(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
+            /* @__PURE__ */ jsx47(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
             /* @__PURE__ */ jsxs43("div", { children: [
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
-              /* @__PURE__ */ jsx46(SegmentToggle, { options: GST_PRESETS2.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST", full: true })
+              /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
+              /* @__PURE__ */ jsx47(SegmentToggle, { options: GST_PRESETS2.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST", full: true })
             ] })
           ] })
         ) : /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx46(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
+          /* @__PURE__ */ jsx47(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
           /* @__PURE__ */ jsxs43("div", { children: [
-            /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
-            /* @__PURE__ */ jsx46("div", { style: { display: "flex", gap: 4 }, children: GST_PRESETS2.map((g) => /* @__PURE__ */ jsxs43(
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
+            /* @__PURE__ */ jsx47("div", { style: { display: "flex", gap: 4 }, children: GST_PRESETS2.map((g) => /* @__PURE__ */ jsxs43(
               "button",
               {
                 onClick: () => setGstPct(g),
@@ -134872,12 +134941,12 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
             )) })
           ] })
         ] }),
-        mode === "price" ? /* @__PURE__ */ jsx46(NumField2, { label: "EBITDA Target", value: ebitdaTargetPct, onChange: setEbitdaTargetPct, suffix: "% of SP", step: 0.5 }) : /* @__PURE__ */ jsx46(NumField2, { label: "Selling Price (ex-GST, as named by buyer)", value: givenSellingPriceExGst, onChange: setGivenSellingPriceExGst, prefix: "\u20B9", step: 1 }),
-        /* @__PURE__ */ jsx46(NumField2, { label: "Qty", value: qty, onChange: setQty, min: 1, step: 1 }),
+        mode === "price" ? /* @__PURE__ */ jsx47(NumField2, { label: "EBITDA Target", value: ebitdaTargetPct, onChange: setEbitdaTargetPct, suffix: "% of SP", step: 0.5 }) : /* @__PURE__ */ jsx47(NumField2, { label: "Selling Price (ex-GST, as named by buyer)", value: givenSellingPriceExGst, onChange: setGivenSellingPriceExGst, prefix: "\u20B9", step: 1 }),
+        /* @__PURE__ */ jsx47(NumField2, { label: "Qty", value: qty, onChange: setQty, min: 1, step: 1 }),
         /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 6, borderTop: `1px solid ${C.border}` }, children: [
           /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsx46(SectionLabel3, { children: "Additional Costs" }),
-            /* @__PURE__ */ jsx46(
+            /* @__PURE__ */ jsx47(SectionLabel3, { children: "Additional Costs" }),
+            /* @__PURE__ */ jsx47(
               "button",
               {
                 onClick: addExtraCost,
@@ -134886,8 +134955,8 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
               }
             )
           ] }),
-          extraCosts.length === 0 && /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, color: C.t3 }, children: 'No additional costs added \u2014 click "+ Add Cost" for anything not covered above (e.g. Insurance, Special Packaging).' }),
-          extraCosts.map((row) => /* @__PURE__ */ jsx46(ExtraCostRow, { row, onChange: (next) => updateExtraCost(row.id, next), onRemove: () => removeExtraCost(row.id) }, row.id))
+          extraCosts.length === 0 && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, color: C.t3 }, children: 'No additional costs added \u2014 click "+ Add Cost" for anything not covered above (e.g. Insurance, Special Packaging).' }),
+          extraCosts.map((row) => /* @__PURE__ */ jsx47(ExtraCostRow, { row, onChange: (next) => updateExtraCost(row.id, next), onRemove: () => removeExtraCost(row.id) }, row.id))
         ] }),
         !(parseFloat(cogsPerUnit) > 0) && /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
           "Enter COGS/Unit (or pick a product above) to see the calculated ",
@@ -134895,7 +134964,7 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
           "."
         ] })
       ] }) }),
-      /* @__PURE__ */ jsx46("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result && !result.invalid && !result.needsPrice ? /* @__PURE__ */ jsxs43(Fragment21, { children: [
+      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result && !result.invalid && !result.needsPrice ? /* @__PURE__ */ jsxs43(Fragment21, { children: [
         /* @__PURE__ */ jsxs43("div", { style: {
           background: result.statusOk ? "linear-gradient(135deg, #fff 55%, #f0fdf4 100%)" : "linear-gradient(135deg, #fff 55%, #fef2f2 100%)",
           border: `1px solid ${C.border}`,
@@ -134911,9 +134980,9 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
             /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
               mode === "price" ? "Selling Price incl. GST" : "Resulting EBITDA %",
               " ",
-              !result.statusOk && /* @__PURE__ */ jsx46("span", { style: { color: C.red.tx }, children: "\u2014 EXCEEDS MRP" })
+              !result.statusOk && /* @__PURE__ */ jsx47("span", { style: { color: C.red.tx }, children: "\u2014 EXCEEDS MRP" })
             ] }),
-            /* @__PURE__ */ jsx46("div", { style: { fontSize: 28, fontWeight: 800, color: mode === "profit" && result.ebitdaPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: mode === "price" ? fmtSigned(result.spInclGst) : result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014" })
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 28, fontWeight: 800, color: mode === "profit" && result.ebitdaPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: mode === "price" ? fmtSigned(result.spInclGst) : result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014" })
           ] }),
           /* @__PURE__ */ jsxs43("div", { style: { textAlign: phone ? "left" : "right", ...phone ? { flexBasis: "100%", marginTop: -8 } : {} }, children: [
             mode === "price" ? /* @__PURE__ */ jsxs43("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
@@ -134928,29 +134997,29 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
               " \xB7 EBITDA/unit: ",
               fmtSigned(result.ebitdaAmount)
             ] }),
-            /* @__PURE__ */ jsx46("div", { style: { fontSize: 14, fontWeight: 700, color: !result.hasListing ? C.t3 : result.statusOk ? C.green.tx : C.red.tx, marginTop: 2 }, children: !result.hasListing ? "Enter listing price to check" : result.statusOk ? "\u2713 OK \u2014 within Listing Price" : "\u26A0 SP exceeds Listing Price" })
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 14, fontWeight: 700, color: !result.hasListing ? C.t3 : result.statusOk ? C.green.tx : C.red.tx, marginTop: 2 }, children: !result.hasListing ? "Enter listing price to check" : result.statusOk ? "\u2713 OK \u2014 within Listing Price" : "\u26A0 SP exceeds Listing Price" })
           ] })
         ] }),
         result.qty > 1 && /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-          /* @__PURE__ */ jsx46(KpiTile3, { label: `Total Order Value (\xD7${result.qty})`, value: fmtSigned(result.totalOrderValue) }),
-          /* @__PURE__ */ jsx46(KpiTile3, { label: `Total Profit (\xD7${result.qty})`, value: fmtSigned(result.totalProfit), negative: result.totalProfit < 0 })
+          /* @__PURE__ */ jsx47(KpiTile3, { label: `Total Order Value (\xD7${result.qty})`, value: fmtSigned(result.totalOrderValue) }),
+          /* @__PURE__ */ jsx47(KpiTile3, { label: `Total Profit (\xD7${result.qty})`, value: fmtSigned(result.totalProfit), negative: result.totalProfit < 0 })
         ] }),
         /* @__PURE__ */ jsxs43(Card5, { style: { gap: 12, padding: 16 }, children: [
-          /* @__PURE__ */ jsx46(SectionLabel3, { children: "Cost Build-Up" }),
-          /* @__PURE__ */ jsx46(CostBar, { label: "COGS", value: parseFloat(cogsPerUnit) || 0, scaleMax: result.totalCostCm1 }),
-          /* @__PURE__ */ jsx46(CostBar, { label: "Inbound Logistics", value: result.inboundCost, scaleMax: result.totalCostCm1 }),
-          /* @__PURE__ */ jsx46(CostBar, { label: "Forward Logistics", value: result.forwardLogistics, scaleMax: result.totalCostCm1 }),
-          result.activeExtraCosts.filter((r) => r.unit === "flat").map((r) => /* @__PURE__ */ jsx46(CostBar, { label: r.label || "Additional cost", value: parseFloat(r.value) || 0, scaleMax: result.totalCostCm1 }, r.id)),
-          /* @__PURE__ */ jsx46(CostBar, { label: "Total Cost (CM1 basis)", value: result.totalCostCm1, scaleMax: result.totalCostCm1, tone: "total" }),
+          /* @__PURE__ */ jsx47(SectionLabel3, { children: "Cost Build-Up" }),
+          /* @__PURE__ */ jsx47(CostBar, { label: "COGS", value: parseFloat(cogsPerUnit) || 0, scaleMax: result.totalCostCm1 }),
+          /* @__PURE__ */ jsx47(CostBar, { label: "Inbound Logistics", value: result.inboundCost, scaleMax: result.totalCostCm1 }),
+          /* @__PURE__ */ jsx47(CostBar, { label: "Forward Logistics", value: result.forwardLogistics, scaleMax: result.totalCostCm1 }),
+          result.activeExtraCosts.filter((r) => r.unit === "flat").map((r) => /* @__PURE__ */ jsx47(CostBar, { label: r.label || "Additional cost", value: parseFloat(r.value) || 0, scaleMax: result.totalCostCm1 }, r.id)),
+          /* @__PURE__ */ jsx47(CostBar, { label: "Total Cost (CM1 basis)", value: result.totalCostCm1, scaleMax: result.totalCostCm1, tone: "total" }),
           result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").length > 0 && /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11, color: C.t3 }, children: [
             "Plus ",
             result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").map((r) => `${r.label || "Additional cost"} (${r.value}% of SP)`).join(", "),
             " \u2014 applied as a % of Selling Price, not shown to scale above."
           ] }),
           /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx46(KpiTile3, { label: "Gross Margin %", value: result.grossMarginPct != null ? `${(result.grossMarginPct * 100).toFixed(1)}%` : "\u2014" }),
-            /* @__PURE__ */ jsx46(KpiTile3, { label: "EBITDA / Unit", value: fmtSigned(result.ebitdaAmount), negative: result.ebitdaAmount < 0, sub: mode === "price" ? `${ebitdaTargetPct}% target` : `${result.ebitdaPct?.toFixed(1)}% of SP` }),
-            /* @__PURE__ */ jsx46(
+            /* @__PURE__ */ jsx47(KpiTile3, { label: "Gross Margin %", value: result.grossMarginPct != null ? `${(result.grossMarginPct * 100).toFixed(1)}%` : "\u2014" }),
+            /* @__PURE__ */ jsx47(KpiTile3, { label: "EBITDA / Unit", value: fmtSigned(result.ebitdaAmount), negative: result.ebitdaAmount < 0, sub: mode === "price" ? `${ebitdaTargetPct}% target` : `${result.ebitdaPct?.toFixed(1)}% of SP` }),
+            /* @__PURE__ */ jsx47(
               KpiTile3,
               {
                 label: "Discount on Listing",
@@ -134959,12 +135028,12 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
                 negative: result.discountOnListingPct != null && result.discountOnListingPct < 0
               }
             ),
-            /* @__PURE__ */ jsx46(KpiTile3, { label: "Selling Price (ex-GST)", value: fmtSigned(result.sellingPriceExGst), sub: mode === "price" ? "exact, before rounding up to \u20B910" : "as given" })
+            /* @__PURE__ */ jsx47(KpiTile3, { label: "Selling Price (ex-GST)", value: fmtSigned(result.sellingPriceExGst), sub: mode === "price" ? "exact, before rounding up to \u20B910" : "as given" })
           ] })
         ] })
-      ] }) : result?.invalid ? /* @__PURE__ */ jsx46("div", { style: { background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.red.tx }, children: "Selling Incentives% + Travel&Events% + Employee% + Office% + PG% + any % Additional Costs + EBITDA Target% add up to 100% or more \u2014 no Selling Price can cover all of these. Lower one of the rates above or the EBITDA Target." }) : result?.needsPrice ? /* @__PURE__ */ jsx46("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the Selling Price a buyer has named (ex-GST) to see the resulting profit." }) : /* @__PURE__ */ jsx46("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter a product's COGS and Vol. Weight (or pick a real product) to calculate." }) })
+      ] }) : result?.invalid ? /* @__PURE__ */ jsx47("div", { style: { background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.red.tx }, children: "Selling Incentives% + Travel&Events% + Employee% + Office% + PG% + any % Additional Costs + EBITDA Target% add up to 100% or more \u2014 no Selling Price can cover all of these. Lower one of the rates above or the EBITDA Target." }) : result?.needsPrice ? /* @__PURE__ */ jsx47("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the Selling Price a buyer has named (ex-GST) to see the resulting profit." }) : /* @__PURE__ */ jsx47("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter a product's COGS and Vol. Weight (or pick a real product) to calculate." }) })
     ] }),
-    phone && result && !result.invalid && !result.needsPrice && /* @__PURE__ */ jsx46(ToolResultBar, { tone: mode === "profit" && result.ebitdaAmount < 0 ? "bad" : void 0, children: mode === "price" ? `Quote ${fmtSigned(result.spInclGst)} incl. GST (${fmtSigned(result.roundedSp)} ex)` : `Profit ${fmtSigned(result.ebitdaAmount)} \xB7 ${result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014"}` })
+    phone && result && !result.invalid && !result.needsPrice && /* @__PURE__ */ jsx47(ToolResultBar, { tone: mode === "profit" && result.ebitdaAmount < 0 ? "bad" : void 0, children: mode === "price" ? `Quote ${fmtSigned(result.spInclGst)} incl. GST (${fmtSigned(result.roundedSp)} ex)` : `Profit ${fmtSigned(result.ebitdaAmount)} \xB7 ${result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014"}` })
   ] });
 }
 
@@ -134973,7 +135042,7 @@ init_define_import_meta_env();
 var XLSX = __toESM(require_xlsx(), 1);
 import { useState as useState34, useMemo as useMemo15, useEffect as useEffect26, useRef as useRef23 } from "react";
 init_authFetch();
-import { Fragment as Fragment22, jsx as jsx47, jsxs as jsxs44 } from "react/jsx-runtime";
+import { Fragment as Fragment22, jsx as jsx48, jsxs as jsxs44 } from "react/jsx-runtime";
 var sndRatesPromise3 = null;
 function loadSndRates3() {
   if (!sndRatesPromise3) sndRatesPromise3 = authFetch("/snd-rates.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : []).catch(() => []);
@@ -135178,15 +135247,15 @@ function parseBulkPOFile(arrayBuffer) {
   return { good, bad: bad2, headerLine: hIdx + 1 };
 }
 function Card6({ children, style }) {
-  return /* @__PURE__ */ jsx47("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx48("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel4({ children }) {
-  return /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0, step = "any", width }) {
   const text = value === "" || value == null ? "" : String(value);
   return /* @__PURE__ */ jsxs44("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
     /* @__PURE__ */ jsxs44("div", { style: {
       display: "flex",
       alignItems: "center",
@@ -135198,8 +135267,8 @@ function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0,
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      prefix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
-      /* @__PURE__ */ jsx47(
+      prefix && /* @__PURE__ */ jsx48("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
+      /* @__PURE__ */ jsx48(
         "input",
         {
           type: "number",
@@ -135225,16 +135294,16 @@ function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0,
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx47("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx48("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function KpiTile4({ label, value, sub, negative }) {
   return /* @__PURE__ */ jsxs44("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx47("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsx47("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
-    sub && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
+    /* @__PURE__ */ jsx48("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx48("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
+    sub && /* @__PURE__ */ jsx48("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
   ] });
 }
 function CostBar2({ label, sub, value, scaleMax, tone, negative }) {
@@ -135243,7 +135312,7 @@ function CostBar2({ label, sub, value, scaleMax, tone, negative }) {
   const color = tone === "total" ? negative ? C.red.tx : C.green.tx : tone === "sale" ? C.acc : C.t3;
   return /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
     /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: tone ? 13.5 : 12.5, fontWeight: tone ? 800 : 600, color: tone ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx47("span", { children: label }),
+      /* @__PURE__ */ jsx48("span", { children: label }),
       /* @__PURE__ */ jsxs44("span", { style: { display: "flex", alignItems: "baseline", gap: 6 }, children: [
         pctOfBase != null && /* @__PURE__ */ jsxs44("span", { style: { fontSize: 11, fontWeight: 700, color: negative ? C.red.tx : C.t3, fontVariantNumeric: "tabular-nums" }, children: [
           negative ? "\u2212" : "",
@@ -135256,8 +135325,8 @@ function CostBar2({ label, sub, value, scaleMax, tone, negative }) {
         ] })
       ] })
     ] }),
-    sub && /* @__PURE__ */ jsx47("div", { style: { fontSize: 10.5, color: C.t3 }, children: sub }),
-    /* @__PURE__ */ jsx47("div", { style: { position: "relative", height: 10, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx47("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    sub && /* @__PURE__ */ jsx48("div", { style: { fontSize: 10.5, color: C.t3 }, children: sub }),
+    /* @__PURE__ */ jsx48("div", { style: { position: "relative", height: 10, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx48("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ProductPicker2({ productGroups, onApply }) {
@@ -135276,8 +135345,8 @@ function ProductPicker2({ productGroups, onApply }) {
   };
   return /* @__PURE__ */ jsxs44("div", { style: { position: "relative" }, children: [
     /* @__PURE__ */ jsxs44("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-      /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
-      /* @__PURE__ */ jsx47(
+      /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
+      /* @__PURE__ */ jsx48(
         "input",
         {
           value: search,
@@ -135309,14 +135378,14 @@ function ProductPicker2({ productGroups, onApply }) {
         }
       )
     ] }),
-    open && suggestions.length > 0 && /* @__PURE__ */ jsx47("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs44(
+    open && suggestions.length > 0 && /* @__PURE__ */ jsx48("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs44(
       "div",
       {
         onMouseDown: () => pick3(p),
         onMouseEnter: () => setHighlightIdx(i),
         style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
         children: [
-          /* @__PURE__ */ jsx47("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+          /* @__PURE__ */ jsx48("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
           /* @__PURE__ */ jsxs44("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
             "COGS \u20B9",
             Math.round(p.cogsPerUnit),
@@ -135358,7 +135427,7 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
   return /* @__PURE__ */ jsxs44(Card6, { style: { gap: 12, padding: 16 }, children: [
     /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
       /* @__PURE__ */ jsxs44("div", { children: [
-        /* @__PURE__ */ jsx47(SectionLabel4, { children: "Bulk Results" }),
+        /* @__PURE__ */ jsx48(SectionLabel4, { children: "Bulk Results" }),
         /* @__PURE__ */ jsxs44("div", { style: { fontSize: 12, color: C.t3, marginTop: 2 }, children: [
           rows.length,
           " PO",
@@ -135388,7 +135457,7 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
         ] })
       ] }),
       /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 6 }, children: [
-        /* @__PURE__ */ jsx47(
+        /* @__PURE__ */ jsx48(
           "button",
           {
             onClick: onExport,
@@ -135396,7 +135465,7 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
             children: "\u2B07 Export Results"
           }
         ),
-        /* @__PURE__ */ jsx47(
+        /* @__PURE__ */ jsx48(
           "button",
           {
             onClick: onClear,
@@ -135406,17 +135475,17 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
         )
       ] })
     ] }),
-    /* @__PURE__ */ jsx47("div", { style: { overflowX: "auto" }, children: /* @__PURE__ */ jsxs44("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 }, children: [
-      /* @__PURE__ */ jsx47("thead", { children: /* @__PURE__ */ jsx47("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: BULK_RESULT_COLUMNS.map((c) => /* @__PURE__ */ jsx47("th", { style: { textAlign: c.align || "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap", minWidth: c.key === "customer" ? 160 : c.key === "product" ? 170 : void 0 }, children: c.label }, c.key)) }) }),
-      /* @__PURE__ */ jsx47("tbody", { children: rows.map((r) => {
+    /* @__PURE__ */ jsx48("div", { style: { overflowX: "auto" }, children: /* @__PURE__ */ jsxs44("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 }, children: [
+      /* @__PURE__ */ jsx48("thead", { children: /* @__PURE__ */ jsx48("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: BULK_RESULT_COLUMNS.map((c) => /* @__PURE__ */ jsx48("th", { style: { textAlign: c.align || "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap", minWidth: c.key === "customer" ? 160 : c.key === "product" ? 170 : void 0 }, children: c.label }, c.key)) }) }),
+      /* @__PURE__ */ jsx48("tbody", { children: rows.map((r) => {
         const res = r._result;
         return /* @__PURE__ */ jsxs44("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
-          /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600, minWidth: 160, maxWidth: 220 }, children: r.customerName || "\u2014" }),
-          /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", color: C.t2, minWidth: 170, maxWidth: 240 }, children: r.productName || "\u2014" }),
+          /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600, minWidth: 160, maxWidth: 220 }, children: r.customerName || "\u2014" }),
+          /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", color: C.t2, minWidth: 170, maxWidth: 240 }, children: r.productName || "\u2014" }),
           res ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: res.q }),
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.sp) }),
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.cogs) }),
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: res.q }),
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.sp) }),
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.cogs) }),
             /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               "\u2212",
               fmtSigned(res.totalLogistics)
@@ -135429,10 +135498,10 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
               "\u2212",
               fmtSigned(res.totalSellingIncentive)
             ] }),
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: res.asset > 0 ? `\u2212${fmtSigned(res.asset)}` : "\u2014" }),
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.totalSale) }),
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(res.profit) }),
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.profit / res.q) }),
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: res.asset > 0 ? `\u2212${fmtSigned(res.asset)}` : "\u2014" }),
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.totalSale) }),
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(res.profit) }),
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.profit / res.q) }),
             /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profitPct < 0 ? C.red.tx : C.t1 }, children: [
               res.profitPct.toFixed(1),
               "%"
@@ -135445,12 +135514,12 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
               r.logisticsMode === "ftlPtl" ? "FTL/PTL" : "Courier",
               res.weight != null && !isNaN(res.weight) ? ` \xB7 ${res.weight}kg` : ""
             ] }),
-            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right" }, children: /* @__PURE__ */ jsx47("span", { style: { fontSize: 10.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: res.approved ? C.green.bg : C.red.bg, color: res.approved ? C.green.tx : C.red.tx, whiteSpace: "nowrap" }, children: res.approved ? "\u2713 APPROVE" : "\u26A0 REVIEW" }) })
-          ] }) : /* @__PURE__ */ jsx47("td", { colSpan: BULK_RESULT_COLUMNS.length - 2, style: { padding: "7px 8px", textAlign: "right", color: C.amber.tx, fontStyle: "italic" }, children: "Incomplete inputs \u2014 check Qty/SP/COGS" })
+            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right" }, children: /* @__PURE__ */ jsx48("span", { style: { fontSize: 10.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: res.approved ? C.green.bg : C.red.bg, color: res.approved ? C.green.tx : C.red.tx, whiteSpace: "nowrap" }, children: res.approved ? "\u2713 APPROVE" : "\u26A0 REVIEW" }) })
+          ] }) : /* @__PURE__ */ jsx48("td", { colSpan: BULK_RESULT_COLUMNS.length - 2, style: { padding: "7px 8px", textAlign: "right", color: C.amber.tx, fontStyle: "italic" }, children: "Incomplete inputs \u2014 check Qty/SP/COGS" })
         ] }, r._line);
       }) })
     ] }) }),
-    /* @__PURE__ */ jsx47("div", { style: { fontSize: 10.5, color: C.t3 }, children: `Decision checked against each row's own Minimum Acceptable Profit % (the "Min %" column) \u2014 different rows in the same file can carry different bars.` })
+    /* @__PURE__ */ jsx48("div", { style: { fontSize: 10.5, color: C.t3 }, children: `Decision checked against each row's own Minimum Acceptable Profit % (the "Min %" column) \u2014 different rows in the same file can carry different bars.` })
   ] });
 }
 function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = null }) {
@@ -135586,12 +135655,12 @@ Process the other ${good.length} row(s)?`)) return;
     sndRateSlabs
   ), [lines, softwareCostPerUnit, sellingIncentivePct, assetCost, sndRateSlabs, minProfitPct, logisticsMode, ftlPtlTotalCost]);
   return /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
-    /* @__PURE__ */ jsx47("style", { children: `
+    /* @__PURE__ */ jsx48("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsx47(
+    phone ? /* @__PURE__ */ jsx48(
       ToolIntro,
       {
         title: "PO Approval",
@@ -135600,11 +135669,11 @@ Process the other ${good.length} row(s)?`)) return;
       }
     ) : /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10, maxWidth: 1220 }, children: [
       /* @__PURE__ */ jsxs44("div", { children: [
-        /* @__PURE__ */ jsx47("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "PO Approval Checker" }),
-        /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Enter a PO's Qty, Selling Price, and costs to check whether its profit% clears your minimum bar before approving." })
+        /* @__PURE__ */ jsx48("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "PO Approval Checker" }),
+        /* @__PURE__ */ jsx48("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Enter a PO's Qty, Selling Price, and costs to check whether its profit% clears your minimum bar before approving." })
       ] }),
       /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 6 }, children: [
-        /* @__PURE__ */ jsx47(
+        /* @__PURE__ */ jsx48(
           "button",
           {
             onClick: downloadBulkPOTemplate,
@@ -135612,7 +135681,7 @@ Process the other ${good.length} row(s)?`)) return;
             children: "\u2B07 Download Bulk Template"
           }
         ),
-        /* @__PURE__ */ jsx47(
+        /* @__PURE__ */ jsx48(
           "button",
           {
             onClick: () => bulkFileInput.current?.click(),
@@ -135620,23 +135689,23 @@ Process the other ${good.length} row(s)?`)) return;
             children: "\u2B06 Upload Bulk POs"
           }
         ),
-        /* @__PURE__ */ jsx47("input", { ref: bulkFileInput, type: "file", accept: ".xlsx,.xls,.csv", onChange: handleBulkUpload, style: { display: "none" } })
+        /* @__PURE__ */ jsx48("input", { ref: bulkFileInput, type: "file", accept: ".xlsx,.xls,.csv", onChange: handleBulkUpload, style: { display: "none" } })
       ] })
     ] }),
-    phone && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.m.muted }, children: "Bulk upload is available on laptop." }),
+    phone && /* @__PURE__ */ jsx48("div", { style: { fontSize: 12.5, color: C.m.muted }, children: "Bulk upload is available on laptop." }),
     bulkError && /* @__PURE__ */ jsxs44("div", { style: { fontSize: 12.5, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
       "Upload failed: ",
       bulkError
     ] }),
-    bulkRows && /* @__PURE__ */ jsx47(BulkResultsCard, { rows: bulkRows, skipped: bulkSkipped, onExport: exportBulkResults, onClear: () => {
+    bulkRows && /* @__PURE__ */ jsx48(BulkResultsCard, { rows: bulkRows, skipped: bulkSkipped, onExport: exportBulkResults, onClear: () => {
       setBulkRows(null);
       setBulkSkipped([]);
     } }),
     /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch", maxWidth: 1220 }, children: [
-      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs44(Card6, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
+      /* @__PURE__ */ jsx48("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs44(Card6, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
         /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-          /* @__PURE__ */ jsx47(SectionLabel4, { children: "PO Details" }),
-          isFormDirty && !phone && /* @__PURE__ */ jsx47(
+          /* @__PURE__ */ jsx48(SectionLabel4, { children: "PO Details" }),
+          isFormDirty && !phone && /* @__PURE__ */ jsx48(
             "button",
             {
               onClick: () => {
@@ -135648,8 +135717,8 @@ Process the other ${good.length} row(s)?`)) return;
           )
         ] }),
         /* @__PURE__ */ jsxs44("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Customer / Party" }),
-          /* @__PURE__ */ jsx47(
+          /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Customer / Party" }),
+          /* @__PURE__ */ jsx48(
             "input",
             {
               value: customerName,
@@ -135665,7 +135734,7 @@ Process the other ${good.length} row(s)?`)) return;
               "Products ",
               lines.length > 1 ? `(${lines.length} \u2014 sharing one Freight/Asset Cost below)` : ""
             ] }),
-            !phone && /* @__PURE__ */ jsx47("button", { onClick: addLine, style: { fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border2}`, background: "#fff", color: C.acd, cursor: "pointer" }, children: "+ Add Product" })
+            !phone && /* @__PURE__ */ jsx48("button", { onClick: addLine, style: { fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border2}`, background: "#fff", color: C.acd, cursor: "pointer" }, children: "+ Add Product" })
           ] }),
           lines.map((line, i) => {
             const isOpen = !phone || (openLine ?? lines[lines.length - 1]._key) === line._key;
@@ -135677,30 +135746,30 @@ Process the other ${good.length} row(s)?`)) return;
                 onClick: () => setOpenLine(line._key),
                 style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 48, padding: "0 12px", borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg, color: C.m.ink, fontSize: 13.5, fontWeight: 600, fontFamily: "var(--font)", textAlign: "left", cursor: "pointer" },
                 children: [
-                  /* @__PURE__ */ jsx47("span", { style: { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: summary }),
-                  /* @__PURE__ */ jsx47("span", { "aria-hidden": "true", style: { color: C.m.muted }, children: "\u25BE" })
+                  /* @__PURE__ */ jsx48("span", { style: { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: summary }),
+                  /* @__PURE__ */ jsx48("span", { "aria-hidden": "true", style: { color: C.m.muted }, children: "\u25BE" })
                 ]
               },
               line._key
             );
             return /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg }, children: [
               /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-                /* @__PURE__ */ jsx47("span", { style: { fontSize: phone ? 12 : 10.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: phone ? summary : `Product ${i + 1}` }),
-                lines.length > 1 && /* @__PURE__ */ jsx47("button", { onClick: () => removeLine(line._key), style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, background: "none", border: "none", cursor: "pointer", padding: "2px 4px" }, children: "\u2715 Remove" })
+                /* @__PURE__ */ jsx48("span", { style: { fontSize: phone ? 12 : 10.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: phone ? summary : `Product ${i + 1}` }),
+                lines.length > 1 && /* @__PURE__ */ jsx48("button", { onClick: () => removeLine(line._key), style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, background: "none", border: "none", cursor: "pointer", padding: "2px 4px" }, children: "\u2715 Remove" })
               ] }),
-              /* @__PURE__ */ jsx47(ProductPicker2, { productGroups, onApply: (p) => applyProductToLine(line._key, p) }),
-              line.productName && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12, fontWeight: 700, color: C.t1 }, children: line.productName }),
+              /* @__PURE__ */ jsx48(ProductPicker2, { productGroups, onApply: (p) => applyProductToLine(line._key, p) }),
+              line.productName && /* @__PURE__ */ jsx48("div", { style: { fontSize: 12, fontWeight: 700, color: C.t1 }, children: line.productName }),
               /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-                /* @__PURE__ */ jsx47(NumField3, { label: "Qty", value: line.qty, onChange: (v) => updateLine(line._key, { qty: v }), min: 1, step: 1 }),
-                /* @__PURE__ */ jsx47(NumField3, { label: "Selling Price", value: line.sellingPrice, onChange: (v) => updateLine(line._key, { sellingPrice: v }), prefix: "\u20B9", step: 1 })
+                /* @__PURE__ */ jsx48(NumField3, { label: "Qty", value: line.qty, onChange: (v) => updateLine(line._key, { qty: v }), min: 1, step: 1 }),
+                /* @__PURE__ */ jsx48(NumField3, { label: "Selling Price", value: line.sellingPrice, onChange: (v) => updateLine(line._key, { sellingPrice: v }), prefix: "\u20B9", step: 1 })
               ] }),
               /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-                /* @__PURE__ */ jsx47(NumField3, { label: "COGS / Unit", value: line.cogsPerUnit, onChange: (v) => updateLine(line._key, { cogsPerUnit: v }), prefix: "\u20B9", step: 0.01 }),
-                /* @__PURE__ */ jsx47(NumField3, { label: "Weight Slab", value: line.weightKg, onChange: (v) => updateLine(line._key, { weightKg: v }), suffix: "kg/unit", step: 0.1 })
+                /* @__PURE__ */ jsx48(NumField3, { label: "COGS / Unit", value: line.cogsPerUnit, onChange: (v) => updateLine(line._key, { cogsPerUnit: v }), prefix: "\u20B9", step: 0.01 }),
+                /* @__PURE__ */ jsx48(NumField3, { label: "Weight Slab", value: line.weightKg, onChange: (v) => updateLine(line._key, { weightKg: v }), suffix: "kg/unit", step: 0.1 })
               ] })
             ] }, line._key);
           }),
-          phone && /* @__PURE__ */ jsx47(
+          phone && /* @__PURE__ */ jsx48(
             "button",
             {
               type: "button",
@@ -135717,7 +135786,7 @@ Process the other ${good.length} row(s)?`)) return;
               lines.length > 1 ? "(shared across all products)" : ""
             ] }),
             !phone && /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3 }, children: [
-              /* @__PURE__ */ jsx47(
+              /* @__PURE__ */ jsx48(
                 "button",
                 {
                   onClick: () => setLogisticsMode("courier"),
@@ -135725,7 +135794,7 @@ Process the other ${good.length} row(s)?`)) return;
                   children: "Per-Unit Courier"
                 }
               ),
-              /* @__PURE__ */ jsx47(
+              /* @__PURE__ */ jsx48(
                 "button",
                 {
                   onClick: () => setLogisticsMode("ftlPtl"),
@@ -135735,24 +135804,24 @@ Process the other ${good.length} row(s)?`)) return;
               )
             ] })
           ] }),
-          phone && /* @__PURE__ */ jsx47(SegmentToggle, { options: [{ id: "courier", label: "Per-unit courier" }, { id: "ftlPtl", label: "FTL / PTL" }], value: logisticsMode, onChange: setLogisticsMode, label: "Freight", full: true }),
+          phone && /* @__PURE__ */ jsx48(SegmentToggle, { options: [{ id: "courier", label: "Per-unit courier" }, { id: "ftlPtl", label: "FTL / PTL" }], value: logisticsMode, onChange: setLogisticsMode, label: "Freight", full: true }),
           logisticsMode === "ftlPtl" ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
-            /* @__PURE__ */ jsx47(NumField3, { label: "Truck Cost (whole shipment, one-time)", value: ftlPtlTotalCost, onChange: setFtlPtlTotalCost, prefix: "\u20B9", step: 100 }),
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3 }, children: lines.length > 1 ? "Split across products by weight share (qty \xD7 weight \xF7 total shipment weight), then divided by each product's own qty for an effective per-unit freight. Fulfilment is still added separately, per product, from the weight-slab rate card." : "Divided evenly across Qty for an effective per-unit freight cost. Fulfilment is still added separately from the weight-slab rate card above." })
-          ] }) : /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3 }, children: "Forward freight + Fulfilment looked up automatically from each product's own Weight Slab." })
+            /* @__PURE__ */ jsx48(NumField3, { label: "Truck Cost (whole shipment, one-time)", value: ftlPtlTotalCost, onChange: setFtlPtlTotalCost, prefix: "\u20B9", step: 100 }),
+            /* @__PURE__ */ jsx48("div", { style: { fontSize: 11, color: C.t3 }, children: lines.length > 1 ? "Split across products by weight share (qty \xD7 weight \xF7 total shipment weight), then divided by each product's own qty for an effective per-unit freight. Fulfilment is still added separately, per product, from the weight-slab rate card." : "Divided evenly across Qty for an effective per-unit freight cost. Fulfilment is still added separately from the weight-slab rate card above." })
+          ] }) : /* @__PURE__ */ jsx48("div", { style: { fontSize: 11, color: C.t3 }, children: "Forward freight + Fulfilment looked up automatically from each product's own Weight Slab." })
         ] }),
-        /* @__PURE__ */ jsx47(NumField3, { label: "Software Cost", value: softwareCostPerUnit, onChange: setSoftwareCostPerUnit, prefix: "\u20B9", suffix: "/ unit", step: 0.5 }),
+        /* @__PURE__ */ jsx48(NumField3, { label: "Software Cost", value: softwareCostPerUnit, onChange: setSoftwareCostPerUnit, prefix: "\u20B9", suffix: "/ unit", step: 0.5 }),
         /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx47(NumField3, { label: "Selling Incentive", value: sellingIncentivePct, onChange: setSellingIncentivePct, suffix: "% of SP", step: 0.5 }),
-          /* @__PURE__ */ jsx47(NumField3, { label: "Asset Cost (one-time)", value: assetCost, onChange: setAssetCost, prefix: "\u20B9", step: 1 })
+          /* @__PURE__ */ jsx48(NumField3, { label: "Selling Incentive", value: sellingIncentivePct, onChange: setSellingIncentivePct, suffix: "% of SP", step: 0.5 }),
+          /* @__PURE__ */ jsx48(NumField3, { label: "Asset Cost (one-time)", value: assetCost, onChange: setAssetCost, prefix: "\u20B9", step: 1 })
         ] }),
-        /* @__PURE__ */ jsx47(NumField3, { label: "Minimum Acceptable Profit %", value: minProfitPct, onChange: setMinProfitPct, suffix: "%", step: 0.5 }),
-        !result ? /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: "Enter Qty, Selling Price, and COGS/Unit for at least one product to check this PO." }) : null
+        /* @__PURE__ */ jsx48(NumField3, { label: "Minimum Acceptable Profit %", value: minProfitPct, onChange: setMinProfitPct, suffix: "%", step: 0.5 }),
+        !result ? /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: "Enter Qty, Selling Price, and COGS/Unit for at least one product to check this PO." }) : null
       ] }) }),
-      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
+      /* @__PURE__ */ jsx48("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
         phone ? /* @__PURE__ */ jsxs44("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }, children: [
-          /* @__PURE__ */ jsx47("div", { style: { fontSize: 12, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
-          /* @__PURE__ */ jsx47("div", { style: { fontSize: 30, fontWeight: 800, color: result.profitPct < 0 ? C.m.down : C.m.ink, fontVariantNumeric: "tabular-nums" }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" }),
+          /* @__PURE__ */ jsx48("div", { style: { fontSize: 12, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
+          /* @__PURE__ */ jsx48("div", { style: { fontSize: 30, fontWeight: 800, color: result.profitPct < 0 ? C.m.down : C.m.ink, fontVariantNumeric: "tabular-nums" }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" }),
           /* @__PURE__ */ jsxs44("div", { role: "status", style: {
             display: "flex",
             alignItems: "center",
@@ -135765,8 +135834,8 @@ Process the other ${good.length} row(s)?`)) return;
             fontSize: 14,
             fontWeight: 700
           }, children: [
-            /* @__PURE__ */ jsx47("span", { "aria-hidden": "true", children: result.approved ? "\u2713" : "\u26A0" }),
-            /* @__PURE__ */ jsx47("span", { children: result.approved ? `APPROVE \xB7 clears ${minProfitPct}% minimum` : `REVIEW \xB7 below ${minProfitPct}% minimum` })
+            /* @__PURE__ */ jsx48("span", { "aria-hidden": "true", children: result.approved ? "\u2713" : "\u26A0" }),
+            /* @__PURE__ */ jsx48("span", { children: result.approved ? `APPROVE \xB7 clears ${minProfitPct}% minimum` : `REVIEW \xB7 below ${minProfitPct}% minimum` })
           ] }),
           /* @__PURE__ */ jsxs44("div", { style: { fontSize: 13, color: C.m.muted, marginTop: 8, fontVariantNumeric: "tabular-nums" }, children: [
             "Profit ",
@@ -135775,7 +135844,7 @@ Process the other ${good.length} row(s)?`)) return;
             fmtSigned(result.totalSale),
             " sale"
           ] }),
-          usualCm1.length > 0 && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.m.muted, marginTop: 4 }, children: usualCm1.length === 1 && lines.length === 1 ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
+          usualCm1.length > 0 && /* @__PURE__ */ jsx48("div", { style: { fontSize: 12.5, color: C.m.muted, marginTop: 4 }, children: usualCm1.length === 1 && lines.length === 1 ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
             "This product's usual CM1 on Offline: ",
             /* @__PURE__ */ jsxs44("b", { style: { color: C.m.ink }, children: [
               usualCm1[0].pct.toFixed(1),
@@ -135805,8 +135874,8 @@ Process the other ${good.length} row(s)?`)) return;
           gap: 16
         }, children: [
           /* @__PURE__ */ jsxs44("div", { children: [
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 28, fontWeight: 800, color: result.profitPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" })
+            /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
+            /* @__PURE__ */ jsx48("div", { style: { fontSize: 28, fontWeight: 800, color: result.profitPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" })
           ] }),
           /* @__PURE__ */ jsxs44("div", { style: { textAlign: "right" }, children: [
             /* @__PURE__ */ jsxs44("div", { style: { fontSize: 11, color: C.t3 }, children: [
@@ -135815,7 +135884,7 @@ Process the other ${good.length} row(s)?`)) return;
               " on Total Sale ",
               fmtSigned(result.totalSale)
             ] }),
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 15, fontWeight: 800, color: result.approved ? C.green.tx : C.red.tx, marginTop: 2 }, children: result.approved ? `\u2713 APPROVE \u2014 clears ${minProfitPct}% minimum` : `\u26A0 REVIEW \u2014 below ${minProfitPct}% minimum` })
+            /* @__PURE__ */ jsx48("div", { style: { fontSize: 15, fontWeight: 800, color: result.approved ? C.green.tx : C.red.tx, marginTop: 2 }, children: result.approved ? `\u2713 APPROVE \u2014 clears ${minProfitPct}% minimum` : `\u26A0 REVIEW \u2014 below ${minProfitPct}% minimum` })
           ] })
         ] }),
         /* @__PURE__ */ jsxs44(Card6, { style: { gap: 14, padding: 18 }, children: [
@@ -135824,12 +135893,12 @@ Process the other ${good.length} row(s)?`)) return;
               "PO Breakdown",
               result.lines.length > 1 ? ` \u2014 ${result.lines.length} products` : ""
             ] }),
-            customerName && /* @__PURE__ */ jsx47("div", { style: { fontSize: 13.5, fontWeight: 700, color: C.t1, marginTop: 4 }, children: customerName })
+            customerName && /* @__PURE__ */ jsx48("div", { style: { fontSize: 13.5, fontWeight: 700, color: C.t1, marginTop: 4 }, children: customerName })
           ] }),
-          /* @__PURE__ */ jsx47(CostBar2, { label: "Total Sale", sub: `${result.q} units across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: result.totalSale, scaleMax: result.totalSale, tone: "sale" }),
+          /* @__PURE__ */ jsx48(CostBar2, { label: "Total Sale", sub: `${result.q} units across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: result.totalSale, scaleMax: result.totalSale, tone: "sale" }),
           /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 10, ...phone ? {} : { paddingLeft: 2, borderLeft: `2px solid ${C.border}`, marginLeft: 2 } }, children: [
-            /* @__PURE__ */ jsx47(CostBar2, { label: "COGS", sub: `Across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: -result.totalCogs, scaleMax: result.totalSale }),
-            /* @__PURE__ */ jsx47(
+            /* @__PURE__ */ jsx48(CostBar2, { label: "COGS", sub: `Across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: -result.totalCogs, scaleMax: result.totalSale }),
+            /* @__PURE__ */ jsx48(
               CostBar2,
               {
                 label: "Logistics & Fulfilment",
@@ -135838,40 +135907,40 @@ Process the other ${good.length} row(s)?`)) return;
                 scaleMax: result.totalSale
               }
             ),
-            /* @__PURE__ */ jsx47(CostBar2, { label: "Software Cost", sub: `${result.q} units \xD7 ${fmtSigned(softwareCostPerUnit)}`, value: -result.totalSoftware, scaleMax: result.totalSale }),
-            /* @__PURE__ */ jsx47(CostBar2, { label: "Selling Incentive", sub: `${sellingIncentivePct}% of SP, per product`, value: -result.totalSellingIncentive, scaleMax: result.totalSale }),
-            result.asset > 0 && /* @__PURE__ */ jsx47(CostBar2, { label: "Asset Cost", sub: "one-time, shared across the whole PO", value: -result.asset, scaleMax: result.totalSale })
+            /* @__PURE__ */ jsx48(CostBar2, { label: "Software Cost", sub: `${result.q} units \xD7 ${fmtSigned(softwareCostPerUnit)}`, value: -result.totalSoftware, scaleMax: result.totalSale }),
+            /* @__PURE__ */ jsx48(CostBar2, { label: "Selling Incentive", sub: `${sellingIncentivePct}% of SP, per product`, value: -result.totalSellingIncentive, scaleMax: result.totalSale }),
+            result.asset > 0 && /* @__PURE__ */ jsx48(CostBar2, { label: "Asset Cost", sub: "one-time, shared across the whole PO", value: -result.asset, scaleMax: result.totalSale })
           ] }),
-          /* @__PURE__ */ jsx47(CostBar2, { label: "Profit", value: result.profit, scaleMax: result.totalSale, tone: "total", negative: result.profit < 0 }),
-          !result.hasWeightRate && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 12px" }, children: logisticsMode === "ftlPtl" ? "Enter the Truck Cost above to include freight \u2014 fulfilment still needs a matching Weight Slab on every product too. Profit shown above excludes logistics until all are entered." : "No weight slab matched on one or more products \u2014 enter Weight (kg/unit) above to include real logistics/fulfilment cost. Profit shown above excludes logistics until then." }),
+          /* @__PURE__ */ jsx48(CostBar2, { label: "Profit", value: result.profit, scaleMax: result.totalSale, tone: "total", negative: result.profit < 0 }),
+          !result.hasWeightRate && /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 12px" }, children: logisticsMode === "ftlPtl" ? "Enter the Truck Cost above to include freight \u2014 fulfilment still needs a matching Weight Slab on every product too. Profit shown above excludes logistics until all are entered." : "No weight slab matched on one or more products \u2014 enter Weight (kg/unit) above to include real logistics/fulfilment cost. Profit shown above excludes logistics until then." }),
           /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx47(KpiTile4, { label: "Profit / Unit", value: fmtSigned(result.profit / result.q), negative: result.profit < 0 }),
-            /* @__PURE__ */ jsx47(KpiTile4, { label: "Total Cost", value: fmtSigned(result.totalCost) }),
-            /* @__PURE__ */ jsx47(KpiTile4, { label: "Total Sale", value: fmtSigned(result.totalSale) }),
-            /* @__PURE__ */ jsx47(KpiTile4, { label: "Total Units", value: result.q })
+            /* @__PURE__ */ jsx48(KpiTile4, { label: "Profit / Unit", value: fmtSigned(result.profit / result.q), negative: result.profit < 0 }),
+            /* @__PURE__ */ jsx48(KpiTile4, { label: "Total Cost", value: fmtSigned(result.totalCost) }),
+            /* @__PURE__ */ jsx48(KpiTile4, { label: "Total Sale", value: fmtSigned(result.totalSale) }),
+            /* @__PURE__ */ jsx48(KpiTile4, { label: "Total Units", value: result.q })
           ] }),
           result.lines.length > 1 && /* @__PURE__ */ jsxs44("div", { style: { paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx47(SectionLabel4, { children: "Per-Product Breakdown" }),
-            /* @__PURE__ */ jsx47("div", { style: { overflowX: "auto", marginTop: 8 }, children: /* @__PURE__ */ jsxs44("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.5 }, children: [
-              /* @__PURE__ */ jsx47("thead", { children: /* @__PURE__ */ jsx47("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: ["Product", "Qty", "SP", "COGS/Unit", logisticsMode === "ftlPtl" ? "Weight Share" : "Weight", "Logistics", "Profit", "Profit %"].map((h) => /* @__PURE__ */ jsx47("th", { style: { textAlign: h === "Product" ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" }, children: h }, h)) }) }),
-              /* @__PURE__ */ jsx47("tbody", { children: result.lines.map((l, i) => /* @__PURE__ */ jsxs44("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
-                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600 }, children: l.productName || `Product ${i + 1}` }),
-                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: l.q }),
-                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.sp) }),
-                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.cogs) }),
-                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: logisticsMode === "ftlPtl" ? l.weightShare != null ? `${(l.weightShare * 100).toFixed(1)}%` : "\u2014" : `${l.weight}kg` }),
+            /* @__PURE__ */ jsx48(SectionLabel4, { children: "Per-Product Breakdown" }),
+            /* @__PURE__ */ jsx48("div", { style: { overflowX: "auto", marginTop: 8 }, children: /* @__PURE__ */ jsxs44("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.5 }, children: [
+              /* @__PURE__ */ jsx48("thead", { children: /* @__PURE__ */ jsx48("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: ["Product", "Qty", "SP", "COGS/Unit", logisticsMode === "ftlPtl" ? "Weight Share" : "Weight", "Logistics", "Profit", "Profit %"].map((h) => /* @__PURE__ */ jsx48("th", { style: { textAlign: h === "Product" ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" }, children: h }, h)) }) }),
+              /* @__PURE__ */ jsx48("tbody", { children: result.lines.map((l, i) => /* @__PURE__ */ jsxs44("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
+                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600 }, children: l.productName || `Product ${i + 1}` }),
+                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: l.q }),
+                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.sp) }),
+                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.cogs) }),
+                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: logisticsMode === "ftlPtl" ? l.weightShare != null ? `${(l.weightShare * 100).toFixed(1)}%` : "\u2014" : `${l.weight}kg` }),
                 /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
                   "\u2212",
                   fmtSigned(l.totalLogistics)
                 ] }),
-                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(l.lineProfit) }),
-                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfitPct < 0 ? C.red.tx : C.t1 }, children: l.lineProfitPct != null ? `${l.lineProfitPct.toFixed(1)}%` : "\u2014" })
+                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(l.lineProfit) }),
+                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfitPct < 0 ? C.red.tx : C.t1 }, children: l.lineProfitPct != null ? `${l.lineProfitPct.toFixed(1)}%` : "\u2014" })
               ] }, i)) })
             ] }) }),
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 6 }, children: "Per-product Profit/Profit% excludes the shared Asset Cost (deducted once at the PO level above, not per product)." })
+            /* @__PURE__ */ jsx48("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 6 }, children: "Per-product Profit/Profit% excludes the shared Asset Cost (deducted once at the PO level above, not per product)." })
           ] })
         ] })
-      ] }) : /* @__PURE__ */ jsx47("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the PO's Qty, Selling Price, and COGS/Unit to check whether it clears your minimum profit bar." }) })
+      ] }) : /* @__PURE__ */ jsx48("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the PO's Qty, Selling Price, and COGS/Unit to check whether it clears your minimum profit bar." }) })
     ] }),
     phone && result && /* @__PURE__ */ jsxs44(ToolResultBar, { tone: result.approved ? void 0 : "bad", children: [
       result.approved ? "APPROVE" : "REVIEW",
@@ -136260,7 +136329,7 @@ function d2cOverallRows(sh, subCatDataAll, subChannelMap) {
 init_define_import_meta_env();
 import { useEffect as useEffect27 } from "react";
 import { createPortal as createPortal8 } from "react-dom";
-import { jsx as jsx48, jsxs as jsxs45 } from "react/jsx-runtime";
+import { jsx as jsx49, jsxs as jsxs45 } from "react/jsx-runtime";
 function UndoToast({ toast, onDone }) {
   const M8 = C.m;
   useEffect27(() => {
@@ -136294,8 +136363,8 @@ function UndoToast({ toast, onDone }) {
           boxShadow: "0 6px 20px rgba(0,0,0,.2)"
         },
         children: [
-          /* @__PURE__ */ jsx48("span", { style: { flex: 1 }, children: toast.text }),
-          toast.undo && /* @__PURE__ */ jsx48(
+          /* @__PURE__ */ jsx49("span", { style: { flex: 1 }, children: toast.text }),
+          toast.undo && /* @__PURE__ */ jsx49(
             "button",
             {
               type: "button",
@@ -136381,17 +136450,17 @@ function useDetailReady(phase) {
 }
 
 // .pnl-src/src/DetailGate.jsx
-import { Fragment as Fragment23, jsx as jsx49, jsxs as jsxs46 } from "react/jsx-runtime";
+import { Fragment as Fragment23, jsx as jsx50, jsxs as jsxs46 } from "react/jsx-runtime";
 function DetailGate({ label = "Loading details", height = 140, children, style, compact = false, phase, shape: shapeProp, stack }) {
   const { status, error, retry } = useDetailPhase(phase);
   if (status === "ready") return children ?? null;
   if (isDesktopNL()) {
-    if (stack && status !== "error") return /* @__PURE__ */ jsx49(SkeletonStack, { layout: stack, label });
+    if (stack && status !== "error") return /* @__PURE__ */ jsx50(SkeletonStack, { layout: stack, label });
     const shape = shapeProp || (compact || height <= 120 ? "tiles" : /matrix|states|cities|reasons|campaign|watch|table/i.test(label) ? "table" : "chart");
-    return /* @__PURE__ */ jsx49(CardState, { loading: status !== "error", error: status === "error" ? error || true : null, retry, shape, height, label, keepHeight: false });
+    return /* @__PURE__ */ jsx50(CardState, { loading: status !== "error", error: status === "error" ? error || true : null, retry, shape, height, label, keepHeight: false });
   }
   if (isPhoneShell()) {
-    return /* @__PURE__ */ jsx49(CardState, { m: true, loading: status !== "error", error: status === "error" ? error || true : null, retry, shape: shapeProp || mShapeFor(label, height, compact), height: compact ? void 0 : height, label, keepHeight: false });
+    return /* @__PURE__ */ jsx50(CardState, { m: true, loading: status !== "error", error: status === "error" ? error || true : null, retry, shape: shapeProp || mShapeFor(label, height, compact), height: compact ? void 0 : height, label, keepHeight: false });
   }
   const box = {
     background: C.card,
@@ -136406,13 +136475,13 @@ function DetailGate({ label = "Loading details", height = 140, children, style, 
     ...style
   };
   if (status === "error") {
-    return /* @__PURE__ */ jsx49("div", { role: "alert", style: { ...box, minHeight: compact ? void 0 : Math.min(height, 96), justifyContent: "center" }, children: /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: C.red.tx }, children: [
+    return /* @__PURE__ */ jsx50("div", { role: "alert", style: { ...box, minHeight: compact ? void 0 : Math.min(height, 96), justifyContent: "center" }, children: /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: C.red.tx }, children: [
       /* @__PURE__ */ jsxs46("span", { children: [
         "\u26A0 Couldn't load this section",
         error ? ` (${String(error).slice(0, 120)})` : "",
         "."
       ] }),
-      retry && /* @__PURE__ */ jsx49(
+      retry && /* @__PURE__ */ jsx50(
         "button",
         {
           type: "button",
@@ -136425,23 +136494,23 @@ function DetailGate({ label = "Loading details", height = 140, children, style, 
   }
   return /* @__PURE__ */ jsxs46("div", { style: box, "aria-busy": "true", children: [
     /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.t3 }, children: [
-      /* @__PURE__ */ jsx49("span", { style: { width: 12, height: 12, borderRadius: "50%", border: `2px solid ${C.border}`, borderTopColor: C.acc, animation: "spin 0.9s linear infinite", flexShrink: 0 } }),
+      /* @__PURE__ */ jsx50("span", { style: { width: 12, height: 12, borderRadius: "50%", border: `2px solid ${C.border}`, borderTopColor: C.acc, animation: "spin 0.9s linear infinite", flexShrink: 0 } }),
       /* @__PURE__ */ jsxs46("span", { children: [
         label,
         "\u2026"
       ] })
     ] }),
     !compact && /* @__PURE__ */ jsxs46(Fragment23, { children: [
-      /* @__PURE__ */ jsx49(Skeleton2, { width: "100%", height: 14, label }),
-      /* @__PURE__ */ jsx49(Skeleton2, { width: "85%", height: 14, label }),
-      /* @__PURE__ */ jsx49(Skeleton2, { width: "70%", height: 14, label })
+      /* @__PURE__ */ jsx50(Skeleton2, { width: "100%", height: 14, label }),
+      /* @__PURE__ */ jsx50(Skeleton2, { width: "85%", height: 14, label }),
+      /* @__PURE__ */ jsx50(Skeleton2, { width: "70%", height: 14, label })
     ] })
   ] });
 }
 
 // .pnl-src/src/pnl/PnLPage.jsx
 init_authFetch();
-import { Fragment as Fragment24, jsx as jsx50, jsxs as jsxs47 } from "react/jsx-runtime";
+import { Fragment as Fragment24, jsx as jsx51, jsxs as jsxs47 } from "react/jsx-runtime";
 var PNL_TOOLS = [
   { id: "priceSimulator", label: "Price Simulator" },
   { id: "breakevenRoas", label: "Breakeven ROAS" }
@@ -138066,8 +138135,8 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     setActiveTab(id);
   } } : null;
   return /* @__PURE__ */ jsxs47("div", { style: { display: "flex", flexDirection: "column", height: "100%", minWidth: 0 }, children: [
-    newFrame && /* @__PURE__ */ jsx50("style", { children: PNL_V2_CSS }),
-    newFrame && /* @__PURE__ */ jsx50(ScrollTabs, { activeKey: activeTab, right: /* @__PURE__ */ jsx50(PnLStripControls, { filtersNode: filtersSlot, exportItems: activeTab === "all" ? [] : [{ label: "Product P&L (CSV)", onClick: () => exportsRef.current.product?.() }, { label: "Watchlist (CSV)", onClick: () => exportsRef.current.watchlist?.() }, { label: "Full P&L (Excel, 3 sheets)", onClick: () => exportsRef.current.full?.() }] }), children: PNL_TABS.map((tab) => {
+    newFrame && /* @__PURE__ */ jsx51("style", { children: PNL_V2_CSS }),
+    newFrame && /* @__PURE__ */ jsx51(ScrollTabs, { activeKey: activeTab, right: /* @__PURE__ */ jsx51(PnLStripControls, { filtersNode: filtersSlot, exportItems: activeTab === "all" ? [] : [{ label: "Product P&L (CSV)", onClick: () => exportsRef.current.product?.() }, { label: "Watchlist (CSV)", onClick: () => exportsRef.current.watchlist?.() }, { label: "Full P&L (Excel, 3 sheets)", onClick: () => exportsRef.current.full?.() }] }), children: PNL_TABS.map((tab) => {
       const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id]);
       const isActive = !activeTool && activeTab === tab.id;
       return /* @__PURE__ */ jsxs47("button", { type: "button", onClick: () => {
@@ -138080,12 +138149,12 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
         }
         setActiveTab(tab.id);
       }, className: `stab${isActive ? " active" : ""}`, "aria-selected": isActive, role: "tab", title: allowed ? void 0 : "No access to this tab", style: !allowed ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "auto" } : void 0, children: [
-        tab.logo && /* @__PURE__ */ jsx50("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
+        tab.logo && /* @__PURE__ */ jsx51("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
         tab.label
       ] }, tab.id);
     }) }),
-    newFrame && /* @__PURE__ */ jsx50(PnLSubRow, { opts: subOpts, tools: activeTool ? null : subTools }),
-    !phoneHeader && !newFrame && /* @__PURE__ */ jsx50("div", { className: "sales-tabs", children: PNL_TABS.map((tab) => {
+    newFrame && /* @__PURE__ */ jsx51(PnLSubRow, { opts: subOpts, tools: activeTool ? null : subTools }),
+    !phoneHeader && !newFrame && /* @__PURE__ */ jsx51("div", { className: "sales-tabs", children: PNL_TABS.map((tab) => {
       const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id]);
       const isActive = !activeTool && activeTab === tab.id;
       return /* @__PURE__ */ jsxs47("button", { onClick: () => {
@@ -138093,19 +138162,19 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
         setActiveTool(null);
         setActiveTab(tab.id);
       }, className: `stab${isActive ? " active" : ""}`, style: { ...tab.id === "all" ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}, ...!allowed ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "auto" } : {} }, children: [
-        tab.logo && /* @__PURE__ */ jsx50("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
+        tab.logo && /* @__PURE__ */ jsx51("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
         tab.label
       ] }, tab.id);
     }) }),
-    !phoneHeader && !newFrame && (!activeTool || activeTab === "shopify") && /* @__PURE__ */ jsx50("div", { className: "fbar", children: /* @__PURE__ */ jsxs47("div", { className: "fbar-inner", children: [
+    !phoneHeader && !newFrame && (!activeTool || activeTab === "shopify") && /* @__PURE__ */ jsx51("div", { className: "fbar", children: /* @__PURE__ */ jsxs47("div", { className: "fbar-inner", children: [
       activeTab === "shopify" && [{ id: "all", label: "Overall" }, { id: "MyFrido", label: "MyFrido" }, { id: "Mobility", label: "Mobility" }].map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
-        i > 0 && /* @__PURE__ */ jsx50("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-        /* @__PURE__ */ jsx50("button", { onClick: () => {
+        i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+        /* @__PURE__ */ jsx51("button", { onClick: () => {
           setActiveTool(null);
           setD2cSubCh(opt.id);
         }, style: { fontSize: 12, fontWeight: !activeTool && d2cSubCh === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: !activeTool && d2cSubCh === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
       ] }, opt.id)),
-      activeTab === "shopify" && /* @__PURE__ */ jsx50("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: PNL_TOOLS.map((tool) => {
+      activeTab === "shopify" && /* @__PURE__ */ jsx51("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: PNL_TOOLS.map((tool) => {
         const isActive = activeTool === tool.id;
         return /* @__PURE__ */ jsxs47(
           "button",
@@ -138118,19 +138187,19 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
             "aria-pressed": isActive,
             children: [
               tool.id === "priceSimulator" ? /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx50("line", { x1: "4", y1: "21", x2: "4", y2: "14" }),
-                /* @__PURE__ */ jsx50("line", { x1: "4", y1: "10", x2: "4", y2: "3" }),
-                /* @__PURE__ */ jsx50("line", { x1: "12", y1: "21", x2: "12", y2: "12" }),
-                /* @__PURE__ */ jsx50("line", { x1: "12", y1: "8", x2: "12", y2: "3" }),
-                /* @__PURE__ */ jsx50("line", { x1: "20", y1: "21", x2: "20", y2: "16" }),
-                /* @__PURE__ */ jsx50("line", { x1: "20", y1: "12", x2: "20", y2: "3" }),
-                /* @__PURE__ */ jsx50("line", { x1: "1", y1: "14", x2: "7", y2: "14" }),
-                /* @__PURE__ */ jsx50("line", { x1: "9", y1: "8", x2: "15", y2: "8" }),
-                /* @__PURE__ */ jsx50("line", { x1: "17", y1: "16", x2: "23", y2: "16" })
+                /* @__PURE__ */ jsx51("line", { x1: "4", y1: "21", x2: "4", y2: "14" }),
+                /* @__PURE__ */ jsx51("line", { x1: "4", y1: "10", x2: "4", y2: "3" }),
+                /* @__PURE__ */ jsx51("line", { x1: "12", y1: "21", x2: "12", y2: "12" }),
+                /* @__PURE__ */ jsx51("line", { x1: "12", y1: "8", x2: "12", y2: "3" }),
+                /* @__PURE__ */ jsx51("line", { x1: "20", y1: "21", x2: "20", y2: "16" }),
+                /* @__PURE__ */ jsx51("line", { x1: "20", y1: "12", x2: "20", y2: "3" }),
+                /* @__PURE__ */ jsx51("line", { x1: "1", y1: "14", x2: "7", y2: "14" }),
+                /* @__PURE__ */ jsx51("line", { x1: "9", y1: "8", x2: "15", y2: "8" }),
+                /* @__PURE__ */ jsx51("line", { x1: "17", y1: "16", x2: "23", y2: "16" })
               ] }) : /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx50("circle", { cx: "12", cy: "12", r: "9" }),
-                /* @__PURE__ */ jsx50("circle", { cx: "12", cy: "12", r: "5" }),
-                /* @__PURE__ */ jsx50("circle", { cx: "12", cy: "12", r: "1" })
+                /* @__PURE__ */ jsx51("circle", { cx: "12", cy: "12", r: "9" }),
+                /* @__PURE__ */ jsx51("circle", { cx: "12", cy: "12", r: "5" }),
+                /* @__PURE__ */ jsx51("circle", { cx: "12", cy: "12", r: "1" })
               ] }),
               tool.label
             ]
@@ -138139,18 +138208,18 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
         );
       }) }),
       activeTab === "amazon" && [{ id: "all", label: "Overall" }, { id: "sc", label: "Seller Central" }, { id: "vc", label: "Vendor Central" }].map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
-        i > 0 && /* @__PURE__ */ jsx50("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-        /* @__PURE__ */ jsx50("button", { onClick: () => setAmzChannelView(opt.id), style: { fontSize: 12, fontWeight: amzChannelView === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: amzChannelView === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
+        i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+        /* @__PURE__ */ jsx51("button", { onClick: () => setAmzChannelView(opt.id), style: { fontSize: 12, fontWeight: amzChannelView === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: amzChannelView === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
       ] }, opt.id)),
       activeTab === "offline" && /* @__PURE__ */ jsxs47(Fragment24, { children: [
         [{ id: "all", label: "Overall" }, { id: "b2b", label: "B2B" }, { id: "Stockist", label: "Stockist" }, { id: "misc", label: "Miscellaneous" }].map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
-          i > 0 && /* @__PURE__ */ jsx50("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-          /* @__PURE__ */ jsx50("button", { onClick: () => {
+          i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+          /* @__PURE__ */ jsx51("button", { onClick: () => {
             setActiveTool(null);
             setOfflineSub(opt.id);
           }, style: { fontSize: 12, fontWeight: !activeTool && offlineSub === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: !activeTool && offlineSub === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
         ] }, opt.id)),
-        /* @__PURE__ */ jsx50("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: OFFLINE_TOOLS.map((tool) => {
+        /* @__PURE__ */ jsx51("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: OFFLINE_TOOLS.map((tool) => {
           const isActive = activeTool === tool.id;
           return /* @__PURE__ */ jsxs47(
             "button",
@@ -138163,13 +138232,13 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
               "aria-pressed": isActive,
               children: [
                 tool.id === "b2bCosting" ? /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                  /* @__PURE__ */ jsx50("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx50("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx50("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx50("rect", { x: "14", y: "14", width: "7", height: "7", rx: "1" })
+                  /* @__PURE__ */ jsx51("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx51("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx51("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx51("rect", { x: "14", y: "14", width: "7", height: "7", rx: "1" })
                 ] }) : /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                  /* @__PURE__ */ jsx50("path", { d: "M9 11l3 3L22 4" }),
-                  /* @__PURE__ */ jsx50("path", { d: "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" })
+                  /* @__PURE__ */ jsx51("path", { d: "M9 11l3 3L22 4" }),
+                  /* @__PURE__ */ jsx51("path", { d: "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" })
                 ] }),
                 tool.label
               ]
@@ -138178,24 +138247,24 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
           );
         }) })
       ] }),
-      !["shopify", "amazon", "offline"].includes(activeTab) && /* @__PURE__ */ jsx50("span", { style: { fontSize: 12, fontWeight: 700, padding: "5px 14px", borderRadius: 7, background: C.acs, color: C.t1, display: "inline-block" }, children: activeTabMeta?.label || "" })
+      !["shopify", "amazon", "offline"].includes(activeTab) && /* @__PURE__ */ jsx51("span", { style: { fontSize: 12, fontWeight: 700, padding: "5px 14px", borderRadius: 7, background: C.acs, color: C.t1, display: "inline-block" }, children: activeTabMeta?.label || "" })
     ] }) }),
     /* @__PURE__ */ jsxs47("div", { className: newFrame ? "page-scroll pg-strip" : "page-scroll", children: [
       phoneHeader && activeTool && // Phone tools: inputs 16px (no iOS zoom) and in ink (not blue / amber); room for the sticky result bar
-      /* @__PURE__ */ jsx50("style", { children: `${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}` }),
+      /* @__PURE__ */ jsx51("style", { children: `${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}` }),
       newFrame && activeTool && /* @__PURE__ */ jsxs47("div", { className: "pv2-ts", role: "tablist", "aria-label": "Planning tools", children: [
         /* @__PURE__ */ jsxs47("button", { type: "button", className: "bk", onClick: () => setActiveTool(null), children: [
           "\u2039 Back to ",
           activeTabMeta?.label
         ] }),
-        /* @__PURE__ */ jsx50("span", { className: "sp" }),
-        subTools.map((t) => /* @__PURE__ */ jsx50("button", { type: "button", role: "tab", "aria-selected": t.active, "aria-pressed": t.active, className: "tt", onClick: () => {
+        /* @__PURE__ */ jsx51("span", { className: "sp" }),
+        subTools.map((t) => /* @__PURE__ */ jsx51("button", { type: "button", role: "tab", "aria-selected": t.active, "aria-pressed": t.active, className: "tt", onClick: () => {
           setToolProduct(null);
           setActiveTool(t.id);
         }, children: t.label }, t.id))
       ] }),
-      phoneHeader && activeTool && /* @__PURE__ */ jsx50(UndoToast, { toast: toolStore.toast, onDone: clearPnlToast }),
-      !pnlDetailReady ? /* @__PURE__ */ jsx50(DetailGate, { stack: "pnl", label: "Loading P&L detail (costs, SnD, margins)", height: 420 }) : activeTool === "priceSimulator" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(PriceSimulator, { variantProducts: d2cProductList, productGroups: d2cProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "breakevenRoas" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(BreakevenRoasCalculator, { productGroups: d2cProductGroups, variantProducts: d2cProductList, phone: phoneHeader }) }) : activeTool === "b2bCosting" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(B2BCostingCalculator, { productGroups: offlineProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "poApproval" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(POApprovalChecker, { productGroups: offlineProductGroups, phone: phoneHeader, offlineCm1: offlineCm1ByProduct }) }) : newFrame && activeTab === "all" ? channelKpis ? /* @__PURE__ */ jsx50(PnLOverallV2, { model: overallModel }) : /* @__PURE__ */ jsx50(DetailGate, { stack: "pnl", label: "Loading channel margins", height: 420 }) : /* @__PURE__ */ jsx50(
+      phoneHeader && activeTool && /* @__PURE__ */ jsx51(UndoToast, { toast: toolStore.toast, onDone: clearPnlToast }),
+      !pnlDetailReady ? /* @__PURE__ */ jsx51(DetailGate, { stack: "pnl", label: "Loading P&L detail (costs, SnD, margins)", height: 420 }) : activeTool === "priceSimulator" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(PriceSimulator, { variantProducts: d2cProductList, productGroups: d2cProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "breakevenRoas" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(BreakevenRoasCalculator, { productGroups: d2cProductGroups, variantProducts: d2cProductList, phone: phoneHeader }) }) : activeTool === "b2bCosting" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(B2BCostingCalculator, { productGroups: offlineProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "poApproval" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(POApprovalChecker, { productGroups: offlineProductGroups, phone: phoneHeader, offlineCm1: offlineCm1ByProduct }) }) : newFrame && activeTab === "all" ? channelKpis ? /* @__PURE__ */ jsx51(PnLOverallV2, { model: overallModel }) : /* @__PURE__ */ jsx51(DetailGate, { stack: "pnl", label: "Loading channel margins", height: 420 }) : /* @__PURE__ */ jsx51(
         TabComp,
         {
           exportsRef,
@@ -138261,12 +138330,12 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
               window.scrollTo({ top: 0 });
             },
             storeRows: activeTab === "ebo" ? storePnLRows : null,
-            renderStoreTable: () => /* @__PURE__ */ jsx50(StorePnLTable, { rows: storePnLRows, stickyFirst: true })
+            renderStoreTable: () => /* @__PURE__ */ jsx51(StorePnLTable, { rows: storePnLRows, stickyFirst: true })
           } : null
         }
       ),
-      pnlDetailReady && !activeTool && activeTab === "ebo" && !mobileLayout && /* @__PURE__ */ jsx50(StorePnLTable, { rows: storePnLRows }),
-      needPrevPayload && prevView.data && prevPeriodRange && /* @__PURE__ */ jsx50(
+      pnlDetailReady && !activeTool && activeTab === "ebo" && !mobileLayout && /* @__PURE__ */ jsx51(StorePnLTable, { rows: storePnLRows }),
+      needPrevPayload && prevView.data && prevPeriodRange && /* @__PURE__ */ jsx51(
         PnLPage,
         {
           data: prevView.data,

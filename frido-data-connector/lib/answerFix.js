@@ -407,7 +407,9 @@ export function changeHeadline(question, text) {
   const h = lines[i];
   const pats = [
     { re: new RegExp(`\\bfrom\\s+\\**${VAL}\\**\\s+to\\s+\\**${VAL}`, 'i'), prev: 1, cur: 4 },
-    { re: new RegExp(`${VAL}\\**(?:\\s*\\([^()\\n]{1,40}\\))?\\s*[,(—–-]?\\s*(?:vs\\.?|versus|against|compared (?:to|with)|(?:down|up) from|from)\\s+\\**${VAL}`, 'i'), prev: 4, cur: 1 },
+    // the bracket after the current value may carry the period and counts ("6.7% (1–22 Dec 2026, 6,844 RTOs of 1,01,469
+    // shipments), vs 12.3%", canary8 row 210), so it is allowed up to 80 characters
+    { re: new RegExp(`${VAL}\\**(?:\\s*\\([^()\\n]{1,80}\\))?\\s*[,(—–-]?\\s*(?:vs\\.?|versus|against|compared (?:to|with)|(?:down|up) from|from)\\s+\\**${VAL}`, 'i'), prev: 4, cur: 1 },
   ];
   for (const { re, prev, cur } of pats) {
     const m = re.exec(h);
