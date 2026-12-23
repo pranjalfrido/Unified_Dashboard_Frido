@@ -1,73 +1,73 @@
 {
- "generatedAt": "2026-12-23T20:30:45.401Z",
+ "generatedAt": "2026-12-23T21:43:37.725Z",
  "files": {
   "inv-data-7d.json": {
-   "asOf": "2026-12-23T20:18:08.145Z",
+   "asOf": "2026-12-23T21:18:55.316Z",
    "d2cUnits365AsOf": "2026-12-23T10:35:17.564Z",
-   "lastSnapshotUpdated": "2026-12-23T19:44:53.872Z"
+   "lastSnapshotUpdated": "2026-12-23T20:15:29.700Z"
   },
   "inv-data-15d.json": {
-   "asOf": "2026-12-23T20:18:08.625Z",
+   "asOf": "2026-12-23T21:18:55.892Z",
    "d2cUnits365AsOf": "2026-12-23T10:35:17.564Z",
-   "lastSnapshotUpdated": "2026-12-23T19:44:53.872Z"
+   "lastSnapshotUpdated": "2026-12-23T20:15:29.700Z"
   },
   "inv-data-30d.json": {
-   "asOf": "2026-12-23T20:18:09.140Z",
+   "asOf": "2026-12-23T21:18:56.490Z",
    "d2cUnits365AsOf": "2026-12-23T10:35:17.564Z",
-   "lastSnapshotUpdated": "2026-12-23T19:44:53.872Z"
+   "lastSnapshotUpdated": "2026-12-23T20:15:29.700Z"
   },
   "sales-alloc-data.json": {
-   "asOf": "2026-12-23T20:20:33.627Z"
+   "asOf": "2026-12-23T21:22:05.325Z"
   },
   "inward-data.json": {
-   "asOf": "2026-12-23T20:20:51.661Z"
+   "asOf": "2026-12-23T21:22:27.706Z"
   },
   "logistics-data.json": {
-   "asOf": "2026-12-23T20:20:59.074Z"
+   "asOf": "2026-12-23T21:22:35.117Z"
   },
   "logistics-data-cod.json": {
-   "asOf": "2026-12-23T20:20:59.092Z"
+   "asOf": "2026-12-23T21:22:35.138Z"
   },
   "logistics-data-prepaid.json": {
-   "asOf": "2026-12-23T20:20:59.103Z"
+   "asOf": "2026-12-23T21:22:35.151Z"
   },
   "logistics-data-forward.json": {
-   "asOf": "2026-12-23T20:20:59.118Z"
+   "asOf": "2026-12-23T21:22:35.168Z"
   },
   "logistics-data-reverse.json": {
-   "asOf": "2026-12-23T20:20:59.130Z"
+   "asOf": "2026-12-23T21:22:35.181Z"
   },
   "logistics-cost-data.json": {
-   "asOf": "2026-12-23T20:25:02.714Z",
-   "heavyAsOf": "2026-12-21T21:35:14.294Z"
+   "asOf": "2026-12-23T21:37:48.121Z",
+   "heavyAsOf": "2026-12-23T21:37:48.121Z"
   },
   "ads-data.json": {
-   "asOf": "2026-12-23T20:25:14.085Z"
+   "asOf": "2026-12-23T21:38:03.205Z"
   },
   "pnl-data.json": {
-   "asOf": "2026-12-23T20:25:29.457Z"
+   "asOf": "2026-12-23T21:38:20.923Z"
   },
   "pnl-data-lastmonth.json": {
-   "asOf": "2026-12-23T20:25:46.523Z"
+   "asOf": "2026-12-23T21:38:40.883Z"
   },
   "sales-data.json": {
-   "asOf": "2026-12-23T20:25:29.457Z"
+   "asOf": "2026-12-23T21:38:20.923Z"
   },
   "sales-data-lastmonth.json": {
-   "asOf": "2026-12-23T20:25:46.523Z"
+   "asOf": "2026-12-23T21:38:40.883Z"
   },
   "sales-data-noads.json": {
-   "asOf": "2026-12-23T20:25:29.457Z"
+   "asOf": "2026-12-23T21:38:20.923Z"
   },
   "sales-data-lastmonth-noads.json": {
-   "asOf": "2026-12-23T20:25:46.523Z"
+   "asOf": "2026-12-23T21:38:40.883Z"
   },
   "alerts-data.json": {
-   "generatedAt": "2026-12-23T20:20:59.357Z"
+   "generatedAt": "2026-12-23T21:22:35.449Z"
   },
   "alerts-phase2.json": {
-   "generatedAt": "2026-12-21T21:21:59.551Z",
-   "cost.asOf": "2026-12-21T20:26:35.078Z",
+   "generatedAt": "2026-12-23T21:22:53.589Z",
+   "cost.asOf": "2026-12-23T02:27:09.968Z",
    "targetsComputedAt": "2026-12-18T21:21:56.947Z"
   },
   "customer-data.json": {
@@ -81,16 +81,16 @@
    "views.{}.generatedAt": "2026-12-22T08:22:42.885Z"
   },
   "logistics-data-forward-cod.json": {
-   "asOf": "2026-12-23T20:20:59.138Z"
+   "asOf": "2026-12-23T21:22:35.190Z"
   },
   "logistics-data-forward-prepaid.json": {
-   "asOf": "2026-12-23T20:20:59.145Z"
+   "asOf": "2026-12-23T21:22:35.198Z"
   },
   "logistics-data-reverse-cod.json": {
-   "asOf": "2026-12-23T20:20:59.154Z"
+   "asOf": "2026-12-23T21:22:35.209Z"
   },
   "logistics-data-reverse-prepaid.json": {
-   "asOf": "2026-12-23T20:20:59.154Z"
+   "asOf": "2026-12-23T21:22:35.209Z"
   }
  }
 }
