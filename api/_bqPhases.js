@@ -35,7 +35,7 @@ const TABLE = {
       'byChannel', 'byDailyReturnTrend', 'byDate', 'byFinancialStatus', 'byFulfilmentStatus', 'byOrderStatus',
       'byPaymentMode', 'byRefundTrend', 'bySubChannel', 'byVoucher', 'byVoucherRaw', 'crComponentRateMature',
       'crDaily', 'crDailySKUComponents', 'crStatus', 'crTotals', 'eboComponentRateMature', 'eboDaily',
-      'eboDailyReturnTrend', 'eboDailySKUComponents', 'eboNetCalc', 'eboReturnReasons', 'eboStoreMonthly', 'eboTotals',
+      'eboDailyReturnTrend', 'eboDailySKUComponents', 'eboNetCalc', 'eboReturnReasons', 'eboStoreMonthly', 'eboStoreMonthlyAll', 'eboTotals',
       'fcComponentRateMature', 'fcDaily', 'fcDailySKUComponents', 'fcStatus', 'fcTotals', 'fkCategories',
       'fkComponentRateMature', 'fkDaily', 'fkDailySKUComponents', 'fkStatus', 'fkTotals', 'highTicket',
       'inCategories', 'inDaily', 'inTotals', 'intlDaily', 'intlTotals', 'masterSkuList',

@@ -5245,7 +5245,7 @@ const PNL_TABS_NAV = [
   { id: 'offline', label: 'Offline Sales', logo: '/offline-sales.png' },
 ]
 
-function MobilePnLPanel({ activeTab, setActiveTab, amzView, setAmzView, offlineSub, setOfflineSub, d2cSubCh, setD2cSubCh, onClose }) {
+function MobilePnLPanel({ activeTab, setActiveTab, amzView, setAmzView, offlineSub, setOfflineSub, d2cSubCh, setD2cSubCh, eboSub = '', setEboSub, onClose }) {
   const PV = { bg: C.bg, ink: C.t1, ink2: C.t2, border: C.border, canvas: C.surface }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '80vh' }}>
@@ -5293,6 +5293,16 @@ function MobilePnLPanel({ activeTab, setActiveTab, amzView, setAmzView, offlineS
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(opt => (
                 <button key={opt.id} onClick={() => setOfflineSub(opt.id)} style={{ fontSize: 12, fontWeight: offlineSub === opt.id ? 700 : 500, padding: '5px 12px', borderRadius: 7, border: 'none', background: offlineSub === opt.id ? C.acc : PV.border, color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {activeTab === 'ebo' && setEboSub && (
+          <div style={{ marginTop: 4, padding: '10px 14px', background: PV.canvas, borderRadius: 10 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: PV.ink2, marginBottom: 8 }}>EBO Sub-Channel</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {EBO_SUB_OPTIONS.map(opt => (
+                <button key={opt.url} onClick={() => setEboSub(opt.id)} style={{ fontSize: 12, fontWeight: eboSub === opt.id ? 700 : 500, padding: '5px 12px', borderRadius: 7, border: 'none', background: eboSub === opt.id ? C.acc : PV.border, color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
               ))}
             </div>
           </div>
@@ -5493,9 +5503,10 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const subTabs = pnlActiveTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }]
         : pnlActiveTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }]
         : pnlActiveTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Misc' }]
+        : pnlActiveTab === 'ebo' ? EBO_SUB_OPTIONS.map(o => ({ id: o.url, label: o.label }))
         : null
-      const activeSub = pnlActiveTab === 'shopify' ? pnlD2cSubCh : pnlActiveTab === 'amazon' ? pnlAmzView : pnlActiveTab === 'offline' ? pnlOfflineSub : null
-      const onSub = id => { if (pnlActiveTab === 'shopify') setPnlD2cSubCh(id); else if (pnlActiveTab === 'amazon') setPnlAmzView(id); else if (pnlActiveTab === 'offline') setPnlOfflineSub(id) }
+      const activeSub = pnlActiveTab === 'shopify' ? pnlD2cSubCh : pnlActiveTab === 'amazon' ? pnlAmzView : pnlActiveTab === 'offline' ? pnlOfflineSub : pnlActiveTab === 'ebo' ? eboSubOf(filters.subChannel).url : null
+      const onSub = id => { if (pnlActiveTab === 'shopify') setPnlD2cSubCh(id); else if (pnlActiveTab === 'amazon') setPnlAmzView(id); else if (pnlActiveTab === 'offline') setPnlOfflineSub(id); else if (pnlActiveTab === 'ebo') { const o = EBO_SUB_OPTIONS.find(x => x.url === id) || EBO_SUB_OPTIONS[0]; setFilters(f => ((f.subChannel || '') === o.id ? f : { ...f, subChannel: o.id })) } }
       const chLabel = PNL_TABS_NAV.find(t => t.id === pnlActiveTab)?.label || 'P&L'
       return H({ title: 'P&L', sub: chLabel === 'Offline Sales' ? 'Offline' : chLabel, switcher: pnlSwitcher('channel'),
         date: datePill(filters, setFilters, onRefresh, loading),
@@ -5581,7 +5592,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
                     : page === 'ads'
                     ? <MobileAdsPanel selPlatform={adsSelPlatform} setSelPlatform={p => { setAdsSelPlatform(p); setMobFilterOpen(false) }} onClose={() => setMobFilterOpen(false)} />
                     : page === 'pnl'
-                    ? <MobilePnLPanel activeTab={pnlActiveTab} setActiveTab={t => { setPnlActiveTab(t); }} amzView={pnlAmzView} setAmzView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} onClose={() => setMobFilterOpen(false)} />
+                    ? <MobilePnLPanel activeTab={pnlActiveTab} setActiveTab={t => { setPnlActiveTab(t); }} amzView={pnlAmzView} setAmzView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} eboSub={eboSubOf(filters.subChannel).id} setEboSub={id => setFilters(f => ({ ...f, subChannel: id }))} onClose={() => setMobFilterOpen(false)} />
                     : <MobileSalesFilterPanel activeTab={salesActiveTab} setActiveTab={setSalesActiveTab} filters={filters} setFilters={setFilters} salesData={salesData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} onClose={() => setMobFilterOpen(false)} />
                   }
                 </div>
@@ -22254,13 +22265,20 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // previous period: loadSalesPeriod's in-flight map, which a sub-tab switch keeps because the range is unchanged).
   // A switch then shows at once, like D2C's MyFrido / Mobility. Runs again for a new range / filter set; nothing already
   // cached or in flight is asked twice.
+  // The same filter (filters.subChannel = 'EBO-MyFrido' / 'EBO-Mobility') also drives the P&L EBO tab's toggle. Filters
+  // are shared by every page, so it is cleared anywhere else: Overview, Ads, other Sales / P&L tabs always see all of EBO.
+  const onEboView = (page === 'sales' && activeTab === 'ebo') || (page === 'pnl' && pnlActiveTab === 'ebo')
+  useLayoutEffect(() => {
+    if (onEboView || !EBO_SUB_OPTIONS.some(o => o.id && o.id === filters.subChannel)) return
+    setFilters(f => (EBO_SUB_OPTIONS.some(o => o.id && o.id === f.subChannel) ? { ...f, subChannel: '' } : f))
+  }, [onEboView, filters.subChannel]) // eslint-disable-line react-hooks/exhaustive-deps -- setFilters is stable
   const eboPrefetchRef = useRef(new Set())
   useEffect(() => {
-    if (page !== 'sales' || activeTab !== 'ebo' || loading || !rawKey || !filters.start || !filters.end) return
+    if (!onEboView || loading || !rawKey || !filters.start || !filters.end) return
     const { start, end } = filters
     const ch = TAB_TO_CHANNEL[activeTab] || null
     const cur = filters.subChannel || ''
-    const details = PAGE_DETAIL_PHASES.sales || []
+    const details = PAGE_DETAIL_PHASES[page] || []
     const pr = prevRange(start, end)
     for (const sub of EBO_SUB_OPTIONS.map(o => o.id).filter(id => id !== cur)) {
       const f = { ...filters, subChannel: sub }
@@ -22276,9 +22294,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           .catch(() => {}) // only a prefetch: the switch itself loads it as before
           .finally(() => eboPrefetchRef.current.delete(k))
       }
-      if (pr) loadSalesPeriod(pr.start, pr.end, [], f).catch(() => {})
+      if (pr) loadSalesPeriod(pr.start, pr.end, page === 'pnl' ? ['pnl_detail'] : [], f).catch(() => {})
     }
-  }, [page, activeTab, loading, rawKey, filters, subCatFirstOrderMap, API, loadSalesPeriod])
+  }, [page, activeTab, onEboView, loading, rawKey, filters, subCatFirstOrderMap, API, loadSalesPeriod])
   // Ads breakeven reads the P&L page's own snapshot (pnl-data.json / pnl-data-lastmonth.json) when the range is one of those windows.
   const [pnlSnap, setPnlSnap] = useState(null)
   const requestPnlSnap = useCallback(async (start, end, hasFilters) => {

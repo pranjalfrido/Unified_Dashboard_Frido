@@ -1,9 +1,9 @@
 import { applyD2cSubChannelNet } from './_d2cNet.js'
 import { splitRollupRows, ROLLUP_KEYS, prevSummaryBySub, prevDailyBySub, catPrevBySub, subCatPrevBySub, skuPrevBySub, stateMapBySub, cityRowsBySub, regionRowsBySub, tierRowsBySub } from './_subChannelRollup.js'
-import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, eboSubChannelCondition, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
+import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, eboSubChannelCondition, EBO_SUB_CHANNELS, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
 import { buildRollingRateMap, resolveDailySkuComponents, CHANNEL_COMPONENTS } from './_returnComponents.js'
 import { getPool } from './_db.js'
-import { getStoreIdMap, getStoreCosts, getCostForMonth, storeNameFor } from './_store_pnl.js'
+import { getStoreIdMap, getStoreCosts, getCostForMonth, scaleFixedCosts, storeNameFor } from './_store_pnl.js'
 import { getPhaseDef, pickPhaseFields } from './_bqPhases.js'
 import { withAdsSplit, adsDailyByCategorySQL, adsCategoryBreakdownSQL } from './_adsSplit.js'
 import { loadSndRateSlabs, rateForWeight, loadFkSndRatecard, resolveFkRate } from './_sndRates.js'
@@ -14,6 +14,31 @@ import { fileURLToPath } from 'url'
 import { gateAdsPayload, callerAccess, withAccessMarker } from './_overviewGate.js'
 import { mayReadAdsData } from './_overviewSections.js'
 import { createRangeCache, rangeKey, isLiveRange } from './_liveRangeCache.js'
+
+// EBO store × month revenue (joined to the POS store_id by order number). `b` is the base CTE: the page's own base,
+// or the sub-channel-agnostic one for eboStoreMonthlyAll (EBO MyFrido / Mobility fixed-cost split).
+const eboStoreMonthlySQL = b => `WITH q AS (${b}),
+  store_map AS (
+    SELECT DISTINCT order_name, store_id
+    FROM \`frido-429506.production.fact_shopify_myfrido_mobility_all_orders\`
+    WHERE store_id IS NOT NULL AND TRIM(store_id) != ''
+  )
+  SELECT
+    sm.store_id,
+    FORMAT_DATE('%Y-%m', q.OrderDate) AS month,
+    SUM(q.SellingPrice_Inc_GST) AS gross_inc_gst,
+    SUM(q.SellingPrice_Exc_GST) AS gross_exc_gst,
+    SUM(CASE WHEN q.Order_Status='CIR' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS cir_rev,
+    SUM(CASE WHEN q.Order_Status='RTO' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS rto_rev,
+    SUM(CASE WHEN q.Order_Status='Return' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS return_rev,
+    SUM(CASE WHEN q.Order_Status='Cancelled' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS cancel_rev,
+    COUNT(DISTINCT q.OrderId) AS orders,
+    SUM(q.ItemQty) AS units,
+    SUM(q.ItemQty * q.Weight_gms) AS weight_gms
+  FROM q JOIN store_map sm ON q.OrderId = sm.order_name
+  WHERE q.Channel='Retail'
+  GROUP BY sm.store_id, month`
+
 
 // Sub-category "first order date" lookup — precomputed static file (public/subcat-first-order.json),
 // read here server-side once and cached in a module-level variable.
@@ -1632,27 +1657,10 @@ async function handlerCore(req, res) {
     // different status vocabulary (financial_status/order_fulfillment_status vs this file's
     // Order_Status). store_id → unifiedstorename resolution happens in JS (api/_store_pnl.js),
     // not here, since that mapping lives in Supabase, not BigQuery.
-    eboStoreMonthly: `WITH q AS (${base}),
-    store_map AS (
-      SELECT DISTINCT order_name, store_id
-      FROM \`frido-429506.production.fact_shopify_myfrido_mobility_all_orders\`
-      WHERE store_id IS NOT NULL AND TRIM(store_id) != ''
-    )
-    SELECT
-      sm.store_id,
-      FORMAT_DATE('%Y-%m', q.OrderDate) AS month,
-      SUM(q.SellingPrice_Inc_GST) AS gross_inc_gst,
-      SUM(q.SellingPrice_Exc_GST) AS gross_exc_gst,
-      SUM(CASE WHEN q.Order_Status='CIR' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS cir_rev,
-      SUM(CASE WHEN q.Order_Status='RTO' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS rto_rev,
-      SUM(CASE WHEN q.Order_Status='Return' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS return_rev,
-      SUM(CASE WHEN q.Order_Status='Cancelled' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS cancel_rev,
-      COUNT(DISTINCT q.OrderId) AS orders,
-      SUM(q.ItemQty) AS units,
-      SUM(q.ItemQty * q.Weight_gms) AS weight_gms
-    FROM q JOIN store_map sm ON q.OrderId = sm.order_name
-    WHERE q.Channel='Retail'
-    GROUP BY sm.store_id, month`,
+    eboStoreMonthly: eboStoreMonthlySQL(base),
+    // EBO MyFrido / Mobility sub-tab (P&L store table): each store's month across BOTH brands, so a store that sells
+    // both has its fixed costs split by the brand's share of its net revenue (see storeRows below). Sub-tab only.
+    ...(EBO_SUB_CHANNELS[subChannel] ? { eboStoreMonthlyAll: eboStoreMonthlySQL(baseNoSubCh) } : {}),
     // Per-SKU cost-line grain, carrying store_id/month — the SOLE source for EBO's per-SKU cost
     // data (channel-wide skuCostRows below derives from this by summing away store_id/month, so
     // the Financial View's EBO costs and the Store-wise table's costs can never independently
@@ -3068,6 +3076,26 @@ async function handlerCore(req, res) {
         returnReasons: (r.shReturnReasons || []).map(x => ({ reason: x.reason, subReason: x.sub_reason, category: x.category, subCategory: x.sub_category, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0 })),
       },
       ebo: (() => {
+        // EBO MyFrido / Mobility sub-tab: the brand's share of each store's net revenue in a month (store name|month),
+        // from eboStoreMonthly (this brand) over eboStoreMonthlyAll (both brands). 1 on Overall or when unknown; falls back to
+        // the gross share when the store's net is not positive. Used to split shared stores' fixed costs (storeRows).
+        const eboBrandShare = (() => {
+          if (!EBO_SUB_CHANNELS[subChannel] || !(r.eboStoreMonthlyAll || []).length) return () => 1
+          const sum = rows => rows.reduce((m, x) => {
+            const k = `${storeNameFor(storeIdMap, x.store_id)}|${x.month}`
+            const n = computeNetRevenueMeasures({ gross_inc_gst: x.gross_inc_gst, gross_exc_gst: x.gross_exc_gst, cir_rev: x.cir_rev, rto_rev: x.rto_rev, return_rev: x.return_rev, cancel_rev: x.cancel_rev })
+            const e = m[k] || (m[k] = { net: 0, gross: 0 })
+            e.net += n.netRevenueExcGst; e.gross += n.grossIncGst
+            return m
+          }, {})
+          const all = sum(r.eboStoreMonthlyAll), own = sum(r.eboStoreMonthly || [])
+          const clamp = v => Math.min(1, Math.max(0, v))
+          return (store, month) => {
+            const t = all[`${store}|${month}`], o = own[`${store}|${month}`]
+            if (!t || !o) return 1
+            return t.net > 0 ? clamp(o.net / t.net) : t.gross > 0 ? clamp(o.gross / t.gross) : 1
+          }
+        })()
         // Shared measures layer — same formula as Shopify/All tab.
         const nc = r.eboNetCalc?.[0] || {}
         const m = computeNetRevenueMeasures({
@@ -3247,7 +3275,7 @@ async function handlerCore(req, res) {
               gross_inc_gst: x.gross_inc_gst, gross_exc_gst: x.gross_exc_gst,
               cir_rev: x.cir_rev, rto_rev: x.rto_rev, return_rev: x.return_rev, cancel_rev: x.cancel_rev,
             })
-            const fixedCosts = getCostForMonth(storeCosts, storeName, x.month, sm.netRevenueExcGst)
+            const fixedCosts = scaleFixedCosts(getCostForMonth(storeCosts, storeName, x.month, sm.netRevenueExcGst), eboBrandShare(storeName, x.month))
             acc.push({
               storeName, month: x.month,
               gross: sm.grossIncGst, excRev: sm.grossExcGst, netRev: sm.netRevenueExcGst,

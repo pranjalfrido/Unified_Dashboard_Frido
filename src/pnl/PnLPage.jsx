@@ -95,6 +95,7 @@ const PNL_TABS = [
   { id: 'international', label: 'International' },
   { id: 'offline', label: 'Offline Sales', logo: '/offline-sales.png' },
 ]
+const PNL_EBO_SUBS = [{ id: '', label: 'Overall' }, { id: 'EBO-MyFrido', label: 'MyFrido' }, { id: 'EBO-Mobility', label: 'Mobility' }]
 
 // Same shared per-row pick used by every existing FlatCategoryProductMatrix caller — kept
 // local (not imported) since it's a 2-line pure function, not worth a shared-module trip.
@@ -2185,9 +2186,15 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   if (summaryOnly) return null
 
   if (!data || !channelData) return null
+  // EBO MyFrido / Mobility: a server-side filter (filters.subChannel, see api/_bq.js eboSubChannelCondition), the same one
+  // the Sales EBO tab's toggle sets; the Dashboard clears it on every other page / tab. Store fixed costs are then split by
+  // the brand's share of each store-month's net revenue (api/bq.js eboBrandShare).
+  const eboSub = PNL_EBO_SUBS.some(o => o.id && o.id === filters?.subChannel) ? filters.subChannel : ''
+  const setEboSub = id => setFilters?.(f => ((f.subChannel || '') === id ? f : { ...f, subChannel: id }))
   const subOpts = activeTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }].map(o => ({ ...o, active: !activeTool && d2cSubCh === o.id, onPick: () => { setActiveTool(null); setD2cSubCh(o.id) } }))
     : activeTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }].map(o => ({ ...o, active: amzChannelView === o.id, onPick: () => setAmzChannelView(o.id) }))
     : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
+    : activeTab === 'ebo' && setFilters ? PNL_EBO_SUBS.map(o => ({ ...o, active: eboSub === o.id, onPick: () => setEboSub(o.id) }))
     : null
   const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
   const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
@@ -2223,6 +2230,16 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           </button>
           )
         })}
+      </div>}
+      {!phoneHeader && !newFrame && activeTab === 'ebo' && setFilters && <div className="fbar">
+        <div className="fbar-inner">
+          {PNL_EBO_SUBS.map((opt, i) => (
+            <div key={opt.id || 'all'} style={{ display: 'flex', alignItems: 'center' }}>
+              {i > 0 && <div style={{ width: 1, height: 14, background: '#E3E0D8', margin: '0 2px' }} />}
+              <button onClick={() => setEboSub(opt.id)} style={{ fontSize: 12, fontWeight: eboSub === opt.id ? 700 : 500, padding: '5px 14px', borderRadius: 7, border: 'none', background: eboSub === opt.id ? C.acs : 'transparent', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
+            </div>
+          ))}
+        </div>
       </div>}
       {!phoneHeader && !newFrame && (!activeTool || activeTab === 'shopify') && <div className="fbar">
         <div className="fbar-inner">

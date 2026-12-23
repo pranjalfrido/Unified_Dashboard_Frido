@@ -208,6 +208,15 @@ export async function getStoreCosts() {
 // fix/pnl-data item 4: Employee/CAM/Software/Volumetric had no Sep/Oct 2026 rows and showed ₹0.
 // rentIsPctOfNet: rent came from the percent_of_revenue fallback (already scales with the days
 // selected, so the page must not pro-rate it again).
+// EBO MyFrido / Mobility sub-tab: a store that sells both brands carries its fixed costs in proportion to the brand's
+// share (0..1) of the store's net revenue that month (user decision 2026-12-23), so MyFrido + Mobility EBITDA = Overall.
+// Rent set as a % of net revenue is already computed on the brand's own net, so it is left as is.
+export function scaleFixedCosts(fc, share) {
+  if (!fc || share == null || share === 1) return fc
+  const k = v => (v == null ? v : v * share)
+  return { ...fc, rent: fc.rentIsPctOfNet ? fc.rent : k(fc.rent), utilities: k(fc.utilities), employeeCost: k(fc.employeeCost), cam: k(fc.cam), software: k(fc.software), volumetricRent: k(fc.volumetricRent), brandShare: share }
+}
+
 export function getCostForMonth(storeCosts, unifiedStoreName, monthKey, netRevForMonth = 0) {
   const s = storeCosts[unifiedStoreName]
   if (!s) return { rent: null, utilities: null, employeeCost: null, cam: null, software: null, volumetricRent: null, rentIsPctOfNet: false }
