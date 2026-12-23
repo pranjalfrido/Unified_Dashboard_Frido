@@ -1,3 +1,5 @@
+import { MIRROR_MARKETS } from '../../config/mirrorMarkets.js'
+
 // Data helpers for the desktop Overview. Pure; nothing here fetches.
 
 // Per-channel Return %, the same sums OverviewPage uses for its Channel scorecard (returned revenue ÷ gross).
@@ -27,6 +29,7 @@ export function channelReturnParts(data) {
     EBO: pickParts(data.ebo?.resolvedDailySKU, data.ebo?.resolvedAgg),
     CRED: pickParts(data.cred?.resolvedDailySKU, data.cred?.resolvedAgg),
     Firstcry: pickParts(data.firstcry?.resolvedDailySKU, data.firstcry?.resolvedAgg),
+    ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.channel, pickParts(data[m.id]?.resolvedDailySKU, data[m.id]?.resolvedAgg)])),
     offline_sales: off.rev > 0 ? { ret: off.returnRev || 0, gross: off.rev } : null,
   }
 }

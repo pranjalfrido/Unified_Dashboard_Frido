@@ -122,6 +122,7 @@ import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
 import { mobilityNotListed, mobilityNotListedMap, MOBILITY_NOT_LISTED_LABEL, MOBILITY_NOT_LISTED_TIP } from '../api/_d2cNet.js'
+import { MIRROR_MARKETS, MIRROR_IDS } from './config/mirrorMarkets.js'
 import { CHANNELS as V2_CHANNELS, channelView as v2ChannelView, entityRows as v2EntityRows, d2cExpectedReturn } from './sales/desktop/channelView.js'
 import { setDesktopNL, isDesktopNL, setPhoneShell, isPhoneShell } from './shell/seriesPalette.js'
 import SectionHeading from './shell/SectionHeading.jsx'
@@ -6162,7 +6163,7 @@ function OverviewPage({ sections, accessFailed, hideSalesTrend = false, hideChan
   // we using the same query".
   const offlineCh = chMap['offline_sales'] || {}
   const offlineReturnPct = offlineCh.rev > 0 ? (offlineCh.returnRev || 0) / offlineCh.rev * 100 : null
-  const chReturnPctMap = { Shopify: shopifyReturnPct, Amazon: amzReturnPct, Flipkart: fkReturnPct, Myntra: myntraReturnPct, EBO: eboReturnPct, CRED: credReturnPct, Firstcry: firstcryReturnPct, offline_sales: offlineReturnPct }
+  const chReturnPctMap = { Shopify: shopifyReturnPct, Amazon: amzReturnPct, Flipkart: fkReturnPct, Myntra: myntraReturnPct, EBO: eboReturnPct, CRED: credReturnPct, Firstcry: firstcryReturnPct, ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.channel, data[m.id]?.resolvedDailySKU?.length ? resolvedReturnPct(data[m.id].resolvedDailySKU) : aggReturnPct(data[m.id]?.resolvedAgg)])), offline_sales: offlineReturnPct }
 
   // ── Returns health ──
   // cancellRev/rtoRevDirect/returnRev/cirRev are now resolved-engine-correct (api/bq.js's
@@ -6943,6 +6944,8 @@ const TABS = [
   { id: 'blinkit', label: 'Blinkit', ch: 'Blinkit', logo: '/logo-blinkit.png' },
   { id: 'cred', label: 'CRED', ch: 'CRED', logo: '/logo-cred.png' },
   { id: 'firstcry', label: 'Firstcry', ch: 'Firstcry', logo: '/logo-firstcry.png' },
+  // Nykaa, Scapia: same tab as Firstcry (src/config/mirrorMarkets.js)
+  ...MIRROR_MARKETS.map(m => ({ id: m.id, label: m.name, ch: m.channel, logo: m.logo })),
   { id: 'instamart', label: 'Instamart', ch: 'Instamart', logo: '/logo-instamart.png' },
   { id: 'zepto', label: 'Zepto', ch: 'Zepto', logo: '/logo-zepto.png' },
   { id: 'myntra', label: 'Myntra', ch: 'Myntra', logo: '/logo-myntra.png' },
@@ -6953,8 +6956,7 @@ const TABS = [
   { id: 'international', label: 'International', ch: 'International' },
   { id: 'offline', label: 'Offline Sales', ch: 'offline_sales', logo: '/offline-sales.png' },
 ]
-// Channels with no Sales tab of their own still get a logo (Nykaa Fashion / Scapia favicons, Dec 2026).
-const CHANNEL_LOGOS = { ...Object.fromEntries(TABS.filter(t => t.logo).map(t => [t.ch, t.logo])), Nykaa: '/logo-nykaa.jpg', Scapia: '/logo-scapia.png' }
+const CHANNEL_LOGOS = Object.fromEntries(TABS.filter(t => t.logo).map(t => [t.ch, t.logo]))
 const OFFLINE_SUB_OPTIONS = [
   { id: 'all', label: 'Overall' },
   { id: 'b2b', label: 'B2B' },
@@ -15162,12 +15164,12 @@ function CredTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
   )
 }
 
-function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
+function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false, id = 'firstcry', chName = 'Firstcry' }) { // also Nykaa / Scapia (mirrorMarkets.js)
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
-  const par = useSalesParity({ enabled: salesMobile, id: 'firstcry', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
-  const fc = data.firstcry || {}
+  const par = useSalesParity({ enabled: salesMobile, id, data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
+  const fc = data[id] || {}
   const t = fc.totals || {}
   const nDays = t.days || 1
   const rev = t.rev || 0
@@ -15286,7 +15288,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
     { label: 'AOV', value: fcFmtS(orders ? rev / orders : 0), spark: daily.map(d => (d.orders || 0) > 0 ? (d.rev || 0) / d.orders : null) },
     { label: 'ASP', value: fcFmtS(asp), spark: daily.map(d => (d.units || 0) > 0 ? (d.rev || 0) / d.units : null) },
     { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, spark: cancelPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? cancelPct / 100 : 0)) : daily.map(d => d.rev || 0) },
-    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) === 'bad' ? '#7A1A1A' : undefined },
+    { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, spark: returnPct > 0 ? daily.map(d => (d.rev || 0) * (rev > 0 ? returnPct / 100 : 0)) : daily.map(d => d.rev || 0), accent: metricStatus('returnPct', returnPct, { channel: chName }) === 'bad' ? '#7A1A1A' : undefined },
   ]
 
   // Mobile + tablet (< 1024px, phone landscape): the shared Sales mobile view, same values as the tiles
@@ -15300,15 +15302,15 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
       aov: { label: 'AOV', def: 'Gross revenue ÷ orders.', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}` },
       asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: `₹${Math.round(asp).toLocaleString('en-IN')}` },
       orders: { label: 'Orders', def: `${fmtN(units)} units.`, value: fmtN(orders), point: r => r.orders, fmtPoint: fmtN },
-      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) },
+      returnPct: { label: 'Returns %', tileLabel: 'Returns', def: `${fmt(totalReturnRev)} returned revenue.`, value: `${returnPct.toFixed(1)}%`, lowerIsBetter: true, status: metricStatus('returnPct', returnPct, { channel: chName }) },
       cancelPct: { label: 'Cancellation %', tileLabel: 'Cancel %', def: `${fmt(cancelRev)} cancelled revenue.`, value: `${cancelPct.toFixed(1)}%`, lowerIsBetter: true },
     }
     const mCat = mobileMatrix({ subCatData: subCatMatrixData, skuData: fcSkuMatrixResolved, subCatPrevMap, skuPrevMap: fc.skuPrevMap || {}, simpleReturns: true, netScale: fcMatrixNetScale, drrDays: daysInRange(rangeStart, rangeEnd) })
     const mData = { period: fmtDateRange(rangeStart, rangeEnd), regions: regionList(fc.regionRows), tiers: tierList(fc.tierRows), states: geoRows(enrichedStates, 'state'), cities: geoRows(enrichedCities, 'city'), categories: catRows, totalRev: rev, products: mCat.products, skus: mCat.skus }
-    return <SalesMobileView channel="firstcry" metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
+    return <SalesMobileView channel={id} metrics={applyParity(mMetrics, par)} par={par} trendRows={mTrend} start={rangeStart} end={rangeEnd} data={mData} />
   }
 
-  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={fcSkuMatrixResolved} title="Category Revenue Matrix · Firstcry" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={fc.skuPrevMap || {}} simpleReturns showReturnPct channel="firstcry" netScale={fcMatrixNetScale}  v2 /></DetailGate> }
+  if (matrixOnly) { return <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={fcSkuMatrixResolved} title="Category Revenue Matrix · Firstcry" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={fc.skuPrevMap || {}} simpleReturns showReturnPct channel={id} netScale={fcMatrixNetScale}  v2 /></DetailGate> }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="mob-only ads-kpi-list" style={{ flexDirection: 'column', gap: 8 }}>
@@ -15343,7 +15345,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
             { label: 'AOV', value: `₹${Math.round(orders ? rev / orders : 0).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ orders', badge: fcChgBadge(orders ? rev / orders : 0, fcPrevOrders > 0 ? fcPrevRev / fcPrevOrders : 0) },
             { label: 'ASP', value: `₹${Math.round(asp).toLocaleString('en-IN')}`, sub: 'Gross rev ÷ units', badge: fcChgBadge(asp, fcPrevUnits > 0 ? fcPrevRev / fcPrevUnits : 0) },
             { label: 'Orders', value: fmtN(orders), sub: `${fmtN(units)} units`, badge: fcChgBadge(orders, fcPrevOrders) },
-            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: metricStatus('returnPct', returnPct, { channel: 'Firstcry' }) === 'bad' ? '#7A1A1A' : undefined },
+            { label: 'Returns %', value: `${returnPct.toFixed(1)}%`, sub: `${fmt(totalReturnRev)} rev`, accent: metricStatus('returnPct', returnPct, { channel: chName }) === 'bad' ? '#7A1A1A' : undefined },
             { label: 'Cancellation %', value: `${cancelPct.toFixed(1)}%`, sub: `${fmt(cancelRev)} rev`, accent: cancelPct > 10 ? '#7A1A1A' : undefined },
           ].map(k => (
             <div key={k.label} className="kpi-card" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
@@ -15462,7 +15464,7 @@ function FirstcryTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
         )
       })()}
 
-      <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={fcSkuMatrixResolved} title="Category Revenue Matrix · Firstcry" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={fc.skuPrevMap || {}} simpleReturns showReturnPct channel="firstcry" netScale={fcMatrixNetScale} /></DetailGate>
+      <DetailGate label="Loading category matrix" height={220}><FlatCategoryProductMatrix rangeStart={rangeStart} rangeEnd={rangeEnd} catData={catMatrixData} subCatData={subCatMatrixData} skuData={fcSkuMatrixResolved} title="Category Revenue Matrix · Firstcry" catPrevMap={catPrevMap} subCatPrevMap={subCatPrevMap} skuPrevMap={fc.skuPrevMap || {}} simpleReturns showReturnPct channel={id} netScale={fcMatrixNetScale} /></DetailGate>
 
       <div className="g-2" style={{ alignItems: 'stretch' }}>
         <DetailGate label="Loading top states & cities" height={360}><ShopifyGeoRichTable title="Top States" rows={enrichedStates} firstKey="state" firstLabel="State" rtoLabel="Return %" /></DetailGate>
@@ -16240,6 +16242,8 @@ function ChannelTab({ matrixOnly = false, data, channel, filters, setFilters, ch
   if (channel === 'Zepto') return <ZeptoTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'CRED') return <CredTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'Firstcry') return <FirstcryTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+  const mirror = MIRROR_MARKETS.find(m => m.channel === channel)
+  if (mirror) return <FirstcryTab key={mirror.id} id={mirror.id} chName={mirror.channel} matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'Myntra') return <MyntraTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" data={{ intl: { rev: data.international?.totals?.rev || 0, orders: data.international?.totals?.orders || 0 } }} /> : <InternationalPlaceholderTab />
   const chOrders = data.orders.filter(o => o.channel === channel)
@@ -16475,7 +16479,7 @@ function FilterIconPopover({ children, activeCount, drawer = false, chips = null
   )
 }
 
-const SALES_KEY_MAP = { 'all': 'sales:all', 'shopify': 'sales:shopify', 'ebo': 'sales:ebo', 'amazon': 'sales:amazon', 'flipkart': 'sales:flipkart', 'blinkit': 'sales:blinkit', 'cred': 'sales:cred', 'firstcry': 'sales:firstcry', 'instamart': 'sales:instamart', 'zepto': 'sales:zepto', 'myntra': 'sales:myntra', 'international': 'sales:international', 'offline': 'sales:offline' }
+const SALES_KEY_MAP = { 'all': 'sales:all', 'shopify': 'sales:shopify', 'ebo': 'sales:ebo', 'amazon': 'sales:amazon', 'flipkart': 'sales:flipkart', 'blinkit': 'sales:blinkit', 'cred': 'sales:cred', 'firstcry': 'sales:firstcry', 'nykaa': 'sales:nykaa', 'scapia': 'sales:scapia', 'instamart': 'sales:instamart', 'zepto': 'sales:zepto', 'myntra': 'sales:myntra', 'international': 'sales:international', 'offline': 'sales:offline' }
 const SALES_PREV_DETAILS = ['sales_detail']
 function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFilters, activeTab, setActiveTab, fetchData, channelView, setChannelView, offlineSub, setOfflineSub, shopifyView, setShopifyView, d2cSubChannelFromUrl, onD2cSubChange, allowedTabs, subCatFirstOrderMap = {}, setPage, onMenu }) {
   const allowedSalesTabs = TABS.filter(t => !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[t.id]))
@@ -17031,28 +17035,31 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   // ── FirstCry ─────────────────────────────────────────────────────────────
   const handleFcExport = (type) => {
     setFcExportOpen(false)
-    const fc = (filteredData || {}).firstcry || {}
+    // Also Nykaa / Scapia (mirrorMarkets.js): the open tab's data, name and file prefix.
+    const mk = MIRROR_MARKETS.find(m => m.id === activeTab)
+    const fcId = mk ? mk.id : 'firstcry', fcLabel = mk ? mk.name : 'FirstCry'
+    const fc = (filteredData || {})[fcId] || {}
     const dateTag = `${filters.start}_${filters.end}`
     const stTotal = fc.stateTotal || (fc.states||[]).reduce((s,x) => s+x.rev, 0)
     const ctTotal = fc.cityTotal || (fc.cities||[]).reduce((s,x) => s+x.rev, 0)
     const { stSheet, ctSheet } = _buildMktGeoSheets(fc.states, fc.cities, stTotal, ctTotal)
     if (type === 'sku') {
       const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(_buildMktSkuRows('FirstCry', fc.skuMatrix)), 'Category SKU')
-      XLSX.writeFile(wb, `firstcry_sku_${dateTag}.xlsx`)
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(_buildMktSkuRows(fcLabel, fc.skuMatrix)), 'Category SKU')
+      XLSX.writeFile(wb, `${fcId}_sku_${dateTag}.xlsx`)
     } else if (type === 'states') {
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stSheet), 'Top States')
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ctSheet), 'Top Cities')
-      XLSX.writeFile(wb, `firstcry_geo_${dateTag}.xlsx`)
+      XLSX.writeFile(wb, `${fcId}_geo_${dateTag}.xlsx`)
     } else if (type === 'all') {
       const dailyRows = (fc.daily||[]).map(r => ({ 'Date': r.date, 'Orders': r.orders||0, 'Units': r.units||0, 'Gross Revenue': Math.round(r.rev||0), 'Net Revenue': Math.round(r.excRev||0) }))
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailyRows), 'Day-wise')
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(_buildMktSkuRows('FirstCry', fc.skuMatrix)), 'Category SKU')
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(_buildMktSkuRows(fcLabel, fc.skuMatrix)), 'Category SKU')
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stSheet), 'Top States')
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ctSheet), 'Top Cities')
-      XLSX.writeFile(wb, `firstcry_full_export_${dateTag}.xlsx`)
+      XLSX.writeFile(wb, `${fcId}_full_export_${dateTag}.xlsx`)
     }
   }
 
@@ -17447,7 +17454,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     if (activeTab === 'ebo') return <EBOTab {...common} />
     if (activeTab === 'offline') return <OfflineTab {...common} sub={offlineSub} setSub={setOfflineSub} />
     if (activeTab === 'amazon') return <ChannelTab {...common} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />
-    const name = { flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra' }[activeTab]
+    const name = { flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.id, m.channel])), instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra' }[activeTab]
     return name ? <ChannelTab {...common} channel={name} /> : null
   }
 
@@ -17456,7 +17463,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   useEffect(() => {
     if (!onMenu) return
     const std = [['sku', 'Category SKU'], ['states', 'Top States & Cities'], ['all', 'Full Export']]
-    const handlers = { amazon: handleAmzExport, flipkart: handleFKExport, blinkit: handleBlExport, instamart: handleInsExport, zepto: handleZtExport, cred: handleCrExport, firstcry: handleFcExport, myntra: handleMnExport, offline: handleOffExport }
+    const handlers = { amazon: handleAmzExport, flipkart: handleFKExport, blinkit: handleBlExport, instamart: handleInsExport, zepto: handleZtExport, cred: handleCrExport, firstcry: handleFcExport, ...Object.fromEntries(MIRROR_IDS.map(id => [id, handleFcExport])), myntra: handleMnExport, offline: handleOffExport }
     const opts = activeTab === 'shopify' ? [['sku', 'Day-wise & SKU'], ['states', 'Top States & Cities'], ['all', 'Full Export']]
       : activeTab === 'all' ? [['channel', 'Revenue by Channel'], ['category', 'Category Revenue Matrix'], ['states', 'Top States & Cities'], ['all', 'Full Export']]
       : activeTab === 'amazon' ? std.filter(([key]) => !(key === 'states' && channelView === 'vc'))
@@ -17659,7 +17666,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
                 )}
               </div>
             )}
-            {activeTab === 'firstcry' && (
+            {(activeTab === 'firstcry' || MIRROR_IDS.includes(activeTab)) && (
               <div style={{ position: 'relative' }}>
                 <button disabled={!salesDetailReady} title={salesDetailReady ? undefined : 'Available once the detail data has loaded'} onClick={() => setFcExportOpen(o => !o)} style={{ opacity: salesDetailReady ? 1 : 0.5,  fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 8, border: `1px solid ${C.border2}`, background: C.card, color: C.t1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
                   ↓ Export <span style={{ fontSize: 10, color: C.t3 }}>▾</span>
@@ -17813,6 +17820,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         {!v2Chan && activeTab === 'blinkit' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Blinkit" />}
         {!v2Chan && activeTab === 'cred' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="CRED" />}
         {!v2Chan && activeTab === 'firstcry' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Firstcry" />}
+        {!v2Chan && MIRROR_MARKETS.filter(m => m.id === activeTab).map(m => <ChannelTab key={m.id} rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel={m.channel} />)}
         {!v2Chan && activeTab === 'instamart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Instamart" />}
         {!v2Chan && activeTab === 'zepto' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Zepto" />}
         {!v2Chan && activeTab === 'myntra' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Myntra" />}
@@ -18063,7 +18071,7 @@ function IntelPage({ data }) {
 
 
 // ── Main App ──────────────────────────────────────────────────
-const TAB_TO_CHANNEL = { blinkit: 'Blinkit', instamart: 'Instamart', zepto: 'Zepto', cred: 'CRED', firstcry: 'Firstcry' }
+const TAB_TO_CHANNEL = { blinkit: 'Blinkit', instamart: 'Instamart', zepto: 'Zepto', cred: 'CRED', firstcry: 'Firstcry', ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.id, m.channel])) }
 
 // ── CustomerPage ──────────────────────────────────────────────
 // NEW BACKEND FIELDS NEEDED — checklist for /api/customer:
@@ -21143,7 +21151,7 @@ function AppInner() {
   const hasPulse = PULSE_WHITELIST.includes(userEmail) || (allowedTabs || []).includes('ask');
   // Admins get null (all tabs) but pulse is added/removed based on whitelist
   const effectiveTabs = isAdmin
-    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','customer:agent-activity','documents'])
+    ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:nykaa','sales:scapia','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','customer:agent-activity','documents'])
     : normalizeTabs(allowedTabs) // the old single Product Cost key reads as the four source keys
 
   return <FeedbackProvider session={session} profile={profile}><Dashboard session={session} profile={profile} allowedTabs={effectiveTabs} onSignOut={() => setSession(null)} onProfileUpdated={() => supabase.from('user_profiles').select('*').eq('user_id', session.user.id).single().then(({ data }) => { if (data) setProfile(data) })} /></FeedbackProvider>
@@ -21322,7 +21330,7 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs, v2 = false }) {
   )
 }
 
-const SALES_KEYS = ['sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline']
+const SALES_KEYS = ['sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:nykaa','sales:scapia','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline']
 const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred']
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
@@ -21482,7 +21490,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const setInvTab = (tab) => goTo('inventory', tab)
   const defaultSalesTab = (() => {
     if (!allowedTabs) return 'all'
-    const tabOrder = ['all','shopify','ebo','amazon','flipkart','blinkit','cred','firstcry','instamart','zepto','myntra','international','offline']
+    const tabOrder = ['all','shopify','ebo','amazon','flipkart','blinkit','cred','firstcry','nykaa','scapia','instamart','zepto','myntra','international','offline']
     return tabOrder.find(t => allowedTabs.includes(SALES_KEY_MAP[t])) || 'all'
   })()
   const activeTab = page === 'sales' ? (urlSub || defaultSalesTab) : defaultSalesTab
@@ -21498,7 +21506,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const canPnlChannel = hasPnlAccess(allowedTabs)
   const defaultPnlTab = !canPnlChannel && canProductCost ? 'product-cost' : (() => {
     if (!allowedTabs) return 'all'
-    const tabOrder = ['all','shopify','ebo','amazon','flipkart','blinkit','cred','firstcry','instamart','zepto','myntra','international','offline']
+    const tabOrder = ['all','shopify','ebo','amazon','flipkart','blinkit','cred','firstcry','nykaa','scapia','instamart','zepto','myntra','international','offline']
     const pnlKeyMap = { 'all': 'pnl:all', 'shopify': 'pnl:shopify', 'ebo': 'pnl:ebo', 'amazon': 'pnl:amazon', 'flipkart': 'pnl:flipkart', 'blinkit': 'pnl:blinkit', 'cred': 'pnl:cred', 'firstcry': 'pnl:firstcry', 'instamart': 'pnl:instamart', 'zepto': 'pnl:zepto', 'myntra': 'pnl:myntra', 'international': 'pnl:international', 'offline': 'pnl:offline' }
     return tabOrder.find(t => allowedTabs.includes(pnlKeyMap[t])) || 'all'
   })()

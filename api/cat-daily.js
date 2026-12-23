@@ -21,6 +21,8 @@ export default async function handler(req, res) {
     zepto:     `Channel='Zepto'`,
     cred:      `Channel='CRED'`,
     firstcry:  `Channel='Firstcry'`,
+    nykaa:     `Channel='Nykaa'`,
+    scapia:    `Channel='Scapia'`,
     myntra:    `Channel='Myntra'`,
     offline:   `Channel='offline_sales'`,
   }

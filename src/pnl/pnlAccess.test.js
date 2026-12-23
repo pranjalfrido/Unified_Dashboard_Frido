@@ -91,15 +91,15 @@ describe('P&L access: the permission tree', () => {
     // Sales & Ads keeps Sales and Ads only (its Select all no longer reaches P&L)
     expect(getAllLeafKeys(PERMISSION_TREE.find(n => n.key === 'sales')).some(k => k.startsWith('pnl'))).toBe(false)
   })
-  // 67 = 62 + the five Overview section keys (overview:sales, :ads, :customers, :inventory, :logistics). 62 = 60 on main before this branch (55 + keys added by other merged features) + Packaging + customer:agent-activity (main #153).
-  it('counts: P&L Analytics "x of 19" on the phone (+ Packaging); every grantable tab = 67', async () => {
+  // 69 = 67 + Sales Nykaa and Scapia (sales:nykaa, sales:scapia). 67 = 62 + the five Overview section keys (overview:sales, :ads, :customers, :inventory, :logistics). 62 = 60 on main before this branch (55 + keys added by other merged features) + Packaging + customer:agent-activity (main #153).
+  it('counts: P&L Analytics "x of 19" on the phone (+ Packaging); every grantable tab = 69', async () => {
     const { accessSections, sectionKeys, allTabKeys, permMapOf } = await import('../profile/profileShared.js')
     const sec = accessSections('someone@example.com')
     const p = sec.find(s => s.label === 'P&L Analytics')
     expect(sectionKeys(p)).toHaveLength(19)
     expect(p.groups.map(g => [g.label, g.leaves.length])).toEqual([['Channel-wise P&L', 13], ['Product Cost Analysis', 5], ['Product Cost review', 1]])
     expect(sec.map(s => s.label).slice(0, 5)).toEqual(['Overview', 'Sales', 'Ads', 'P&L Analytics', 'Logistics'])
-    expect(allTabKeys('someone@example.com')).toHaveLength(67)
+    expect(allTabKeys('someone@example.com')).toHaveLength(69)
     // member list counts: the old single key counts as its four sources; nothing else changes
     const m = permMapOf([{ user_id: 'a', tab: 'pnl:all' }, { user_id: 'a', tab: 'overview' }, { user_id: 'b', tab: 'pnl:product-cost' }, { user_id: 'c', tab: 'pnl' }])
     expect(m.a).toEqual(['pnl:all', 'overview'])

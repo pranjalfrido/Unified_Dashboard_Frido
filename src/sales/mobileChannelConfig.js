@@ -51,6 +51,8 @@ export const SALES_MOBILE = {
   zepto: QUICK,
   cred: MARKET,
   firstcry: MARKET,
+  nykaa: MARKET,
+  scapia: MARKET,
   myntra: { ...MARKET, tiles: ['gross', 'net', 'orders', 'units', 'dailyNet', 'aov', 'asp', 'activeProducts', 'returnPct', 'cancelPct'] },
   offline: { tiles: ['gross', 'net', 'orders', 'units', 'credit', 'returnPct', 'aov', 'asp', 'dailyNet', 'upo'], deltas: true, sections: ['categories', 'regionTier', 'geo'], productSorts: BASE, sku: true },
   international: { placeholder: { title: 'International sales', text: 'Calculation pending. International orders have their own channel since Aug 2026; the Sales breakdown is not built yet.' } },

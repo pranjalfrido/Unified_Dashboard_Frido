@@ -50,7 +50,7 @@ export const PNL_RULE_BAR_OVERRIDES = {
 }
 export const PNL_CHANNEL_GROUP = {
   shopify: 'd2c', amazon: 'marketplace', flipkart: 'marketplace', myntra: 'marketplace',
-  blinkit: 'quick', instamart: 'quick', zepto: 'quick', cred: 'smallMarket', firstcry: 'smallMarket',
+  blinkit: 'quick', instamart: 'quick', zepto: 'quick', cred: 'smallMarket', firstcry: 'smallMarket', nykaa: 'smallMarket', scapia: 'smallMarket',
   ebo: 'store', offline: 'store',
 }
 // A product is only checked if it has at least this share of the tab's gross revenue OR this many
@@ -127,7 +127,7 @@ export const ALERT_RULES = {
   // #7 Channel with 0 orders (sales per channel) — backtest: CRED (5/90 true-zero days, 5.6%) and
   // Firstcry (11/90, 12.2%) are naturally thin/intermittent channels, excluded per the backtest's
   // recommendation; all other Sales channels checked for a true 0-orders day. approved 2026-10-31.
-  zeroOrderExcludeChannels: ['CRED', 'Firstcry'],
+  zeroOrderExcludeChannels: ['CRED', 'Firstcry', 'Nykaa', 'Scapia'],
   // #9 Ads: spend with no sales (ads:<channel>) — backtest: already well-calibrated (1/~90
   // channel-days fired); keep ADS_RULES.noSalesSpend/noSalesRoas as-is, reused directly, no new
   // constant needed here. approved 2026-10-31.
@@ -283,7 +283,7 @@ export const DESKTOP_METRIC_TARGETS = {
 export const returnPctByChannel = {
   Shopify: { amber: 23, red: 25 }, Amazon: { amber: 18, red: 20 }, Flipkart: { amber: 13, red: 15 }, Myntra: { amber: 13, red: 15 },
   Blinkit: { amber: 3, red: 5 }, Instamart: { amber: 3, red: 5 }, Zepto: { amber: 3, red: 5 },
-  CRED: { amber: 8, red: 10 }, Firstcry: { amber: 8, red: 10 }, EBO: { amber: 8, red: 10 }, offline_sales: { amber: 8, red: 10 },
+  CRED: { amber: 8, red: 10 }, Firstcry: { amber: 8, red: 10 }, Nykaa: { amber: 8, red: 10 }, Scapia: { amber: 8, red: 10 }, EBO: { amber: 8, red: 10 }, offline_sales: { amber: 8, red: 10 },
 }
 
 // Status ('good' | 'warn' | 'bad' | null) for the desktop keys above; null target or value = neutral.

@@ -8,6 +8,7 @@ import { offlineNet } from '../../offlineNet.js'
 import { resolvedAggWhere } from '../../../api/_resolvedAgg.js'
 import { d2cSubNet } from '../../../api/_d2cNet.js'
 import { vcGrossOf } from '../vcGross.js'
+import { MIRROR_MARKETS } from '../../config/mirrorMarkets.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
@@ -23,6 +24,8 @@ export const CHANNELS = {
   zepto: { id: 'zepto', name: 'Zepto', key: 'Zepto', dailyKeys: ['Zepto'], skuCh: ['Zepto'], obj: 'zepto', catDaily: 'zepto', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
   cred: { id: 'cred', name: 'CRED', key: 'CRED', dailyKeys: ['CRED'], skuCh: ['CRED'], obj: 'cred', catDaily: 'cred', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
   firstcry: { id: 'firstcry', name: 'Firstcry', key: 'Firstcry', dailyKeys: ['Firstcry'], skuCh: ['Firstcry'], obj: 'firstcry', catDaily: 'firstcry', entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] },
+  // Nykaa, Scapia: reported exactly like Firstcry (src/config/mirrorMarkets.js).
+  ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.id, { id: m.id, name: m.name, key: m.channel, dailyKeys: [m.channel], skuCh: [m.channel], obj: m.id, catDaily: m.id, entity: 'Categories', kpis: ['net', 'orders', 'aov', 'asp', 'returns'] }])),
   offline: { id: 'offline', name: 'Offline', key: 'offline_sales', dailyKeys: ['offline_sales'], skuCh: ['offline_sales'], obj: 'offline', catDaily: 'offline', entity: 'Sub-channels', kpis: ['net', 'orders', 'aov', 'asp', 'upo', 'credit', 'returns'], noDaily: true },
   international: { id: 'international', name: 'International', key: 'International', dailyKeys: ['International'], skuCh: ['International'], obj: 'international', entity: 'Categories', kpis: [], pending: true },
 }

@@ -2,6 +2,7 @@ import { applyD2cSubChannelNet } from './_d2cNet.js'
 import { splitRollupRows, ROLLUP_KEYS, prevSummaryBySub, prevDailyBySub, catPrevBySub, subCatPrevBySub, skuPrevBySub, stateMapBySub, cityRowsBySub, regionRowsBySub, tierRowsBySub } from './_subChannelRollup.js'
 import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
 import { buildRollingRateMap, resolveDailySkuComponents, CHANNEL_COMPONENTS } from './_returnComponents.js'
+import { MIRROR_MARKETS, MIRROR_CHANNELS, addMirrorQueries, asFirstcryRows } from '../src/config/mirrorMarkets.js'
 import { getPool } from './_db.js'
 import { getStoreIdMap, getStoreCosts, getCostForMonth, storeNameFor } from './_store_pnl.js'
 import { getPhaseDef, pickPhaseFields } from './_bqPhases.js'
@@ -870,7 +871,7 @@ async function handlerCore(req, res) {
     // prevAmzSC + prevAmzVC merged — saves 1 prevBase scan; result has rows keyed by SubChannel
     prevAmzSC: `WITH q AS (${prevBase}) SELECT SubChannel, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT CASE WHEN COALESCE(Order_Status,'') != 'Cancelled' THEN OrderId END) AS orders, SUM(CASE WHEN COALESCE(Order_Status,'') != 'Cancelled' THEN ItemQty ELSE 0 END) AS units, SUM(CASE WHEN fulfillment_channel='Amazon' THEN SellingPrice_Inc_GST ELSE 0 END) AS fba_rev, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancelled_orders, COUNT(DISTINCT CASE WHEN FulfilmentStatus='Shipped' THEN OrderId END) AS shipped_orders FROM q WHERE SubChannel IN ('Amazon Seller Central','Amazon Vendor Central') GROUP BY SubChannel`,
     // prevXxxDaily (10 queries) merged into one — confirmed perfect match by compare-prev-daily-merge.mjs
-    prevDailyByChannel: `WITH q AS (${prevBase}) SELECT CAST(OrderDate AS STRING) AS date, Channel, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel IN ('Amazon','Flipkart','Blinkit','Instamart','Zepto','CRED','Firstcry','Myntra','Retail','International') GROUP BY date, Channel ORDER BY date`,
+    prevDailyByChannel: `WITH q AS (${prevBase}) SELECT CAST(OrderDate AS STRING) AS date, Channel, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel IN ('Amazon','Flipkart','Blinkit','Instamart','Zepto','CRED','Firstcry','Myntra','Retail','International',${MIRROR_CHANNELS.map(c => `'${c}'`).join(',')}) GROUP BY date, Channel ORDER BY date`,
     prevFk: `WITH q AS (${prevBase}) SELECT SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS units, SUM(CASE WHEN SubChannel='FBF' THEN SellingPrice_Inc_GST ELSE 0 END) AS fbf_rev, SUM(CASE WHEN SubChannel!='FBF' THEN SellingPrice_Inc_GST ELSE 0 END) AS nonfbf_rev, COUNT(DISTINCT CASE WHEN FulfilmentStatus='Cancelled' THEN OrderId END) AS cancel_orders, ROUND(SUM(CASE WHEN Order_Status IN ('Return','RTO') THEN ABS(SellingPrice_Inc_GST) ELSE 0 END),0) AS return_rev, ROUND(SUM(CASE WHEN FulfilmentStatus != 'Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END),0) AS delivered_rev FROM q WHERE Channel='Flipkart'`,
     // prevFkDaily removed — merged into prevDailyByChannel
     // prevBl + prevIn + prevZp merged — saves 2 prevBase scans; rows keyed by Channel
@@ -1701,6 +1702,8 @@ async function handlerCore(req, res) {
     // fields were measured to depend on; no phase (or an unrecognised one) runs every query and
     // returns the full response exactly as before. byChannel/byDate are part of every phase's list —
     // chMap/netRevenueCalc/dailyArr are built from them unconditionally further down.
+    // Nykaa / Scapia: Firstcry's queries again with their own Channel filter (src/config/mirrorMarkets.js).
+    addMirrorQueries(queries)
     const phaseDef = getPhaseDef(phase)
     const filteredQueries = phaseDef
       ? Object.fromEntries(Object.entries(queries).filter(([k]) => phaseDef.queries.has(k)))
@@ -2710,30 +2713,74 @@ async function handlerCore(req, res) {
       if (!crResolvedByCatSubCat[subCatKey]._seen.has(row.sku)) { crResolvedByCatSubCat[subCatKey]._seen.add(row.sku); crResolvedByCatSubCat[subCatKey].cancelRev += resolved.cancelRev; crResolvedByCatSubCat[subCatKey].returnRev += resolved.returnRev; crResolvedByCatSubCat[subCatKey].cancelUnits += resolved.cancelUnits; crResolvedByCatSubCat[subCatKey].returnUnits += resolved.returnUnits }
     })
 
-    const fcResolvedForMaps = resolveDailySkuComponents(
-      (r.fcDailySKUComponents || []).map(x => ({ sku: x.sku, order_date: x.order_date, category: x.category || 'Others', subCategory: x.subcategory || 'Others', gross_inc_gst: x.gross_inc_gst, units: x.units, return_rev: x.return_rev, cancel_rev: x.cancel_rev })),
-      buildRollingRateMap(r.fcComponentRateMature || [], CHANNEL_COMPONENTS.firstcry),
-      CHANNEL_COMPONENTS.firstcry,
-    )
-    const fcResolvedBySku = {} // sku -> {cancelRev, returnRev, cancelUnits, returnUnits}
-    fcResolvedForMaps.forEach(row => {
-      const e = fcResolvedBySku[row.sku] || (fcResolvedBySku[row.sku] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0 })
-      e.cancelRev += row.components?.cancel?.rev || 0
-      e.returnRev += row.components?.return?.rev || 0
-      e.cancelUnits += row.components?.cancel?.units || 0
-      e.returnUnits += row.components?.return?.units || 0
-    })
-    const fcResolvedByCatSubCat = {} // 'Category' or 'Category::SubCategory' -> same shape as fcResolvedBySku, SKU-deduped
-    fcResolvedForMaps.forEach(row => {
-      const cat = row.category || 'Others', sc = row.subCategory || 'Others'
-      const resolved = fcResolvedBySku[row.sku]
-      if (!resolved) return
-      if (!fcResolvedByCatSubCat[cat]) fcResolvedByCatSubCat[cat] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
-      const subCatKey = `${cat}::${sc}`
-      if (!fcResolvedByCatSubCat[subCatKey]) fcResolvedByCatSubCat[subCatKey] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
-      if (!fcResolvedByCatSubCat[cat]._seen.has(row.sku)) { fcResolvedByCatSubCat[cat]._seen.add(row.sku); fcResolvedByCatSubCat[cat].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[cat].returnRev += resolved.returnRev; fcResolvedByCatSubCat[cat].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[cat].returnUnits += resolved.returnUnits }
-      if (!fcResolvedByCatSubCat[subCatKey]._seen.has(row.sku)) { fcResolvedByCatSubCat[subCatKey]._seen.add(row.sku); fcResolvedByCatSubCat[subCatKey].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[subCatKey].returnRev += resolved.returnRev; fcResolvedByCatSubCat[subCatKey].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[subCatKey].returnUnits += resolved.returnUnits }
-    })
+    // Firstcry's resolved maps and payload object, as one function so the markets reported exactly like it
+    // (Nykaa, Scapia: src/config/mirrorMarkets.js) get the very same object from their own rows.
+    // `r` here is the query results with that market's rows under Firstcry's keys (asFirstcryRows).
+    const firstcryObject = (r, channel) => {
+      const fcResolvedForMaps = resolveDailySkuComponents(
+        (r.fcDailySKUComponents || []).map(x => ({ sku: x.sku, order_date: x.order_date, category: x.category || 'Others', subCategory: x.subcategory || 'Others', gross_inc_gst: x.gross_inc_gst, units: x.units, return_rev: x.return_rev, cancel_rev: x.cancel_rev })),
+        buildRollingRateMap(r.fcComponentRateMature || [], CHANNEL_COMPONENTS.firstcry),
+        CHANNEL_COMPONENTS.firstcry,
+      )
+      const fcResolvedBySku = {} // sku -> {cancelRev, returnRev, cancelUnits, returnUnits}
+      fcResolvedForMaps.forEach(row => {
+        const e = fcResolvedBySku[row.sku] || (fcResolvedBySku[row.sku] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0 })
+        e.cancelRev += row.components?.cancel?.rev || 0
+        e.returnRev += row.components?.return?.rev || 0
+        e.cancelUnits += row.components?.cancel?.units || 0
+        e.returnUnits += row.components?.return?.units || 0
+      })
+      const fcResolvedByCatSubCat = {} // 'Category' or 'Category::SubCategory' -> same shape as fcResolvedBySku, SKU-deduped
+      fcResolvedForMaps.forEach(row => {
+        const cat = row.category || 'Others', sc = row.subCategory || 'Others'
+        const resolved = fcResolvedBySku[row.sku]
+        if (!resolved) return
+        if (!fcResolvedByCatSubCat[cat]) fcResolvedByCatSubCat[cat] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
+        const subCatKey = `${cat}::${sc}`
+        if (!fcResolvedByCatSubCat[subCatKey]) fcResolvedByCatSubCat[subCatKey] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
+        if (!fcResolvedByCatSubCat[cat]._seen.has(row.sku)) { fcResolvedByCatSubCat[cat]._seen.add(row.sku); fcResolvedByCatSubCat[cat].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[cat].returnRev += resolved.returnRev; fcResolvedByCatSubCat[cat].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[cat].returnUnits += resolved.returnUnits }
+        if (!fcResolvedByCatSubCat[subCatKey]._seen.has(row.sku)) { fcResolvedByCatSubCat[subCatKey]._seen.add(row.sku); fcResolvedByCatSubCat[subCatKey].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[subCatKey].returnRev += resolved.returnRev; fcResolvedByCatSubCat[subCatKey].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[subCatKey].returnUnits += resolved.returnUnits }
+      })
+      return {
+        // ── Resolved per-component Return Revenue/Net Revenue, SKU x day grain (NEW, additive,
+        // 2026-10-22) — Firstcry has only a Return status, single-component resolution.
+        resolvedDailySKU: fcResolvedForMaps,
+        // Shared measures layer — same formula as Shopify/EBO/Amazon SC/All tab.
+        netCalc: (() => {
+          const m = computeNetRevenueMeasures(r.fcTotals?.[0] || {})
+          return { gross: m.grossIncGst, excRev: m.grossExcGst, cancelRev: m.cancelRev, returnRev: m.returnRev, cirRev: m.cirRev, rtoRev: m.rtoRev, netRev: m.netRevenueExcGst, gstCollected: m.gstAmount }
+        })(),
+        prevNetCalc: (() => { const m = computeNetRevenueMeasures(r.prevFc?.[0] || {}); return { netRev: m.netRevenueExcGst, gstCollected: m.gstAmount } })(),
+        prevRev: parseFloat(r.prevFc?.[0]?.rev) || 0,
+        prevExcRev: parseFloat(r.prevFc?.[0]?.exc_rev) || 0,
+        prevOrders: parseInt(r.prevFc?.[0]?.orders) || 0,
+        prevUnits: parseInt(r.prevFc?.[0]?.units) || 0,
+        prevSkus: parseInt(r.prevFc?.[0]?.skus) || 0,
+        prevCities: parseInt(r.prevFc?.[0]?.cities) || 0,
+        prevDaily: prevDailyByChannelMap[channel] || [],
+        totals: r.fcTotals?.[0] ? { orders: parseInt(r.fcTotals[0].orders)||0, units: parseInt(r.fcTotals[0].units)||0, rev: parseFloat(r.fcTotals[0].rev)||0, excRev: parseFloat(r.fcTotals[0].exc_rev)||0, skus: parseInt(r.fcTotals[0].skus)||0, cities: parseInt(r.fcTotals[0].cities)||0, days: parseInt(r.fcTotals[0].days)||0 } : {},
+        daily: (r.fcDaily || []).map(x => ({ date: x.date, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
+        skus: (r.fcSKUs || []).map(x => ({ sku: x.sku, name: x.sku_name, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0 })),
+        // cancelRev/returnRev added to categories and overridden on subCategories/skuMatrix from
+        // fcResolvedByCatSubCat/fcResolvedBySku (built above, same resolved engine as
+        // resolvedDailySKU) — confirmed bug fix 2026-10-22. categories/skuMatrix previously had no
+        // cancelRev/returnRev fields at all.
+        categories: (r.fcCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[x.category]; return { category: x.category, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? 0, returnRev: resolved?.returnRev ?? 0, cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
+        subCategories: (r.fcSubCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[`${x.category}::${x.subcategory}`]; return { category: x.category, subcategory: x.subcategory, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? (parseFloat(x.cancel_rev)||0), rtoRev: parseFloat(x.rto_rev)||0, cirRev: parseFloat(x.cir_rev)||0, returnRev: resolved?.returnRev ?? (parseFloat(x.return_rev)||0), cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
+        skuMatrix: (() => { const m = {}; (r.fcSKUMatrix||[]).forEach(x => { const cat=x.category||'Others', sc=x.subcategory||'Others', sku=x.sku; const resolved = fcResolvedBySku[sku]; if(!m[cat])m[cat]={}; if(!m[cat][sc])m[cat][sc]={}; m[cat][sc][sku]={rev:parseFloat(x.rev)||0,excRev:parseFloat(x.exc_rev)||0,units:parseInt(x.units)||0,orders:parseInt(x.orders)||0,cancelRev:resolved?.cancelRev ?? 0,returnRev:resolved?.returnRev ?? 0,cancelUnits:resolved?.cancelUnits ?? 0,returnUnits:resolved?.returnUnits ?? 0} }); return m })(),
+        states: (r.fcStates || []).map(x => ({ state: x.state, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
+        statePrevMap: Object.fromEntries((r.fcStatesPrev || []).map(x => [x.state, parseFloat(x.rev)||0])),
+        stateTotal: (r.fcStates||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
+        cityTotal: (r.fcCities||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
+        catPrevMap: Object.fromEntries((r.fcCatPrev || []).map(x => [x.category, parseFloat(x.rev)||0])),
+        subCatPrevMap: (r.fcSubCatPrev || []).reduce((m,x) => { m[`${x.category}::${x.subcategory}`] = parseFloat(x.rev)||0; return m }, {}),
+        status: (r.fcStatus || []).map(x => ({ status: x.status, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0 })),
+        cities: (r.fcCities || []).map(x => ({ city: x.city, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
+        cityPrevMap: Object.fromEntries((r.fcCitiesPrev || []).map(x => [x.city, parseFloat(x.rev)||0])),
+        regionRows: (r.fcRegion || []).map(x => ({ name: x.region, region: x.region, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
+        tierRows: (r.fcTier || []).map(x => ({ name: `Tier ${x.city_tier}`, tier: parseInt(x.city_tier)||x.city_tier, label: x.tier_label, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
+      }
+    }
 
     const payload = {
       source: 'postgres-aggregated',
@@ -4024,45 +4071,8 @@ async function handlerCore(req, res) {
         subCatPrevMap: (r.intlSubCatPrev || []).reduce((m,x) => { m[`${x.category}::${x.subcategory}`] = parseFloat(x.rev)||0; return m }, {}),
         skuMatrix: (() => { const m = {}; (r.intlSKUMatrix||[]).forEach(x => { const cat=x.category||'Others', sc=x.subcategory||'Others', sku=x.sku; if(!m[cat])m[cat]={}; if(!m[cat][sc])m[cat][sc]={}; m[cat][sc][sku]={rev:parseFloat(x.rev)||0,excRev:parseFloat(x.exc_rev)||0,units:parseInt(x.units)||0,orders:parseInt(x.orders)||0} }); return m })(),
       },
-      firstcry: {
-        // ── Resolved per-component Return Revenue/Net Revenue, SKU x day grain (NEW, additive,
-        // 2026-10-22) — Firstcry has only a Return status, single-component resolution.
-        resolvedDailySKU: fcResolvedForMaps,
-        // Shared measures layer — same formula as Shopify/EBO/Amazon SC/All tab.
-        netCalc: (() => {
-          const m = computeNetRevenueMeasures(r.fcTotals?.[0] || {})
-          return { gross: m.grossIncGst, excRev: m.grossExcGst, cancelRev: m.cancelRev, returnRev: m.returnRev, cirRev: m.cirRev, rtoRev: m.rtoRev, netRev: m.netRevenueExcGst, gstCollected: m.gstAmount }
-        })(),
-        prevNetCalc: (() => { const m = computeNetRevenueMeasures(r.prevFc?.[0] || {}); return { netRev: m.netRevenueExcGst, gstCollected: m.gstAmount } })(),
-        prevRev: parseFloat(r.prevFc?.[0]?.rev) || 0,
-        prevExcRev: parseFloat(r.prevFc?.[0]?.exc_rev) || 0,
-        prevOrders: parseInt(r.prevFc?.[0]?.orders) || 0,
-        prevUnits: parseInt(r.prevFc?.[0]?.units) || 0,
-        prevSkus: parseInt(r.prevFc?.[0]?.skus) || 0,
-        prevCities: parseInt(r.prevFc?.[0]?.cities) || 0,
-        prevDaily: prevDailyByChannelMap['Firstcry'] || [],
-        totals: r.fcTotals?.[0] ? { orders: parseInt(r.fcTotals[0].orders)||0, units: parseInt(r.fcTotals[0].units)||0, rev: parseFloat(r.fcTotals[0].rev)||0, excRev: parseFloat(r.fcTotals[0].exc_rev)||0, skus: parseInt(r.fcTotals[0].skus)||0, cities: parseInt(r.fcTotals[0].cities)||0, days: parseInt(r.fcTotals[0].days)||0 } : {},
-        daily: (r.fcDaily || []).map(x => ({ date: x.date, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
-        skus: (r.fcSKUs || []).map(x => ({ sku: x.sku, name: x.sku_name, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0 })),
-        // cancelRev/returnRev added to categories and overridden on subCategories/skuMatrix from
-        // fcResolvedByCatSubCat/fcResolvedBySku (built above, same resolved engine as
-        // resolvedDailySKU) — confirmed bug fix 2026-10-22. categories/skuMatrix previously had no
-        // cancelRev/returnRev fields at all.
-        categories: (r.fcCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[x.category]; return { category: x.category, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? 0, returnRev: resolved?.returnRev ?? 0, cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
-        subCategories: (r.fcSubCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[`${x.category}::${x.subcategory}`]; return { category: x.category, subcategory: x.subcategory, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? (parseFloat(x.cancel_rev)||0), rtoRev: parseFloat(x.rto_rev)||0, cirRev: parseFloat(x.cir_rev)||0, returnRev: resolved?.returnRev ?? (parseFloat(x.return_rev)||0), cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
-        skuMatrix: (() => { const m = {}; (r.fcSKUMatrix||[]).forEach(x => { const cat=x.category||'Others', sc=x.subcategory||'Others', sku=x.sku; const resolved = fcResolvedBySku[sku]; if(!m[cat])m[cat]={}; if(!m[cat][sc])m[cat][sc]={}; m[cat][sc][sku]={rev:parseFloat(x.rev)||0,excRev:parseFloat(x.exc_rev)||0,units:parseInt(x.units)||0,orders:parseInt(x.orders)||0,cancelRev:resolved?.cancelRev ?? 0,returnRev:resolved?.returnRev ?? 0,cancelUnits:resolved?.cancelUnits ?? 0,returnUnits:resolved?.returnUnits ?? 0} }); return m })(),
-        states: (r.fcStates || []).map(x => ({ state: x.state, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
-        statePrevMap: Object.fromEntries((r.fcStatesPrev || []).map(x => [x.state, parseFloat(x.rev)||0])),
-        stateTotal: (r.fcStates||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
-        cityTotal: (r.fcCities||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
-        catPrevMap: Object.fromEntries((r.fcCatPrev || []).map(x => [x.category, parseFloat(x.rev)||0])),
-        subCatPrevMap: (r.fcSubCatPrev || []).reduce((m,x) => { m[`${x.category}::${x.subcategory}`] = parseFloat(x.rev)||0; return m }, {}),
-        status: (r.fcStatus || []).map(x => ({ status: x.status, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0 })),
-        cities: (r.fcCities || []).map(x => ({ city: x.city, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
-        cityPrevMap: Object.fromEntries((r.fcCitiesPrev || []).map(x => [x.city, parseFloat(x.rev)||0])),
-        regionRows: (r.fcRegion || []).map(x => ({ name: x.region, region: x.region, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
-        tierRows: (r.fcTier || []).map(x => ({ name: `Tier ${x.city_tier}`, tier: parseInt(x.city_tier)||x.city_tier, label: x.tier_label, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
-      },
+      firstcry: firstcryObject(r, 'Firstcry'),
+      ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.id, firstcryObject(asFirstcryRows(r, m), m.channel)])),
       zepto: {
         prevRev: parseFloat((r.prevBl||[]).find(x=>x.Channel==='Zepto')?.rev) || 0,
         prevExcRev: parseFloat((r.prevBl||[]).find(x=>x.Channel==='Zepto')?.exc_rev) || 0,
@@ -4529,6 +4539,7 @@ async function handlerCore(req, res) {
         EBO: payload.ebo?.resolvedDailySKU,
         CRED: payload.cred?.resolvedDailySKU,
         Firstcry: payload.firstcry?.resolvedDailySKU,
+        ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.channel, payload[m.id]?.resolvedDailySKU])),
       }
       Object.entries(resolvedByChannel).forEach(([ch, rows]) => {
         if (!rows || !rows.length || !chMap[ch]) return
@@ -4558,7 +4569,7 @@ async function handlerCore(req, res) {
       // Offline's Credit Notes (chMap.offline_sales.returnRev, set above) are added on too — a
       // credit note is a real return for the company, same as an e-commerce RTO/CIR/Cancelled/
       // Return (confirmed 2026-10-22).
-      payload.returnRev = resolvedByChannel.Amazon.concat(resolvedByChannel.Flipkart, resolvedByChannel.Myntra, resolvedByChannel.EBO, resolvedByChannel.CRED, resolvedByChannel.Firstcry).reduce((s, x) => s + (x?.components?.return?.rev || 0), 0) + (chMap['offline_sales']?.returnRev || 0)
+      payload.returnRev = resolvedByChannel.Amazon.concat(resolvedByChannel.Flipkart, resolvedByChannel.Myntra, resolvedByChannel.EBO, resolvedByChannel.CRED, resolvedByChannel.Firstcry, ...MIRROR_CHANNELS.map(c => resolvedByChannel[c])).reduce((s, x) => s + (x?.components?.return?.rev || 0), 0) + (chMap['offline_sales']?.returnRev || 0)
       payload.rtoRevDirect = payload.rtoRev
 
       // ── Cross-channel catMap/subCatMap (Overview's "Product Performance" table AND the Overall
