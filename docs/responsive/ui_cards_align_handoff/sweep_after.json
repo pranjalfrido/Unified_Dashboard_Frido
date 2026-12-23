@@ -1,0 +1,656 @@
+{
+ "overview@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_all@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "overview@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_all@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_shopify@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_shopify@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_ebo@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_ebo@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_amazon@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_amazon@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_flipkart@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_flipkart@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_blinkit@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_blinkit@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_cred@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_cred@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_firstcry@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_firstcry@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_instamart@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_instamart@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_zepto@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_zepto@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_myntra@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_myntra@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_international@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_international@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_offline@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_offline@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_myfrido@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_myfrido@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_mobility@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_mobility@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_amz_sc@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_amz_sc@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_amz_vc@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_amz_vc@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_returns@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_returns@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_offline_B2B@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_offline_B2B@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_offline_Stockist@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_offline_Stockist@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_offline_MTGT@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_offline_MTGT@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "sales_offline_Miscellaneous@1440": {
+  "rows": [],
+  "svgText": [
+   "India state map, darker means more sales . scale 0.85 (vb 459x367)"
+  ]
+ },
+ "sales_offline_Miscellaneous@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_all@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_all@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_shopify@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_shopify@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_ebo@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_ebo@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_amazon@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_amazon@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_flipkart@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_flipkart@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_blinkit@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_blinkit@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_cred@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_cred@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_firstcry@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_firstcry@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_instamart@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_instamart@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_myntra@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_zepto@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_zepto@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_international@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_international@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_myntra@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_offline@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_offline@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_amz_vc@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_amz_vc@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_off_stockist@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pnl_off_stockist@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_overall@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_overall@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_domestic@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_domestic@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_import@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_import@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_inhouse@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_inhouse@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_packaging@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "pc_packaging@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_all@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_all@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_D2C@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_D2C@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Amazon@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Amazon@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Flipkart@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Flipkart@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Myntra@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Myntra@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Blinkit@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Blinkit@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Zepto@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Zepto@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Instamart@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_CRED@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_CRED@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "ads_Instamart@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "inv_health@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "inv_health@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "inv_sa@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "inv_sa@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "inv_inward@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "inv_inward@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "logi_fwd@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "logi_fwd@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "logi_rev@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_overview@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_overview@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "logi_rev@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_b2c@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_b2c@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_ftl@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_ftl@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_3pl@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cost_3pl@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "alloc@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "alloc@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cn_received@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cn_received@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_overview@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_overview@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Acquisition@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Acquisition@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Retention@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Retention@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Purchasebehaviour@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Purchasebehaviour@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_SegmentsRFM@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_SegmentsRFM@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Spenddiscounts@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_overview@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "cust_Spenddiscounts@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_overview@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Volume@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Volume@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_SpeedSLA@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_SpeedSLA@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Calls@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Calls@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Demand@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Demand@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Pending@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_Pending@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_DetailedKPIs@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "agent@1440": {
+  "rows": [],
+  "svgText": []
+ },
+ "support_DetailedKPIs@390": {
+  "rows": [],
+  "svgText": []
+ },
+ "agent@390": {
+  "rows": [],
+  "svgText": []
+ }
+}

@@ -21,6 +21,7 @@ describe('MarginMatrix axis', () => {
         expect(Math.min(...ticks)).toBeGreaterThan(-100)
       }
       expect((html.match(/<path /g) || []).length).toBe(2)          // one arrow per pinned outlier
+      expect(html).not.toContain('viewBox')                         // drawn 1:1 in pixels: text is never scaled with the card width
       expect(html).toContain('CM1 -770.4% (off the scale)')
       expect(html).toContain('CM1 -768.9% (off the scale)')
       expect(html).toContain('CM1 -25.0%')                          // normal points keep their own title, in place

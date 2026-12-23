@@ -9,6 +9,7 @@ import { useViewAll } from '../../shell/useViewAll.js'
 import { PNL_MATERIALITY } from '../../config/metricTargets.js'
 import { matrixPoints } from '../../responsive/marginMatrixPoints.js'
 import { axisFor } from '../../shell/axisRule.js'
+import { useBoxSize } from '../../shell/useBoxSize.js'
 import EdgeArrow from '../../shell/EdgeArrow.jsx'
 
 // P&L desktop revamp, P1: "Where is margin leaking?" — the watchlist as a table (WatchlistV2) and the
@@ -29,10 +30,12 @@ const CSS = `
 .pv2 .wl .imp i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--dn)}
 .pv2 .wl .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;cursor:pointer;padding:2px 0;white-space:nowrap}
 .pv2 .wl .lk:hover{text-decoration:underline}
-.pv2 .mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.pv2 .mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .pv2 .mf .card{display:flex;flex-direction:column;min-height:0}
-.pv2 .mf .fx-scroll{flex:1 1 auto;min-height:0}
-.pv2 .fx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px;padding:6px 0;min-height:50px;box-sizing:border-box;border-bottom:1px solid var(--ln2)}
+.pv2 .mf .fx-scroll{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.pv2 .mf .fx-more{margin-top:auto}
+.pv2 .mf .foot{margin-top:6px}
+.pv2 .fx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px;padding:3px 0;min-height:40px;box-sizing:border-box;border-bottom:1px solid var(--ln2)}
 .pv2 .fx-row:last-child{border-bottom:0}
 .pv2 .fx-n{color:var(--mu);font-size:12px;font-weight:700;text-align:right}
 .pv2 .fx-nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -145,52 +148,58 @@ export function WatchlistV2({ m }) {
 // x is on a square-root scale (a few large products would squeeze the rest to the left edge): same as MarginMatrix.jsx
 function MatrixSvg({ rows, bar, onSelect }) {
   const { pts, median } = matrixPoints(rows, bar)
+  const [boxRef, box] = useBoxSize({ w: 600, h: 440 })
   if (!pts.length) return <div className="empty">No product has enough data to plot.</div>
   const maxX = Math.sqrt(Math.max(...pts.map(p => p.x)) * 1.05)
   // y axis: shared rule (src/shell/axisRule.js): range of the non-outlier products, at most 7 tick labels, outliers pinned to the edge with an arrow
   const ax = axisFor(pts.map(p => p.y), { include: [bar], maxTicks: 7, minSpan: 20 })
   const minY = ax.min, maxY = ax.max
-  const W = 600, H = 420, padL = 44, padB = 26, padT = 16, padR = 8
+  // Drawn 1:1 in screen pixels (W, H = the real box), so all text is the app's normal 11–12 px at any card width.
+  // The quadrant labels live in a strip above and below the plot, so a marker pinned to the edge never sits on a label.
+  const W = Math.max(320, box.w), H = Math.min(480, Math.max(420, box.h)), padL = 44, padR = 8, strip = 22, padT = strip, padB = strip + 20
   const sx = x => padL + (Math.sqrt(Math.max(0, x)) / maxX) * (W - padL - padR)
   const sy = y => padT + (1 - (y - minY) / (maxY - minY)) * (H - padT - padB)
   const ticks = ax.ticks
   const maxG = Math.max(...pts.map(p => p.x))
   const dotCol = y => (y < bar ? M.down : y < 40 ? M.g2 : M.green)
+  const lab = { fontSize: 11, fontWeight: 700, fill: C.t3 }
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Margin matrix: ${pts.length} products, revenue against CM1 %`} style={{ display: 'block' }}>
-      {ticks.map(t => (
-        <g key={t}><line x1={padL} x2={W - padR} y1={sy(t)} y2={sy(t)} stroke={C.border} strokeWidth="1" />
-          <text x={padL - 6} y={sy(t) + 4} textAnchor="end" fontSize="11" fill={C.t3}>{t}%</text></g>
-      ))}
-      <line x1={padL} x2={W - padR} y1={sy(bar)} y2={sy(bar)} stroke={M.ink} strokeWidth="1.2" strokeDasharray="5 4" />
-      <text x={W - padR - 4} y={sy(bar) - 4} textAnchor="end" fontSize="11" fill={M.muted}>{bar}% CM1 bar</text>
-      <line x1={sx(median)} x2={sx(median)} y1={padT} y2={H - padB} stroke={C.border2} strokeWidth="1" strokeDasharray="2 3" />
-      <text x={padL + 6} y={padT + 14} fontSize="11" fontWeight="700" fill={C.t3}>GROW</text>
-      <text x={W - padR - 6} y={padT + 14} textAnchor="end" fontSize="11" fontWeight="700" fill={C.t3}>STARS</text>
-      <text x={padL + 6} y={H - padB - 6} fontSize="11" fontWeight="700" fill={C.t3}>REVIEW</text>
-      <text x={W - padR - 6} y={H - padB - 6} textAnchor="end" fontSize="11" fontWeight="700" fill={C.t3}>FIX FIRST</text>
-      <text x={(W + padL) / 2} y={H - 4} textAnchor="middle" fontSize="11" fill={C.t3}>Gross revenue, square-root scale → (dotted line: median {fmt(median)})</text>
-      {pts.map(p => {
-        const pl = ax.place(p.y), r = 4 + 6 * Math.sqrt(p.x / maxG), col = dotCol(p.y), cx = sx(p.x)
-        const cy = pl.edge ? sy(pl.v) + (pl.edge === 'lo' ? -r - 1 : r + 1) : sy(p.y)
-        return (
-          <g key={p.key}>
-            <circle cx={cx} cy={cy} r={r} fill={col} fillOpacity="0.8"
-              style={{ cursor: onSelect ? 'pointer' : 'default' }} onClick={onSelect ? () => onSelect(p.key) : undefined}>
-              <title>{`${p.row.sc}: ${fmt(p.x)} · CM1 ${p.y.toFixed(1)}%${pl.edge ? ' (off the scale)' : ''}`}</title>
-            </circle>
-            <EdgeArrow cx={cx} cy={cy} edge={pl.edge} r={r} fill={col} />
-          </g>
-        )
-      })}
-    </svg>
+    <div ref={boxRef} className="mx-box" style={{ position: 'relative', flex: '1 1 auto', minHeight: 420 }}>
+      <svg width={W} height={H} role="img" aria-label={`Margin matrix: ${pts.length} products, revenue against CM1 %`} style={{ display: 'block', position: 'absolute', left: 0, top: 0 }}>
+        {ticks.map(t => (
+          <g key={t}><line x1={padL} x2={W - padR} y1={sy(t)} y2={sy(t)} stroke={C.border} strokeWidth="1" />
+            <text x={padL - 6} y={sy(t) + 4} textAnchor="end" fontSize="11" fill={C.t3}>{t}%</text></g>
+        ))}
+        <line x1={padL} x2={W - padR} y1={sy(bar)} y2={sy(bar)} stroke={M.ink} strokeWidth="1.2" strokeDasharray="5 4" />
+        <text x={W - padR - 4} y={sy(bar) - 4} textAnchor="end" fontSize="11" fill={M.muted}>{bar}% CM1 bar</text>
+        <line x1={sx(median)} x2={sx(median)} y1={padT} y2={H - padB} stroke={C.border2} strokeWidth="1" strokeDasharray="2 3" />
+        <text x={padL + 6} y={padT - 7} {...lab}>GROW</text>
+        <text x={W - padR - 6} y={padT - 7} textAnchor="end" {...lab}>STARS</text>
+        <text x={padL + 6} y={H - padB + 15} {...lab}>REVIEW</text>
+        <text x={W - padR - 6} y={H - padB + 15} textAnchor="end" {...lab}>FIX FIRST</text>
+        <text x={(W + padL) / 2} y={H - 5} textAnchor="middle" fontSize="11" fill={C.t3}>Gross revenue, square-root scale → (dotted line: median {fmt(median)})</text>
+        {pts.map(p => {
+          const pl = ax.place(p.y), r = 4 + 6 * Math.sqrt(p.x / maxG), col = dotCol(p.y), cx = sx(p.x)
+          const cy = pl.edge ? sy(pl.v) + (pl.edge === 'lo' ? -r - 1 : r + 1) : sy(p.y)
+          return (
+            <g key={p.key}>
+              <circle cx={cx} cy={cy} r={r} fill={col} fillOpacity="0.8"
+                style={{ cursor: onSelect ? 'pointer' : 'default' }} onClick={onSelect ? () => onSelect(p.key) : undefined}>
+                <title>{`${p.row.sc}: ${fmt(p.x)} · CM1 ${p.y.toFixed(1)}%${pl.edge ? ' (off the scale)' : ''}`}</title>
+              </circle>
+              <EdgeArrow cx={cx} cy={cy} edge={pl.edge} r={r} fill={col} />
+            </g>
+          )
+        })}
+      </svg>
+    </div>
   )
 }
 
 const pc = v => (v != null ? `${v.toFixed(1)}%` : '—')
 // Orange tag = the cost line dragging CM1 most. Rule: S&D when it is more than half the COGS % (S&D rarely
 // exceeds COGS, so any S&D at that size is the outlier), otherwise COGS.
-const FX_TOP = 6
+const FX_TOP = 10
 const dragTag = r => ((r.sndPct || 0) > (r.cogsPct || 0) * 0.5 ? 'S&D' : 'COGS')
 
 export function MatrixFixesV2({ m }) {
@@ -230,7 +239,7 @@ export function MatrixFixesV2({ m }) {
               ))}
             </div>
             {items.length > FX_TOP && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, fontSize: 12, color: 'var(--mu)' }}>
+              <div className="fx-more" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, fontSize: 12, color: 'var(--mu)' }}>
                 <span>Top {FX_TOP} of {items.length}</span>
                 <button type="button" onClick={fxAll.show} style={{ border: 'none', background: 'none', color: 'var(--g)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', padding: '2px 0' }}>View all {items.length} →</button>
               </div>

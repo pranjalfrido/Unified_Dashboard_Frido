@@ -109,7 +109,7 @@ export default function WhatSold({ data, prevState, note = null, foot = null }) 
   return (
     <>
       <SectionHeading title="Products and categories" note={note} />
-      <div className="g2" ref={needRef} style={{ alignItems: 'start' }}><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
+      <div className="g2" ref={needRef}><Mix data={data} prevState={prevState} /><Best data={data} prevState={prevState} /></div>
       {foot && <CardFootNote>{foot}</CardFootNote>}
     </>
   )
