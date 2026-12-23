@@ -198,18 +198,19 @@ async function post(wa, payload, { signature } = {}) {
   const L = w.text.split('\n');
   ok(L[0] === '*Critical and low SKUs: 14 · stock as of 22 Dec 17:14 IST*', `headline bold first (${L[0]})`);
   ok(!/\|/.test(w.text) && !/\*\*/.test(w.text), 'no markdown tables or ** left');
-  ok(L.filter(l => l.startsWith('• FR-X-')).length === 5 && w.text.includes('• FR-X-0 — Product Product 0 · Units 100 · DOI 1') && w.text.includes('+ 4 more'), 'table → top 5 rows as lines + "N more"');
-  ok(/\*Total — .*Units 4,500/.test(w.text), 'table Total row kept as one bold line');
-  ok(w.text.endsWith('View full table in Navigator: https://nav.example/inventory/inventory_health'), `table → deep link to the page the Source names (${L.at(-1)})`);
+  ok(L.filter(l => /^\d\. FR-X-/.test(l)).length === 5 && w.text.includes('1. FR-X-0 — Product 0 · 100 · 1') && w.text.includes("+4 more — reply 'more'") && w.more.length === 4, 'ranked list → title + top 5 "1. Name — v · v" + "+N more — reply \'more\'" (rest kept for "more")');
+  ok(w.text.includes('_SKU — Product · Units · DOI_') && !/Units \d/.test(w.text), 'list title before its lines; no "Header value" pairs in rows');
+  ok(/\*Total — 4,500\*/.test(w.text), 'table Total row kept as one bold line');
+  ok(w.text.endsWith('View in Navigator: https://nav.example/inventory/inventory_health'), `deep link last, to the page the Source names (${L.at(-1)})`);
   ok(w.text.includes('Most are in the Footwear category.') && /_Source: Inventory > Health/.test(w.text), 'text lines + source kept');
   const long = ['**Big answer ₹1234567**', '', ...Array.from({ length: 20 }, (_, i) => `Line ${i} ${'detail '.repeat(40)}`), '', 'Source: P&L → Amazon → Financial View'].join('\n');
   const wl = toWhatsApp(long, { baseUrl: 'https://nav.example' });
   ok(wl.text.length <= MAX_CHARS && wl.trimmed, `long answer trimmed to ≤ ${MAX_CHARS} chars (${wl.text.length})`);
-  ok(wl.text.split('\n').filter(l => /^Line /.test(l)).length <= 6, 'at most 6 short lines after the headline');
+  ok(wl.text.split('\n').filter(l => /^Line /.test(l)).length < 20, 'prose cut (from the end) to fit');
   ok(wl.text.startsWith('*Big answer ₹12,34,567*'), 'Indian ₹ grouping in the headline');
   ok(indianRupees('₹1,234,567 and ₹20.16 Cr and ₹999 and ₹12345.50') === '₹12,34,567 and ₹20.16 Cr and ₹999 and ₹12,345.50', 'Indian ₹ grouping; Cr / small amounts untouched');
   const big = ['**x**', '', '| A | B |', '|---|---|', ...Array.from({ length: 200 }, (_, i) => `| row ${i} ${'y'.repeat(60)} | ${i} |`)].join('\n');
-  ok(toWhatsApp(big).text.length <= MAX_CHARS, 'huge table still ≤ 1,500 chars');
+  ok(toWhatsApp(big).text.length <= MAX_CHARS, 'huge ranked table still ≤ 1,500 chars (capped to 5 rows)');
   ok(deepLink('x\nSource: P&L → Amazon → Financial View, category rows', 'https://n') === 'https://n/pnl/amazon'
     && deepLink('x\nSource: P&L → D2C → Financial View', 'https://n') === 'https://n/pnl/shopify'
     && deepLink('x\nSource: Logistics > Performance', 'https://n') === 'https://n/logistics/performance_analytics'
@@ -217,7 +218,7 @@ async function post(wa, payload, { signature } = {}) {
     && deepLink('x', 'https://n') === 'https://n/ask', 'deep links by Source (P&L tab, Logistics, Ads, default NavAI)');
   const card = '**CM1 % 46.1%** · Footwear (category) · Amazon · Nov 2026 — CM1 ₹1.38 Cr.\n\n| Metric | Value |\n| --- | ---: |\n| Units | 41,694 |\n| **CM1** | **₹1.38 Cr** |\n\nSource: P&L → Amazon → Financial View';
   const wc = toWhatsApp(card, { baseUrl: 'https://n' });
-  ok(wc.text.startsWith('*CM1 % 46.1% · Footwear (category) · Amazon · Nov 2026 — CM1 ₹1.38 Cr*') && wc.text.includes('• Units: 41,694') && wc.text.includes('• CM1: ₹1.38 Cr'), 'two-column card → "• Metric: value" lines');
+  ok(wc.text.startsWith('*CM1 % 46.1% · Footwear (category) · Amazon · Nov 2026 — CM1 ₹1.38 Cr*') && wc.text.includes('\nUnits: 41,694') && wc.text.includes('\nCM1: ₹1.38 Cr'), 'two-column card → "Metric: value" lines');
 }
 // ── 8. buttons (quick questions) ─────────────────────────────────────────────────────────────────────────────────────────
 {

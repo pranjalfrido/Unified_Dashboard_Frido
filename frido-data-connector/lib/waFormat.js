@@ -42,7 +42,8 @@ export function inline(s) {
     .replace(/\s+/g, ' ')
     .trim());
 }
-const plainText = s => inline(s).replace(/[*_~]/g, '').trim();
+// markup only: *bold*, ~strike~, and _italic_ at word edges (an underscore inside a word, e.g. a flag name, stays)
+const plainText = s => inline(s).replace(/[*~]/g, '').replace(/(^|[^\w])_+|_+(?=[^\w]|$)/g, '$1').trim();
 const short = (s, n = 220) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, '')}…`);
 
 // ── tables ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -88,44 +89,213 @@ export function deepLink(markdown, baseUrl) {
   return `${base}${path}`;
 }
 
-// ── the answer → one WhatsApp message ────────────────────────────────────────────────────────────────────────────────────
-export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app' } = {}) {
+// ── the answer → WhatsApp (layout only) ───────────────────────────────────────────────────────────────────────────────────
+// The answer's own blocks, in their own order (titles stay before their lines). Each table is laid out by type:
+//   P&L waterfall (rows Gross / Net / CM1 / CM2 …)  → one step per line, "→ Returns −₹6.91 Cr (21.4%)", Net/CM1/CM2 bold,
+//                                                     ROAS / break-even ROAS / orders / ASP rows on one line. Never cut.
+//   comparison (two period columns)                 → "Metric: A → B (▲ change)", older period first. Never cut.
+//   two columns (item | value)                      → "Item: value". Never cut.
+//   ranked / other list                             → a title line, then "1. Name — v · v · v"; more than 5 rows → top 5 +
+//                                                     "+N more — reply 'more'" (the rest is kept for "more"); Total always.
+// Prose is cut first (from the end); the headline, notes that qualify a number (not comparable, can't tell, estimate…),
+// tables and the source line are never cut. Nothing is computed: every number is the answer's own text (parity test:
+// scripts/test-wa-parity.mjs). The source (+ data time) is in _italics_, "View in Navigator: <link>" is last.
+export const LIST_ROWS = 5;
+export const HARD_MAX = 3900;   // WhatsApp's own limit is 4,096; only never-cut tables may take a message past MAX_CHARS
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const MON_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*';
+const periodish = x => new RegExp(`\\b${MON_RE}\\b|\\b20\\d\\d\\b|\\bq[1-4]\\b|\\bfy\\s?\\d{2}|\\b(?:this|last|previous|prev|current|mtd|ytd|week|month|today|yesterday|before|after|period)\\b|\\b\\d{1,2}\\s*[–-]\\s*\\d{1,2}\\b`, 'i').test(x);
+function periodKey(x) {
+  const s = String(x).toLowerCase();
+  const m = s.match(new RegExp(`\\b${MON_RE}`));
+  if (!m) return /\b(?:this|current)\b/.test(s) ? 2 : /\b(?:last|previous|prev|before)\b/.test(s) ? 1 : null;
+  const y = Number((s.match(/\b(20\d\d)\b/) || [])[1]) || 0;
+  const d = Number((s.match(new RegExp(`\\b(\\d{1,2})(?:\\s*[–-]\\s*\\d{1,2})?\\s+${MON_RE}`)) || [])[1]) || 0;
+  return 1000 + y * 10000 + MON[m[1].slice(0, 3)] * 100 + d;
+}
+const KEY_ROW = /^(?:roas|break[- ]?even|be roas|orders?|asp|aov|units?)\b/i;
+const PNL_BOLD = /^(?:net(?: revenue)?|cm1|cm2|contribution margin [12])\b/i;
+export function tableKind(t) {
+  const h = t.head;
+  const labels = t.rows.map(r => String(r[0] || '').toLowerCase());
+  const pnlRows = labels.filter(x => /^(?:gross|net\b|net revenue|cogs|gm\b|gross margin|s\s?&\s?d|snd|cm1|cm2|returns?\b|marketing|ad spend)/.test(x)).length;
+  if (h.length >= 3 && periodish(h[1]) && periodish(h[2])) return 'compare';
+  // periods as rows ("Last week (14–20 Dec)" / "Prev week (7–13 Dec)" / optional "Change"), metrics as columns
+  const body = t.rows.filter(r => !/^(?:change|diff|Δ|delta|growth|vs\.?)\b/i.test(r[0] || ''));
+  if (h.length >= 2 && body.length === 2 && periodish(body[0][0]) && periodish(body[1][0])) return 'compare_rows';
+  if (pnlRows >= 4 && h.length <= 3) return 'pnl';
+  if (h.length === 2 && t.rows.length <= 12) return 'kv';   // a long two-column table is a list (capped)
+  return 'list';
+}
+const arrow = c => (/^[▲▼]/.test(c) ? c : /^\+/.test(c) ? `▲ ${c}` : /^[−-]\d/.test(c) ? `▼ ${c}` : c);
+const blank = v => !v || v === '—' || v === '-' || v === '–';
+function renderTable(t, { cap = true } = {}) {
+  const kind = tableKind(t);
+  const h = t.head;
+  const rows = t.rows.filter(r => r.some(c => !blank(c)));
+  if (kind === 'pnl') {
+    const pctCol = h.findIndex((x, k) => k > 0 && /%/.test(x));
+    const valCol = h.findIndex((x, k) => k > 0 && k !== pctCol);
+    const steps = [], keys = [];
+    for (const r of rows) {
+      // "Returns, RTO & cancellations (−) | ₹6.88 Cr" → "Returns, RTO & cancellations −₹6.88 Cr" (the sign moves, the number does not change)
+      const minus = /\s*\((?:−|-|less)\)\s*$/i.test(r[0]);
+      const label = r[0].replace(/\s*\((?:−|-|less)\)\s*$/i, ''), p = pctCol > 0 ? r[pctCol] : '';
+      const v0 = r[valCol] ?? '', v = minus && /^₹/.test(v0) ? `−${v0}` : v0;
+      if (KEY_ROW.test(label)) { if (!blank(v)) keys.push(`${label} ${v}`); else if (!blank(p)) keys.push(`${label} ${p}`); continue; }
+      const pct = !blank(p) && !/^100(?:\.0+)?\s?%$/.test(p) ? ` (${p})` : '';
+      const step = `${label} ${blank(v) ? p : v}${blank(v) ? '' : pct}`.trim();
+      steps.push(PNL_BOLD.test(label) ? `*${step}*` : step);
+    }
+    const lines = steps.map((s, i) => (i ? `→ ${s}` : s));
+    if (pctCol > 0) lines.push(`_% = ${h[pctCol].replace(/^%\s*/, '% ').replace(/^% /, '')}_`.replace('_% = %', '_%'));
+    if (keys.length) lines.push(keys.join(' · '));
+    return { kind, lines, rest: [] };
+  }
+  if (kind === 'compare') {
+    const chgCol = h.findIndex((x, k) => k > 2 && /change|Δ|diff|delta|vs|var/i.test(x));
+    let a = 1, b = 2;
+    const ka = periodKey(h[1]), kb = periodKey(h[2]);
+    if (ka != null && kb != null && ka > kb) { a = 2; b = 1; }
+    const lines = [`_${h[a]} → ${h[b]}_`];
+    for (const r of rows) {
+      const c = chgCol > 0 && !blank(r[chgCol]) ? ` (${arrow(r[chgCol])})` : '';
+      lines.push(`${r[0]}: ${r[a] || '—'} → ${r[b] || '—'}${c}`);
+    }
+    return { kind, lines, rest: [] };
+  }
+  if (kind === 'compare_rows') {
+    const chg = rows.find(r => /^(?:change|diff|Δ|delta|growth|vs\.?)\b/i.test(r[0] || ''));
+    let [pa, pb] = rows.filter(r => r !== chg);
+    const ka = periodKey(pa[0]), kb = periodKey(pb[0]);
+    if (ka != null && kb != null && ka > kb) [pa, pb] = [pb, pa];
+    const lines = [`_${pa[0]} → ${pb[0]}_`];
+    for (let k = 1; k < h.length; k++) lines.push(`${h[k]}: ${pa[k] || '—'} → ${pb[k] || '—'}${chg && !blank(chg[k]) ? ` (${arrow(chg[k])})` : ''}`);
+    return { kind, lines, rest: [] };
+  }
+  if (kind === 'kv') return { kind, lines: rows.map(r => (isTotal(r) ? `*${r[0]}: ${r[1]}*` : `${r[0]}: ${r[1]}`)), rest: [] };
+  // ranked / other list
+  const numbered = /^#|^rank$|^no\.?$/i.test(h[0] || '') || rows.every(r => /^\d{1,3}$/.test(r[0] || ''));
+  const nameCol = numbered ? 1 : 0;
+  const dataRows = rows.filter(r => !isTotal(r) && !isTotal(r.slice(nameCol)));
+  const constText = k => dataRows.length > 1 && dataRows.every(r => r[k] === dataRows[0][k]) && !/\d/.test(dataRows[0][k] || '');
+  let valCols = h.map((_, k) => k).filter(k => k > nameCol && !constText(k));
+  const totCol = valCols.find(k => /^total\b/i.test(h[k]));
+  if (totCol != null) valCols = [totCol, ...valCols.filter(k => k !== totCol)];
+  if (cap) valCols = valCols.slice(0, 4);
+  const title = `_${h[nameCol]} — ${valCols.map(k => h[k]).join(' · ')}_`;
+  const body = rows.filter(r => !isTotal(r) && !isTotal(r.slice(nameCol)));
+  const tot = rows.find(r => isTotal(r) || isTotal(r.slice(nameCol)));
+  const line = (r, i) => `${i + 1}. ${r[nameCol]} — ${valCols.map(k => r[k]).filter(v => !blank(v)).join(' · ')}`;
+  const all = body.map(line);
+  const shown = cap && all.length > LIST_ROWS ? all.slice(0, LIST_ROWS) : all;
+  const rest = all.slice(shown.length);
+  const lines = [title, ...shown];
+  if (rest.length) lines.push(`+${rest.length} more — reply 'more'`);
+  if (tot) lines.push(`*Total — ${valCols.map(k => tot[k]).filter(v => !blank(v)).join(' · ')}*`);
+  return { kind, lines, rest };
+}
+
+// a line that qualifies the numbers: never cut
+const KEEP = /not comparable|can['’]?t tell|cannot tell|not available|no history|estimate|not a dashboard figure|custom calculation|assum|premise|note\b|incomplete|still open|in transit|channel not named|showing d2c/i;
+// prose that points at something WhatsApp does not show
+const POINTER = /^(?:here(?:'s| is) the (?:full )?(?:picture|breakdown|table|summary)|see (?:the )?(?:table|chart)s? (?:below|above)|as (?:shown|seen) (?:below|above))[^.]*[:.]?$/i;
+const isSourceLine = l => /^\s*_?\**\s*Sources?:/i.test(l);
+const TRANSFER_Q = /\b(?:send|transfer|move|replenish|ship)\b/i;
+const TRANSFER_LINE = /\bno transfer (?:is )?needed\b|\b(?:send|transfer|move)\b[^.\n|]{0,80}?\b\d[\d,]*\s*units\b/i;
+
+// markdown → ordered blocks
+function blocksOf(markdown) {
   const lines = String(markdown || '').replace(/\r/g, '').split('\n');
   const tables = tablesOf(lines);
-  const inTable = new Set(tables.flatMap(t => Array.from({ length: t.end - t.start }, (_, k) => t.start + k)));
-  const textLines = lines.map((l, i) => ({ l, i })).filter(x => !inTable.has(x.i) && x.l.trim() && !/^\s*-{3,}\s*$/.test(x.l));
-  const isSource = l => /^\s*_?\**\s*Sources?:/i.test(l);
-  // headline: the first text line before any table; a table-first answer leads with the table's first row
+  const tAt = new Map(tables.map(t => [t.start, t]));
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const t = tAt.get(i);
+    if (t) { out.push({ type: 'table', t }); i = t.end - 1; continue; }
+    const l = lines[i];
+    if (!l.trim() || /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(l)) continue;
+    if (isSourceLine(l)) { out.push({ type: 'source', text: plainText(l) }); continue; }
+    if (/^\s*#{1,6}\s+/.test(l)) { out.push({ type: 'title', text: plainText(l.replace(/^\s*#{1,6}\s+/, '')) }); continue; }
+    const s = inline(l.replace(/^\s*>\s?/, ''));
+    if (!s || POINTER.test(plainText(l))) continue;
+    out.push({ type: KEEP.test(s) ? 'keep' : 'prose', text: s });
+  }
+  return out;
+}
+
+// render: { text, more: [lines for "more"], link, hadTable, trimmed, kinds }
+export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app', question = '', cap = true, maxChars = MAX_CHARS } = {}) {
+  const blocks = blocksOf(markdown);
+  const link = deepLink(markdown, baseUrl);
+  // headline: the first text line before any table; a table-first answer leads with its first table's title row
   let headline = '';
-  const firstText = textLines[0];
-  if (firstText && (!tables.length || firstText.i < tables[0].start) && !isSource(firstText.l)) headline = plainText(firstText.l);
-  else if (tables.length) headline = plainText(rowLine(tables[0].head, tables[0].rows[0] || []).replace(/^• /, ''));
-  headline = short(headline.replace(/\.$/, ''), 300);
-  const body = textLines.filter(x => x !== firstText || !headline || isSource(x.l)).filter(x => !isSource(x.l)).map(x => short(inline(x.l)));
-  const source = textLines.find(x => isSource(x.l));
-  const t = tables[0];
-  const link = t ? deepLink(markdown, baseUrl) : null;
-  const build = (nText, nRows) => {
-    const out = [`*${headline}*`];
-    if (t) {
-      const rows = t.rows.filter(r => !isTotal(r));
-      const tot = t.rows.find(isTotal);
-      out.push('', ...rows.slice(0, nRows).map(r => rowLine(t.head, r)));
-      if (tot) out.push(`*${rowLine(t.head, tot).replace(/^• /, '')}*`);
-      if (rows.length > nRows) out.push(`+ ${rows.length - nRows} more`);
+  const hi = blocks.findIndex(b => b.type !== 'source');
+  if (hi >= 0 && blocks[hi].type !== 'table') { headline = plainText(blocks[hi].text); blocks.splice(hi, 1); }
+  // transfer questions: the recommendation line leads (the answer's own words)
+  if (TRANSFER_Q.test(question)) {
+    const ti = blocks.findIndex(b => (b.type === 'prose' || b.type === 'keep' || b.type === 'title') && TRANSFER_LINE.test(b.text));
+    if (ti >= 0 && !TRANSFER_LINE.test(headline)) {
+      const old = headline; headline = plainText(blocks[ti].text); blocks.splice(ti, 1);
+      if (old) blocks.unshift({ type: 'keep', text: old });
     }
-    const txt = body.slice(0, nText);
-    if (txt.length) out.push('', ...txt);
-    if (source) out.push('', `_${short(plainText(source.l), 160)}_`);
-    if (t) out.push('', `View full table in Navigator: ${link}`);
+  }
+  if (!headline) { const t0 = blocks.find(b => b.type === 'table'); headline = t0 ? plainText(`${t0.t.rows[0]?.[0] || ''} ${t0.t.rows[0]?.slice(1).filter(v => !blank(v)).join(' · ') || ''}`) : 'NavAI'; }
+  // a long headline is split after its first sentence; the rest follows as a line that is never cut (no number is lost)
+  if (headline.length > 200) {
+    const m = headline.slice(60).search(/[.;](?:\s|$)|,\s+but\s|\s—\s/);
+    if (m >= 0 && 60 + m < headline.length - 20) { const cut = 60 + m; blocks.unshift({ type: 'keep', text: headline.slice(cut).replace(/^[.;,—\s]+/, '').replace(/^but\s+/i, '') }); headline = headline.slice(0, cut); }
+  }
+  headline = headline.replace(/\.$/, '');
+  const rendered = blocks.map(b => (b.type === 'table' ? { ...b, r: renderTable(b.t, { cap }) } : b));
+  const more = rendered.find(b => b.r?.rest.length)?.r.rest || [];
+  const source = rendered.find(b => b.type === 'source');
+  const proseIdx = rendered.map((b, i) => (b.type === 'prose' ? i : -1)).filter(i => i >= 0);
+  const build = drop => {
+    const out = [`*${headline}*`];
+    let prev = 'head';
+    rendered.forEach((b, i) => {
+      if (b.type === 'source' || drop.has(i)) return;
+      if (b.type === 'title') {   // a title is shown only when something it heads is shown
+        const next = rendered.slice(i + 1).find((x, k) => x.type !== 'source' && !drop.has(i + 1 + k));
+        if (!next || next.type === 'title') return;
+        out.push('', `*${b.text}*`); prev = 'title'; return;
+      }
+      if (b.type === 'table') { out.push(...(prev === 'title' ? [] : ['']), ...b.r.lines); prev = 'table'; return; }
+      if (prev !== 'text' && prev !== 'title') out.push('');
+      out.push(cap ? short(b.text, 300) : b.text); prev = 'text';
+    });
+    if (source) out.push('', `_${short(source.text, 200)}_`);
+    out.push('', `View in Navigator: ${link}`);
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   };
-  let nText = Math.min(MAX_LINES, body.length), nRows = TABLE_ROWS;
-  let text = build(nText, nRows);
-  while (text.length > MAX_CHARS && nText > 0) text = build(--nText, nRows);
-  while (text.length > MAX_CHARS && nRows > 1) text = build(nText, --nRows);
-  if (text.length > MAX_CHARS) text = `${text.slice(0, MAX_CHARS - 1)}…`;
-  return { text, hadTable: !!t, link, trimmed: nText < Math.min(MAX_LINES, body.length) || body.length > MAX_LINES || nRows < TABLE_ROWS };
+  const drop = new Set();
+  let text = build(drop);
+  for (let k = proseIdx.length - 1; text.length > maxChars && k >= 0; k--) { drop.add(proseIdx[k]); text = build(drop); }
+  if (text.length > HARD_MAX) text = `${text.slice(0, HARD_MAX - 1)}…`;
+  return { text, more, link, hadTable: rendered.some(b => b.type === 'table'), trimmed: drop.size > 0 || more.length > 0, kinds: rendered.filter(b => b.r).map(b => b.r.kind) };
+}
+
+// "full" / "details": the whole answer, nothing capped or cut, split into messages of ≤ MAX_CHARS at line breaks (max 4)
+export function fullMessages(markdown, opts = {}) {
+  const { text } = toWhatsApp(markdown, { ...opts, cap: false, maxChars: 1e9 });
+  const msgs = []; let cur = '';
+  for (const l of text.split('\n')) {
+    if (cur && (cur.length + l.length + 1) > MAX_CHARS) { msgs.push(cur.trim()); cur = ''; }
+    cur += `${l}\n`;
+  }
+  if (cur.trim()) msgs.push(cur.trim());
+  return msgs.slice(0, 4);
+}
+// "more": the next rows of the capped list
+export const MORE_ROWS = 10;
+export function moreMessage(rest, link) {
+  if (!rest?.length) return { text: 'Nothing more to show for that answer.', rest: [] };
+  const shown = rest.slice(0, MORE_ROWS), left = rest.slice(MORE_ROWS);
+  const lines = [...shown];
+  if (left.length) lines.push(`+${left.length} more — reply 'more'`);
+  if (link) lines.push('', `View in Navigator: ${link}`);
+  return { text: lines.join('\n'), rest: left };
 }
 
 // ── quick questions (list message; Meta allows 3 reply buttons, so the 4 quick questions are one list) ────────────────────
