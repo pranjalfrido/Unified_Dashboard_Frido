@@ -96,10 +96,11 @@ export default async function handler(req, res) {
       detail[team].push({ cost_type: r.cost_type, level, cost, month: r.month })
     }
 
-    const body = { teams, detail }
+    const noData = rows.length === 0
+    const body = { teams, detail, noData }
     if (cache.size > 50) cache.clear()
     cache.set(ck, { at: Date.now(), body })
-    log('info', 200, { rows: rows.length })
+    log('info', 200, { rows: rows.length, noData })
     return res.status(200).json(body)
   } catch (e) {
     if (hit) {

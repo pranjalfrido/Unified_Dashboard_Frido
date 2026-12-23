@@ -322,7 +322,9 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // Savio → b2b, Ravi + Sayball → Stockist. Each level (cm2/cm3/ebitda) is a total ₹ amount
   // applied against the whole sub-channel's CM1 (not per-product).
   const offlineCosts = useMemo(() => {
-    const t = offlineCostsRaw?.teams
+    if (!offlineCostsRaw) return null
+    if (offlineCostsRaw.noData) return null  // no cost data for this period → show — on CM2/CM3/EBITDA
+    const t = offlineCostsRaw.teams
     if (!t) return null
     const sumLevel = (level, ...keys) => keys.reduce((s, k) => s + (t[k]?.[level] || 0), 0)
     const build = (...keys) => ({
