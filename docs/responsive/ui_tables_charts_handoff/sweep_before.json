@@ -1,0 +1,1030 @@
+{
+ "overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_all@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_all@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_shopify@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_shopify@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_ebo@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_ebo@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_amazon@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_amazon@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_flipkart@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_flipkart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_blinkit@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_blinkit@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_cred@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 7 rows, 7 > 60px, max 74",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_cred@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_firstcry@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 5 rows, 5 > 60px, max 103",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_firstcry@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_instamart@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 4 rows, 4 > 60px, max 129",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_instamart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_zepto@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 4 rows, 4 > 60px, max 129",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_zepto@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_myntra@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 8 rows, 8 > 60px, max 64",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_myntra@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_international@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_international@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 8 rows, 6 > 60px, max 68",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_myfrido@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_myfrido@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_mobility@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 1 rows, 1 > 60px, max 553",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_mobility@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_amz_sc@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_amz_sc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_amz_vc@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_amz_vc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_returns@1440": {
+  "nostick": [],
+  "tall": [
+   "Why customers return · 7 rows, 2 > 60px, max 86",
+   "By payment type · 4 rows, 3 > 60px, max 70"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_returns@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_B2B@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 8 rows, 6 > 60px, max 68",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_B2B@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_Stockist@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 7 rows, 6 > 60px, max 79",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_Stockist@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_MTGT@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 8 rows, 6 > 60px, max 68",
+   "Category mix · 10 rows, 9 > 60px, max 64"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_MTGT@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_Miscellaneous@1440": {
+  "nostick": [],
+  "tall": [
+   "Category mix · 3 rows, 3 > 60px, max 74"
+  ],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_all@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "sales_offline_Miscellaneous@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_all@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_shopify@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_shopify@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_ebo@1440": {
+  "nostick": [
+   "TABLE"
+  ],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_ebo@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_amazon@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_amazon@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_flipkart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_flipkart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_blinkit@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_blinkit@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_cred@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_cred@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_firstcry@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_firstcry@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_instamart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_instamart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_zepto@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_zepto@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_myntra@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_myntra@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_international@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_international@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_offline@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_offline@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_amz_vc@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_amz_vc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_off_stockist@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_overall@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pnl_off_stockist@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_overall@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_domestic@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_domestic@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_import@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_import@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_inhouse@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_inhouse@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_packaging@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "pc_packaging@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_all@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_D2C@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_all@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_D2C@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Amazon@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Flipkart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Amazon@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Myntra@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Myntra@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Flipkart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Blinkit@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Zepto@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Blinkit@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Instamart@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Zepto@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_Instamart@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_CRED@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "ads_CRED@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "inv_health@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "inv_health@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "inv_sa@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "inv_sa@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "inv_inward@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "inv_inward@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "logi_fwd@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Headline · 15 y ticks",
+   "Shipments and RTO by weight slab · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "logi_fwd@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "logi_rev@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Headline · 15 y ticks",
+   "Shipments and RTO by weight slab · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "logi_rev@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cost_overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cost_overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cost_b2c@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cost_b2c@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks",
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cost_ftl@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 15 y ticks",
+   "[object SVGAnimatedString] · 10 y ticks",
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cost_ftl@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cost_3pl@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cost_3pl@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "alloc@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "alloc@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cn_received@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cn_received@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cust_overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cust_overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cust_Acquisition@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks",
+   "Spend and sales · 10 y ticks",
+   "Spend and CAC · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cust_Acquisition@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cust_Retention@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Cohort size vs retention · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cust_Retention@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cust_Purchasebehaviour@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cust_Purchasebehaviour@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cust_SegmentsRFM@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Monetary distribution · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cust_SegmentsRFM@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "cust_Spenddiscounts@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "[object SVGAnimatedString] · 10 y ticks",
+   "Discount distribution · 10 y ticks"
+  ],
+  "overlap": []
+ },
+ "cust_Spenddiscounts@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "support_overview@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": []
+ },
+ "support_overview@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "support_Volume@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "support_Volume@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": []
+ },
+ "support_SpeedSLA@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": []
+ },
+ "support_SpeedSLA@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "support_Calls@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": []
+ },
+ "support_Calls@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "support_Demand@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": []
+ },
+ "support_Demand@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "support_Pending@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": []
+ },
+ "support_Pending@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "support_DetailedKPIs@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [
+   "Answered vs missed by hour1 Dec → 11 Dec · 9 y ticks",
+   "Orders vs interactionsShopify D2C orders · last 11 · 11 y ticks"
+  ],
+  "overlap": []
+ },
+ "support_DetailedKPIs@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "agent@1440": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ },
+ "agent@390": {
+  "nostick": [],
+  "tall": [],
+  "ticks": [],
+  "overlap": []
+ }
+}

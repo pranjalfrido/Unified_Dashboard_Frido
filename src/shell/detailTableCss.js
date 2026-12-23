@@ -12,7 +12,7 @@ export const DETAIL_TABLE_CSS = `
 .dtx th,.dtx td{font-family:var(--font,inherit);text-align:right;white-space:nowrap;padding:9px 12px;border-bottom:1px solid #eef1ef;color:#2b3430;background:#fff}
 .dtx th{position:sticky;top:0;z-index:3;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#76807b;border-bottom:1px solid #d6e3db;padding:9px 12px}
 .dtx td{font-size:12.5px;font-weight:400}
-.dtx th:first-child,.dtx td:first-child{text-align:left;position:sticky;left:0;z-index:2;max-width:260px;overflow:hidden;text-overflow:ellipsis;box-shadow:1px 0 0 #eef1ef}
+.dtx th:first-child,.dtx td:first-child{text-align:left;position:sticky;left:0;z-index:2;max-width:260px;overflow:hidden;text-overflow:ellipsis;box-shadow:3px 0 4px -2px rgba(24,34,29,.16)}
 .dtx th:first-child{z-index:5}
 .dtx td:first-child{font-weight:600;color:#18221d}
 .dtx .sub td:first-child{font-weight:500;padding-left:30px}

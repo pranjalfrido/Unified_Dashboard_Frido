@@ -27,7 +27,7 @@ const CSS = `
 .ps2 .ps-st .sh .b{max-width:38px;min-width:20px}
 .ps2 td.pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps2 .slist{flex:1;min-width:0;display:flex;flex-direction:column}.ps2 .slist .lst{flex:1 1 auto}.ps2 > .ct2 > .lst{flex:1 1 auto}
-.ps2 .lst:not(.all) table{height:100%}
+.ps2 .lst:not(.all) table{height:auto}
 .ps2 .rg-t{font-size:11.5px;color:#76807b;margin:0 0 4px}
 .ps2 .rg{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:#eef2f0}.ps2 .rg span{display:block;height:100%;min-width:2px}
 .ps2 .rg-l{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 10px;font-size:12px;color:#42504a}.ps2 .rg-l i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.ps2 .rg-l b{color:#18221d}

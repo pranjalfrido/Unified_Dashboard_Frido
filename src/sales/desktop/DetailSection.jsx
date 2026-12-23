@@ -18,8 +18,7 @@ const CSS = DETAIL_TABLE_CSS + `
 .dt .ls{display:flex;align-items:center;gap:6px;min-width:0}.dt .ls img{width:20px;height:20px;border-radius:5px;object-fit:contain;flex:none}.dt .ls span.nm{overflow:hidden;text-overflow:ellipsis}
 .dt .dtx th.we{color:#1f5a3d}
 .dt select.inp{font-weight:600}
-.dt .dtx.dtx-cap{max-height:none;overflow-y:visible}
-.dt .dtx.dtx-cap th{position:static}
+.dt .dtx.dtx-cap{max-height:560px}
 .dtm-ov{position:fixed;inset:0;z-index:1000;background:rgba(24,34,29,.42);display:flex;align-items:center;justify-content:center;padding:24px;border:none;box-shadow:none}
 .dtm{background:#fff;border-radius:16px;box-shadow:0 18px 60px rgba(24,34,29,.28);width:min(1300px,96vw);height:min(84vh,780px);display:flex;flex-direction:column;overflow:hidden;padding:16px 20px;font-family:var(--font,inherit)}
 .dtm-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
