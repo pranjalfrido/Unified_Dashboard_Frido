@@ -22211,8 +22211,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // `details`: the /api/bq detail groups the caller reads on top of 'fast' (src/bqPhaseMerge.js) —
   // none for the mobile Overview's ▲/▼ (KPIs + daily trend), ['pnl_detail'] for P&L's previous
   // period. Requested in parallel and merged the same way as the page's own data.
-  const loadSalesPeriod = useCallback(async (start, end, details = []) => {
-    const extra = buildBqExtra(filtersRef.current, subCatFirstOrderMap)
+  // f (optional): the filters to load it for instead of the ones on screen (the EBO sub-tab prefetch below).
+  const loadSalesPeriod = useCallback(async (start, end, details = [], f = null) => {
+    const extra = buildBqExtra(f || filtersRef.current, subCatFirstOrderMap)
     // fetchData's static-cache rule: unfiltered requests whose dates match a pre-computed window
     // are served from public/pnl-data*.json instead of BigQuery.
     const hasFilters = Object.keys(extra).some(k => k !== 'subChannel') || (extra.subChannel && extra.subChannel !== 'ShopifyIndia')
@@ -22246,6 +22247,38 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     return unitsAsOrders(parts.reduce((d, p) => mergePhase(d, p), base))
   }, [API, subCatFirstOrderMap])
   const loadPnlPeriod = useCallback((start, end) => loadSalesPeriod(start, end, ['pnl_detail']), [loadSalesPeriod])
+
+  // EBO Overall / MyFrido / Mobility: each sub-tab is its own server-filtered /api/bq answer, so a switch used to wait for
+  // a fresh BigQuery round trip. Once the EBO view on screen has loaded, the other two sub-tabs are loaded in the background
+  // into the same caches the switch reads (client cache: 'fast' + the Sales detail group under fetchData's exact keys;
+  // previous period: loadSalesPeriod's in-flight map, which a sub-tab switch keeps because the range is unchanged).
+  // A switch then shows at once, like D2C's MyFrido / Mobility. Runs again for a new range / filter set; nothing already
+  // cached or in flight is asked twice.
+  const eboPrefetchRef = useRef(new Set())
+  useEffect(() => {
+    if (page !== 'sales' || activeTab !== 'ebo' || loading || !rawKey || !filters.start || !filters.end) return
+    const { start, end } = filters
+    const ch = TAB_TO_CHANNEL[activeTab] || null
+    const cur = filters.subChannel || ''
+    const details = PAGE_DETAIL_PHASES.sales || []
+    const pr = prevRange(start, end)
+    for (const sub of EBO_SUB_OPTIONS.map(o => o.id).filter(id => id !== cur)) {
+      const f = { ...filters, subChannel: sub }
+      const extra = buildBqExtra(f, subCatFirstOrderMap)
+      for (const phase of ['fast', ...details]) {
+        const k = JSON.stringify({ start, end, ...extra, channel: ch, phase }) // = fetchData's keyFor(phase)
+        if (clientCacheRef.current.has(k) || eboPrefetchRef.current.has(k)) continue
+        eboPrefetchRef.current.add(k)
+        authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start, end, ...extra, ...(ch ? { channel: ch } : {}), phase }) })
+          .then(res => (res.ok ? res.json() : Promise.reject(new Error(`API error ${res.status}`))))
+          // 'fast' is stored exactly as fetchData stores it
+          .then(json => cacheSet(k, phase !== 'fast' || json.source === 'postgres-aggregated' || json.totalRev !== undefined ? json : (json.rows || [])))
+          .catch(() => {}) // only a prefetch: the switch itself loads it as before
+          .finally(() => eboPrefetchRef.current.delete(k))
+      }
+      if (pr) loadSalesPeriod(pr.start, pr.end, [], f).catch(() => {})
+    }
+  }, [page, activeTab, loading, rawKey, filters, subCatFirstOrderMap, API, loadSalesPeriod])
   // Ads breakeven reads the P&L page's own snapshot (pnl-data.json / pnl-data-lastmonth.json) when the range is one of those windows.
   const [pnlSnap, setPnlSnap] = useState(null)
   const requestPnlSnap = useCallback(async (start, end, hasFilters) => {
