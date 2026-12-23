@@ -51,8 +51,8 @@ function tileKeys({ tab, amzView, showMarketing, spendAllocated, returnsNotCaptu
   if (overall) return ['gross', 'net', 'returns', 'gm', 'cm1', 'mktg', 'roas', 'cm2']
   if (inProgress) return ['gross', 'net', 'returns', 'units']
   if (tab === 'ebo') return ['gross', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1', 'units']
-  // Offline: credit notes tile + extended P&L levels (CM2/CM3/EBITDA) when cost data available
-  if (tab === 'offline') return ['gross', 'net', 'returns', 'cn', 'cogs', 'gm', 'snd', 'cm1', 'offCm2', 'offCm3', 'offEbitda']
+  // Offline: extended P&L levels (CM2/CM3/EBITDA) after CM1
+  if (tab === 'offline') return ['gross', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1', 'offCm2', 'offCm3', 'offEbitda']
   if (tab === 'amazon' && amzView !== 'all') return ['gross', 'asp', 'net', 'returns', 'cogs', 'gm', 'snd', 'cm1']
   if (['cred', 'firstcry', 'myntra'].includes(tab)) return ['gross', 'net', 'returns', 'cogs', 'gm', 'units']
   const ads = showMarketing && !spendAllocated ? ['mktg', 'roas', 'cm2'] : []
@@ -180,7 +180,7 @@ export default function PnLMobileView({
   tab, amzView, title, period, start, end, gross, net, units, orders, returnRev, prevGross, daily, dailyPnL, kpiSummary, prevSummary,
   showMarketing, spendAllocated, returnsNotCaptured, inProgress, actualNet, margin, fvRows, adSpendReal,
   onSimulate, simulateLabel, tools = [], onTool, storeRows, renderStoreTable, notAvailableNote,
-  creditNote = null, creditNotesStep = false, estimatedDays = 0, overall = null, cogsFailed = false,
+  creditNotesStep = false, estimatedDays = 0, overall = null, cogsFailed = false,
   offlinePnl = null, offlineSubRows = null,
 }) {
   const bp = useBreakpoint()
@@ -250,9 +250,6 @@ export default function PnLMobileView({
       value: rv.pct != null ? pctTxt(rv.pct) : '—', delta: rv.change, deltaPts: true, deltaLoading: prevLoading && rv.pct != null && !overall, deltasHidden: !!overall || rv.pct == null, lowerIsBetter: true,
       sub: rv.pct == null ? (overall ? '' : `Not available for ${title}`) : overall ? '' : `${fmt(returnRev)} ${creditNotesStep ? 'credit notes incl. GST' : 'returned'}${rv.limit != null ? ` · limit ${rv.limit}%` : ''}`,
       ...(overall ? {} : pctSeries('returnPct')) },
-    cn: creditNote ? { label: 'Credit notes', tileLabel: 'Credit notes', def: 'Offline credit notes ex GST, booked on the credit-note date. Net revenue is ex-GST sales minus these. The line under it is credit notes (incl. GST) as % of gross.',
-      value: fmt(creditNote.cnExc), delta: prevReady && creditNote.prevCnExc > 0 ? pctChange(creditNote.cnExc, creditNote.prevCnExc) : null, deltaLoading: prevLoading, lowerIsBetter: true,
-      sub: gross > 0 ? `ex GST · ${(creditNote.cnRev / gross * 100).toFixed(1)}% of gross incl. GST` : 'ex GST' } : null,
     units: { label: 'Units', def: 'Units sold.', value: fmtN(units), delta: chg(units, ps.units), deltaLoading: prevLoading, point: r => r.units, prevPoint: r => r.pUnits ?? null, fmtPoint: v => fmtN(Math.round(v)) },
     asp: { label: 'ASP', def: 'Gross revenue ÷ units.', value: asp != null ? `₹${Math.round(asp).toLocaleString('en-IN')}` : '—',
       delta: prevReady && ps.units > 0 && asp != null ? chg(asp, ps.gross / ps.units) : null, deltaLoading: prevLoading,
@@ -285,11 +282,12 @@ export default function PnLMobileView({
   // the tile shows the ₹ and the % (KpiTile drops the % to its own line when the tile is narrow, never cuts either)
   const OFFLINE_EXT = new Set(['offCm2', 'offCm3', 'offEbitda'])
   let tiles = wanted.filter(k => all[k] && !OFFLINE_EXT.has(k)).map(k => ({ key: k, ...all[k] }))
-  // Even grid: drop the last tile if a missing value left an odd count (the strip names what's missing)
-  if (tiles.length % 2 && tiles.length > 1) tiles = tiles.slice(0, -1)
   // Offline CM2/CM3/EBITDA sit in the same grid, after CM1. Added after the even-grid trim so none is ever
   // dropped; fillLast stretches an odd last tile over its row. No previous-period figures, so no change shown.
   const extTiles = wanted.filter(k => OFFLINE_EXT.has(k) && all[k]).map(k => ({ key: k, ...all[k], deltasHidden: true }))
+  // Even grid: drop the last tile if a missing value left an odd count (the strip names what's missing).
+  // Skip when offline extTiles are present — CM1 must stay as the anchor for the extended P&L tiles.
+  if (!extTiles.length && tiles.length % 2 && tiles.length > 1) tiles = tiles.slice(0, -1)
   tiles = [...tiles, ...extTiles]
   // The laptop cards that say "Not available" on this tab are left out here; one strip names them.
   const laptopCards = ['cogs', 'gm', 'snd', 'cm1', ...(showMarketing ? ['mktg', ...(spendAllocated ? [] : ['roas']), 'cm2'] : [])]
@@ -459,39 +457,26 @@ export default function PnLMobileView({
         }).filter(r => r.gross > 0).sort((a, b) => b.gross - a.gross)
         if (!rows.length) return null
         const TYPE_DOT = { B2B: '#1f5a3d', Stockist: '#2563eb', Other: '#64748b' }
-        const pctC = v => v == null ? M.muted : v >= 20 ? '#1f5a3d' : v >= 0 ? '#b45309' : '#c0392b'
         const fmtP = v => v != null ? `${v.toFixed(1)}%` : '—'
         const fmtRs = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1e7 ? `${s}₹${(a/1e7).toFixed(2)}Cr` : a >= 1e5 ? `${s}₹${(a/1e5).toFixed(1)}L` : `${s}₹${Math.round(a).toLocaleString('en-IN')}` }
+        const scSorts = [
+          { key: 'gross', label: 'Revenue', value: r => r.gross, format: r => fmtRs(r.gross) },
+          { key: 'net', label: 'Net rev', value: r => r.netRev, format: r => fmtRs(r.netRev) },
+          { key: 'units', label: 'Units', value: r => r.units, format: r => r.units > 0 ? fmtN(r.units) : '—' },
+          { key: 'gm', label: 'GM%', value: r => r.gmPct, format: r => fmtP(r.gmPct) },
+          { key: 'cm1', label: 'CM1%', value: r => r.cm1Pct, format: r => fmtP(r.cm1Pct) },
+          { key: 'cm2', label: 'CM2%', value: r => r.cm2Pct, format: r => fmtP(r.cm2Pct) },
+          { key: 'cm3', label: 'CM3%', value: r => r.cm3Pct, format: r => fmtP(r.cm3Pct) },
+          { key: 'ebitda', label: 'EBITDA%', value: r => r.ebitdaPct, format: r => fmtP(r.ebitdaPct) },
+        ]
         return (
           <Card title={`Sub-channels · ${rows.length} rows`}>
-            <div style={{ overflowX: 'auto', margin: '0 -16px' }}>
-              <table data-stk="" style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 12, minWidth: 480 }}>
-                <thead>
-                  <tr>
-                    {['Sub-channel','Units','Net Rev','Revenue','GM%','CM1%','CM2%','CM3%','EBITDA%'].map((h, i) => (
-                      <th key={h} style={{ fontSize: 10, fontWeight: 600, color: M.muted, textTransform: 'uppercase', letterSpacing: '.04em', padding: i === 0 ? '6px 8px 6px 16px' : '6px 8px', textAlign: i === 0 ? 'left' : 'right', borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(r => (
-                    <tr key={r.name}>
-                      <td style={{ padding: '9px 8px 9px 16px', fontSize: 12, fontWeight: 600, color: M.ink, borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>
-                        <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: TYPE_DOT[r.type] || M.muted, marginRight: 6 }} />{r.name}
-                      </td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', color: M.ink, borderBottom: `1px solid ${M.line}` }}>{r.units > 0 ? r.units.toLocaleString('en-IN') : '—'}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', color: M.ink, borderBottom: `1px solid ${M.line}` }}>{fmtRs(r.netRev)}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: M.ink, borderBottom: `1px solid ${M.line}` }}>{fmtRs(r.gross)}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.gmPct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.gmPct)}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.cm1Pct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.cm1Pct)}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.cm2Pct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.cm2Pct)}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.cm3Pct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.cm3Pct)}</td>
-                      <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 600, color: pctC(r.ebitdaPct), borderBottom: `1px solid ${M.line}` }}>{fmtP(r.ebitdaPct)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <MobileRankedList key={offlineSub} noun="sub-channels" items={rows} itemKey={r => r.name} sorts={scSorts} flipOnRetap compact={false} rowLayout="line"
+              name={r => r.name}
+              sub={(r, k) => [r.type, `${fmtN(r.units)} unit${r.units === 1 ? '' : 's'}`, k === 'gross' ? `CM1 ${fmtP(r.cm1Pct)}` : fmtRs(r.gross)].join(' · ')}
+              badge={r => <span aria-hidden="true" style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: TYPE_DOT[r.type] || M.muted, marginRight: 6 }} />}
+              valueColor={(r, k) => { const s = scSorts.find(x => x.key === k); return s && s.value(r) != null && s.value(r) < 0 ? M.down : undefined }}
+              details={scSorts.map(x => ({ label: x.label, value: x.format }))} />
           </Card>
         )
       })()}
