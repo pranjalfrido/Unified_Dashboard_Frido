@@ -37,12 +37,13 @@ export function returnTile({ ret, hm, name, d, loading }) {
 const RET_TIP = "Cancellations + RTO + customer returns as % of gross. Last 15 days use each SKU's own 30-day rate, because returns take ~2 weeks to post. Same as the Overview. Change is in points. For returns already recorded, see Return analysis (Return % booked so far)."
 
 // Pure: everything the phone needs for one view (id 'all' = Sales > Overall).
-export function buildParity({ id, data, prevState, filters, today = todayIST(), offlineSub = null, amzView = null, d2cSub = null }) {
+export function buildParity({ id, data, prevState, filters, today = todayIST(), offlineSub = null, amzView = null, d2cSub = null, eboSub = null }) {
   const failed = !!prevState?.failed, loading = !!prevState?.loading
   let view = data, prevCh = prevState?.prev || null, ret = null, cfg = {}, extras = {}, name = NAMES.all
   if (id !== 'all') {
     const c = CHANNELS[id]
-    name = d2cSub ? `${c.name} · ${d2cSub}` : id === 'amazon' && (amzView === 'sc' || amzView === 'vc') ? `Amazon ${amzView === 'vc' ? 'Vendor' : 'Seller'} Central` : c.name
+    // eboSub (EBO MyFrido / Mobility): data and the previous period are already filtered server-side; only the name and pace change
+    name = d2cSub || eboSub ? `${c.name} · ${d2cSub || eboSub}` : id === 'amazon' && (amzView === 'sc' || amzView === 'vc') ? `Amazon ${amzView === 'vc' ? 'Vendor' : 'Seller'} Central` : c.name
     const offSub = id === 'offline' && offlineSub && offlineSub !== 'all' ? offlineSub : null
     const base = channelView(data, id, { sub: offlineSub, d2cSub })
     view = id === 'amazon' ? amazonScope(base, data, amzView) : base
@@ -59,7 +60,7 @@ export function buildParity({ id, data, prevState, filters, today = todayIST(), 
         : `Credit notes (incl. GST) as % of gross for ${offSub ? 'this sub-channel' : 'Offline'}; Offline has no cancellations or RTO, credit notes are its returns. Same value as the Offline row of the Channels table on the Overview. Change is in points.` }
     extras = { ...extrasOf(data, id), ...(id === 'offline' ? { credit: offlineCredit(data, offlineSub) } : {}) }
     const o = data[c.obj] || {}
-    cfg = { cmpNote: scoped && prevAll && !ownPrev, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub), estDays: c.estimate ? Number(o.estimatedDays) || 0 : 0, chKey: c.dailyKeys.join(','), c }
+    cfg = { cmpNote: scoped && prevAll && !ownPrev, scope: scoped ? amzView : '', noPace: !!(d2cSub || offSub || eboSub), estDays: c.estimate ? Number(o.estimatedDays) || 0 : 0, chKey: c.dailyKeys.join(','), c }
   }
   const pv = id === 'all' ? prevState?.prev : prevCh
   const hm = headlineModel({ data: view, prev: pv, failed, filters, today, ret })
@@ -129,13 +130,13 @@ export function buildPace({ par, filters, today, last }) {
 }
 
 // Hook: the parity bundle of the active view, or null when disabled (desktop) or the data is not complete yet.
-export function useSalesParity({ enabled, id, data, filters, offlineSub = null, amzView = null, d2cSub = null }) {
+export function useSalesParity({ enabled, id, data, filters, offlineSub = null, amzView = null, d2cSub = null, eboSub = null }) {
   const prevState = useContext(SalesPrevContext)
   const today = todayIST()
   const par = useMemo(() => {
     if (!enabled || !data || !filters?.start) return null
-    try { return buildParity({ id, data, prevState, filters, today, offlineSub, amzView, d2cSub }) } catch { return null }
-  }, [enabled, id, data, prevState, filters?.start, filters?.end, today, offlineSub, amzView, d2cSub]) // eslint-disable-line react-hooks/exhaustive-deps
+    try { return buildParity({ id, data, prevState, filters, today, offlineSub, amzView, d2cSub, eboSub }) } catch { return null }
+  }, [enabled, id, data, prevState, filters?.start, filters?.end, today, offlineSub, amzView, d2cSub, eboSub]) // eslint-disable-line react-hooks/exhaustive-deps
   const applies = !!par && paceApplies(filters.start, filters.end, today) && !par.cfg.noPace
   const pm = applies ? prevMonthOf(filters.start) : null
   const last = useLastMonth(applies, pm?.start, pm?.end, par?.cfg.chKey || '', par?.cfg.scope || '')

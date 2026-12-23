@@ -85,6 +85,10 @@ const aggFor = (d, id, { d2cSub = null, sub = null } = {}) => {
 // subChannelMap is the reference (it applies the category re-assignment); the raw daily rows differ by ~0.7% for Mobility, so the daily chart is rescaled to it.
 export const D2C_SUBS = ['MyFrido', 'Mobility']
 export const d2cSubOf = f => (D2C_SUBS.includes(f?.subChannel) ? f.subChannel : null)
+// ── EBO sub-tabs (MyFrido / Mobility): filtered server-side (api/_bq.js eboSubChannelCondition), so the payload — current
+// AND previous period — is already that store's alone. Only the label and the month pace (its last-month file is all of EBO) change.
+const EBO_SUBS = { 'EBO-MyFrido': 'MyFrido', 'EBO-Mobility': 'Mobility' }
+export const eboSubOf = f => EBO_SUBS[f?.subChannel] || null
 const emptyAgg = () => ({ rev: 0, excRev: 0, units: 0, orders: 0, cancelRev: 0, rtoRev: 0, cirRev: 0, returnRev: 0 })
 export function d2cSkuAgg(d, sub) {
   const want = sub.toLowerCase(), catMap = {}, subCatMap = {}, rows = []

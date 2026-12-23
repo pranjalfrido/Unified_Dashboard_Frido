@@ -10556,11 +10556,11 @@ const EBO_TREND_GROUP_OPTS = [
   { id: 'monthly', label: 'Monthly' },
 ]
 
-function EBOTab({ data, rangeStart, rangeEnd, matrixOnly = false }) {
+function EBOTab({ data, rangeStart, rangeEnd, matrixOnly = false, eboSub = null }) {
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
-  const par = useSalesParity({ enabled: salesMobile, id: 'ebo', data, filters: { start: rangeStart, end: rangeEnd } }) // phone: the desktop headline numbers
+  const par = useSalesParity({ enabled: salesMobile, id: 'ebo', data, filters: { start: rangeStart, end: rangeEnd }, eboSub }) // phone: the desktop headline numbers (eboSub = MyFrido / Mobility sub-tab)
   const isMob = useIsMobile()
   // The theme's own accent, not a literal. This was '#8B5E3C', a hardcoded brown, which
   // left the EBO sparkline and toggle reading as a different product from every other
@@ -17505,7 +17505,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   const v2Matrix = () => {
     const common = { rangeStart: filters.start, rangeEnd: filters.end, data: filteredData, matrixOnly: true }
     if (activeTab === 'shopify') return <ChannelTab {...common} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />
-    if (activeTab === 'ebo') return <EBOTab {...common} />
+    if (activeTab === 'ebo') return <EBOTab {...common} eboSub={eboSubOf(filters.subChannel).id ? eboSubOf(filters.subChannel).label : null} />
     if (activeTab === 'offline') return <OfflineTab {...common} sub={offlineSub} setSub={setOfflineSub} />
     if (activeTab === 'amazon') return <ChannelTab {...common} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />
     const name = { flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra' }[activeTab]
@@ -17868,7 +17868,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
           reasonsNode={activeTab === 'shopify' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.shopify?.returnReasons || []} /></DetailGate></div> : activeTab === 'ebo' ? <div className="rr2"><DetailGate label="Loading return reasons" height={220}><ShopifyReturnReasonsTable reasons={filteredData?.ebo?.returnReasons || []} /></DetailGate></div> : null} />}
         {v2Ret && <ReturnAnalysisV2 expectedPct={d2cExpectedReturn(filteredData, filters.subChannel)} filters={filters} setFilters={setFilters} subCatFirstOrderMap={subCatFirstOrderMap} onBack={() => (onD2cSubChange ? onD2cSubChange(peekSalesSpot()?.sub || 'overall') : setShopifyView('overview'))} onMenuExtra={setRaMenu} />}
         {!v2Chan && !v2Ret && activeTab === 'shopify' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Shopify" filters={filters} setFilters={setFilters} shopifyView={shopifyView} subCatFirstOrderMap={subCatFirstOrderMap} onOpenReturns={openReturns} onRaMenu={setRaMenu} />}
-        {!v2Chan && activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} />}
+        {!v2Chan && activeTab === 'ebo' && <EBOTab data={filteredData} rangeStart={filters.start} rangeEnd={filters.end} eboSub={eboSubOf(filters.subChannel).id ? eboSubOf(filters.subChannel).label : null} />}
         {!v2Chan && activeTab === 'amazon' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Amazon" channelView={channelView} setChannelView={setChannelView} />}
         {!v2Chan && activeTab === 'flipkart' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Flipkart" />}
         {!v2Chan && activeTab === 'blinkit' && <ChannelTab rangeStart={filters.start} rangeEnd={filters.end} data={filteredData} channel="Blinkit" />}
