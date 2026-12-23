@@ -316,6 +316,13 @@ const EXPECT = {
   278: "last_month 2026-11-01..2026-11-30",
   279: "last_week 2026-12-07..2026-12-13",
   280: "last_week 2026-12-07..2026-12-13",
+  281: "month 2026-11-01..2026-11-30",   // 24 Dec: "nov 26" = Nov 2026
+  282: "last_month 2026-11-01..2026-11-30",
+  283: "null",
+  284: "null",
+  285: "day 2026-11-26..2026-11-26",   // clock 15 Dec: the 26th is ahead → 26 Nov
+  286: "fy 2025-04-01..2026-03-31",
+  287: "yesterday 2026-12-14..2026-12-14",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
