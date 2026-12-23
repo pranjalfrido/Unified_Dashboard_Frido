@@ -4,10 +4,10 @@ import { fmtSigned as fmtSignedDesk } from '../pnl/pnlUtils.js'
 import { rsTotal } from './phoneMoney.js'
 import { isPhoneShell } from '../shell/seriesPalette.js'
 // Phone / tablet: Cr / L / K with one decimal (docs/responsive/NUMBER_FORMAT_PHONE.md); the shared formatter keeps desktop text as it is.
-const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 import { PNL_MATERIALITY } from '../config/metricTargets.js'
 import InfoPopover from './InfoPopover.jsx'
 import { SkeletonLine } from '../shell/Skeleton.jsx'
+const fmtSigned = v => (isPhoneShell() ? rsTotal(v) : fmtSignedDesk(v))
 
 // P&L margin watchlist (PNL_MASTER_PLAN.md Part B §3.1 laptop / §4 mobile), one card for every tab
 // whose rules exist (useMarginRules.js). Laptop: a grid of rule tiles (4 per row); click a tile →

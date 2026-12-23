@@ -7,10 +7,10 @@ import { fmtBucket, fmtUnits, fmtRatio } from '../../inwardUtils.js'
 import { fmtUnitsShort } from '../shared/ivFormat.js'
 
 // Axis ticks in K / L so the scale reads the same all the way up (8K, 16K, 1.2 L).
-const axisUnits = n => (n >= 1e5 ? `${+(n / 1e5).toFixed(2)} L` : n >= 1000 ? `${+(n / 1000).toFixed(1)}K` : String(n))
 import { G } from '../shared/ivKit.jsx'
 import { kGap, BAR_UNDER, LINE_ONE } from '../../../shell/seriesPalette.js'
 import { IW_SOURCE_COLORS } from './inwardModel.js'
+const axisUnits = n => (n >= 1e5 ? `${+(n / 1e5).toFixed(2)} L` : n >= 1000 ? `${+(n / 1000).toFixed(1)}K` : String(n))
 
 // ▲/▼ chip. `neutral`: inward volumes are neither good nor bad, so they are grey. `low`: lower is better (rejection). Hidden with no previous value.
 export function NDelta({ pct, neutral = false, low = false }) {

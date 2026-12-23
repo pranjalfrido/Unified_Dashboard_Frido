@@ -5,8 +5,8 @@ import { ltvCacOnMargin, paybackMonthsOf, paybackMargin } from '../customerDeriv
 import { Card, Delta, Seg, GranSeg, Spark, Tile, Group, SplitBox, Stands, Legend, XChart, WatchTile, Info, G, Rich, Chips } from './intelKit.jsx'
 import { buildSeries, bucketKey, autoGran, axisInr, axisNum, rangeLabel, dayLabel, monthLabel, cohortModel, chg } from './intelModel.js'
 import { INTEL_RULES } from '../customerInsightRules.js'
-const R_ACQ = INTEL_RULES.acquisition
 import { insightsFor, ledgerNotes } from './intelInsights.js'
+const R_ACQ = INTEL_RULES.acquisition
 
 // ── Shared headline block ──
 export function Hero({ label, info, value, delta, ctx, spark, sparkCap, split, groups, selected, onSelect, children }) {

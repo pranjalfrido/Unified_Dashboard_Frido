@@ -10,12 +10,12 @@ import { useSalesPrev } from './useSalesPrev.js'
 import { salesMetrics } from '../overviewMetrics.js'
 import { todayIST, dailyRows, completeDays, tileDeltas, trendSeries, isWeekend, defaultGroupBy } from './salesTrendData.js'
 
+import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 const G = '#1f5a3d'
 // Counts of 10 lakh or more use the short form so the tile value never clips (full number stays in the tooltip).
 const count = v => (v >= 1e6 ? fmtCountCompact(v) : fmtN(Math.round(v)))
 const rupees = v => `₹${Math.round(v).toLocaleString('en-IN')}`
 const SCOPE = 'All channels'
-import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 
 const CSS = `
 .st{background:#fff;border:1px solid #e3e9e5;border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);padding:var(--card-pad,18px 20px 14px);margin:0;min-width:0;font-variant-numeric:tabular-nums}
