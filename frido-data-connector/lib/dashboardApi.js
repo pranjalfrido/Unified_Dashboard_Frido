@@ -116,7 +116,20 @@ export async function fetchEndpoint(endpoint, params) {
     }
     if (!r.ok) throw new Error(`/api/${endpoint} returned ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const text = await r.text();
-    const data = JSON.parse(text);
+    let data = JSON.parse(text);
+    // The hourly job commits a data file only when its content changed, so the file's own asOf can be hours old; data-status.json has the real
+    // as-of time of every file. Same overlay as the dashboard (src/dataStatus.js applyStamps), copied here because the connector deploys on its own.
+    if (STATIC_FILES.has(endpoint)) {
+      try {
+        const sr = await fetch(`${DASH}/data-status.json`, { headers: dashAuth(), signal: AbortSignal.timeout(15000) });
+        const entry = sr.ok ? (await sr.json())?.files?.[`${endpoint}.json`] : null;
+        if (entry && data && typeof data === 'object') for (const [path, v] of Object.entries(entry)) {
+          const parts = path.split('.'), last = parts.pop();
+          let o = data; for (const q of parts) { o = o?.[q]; if (!o || typeof o !== 'object') break; }
+          if (o && typeof o === 'object' && !Array.isArray(o) && last in o) o[last] = v;
+        }
+      } catch { /* no status file: the file's own stamps */ }
+    }
     lru(key, data, text.length);
     return data;
   })();

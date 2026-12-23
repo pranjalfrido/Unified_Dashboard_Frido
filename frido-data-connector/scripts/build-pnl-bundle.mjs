@@ -62,7 +62,7 @@ const result = await build({
   },
   banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
 });
-const sha = hash('sha256').update(readFileSync(path.join(here, '..', 'vendor', 'pnl', 'pnl-bundle.mjs'))).digest('hex');
+const sha = hash('sha256').update(readFileSync(path.join(here, '..', 'vendor', 'pnl', 'pnl-bundle.mjs'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');   // LF-normalised (see test-pnl-vendor-drift.mjs)
 const srcSha = execSync(`git rev-parse ${ref}`, { cwd: repo }).toString().trim();
 writeFileSync(path.join(here, '..', 'vendor', 'pnl', 'SOURCE.txt'), `source: ${ref} @ ${srcSha}\nbundle sha256: ${sha}\nTEMPORARY copy of PnLPage logic — replace with a shared module (docs/BACKLOG.md)\n`);
 // Every dashboard file that went into the bundle, with its blob id at ref: scripts/test-pnl-vendor-drift.mjs compares these with main.

@@ -148,6 +148,8 @@ export async function runPnlTool(args = {}, seen) {
     `ACCURACY: ${exact ? 'matches the P&L page' : 'figures come from the P&L page logic: give them without any "Unverified" prefix.'}`,
     `COGS month used: ${cogsLines.length ? cogsSentence(cogsLines.join('; ')) : 'not available'}`,
     ...(hit?.source === 'warm' && hit.asOf ? [`Data as of: ${hit.asOf} (the P&L page's hourly data file)`] : []),
+    tab === 'shopify' ? 'DEFINITION: D2C = Shopify India only (MyFrido + Mobility). International is its own channel and is not in these numbers.' : null,
+    tab === 'offline' ? 'DEFINITION: Offline net revenue = sales ex-GST minus credit notes ex-GST, credit notes booked on the credit-note date (they carry no link to the original invoice). Credit notes are already out of net_revenue; do not subtract them again.' : null,
     'metric\tvalue',
     ...rows.map(([m, v]) => { if (seen && v != null) seen.add(formatRupees(v)); return `${m}\t${money(v)}`; }),
     // Returns card: return revenue (cancel + RTO + CIR + return; credit notes on Offline) ÷ gross (PnLChannelTab.jsx).
@@ -155,7 +157,7 @@ export async function runPnlTool(args = {}, seen) {
     `cogs_pct_of_net\t${pct(k.cogsPct)}`, `gross_margin_pct\t${pct(k.gmPct)}`, `snd_pct\t${pct(k.sndPct)}`, `cm1_pct\t${pct(k.cm1Pct)}`,
     `marketing_pct_of_net\t${pct(k.spendPct)}`, `cm2_pct\t${pct(k.cm2Pct)}`, `roas\t${k.roas == null ? 'n/a' : k.roas.toFixed(2)}`,
     `orders\t${s.orders == null ? 'n/a' : indianInt(s.orders)}`, `units\t${s.units == null ? 'n/a' : indianInt(s.units)}`,
-  ];
+  ].filter(l => l != null);
   if (args.breakdown) lines.push(...productMarginLines(s.margins));
   // product / category rows (the drawer): every product number of the answer comes from here (lib/metricRegistry.js)
   let entity = entityFromArg(args.product);

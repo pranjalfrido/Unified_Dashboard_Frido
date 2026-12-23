@@ -57,13 +57,37 @@ function teardownDom() {
   domReady = false;
 }
 
+// B1 (19 Dec 2026): D2C = Shopify India only; International is its own channel (chMap.International). A payload from an API
+// that predates B1 still carries International inside chMap.Shopify (and the previous period's), so this moves it out, exactly
+// as the dashboard does (src/intlSplit.js splitLegacyIntl; src/navaiPnlConsistency.test.js keeps the two identical). A payload
+// that is already split is left alone, so nothing is subtracted twice.
+const numOf = v => Number(v) || 0;
+function moveIntl(map, rev, excRev, orders, qty, withCounts) {
+  if (!map?.Shopify || !(rev > 1)) return;
+  const sh = map.Shopify;
+  sh.rev = numOf(sh.rev) - rev; sh.excRev = numOf(sh.excRev) - excRev; sh.netRev = numOf(sh.netRev) - excRev;
+  const i = map.International || (map.International = withCounts ? { rev: 0, excRev: 0, netRev: 0, orders: 0, qty: 0 } : { rev: 0, excRev: 0, netRev: 0 });
+  i.rev = numOf(i.rev) + rev; i.excRev = numOf(i.excRev) + excRev; i.netRev = numOf(i.netRev) + excRev;
+  if (withCounts) { i.orders = Math.max(numOf(i.orders), orders); i.qty = Math.max(numOf(i.qty), qty); }
+}
+export function splitLegacyIntl(data) {
+  const tot = data?.international?.totals;
+  if (!data || typeof data !== 'object' || !data.chMap || !tot || tot.chMapSplit) return data;
+  const ci = data.chMap.International;
+  moveIntl(data.chMap, numOf(tot.rev) - numOf(ci?.rev), numOf(tot.excRev) - numOf(ci?.excRev), numOf(tot.orders), numOf(tot.units), true);
+  const pi = data.prevChMap?.International;
+  moveIntl(data.prevChMap, numOf(data.international.prevRev) - numOf(pi?.rev), numOf(data.international.prevExcRev) - numOf(pi?.excRev), 0, 0, false);
+  tot.chMapSplit = true;
+  return data;
+}
+
 async function loadPayload(start, end) {
   const key = `${start}|${end}`;
   const hit = payloadCache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
   const r = await fetch(`${DASH}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...dashAuth() }, body: JSON.stringify({ start, end }), signal: AbortSignal.timeout(170000) });
   if (!r.ok) throw new Error(`dashboard /api/bq returned ${r.status}`);
-  const data = await r.json();
+  const data = splitLegacyIntl(await r.json());
   payloadCache.set(key, { at: Date.now(), data });
   return data;
 }

@@ -67,7 +67,7 @@ const clean = t => !ASKS.test(t) && !/\btop of \d+|\bthe largest of \d+/i.test(t
   ok(Math.abs(nov.net - nov.cogs - nov.gm) < tol && Math.abs(nov.gm - nov.snd - nov.cm1) < tol && Math.abs(nov.cm1 - nov.spend - nov.cm2) < tol, 'c5 pnl: page waterfall identities');
   // a product's full P&L uses the same card
   const p2 = await lane('Orthotics Posture Corrector Pro P&L D2C last month');
-  ok(/^\*\*Net Revenue ₹1\.63 Cr · CM1 ₹97\.\d\d L \(59\.\d%\) · CM2 ₹1\d\.\d\d L \(10\.9%\)\*\* · Orthotics Posture Corrector Pro · D2C · Nov 2026/.test(first(p2?.text)), `product full P&L: ${first(p2?.text)}`);
+  ok(/^\*\*Net Revenue ₹1\.63 Cr · CM1 ₹97\.\d\d L \(59\.\d%\) · CM2 ₹1\d\.\d\d L \(1(?:0\.9|1\.0)%\)\*\* · Orthotics Posture Corrector Pro · D2C · Nov 2026/.test(first(p2?.text)), `product full P&L: ${first(p2?.text)}`);
 }
 { // wow — period_compare pre-run, D2C
   const q = 'Why did D2C revenue drop last week compared with the week before?';

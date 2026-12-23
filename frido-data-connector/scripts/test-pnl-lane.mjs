@@ -47,7 +47,7 @@ const qa = 'Posture corrector pro D2C ROAS last month';
   const r = await ask(qa); show(qa, r);
   ok(wantsLane(P(qa), qa)?.kind === 'product', '(a) goes to the P&L lane as one product');
   ok(r.text.startsWith('**ROAS 2.67x** · Orthotics Posture Corrector Pro · D2C · Nov 2026'), `(a) headline is ROAS: ${r.text.split('\n')[0]}`);
-  for (const [label, want] of [['Units', '27,698'], ['ASP', '₹907'], ['Gross revenue', '₹2.51 Cr'], ['Net revenue', '₹1.63 Cr'], ['Returns %', '23.6%'], ['COGS %', '21.6%'], ['GM %', '78.4%'], ['SnD %', '18.5%'], ['CM1 %', '59.9%'], ['ROAS', '2.67x'], ['CM2 %', '10.9%']])
+  for (const [label, want] of [['Units', '27,698'], ['ASP', '₹907'], ['Gross revenue', '₹2.51 Cr'], ['Net revenue', '₹1.63 Cr'], ['Returns %', '23.6%'], ['COGS %', '21.6%'], ['GM %', '78.4%'], ['SnD %', '18.5%'], ['CM1 %', '59.9%'], ['ROAS', '2.67x'], ['CM2 %', '11.0%']])   // CM2 11.0% on this 19 Dec saved file with the page code of 23 Dec (re-vendor aae5c05d); 10.9% on main's 22 Dec file = the live drawer
     ok(cell(r.text, label)?.[0] === want, `(a) ${label} = drawer ${want} (got ${cell(r.text, label)?.[0]})`);
   // breakeven ROAS = gross ex GST ÷ CM1 = 2.18x on the 19 Dec saved file; the live drawer showed 2.19x (data moved since 19 Dec)
   const pr = await row('shopify', '2026-11-01', '2026-11-30', 'Orthotics Posture Corrector Pro');

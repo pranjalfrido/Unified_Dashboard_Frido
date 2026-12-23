@@ -23,7 +23,8 @@ const fail = m => { fails++; console.log('FAIL', m); };
 // 1. the bundle is the one the script built
 const source = readFileSync(path.join(vendor, 'SOURCE.txt'), 'utf8');
 const wantSha = (source.match(/bundle sha256: ([0-9a-f]{64})/) || [])[1];
-const haveSha = createHash('sha256').update(readFileSync(path.join(vendor, 'pnl-bundle.mjs'))).digest('hex');
+// line endings ignored: a git checkout with core.autocrlf writes the bundle with CRLF (same code, different bytes)
+const haveSha = createHash('sha256').update(readFileSync(path.join(vendor, 'pnl-bundle.mjs'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 if (wantSha !== haveSha) fail(`vendor/pnl/pnl-bundle.mjs sha256 ${haveSha.slice(0, 12)} ≠ SOURCE.txt ${String(wantSha).slice(0, 12)} — rebuild with npm run vendor:pnl, never edit the bundle`);
 else console.log('ok   bundle sha256 matches SOURCE.txt');
 
