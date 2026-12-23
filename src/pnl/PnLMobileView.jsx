@@ -287,9 +287,10 @@ export default function PnLMobileView({
   let tiles = wanted.filter(k => all[k] && !OFFLINE_EXT.has(k)).map(k => ({ key: k, ...all[k] }))
   // Even grid: drop the last tile if a missing value left an odd count (the strip names what's missing)
   if (tiles.length % 2 && tiles.length > 1) tiles = tiles.slice(0, -1)
-  // Offline extended P&L levels (CM2/CM3/EBITDA) go into a separate card so the even-grid rule
-  // on the main KPI grid cannot drop EBITDA.
-  const extTiles = wanted.filter(k => OFFLINE_EXT.has(k) && all[k]).map(k => ({ key: k, ...all[k] }))
+  // Offline CM2/CM3/EBITDA sit in the same grid, after CM1. Added after the even-grid trim so none is ever
+  // dropped; fillLast stretches an odd last tile over its row. No previous-period figures, so no change shown.
+  const extTiles = wanted.filter(k => OFFLINE_EXT.has(k) && all[k]).map(k => ({ key: k, ...all[k], deltasHidden: true }))
+  tiles = [...tiles, ...extTiles]
   // The laptop cards that say "Not available" on this tab are left out here; one strip names them.
   const laptopCards = ['cogs', 'gm', 'snd', 'cm1', ...(showMarketing ? ['mktg', ...(spendAllocated ? [] : ['roas']), 'cm2'] : [])]
   const missing = inProgress ? [] : [...laptopCards.filter(k => !all[k]), ...(returnsNotCaptured ? ['returns'] : [])].map(k => ({ cogs: 'COGS', gm: 'gross margin', snd: 'SnD', cm1: 'CM1', mktg: 'ad spend', roas: 'ROAS', cm2: 'CM2', returns: 'returns' }[k]))
@@ -412,24 +413,7 @@ export default function PnLMobileView({
       {tab !== 'all' && (inProgress || PROGRESS_NOTE[tab]) && <InfoStrip icon="◔" text={`In progress. ${inProgress || PROGRESS_NOTE[tab]}`} />}
       {!inProgress && !PROGRESS_NOTE[tab] && missing.length > 0 && <InfoStrip text={notAvailableNote || `${listJoin(missing)} ${missing.length === 1 ? "isn't" : "aren't"} available for ${title} yet.`} />}
       {cogsFailed && <InfoStrip text="Cost sheet couldn’t be loaded: COGS and margins are estimates from ASP. Refresh to retry." />}
-      <MasterTrendCard key={`${tab}:${amzView}:${title}`} metrics={tiles} rawRows={rawRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} />
-      {extTiles.length > 0 && (
-        <Card title="Offline P&amp;L (overhead)">
-          {extTiles.map((t, i) => (
-            <div key={t.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, alignItems: 'center', padding: '10px 0', borderBottom: i < extTiles.length - 1 ? `1px solid ${M.line}` : 'none' }}>
-              <div>
-                <b style={{ fontSize: 14, fontWeight: 700, color: M.ink }}>{t.label}</b>
-                {t.def && <div style={{ fontSize: 12, color: M.muted, marginTop: 2 }}>{t.def}</div>}
-              </div>
-              <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                <div style={{ fontSize: 15, fontWeight: 700, color: t.valueColor || M.ink }}>{t.value}</div>
-                {t.sub && <div style={{ fontSize: 12, color: M.muted }}>{t.sub}</div>}
-              </div>
-            </div>
-          ))}
-        </Card>
-      )}
-
+      <MasterTrendCard key={`${tab}:${amzView}:${title}`} metrics={tiles} rawRows={rawRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} fillLast={extTiles.length > 0} />
       {offlineSubRows && (() => {
         const { totalsBySub = [], prevBySub = [], offlineSub, cm1BySub, offlineCosts } = offlineSubRows
         const isB2B = sc => sc === 'Shopify B2B' || sc?.startsWith('Offline_B2B')
@@ -480,19 +464,19 @@ export default function PnLMobileView({
         const fmtRs = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1e7 ? `${s}₹${(a/1e7).toFixed(2)}Cr` : a >= 1e5 ? `${s}₹${(a/1e5).toFixed(1)}L` : `${s}₹${Math.round(a).toLocaleString('en-IN')}` }
         return (
           <Card title={`Sub-channels · ${rows.length} rows`}>
-            <div style={{ overflowX: 'auto', margin: '0 -16px', padding: '0 16px' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 480 }}>
+            <div style={{ overflowX: 'auto', margin: '0 -16px' }}>
+              <table data-stk="" style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 12, minWidth: 480 }}>
                 <thead>
                   <tr>
                     {['Sub-channel','Units','Net Rev','Revenue','GM%','CM1%','CM2%','CM3%','EBITDA%'].map((h, i) => (
-                      <th key={h} style={{ fontSize: 10, fontWeight: 600, color: M.muted, textTransform: 'uppercase', letterSpacing: '.04em', padding: '6px 8px', textAlign: i === 0 ? 'left' : 'right', borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>{h}</th>
+                      <th key={h} style={{ fontSize: 10, fontWeight: 600, color: M.muted, textTransform: 'uppercase', letterSpacing: '.04em', padding: i === 0 ? '6px 8px 6px 16px' : '6px 8px', textAlign: i === 0 ? 'left' : 'right', borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(r => (
                     <tr key={r.name}>
-                      <td style={{ padding: '9px 8px', fontSize: 12, fontWeight: 600, color: M.ink, borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '9px 8px 9px 16px', fontSize: 12, fontWeight: 600, color: M.ink, borderBottom: `1px solid ${M.line}`, whiteSpace: 'nowrap' }}>
                         <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: TYPE_DOT[r.type] || M.muted, marginRight: 6 }} />{r.name}
                       </td>
                       <td style={{ padding: '9px 8px', textAlign: 'right', color: M.ink, borderBottom: `1px solid ${M.line}` }}>{r.units > 0 ? r.units.toLocaleString('en-IN') : '—'}</td>
