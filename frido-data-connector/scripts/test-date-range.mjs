@@ -309,6 +309,13 @@ const EXPECT = {
   271: "null",
   272: "mtd 2026-12-01..2026-12-14",
   273: "month 2026-11-01..2026-11-30",   // 23 Dec: why-question, compare comes from lib/intent.js (implied)
+  274: "month 2026-11-01..2026-11-30",   // 23 Dec navai/why rows 274–280: the why engine compares with the previous period
+  275: "month 2026-11-01..2026-11-30",
+  276: "month 2026-11-01..2026-11-30",
+  277: "last_month 2026-11-01..2026-11-30",
+  278: "last_month 2026-11-01..2026-11-30",
+  279: "last_week 2026-12-07..2026-12-13",
+  280: "last_week 2026-12-07..2026-12-13",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

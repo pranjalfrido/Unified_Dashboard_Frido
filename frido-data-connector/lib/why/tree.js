@@ -143,9 +143,10 @@ const EXTRA = [
   [/ticket pendency|pending tickets|open tickets/i, 'ops.ticket_pendency'],
   [/shipment pendency|pending shipments|pickup pending/i, 'ops.shipment_pendency'],
   [/\bcancel(?:lation)?s? ?(?:%|rate)/i, 'ret.cancel_pct'],
+  [/\bcir\b|customer[- ]initiated/i, 'ret.cir_pct'],
   [/\b(?:overall |d2c |total )?returns? ?(?:%|rate)\b/i, null], // resolved below (P&L tab vs Return Analysis)
 ];
-const ADS_WORDS = /\b(?:meta|google|facebook|platform|campaign|ads? page)\b/i;
+const ADS_WORDS = /\b(?:meta|google|facebook|platforms?|campaigns?|ads? page|cpc|ctr|impressions?|clicks?)\b/i;
 const RA_WORDS = /return analysis|\bcir\b|customer[- ]initiated/i;
 
 export function nodeFor(intent, question = '') {
