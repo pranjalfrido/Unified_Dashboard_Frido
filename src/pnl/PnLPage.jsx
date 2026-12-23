@@ -2379,7 +2379,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           creditNotesStep={activeTab === 'offline'}
           creditNote={activeTab === 'offline' ? activeData.creditNote : null}
           offlinePnl={activeTab === 'offline' ? offlinePnl : null}
-          offlineSubRows={activeTab === 'offline' ? { totalsBySub: data?.offline?.totalsBySub || [], prevBySub: data?.offline?.prevBySub || [], offlineSub, cm1BySub } : null}
+          offlineSubRows={activeTab === 'offline' ? { totalsBySub: data?.offline?.totalsBySub || [], prevBySub: data?.offline?.prevBySub || [], offlineSub, cm1BySub, offlineCosts } : null}
           marginInfo={activeTab === 'offline' ? `Credit notes allocated by revenue share within sub-tab and sub-category; ${fmtSigned(activeData.cnUnallocated || 0)} had no sub-category and is spread across the sub-tab.` : null}
           estimatedDays={activeTab === 'flipkart' ? (data.flipkart?.estimatedDays || 0) : activeTab === 'myntra' ? (data.myntra?.estimatedDays || 0) : 0}
           startDate={filters.start}

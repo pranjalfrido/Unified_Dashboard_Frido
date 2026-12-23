@@ -32,8 +32,12 @@ const pctChg = (cur, prev) => (cur > 0 && prev > 0 ? (cur - prev) / prev * 100 :
 const MERGE_INTO_SAVIO = sc => sc === 'Shopify B2B'
 const displayName = sc => MERGE_INTO_SAVIO(sc) ? 'Savio' : sc.replace(/^(Offline_B2B_|Stockist_)/, '')
 
-function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub }) {
+const pctColor = v => v == null ? '#76807b' : v >= 20 ? '#1f5a3d' : v >= 0 ? '#b45309' : '#c0392b'
+const fmtPctVal = v => v != null ? `${v.toFixed(1)}%` : '—'
+
+function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub, offlineCosts }) {
   const prev = Object.fromEntries((prevBySub || []).map(r => [r.subChannel, r]))
+  const costs = offlineCosts && !offlineCosts.noData ? offlineCosts : null
 
   // Accumulate per display-name bucket so Shopify B2B folds into Savio
   const buckets = {}
@@ -48,31 +52,51 @@ function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub }) {
       const sc = r.subChannel
       const name = displayName(sc)
       const type = isB2BSub(sc) ? 'B2B' : isStockistSub(sc) ? 'Stockist' : 'Other'
-      if (!buckets[name]) buckets[name] = { name, type, gross: 0, prevGross: 0, netRev: 0, units: 0, orders: 0, cnRevAbs: 0, cogsTotal: 0, sndTotal: 0 }
+      if (!buckets[name]) buckets[name] = { name, type, gross: 0, netRev: 0, units: 0, cogsTotal: 0, sndTotal: 0 }
       const g = buckets[name]
       g.gross += num(r.revSales)
-      g.prevGross += num(prev[r.subChannel]?.revSales)
       g.netRev += num(r.excRevSales) - Math.abs(num(r.cnExcRev))
       g.units += num(r.units)
-      g.orders += num(r.orders)
-      g.cnRevAbs += Math.abs(num(r.cnRev))
-      const costs = cm1BySub?.[sc]
-      if (costs) { g.cogsTotal += costs.cogs; g.sndTotal += costs.snd }
+      const skuCosts = cm1BySub?.[sc]
+      if (skuCosts) { g.cogsTotal += skuCosts.cogs; g.sndTotal += skuCosts.snd }
     })
+
+  // Total Stockist netRev — used to split Stockist-level costs proportionally across Sayball/Ravi
+  const stockistTotalNet = Object.values(buckets).filter(g => g.type === 'Stockist').reduce((s, g) => s + g.netRev, 0)
 
   const rows = Object.values(buckets)
     .map(g => {
-      const cnPct = g.gross > 0 ? g.cnRevAbs / g.gross * 100 : null
-      const hasCosts = g.cogsTotal > 0 || g.sndTotal > 0
-      const cm1 = hasCosts && g.netRev > 0 ? g.netRev - g.cogsTotal - g.sndTotal : null
+      const hasCm1Costs = g.cogsTotal > 0 || g.sndTotal > 0
+      const cm1 = hasCm1Costs ? g.netRev - g.cogsTotal - g.sndTotal : null
       const cm1Pct = cm1 != null && g.netRev > 0 ? cm1 / g.netRev * 100 : null
-      return { ...g, aov: g.orders > 0 ? g.gross / g.orders : 0, cnPct, cm1Pct }
+      const gmVal = hasCm1Costs ? g.netRev - g.cogsTotal : null
+      const gmPct = gmVal != null && g.netRev > 0 ? gmVal / g.netRev * 100 : null
+
+      // CM2/CM3/EBITDA: B2B gets b2b costs, Stockist rows split by net rev share, Misc gets none
+      let cm2 = null, cm3 = null, ebitda = null
+      if (costs && cm1 != null) {
+        let levelCosts = null
+        if (g.type === 'B2B') levelCosts = costs.b2b
+        else if (g.type === 'Stockist' && stockistTotalNet > 0) {
+          const share = g.netRev / stockistTotalNet
+          levelCosts = { cm2: (costs.Stockist?.cm2 || 0) * share, cm3: (costs.Stockist?.cm3 || 0) * share, ebitda: (costs.Stockist?.ebitda || 0) * share }
+        }
+        if (levelCosts) {
+          cm2 = cm1 - levelCosts.cm2
+          cm3 = cm2 - levelCosts.cm3
+          ebitda = cm3 - levelCosts.ebitda
+        }
+      }
+      const cm2Pct = cm2 != null && g.netRev > 0 ? cm2 / g.netRev * 100 : null
+      const cm3Pct = cm3 != null && g.netRev > 0 ? cm3 / g.netRev * 100 : null
+      const ebitdaPct = ebitda != null && g.netRev > 0 ? ebitda / g.netRev * 100 : null
+      return { ...g, gmPct, cm1Pct, cm2Pct, cm3Pct, ebitdaPct }
     })
     .filter(r => r.gross > 0)
     .sort((a, b) => b.gross - a.gross)
 
   if (!rows.length) return null
-  const total = rows.reduce((s, r) => ({ gross: s.gross + r.gross, prevGross: s.prevGross + r.prevGross, netRev: s.netRev + r.netRev, orders: s.orders + r.orders, units: s.units + r.units }), { gross: 0, prevGross: 0, netRev: 0, orders: 0, units: 0 })
+  const total = rows.reduce((s, r) => ({ gross: s.gross + r.gross, netRev: s.netRev + r.netRev, units: s.units + r.units }), { gross: 0, netRev: 0, units: 0 })
   const TYPE_COLOR = { B2B: '#1f5a3d', Stockist: '#2563eb', Other: '#64748b' }
   const th = { fontSize: 11, fontWeight: 600, color: '#76807b', textTransform: 'uppercase', letterSpacing: '.04em', padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #eef2f0', whiteSpace: 'nowrap' }
   const td = { padding: '10px 12px', fontSize: 13, color: '#1a2820', textAlign: 'right', borderBottom: '1px solid #f5f7f6' }
@@ -85,46 +109,38 @@ function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub }) {
           <thead>
             <tr>
               <th style={{ ...th, textAlign: 'left' }}>Sub-channel</th>
-              <th style={th}>Revenue</th>
-              <th style={th}>vs Prev</th>
               <th style={th}>Units</th>
-              <th style={th}>Orders</th>
-              <th style={th}>AOV</th>
               <th style={th}>Net Rev</th>
+              <th style={th}>Revenue</th>
+              <th style={th}>GM%</th>
               <th style={th}>CM1%</th>
-              <th style={th}>Credit notes %</th>
+              <th style={th}>CM2%</th>
+              <th style={th}>CM3%</th>
+              <th style={th}>EBITDA%</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(r => {
-              const chg = pctChg(r.gross, r.prevGross)
-              const cm1Color = r.cm1Pct == null ? '#76807b' : r.cm1Pct >= 20 ? '#1f5a3d' : r.cm1Pct >= 0 ? '#b45309' : '#c0392b'
-              return (
-                <tr key={r.name}>
-                  <td style={{ ...td, textAlign: 'left', fontWeight: 600 }}><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: TYPE_COLOR[r.type] || '#64748b', marginRight: 8 }} />{r.name}</td>
-                  <td style={{ ...td, fontWeight: 600 }}>{fmtRs(r.gross)}</td>
-                  <td style={{ ...td, color: chg == null ? '#76807b' : chg >= 0 ? '#1f5a3d' : '#c0392b', fontWeight: 600 }}>{chg == null ? '—' : fmtPct(chg)}</td>
-                  <td style={td}>{r.units > 0 ? r.units.toLocaleString('en-IN') : '—'}</td>
-                  <td style={td}>{r.orders > 0 ? r.orders.toLocaleString('en-IN') : '—'}</td>
-                  <td style={td}>{r.aov > 0 ? `₹${Math.round(r.aov).toLocaleString('en-IN')}` : '—'}</td>
-                  <td style={td}>{fmtRs(r.netRev)}</td>
-                  <td style={{ ...td, color: cm1Color, fontWeight: 600 }}>{r.cm1Pct != null ? `${r.cm1Pct.toFixed(1)}%` : '—'}</td>
-                  <td style={{ ...td, color: r.cnPct != null && r.cnPct > 10 ? '#c0392b' : '#1a2820' }}>{r.cnPct != null ? `${r.cnPct.toFixed(1)}%` : '—'}</td>
-                </tr>
-              )
-            })}
+            {rows.map(r => (
+              <tr key={r.name}>
+                <td style={{ ...td, textAlign: 'left', fontWeight: 600 }}><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: TYPE_COLOR[r.type] || '#64748b', marginRight: 8 }} />{r.name}</td>
+                <td style={td}>{r.units > 0 ? r.units.toLocaleString('en-IN') : '—'}</td>
+                <td style={td}>{fmtRs(r.netRev)}</td>
+                <td style={{ ...td, fontWeight: 600 }}>{fmtRs(r.gross)}</td>
+                <td style={{ ...td, color: pctColor(r.gmPct), fontWeight: 600 }}>{fmtPctVal(r.gmPct)}</td>
+                <td style={{ ...td, color: pctColor(r.cm1Pct), fontWeight: 600 }}>{fmtPctVal(r.cm1Pct)}</td>
+                <td style={{ ...td, color: pctColor(r.cm2Pct), fontWeight: 600 }}>{fmtPctVal(r.cm2Pct)}</td>
+                <td style={{ ...td, color: pctColor(r.cm3Pct), fontWeight: 600 }}>{fmtPctVal(r.cm3Pct)}</td>
+                <td style={{ ...td, color: pctColor(r.ebitdaPct), fontWeight: 600 }}>{fmtPctVal(r.ebitdaPct)}</td>
+              </tr>
+            ))}
           </tbody>
           <tfoot>
             <tr style={{ background: '#f5f7f6' }}>
               <td style={{ ...tdf, textAlign: 'left' }}>Total</td>
-              <td style={tdf}>{fmtRs(total.gross)}</td>
-              <td style={{ ...tdf, color: pctChg(total.gross, total.prevGross) == null ? '#76807b' : pctChg(total.gross, total.prevGross) >= 0 ? '#1f5a3d' : '#c0392b' }}>{pctChg(total.gross, total.prevGross) == null ? '—' : fmtPct(pctChg(total.gross, total.prevGross))}</td>
               <td style={tdf}>{total.units > 0 ? total.units.toLocaleString('en-IN') : '—'}</td>
-              <td style={tdf}>{total.orders > 0 ? total.orders.toLocaleString('en-IN') : '—'}</td>
-              <td style={tdf}>{total.orders > 0 ? `₹${Math.round(total.gross / total.orders).toLocaleString('en-IN')}` : '—'}</td>
               <td style={tdf}>{fmtRs(total.netRev)}</td>
-              <td style={tdf} />
-              <td style={tdf} />
+              <td style={tdf}>{fmtRs(total.gross)}</td>
+              <td style={tdf} /><td style={tdf} /><td style={tdf} /><td style={tdf} /><td style={tdf} />
             </tr>
           </tfoot>
         </table>
