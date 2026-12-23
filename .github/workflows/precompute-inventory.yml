@@ -7,6 +7,12 @@ on:
         description: 'Also rebuild the logistics cost aggregates + JSON (heavy full-ledger queries on the live database - run outside business hours)'
         type: boolean
         default: false
+      # Kept only so a caller that still sends it (cron-job.org) is not rejected by GitHub (unknown input = HTTP 422). Accepted and
+      # IGNORED: Courier allocation moved to .github/workflows/courier-allocation.yml (run that workflow by hand to refresh it).
+      refresh_alloc:
+        description: 'IGNORED (kept for old callers). Courier allocation now runs in its own workflow: Actions -> Courier Allocation.'
+        type: boolean
+        default: false
 
 # One run at a time. cron-job.org fires hourly and a slow run used to overlap the next one,
 # doubling the load on the shared Supabase database. A new run now waits instead.
