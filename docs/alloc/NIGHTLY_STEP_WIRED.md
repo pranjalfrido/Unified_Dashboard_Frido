@@ -1,3 +1,13 @@
+# Courier allocation nightly step: now its own workflow (23 Dec 2026, branch fix/alloc-workflow)
+
+**Everything below describing the step inside `precompute-inventory.yml` is superseded.** Runs #2585 (nightly) and #2578 (manual) were cancelled at that job's 45-minute limit while on the BigQuery extract (24 and 35 minutes in).
+
+- **Own workflow:** `.github/workflows/courier-allocation.yml`. Schedule `30 21 * * *` (03:00 IST) plus manual dispatch, `timeout-minutes: 90`, concurrency group `courier-allocation` (never overlaps itself), commits only `public/alloc/*` with the same bounded push as the cache workflow (capped fetch/push, low-speed cut-off, 3 tries from a fresh origin/main). `precompute-inventory.yml` no longer has `refresh_alloc`, the gate or any alloc step; it does not touch `public/alloc`. The `refresh_alloc` input is still defined in `precompute-inventory.yml` but ignored, so a cron-job.org call that sends it is not rejected.
+- **Same rules:** Monday-only publishing of rule proposals, monthly `--pins` on the first Monday, one as-of date (IST), rolling 13 months, 1.39 GB scanned (dry run 23 Dec: 1,394,550,439 bytes; the job aborts before running if a dry run says more than 2 GB).
+- **Why it was slow (measured 23 Dec):** the query runs in **5.9 s** (87,800 slot-ms) and returns 2,997,784 rows (803 MB). The rest is the `bq query --format=csv` download, which pages the result over REST: 200,000 rows took 33 s from a laptop, so 3.0 M rows is about 8 min on a fast link and 24-35 min on the runner. Nothing to aggregate in SQL: the engine needs one row per AWB.
+- **Fix:** `scripts/alloc/extract_bq.py` reads the result with the BigQuery Storage Read API (parallel Arrow streams) and writes the same CSV with pyarrow (same SQL, same bytes scanned, same columns; `scripts/alloc/test_extract_bq.py` shows 200,000 real rows load to an identical DataFrame). If the Storage API is refused for the service account (needs `bigquery.readsessions.create`), it reads over REST with 50,000-row pages; if the Python extract fails the step falls back to the old `bq` CLI command. The step summary records which path ran and its seconds.
+- **Ledger:** `run_alloc.py` reads `public/logistics-cost-data.json` as committed on main at 21:30 UTC. The 21:00 UTC cache run rebuilds it nightly; if that run is late the allocation uses the previous night's ledger.
+
 # Courier allocation nightly step: wired (Part B round, 22 Dec 2026)
 
 Wired into `.github/workflows/precompute-inventory.yml` from `docs/alloc/NIGHTLY_STEP.md`. Nothing was triggered. No Supabase, one BigQuery extract (read only).
