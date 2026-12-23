@@ -158,11 +158,11 @@ export default function PnLHeadlineV2({ h }) {
 }
 
 const CN_TIP = 'Offline credit notes, including GST, booked on the credit-note date (they carry no link to the original invoice). Net revenue is ex-GST sales minus ex-GST credit notes, the same figure as Sales and Overview.'
-const tipFor = s => (s.key === 'returns' && s.label === 'Credit notes' ? CN_TIP : TIPS[s.key])
 const TIPS = {
   gst: 'Gross minus returns minus net revenue: the GST in what was kept, plus a small reconciliation to the Sales net.',
   returns: "Cancellations + RTO + customer returns, incl. COD cancellations, as ₹ and % of gross. The last 15 days use each SKU's own 30-day rate, because returns take about 2 weeks to post. Same basis as Expected return % on Sales.",
 }
+const tipFor = s => (s.key === 'returns' && s.label === 'Credit notes' ? CN_TIP : TIPS[s.key])
 
 export function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
   const EST_KEYS = ['gross', 'returns', 'gst', 'net', 'actualNet']
