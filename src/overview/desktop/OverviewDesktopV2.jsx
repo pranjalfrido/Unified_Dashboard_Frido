@@ -30,7 +30,7 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
   const fwd = useForwardLogistics(lrange, sec.logistics)
   const rev = useReverseLogistics(lrange, sec.logistics)
   const prevState = useSalesPrev(data, filters, prevLoaders) // same request the old trend card and the right column already share
-  // Top actions: this page's own cards (with Why / Action / Owner) plus what the other pages have published this session, access-filtered, best 5
+  // Top actions: this page's own cards (with Why / Action / Owner) plus the cross-page cards of public/actions-summary.json (built hourly from the cache), access-filtered, best 5
   const actions = useTopActions({ data, filters, invSnapshotData, fwd, sec, can, prevState })
   return (
     <div style={{ width: '100%' }}>

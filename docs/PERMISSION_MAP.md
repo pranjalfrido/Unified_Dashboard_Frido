@@ -79,12 +79,14 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `/cogs-data.json` | `pnl-channel`, `ads*`, `inventory:cost`, `inventory:inward` | COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source) |
 | `/snd-rates.json` | `pnl-channel` | P&L shipping-and-delivery rates |
 | `/flipkart-snd-ratecard.json` | `pnl-channel` | P&L Flipkart rate card |
+| `/data-status.json` | `any` | As-of time of every hourly data file (timestamps only, no business data); the app overlays them on the data files it loads |
 | `/india-states.json` | `any` | Map outlines (no business data) |
 | `/india-districts-full.json` | `any` | Map outlines (no business data) |
 | `/inv-data-7d.json` | `overview:inventory`, `inventory*` | Overview inventory snapshot (overview:inventory), Inventory |
 | `^/inv-data(-\d+d)?\.json$` | `inventory*` | Inventory Health snapshots |
 | `/customer-data.json` | `overview:customers`, `customer` | Pre-built /api/customer answers (this month, last month): same keys as the route |
 | `/oos-data.json` | `inventory*` | Pre-built /api/inventory-oos answer: same keys as the route |
+| `/actions-summary.json` | `overview` | Overview Top actions from every page's cache (scripts/generate-actions-summary.mjs). Each card carries the page permission it needs; the browser filters on read |
 | `/return-analysis-data.json` | `overview`, `sales*` | Pre-built /api/return-analysis answers (this month, last month): same keys as the route |
 | `/inward-data.json` | `inventory*` | Inventory > Inward |
 | `/logistics-cost-data.json` | `logistics:cost*` | Cost Analytics cache |

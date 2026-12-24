@@ -119,6 +119,7 @@ export const FILE_RULES = [
   [ /^\/inv-data(-\d+d)?\.json$/,              [ INV ], 'Inventory Health snapshots' ],
   [ '/customer-data.json',                     [ OV_CUST, 'customer' ], 'Pre-built /api/customer answers (this month, last month): same keys as the route' ],
   [ '/oos-data.json',                          [ INV ], 'Pre-built /api/inventory-oos answer: same keys as the route' ],
+  [ '/actions-summary.json',                   [ 'overview' ], 'Overview Top actions from every page\'s cache (scripts/generate-actions-summary.mjs). Each card carries the page permission it needs; the browser filters on read' ],
   [ '/return-analysis-data.json',              [ 'overview', SALES ], 'Pre-built /api/return-analysis answers (this month, last month): same keys as the route' ],
   [ '/inward-data.json',                       [ INV ], 'Inventory > Inward' ],
   [ '/logistics-cost-data.json',               [ COST ], 'Cost Analytics cache' ],
