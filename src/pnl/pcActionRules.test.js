@@ -20,6 +20,11 @@ describe('product cost actions', () => {
     const f = buildProductCostActions(facts({ up: { k: 'FR-U', name: 'Insoles', dPct: 12, cause: 'Rate', d: 30, qty60: 4000 } }))
     expect(f[0].problem).toMatch(/Insoles · FR-U/)
   })
+  it('every ₹ card is loss per month', () => {
+    const l = buildProductCostActions(facts({ weak: weakRows, up: { k: 'U', dPct: 12, cause: 'Rate', d: 30, qty60: 4000 }, vend: { saving: 250000, list: [{ k: 'S1', vendors: 3, saving: 250000 }] }, fx: { roe: 85.2, prevRoe: 84.1, usd: 200000, impact: 220000 } }))
+    expect(l.filter(a => a.impactInr != null).length).toBe(4)
+    for (const a of l.filter(a => a.impactInr != null)) { expect(a.impactKind).toBe('loss'); expect(a.impactPer).toBe('month') }
+  })
   it('does not fire when nothing is over, and drops a tiny impact', () => {
     expect(buildProductCostActions(facts())).toEqual([])
     expect(buildProductCostActions(facts({ weak: [{ k: 'X', pct: 51, rev60: 5000 }] }))).toEqual([])

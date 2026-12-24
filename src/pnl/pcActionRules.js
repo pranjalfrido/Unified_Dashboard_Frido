@@ -18,7 +18,7 @@ export function buildProductCostActions(facts) {
   const perm = `pnl:product-cost:${source}`
   const nav = { page: 'pnl', sub: 'product-cost', sub2: source }
   const drill = (label, att) => linkButton(label, nav, { att })
-  const push = a => { const m = makeAction({ page: 'pnl-product-cost', perm, nav, ...a }); if (m && (m.severity === 'data' || m.impactInr == null || m.impactInr >= ACTION_RULES.minImpactInr)) out.push(m) }
+  const push = a => { const m = makeAction({ page: 'pnl-product-cost', perm, nav, impactKind: 'loss', impactPer: 'month', ...a }); if (m && (m.severity === 'data' || m.impactInr == null || m.impactInr >= ACTION_RULES.minImpactInr)) out.push(m) }
 
   const weak = facts.weak || []
   if (weak.length) {

@@ -38,3 +38,17 @@ Partial day: K1 and K5 (latest-period figures) are held and one grey card says s
 - No ₹ because: spend gap (discount-led repeat: no revenue base for the customers that repeat), Support cards (first reply, contact drivers, pending tickets, missed calls, escalations: the page holds no cost per contact and no order value tied to a ticket or call; an invented rate would be a made-up number), all data checks.
 - "Short by / reorder": the only "reorder" wording is the customer repurchase reminder (due card), not stock, so no inbound note applies.
 - Cap: the Customer tabs (desktop, phone) and Support (desktop, phone) no longer pass their own `max` (3 to 5); the framework cap of 6 and "Show all N" apply everywhere.
+
+## Round 3 (₹ basis, 24 Dec)
+| Card | Kind | Period | How the number is built |
+|---|---|---|---|
+| ltvcac | atRisk | month | spend that does not earn its keep on margin, range total x 30 / days in range |
+| stepdown | loss | month | (new customers a day before - now) x AOV x 30 |
+| cacup | loss | month | (CAC now - before) x new customers, range total scaled to 30 days |
+| costly | loss | month | extra spend on costly days, range total scaled to 30 days |
+| m1 | atRisk | once | customers not retained x AOV, one-off estimate for that cohort |
+| due | atRisk | once | due customers x conversion % x AOV, one-off estimate |
+| cannotlose | value | month | 12-month segment revenue / 12 x 20% churn share (`ACTION_RULES.segmentChurnShare`, proposed); the 12-month figure stays in the why line |
+| migration | value | month | customers that slid x average 12-month revenue of the segment they left, then / 12 x 20% |
+| deep | loss | month | discount given on deep-discount categories, period total scaled to 30 days |
+Range totals (ltvcac, cacup, costly, deep) now show per month, so those numbers changed when the range is not 30 days. Support cards: no ₹ (unchanged). Tests assert kind + period for every card with a ₹.
