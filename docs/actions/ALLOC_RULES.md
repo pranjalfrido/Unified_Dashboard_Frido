@@ -23,3 +23,5 @@ Link filters are read by the page via takeActionFilters (tab, list, q, acct); on
 ## Round 2 (review of 24 Dec)
 
 Wording kept. Cap 6 with "Show all N" on desktop and phone (the page-level max of 6 / 3 was removed). No SKU codes appear on these cards. ₹ is shown where the data has it: pickup holds, account RTO, discount not credited, over card, far-warehouse. No ₹ because the data has none: rule5 (parcels not caught), Kolkata first-choice share, ElasticRun minimum, contracts, dead rules, sale-date setting.
+
+Round 3 kinds: pickup holds, account COD RTO, discount-not-credited = loss / month; over-card = loss / once (period of the invoice audit is not on the page); far-warehouse = loss / month (the yearly returns figure is now divided by 12; it was shown as a bare number before). Cards with no ₹ stay null.

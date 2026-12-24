@@ -16,11 +16,22 @@ const base = o => ({ page: 'logistics', owner: 'Logistics', perm: PERM, nav: NAV
 // Average order value from the headline GMV / shipments (kpis.total_value); null when not loaded.
 const aovOf = k => (k.total_value > 0 && k.total_shipments > 0 ? k.total_value / k.total_shipments : null)
 
+// RTO rate (0-1) of a courier from the loaded scorecard (byCourier.rto / total); falls back to the page's overall RTO %.
+const rtoRate = (k, rows, courier) => {
+  const r = (rows || []).find(x => x.courier_group === courier)
+  if (r && r.total > 0 && r.rto != null) return r.rto / r.total
+  return k.total_shipments > 0 ? (k.rto || 0) / k.total_shipments : 0
+}
+
+// Range total -> a month (days in the shown range; ACTION_RULES.daysPerMonth). Without a range the figure stays a snapshot ('once').
+export const rangeDays = r => (r?.start && r?.end ? Math.max(1, Math.round((Date.parse(`${r.end}T00:00:00Z`) - Date.parse(`${r.start}T00:00:00Z`)) / 86400000) + 1) : 0)
+const monthly = (v, days) => (days > 0 ? { impactInr: v / days * ACTION_RULES.daysPerMonth, impactPer: 'month' } : { impactInr: v, impactPer: 'once' })
+
 // Reverse tab: same test the page headline uses.
 export const isReverseData = k => !!k && (k.rvp_created || 0) > 0 && !(k.fwd_orders_delivered_total > 0) && (k.rto || 0) === 0
 
 // 1. A courier's RTO above what its zone mix expects (RTO% of the zone x the courier's parcels in that zone).
-export function rtoAboveMixAction(data) {
+export function rtoAboveMixAction(data, range) {
   const k = data.kpis || {}, rows = data.byCourierZone || []
   if (isReverseData(k) || !rows.length || !k.total_shipments) return null
   const zone = {}, by = {}
@@ -43,7 +54,8 @@ export function rtoAboveMixAction(data) {
     problem: `${list.map(c => `${c.courier}: ${nIN(c.excess)} extra RTOs. RTO is ${f1(pc(c.rto, c.total))}% against ${f1(pc(c.expected, c.total))}% expected for its zone mix`).join('; ')}.`,
     why: `The gap is largest in zone ${top.worst.z}: ${nIN(top.worst.rto)} RTOs on ${nIN(top.worst.t)} parcels.`,
     action: `Move ${top.courier}'s zone ${top.worst.z} lanes${list.length > 1 ? ` (and ${nameList(list.slice(1).map(c => c.courier))}'s)` : ''} to a courier with lower RTO there (Courier allocation rules).`,
-    impactInr: impact, button: allocButton('Open Courier allocation'),
+    ...monthly(impact, rangeDays(range)), impactKind: 'loss',   // excess RTOs in the range x ₹180, converted to a month (money already lost)
+    button: allocButton('Open Courier allocation'),
   }))
 }
 
@@ -56,12 +68,14 @@ export function stuckAction(data) {
   if (!named.length) return null
   const rev = isReverseData(k), noun = rev ? 'return shipments' : 'shipments'
   const lead = named[0], aov = rev ? null : aovOf(k)
+  const heldRows = named.map(r => ({ r, rate: rtoRate(k, data.byCourier, r.courier_group) }))
+  const held = aov ? heldRows.reduce((t, x) => t + x.r.critical_stuck * aov * x.rate, 0) : null
   return makeAction(base({
     id: 'logi-stuck', severity: 'bad',
     problem: `${lead.courier_group}: ${nIN(lead.critical_stuck)} stuck. Escalate. ${nIN(tot)} ${noun} in all are in transit more than 5 days past their EDD${k.in_transit ? ` (${f1(pc(tot, k.in_transit))}% of those in transit)` : ''}${named.length > 1 ? `: ${named.map(r => `${r.courier_group} ${nIN(r.critical_stuck)}`).join(', ')}` : ''}.`,
-    why: `${lead.courier_group} holds ${f1(pc(lead.critical_stuck, tot))}% of them.`,
+    why: `${lead.courier_group} holds ${f1(pc(lead.critical_stuck, tot))}% of them.${aov ? ` ₹ = ${nIN(lead.critical_stuck)} parcels x AOV ₹${nIN(aov)} x RTO ${f1(heldRows[0].rate * 100)}%${named.length > 1 ? ', summed over the couriers named' : ''}.` : ''}`,
     action: `Escalate to ${nameList(named.map(r => `${r.courier_group} (${nIN(r.critical_stuck)})`))} for status on the ${noun} past EDD; the courier table below has the counts to quote.`,
-    impactInr: aov ? tot * aov : null,   // order value held up: stuck parcels x average order value (GMV / shipments)
+    impactInr: held, impactKind: 'held', impactPer: 'once',   // order value likely to come back: sum over the named couriers of stuck parcels x AOV x that courier's RTO %
     button: exportButton('Export by courier', () => rows.sort((a, b) => b.critical_stuck - a.critical_stuck).map(r => ({ courier: r.courier_group, stuck_past_edd_5d: r.critical_stuck, in_transit: r.in_transit, pickup_pending: r.pickup_pending, rto_10plus_days: r.rto_10plus || 0, total: r.total })), 'logistics_stuck_by_courier.csv'),
   }))
 }
@@ -81,18 +95,20 @@ export function eddZoneAction(data) {
   const part = c => c.zones.map(z => `zone ${z.zone_group} ${f1(z.miss)}% (${nIN(z.sla_breach)} late of ${nIN(z.vol)})`).join(', ')
   list.forEach(c => { c.zones = c.zones.sort((a, b) => b.sla_breach - a.sla_breach).slice(0, 2) })
   const lead = list[0], aov = aovOf(k)
+  const rate = z => (z.total > 0 ? (z.rto || 0) / z.total : 0)
+  const held = aov ? Object.values(by).reduce((t, c) => t + c.zones.reduce((u, z) => u + (z.sla_breach || 0) * aov * rate(z), 0), 0) : null
   return makeAction(base({
     id: 'logi-edd-zone', severity: 'bad',
     problem: `${lead.courier}: ${nIN(lead.late)} late parcels. ${list.map(c => `${c.courier} ${part(c)}`).join('; ')} against ${f1(blended)}% blended EDD miss.`,
-    why: `${lead.courier} alone has ${nIN(lead.late)} late parcels in these lanes.`,
+    why: `${lead.courier} alone has ${nIN(lead.late)} late parcels in these lanes.${aov ? ` ₹ = late parcels x AOV ₹${nIN(aov)} x each lane's own RTO %.` : ''}`,
     action: `Raise the late lanes with ${nameList(list.map(c => c.courier))} (${list.map(c => `${c.courier}: zone ${c.zones.map(z => z.zone_group).join(' and ')}`).join('; ')}) and ask for a recovery plan before the next allocation review.`,
-    impactInr: aov ? list.reduce((t, c) => t + c.late, 0) * aov : null,   // order value on late parcels in these lanes
+    impactInr: held, impactKind: 'held', impactPer: 'once',   // late parcels x AOV x the lane's RTO %
     button: exportButton('Export courier x zone', () => rows.map(r => ({ courier: r.courier_group, zone: r.zone_group, shipments: r.total, on_time: r.on_time, late: r.sla_breach, edd_miss_pct: eddMiss(r) == null ? '' : +eddMiss(r).toFixed(1), rto: r.rto })), 'logistics_courier_zone_edd.csv'),
   }))
 }
 
 // 4. COD RTO far above prepaid, and COD is most of all RTOs.
-export function codRtoAction(data) {
+export function codRtoAction(data, range) {
   const k = data.kpis || {}, rows = data.byPaymentDetail || []
   if (isReverseData(k) || !rows.length) return null
   const cod = rows.filter(r => /^cod$/i.test(r.payment_mode)).reduce((a, r) => ({ total: a.total + (r.total || 0), rto: a.rto + (r.rto || 0) }), { total: 0, rto: 0 })
@@ -107,7 +123,7 @@ export function codRtoAction(data) {
     problem: `COD RTO is ${f1(cp)}% (${nIN(cod.rto)} of ${nIN(cod.total)}) against ${f1(pp)}% on prepaid.`,
     why: `COD is ${f1(share)}% of all RTOs on ${f1(pc(cod.total, cod.total + pre.total))}% of the parcels.`,
     action: `Tighten COD: confirm COD orders by OTP or call before dispatch and offer a prepaid discount; bringing COD RTO down to ${A.cod.targetRtoPct}% avoids about ${nIN(excess)} RTOs.`,
-    impactInr: impact,
+    ...monthly(impact, rangeDays(range)), impactKind: 'loss',   // avoidable COD RTOs in the range x ₹180, converted to a month
     button: exportButton('Export payment split', () => rows.map(r => ({ payment_mode: r.payment_mode, shipments: r.total, delivered: r.delivered, rto: r.rto, rto_pct: r.total ? +((r.rto / r.total) * 100).toFixed(1) : '' })), 'logistics_cod_vs_prepaid.csv'),
   }))
 }
@@ -161,9 +177,9 @@ export function ndrOpenAction(data) {
   return makeAction(base({
     id: 'logi-ndr-open', severity: 'warn',
     problem: `${lead.courier}: ${nIN(lead.open)} NDRs open. ${list.map(e => `${e.courier} ${e.pay} has ${nIN(e.open)} NDRs still open (NDR rate ${f1(e.p)}%, only ${f1(pc(e.del, e.ndr))}% delivered later)`).join('; ')}; blended NDR rate is ${f1(blended)}%.`,
-    why: `${f1(pc(lead.rto, lead.ndr))}% of ${lead.courier} ${lead.pay} NDRs already went RTO.`,
+    why: `${f1(pc(lead.rto, lead.ndr))}% of ${lead.courier} ${lead.pay} NDRs already went RTO.${aov ? ` ₹ = ${nIN(lead.open)} open x AOV ₹${nIN(aov)} x ${lead.courier} RTO ${f1(rtoRate(k, data.byCourier, lead.courier) * 100)}%.` : ''}`,
     action: `Ask ${nameList(list.map(e => `${e.courier} ${e.pay}`))} to re-attempt or close the open NDRs first; the NDR table below shows the split.`,
-    impactInr: aov ? list.reduce((t, e) => t + e.open, 0) * aov : null,   // order value still waiting on a re-attempt
+    impactInr: aov ? list.reduce((t, e) => t + e.open * aov * rtoRate(k, data.byCourier, e.courier), 0) : null, impactKind: 'held', impactPer: 'once',   // open NDRs x AOV x the courier's RTO %
     button: exportButton('Export NDR by courier', () => Object.values(by).map(e => ({ courier: e.courier, payment_mode: e.pay, shipments: e.total, ndr: e.ndr, delivered_later: e.del, went_rto: e.rto, still_open: Math.max(0, e.ndr - e.del - e.rto) })), 'logistics_ndr_open.csv'),
   }))
 }
@@ -177,9 +193,9 @@ export function reasonCoverageCheck(data) {
   return dataCheck({ id: 'logi-reason-coverage', page: 'logistics', perm: PERM, nav: NAV, problem: `RTO reasons are recorded for only ${f1(cov)}% of RTOs (${nIN(got)} of ${nIN(k.rto)}), so the reason shares below are not reliable.` })
 }
 
-export function buildPerfActions(data) {
+export function buildPerfActions(data, range) {
   if (!data?.kpis?.total_shipments) return []
-  const list = [rtoAboveMixAction, stuckAction, eddZoneAction, codRtoAction, reverseCancelledAction, reverseSlowAction, ndrOpenAction, reasonCoverageCheck].map(f => f(data)).filter(Boolean)
+  const list = [rtoAboveMixAction, stuckAction, eddZoneAction, codRtoAction, reverseCancelledAction, reverseSlowAction, ndrOpenAction, reasonCoverageCheck].map(f => f(data, range)).filter(Boolean)
   return rankActions(list)
 }
 export { inrShort }

@@ -57,3 +57,14 @@ Problem lines now start with the courier / lane / vendor and the count or ₹, t
 | cost-vendor-concentration | "<transporter>: N% of FTL/PTL spend, ₹X a month above <alt>'s rate" | only when a same-vehicle benchmark exists, else null (no ₹ because no like-for-like rate) |
 
 No SKU codes appear on these cards, so `skuLabel` does not apply. No "short by N units" numbers here.
+
+## Round 3: ₹ kind and period (24 Dec)
+
+| Rule | impactKind / impactPer | Basis |
+|---|---|---|
+| logi-stuck | held / once | sum over named couriers of stuck parcels x AOV (GMV / shipments) x that courier's RTO % (byCourier rto / total; page overall RTO % if absent). Label "likely returns". Why line shows parcels x AOV x RTO % |
+| logi-edd-zone | held / once | late parcels x AOV x each lane's own RTO % (courier x zone rto / total) |
+| logi-ndr-open | held / once | open NDRs x AOV x the courier's RTO % |
+| logi-rto-mix, logi-cod-rto | loss / month | existing range total (excess RTOs x ₹180) / days in range x 30; stays 'once' if no range is passed |
+| logi-reverse-* | none | no order value for return pickups |
+| cost-same-lane, over-weight, per-kg-drift, lane-above-card, vendor-concentration, tpl | loss / month | existing "saved a month if fixed" figures |

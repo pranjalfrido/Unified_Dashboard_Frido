@@ -1230,7 +1230,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
   }, [onFilterUI, lFilters, lActiveCount, opts, fetchLogistics, loading])
 
   // Action cards (Logistics Performance): built from the loaded data only; also published for the Overview "Top actions".
-  const perfActions = useMemo(() => (data ? buildPerfActions(data) : []), [data])
+  const perfActions = useMemo(() => (data ? buildPerfActions(data, { start: filters.start, end: filters.end }) : []), [data, filters.start, filters.end])
   usePublishActions('logistics', perfActions, rangeShort(filters.start, filters.end))
 
   if (logMobile) {
