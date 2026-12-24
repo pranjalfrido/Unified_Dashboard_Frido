@@ -11,7 +11,10 @@
 //   menuMessage({ pnl })                        → the interactive list of quick questions (Meta "list" message body)
 //   QUICK                                       → quick-reply id → { title, question }
 
-export const MAX_CHARS = 1500;
+// item C16 (24 Dec 2026): the main WhatsApp answer aims at ~900 chars (headline, the key line, top 5 rows, source, link);
+// "details" sends the whole answer in messages of up to MSG_MAX. Tables and lines that qualify a number are never cut.
+export const MAX_CHARS = 900;
+export const MSG_MAX = 1500;
 export const MAX_LINES = 6;
 export const TABLE_ROWS = 5;
 
@@ -200,6 +203,8 @@ function renderTable(t, { cap = true } = {}) {
 const KEEP = /reply "[^"]+" to change|not comparable|can['’]?t tell|cannot tell|not available|no history|estimate|not a dashboard figure|custom calculation|assum|premise|note\b|incomplete|still open|in transit|channel not named|showing d2c/i;
 // prose that points at something WhatsApp does not show
 const POINTER = /^(?:here(?:'s| is) the (?:full )?(?:picture|breakdown|table|summary)|see (?:the )?(?:table|chart)s? (?:below|above)|as (?:shown|seen) (?:below|above))[^.]*[:.]?$/i;
+// footnotes that only define terms (item C15): the dashboard keeps them; a capped WhatsApp answer leaves them out
+const DEFN = /^(?:ROAS = |% = |_?% = |% columns|Like for like:|ROAS = gross|CM\d % = |Ranked by gross revenue \(no metric named\)|Loss = negative)/i;
 const isSourceLine = l => /^\s*_?\**\s*Sources?:/i.test(l);
 const TRANSFER_Q = /\b(?:send|transfer|move|replenish|ship)\b/i;
 const TRANSFER_LINE = /\bno transfer (?:is )?needed\b|\b(?:send|transfer|move)\b[^.\n|]{0,80}?\b\d[\d,]*\s*units\b/i;
@@ -219,7 +224,7 @@ function blocksOf(markdown) {
     if (/^\s*#{1,6}\s+/.test(l)) { out.push({ type: 'title', text: plainText(l.replace(/^\s*#{1,6}\s+/, '')) }); continue; }
     const s = inline(l.replace(/^\s*>\s?/, ''));
     if (!s || POINTER.test(plainText(l))) continue;
-    out.push({ type: KEEP.test(s) ? 'keep' : 'prose', text: s });
+    out.push({ type: DEFN.test(plainText(l)) ? 'defn' : KEEP.test(s) ? 'keep' : 'prose', text: s });
   }
   return out;
 }
@@ -251,6 +256,8 @@ export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel
   const more = rendered.find(b => b.r?.rest.length)?.r.rest || [];
   const source = rendered.find(b => b.type === 'source');
   const proseIdx = rendered.map((b, i) => (b.type === 'prose' ? i : -1)).filter(i => i >= 0);
+  // definition-only footnotes are left out of a capped answer
+  const defnIdx = cap ? rendered.map((b, i) => (b.type === 'defn' ? i : -1)).filter(i => i >= 0) : [];
   const build = drop => {
     const out = [`*${headline}*`];
     let prev = 'head';
@@ -269,9 +276,12 @@ export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel
     if (source) out.push('', `_${short(source.text, 200)}_`, '', `View in Navigator: ${link}`);
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   };
-  const drop = new Set();
+  const drop = new Set(defnIdx);
   let text = build(drop);
   for (let k = proseIdx.length - 1; text.length > maxChars && k >= 0; k--) { drop.add(proseIdx[k]); text = build(drop); }
+  // something was left out (beyond the list's own "more"): say how to get it
+  const cut = [...drop].some(i => !defnIdx.includes(i));
+  if (cap && cut && source) text = text.replace(/\n\nView in Navigator: /, `\n\nReply 'details' for the full answer.\n\nView in Navigator: `);
   if (text.length > HARD_MAX) text = `${text.slice(0, HARD_MAX - 1)}…`;
   return { text, more, link, hadTable: rendered.some(b => b.type === 'table'), trimmed: drop.size > 0 || more.length > 0, kinds: rendered.filter(b => b.r).map(b => b.r.kind) };
 }
@@ -281,7 +291,7 @@ export function fullMessages(markdown, opts = {}) {
   const { text } = toWhatsApp(markdown, { ...opts, cap: false, maxChars: 1e9 });
   const msgs = []; let cur = '';
   for (const l of text.split('\n')) {
-    if (cur && (cur.length + l.length + 1) > MAX_CHARS) { msgs.push(cur.trim()); cur = ''; }
+    if (cur && (cur.length + l.length + 1) > MSG_MAX) { msgs.push(cur.trim()); cur = ''; }
     cur += `${l}\n`;
   }
   if (cur.trim()) msgs.push(cur.trim());
