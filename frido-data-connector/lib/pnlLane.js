@@ -10,7 +10,8 @@
 // deps: { getSummary(tab, start, end) → { summary, asOf, source }, access(tab) → { ok, text } , status(label) → done(), cogsNote(start, end) → the COGS basis sentence (optional) }
 import { PNL_ROW_METRICS, PNL_CHANNELS } from './metricRegistry.js';
 import { TABS } from './pnlTool.js';
-import { rowsFor, valuesOf, channelValues, productCard, compareCard, familyTable, monthsTable, projectionLine, periodName, fullPnlCard, altRows } from './pnlProduct.js';
+import { rowsFor, valuesOf, channelValues, productCard, compareCard, familyTable, monthsTable, projectionLine, periodName, fullPnlCard, altRows, compareLine } from './pnlProduct.js';
+import { previousPeriod } from './dateRange.js';
 import { cachedPnlNames } from './pnlCache.js';
 import { cachedCatalogProducts } from './productMatch.js';
 import { CHANNEL_LABEL, LIST_Q } from './intent.js';
@@ -130,14 +131,27 @@ export async function pnlLaneAnswer(intent, question, deps) {
     }
     const values = valuesFor(g.summary, entity);
     if (!values) return missing(period);
+    // item C13: one comparison line vs the same days of the previous period, only when that period is ready within the budget
+    const withCompare = async card => {
+      try {
+        const pp = previousPeriod({ ...period, kind: period.kind || 'range' });
+        const pg = await Promise.race([deps.getSummary(tab, pp.start, pp.end), new Promise(r => setTimeout(() => r(null), deps.prevBudgetMs ?? 2500))]);
+        const pv = pg ? valuesFor(pg.summary, entity) : null;
+        const line = pv ? compareLine({ cur: values, prev: pv, metrics: want.metrics, start: pp.start, end: pp.end }) : null;
+        if (!line) return card;
+        const L = card.text.split('\n');
+        L.splice(1, 0, line);
+        return { ...card, text: L.join('\n'), compared: { start: pp.start, end: pp.end } };
+      } catch { return card; }
+    };
     // a whole P&L ("Full D2C P&L for last month", "posture corrector pro P&L"): the waterfall card with the COGS basis
     if (want.metrics.includes('pnl')) {
       let cogsNote = null;
       try { cogsNote = deps.cogsNote ? await deps.cogsNote(period.start, period.end) : null; } catch { cogsNote = null; }
-      const f = fullPnlCard({ values, entity, channel: want.channel, start: period.start, end: period.end, asOf: g.asOf, cogsNote, notes: [...aliasNote(), ...notes] });
+      const f = await withCompare(fullPnlCard({ values, entity, channel: want.channel, start: period.start, end: period.end, asOf: g.asOf, cogsNote, notes: [...aliasNote(), ...notes] }));
       return { ...f, meta: { kind: `pnl_full_${entity ? entity.level : 'channel'}`, tab, source: g.source } };
     }
-    const card = productCard({ values, entity, channel: want.channel, start: period.start, end: period.end, metrics: want.metrics, asOf: g.asOf, notes: [...aliasNote(), ...notes] });
+    const card = await withCompare(productCard({ values, entity, channel: want.channel, start: period.start, end: period.end, metrics: want.metrics, asOf: g.asOf, notes: [...aliasNote(), ...notes] }));
     return { ...card, meta: { kind: `pnl_${entity ? entity.level : 'channel'}`, tab, source: g.source } };
   } finally { done?.(); }
 }

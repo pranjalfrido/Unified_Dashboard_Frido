@@ -189,6 +189,30 @@ export function productCard({ values, entity, channel, start, end, metrics = [],
   return { text, tableKeys: ['Value'], facts: show.map(([k, label]) => `${label}\t${fmtLine(k, values)}`) };
 }
 
+// One comparison line on a single-period card (item C13, 24 Dec 2026): the asked metric (CM2 % for a whole P&L) previous →
+// current with its change and a plain good / bad word, then net revenue's change. "vs 1–23 Nov 2026: CM2 % 8.4% → 7.8%
+// (▼ 0.6 pp, worse) · net revenue ▲ 10.2% (better)". Cost lines compare their % of net revenue; ad spend / ASP get no word.
+const LOWER_BETTER = new Set(['returnPct', 'cogsPct', 'sndPct', 'spendPct', 'beRoas', 'cogsPerUnit', 'sndPerUnit', 'sndPerOrder', 'returnPerUnit']);
+const NO_WORD = new Set(['spend', 'spendPerUnit', 'spendPerOrder', 'asp']);
+export function compareLine({ cur, prev, metrics = [], start, end }) {
+  if (!cur || !prev) return null;
+  const keys = [...new Set(metrics.flatMap(m => METRIC_LINES[m] || []))].map(k => (COST_HEAD[k] ? COST_HEAD[k][2] : k));
+  const whole = !keys.length || (metrics.length === 1 && metrics[0] === 'pnl');
+  const both = k => has(cur, k) && has(prev, k);
+  const main = (!whole && keys.find(both)) || ['cm2Pct', 'cm1Pct', 'net'].find(both);
+  if (!main) return null;
+  const second = main !== 'net' && both('net') ? 'net' : null;
+  const part = k => {
+    const c = change(k, cur, prev);
+    if (c === NA) return null;
+    const flat = /\s0\.0(?:\s|%|$)/.test(c);
+    const word = flat || NO_WORD.has(k) ? '' : (c.startsWith('▲') !== LOWER_BETTER.has(k) ? 'better' : 'worse');
+    return k === main ? `${LINE[k][1]} ${fmtLine(k, prev)} → ${fmtLine(k, cur)} (${c}${word ? `, ${word}` : ''})` : `${LINE[k][1].toLowerCase()} ${c}${word ? ` (${word})` : ''}`;
+  };
+  const parts = [part(main), second && part(second)].filter(Boolean);
+  return parts.length ? `vs ${periodName(start, end)}: ${parts.join(' · ')}` : null;
+}
+
 // Two like-for-like periods: Metric | current | previous | Change (₹ / counts / x: % change; percentages: pp).
 export function compareCard({ cur, prev, entity, channel, current, previous, metrics = [], asOf, prevAsOf, projection = null, notes = [] }) {
   const keys = [...new Set(metrics.flatMap(m => METRIC_LINES[m] || []))];
