@@ -69,3 +69,35 @@ export function gridAnswer({ metric, scope, range, grid }) {
   out.push('', `Source: ${source}.`);
   return { ok: true, text: out.join('\n'), value: v, start, end };
 }
+
+// ── item B9: yesterday / today — name the channels whose data has not posted yet (24 Dec 2026) ──
+// A channel that sells most days (≥ 5 of the 7 days before, ≥ ₹10 K a day on average) but shows nothing — or under 15% of
+// its usual level — on one of the latest 2 days has not posted that day yet (marketplace feeds post late). Instead of a
+// silently low total, the answer names it. valueOf(scope, date) → ₹ for that channel and day (snapshot or grid).
+import { CHANNEL_IDS } from './channels.js';
+const MIN_AVG = 10000, LOW_SHARE = 0.15;
+export function notPostedChannels({ day, valueOf, scopes = CHANNEL_IDS }) {
+  const out = [];
+  for (const sc of scopes) {
+    const hist = [];
+    for (let i = 1; i <= 7; i++) hist.push(Number(valueOf(sc, addDay(day, -i))) || 0);
+    const selling = hist.filter(v => v > 0);
+    if (selling.length < 5) continue;
+    const avg = selling.reduce((a, v) => a + v, 0) / selling.length;
+    if (avg < MIN_AVG) continue;
+    const v = Number(valueOf(sc, day)) || 0;
+    if (v < avg * LOW_SHARE) out.push({ scope: sc, value: v, usual: avg });
+  }
+  return out.sort((a, b) => b.usual - a.usual);
+}
+export function notPostedNote(list, { scope = 'all', day }) {
+  if (!list.length) return null;
+  const name = x => `${channelLabel(x.scope)} (usually ~${formatRupees(x.usual)} a day)`;
+  if (scope !== 'all') return `${channelLabel(scope)}'s data for ${rangeLabel(day, day)} has not fully posted yet (usually ~${formatRupees(list[0].usual)} a day), so this is not a real drop — ask again later today.`;
+  return `Not posted yet for ${rangeLabel(day, day)}: ${list.map(name).join(', ')} — the total will rise when ${list.length === 1 ? 'it posts' : 'they post'}.`;
+}
+// the latest 2 days (IST) are the ones that can still be missing
+export function isRecentDay(day, now = new Date()) {
+  const todayIst = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  return day >= addDay(todayIst, -2) && day <= todayIst;
+}

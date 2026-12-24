@@ -8,7 +8,8 @@ import { formatRupees } from './format.js';
 import { istTime } from './dates.js';
 import { METRICS, CHANNEL_LABEL, entryKey, maxAgeHours } from './snapshot.js';
 import { normalizeForLane } from './questionNormalize.js';
-import { gridAnswer, drrText, GRID_METRICS } from './salesTotals.js';
+import { gridAnswer, drrText, GRID_METRICS, notPostedChannels, notPostedNote, isRecentDay } from './salesTotals.js';
+import { sumRange } from './salesGrid.js';
 import { criticalLowRows, criticalWhich, CRIT_LIST_TOP, CRIT_LIST_MAX } from './inventoryProducts.js';
 
 // Metric phrases, most specific first. Each: [metric id, regex source]. Matched on the normalised question.
@@ -203,7 +204,24 @@ export function formatAnswer(metric, scope, entry) {
 // the fast lane declines every metric from that file, closed months included, and the agent answers live.
 // Sales totals the snapshot does not hold (a week, a quarter, FY26, YTD, any range) come from the daily sales grid when the
 // caller passes one (lib/fastPath.js loads it with a time budget); without it the answer is { ok: false, needsGrid: true }.
-export function fastAnswer(snap, text, { now = new Date(), grid = null } = {}) {
+export function fastAnswer(snap, text, opts = {}) {
+  const a = fastAnswerCore(snap, text, opts);
+  return a.ok ? withNotPosted(a, snap, opts) : a;
+}
+// item B9: a single recent day of a sales total names the channels that have not posted yet (lib/salesTotals.js)
+const POSTING_METRICS = new Set(['gross_revenue', 'gross_revenue_ex_gst', 'orders', 'units']);
+function withNotPosted(a, snap, { now = new Date(), grid = null } = {}) {
+  const r = a.range;
+  if (!POSTING_METRICS.has(a.metric) || !r || r.start !== r.end || !isRecentDay(r.start, now)) return a;
+  const valueOf = (sc, d) => { const e = snap.entries[entryKey('gross_revenue', sc, d, d)]; return e ? e.v : grid ? sumRange(grid, sc, d, d).rev : 0; };
+  const list = notPostedChannels({ day: r.start, valueOf, scopes: a.scope === 'all' ? undefined : [a.scope] });
+  const note = notPostedNote(list, { scope: a.scope, day: r.start });
+  if (!note) return a;
+  const lines = a.text.split('\n');
+  lines.splice(1, 0, '', note);
+  return { ...a, text: lines.join('\n'), notPosted: list.map(x => x.scope) };
+}
+function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
   if (!snap?.entries) return { ok: false, reason: 'no snapshot' };
   // Hinglish first; typo fixes only when that parse declines on unknown words (lib/questionNormalize.js). The agent still gets the original text.
   let norm = normalizeForLane(text, { typos: false });
