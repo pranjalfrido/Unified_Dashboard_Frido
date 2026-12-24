@@ -4,6 +4,7 @@
 //   sales : the Sales page's category / sub-category query (lib/salesCategorySql.js), units, orders and gross revenue
 // Pure parts (detectMetric, parsePeriod, build*) are unit-tested; the data comes in through `deps` so tests need no network.
 import { indianInt, formatRupees } from './format.js';
+import { clarifyBlock } from './conversation.js';
 import { SALES_CATEGORY_SQL } from './salesCategorySql.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -96,7 +97,8 @@ export async function computeInward(mention, period, deps) {
   }
   if (vs) lines.push('', vs);
   lines.push('', 'Source: Inventory → Inward · finished goods only · GRN count in the Total row counts each GRN once.');
-  if (mention.kind === 'several' && mention.distinct !== false) lines.push('', 'Tell me which one you meant.');
+  // one numbered question (Batch B item 3): reply "2", a name ("pro") or "both" (lib/conversation.js resolveClarifyReply)
+  if (mention.kind === 'several' && mention.distinct !== false) lines.push('', clarifyBlock('', [...new Set(mention.matches.map(m => m.sub).filter(Boolean))]));
   return { kind: 'inward', text: lines.join('\n'), total };
 }
 
@@ -125,7 +127,7 @@ export async function computeSales(mention, period, deps) {
   const lines = [`**${what}: ${indianInt(total.units)} units sold, ${formatRupees(total.gross)} gross revenue, ${period.label.includes(' to ') ? rangeLabel(period) : period.label}** · ${indianInt(total.orders)} orders`, '',
     table(['Product', 'Units', 'Orders', 'Gross revenue'], body), '',
     'Source: Sales → category / sub-category table (order value before cancellations and returns).'];
-  if (mention.kind === 'several' && mention.distinct !== false) lines.push('', 'Tell me which one you meant.');
+  if (mention.kind === 'several' && mention.distinct !== false) lines.push('', clarifyBlock('', list.map(r => r.name)));
   return { kind: 'sales', text: lines.join('\n'), total };
 }
 

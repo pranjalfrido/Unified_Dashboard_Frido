@@ -111,7 +111,7 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     if (!a.ok) return { declined: a.reason, routed };
     const [endpoint, args] = accessFor(a.metric);
     if (!checkEndpoint(user, endpoint, args).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access', routed }; }
-    return { text: a.text, meta: { metric: a.metric, scope: a.scope, key: a.key, source: a.entry.source, asOf: a.entry.asOf, routed } };
+    return { text: a.text, meta: { metric: a.metric, scope: a.scope, range: a.range || null, key: a.key, source: a.entry.source, asOf: a.entry.asOf, routed } };
   } catch (e) { return { declined: `error: ${String(e.message).slice(0, 80)}` }; }
 }
 

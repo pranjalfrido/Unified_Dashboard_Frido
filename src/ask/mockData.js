@@ -51,6 +51,7 @@ export async function sendMessage(conversationMessages, callerToken, onStatus) {
     sql: data.sql || null,
     model: data.model || null,
     tableKeys: Array.isArray(data.tableKeys) ? data.tableKeys : null,
+    followUps: Array.isArray(data.followUps) && data.followUps.length ? data.followUps.slice(0, 3) : null, // suggested next questions (chips)
     files: Array.isArray(data.files) && data.files.length ? data.files : null, // made by a tool (the Excel of the liquidation analysis); not saved in history
   };
 }

@@ -1,0 +1,212 @@
+{
+  "_about": "Frido glossary for the intent parser (lib/normalize.js loads it; Batch B item 6, 24 Dec 2026). alias = words people type, means = what the parser should read. Seeded from docs/pulse_test_set.csv, docs/navai_golden_why.csv and the short forms / Hinglish / city words already in code. Add a row, run node scripts/test-batch-b.mjs. Never put a person's name or a phone number here. Loaded into question text: product, metric, channel terms. period terms document the Hinglish rules already in lib/normalize.js; city terms document the location words of lib/inventoryProducts.js (city names stay as typed so city analytics keep them).",
+  "terms": [
+    {
+      "alias": [
+        "pcp"
+      ],
+      "means": "posture corrector pro",
+      "kind": "product"
+    },
+    {
+      "alias": [
+        "pc pro",
+        "posture pro"
+      ],
+      "means": "posture corrector pro",
+      "kind": "product"
+    },
+    {
+      "alias": [
+        "ccs",
+        "cloud slippers"
+      ],
+      "means": "cloud comfort arch support slippers",
+      "kind": "product"
+    },
+    {
+      "alias": [
+        "cervical pillow"
+      ],
+      "means": "ultimate neck contour cervical pillow",
+      "kind": "product"
+    },
+    {
+      "alias": [
+        "snd",
+        "s&d",
+        "s & d",
+        "s and d",
+        "storage and distribution"
+      ],
+      "means": "snd",
+      "kind": "metric"
+    },
+    {
+      "alias": [
+        "loss making",
+        "loss-making",
+        "in loss",
+        "losses"
+      ],
+      "means": "negative cm2",
+      "kind": "metric"
+    },
+    {
+      "alias": [
+        "contribution margin 1"
+      ],
+      "means": "cm1",
+      "kind": "metric"
+    },
+    {
+      "alias": [
+        "contribution margin 2"
+      ],
+      "means": "cm2",
+      "kind": "metric"
+    },
+    {
+      "alias": [
+        "gmv"
+      ],
+      "means": "gross revenue",
+      "kind": "metric"
+    },
+    {
+      "alias": [
+        "ad cost",
+        "marketing spend",
+        "ads spend"
+      ],
+      "means": "ad spend",
+      "kind": "metric"
+    },
+    {
+      "alias": [
+        "website",
+        "own website",
+        "myfrido.com"
+      ],
+      "means": "d2c",
+      "kind": "channel"
+    },
+    {
+      "alias": [
+        "amz",
+        "amzn"
+      ],
+      "means": "amazon",
+      "kind": "channel"
+    },
+    {
+      "alias": [
+        "fk",
+        "flip kart"
+      ],
+      "means": "flipkart",
+      "kind": "channel"
+    },
+    {
+      "alias": [
+        "qc",
+        "quick commerce"
+      ],
+      "means": "quick commerce",
+      "kind": "channel"
+    },
+    {
+      "alias": [
+        "kal"
+      ],
+      "means": "yesterday",
+      "kind": "period"
+    },
+    {
+      "alias": [
+        "parso"
+      ],
+      "means": "day before yesterday",
+      "kind": "period"
+    },
+    {
+      "alias": [
+        "pichle hafte",
+        "pichhle hafte"
+      ],
+      "means": "last week",
+      "kind": "period"
+    },
+    {
+      "alias": [
+        "is mahine",
+        "iss mahine"
+      ],
+      "means": "this month",
+      "kind": "period"
+    },
+    {
+      "alias": [
+        "pichle mahine",
+        "pichhle mahine"
+      ],
+      "means": "last month",
+      "kind": "period"
+    },
+    {
+      "alias": [
+        "bengaluru",
+        "bangalore"
+      ],
+      "means": "blr",
+      "kind": "city"
+    },
+    {
+      "alias": [
+        "gurugram",
+        "gurgaon"
+      ],
+      "means": "ggn",
+      "kind": "city"
+    },
+    {
+      "alias": [
+        "bombay",
+        "mumbai"
+      ],
+      "means": "mum",
+      "kind": "city"
+    },
+    {
+      "alias": [
+        "pune"
+      ],
+      "means": "pnq",
+      "kind": "city"
+    },
+    {
+      "alias": [
+        "calcutta",
+        "kolkata"
+      ],
+      "means": "kol",
+      "kind": "city"
+    },
+    {
+      "alias": [
+        "madras",
+        "chennai"
+      ],
+      "means": "chn",
+      "kind": "city"
+    },
+    {
+      "alias": [
+        "hyderabad"
+      ],
+      "means": "hyd",
+      "kind": "city"
+    }
+  ],
+  "note": "Aliases must name ONE product: \"cloud comfort\" (slippers and sandals) and \"neck pillow\" (cervical and car neck rest) were left out on purpose."
+}

@@ -413,6 +413,14 @@ const EXPECT = {
   375: "yesterday 2026-12-14..2026-12-14",
   376: "last_n_days 2026-09-17..2026-12-15",
   377: "null",
+  378: "null",   // Batch B (24 Dec 2026): follow-ups carry the period from the earlier turn (scripts/test-batch-b.mjs)
+  379: "null",
+  380: "null",
+  381: "last_month 2026-11-01..2026-11-30",
+  382: "null",
+  383: "last_month 2026-11-01..2026-11-30",
+  384: "year 2019-01-01..2019-12-31",
+  385: "null",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

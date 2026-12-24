@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import FollowUpChips from './FollowUpChips.jsx';
 import { CheckCircle, Code } from '@phosphor-icons/react';
 import NavAIIcon from './NavAIIcon.jsx';
 import { ThumbsDown } from '@phosphor-icons/react';
@@ -49,7 +50,7 @@ function AnswerBody({ text }) {
   );
 }
 
-function AssistantMessage({ msg, question, isAdmin }) {
+function AssistantMessage({ msg, question, isAdmin, onFollowUp }) {
   const [sqlOpen, setSqlOpen] = useState(false);
   const fbk = useFeedback();
   const reportable = !msg.thinking && !!msg.text && !msg.error;
@@ -72,6 +73,7 @@ function AssistantMessage({ msg, question, isAdmin }) {
             )}
             <AssistantTable table={msg.table} />
             <AnswerFiles files={msg.files} />
+            <FollowUpChips items={msg.followUps} onPick={onFollowUp} />
             {msg.assumptions && (
               <div className="af-assumptions">Assumptions: {msg.assumptions}</div>
             )}
@@ -183,7 +185,8 @@ export default function ChatThread({ messages, onSuggestion, onClarifyChoice, is
           if (msg.role === 'user') return <UserMessage key={msg.id} msg={msg} />;
           if (msg.clarify) return <ClarifyMessage key={msg.id} msg={msg} onChoice={onClarifyChoice} />;
           const q = [...messages.slice(0, idx)].reverse().find(m => m.role === 'user')?.text || '';
-          return <AssistantMessage key={msg.id} msg={msg} question={q} isAdmin={isAdmin} />;
+          const isLast = idx === messages.length - 1;
+          return <AssistantMessage key={msg.id} msg={msg} question={q} isAdmin={isAdmin} onFollowUp={isLast && !msg.error ? onSuggestion : undefined} />;
         })}
         <div ref={bottomRef} />
       </div>

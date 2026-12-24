@@ -49,6 +49,21 @@ function readRaw(req) {
   });
 }
 
+// Suggested next questions (Batch B item 5): up to 3 reply buttons. The button id carries the whole question ("fu:" + text,
+// ≤ 256), the title is ≤ 20 characters (WhatsApp's limit), so a tap is the same as typing the question. If interactive
+// messages fail, the same questions go as a numbered text list and a reply "1" / "2" / "3" asks that question.
+export const FU_PREFIX = 'fu:';
+export const buttonTitle = q => { const s = String(q).replace(/\s+/g, ' ').trim(); return s.length <= 20 ? s : `${s.slice(0, 19).trimEnd()}…`; };
+export function followUpButtons(body, followUps) {
+  const seen = new Set();
+  const buttons = followUps.slice(0, 3).map((q, i) => {
+    let title = buttonTitle(q); if (seen.has(title)) title = `${title.slice(0, 17)} ${i + 1}`; seen.add(title);
+    return { type: 'reply', reply: { id: `${FU_PREFIX}${q}`.slice(0, 256), title } };
+  });
+  return { type: 'button', body: { text: body }, action: { buttons } };
+}
+export const followUpText = followUps => ['Ask next — reply 1, 2 or 3:', ...followUps.slice(0, 3).map((q, i) => `${i + 1}. ${q}`)].join('\n');
+
 // One inbound message → { id, from, text, kind } or null (status callbacks, other phone numbers).
 export function inboundMessages(payload, phoneNumberId) {
   const out = [];
@@ -59,7 +74,7 @@ export function inboundMessages(payload, phoneNumberId) {
     for (const m of v.messages || []) {
       let text = null, kind = m.type;
       if (m.type === 'text') text = m.text?.body ?? null;
-      else if (m.type === 'interactive') { const id = m.interactive?.list_reply?.id || m.interactive?.button_reply?.id; text = QUICK[id]?.question || m.interactive?.list_reply?.title || m.interactive?.button_reply?.title || null; kind = QUICK[id] ? `quick:${id}` : 'interactive'; }
+      else if (m.type === 'interactive') { const id = m.interactive?.list_reply?.id || m.interactive?.button_reply?.id; if (String(id || '').startsWith(FU_PREFIX)) { out.push({ id: m.id, from: m.from, ts: Number(m.timestamp) * 1000 || null, text: String(id).slice(FU_PREFIX.length, 2000), kind: 'followup' }); continue; } text = QUICK[id]?.question || m.interactive?.list_reply?.title || m.interactive?.button_reply?.title || null; kind = QUICK[id] ? `quick:${id}` : 'interactive'; }
       else if (m.type === 'button') { const p = m.button?.payload; text = QUICK[p]?.question || m.button?.text || null; kind = QUICK[p] ? `quick:${p}` : 'button'; }
       out.push({ id: m.id, from: m.from, ts: Number(m.timestamp) * 1000 || null, text: text == null ? null : String(text).slice(0, 2000), kind });
     }
@@ -119,7 +134,7 @@ export function createWhatsApp(deps = {}) {
     const L = extra => log({ user: extra.email || 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: !!extra.allowed, phone: masked, kind: m.kind, ms: now() - t0, ...extra });
     const email = who.user.email;
     if (m.text == null || !String(m.text).trim()) { await meta.text(m.from, NON_TEXT); return L({ email, allowed: true, status: 'non_text' }); }
-    const q = String(m.text).trim();
+    let q = String(m.text).trim();
     if (RESET.test(q)) { store.reset(e164); await meta.text(m.from, RESET_DONE); return L({ email, allowed: true, status: 'reset' }); }
     if (GREETING.test(q)) { await meta.interactive(m.from, menuMessage({ pnl: hasPnl(who.access) })); return L({ email, allowed: true, status: 'menu' }); }
     const lay = LAYOUT.exec(q);
@@ -133,6 +148,9 @@ export function createWhatsApp(deps = {}) {
     }
     const rate = store.take(e164);
     if (!rate.ok) { await meta.text(m.from, `You've reached ${Number(env.WA_RATE_PER_HOUR) || 30} questions this hour. Try again in ${rate.retryMin} min.`); return L({ email, allowed: true, status: 'rate_limited', question: q.slice(0, 300) }); }
+    // "1" / "2" / "3" after a text list of suggested questions = that question (not after a clarification: lib/conversation.js)
+    const lastFu = lastAns.get(e164);
+    if (/^[1-3]$/.test(q) && lastFu?.followUps?.[Number(q) - 1] && !/which one/i.test(lastFu.markdown || '')) q = lastFu.followUps[Number(q) - 1];
     const prior = store.history(e164);
     const priorUser = prior.filter(x => x.role === 'user').map(x => x.content);
     if (!hasPnl(who.access) && asksPnl(q, priorUser)) { await meta.text(m.from, NO_PNL); return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) }); }
@@ -145,11 +163,20 @@ export function createWhatsApp(deps = {}) {
     const lane = r?.fast ? (r.model ? 'fast_lane_router' : 'lane') : r?.error ? 'error' : 'agent';
     if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, question: q.slice(0, 300), checking: checkingSent }); }
     const wa = toWhatsApp(r.text, { baseUrl, question: q });
-    lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q });
+    const fus = Array.isArray(r.followUps) ? r.followUps.slice(0, 3) : [];
+    lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q, followUps: fus });
     if (lastAns.size > 2000) lastAns.delete(lastAns.keys().next().value);
-    const sent = await meta.text(m.from, wa.text);
+    let sent, buttons = null;
+    if (fus.length && wa.text.length <= 1024) {
+      sent = await meta.interactive(m.from, followUpButtons(wa.text, fus));
+      buttons = sent.ok ? 'inline' : 'fallback';
+      if (!sent.ok) sent = await meta.text(m.from, `${wa.text}\n\n${followUpText(fus)}`);
+    } else {
+      sent = await meta.text(m.from, wa.text);
+      if (fus.length && sent.ok) { const b = await meta.interactive(m.from, followUpButtons('Ask next:', fus)); buttons = b.ok ? 'separate' : 'fallback'; if (!b.ok) await meta.text(m.from, followUpText(fus)); }
+    }
     store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });
-    return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
+    return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, buttons, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
   }
 
   // One log line per webhook POST (target "wa_webhook"): a reason code and counts only — no message text, no phone digits

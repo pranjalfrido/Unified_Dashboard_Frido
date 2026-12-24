@@ -42,9 +42,30 @@ const TYPO = [
   [/\byesterdy\b|\byestarday\b|\byesturday\b/g, 'yesterday'],
   [/\bcompair\b|\bcomapre\b/g, 'compare'],
 ];
+// Frido glossary (knowledge/glossary.json, Batch B item 6): product nicknames, metric and channel synonyms → the words the
+// parser knows. Longest alias first; whole words only. A missing or broken file means no glossary, never an error.
+import { readFileSync } from 'fs';
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const GLOSSARY = (() => {
+  try {
+    const j = JSON.parse(readFileSync(new URL('../knowledge/glossary.json', import.meta.url), 'utf8'));
+    const rows = [];
+    for (const t of j.terms || []) if (['product', 'metric', 'channel'].includes(t.kind)) for (const a of t.alias || []) if (a && a.toLowerCase() !== String(t.means).toLowerCase()) rows.push([a.toLowerCase(), t.means]);
+    return rows.sort((a, b) => b[0].length - a[0].length).map(([a, m]) => [new RegExp(`(?<![\\w&-])${esc(a)}(?![\\w&-])`, 'g'), m]);
+  } catch { return []; }
+})();
+// A correction ("no, Amazon", "nahi, last month") is a follow-up that replaces part of the last question (Batch B item 2).
+const CORRECTION = /^\s*(?:(?:no|nope|na)\s*[,.!:-]+|nahi\b[,.!:-]*|not that\b[,.!:-]*|galat\b[,.!:-]*)\s*(?=\S)/i;
+export const isCorrection = t => CORRECTION.test(String(t || ''));
 export function normalizeText(text) {
   // case-insensitive replacements on the person's own text: words that are not replaced keep their case (SKU codes, names)
-  let out = String(text || '');
+  let out = String(text || '').replace(CORRECTION, '');
+  // codes (SKUs like FR-PCP-01, AWBs, order ids with a digit and a hyphen) are never rewritten: masked, then put back
+  const codes = [];
+  out = out.replace(/\b(?=[A-Za-z0-9-]*\d)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+\b/g, c => `\u0000${codes.push(c) - 1}\u0000`);
   for (const [re, to] of [...TYPO, ...SHORT, ...HINGLISH]) out = out.replace(new RegExp(re.source, 'gi'), to);
+  // a glossary alias inside the full name already written ("… cervical pillow") is not expanded again
+  for (const [re, to] of GLOSSARY) if (!out.toLowerCase().includes(to.toLowerCase())) out = out.replace(new RegExp(re.source, 'gi'), to);
+  if (codes.length) out = out.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[Number(i)]);
   return out === String(text || '') ? out : out.replace(/\s{2,}/g, ' ').trim();
 }

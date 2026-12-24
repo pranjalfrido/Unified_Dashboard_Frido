@@ -1357,6 +1357,22 @@ svg text, svg tspan{
   font-family: var(--font);
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
+.af-followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.af-followup {
+  text-align: left;
+}
+.af-followup:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pm-followups {
+  margin: 10px 0 2px;
+}
 .af-suggestion:hover {
   background: var(--acl);
   border-color: var(--acc);

@@ -141,7 +141,8 @@ function parseOne(text0, { now, names }) {
   return { metrics: ids, entity, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
 }
 
-const isEmpty = p => !p.metrics.length && !p.entity && !p.channels.length && !p.period && !p.subChannel;
+// a breakdown alone ("product-wise", "by channel") is a short follow-up on the last question too (Batch B item 1)
+const isEmpty = p => !p.metrics.length && !p.entity && !p.channels.length && !p.period && !p.subChannel && !p.breakdown;
 export function isFollowUp(text, cur) {
   const s = String(text || '').trim();
   if (!s) return false;

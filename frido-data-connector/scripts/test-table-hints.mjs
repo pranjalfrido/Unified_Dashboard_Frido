@@ -37,7 +37,7 @@ const m1 = matchProducts(cat, 'arch comfort slipper value');
 check('variants / combos of one product: one family, no question', m1.mentions[0].kind === 'one' || (m1.mentions[0].distinct === false), JSON.stringify([m1.mentions[0].kind, m1.mentions[0].distinct]));
 const m2 = matchProducts(cat, 'posture corrector inward');
 check('posture corrector vs posture corrector seat: different products -> asks', m2.mentions[0].kind === 'several' && m2.mentions[0].distinct === true);
-check('the block for different products says to ask; for variants it says not to', /Tell me which one you meant/.test(describeMatch(m2)) && (describeMatch(matchProducts(cat, 'slipper value')).includes('do NOT ask') || !/Tell me which one/.test(describeMatch(matchProducts(cat, 'slipper value')))));
+check('the block for different products says to ask; for variants it says not to', /Which one did you mean\?/.test(describeMatch(m2)) && (describeMatch(matchProducts(cat, 'slipper value')).includes('do NOT ask') || !/Which one did you mean/.test(describeMatch(matchProducts(cat, 'slipper value')))));
 check('familiesOf: Combo / Pro variants = 1 family; Seat = another', familiesOf([{ sub: 'Arch Comfort Slipper' }, { sub: 'Arch Comfort Slipper Combo' }, { sub: 'Arch Comfort Slipper Pro' }]) === 1 && familiesOf([{ sub: 'Orthotics Posture Corrector' }, { sub: 'Orthotics Posture Corrector Seat' }]) === 2);
 
 // phone columns: the key column is always shown; text and SKU counts go first

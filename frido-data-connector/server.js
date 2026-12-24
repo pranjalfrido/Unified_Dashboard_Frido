@@ -67,6 +67,8 @@ import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
 import { contextUserTexts } from './lib/chatContext.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
+import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
+import { isEmptyAnswer } from './lib/chatContext.js';
 import { startSnapshotSchedule, setPayloadHook } from './lib/snapshotLive.js';
 import { warmFromPayload, warmTabs, warmLikeForLike } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
@@ -582,7 +584,7 @@ export async function chatInProcess({ user, access, messages }) {
   if (!cap.res.writableEnded) return { error: 'no_reply' };
   const { status, json } = cap.result();
   if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}` };
-  return { text: json.text, fast: json.fast === true, model: json.model || null };
+  return { text: json.text, fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
 }
 const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
@@ -621,6 +623,7 @@ async function whatsappPreview(req, res) {
 // POST /chat. `inject` = { user, body } from an in-process caller (WhatsApp, lib/whatsapp.js): the caller has already
 // authenticated the person and read their page access from the database, so the API-key / token check and the request body
 // are skipped; everything after them — fast lane, P&L lane, intent parse, metric registry, tools, checks — is the same code.
+const CH_KEYS = new Set(['all', 'd2c', 'amazon', 'flipkart', 'myntra', 'blinkit', 'zepto', 'instamart', 'ebo', 'cred', 'firstcry', 'offline', 'international']);
 async function handleChat(req, res, inject = null) {
   {
     if (!inject) setCors(req, res);
@@ -679,6 +682,9 @@ async function handleChat(req, res, inject = null) {
     // dangerouslyAllowBrowser: this is a server; the SDK check only trips while the P&L tool's headless DOM globals exist.
     const anthropic = T.wrap(new Anthropic({ apiKey, dangerouslyAllowBrowser: true }));
 
+    // a reply to a numbered clarification ("2", "pro", "both") becomes the full question with the picked option (Batch B item 3)
+    const picked = resolveClarifyReply(messages);
+    if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); }
     const lastUserMsg = String(messages[messages.length - 1]?.content ?? messages[messages.length - 1]?.text ?? '');
     // Model choice (lib/modelChoice.js): Sonnet by default; Opus for planning, file reasoning, and the number-check retry below.
     const lastAttached = Array.isArray(messages[messages.length - 1]?.attachments) ? messages[messages.length - 1].attachments : [];
@@ -699,7 +705,22 @@ async function handleChat(req, res, inject = null) {
     // Missed questions (lib/missed.js): every failed / "can't find" / hedged answer → one scrubbed log line (no PII, no answer text).
     let sendMeta = null;
     // one ₹ unit rule on every answer, every channel (lib/format.js canonicalRupees, Batch A item 7)
-    { const sendRaw = out.send; out.send = (st, obj) => sendRaw(st, obj && typeof obj.text === 'string' ? { ...obj, text: canonicalRupees(obj.text) } : obj); }
+    // Batch B: up to 3 suggested next questions (chips on the Ask page, reply buttons on WhatsApp) and one "Assuming: …" line
+    // when NavAI filled in the channel / period / metric (lib/conversation.js). Not for lookups, refusals or errors.
+    const conv = { intent: null, used: null, meta: {}, history: [] };
+    { const sendRaw = out.send; out.send = (st, obj) => {
+      if (!obj || typeof obj.text !== 'string') return sendRaw(st, obj);
+      let text = canonicalRupees(obj.text);
+      const meta = { ...conv.meta, path: sendMeta?.path || conv.meta.path || null, denied: !!sendMeta?.denied };
+      let followUps = obj.followUps;
+      if (st === 200 && !obj.error && meta.path !== 'lookup') {
+        try {
+          if (!isEmptyAnswer(text) && (conv.used || conv.intent)) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
+          followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta });
+        } catch { /* never block an answer */ }
+      }
+      return sendRaw(st, { ...obj, text, ...(followUps?.length ? { followUps } : {}) });
+    }; }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
@@ -732,11 +753,13 @@ async function handleChat(req, res, inject = null) {
     // tool call; follow-ups take the chat's earlier ones. Logged as ids only (chat_timing.intent), never answer text.
     // a turn whose answer was empty is skipped, so the follow-up keeps the last context that had data (lib/chatContext.js)
     const priorUserTexts = contextUserTexts(messages);
+    conv.history = priorUserTexts;
     let intent = null;
     let intentNames = pnlNames();
     if (!intentNames && !flow) { const c = await withDeadline(loadCatalog().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
     try { intent = flow || isAcknowledgement(lastUserMsg) ? null : parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
     if (intent) T.set('intent', intentLog(intent));
+    conv.intent = intent;
     // P&L lane (fixes 3 + 5): a product / category / channel P&L question answered in code from the P&L page's own rows (the
     // drawer's numbers), with no model call. Anything it does not cover returns null and the agent answers below.
     const pnlDeps = {
@@ -777,6 +800,8 @@ async function handleChat(req, res, inject = null) {
       if (!lane?.text) try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) { lane = null; T.count('pnl_lane_timeout'); }
       if (lane?.text) {
+        conv.meta = { path: 'pnl_lane', denied: !!lane.denied, kind: lane.meta?.kind || null };
+        if (!lane.denied) conv.used = { channel: intent?.channel || null, period: intent?.period || null, metric: intent?.metrics?.[0] || null };
         const laneTiming = T.finish({ path: 'pnl_lane', kind: lane.meta?.kind || (lane.denied ? 'denied' : null), ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_pnl_lane', allowed: !lane.denied, kind: lane.meta?.kind || null, tab: lane.meta?.tab || null, source: lane.meta?.source || lane.meta?.sources || null, intent: intentLog(intent) });
         if (laneTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...laneTiming });
@@ -792,6 +817,8 @@ async function handleChat(req, res, inject = null) {
       const ru = fast?.routed?.usage;
       if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
       if (fast?.text) {
+        conv.meta = { path: 'fast_lane', metric: fast.meta.metric, scope: fast.meta.scope, range: fast.meta.range };
+        conv.used = { channel: CH_KEYS.has(fast.meta.scope) ? fast.meta.scope : null, period: fast.meta.range || null, metric: fast.meta.metric };
         const fastTiming = T.finish({ path: 'fast_lane', metric: fast.meta.metric, key: fast.meta.key, ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: fast.meta.metric, key: fast.meta.key, source: fast.meta.source, as_of: fast.meta.asOf, routed: !!fast.meta.routed?.ok });
         if (fastTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...fastTiming });

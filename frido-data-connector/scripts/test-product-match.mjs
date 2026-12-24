@@ -30,7 +30,7 @@ check('...exactly the four sub-categories that contain the words (not the chair)
 check('case, punctuation and plural do not change the set', JSON.stringify(subs(a)) === JSON.stringify(subs(b)) && JSON.stringify(subs(a)) === JSON.stringify(subs(c)));
 check('every SKU of every match is listed', a.mentions[0].matches.reduce((n, m) => n + m.skus.length, 0) === 3 + 3 + 1 + 2);
 const block = describeMatch(a);
-check('the block says "Tell me which one you meant" and forbids guessing', /Tell me which one you meant/.test(block) && /Do NOT guess/.test(block));
+check('the block asks ONE numbered "Which one did you mean?" question (Batch B) and forbids guessing', /Which one did you mean\? Reply with a number or a name:/.test(block) && /numbered 1\. 2\. 3\./.test(block) && /Do NOT guess/.test(block));
 check('the block is identical on every call (same question, same instructions)', describeMatch(one(q)) === describeMatch(one(q)) && describeMatch(a) === describeMatch(b));
 
 // one clear match

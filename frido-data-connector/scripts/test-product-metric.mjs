@@ -53,7 +53,7 @@ const r = await computeProductMetric(q, matchProducts(catalog, q), deps, TODAY);
 check('posture corrector inward: total 66,074 units, 69 GRNs (distinct, not the sum of the products\' GRNs)', r && r.total.units === 66074 && r.total.grns === 69, r && JSON.stringify(r.total));
 check('...one row per matched product and a Total row', r && /\| Orthotics Posture Corrector \| 35,271 \| 26 \|/.test(r.text) && /\| \*\*Total\*\* \| \*\*66,074\*\* \| \*\*69\*\* \|/.test(r.text));
 check('...vs previous period % is calculated here (▲ 25.0%)', r && /Previous equal period: 52,859 units \(▲ 25\.0%\)/.test(r.text), r && r.text.split('\n').find(l => l.startsWith('Previous')));
-check('...ends with "Tell me which one you meant."', r && /Tell me which one you meant\.$/.test(r.text));
+check('...ends with ONE numbered "Which one did you mean?" question (Batch B)', r && /Which one did you mean\? Reply with a number or a name:\n1\. .+\n2\. .+(\n\d\. .+)*\n\d\. (Both|All of them)$/.test(r.text));
 const again = await computeProductMetric(q, matchProducts(catalog, q), deps, TODAY);
 check('same question, same computed text every time', again.text === r.text);
 const k = knownNumbers([r.text]);
