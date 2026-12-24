@@ -48,3 +48,6 @@ The two `What stands out` lines `web-crit` and `web-out` (Inventory Health) say 
 - **₹**: unchanged and already on every Sales card: the channel's or SKUs' gross change (or the return / cancel excess) as a weekly figure. Pace card has none while no target is loaded.
 - **Inbound**: the SKU stock card says "Reorder ... (before open POs / inbound)"; the inventory file has no open POs.
 - Overview `ov-stock` (Needs attention "stock") now names the top-selling at-risk SKUs with product + code and shows avg sale x own ASP x 7 (see INVENTORY_RULES.md). The Overview D2C/channel cards are unchanged.
+
+## Round 3: ₹ basis
+All Sales and D2C Return analysis cards that carry a ₹ (channel drop, SKU down with / without stock, return over limit, cancel, products, wrong item, COD gap, size exchange) = `loss`, `week` (range total converted with the days in range, as before). `sales-pace` = `atRisk`, `month` (shortfall to target by month end).

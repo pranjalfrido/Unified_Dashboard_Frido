@@ -36,7 +36,7 @@ export function topActionsFor({ data, filters, invSnapshotData, fwd, sec, can, p
   const sales = sec?.sales ? safe(() => salesActionsFor({ data, filters, prevState, id: 'all', inv: invSnapshotData, allowedTabs: null })) : []
   const stock = sec?.inventory && invSnapshotData?.skus ? safe(() => buildHealthActions({ skus: invSnapshotData.skus })).filter(a => a.id !== 'inv-oos-reorder') : []
   const replaced = c => (sales.length && (c.id.startsWith('drop-') || c.id === 'returns')) || (stock.length && c.id === 'stock')
-  own.push(...attentionToActions(cards.filter(c => !replaced(c)), { chMap: data?.chMap, prevChMap: data?.prevChMap, inv: invSnapshotData, skuRows: data?.skuRows }), ...sales, ...stock)
+  own.push(...attentionToActions(cards.filter(c => !replaced(c)), { chMap: data?.chMap, prevChMap: data?.prevChMap, inv: invSnapshotData, skuRows: data?.skuRows, days }), ...sales, ...stock)
   const seen = new Set(own.map(a => a.id))
   const ref = Date.parse(data?.asOf)
   const cached = summaryActions(summary, { refTime: Number.isFinite(ref) ? ref : now, skipFrom: sec?.sales && data ? ['sales'] : [] })

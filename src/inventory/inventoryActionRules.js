@@ -76,7 +76,7 @@ export function reorderTopSellers(skus, { asp = new Map() } = {}) {
       problem: `${rows.length} of your top ${A.topSellers} sellers are low on stock (${breakdown}).`,
       why,
       action: `Reorder ${n0(units)} units (before open POs / inbound), largest first: ${nameList(rows.map(tok), 3)}. Check open POs before ordering${withDonor ? `; ${withDonor} of them can be filled from an Excess warehouse` : ''}.`,
-      impactInr: impact, button: exportButton('Export PO draft', exportRows, 'reorder_top_sellers.csv'),
+      impactInr: impact, impactKind: 'atRisk', impactPer: 'week', button: exportButton('Export PO draft', exportRows, 'reorder_top_sellers.csv'),
     }),
   }
 }
@@ -108,7 +108,7 @@ export function transferBeforeBuy(skus, { skip = new Set(), asp = new Map() } = 
     id: 'inv-transfer', page: 'inventory', severity: 'warn', owner: 'Supply', perm: PERM.health, nav: navTo('health'),
     problem: `${n0(skuCount)} SKUs are short in one warehouse while another holds Excess stock of the same SKU.`,
     why: `The biggest move is ${topPair} (${n0(topQty)} units of ${n0(units)} in total).`,
-    impactInr: wk, // sales a week at risk in the short warehouses (their avg sale x the SKU's ASP x 7)
+    impactInr: wk, impactKind: 'atRisk', impactPer: 'week', // sales a week at risk in the short warehouses (their avg sale x the SKU's ASP x 7)
     action: `Transfer before buying: ${nameList(rows.map(r => `${r.label} ${r.from} to ${r.to} ${n0(r.qty)}`), 3)}.`,
     button: exportButton('Export transfer list', () => rows.map(r => ({ SKU: r.sku, Product: r.label, 'Sub-category': r.subCategory, From: r.from, 'Units there': r.fromUnits, To: r.to, 'To status': r.toStatus, 'To DOI': r.toDoi, 'To avg sale / day': r.toSale, 'Transfer units': r.qty })), 'transfer_before_buying.csv'),
   })
@@ -177,7 +177,7 @@ export function rawNotReady(skus, { asp = new Map() } = {}) {
   const zp = zero.filter(s => asp.has(s.sku)) // nothing ready to ship = sales at risk now
   const wk = zp.length ? sum(zp, s => s.avgSale * asp.get(s.sku) * WEEK) : null
   return makeAction({
-    id: 'inv-raw', page: 'inventory', severity: zero.length ? 'bad' : 'warn', owner: 'Ops', perm: PERM.health, nav: navTo('health'), impactInr: wk,
+    id: 'inv-raw', page: 'inventory', severity: zero.length ? 'bad' : 'warn', owner: 'Ops', perm: PERM.health, nav: navTo('health'), impactInr: wk, impactKind: 'atRisk', impactPer: 'week',
     problem: `${n0(rows.length)} SKUs hold ${n0(raw)} units of raw stock but have less than ${A.rawCoverDays} days of ready-to-ship stock${zero.length ? ` (${zero.length} have none ready)` : ''}.`,
     why: `${n0(blocked)} of the raw units are blocked; the rest is waiting to be packed.`,
     action: `Pack or release the raw stock for ${nameList([...(zero.length ? zero : rows)].sort((a, b) => (b.avgSale || 0) - (a.avgSale || 0)).slice(0, A.namedSkus).map(s => `${lab(s)} (raw ${n0(s.rawInvt)}, ready ${n0(s.rtdInvt)}, sells ${n0(s.avgSale)}/day)`), A.namedSkus)}.`,
@@ -196,7 +196,7 @@ export function leadLongerThanCover(skus, { skip = new Set(), asp = new Map() } 
     problem: `${n0(rows.length)} selling SKUs will stay out of stock until a PO arrives: the lead time is longer than the stock left.`,
     why: `Lead times run ${Math.min(...lts)}–${Math.max(...lts)} days against ${Math.min(...dois)}–${Math.max(...dois)} days of stock.`,
     action: `Place the PO today for ${nameList(rows.map(s => `${lab(s)} (${s.leadTime}d lead, ${n0(s.doi)}d stock, ${n0(s.avgSale)}/day)`), A.namedSkus)}.`,
-    impactInr: weekly.length ? sum(weekly, s => s.avgSale * asp.get(s.sku) * WEEK) : null,
+    impactInr: weekly.length ? sum(weekly, s => s.avgSale * asp.get(s.sku) * WEEK) : null, impactKind: 'atRisk', impactPer: 'week',
     button: exportButton('Export PO list', () => rows.map(s => ({ SKU: s.sku, Product: lab(s), 'Sub-category': s.subCategory, Status: s.stockStatus, 'Avg sale / day': s.avgSale, 'Stock': s.totalInvt, DOI: s.doi, 'Lead time (days)': s.leadTime, 'Product source': s.productSource || '' })), 'lead_time_longer_than_cover.csv'),
   })
 }
@@ -220,7 +220,7 @@ export function oosReorderFirst(rows) {
     problem: `${n0(list.length)} selling SKUs are out of stock: ${money(loss)} of sales lost so far and ${money(daily)} each day.`,
     why: `The ${top.length} biggest SKUs carry ${pct0(topDaily / daily * 100)} of the daily loss; ${cat} is ${pct0(catV / topDaily * 100)} of those ${top.length}.`,
     action: `Reorder these first, in this order: ${nameList(top.map(r => `${lab(r)} (${money(r.dailyLoss)} a day)`), 3)}.`,
-    impactInr: topDaily * WEEK,
+    impactInr: topDaily * WEEK, impactKind: 'loss', impactPer: 'week', // daily loss x 7: the stock-out keeps costing this each week
     button: exportButton('Export reorder-first list', () => top.map((r, i) => ({ Priority: i + 1, SKU: r.sku, Product: lab(r), Name: r.name || '', Category: r.category, 'Sub-category': r.subCategory, 'Days out of stock': r.daysOos, 'Avg daily sale': r.avgDailySale, ASP: r.asp, 'Loss per day': r.dailyLoss, 'Loss so far': r.lossToDate, 'Lead time (days)': r.leadTime ?? '', [`Suggested qty (${A.targetDays} days, before open POs / inbound)`]: Math.round((r.avgDailySale || 0) * A.targetDays) })), 'oos_reorder_first.csv'),
   })
 }
@@ -239,7 +239,7 @@ export function oosLongOut(rows) {
     problem: `${n0(long.length)} SKUs have been out of stock for over ${OOS_RULES.longDays} days and carry ${pct0(loss / total * 100)} (${inrShort(loss)}) of the loss.`,
     why: noLead ? `${noLead} of them have no lead time in the item master, so no restock date is planned.` : `They have been out ${n0(sum(long, r => r.daysOos) / long.length)} days on average.`,
     action: `Decide for each: reorder or discontinue, and ask the supplier for a date. Biggest loss: ${nameList(sorted.map(r => `${lab(r)} (out ${r.daysOos} days, ${inrShort(r.lossToDate)})`), 3)}.`,
-    impactInr: daily * WEEK,
+    impactInr: daily * WEEK, impactKind: 'loss', impactPer: 'week',
     button: exportButton('Export long stock-outs', () => sorted.map(r => ({ SKU: r.sku, Product: lab(r), Category: r.category, 'Sub-category': r.subCategory, 'Days out of stock': r.daysOos, 'Loss so far': r.lossToDate, 'Loss per day': r.dailyLoss, 'Lead time (days)': r.leadTime ?? '', 'OOS since': r.oosSince || '' })), 'oos_long_out.csv'),
   })
 }
@@ -264,7 +264,7 @@ export function oosButStock(oosRows, skus) {
     problem: `${n0(rows.length)} SKUs on the out-of-stock list still show ${n0(units)} units in the stock feed, costing ${inrShort(daily)} a day.`,
     why: `${ready.length} have ready-to-ship stock somewhere (${n0(sum(ready, x => x.s.rtdInvt))} units), so it is a transfer or a release, not a reorder.`,
     action: `Release or transfer the stock to a live warehouse: ${nameList(rows.map(x => `${lab({ ...x.s, ...x.r })} (${n0(x.s.totalInvt)} units at ${x.where?.location || '?'})`), 3)}. If the stock is not real, correct the feed.`,
-    impactInr: daily * WEEK,
+    impactInr: daily * WEEK, impactKind: 'loss', impactPer: 'week',
     button: exportButton('Export OOS with stock', () => rows.map(x => ({ SKU: x.r.sku, Product: lab(x.r), Category: x.r.category, 'Days out of stock': x.r.daysOos, 'Loss per day': x.r.dailyLoss, 'Stock units': x.s.totalInvt, 'Ready to ship': x.s.rtdInvt, Raw: x.s.rawInvt, 'Largest location': x.where?.location || '', 'Stock status': x.s.stockStatus })), 'oos_but_stock_exists.csv'),
   })
 }

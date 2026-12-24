@@ -106,7 +106,7 @@ function channelDrop(ch, ctx, used) {
   return makeAction({
     id: `sales-${ch.id}-drop`, page: 'sales', severity: pct <= -A.dropPct ? 'bad' : 'warn',
     problem: `${ch.name} gross ${pct.toFixed(1)}% (${inrShort(Math.abs(chg))} less) vs the previous period`,
-    why, action, owner, impactInr: weekly(-chg, ctx.days), button, perm: permOf(ch.id), nav: navOf(ch.id),
+    why, action, owner, impactInr: weekly(-chg, ctx.days), impactKind: 'loss', impactPer: 'week', button, perm: permOf(ch.id), nav: navOf(ch.id),
   })
 }
 
@@ -126,7 +126,7 @@ function skuActions(ch, ctx, used) {
       id: `sales-${ch.id}-sku-stock`, page: 'sales', severity: 'warn',
       problem: `${ch.name}: ${low.length} SKU${low.length > 1 ? 's' : ''} sold 25%+ less (${inrShort(sum)}) and ${low.length > 1 ? 'are' : 'is'} Low, Critical or out of stock`,
       why: `Stock, not demand: ${f.label} is ${f.stock} with ${f.rtd ?? 0} units ready against ${f.avgSale ?? 0} sold a day${guardNote}`,
-      action: `Reorder ${nameList([f.label, ...low.filter(r => r !== f).map(r => r.label)])} (before open POs / inbound)`, owner: 'Supply', impactInr: weekly(sum, ctx.days),
+      action: `Reorder ${nameList([f.label, ...low.filter(r => r !== f).map(r => r.label)])} (before open POs / inbound)`, owner: 'Supply', impactInr: weekly(sum, ctx.days), impactKind: 'loss', impactPer: 'week',
       button: exportButton('Export these SKUs', () => skuExport(low), `${ch.id}_sku_down_low_stock.csv`), perm: permOf(ch.id), nav: navOf(ch.id),
     }))
   }
@@ -136,7 +136,7 @@ function skuActions(ch, ctx, used) {
       id: `sales-${ch.id}-sku-listing`, page: 'sales', severity: 'warn',
       problem: `${ch.name}: ${ok.length} SKU${ok.length > 1 ? 's' : ''} sold 25%+ less (${inrShort(sum)}) with stock available`,
       why: `${ok[0].label} fell ${pctFmt(ok[0].pct)} (${inrShort(-ok[0].change)}) while ${ok[0].rtd ?? 0} units are ready to dispatch`,
-      action: `Check the listing, price and Buy Box for ${nameList(ok.map(r => r.label))}`, owner: 'Category', impactInr: weekly(sum, ctx.days),
+      action: `Check the listing, price and Buy Box for ${nameList(ok.map(r => r.label))}`, owner: 'Category', impactInr: weekly(sum, ctx.days), impactKind: 'loss', impactPer: 'week',
       button: exportButton('Export these SKUs', () => skuExport(ok), `${ch.id}_sku_down_with_stock.csv`), perm: permOf(ch.id), nav: navOf(ch.id),
     }))
   }
@@ -169,7 +169,7 @@ function returnAction(ch, ctx) {
   return makeAction({
     id: `sales-${ch.id}-return`, page: 'sales', severity: 'bad',
     problem: `${ch.name} return ${r.value.toFixed(1)}% vs the ${r.limit}% limit`,
-    why, action, owner: ra ? ra.owner : 'Category', impactInr: weekly(above, ctx.days),
+    why, action, owner: ra ? ra.owner : 'Category', impactInr: weekly(above, ctx.days), impactKind: 'loss', impactPer: 'week',
     button: top3.length ? exportButton('Export these products', () => prods.slice(0, 20).map(p => ({ Product: p.name, Category: p.cat, 'Gross (₹)': Math.round(p.gross), 'Lost to returns (₹)': Math.round(p.lost), 'Lost %': p.gross > 0 ? +(p.lost / p.gross * 100).toFixed(1) : '' })), `${ch.id}_return_products.csv`) : null,
     perm: permOf(ch.id), nav: navOf(ch.id),
   })
@@ -198,7 +198,7 @@ export function paceAction({ target, mtd, daysElapsed, daysInMonth, topChannels 
   return makeAction({
     id: 'sales-pace', page: 'sales', severity: 'warn', problem: `Month pace is behind target: now ${inrShort(runRate)}/day, need ${inrShort(need)}/day for the rest of the month`,
     why: `${inrShort(mtd)} of ${inrShort(target)} in ${daysElapsed} of ${daysInMonth} days`, action: topChannels.length ? `Push ${nameList(topChannels)}, the channels furthest behind` : 'Push the channels furthest behind', owner: 'Sales',
-    impactInr: (target - mtd) - runRate * (daysInMonth - daysElapsed), perm: 'sales:all', nav: { page: 'sales', sub: 'all' },
+    impactInr: (target - mtd) - runRate * (daysInMonth - daysElapsed), impactKind: 'atRisk', impactPer: 'month', // shortfall to target by month end perm: 'sales:all', nav: { page: 'sales', sub: 'all' },
   })
 }
 
@@ -268,7 +268,7 @@ export function buildReturnAnalysisActions({ data, range = null } = {}) {
     out.push(makeAction({
       id: 'sales-ra-cancel', page: 'sales', severity: 'bad', problem: `Cancel ${k.cancelPct.toFixed(1)}% vs the ${L.cancelPct}% limit`,
       why: parts.join('; '), action: `Add a COD confirmation call or OTP step${topC.length ? ` on ${nameList(topC.map(p => p.name))}` : ''}, the products that cancel most`, owner: 'Ops',
-      impactInr: weekly(over, days), perm, nav,
+      impactInr: weekly(over, days), impactKind: 'loss', impactPer: 'week', perm, nav,
       button: exportButton('Export cancels by product', () => prods.filter(p => p.cancelRev > 0).sort((a, b) => b.cancelRev - a.cancelRev).slice(0, 30).map(p => ({ Product: p.name, Category: p.cat, 'Gross (₹)': Math.round(p.rev), 'Cancel %': +p.cancelPct.toFixed(1), 'Cancelled (₹)': Math.round(p.cancelRev) })), 'return_analysis_cancels.csv'),
     }))
   }
@@ -284,7 +284,7 @@ export function buildReturnAnalysisActions({ data, range = null } = {}) {
       problem: `${hot.length} product${hot.length > 1 ? 's' : ''} return ${A.productReturnPct}%+ and lost ${inrShort(lost)} to returns`,
       why: items.map(i => `${i.p.subCategory} ${i.p.returnPct.toFixed(1)}%${i.tr ? `, top reason ${i.tr.subReason || i.tr.reason}` : ''}`).join('; '),
       action: groupWhat(items.map(i => ({ name: i.p.subCategory, what: i.ra ? i.ra.what : 'review the top return reason' }))),
-      owner: owners.length && owners.every(o => o === owners[0]) ? owners[0] : 'Category', impactInr: weekly(lost, days), perm, nav,
+      owner: owners.length && owners.every(o => o === owners[0]) ? owners[0] : 'Category', impactInr: weekly(lost, days), impactKind: 'loss', impactPer: 'week', perm, nav,
       button: exportButton('Export these products', () => hot.map(p => { const tr = topReasonOf(p.subCategory); return { Product: p.subCategory, Category: p.category, 'Gross (₹)': Math.round(p.grossRev), 'Lost (₹)': Math.round(p.returnRevLost), 'Return %': +p.returnPct.toFixed(1), 'Top reason': tr ? `${tr.reason} / ${tr.subReason}` : '' } }), 'return_analysis_products.csv'),
     }))
   }
@@ -297,7 +297,7 @@ export function buildReturnAnalysisActions({ data, range = null } = {}) {
     const topS = Object.entries(subs).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n)
     out.push(makeAction({
       id: 'sales-ra-wrong-item', page: 'sales', severity: 'bad', problem: `${wCount.toLocaleString('en-IN')} orders came back as the wrong or a missing item (${inrShort(wInr)})`,
-      why: 'Sent wrong is a picking and packing error, so it is fully avoidable', action: `Audit pick and pack${topS.length ? ` for ${nameList(topS)}` : ''}, and add a scan check at dispatch`, owner: 'Ops', impactInr: weekly(wInr, days), perm, nav,
+      why: 'Sent wrong is a picking and packing error, so it is fully avoidable', action: `Audit pick and pack${topS.length ? ` for ${nameList(topS)}` : ''}, and add a scan check at dispatch`, owner: 'Ops', impactInr: weekly(wInr, days), impactKind: 'loss', impactPer: 'week', perm, nav,
       button: exportButton('Export these reasons', () => wrong.map(r => ({ Reason: r.reason, 'Sub-reason': r.subReason, Orders: r.count, 'Value (₹)': Math.round(r.revenueImpact) })), 'return_analysis_wrong_item.csv'),
     }))
   }
@@ -309,7 +309,7 @@ export function buildReturnAnalysisActions({ data, range = null } = {}) {
     out.push(makeAction({
       id: 'sales-ra-cod-gap', page: 'sales', severity: 'warn', problem: `COD returns ${cod.totalReturnPct.toFixed(1)}% vs ${pre.totalReturnPct.toFixed(1)}% for prepaid`,
       why: `COD RTO ${cod.rtoPct.toFixed(1)}% against ${pre.rtoPct.toFixed(1)}%; COD is ${Math.round(cod.revenue / k.totalRevenue * 100)}% of gross`,
-      action: `Offer a small prepaid discount and OTP-verify COD orders${worst.length ? `, starting with ${nameList(worst)}` : ''}`, owner: 'Marketing', impactInr: weekly(extra, days), perm, nav,
+      action: `Offer a small prepaid discount and OTP-verify COD orders${worst.length ? `, starting with ${nameList(worst)}` : ''}`, owner: 'Marketing', impactInr: weekly(extra, days), impactKind: 'loss', impactPer: 'week', perm, nav,
       button: exportButton('Export payment split', () => (data.paymentTypeTable || []).map(r => ({ 'Payment type': r.paymentType, 'Gross (₹)': Math.round(r.revenue), 'Cancel %': +num(r.cancelPct).toFixed(1), 'RTO %': +num(r.rtoPct).toFixed(1), 'CIR %': +num(r.cirPct).toFixed(1), 'Total return %': +num(r.totalReturnPct).toFixed(1) })), 'return_analysis_payment.csv'),
     }))
   }
@@ -319,7 +319,7 @@ export function buildReturnAnalysisActions({ data, range = null } = {}) {
     const t = swaps.slice(0, 3), sum = swaps.reduce((s, r) => s + num(r.exchRev), 0)
     out.push(makeAction({
       id: 'sales-ra-size-exchange', page: 'sales', severity: 'warn', problem: `${swaps.length} SKU${swaps.length > 1 ? 's' : ''} exchange ${A.exchangeBarPct}%+ of units for another size (${inrShort(sum)})`,
-      why: t.map(r => `${skuLabel(r.sku, r.subCategory)} to ${skuLabel(r.top1Sku, r.subCategory)} (${Math.round(r.top1Pct)}%)`).join('; '), action: `Show a size guide on ${nameList(t.map(r => skuLabel(r.sku, r.subCategory)))}, or default the size to ${nameList(t.map(r => skuLabel(r.top1Sku, r.subCategory)), 2)}`, owner: 'Category', impactInr: weekly(sum, days), perm, nav,
+      why: t.map(r => `${skuLabel(r.sku, r.subCategory)} to ${skuLabel(r.top1Sku, r.subCategory)} (${Math.round(r.top1Pct)}%)`).join('; '), action: `Show a size guide on ${nameList(t.map(r => skuLabel(r.sku, r.subCategory)))}, or default the size to ${nameList(t.map(r => skuLabel(r.top1Sku, r.subCategory)), 2)}`, owner: 'Category', impactInr: weekly(sum, days), impactKind: 'loss', impactPer: 'week', perm, nav,
       button: exportButton('Export these SKUs', () => swaps.map(r => ({ SKU: r.sku, Product: r.subCategory, 'Exchange %': +r.exchPct.toFixed(1), 'Exchange (₹)': Math.round(r.exchRev), 'Mostly exchanged to': r.top1Sku, 'Share %': +r.top1Pct.toFixed(0) })), 'return_analysis_size_exchanges.csv'),
     }))
   }
