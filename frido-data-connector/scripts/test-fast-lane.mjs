@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSnapshot, doiWorking, maxAgeHours, SOURCES, SNAPSHOT_FILES } from '../lib/snapshot.js';
 import { istTime } from '../lib/dates.js';
-import { buildLiveSnapshot, _resetForTest } from '../lib/snapshotLive.js';
+import { buildLiveSnapshot, _resetForTest, _setRetryWaitForTest, PART_CONCURRENCY } from '../lib/snapshotLive.js';
+_setRetryWaitForTest(0);
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join as joinPath } from 'path';
@@ -226,12 +227,12 @@ _resetForTest(null);
 rmSync(SNAP_DIR, { recursive: true, force: true }); // no memory copy and no disk copy
 const live3 = await buildLiveSnapshot({ fetchImpl: boom });
 check('no earlier copy: failing source is missing and its metrics decline', live3.snap.sources['customer-data']?.missing === true && live3.report['customer-data']?.status === 'error' && !fastAnswer(live3.snap, "last month's CAC", { now: NOW }).ok);
-// Parallel downloads: every file is requested before any finishes.
+// Parallel downloads (item E1): parts load independently, PART_CONCURRENCY at a time.
 let inFlight = 0, maxInFlight = 0;
 const slow = async url => { inFlight++; maxInFlight = Math.max(maxInFlight, inFlight); await new Promise(r => setTimeout(r, 30)); inFlight--; return fakeFetch(url); };
 _resetForTest(null);
 await buildLiveSnapshot({ fetchImpl: slow });
-check('downloads run in parallel', maxInFlight === SNAPSHOT_FILES.length, `max in flight ${maxInFlight} of ${SNAPSHOT_FILES.length}`);
+check('downloads run in parallel, at most PART_CONCURRENCY at once', maxInFlight === Math.min(PART_CONCURRENCY, SNAPSHOT_FILES.length), `max in flight ${maxInFlight}`);
 // /tmp copy: a new process (copies forgotten) whose downloads all fail starts from the disk copies.
 _resetForTest(null);
 const down = async () => ({ ok: false, status: 503, json: async () => null });
