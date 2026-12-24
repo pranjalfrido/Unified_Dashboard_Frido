@@ -10,7 +10,7 @@ process.env.PULSE_NOW = '2026-12-22T06:00:00Z';
 const { parseIntent } = await import('../lib/intent.js');
 const { normalizeText, isCorrection, GLOSSARY } = await import('../lib/normalize.js');
 const { assumptionLine, withAssumption, suggestFollowUps, clarifyBlock, resolveClarifyReply, CLARIFY_HEAD } = await import('../lib/conversation.js');
-const { createWhatsApp, inboundMessages, followUpButtons, followUpText, buttonTitle, FU_PREFIX } = await import('../lib/whatsapp.js');
+const { createWhatsApp, inboundMessages, FU_PREFIX } = await import('../lib/whatsapp.js');
 const { contextUserTexts } = await import('../lib/chatContext.js');
 
 let n = 0; const fails = [];
@@ -144,19 +144,10 @@ ok(normalizeText('no of orders') === 'no of orders', '"no of orders" untouched')
 ok(parseIntent('PCP sales on amz last month', { now, names }).entity?.name === 'Orthotics Posture Corrector Pro', 'glossary nickname resolves to the product');
 ok(normalizeText('FR-PCP-01 stock') .includes('FR-PCP-01'), 'SKU codes keep their case and text');
 
-// ── 5. WhatsApp: buttons, tap = typing it, 1/2/3 text fallback ────────────────────────────────────────────────────────────
+// ── 5. WhatsApp (hotfix 24 Dec 2026): every answer is plain full-width text — no reply buttons, no "Ask next:" message ──────
 {
-  const fus = ['Same for Oct 2026 (1–31)', 'gross revenue by channel', 'Why did gross revenue change?'];
-  const b = followUpButtons('**Revenue** ₹45 Cr', fus);
-  ok(b.type === 'button' && b.action.buttons.length === 3, '3 reply buttons');
-  ok(b.action.buttons.every(x => x.type === 'reply' && x.reply.title.length <= 20 && x.reply.id.startsWith(FU_PREFIX) && x.reply.id.length <= 256), 'titles ≤ 20 chars, ids fu:…');
-  ok(b.action.buttons[0].reply.id === `${FU_PREFIX}${fus[0]}`, 'button id carries the full question');
-  ok(buttonTitle('Same for Oct 2026 (1–31)').endsWith('…') && buttonTitle('Same for D2C') === 'Same for D2C', 'long titles cut with …, short kept');
-  const dup = followUpButtons('x', ['Why did gross revenue change in Nov?', 'Why did gross revenue change in Oct?']);
-  ok(new Set(dup.action.buttons.map(x => x.reply.title)).size === 2, 'duplicate cut titles made unique');
-  ok(followUpText(fus) === `Ask next — reply 1, 2 or 3:\n1. ${fus[0]}\n2. ${fus[1]}\n3. ${fus[2]}`, 'text fallback lists 1/2/3');
-  const tap = inboundMessages({ entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: '1111' }, messages: [{ from: '919800000001', id: 'w1', timestamp: '1766400000', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: `${FU_PREFIX}${fus[2]}`, title: 'Why did gross reve…' } } }] } }] }] }, '1111');
-  ok(tap[0]?.text === fus[2] && tap[0]?.kind === 'followup', 'tap → the full question text (not the cut title)');
+  const tap = inboundMessages({ entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: '1111' }, messages: [{ from: '919800000001', id: 'w1', timestamp: '1766400000', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: `${FU_PREFIX}Why did gross revenue change?`, title: 'Why did gross reven…' } } }] } }] }] }, '1111');
+  ok(tap[0]?.text === 'Why did gross revenue change?' && tap[0]?.kind === 'followup', 'a tap on an old button still in the chat = typing its question');
 }
 // end-to-end through the webhook handler with a fake Meta client
 const SECRET = 'test-app-secret';
@@ -166,56 +157,42 @@ const ROWS = { '+919800000001': { email: 'a.user@myfrido.com', full_name: 'A Use
 let seq = 0;
 const wrap = m => ({ object: 'whatsapp_business_account', entry: [{ id: 'WABA', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { phone_number_id: '1111' }, contacts: [{ wa_id: FROM }], messages: [{ from: FROM, id: `wamid.b${++seq}`, timestamp: String(Math.floor(Date.now() / 1000)), ...m }] } }] }] });
 const textMsg = body => wrap({ type: 'text', text: { body } });
-const tapMsg = q => wrap({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: `${FU_PREFIX}${q}`, title: buttonTitle(q) } } });
 function fakeReq(body, headers) { const L = {}; const req = { method: 'POST', url: '/whatsapp/webhook', headers, on(ev, fn) { (L[ev] ||= []).push(fn); return req; } }; setImmediate(() => { (L.data || []).forEach(f => f(Buffer.from(body))); (L.end || []).forEach(f => f()); }); return req; }
 const fakeRes = () => { const r = { status: null, body: '', writeHead(s) { r.status = s; return r; }, end(c) { if (c) r.body += c; }, setHeader() {} }; return r; };
 async function post(wa, payload) { const raw = JSON.stringify(payload); const out = await wa.handle(fakeReq(raw, { 'x-hub-signature-256': `sha256=${createHmac('sha256', SECRET).update(raw).digest('hex')}` }), fakeRes()); if (out.work) await out.work; }
-function harness({ interactiveOk = true, answerImpl } = {}) {
+function harness({ answerImpl } = {}) {
   const sent = [], asked = [], logs = [];
   const meta = {
     text: async (to, body) => { sent.push({ type: 'text', body }); return { ok: true, status: 200 }; },
-    interactive: async (to, interactive) => { sent.push({ type: 'interactive', interactive }); return interactiveOk ? { ok: true, status: 200 } : { ok: false, status: 400 }; },
+    interactive: async (to, interactive) => { sent.push({ type: 'interactive', interactive }); return { ok: true, status: 200 }; },
   };
   const wa = createWhatsApp({ env, meta, log: l => logs.push(l), lookup: async e => ROWS[e] || null, answer: async a => { asked.push(a.messages.at(-1).content); return answerImpl ? answerImpl(a) : { text: `**Answer to: ${a.messages.at(-1).content}**\n\nOne line.`, fast: true, followUps: ['Same for Amazon', 'Compare with Oct 2026 (1–31)', 'Why did gross revenue change?'] }; } });
-  return { wa, sent, asked, logs };
+  const answers = () => sent.filter(x => !(x.type === 'text' && x.body === '⏳ Checking…'));
+  return { wa, sent, asked, logs, answers };
 }
 {
   const h = harness();
   await post(h.wa, textMsg('revenue last month'));
-  const m = h.sent.filter(x => x.type !== 'text' || x.body !== '⏳ Checking…').at(-1);
-  ok(m.type === 'interactive' && m.interactive.type === 'button' && m.interactive.body.text.includes('Answer to: revenue last month') && m.interactive.action.buttons.length === 3, 'short answer + buttons in one message');
-  ok(h.logs.at(-1).buttons === 'inline', 'log notes inline buttons');
-  await post(h.wa, tapMsg('Compare with Oct 2026 (1–31)'));
-  ok(h.asked.at(-1) === 'Compare with Oct 2026 (1–31)', 'tap = typing the question');
-  await post(h.wa, textMsg('3'));
-  ok(h.asked.at(-1) === 'Why did gross revenue change?', '"3" = the 3rd suggested question');
-}
-{
-  const h = harness({ interactiveOk: false });
-  await post(h.wa, textMsg('revenue last month'));
-  const t = h.sent.filter(x => x.type === 'text').at(-1);
-  ok(t.body.includes('Answer to: revenue last month') && t.body.includes('Ask next — reply 1, 2 or 3:') && t.body.includes('1. Same for Amazon'), 'buttons refused by Meta → answer + numbered text list');
-  ok(h.logs.at(-1).buttons === 'fallback', 'log notes the fallback');
+  const a = h.answers();
+  ok(a.length === 1 && a[0].type === 'text' && a[0].body.includes('Answer to: revenue last month'), 'short answer: ONE plain text message');
+  ok(h.sent.every(x => x.type !== 'interactive'), 'no interactive message at all (no buttons, no "Ask next:")');
+  ok(!/Ask next|reply 1, 2 or 3|Same for Amazon|Why did gross revenue change/.test(a[0].body), 'no suggestions in the text either (off on WhatsApp for now)');
   await post(h.wa, textMsg('1'));
-  ok(h.asked.at(-1) === 'Same for Amazon', '"1" after the text list = that question');
+  ok(h.asked.at(-1) === '1', '"1" is not mapped to a suggestion any more');
 }
 {
-  const long = ['**Long answer**', '', ...Array.from({ length: 28 }, (_, i) => `Point ${i + 1}: a plain sentence about the numbers here.`)].join('\n');
+  const long = ['**Long answer**', '', '| SKU | Product | Units |', '| --- | --- | ---: |', ...Array.from({ length: 12 }, (_, i) => `| FR-X-${i} | Product ${i} | ${(i + 1) * 100} |`), '', ...Array.from({ length: 12 }, (_, i) => `Point ${i + 1}: a plain sentence about the numbers here.`)].join('\n');
   const h = harness({ answerImpl: () => ({ text: long, fast: true, followUps: ['Same for Amazon'] }) });
   await post(h.wa, textMsg('long one'));
-  const tail = h.sent.filter(x => x.type !== 'text' || x.body !== '⏳ Checking…').slice(-2);
-  ok(tail[0].type === 'text' && tail[1].type === 'interactive' && tail[1].interactive.body.text === 'Ask next:', 'long answer: text, then a separate "Ask next:" buttons message');
+  const a = h.answers();
+  ok(a.length === 1 && a[0].type === 'text' && a[0].body.includes('FR-X-0') && h.sent.every(x => x.type !== 'interactive'), 'long answer with a table: one plain text message, no buttons');
 }
 {
-  const h = harness({ answerImpl: () => ({ text: `${CLARIFY_HEAD}\n1. Orthotics Posture Corrector Pro\n2. Orthotics Posture Corrector\n3. Both`, fast: true, followUps: ['a', 'b'] }) });
+  const h = harness({ answerImpl: () => ({ text: `${CLARIFY_HEAD}\n1. Orthotics Posture Corrector Pro\n2. Orthotics Posture Corrector\n3. Both`, fast: true }) });
   await post(h.wa, textMsg('posture corrector revenue'));
+  ok(h.answers()[0].type === 'text' && /1\. Orthotics Posture Corrector Pro\n2\. Orthotics Posture Corrector\n3\. Both/.test(h.answers()[0].body), 'clarify stays numbered text');
   await post(h.wa, textMsg('2'));
-  ok(h.asked.at(-1) === '2', 'after a clarification, "2" goes to the pipeline as the pick (not a suggestion)');
-}
-{
-  const h = harness({ answerImpl: () => ({ text: '**AWB 123** delivered', fast: true }) });
-  await post(h.wa, textMsg('awb 123'));
-  ok(h.sent.filter(x => x.type === 'interactive').length === 0 && h.logs.at(-1).buttons === null, 'no follow-ups → plain text, no buttons');
+  ok(h.asked.at(-1) === '2', 'after a clarification, "2" goes to the pipeline as the pick');
 }
 
 console.log(fails.length ? `test-batch-b: ${fails.length} FAILED, ${n} passed\n - ${fails.join('\n - ')}` : `test-batch-b: ${n} checks passed (${CONVS.length + 2} golden conversations)`);

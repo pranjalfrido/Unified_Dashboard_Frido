@@ -715,7 +715,7 @@ async function handleChat(req, res, inject = null) {
       let followUps = obj.followUps;
       if (st === 200 && !obj.error && meta.path !== 'lookup') {
         try {
-          if (!isEmptyAnswer(text) && (conv.used || conv.intent)) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
+          if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
           followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta });
         } catch { /* never block an answer */ }
       }

@@ -21,9 +21,11 @@ const periodLabel = p => p?.label || null;
 export function assumptionLine({ question = '', history = [], intent = null, used = {} } = {}) {
   const q = normalizeText(question);
   const parts = [];
-  const ch = used.channel ?? intent?.channel ?? null;
-  const per = used.period ?? intent?.period ?? null;
-  const met = used.metric ?? intent?.metrics?.[0] ?? null;
+  // only what the answering lane actually applied (used); never the parsed intent alone (hotfix 24 Dec 2026: a stock answer
+  // showed "Assuming: Amazon · 1–23 Dec" carried from a P&L question although no channel or period was applied)
+  const ch = used.channel ?? null;
+  const per = used.period ?? null;
+  const met = used.metric && !/^inventory_/.test(used.metric) ? used.metric : null;
   const fromEarlier = history.length > 0;
   if (ch && !CHANNEL_SAID.test(q)) parts.push(`${CHANNEL_LABEL[ch] || ch}${fromEarlier && intent?.followUp ? ' (from earlier)' : ''}`);
   if (per && periodLabel(per) && !resolveDateRange(q)) parts.push(periodLabel(per));

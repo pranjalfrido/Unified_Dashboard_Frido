@@ -182,16 +182,34 @@ function comparisonOf(cur, prev, implied = false) {
   return c;
 }
 
+// Context carry is topic-aware (hotfix 24 Dec 2026): a follow-up carries only what applies to the new question.
+//   - topics: money (sales, P&L, ads, cost, customers, returns), logistics, inventory. A new question in another topic starts
+//     fresh: only a product / category / SKU named earlier carries over (it applies everywhere); never a channel or a period.
+//   - inventory / stock has no channel and no period (it is stock now): a carried channel or period is dropped; only what the
+//     person typed in the inventory question itself stays.
+const TOPIC_OF_FAMILY = f => (f === 'inventory' ? 'inventory' : f === 'logistics' ? 'logistics' : f ? 'money' : null);
+export function topicOf(p) { const t = new Set((p?.metrics || []).map(id => TOPIC_OF_FAMILY(METRICS[id]?.family)).filter(Boolean)); return t.size === 1 ? [...t][0] : null; }
+const CARRY_ENTITY = new Set(['product', 'category', 'sku']);
+function carry(prior, cur) {
+  const tp = topicOf(prior), tc = topicOf(cur);
+  if (tp && tc && tp !== tc) return { ...cur, entity: cur.entity || (prior.entity && CARRY_ENTITY.has(prior.entity.level) ? prior.entity : null), topicChange: true };
+  return merge(prior, cur);
+}
+function inventoryScope(out, cur) {
+  if (topicOf(out) !== 'inventory') return out;
+  return { ...out, channel: cur.channels.length ? cur.channel : null, channels: cur.channels.length ? cur.channels : [], subChannel: cur.subChannel || null, period: cur.period || null, comparison: cur.period ? cur.comparison : null };
+}
 export function parseIntent(text, { now = nowInstant(), history = [], names = null } = {}) {
   let prior = null;
   for (const h of history.slice(-4)) {
     const p = parseOne(h, { now, names });
-    prior = prior && isFollowUp(h, p) ? merge(prior, p) : (isEmpty(p) ? prior : p);
+    prior = prior && isFollowUp(h, p) ? inventoryScope(carry(prior, p), p) : (isEmpty(p) ? prior : p);
   }
   const cur = parseOne(text, { now, names });
   const norm = normalizeText(String(text || ''));
   let followUp = !!prior && isFollowUp(text, cur);
-  let out = followUp ? merge(prior, cur) : cur;
+  let out = followUp ? carry(prior, cur) : cur;
+  if (out.topicChange) followUp = false;
   if (prior && WHY_ALONE.test(norm) && !cur.metrics.length && !cur.entity) {
     const p = prior.period && !prior.period.empty ? prior.period : null;
     const prev = !prior.comparison && p && ['month', 'last_month', 'mtd', 'range', 'last_week', 'wtd', 'last_n_days', 'day', 'yesterday'].includes(p.kind) ? previousPeriod(p) : null;
@@ -204,6 +222,7 @@ export function parseIntent(text, { now = nowInstant(), history = [], names = nu
       followUp = true;
     }
   }
+  out = inventoryScope(out, cur);
   const level = out.entity?.level || (out.subChannel ? 'sub_channel' : out.channel ? 'channel' : 'company');
   const pt = periodType(out);
   const sources = [...new Set(out.metrics.flatMap(m => sourcesFor(m, level, pt).map(r => `${r.source} (${r.page})`)))];
