@@ -25,7 +25,7 @@ export function attentionToActions(cards, { chMap = {}, prevChMap = {}, inv = nu
       const action = grow ? `Keep stock and ad budget ready for ${chLabel(k)}`
         : ordersDriven === false ? `Check discounts and combos on ${chLabel(k)}: order value fell ${Math.abs(aovPct).toFixed(0)}%`
         : `Open ${chLabel(k)} and check the top SKUs' stock, listing and ad spend`
-      return makeAction({ ...base, ...(grow ? { impactInr: null } : lossWeek), why, action, owner: grow ? 'Sales' : (ordersDriven === false ? 'Category' : 'Sales'), perm: SALES_PERM(k), nav: salesNav(k), button: linkButton(`Open ${chLabel(k)}`, salesNav(k)) })
+      return makeAction({ ...base, ...(grow ? { ...lossWeek, impactKind: 'atRisk' } : lossWeek), why, action, owner: grow ? 'Sales' : (ordersDriven === false ? 'Category' : 'Sales'), perm: SALES_PERM(k), nav: salesNav(k), button: linkButton(`Open ${chLabel(k)}`, salesNav(k)) })
     }
     if (c.id === 'stock') {
       // the at-risk SKUs that sell the most (the card counts them among the top 50 sellers), not the first ones in file order
