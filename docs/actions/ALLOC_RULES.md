@@ -19,3 +19,7 @@ No new triggers: one card per existing alert of `overviewAlerts` (same key, same
 Proposed thresholds (ACTION_ALLOC in metricTargets.js): minImpactInr 1000, returnCostInr 180.
 Not done: audit A1/A2/A3 as separate cards (covered by the pickup and discount cards), A4 pincode COD checks (page has its own cause todo), A6/A7 reverse accounts (not in the alert set).
 Link filters are read by the page via takeActionFilters (tab, list, q, acct); on the phone only the tab/account opens.
+
+## Round 2 (review of 24 Dec)
+
+Wording kept. Cap 6 with "Show all N" on desktop and phone (the page-level max of 6 / 3 was removed). No SKU codes appear on these cards. ₹ is shown where the data has it: pickup holds, account RTO, discount not credited, over card, far-warehouse. No ₹ because the data has none: rule5 (parcels not caught), Kolkata first-choice share, ElasticRun minimum, contracts, dead rules, sale-date setting.

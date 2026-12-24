@@ -1,6 +1,5 @@
 import { publishNavStat } from '../../responsive/navStats.js'
 import ActionList from '../../actions/ActionCard.jsx'
-import { ACTION_LOGISTICS } from '../../config/metricTargets.js'
 import { useCallback, useMemo, useState } from 'react'
 import { C, fmtBig, COURIER_LOGOS } from '../../utils.js'
 import { rsTotal } from '../../responsive/phoneMoney.js'
@@ -416,7 +415,7 @@ export default function PerfMobile({ actions, data, prevData, breakdownSrc, filt
   return (
     <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, color: M.ink, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
       <PerfMaster data={data} prevData={prevData} start={filters.start} end={filters.end} layout={layout} rev={isReverseDir(lFilters)} svc={lFilters?.sddNdd || 'all'} />
-      {actions?.length > 0 && <ActionList actions={actions} max={ACTION_LOGISTICS.maxActions} title="What to do" phone />}
+      {actions?.length > 0 && <ActionList actions={actions} title="What to do" phone />}
       <Scorecard data={data} breakdownSrc={breakdownSrc} lFilters={lFilters} sc={sc} rev={isReverseDir(lFilters)} />
       <SpeedCard data={data} />
       <WeightCard data={data} />

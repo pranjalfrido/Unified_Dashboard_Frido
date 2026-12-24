@@ -13,6 +13,9 @@ const NAV = { page: 'logistics' }
 const PERM = 'logistics'
 const base = o => ({ page: 'logistics', owner: 'Logistics', perm: PERM, nav: NAV, ...o })
 
+// Average order value from the headline GMV / shipments (kpis.total_value); null when not loaded.
+const aovOf = k => (k.total_value > 0 && k.total_shipments > 0 ? k.total_value / k.total_shipments : null)
+
 // Reverse tab: same test the page headline uses.
 export const isReverseData = k => !!k && (k.rvp_created || 0) > 0 && !(k.fwd_orders_delivered_total > 0) && (k.rto || 0) === 0
 
@@ -37,9 +40,9 @@ export function rtoAboveMixAction(data) {
   const top = list[0]
   return makeAction(base({
     id: 'logi-rto-mix', severity: 'warn',
-    problem: `${list.map(c => `${c.courier} RTO is ${f1(pc(c.rto, c.total))}% against ${f1(pc(c.expected, c.total))}% expected for its zone mix (+${nIN(c.excess)} RTOs)`).join('; ')}.`,
+    problem: `${list.map(c => `${c.courier}: ${nIN(c.excess)} extra RTOs. RTO is ${f1(pc(c.rto, c.total))}% against ${f1(pc(c.expected, c.total))}% expected for its zone mix`).join('; ')}.`,
     why: `The gap is largest in zone ${top.worst.z}: ${nIN(top.worst.rto)} RTOs on ${nIN(top.worst.t)} parcels.`,
-    action: `Move ${nameList(list.map(c => c.courier))}'s zone ${top.worst.z} lanes to a courier with lower RTO there (Courier allocation rules).`,
+    action: `Move ${top.courier}'s zone ${top.worst.z} lanes${list.length > 1 ? ` (and ${nameList(list.slice(1).map(c => c.courier))}'s)` : ''} to a courier with lower RTO there (Courier allocation rules).`,
     impactInr: impact, button: allocButton('Open Courier allocation'),
   }))
 }
@@ -52,13 +55,13 @@ export function stuckAction(data) {
   const named = rows.filter(r => r.critical_stuck >= A.stuck.minCount || r.critical_stuck / tot >= A.stuck.minShare).sort((a, b) => b.critical_stuck - a.critical_stuck).slice(0, A.stuck.maxNames)
   if (!named.length) return null
   const rev = isReverseData(k), noun = rev ? 'return shipments' : 'shipments'
-  const lead = named[0]
+  const lead = named[0], aov = rev ? null : aovOf(k)
   return makeAction(base({
     id: 'logi-stuck', severity: 'bad',
-    problem: `${nIN(tot)} ${noun} are in transit more than 5 days past their EDD${k.in_transit ? ` (${f1(pc(tot, k.in_transit))}% of those in transit)` : ''}: ${named.map(r => `${r.courier_group} ${nIN(r.critical_stuck)}`).join(', ')}.`,
+    problem: `${lead.courier_group}: ${nIN(lead.critical_stuck)} stuck. Escalate. ${nIN(tot)} ${noun} in all are in transit more than 5 days past their EDD${k.in_transit ? ` (${f1(pc(tot, k.in_transit))}% of those in transit)` : ''}${named.length > 1 ? `: ${named.map(r => `${r.courier_group} ${nIN(r.critical_stuck)}`).join(', ')}` : ''}.`,
     why: `${lead.courier_group} holds ${f1(pc(lead.critical_stuck, tot))}% of them.`,
-    action: `Escalate to ${nameList(named.map(r => r.courier_group))} for status on the ${noun} past EDD; the courier table below has the counts to quote.`,
-    impactInr: null,
+    action: `Escalate to ${nameList(named.map(r => `${r.courier_group} (${nIN(r.critical_stuck)})`))} for status on the ${noun} past EDD; the courier table below has the counts to quote.`,
+    impactInr: aov ? tot * aov : null,   // order value held up: stuck parcels x average order value (GMV / shipments)
     button: exportButton('Export by courier', () => rows.sort((a, b) => b.critical_stuck - a.critical_stuck).map(r => ({ courier: r.courier_group, stuck_past_edd_5d: r.critical_stuck, in_transit: r.in_transit, pickup_pending: r.pickup_pending, rto_10plus_days: r.rto_10plus || 0, total: r.total })), 'logistics_stuck_by_courier.csv'),
   }))
 }
@@ -77,13 +80,13 @@ export function eddZoneAction(data) {
   const list = Object.values(by).sort((a, b) => b.late - a.late).slice(0, A.edd.maxNames)
   const part = c => c.zones.map(z => `zone ${z.zone_group} ${f1(z.miss)}% (${nIN(z.sla_breach)} late of ${nIN(z.vol)})`).join(', ')
   list.forEach(c => { c.zones = c.zones.sort((a, b) => b.sla_breach - a.sla_breach).slice(0, 2) })
-  const lead = list[0]
+  const lead = list[0], aov = aovOf(k)
   return makeAction(base({
     id: 'logi-edd-zone', severity: 'bad',
-    problem: `${list.map(c => `${c.courier}: ${part(c)}`).join('; ')} against ${f1(blended)}% blended EDD miss.`,
+    problem: `${lead.courier}: ${nIN(lead.late)} late parcels. ${list.map(c => `${c.courier} ${part(c)}`).join('; ')} against ${f1(blended)}% blended EDD miss.`,
     why: `${lead.courier} alone has ${nIN(lead.late)} late parcels in these lanes.`,
     action: `Raise the late lanes with ${nameList(list.map(c => c.courier))} (${list.map(c => `${c.courier}: zone ${c.zones.map(z => z.zone_group).join(' and ')}`).join('; ')}) and ask for a recovery plan before the next allocation review.`,
-    impactInr: null,
+    impactInr: aov ? list.reduce((t, c) => t + c.late, 0) * aov : null,   // order value on late parcels in these lanes
     button: exportButton('Export courier x zone', () => rows.map(r => ({ courier: r.courier_group, zone: r.zone_group, shipments: r.total, on_time: r.on_time, late: r.sla_breach, edd_miss_pct: eddMiss(r) == null ? '' : +eddMiss(r).toFixed(1), rto: r.rto })), 'logistics_courier_zone_edd.csv'),
   }))
 }
@@ -119,9 +122,9 @@ export function reverseCancelledAction(data) {
   const lead = rows[0]
   return makeAction(base({
     id: 'logi-reverse-cancelled', severity: 'bad',
-    problem: `${f1(all)}% of return pickups (${nIN(k.cancelled)}) were cancelled before pickup: ${rows.map(r => `${r.courier_group} ${f1(r.c)}% (${nIN(r.cancelled)})`).join(', ')}.`,
+    problem: `${lead.courier_group}: ${nIN(lead.cancelled)} pickups cancelled. ${f1(all)}% of return pickups (${nIN(k.cancelled)}) were cancelled before pickup: ${rows.map(r => `${r.courier_group} ${f1(r.c)}% (${nIN(r.cancelled)})`).join(', ')}.`,
     why: `${lead.courier_group} has ${f1(pc(lead.cancelled, k.cancelled))}% of the cancelled pickups.`,
-    action: `Ask ${nameList(rows.map(r => r.courier_group))} why return pickups are cancelled, and review the reverse rules in Courier allocation.`,
+    action: `Ask ${lead.courier_group}${rows.length > 1 ? ` and ${nameList(rows.slice(1).map(r => r.courier_group))}` : ''} why return pickups are cancelled, and review the reverse rules in Courier allocation.`,
     impactInr: null, button: allocButton('Open Courier allocation'),
   }))
 }
@@ -137,7 +140,7 @@ export function reverseSlowAction(data) {
   if (!rows.length) return null
   return makeAction(base({
     id: 'logi-reverse-slow', severity: 'warn',
-    problem: `${rows.map(r => `${r.courier} ${f1(r.share)}% of return parcels take 5+ days in transit (${nIN(r.n)} of ${nIN(r.delivered)})`).join('; ')}.`,
+    problem: `${rows[0].courier}: ${nIN(rows[0].n)} slow returns. ${rows.map(r => `${r.courier} ${f1(r.share)}% of return parcels take 5+ days in transit (${nIN(r.n)} of ${nIN(r.delivered)})`).join('; ')}.`,
     why: `A return that sits in transit delays the refund and the restock.`,
     action: `Move return volume from ${nameList(rows.map(r => r.courier))} to a faster courier where its lanes allow (Courier allocation, reverse rules).`,
     impactInr: null, button: allocButton('Open Courier allocation'),
@@ -154,13 +157,13 @@ export function ndrOpenAction(data) {
   const list = Object.values(by).map(e => ({ ...e, open: Math.max(0, e.ndr - e.del - e.rto), p: pc(e.ndr, e.total) }))
     .filter(e => e.open >= A.ndr.minOpen && e.total / (tot || 1) >= A.ndr.minShare && blended != null && e.p > blended).sort((a, b) => b.open - a.open).slice(0, R.maxNames)
   if (!list.length) return null
-  const lead = list[0]
+  const lead = list[0], aov = aovOf(k)
   return makeAction(base({
     id: 'logi-ndr-open', severity: 'warn',
-    problem: `${list.map(e => `${e.courier} ${e.pay} has ${nIN(e.open)} NDRs still open (NDR rate ${f1(e.p)}%, only ${f1(pc(e.del, e.ndr))}% delivered later)`).join('; ')}; blended NDR rate is ${f1(blended)}%.`,
+    problem: `${lead.courier}: ${nIN(lead.open)} NDRs open. ${list.map(e => `${e.courier} ${e.pay} has ${nIN(e.open)} NDRs still open (NDR rate ${f1(e.p)}%, only ${f1(pc(e.del, e.ndr))}% delivered later)`).join('; ')}; blended NDR rate is ${f1(blended)}%.`,
     why: `${f1(pc(lead.rto, lead.ndr))}% of ${lead.courier} ${lead.pay} NDRs already went RTO.`,
     action: `Ask ${nameList(list.map(e => `${e.courier} ${e.pay}`))} to re-attempt or close the open NDRs first; the NDR table below shows the split.`,
-    impactInr: null,
+    impactInr: aov ? list.reduce((t, e) => t + e.open, 0) * aov : null,   // order value still waiting on a re-attempt
     button: exportButton('Export NDR by courier', () => Object.values(by).map(e => ({ courier: e.courier, payment_mode: e.pay, shipments: e.total, ndr: e.ndr, delivered_later: e.del, went_rto: e.rto, still_open: Math.max(0, e.ndr - e.del - e.rto) })), 'logistics_ndr_open.csv'),
   }))
 }
@@ -177,6 +180,6 @@ export function reasonCoverageCheck(data) {
 export function buildPerfActions(data) {
   if (!data?.kpis?.total_shipments) return []
   const list = [rtoAboveMixAction, stuckAction, eddZoneAction, codRtoAction, reverseCancelledAction, reverseSlowAction, ndrOpenAction, reasonCoverageCheck].map(f => f(data)).filter(Boolean)
-  return rankActions(list).slice(0, A.maxActions + 1)
+  return rankActions(list)
 }
 export { inrShort }

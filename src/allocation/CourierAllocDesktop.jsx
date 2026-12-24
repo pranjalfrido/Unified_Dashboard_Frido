@@ -395,7 +395,7 @@ function Overview({ ov, meta, rf, actions, onFocus, F, open, setOpen, openAcct, 
       </Table>
     </Card>
     {fileErrs.rf && !rf && <div className="ca-stale" role="alert" style={{ marginBottom: 10 }}>Actions based on the rule proposals could not load ({fileErrs.rf}). <a className="lk" role="button" tabIndex={0} onClick={() => retryFile(['rf'])}>Try again</a></div>}
-    <ActionList actions={actions} max={6} title="What to do" sub={`${actions.filter(a => a.severity !== 'data').length} actions · most urgent first · same alerts as before, with why, owner and next step`}
+    <ActionList actions={actions} title="What to do" sub={`${actions.filter(a => a.severity !== 'data').length} actions · most urgent first · same alerts as before, with why, owner and next step`}
       handlers={{ onNav: (nav, f) => { if (nav?.page === 'courier-allocation' || !nav?.page) { const x = allocFocus(f); if (x?.acct) openAcct(x.acct); else if (x?.tab) { goTab(x.tab); if (x.tab === 'rules') onFocus({ ...x, at: Date.now() }) } } else navigateAction(nav, f) } }} />
   </>
 }

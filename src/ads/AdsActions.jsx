@@ -16,5 +16,5 @@ export default function AdsActions({ model, phone }) {
   const range = model.start && model.end ? `${DAY(model.start)} to ${DAY(model.end)}` : ''
   usePublishActions('ads', stable, range)
   if (!stable.length) return null
-  return <ActionList actions={stable} max={phone ? 3 : 5} title="What to do" sub={`Ads${model.tabLabel && model.tab ? ` · ${model.tabLabel}` : ''} · ${range}`} phone={phone} />
+  return <ActionList actions={stable} title="What to do" sub={`Ads${model.tabLabel && model.tab ? ` · ${model.tabLabel}` : ''} · ${range}`} phone={phone} />
 }

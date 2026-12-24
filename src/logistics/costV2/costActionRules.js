@@ -43,7 +43,7 @@ export function sameLaneAction(lfl, months) {
   const dearest = Object.entries(byDear).sort((a, b) => b[1] - a[1])[0]
   return mk('b2c', {
     id: 'cost-same-lane', severity: 'warn',
-    problem: `On the same zone and weight slab a cheaper courier exists: ${top.map(h => `${h.dear} ${rs(h.dearAvg, 1)} vs ${h.cheap} ${rs(h.cheapAvg, 1)} per parcel (zone ${h.zone}, ${h.slab} kg slab, ${nIN(h.n)} parcels)`).join('; ')}.`,
+    problem: `${lead.dear}: ${inrShort(impact)} a month above the cheaper courier. On the same zone and weight slab a cheaper courier exists: ${top.map(h => `${h.dear} ${rs(h.dearAvg, 1)} vs ${h.cheap} ${rs(h.cheapAvg, 1)} per parcel (zone ${h.zone}, ${h.slab} kg slab, ${nIN(h.n)} parcels)`).join('; ')}.`,
     why: `${dearest[0]} accounts for ${f1((dearest[1] / total) * 100)}% of the gap across ${hits.length} lane${hits.length === 1 ? '' : 's'}. Cost only: check delivery speed and RTO before moving.`,
     action: `Move ${lead.dear}'s ${lead.zone} zone ${lead.slab} kg volume towards ${nameList([...new Set(top.map(h => h.cheap))])} where its EDD miss and RTO allow (Courier allocation).`,
     impactInr: impact, button: allocButton('Open Courier allocation'),
@@ -65,7 +65,7 @@ export function overWeightAction(couriers, months) {
   const worst = top.some(c => c.pct > A.overWeight.watchPct)
   return mk('b2c', {
     id: 'cost-over-weight', severity: worst ? 'bad' : 'warn',
-    problem: `${top.map(c => `${c.courier} bills ${f1(c.pct)}% of parcels in a heavier slab than declared (${nIN(c.overKg)} kg over)`).join('; ')}; blended is ${f1(overAll)}%.`,
+    problem: `${top[0].courier}: ${inrShort(top[0].extra / Math.max(1, months || 1))} a month billed over declared weight. ${top.map(c => `${c.courier} bills ${f1(c.pct)}% of parcels in a heavier slab than declared (${nIN(c.overKg)} kg over)`).join('; ')}; blended is ${f1(overAll)}%.`,
     why: dw > 0 ? `Billed weight is ${nIN(wt)} kg against ${nIN(dw)} kg declared (${wt >= dw ? '+' : ''}${f1(((wt - dw) / dw) * 100)}%).` : '',
     action: `Check ${nameList(top.map(c => c.courier))}'s billed weight on a sample of parcels (Export raw invoice rows) and fix the master weight of the SKUs that are packed heavier than declared.`,
     impactInr: impact,
@@ -103,7 +103,7 @@ export function costPerKgAction(trendAll, selMonth, today) {
     const lead = top[0]
     list.push(mk('b2c', {
       id: 'cost-per-kg-drift', severity: 'warn',
-      problem: `${top.map(h => `${h.courier} cost per kg is up ${f1(h.drift)}% (${rs(h.first, 1)} to ${rs(h.last, 1)}) and cost per parcel ${f1(h.cpsDrift)}% since ${h.firstM}`).join('; ')}.`,
+      problem: `${lead.courier}: ${inrShort(lead.extra)} a month more than at its ${lead.firstM} cost per parcel. ${top.map(h => `${h.courier} cost per kg is up ${f1(h.drift)}% (${rs(h.first, 1)} to ${rs(h.last, 1)}) and cost per parcel ${f1(h.cpsDrift)}% since ${h.firstM}`).join('; ')}.`,
       why: `${lead.courier}'s cost per parcel also rose ${f1(lead.cpsDrift)}% since ${lead.firstM}, so it is a rate or zone-mix change, not just lighter parcels.`,
       action: `Compare ${nameList(top.map(h => h.courier))}'s rate card against the latest invoices and check the weight-slab and zone mix behind the rise before the next review.`,
       impactInr: top.reduce((t, h) => t + h.extra, 0),
@@ -129,7 +129,7 @@ export function laneAboveCardAction(laneVeh, months) {
   if (!material(impact)) return null
   return mk('b2b', {
     id: 'cost-lane-above-card', severity: 'warn', owner: 'Finance',
-    problem: `${top.map(l => `${l.lane} is ${inrShort(l.variance)} above the rate card on ${nIN(l.trips)} trips`).join('; ')}.`,
+    problem: `${top[0].lane}: ${inrShort(top[0].variance)} over card. ${top.map(l => `${l.lane} is ${inrShort(l.variance)} above the rate card on ${nIN(l.trips)} trips`).join('; ')}.`,
     why: `${hits.length} lane${hits.length === 1 ? '' : 's'} are above card for ${inrShort(total)} in total on priced trips.`,
     action: `Check the ${nameList(top.map(l => l.lane))} bills against the rate card before payment and ask the transporter to explain or credit the excess.`,
     impactInr: impact,
@@ -163,7 +163,7 @@ export function vendorConcentrationAction(transRows, vehCarrier, months) {
   if (impact != null && !material(impact)) return null
   return mk('b2b', {
     id: 'cost-vendor-concentration', severity: 'warn',
-    problem: `${top.key} carries ${f1(share * 100)}% of FTL/PTL spend (${inrShort(top.cost)} on ${nIN(top.trips)} trips); the watch line is ${Math.round(A.vendor.shareWatch * 100)}%.`,
+    problem: `${top.key}: ${f1(share * 100)}% of FTL/PTL spend${impact != null ? `, ${inrShort(impact)} a month above ${best.alt.transporter}'s rate` : ''}. ${top.key} carries ${f1(share * 100)}% of FTL/PTL spend (${inrShort(top.cost)} on ${nIN(top.trips)} trips); the watch line is ${Math.round(A.vendor.shareWatch * 100)}%.`,
     why: best ? `On ${best.vehicle} trips ${top.key} averages ${rs(best.t.avg)} against ${rs(best.alt.avg)} for ${best.alt.transporter}. Lanes differ, so treat it as a benchmark, not a like-for-like switch.` : 'No second transporter has enough trips on the same vehicle type to benchmark the rate.',
     action: best ? `Ask ${best.alt.transporter} for a quote on ${top.key}'s busiest ${best.vehicle} lanes as a benchmark before the next rate review.` : `Add a second transporter on ${top.key}'s busiest lanes so there is a fallback and a price reference.`,
     impactInr: impact,
@@ -184,7 +184,7 @@ export function tplPartnerAction(partners, months) {
   const opShare = num(hi.operation_fee) && hi.cost ? (hi.operation_fee / hi.cost) * 100 : null
   return mk('tpl', {
     id: 'cost-tpl-dear-partner', severity: 'warn', owner: 'Ops',
-    problem: `${hi.key} costs ${rs(hi.u, 1)} per unit against ${rs(blend, 1)} blended (${(hi.u / blend).toFixed(1)}x) on ${nIN(hi.shipments)} units.`,
+    problem: `${hi.key}: ${inrShort(impact)} a month above the blended rate. ${hi.key} costs ${rs(hi.u, 1)} per unit against ${rs(blend, 1)} blended (${(hi.u / blend).toFixed(1)}x) on ${nIN(hi.shipments)} units.`,
     why: opShare != null ? `Operation fee is ${f1(opShare)}% of ${hi.key}'s bill${num(hi.rental_fee) ? ` and rental ${f1((hi.rental_fee / hi.cost) * 100)}%` : ''}; ${lo.key} is the cheapest at ${rs(lo.u, 1)}.` : `${lo.key} is the cheapest at ${rs(lo.u, 1)}.`,
     action: `Ask ${hi.key} to justify the per-unit rate (compare pack sizes first) or move its volume to ${lo.key}; the ₹ is what the units would cost at the blended rate.`,
     impactInr: impact,
@@ -220,7 +220,7 @@ export function buildCostActions(input = {}) {
   const tpl = [tplPartnerAction(input.tplPartners, Math.max(1, input.tplMonths || n))].filter(Boolean)
   const checks = costDataChecks(input)
   const pick = (list, ...ids) => [...list, ...checks.filter(c => ids.some(i => c.id.includes(i)))]
-  const out = { ...empty, b2c: rankActions(pick(b2c, 'b2c', 'bad-zone', 'drift')).slice(0, A.maxActions + 1), b2b: rankActions(pick(b2b, 'b2b')).slice(0, A.maxActions + 1), tpl: rankActions(tpl) }
+  const out = { ...empty, b2c: rankActions(pick(b2c, 'b2c', 'bad-zone', 'drift')), b2b: rankActions(pick(b2b, 'b2b')), tpl: rankActions(tpl) }
   out.all = rankActions([...b2c, ...b2b, ...tpl, ...checks])
   return out
 }

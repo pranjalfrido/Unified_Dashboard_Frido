@@ -40,3 +40,20 @@ Bug fix (displayed share): `reasonSplit` now merges rows of the same reason (cas
 
 ## Needs Suraj's decision
 - The Recoverable section is switched off (`RECOVERABLE_VISIBLE=false`). No claimable-rupee card was built. Candidate if re-enabled: rate card vs invoice (Swift billed ₹59.0 L above card, Bluedart ₹6.5 L, ElasticRun ₹4.5 L), worded "check rate card mapping", not "claim".
+
+## Round 2 (review of 24 Dec): wording and ₹
+
+Problem lines now start with the courier / lane / vendor and the count or ₹, then the existing detail. Cap: 6 cards per page, "Show all N" for the rest (the builders no longer cut the list; the card component does).
+
+| Rule | New lead of the problem line | ₹ now |
+|---|---|---|
+| logi-stuck | "Bluedart: 2,421 stuck. Escalate." then the total and the courier split; the action quotes each courier with its count | stuck parcels x average order value (kpis.total_value / total_shipments, the page's own GMV); null on the reverse tab or when GMV is not loaded |
+| logi-rto-mix | "<courier>: N extra RTOs." | unchanged (excess x ₹180) |
+| logi-edd-zone | "<courier>: N late parcels." | late parcels in the named lanes x average order value (value on late parcels, not a loss) |
+| logi-ndr-open | "<courier>: N NDRs open." | open NDRs x average order value |
+| logi-reverse-cancelled / logi-reverse-slow | "<courier>: N pickups cancelled." / "N slow returns." | none: no order value for return pickups on the page |
+| cost-same-lane / over-weight / per-kg-drift / tpl | "<courier or partner>: ₹X a month ..." | unchanged |
+| cost-lane-above-card | "<lane>: ₹X over card." | unchanged |
+| cost-vendor-concentration | "<transporter>: N% of FTL/PTL spend, ₹X a month above <alt>'s rate" | only when a same-vehicle benchmark exists, else null (no ₹ because no like-for-like rate) |
+
+No SKU codes appear on these cards, so `skuLabel` does not apply. No "short by N units" numbers here.

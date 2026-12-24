@@ -94,7 +94,6 @@ try {
 import { PerfHeadV2, PerfStripV2 } from './logistics/perfV2/PerfHeadV2.jsx'
 import { Callout, Bullets, TatSectionV2, WeightSectionV2, AgeingSectionV2, ReasonsSectionV2, NdrSectionV2 } from './logistics/perfV2/PerfSectionsV2.jsx'
 import { headlineBullets, courierCallouts } from './logistics/perfV2/perfInsights.js'
-import { ACTION_LOGISTICS } from './config/metricTargets.js'
 import { buildPerfActions } from './logistics/perfV2/perfActionRules.js'
 import ActionList from './actions/ActionCard.jsx'
 import { usePublishActions } from './actions/useActions.js'
@@ -1378,7 +1377,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         )}
 
         {v2on && stands.length > 0 && <div className="xg-stcard"><h3>What stands out<span>{rangeShort(filters.start, filters.end)} vs the previous period</span></h3><Bullets items={stands} title="Highlights" /></div>}
-        {v2on && perfActions.length > 0 && <ActionList actions={perfActions} max={ACTION_LOGISTICS.maxActions} title="What to do" className="ac-desk" />}
+        {v2on && perfActions.length > 0 && <ActionList actions={perfActions} title="What to do" className="ac-desk" />}
         {/* ── Monthly Trend + Courier TAT ── */}
         {!v2on && <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />}
         <div style={{ display: v2on || secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
