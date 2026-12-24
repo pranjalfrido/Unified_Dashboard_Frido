@@ -8,7 +8,7 @@ import { routeWithHaiku } from './router.js';
 import { checkEndpoint } from './pageAccess.js';
 import { dashAuth } from './dashboardApi.js';
 import { nowInstant, istDates } from './dates.js';
-import { getGrid, refreshGrid, GRID_MAX_BYTES, setGridRunner, gridRunner } from './salesGrid.js';
+import { getGrid, refreshGrid, GRID_MAX_BYTES, setGridRunner, gridRunner, currentGrid } from './salesGrid.js';
 import { getSnapshot } from './snapshotLive.js';
 import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, isTransferQuestion, transferAnswer } from './inventoryProducts.js';
 import { maxAgeHours } from './snapshot.js';
@@ -93,11 +93,11 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
       }
       if (inv.product) { T?.set('fast_lane', `inventory: ${inv.reason}`); return { declined: `inventory: ${inv.reason}` }; }
     }
-    let a = fastAnswer(snap, text, { now });
+    let a = fastAnswer(snap, text, { now, compareGrid: currentGrid() });
     if (!a.ok && a.needsGrid) {
       const grid = await salesGrid({ now });
       T?.mark('sales_grid');
-      a = grid ? fastAnswer(snap, text, { now, grid }) : { ...a, reason: `${a.reason}; grid not ready in ${GRID_WAIT_MS / 1000} s` };
+      a = grid ? fastAnswer(snap, text, { now, grid, compareGrid: grid }) : { ...a, reason: `${a.reason}; grid not ready in ${GRID_WAIT_MS / 1000} s` };
     }
     let routed = null;
     if (!a.ok && routerOn() && !noRouter && anthropic && /^(no known metric|unrecognised words)/.test(a.reason)) {

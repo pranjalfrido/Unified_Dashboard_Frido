@@ -7,8 +7,39 @@
 import { sumRange, byScope, LATE_POSTING, GRID_START } from './salesGrid.js';
 import { channelLabel } from './channels.js';
 import { formatRupees } from './format.js';
-import { rangeLabel } from './dateRange.js';
+import { rangeLabel, previousPeriod } from './dateRange.js';
 import { CHANNEL_LABEL } from './snapshot.js';
+
+// One comparison line for a multi-day sales total (item C14, 24 Dec 2026), from the daily grid: the same days of the previous
+// period (MTD → same days last month, a whole month → the previous month, other ranges → the same number of days before),
+// with better / worse, and for all channels the channel that moved the total most in ₹. null when the grid does not cover
+// both periods. "vs 1–23 Nov 2026: ₹22.00 Cr → ₹24.26 Cr (▲ 10.3%, better) · biggest drop: Amazon ▼ ₹1.20 Cr (▼ 12.0%)".
+const CMP_IDX = { gross_revenue: 0, gross_revenue_ex_gst: 1, units: 3 };
+export function salesCompareLine({ grid, metric = 'gross_revenue', scope = 'all', start, end }) {
+  const k = CMP_IDX[metric];
+  if (k == null || !grid?.days || !start || !end || start === end || end > grid.end) return null;
+  const [y, m] = start.split('-').map(Number);
+  const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const kind = start.endsWith('-01') ? (end === monthEnd ? 'month' : end.slice(0, 7) === start.slice(0, 7) ? 'mtd' : 'range') : 'range';
+  const p = previousPeriod({ start, end, kind });
+  if (p.start < grid.start) return null;
+  const val = (s, a, b) => { const r = sumRange(grid, s, a, b); return [r.rev, r.exc, r.orders, r.units][k]; };
+  const cur = val(scope, start, end), prev = val(scope, p.start, p.end);
+  if (!(prev > 0) || !(cur > 0)) return null;
+  const fmt = v => (k === 3 ? indian(v) : formatRupees(v));
+  const pct = (cur - prev) / prev * 100;
+  const chg = `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%`;
+  const word = Math.abs(pct) < 0.05 ? '' : pct > 0 ? ', better' : ', worse';
+  const parts = [`${fmt(prev)} → ${fmt(cur)} (${chg}${word})`];
+  if (scope === 'all') {
+    const a = new Map(byScope(grid, start, end).map(([s, x]) => [s, x[k]])), b = new Map(byScope(grid, p.start, p.end).map(([s, x]) => [s, x[k]]));
+    const moves = [...new Set([...a.keys(), ...b.keys()])].map(s => ({ s, d: (a.get(s) || 0) - (b.get(s) || 0), p: b.get(s) || 0 }))
+      .filter(x => x.p > 0 && Math.abs(x.d) >= 0.05 * x.p).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+    const top = moves[0];
+    if (top) parts.push(`biggest ${top.d < 0 ? 'drop' : 'rise'}: ${channelLabel(top.s)} ${top.d < 0 ? '▼' : '▲'} ${fmt(Math.abs(top.d))} (${top.d < 0 ? '▼' : '▲'} ${Math.abs(top.d / top.p * 100).toFixed(1)}%)`);
+  }
+  return `vs ${rangeLabel(p.start, p.end)}: ${parts.join(' · ')}`;
+}
 
 export const GRID_METRICS = new Set(['gross_revenue', 'gross_revenue_ex_gst', 'units', 'orders', 'drr']);
 // Orders: Amazon Vendor Central and quick commerce have no customer orders (their ids are per line), and the Sales page
