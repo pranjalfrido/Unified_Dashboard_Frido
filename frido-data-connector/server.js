@@ -578,9 +578,9 @@ const httpServer = http.createServer(async (req, res) => {
 // handleChat below exactly as a dashboard question would, with that user's page access. Only the reply layout differs.
 // for in-process tests (scripts/test-whatsapp-e2e.mjs): the listening server
 export const httpServerForTests = () => httpServer;
-export async function chatInProcess({ user, access, messages }) {
+export async function chatInProcess({ user, access, messages, recentFollowUps = [] }) {
   const cap = captureRes();
-  await handleChat(null, cap.res, { user, body: { messages, access } });
+  await handleChat(null, cap.res, { user, body: { messages, access, recentFollowUps } });
   if (!cap.res.writableEnded) return { error: 'no_reply' };
   const { status, json } = cap.result();
   if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}` };
@@ -716,7 +716,8 @@ async function handleChat(req, res, inject = null) {
       if (st === 200 && !obj.error && meta.path !== 'lookup') {
         try {
           if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
-          followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta });
+          // only clearly useful, non-obvious next steps; never what the answer shows, a date hop, or last turn's suggestions
+          followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
         } catch { /* never block an answer */ }
       }
       return sendRaw(st, { ...obj, text, ...(followUps?.length ? { followUps } : {}) });

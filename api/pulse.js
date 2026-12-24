@@ -15,7 +15,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
-  const { messages, callerToken, stream } = req.body || {}
+  const { messages, callerToken, stream, recentFollowUps } = req.body || {}
+  // the previous answer's suggested questions (so NavAI never suggests the same one twice in a row): ≤ 6 short strings
+  const recent = Array.isArray(recentFollowUps) ? recentFollowUps.filter(x => typeof x === 'string').map(x => x.slice(0, 120)).slice(0, 6) : []
 
   if (!callerToken) return res.status(401).json({ error: 'Not logged in.' })
   if (!Array.isArray(messages) || messages.length === 0) return res.status(400).json({ error: 'messages array required' })
@@ -74,7 +76,7 @@ export default async function handler(req, res) {
         'Content-Type': 'application/json',
         'x-api-key': connectorKey,
       },
-      body: JSON.stringify({ messages: checked.messages, access, ...(stream === true ? { stream: true } : {}) }),
+      body: JSON.stringify({ messages: checked.messages, access, ...(stream === true ? { stream: true } : {}), ...(recent.length ? { recentFollowUps: recent } : {}) }),
     })
 
     // Streaming status lines (NavAI Phase 2): an NDJSON reply from the connector is passed through line by line, after one

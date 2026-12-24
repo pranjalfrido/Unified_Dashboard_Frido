@@ -15,6 +15,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
 import { createStore } from './waState.js';
+import { nextLine, pickFollowUp } from './conversation.js';
 
 export const CHECKING = '⏳ Checking…';
 export const NON_TEXT = 'Please send your question as text.';
@@ -114,6 +115,7 @@ export function createWhatsApp(deps = {}) {
   const now = deps.now || (() => Date.now());
   const baseUrl = env.NAVIGATOR_URL || env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
   const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
+  const waNext = env.NAVAI_WA_NEXT === '1';
   const lastAns = new Map();   // number → { markdown, rest, link, q } of its last answer (for more / full / excel)
 
   // m has already passed triage (below): known number, enabled user with NavAI access → who.
@@ -137,6 +139,10 @@ export function createWhatsApp(deps = {}) {
     }
     const rate = store.take(e164);
     if (!rate.ok) { await meta.text(m.from, `You've reached ${Number(env.WA_RATE_PER_HOUR) || 30} questions this hour. Try again in ${rate.retryMin} min.`); return L({ email, allowed: true, status: 'rate_limited', question: q.slice(0, 300) }); }
+    // suggested next steps (NAVAI_WA_NEXT=1 only; off by default): "1" / "2" or the suggestion's words ask its question —
+    // never right after a clarification, where "2" is the pick (lib/conversation.js resolveClarifyReply)
+    const lastFu = lastAns.get(e164);
+    if (waNext && lastFu?.followUps?.length && !/which one/i.test(lastFu.markdown || '')) q = pickFollowUp(q, lastFu.followUps) || q;
     const prior = store.history(e164);
     const priorUser = prior.filter(x => x.role === 'user').map(x => x.content);
     if (!hasPnl(who.access) && asksPnl(q, priorUser)) { await meta.text(m.from, NO_PNL); return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) }); }
@@ -144,18 +150,20 @@ export function createWhatsApp(deps = {}) {
     let checkingSent = false;
     const timer = setTimeout(() => { checkingSent = true; meta.text(m.from, CHECKING).catch(() => {}); }, checkingMs);
     let r;
-    try { r = await deps.answer({ user: who.user, access: who.access, messages: [...prior, { role: 'user', content: q }] }); } catch { r = { error: 'exception' }; }
+    try { r = await deps.answer({ user: who.user, access: who.access, messages: [...prior, { role: 'user', content: q }], recentFollowUps: (lastFu?.followUps || []).map(f => f.q) }); } catch { r = { error: 'exception' }; }
     clearTimeout(timer);
     const lane = r?.fast ? (r.model ? 'fast_lane_router' : 'lane') : r?.error ? 'error' : 'agent';
-    if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, question: q.slice(0, 300), checking: checkingSent }); }
+    if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, next: fus.length || undefined, question: q.slice(0, 300), checking: checkingSent }); }
     const wa = toWhatsApp(r.text, { baseUrl, question: q });
     // every answer is plain, full-width text (hotfix 24 Dec 2026): interactive reply buttons squeezed tables into a narrow
     // bubble, so no buttons, no separate "Ask next:" message and no suggested follow-ups on WhatsApp
-    lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q });
+    // NAVAI_WA_NEXT=1: at most 2 clearly useful next steps as ONE short italic line at the end ("_Next: why CM2 fell · vs last month_")
+    const fus = waNext && Array.isArray(r.followUps) ? r.followUps.filter(f => f && f.q && f.label).slice(0, 2) : [];
+    lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q, followUps: fus });
     if (lastAns.size > 2000) lastAns.delete(lastAns.keys().next().value);
-    const sent = await meta.text(m.from, wa.text);
+    const sent = await meta.text(m.from, fus.length ? `${wa.text}\n\n${nextLine(fus)}` : wa.text);
     store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });
-    return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
+    return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, next: fus.length || undefined, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
   }
 
   // One log line per webhook POST (target "wa_webhook"): a reason code and counts only — no message text, no phone digits

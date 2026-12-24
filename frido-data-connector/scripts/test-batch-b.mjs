@@ -9,7 +9,7 @@ import { createHmac } from 'crypto';
 process.env.PULSE_NOW = '2026-12-22T06:00:00Z';
 const { parseIntent } = await import('../lib/intent.js');
 const { normalizeText, isCorrection, GLOSSARY } = await import('../lib/normalize.js');
-const { assumptionLine, withAssumption, suggestFollowUps, clarifyBlock, resolveClarifyReply, CLARIFY_HEAD } = await import('../lib/conversation.js');
+const { assumptionLine, withAssumption, clarifyBlock, resolveClarifyReply, CLARIFY_HEAD } = await import('../lib/conversation.js');
 const { createWhatsApp, inboundMessages, FU_PREFIX } = await import('../lib/whatsapp.js');
 const { contextUserTexts } = await import('../lib/chatContext.js');
 
@@ -116,26 +116,7 @@ ok(normalizeText('no, Amazon') === 'Amazon', 'correction prefix stripped before 
   ok(resolveClarifyReply([{ role: 'user', content: 'revenue' }, { role: 'assistant', content: '**Revenue ₹1 Cr**\n1. a\n2. b' }, { role: 'user', content: '2' }]) === null, 'numbered list that is not a clarification → no rewrite');
 }
 
-// ── 4/5/7. suggested next questions ─────────────────────────────────────────────────────────────────────────────────────
-{
-  const range = { start: '2026-11-01', end: '2026-11-30', label: NOV, kind: 'last_month' };
-  const s = suggestFollowUps({ question: 'revenue last month', text: '**Gross revenue: ₹45 Cr**', meta: { metric: 'gross_revenue', scope: 'all', range } });
-  ok(s.length === 3 && s[0] === `Same for ${OCT}` && s[1] === 'gross revenue by channel' && /^Why did gross revenue change\?$/.test(s[2]), `sales follow-ups → ${JSON.stringify(s)}`);
-  const d = suggestFollowUps({ question: 'd2c revenue', text: '**D2C: ₹28 Cr**', meta: { metric: 'gross_revenue', scope: 'd2c', range } });
-  ok(d.includes('Same for all channels'), 'channel answer offers all channels');
-  const pnl = suggestFollowUps({ question: 'cm2 for PCP', text: '**CM2 10.9%**', intent: { entity: { name: 'Orthotics Posture Corrector Pro' }, channel: 'd2c', metrics: ['cm2'] }, meta: { path: 'pnl', range } });
-  ok(pnl[0] === 'Same for Amazon' && pnl[1] === `Compare with ${OCT}` && pnl[2] === 'Why did CM2 change?', `P&L follow-ups → ${JSON.stringify(pnl)}`);
-  const inv = suggestFollowUps({ question: 'critical skus', text: '**Critical and low SKUs: 14**', meta: { metric: 'critical_low_skus' } });
-  ok(inv[0] === 'Show the full list', 'critical list offers the full list');
-  const lg = suggestFollowUps({ question: 'rto last month', text: '**RTO 8.1%**', meta: { metric: 'rto_pct', range } });
-  ok(lg[0] === 'RTO % by courier', `logistics offers by courier → ${lg[0]}`);
-  ok(suggestFollowUps({ question: 'awb 123', text: 'found', meta: { path: 'lookup' } }).length === 0, 'record lookups: no suggestions');
-  ok(suggestFollowUps({ question: 'x', text: 'You do not have access', meta: { denied: true, metric: 'cm2' } }).length === 0, 'refusals: no suggestions');
-  const empty = suggestFollowUps({ question: 'zepto revenue last month', text: '**No sales recorded** on Zepto in Nov 2026.', meta: { metric: 'gross_revenue', scope: 'zepto', range } });
-  ok(empty[0] === 'Same for D2C' && empty[1] === 'Same for this month' && empty[2] === 'gross revenue by channel', `honesty: empty answer → closest valid questions ${JSON.stringify(empty)}`);
-  ok(suggestFollowUps({ question: 'x', text: 'y', meta: {} }).length === 0, 'no metric known → no guesses');
-  ok([s, d, pnl, inv, lg, empty].every(a => a.length <= 3 && a.every(q => q.length <= 80)), 'never more than 3, each short');
-}
+// ── 4/5/7. suggested next questions: rules tightened 24 Dec 2026 → scripts/test-followups.mjs ───────────────────────────
 
 // ── 6. glossary ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 ok(GLOSSARY.length >= 10, `glossary loaded (${GLOSSARY.length} aliases)`);

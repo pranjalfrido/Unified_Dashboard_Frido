@@ -6,7 +6,7 @@ import { createElement as h, act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoot } from 'react-dom/client'
 import FollowUpChips from './FollowUpChips.jsx'
-import { sendMessage } from './mockData.js'
+import { sendMessage, normFollowUps, recentFollowUpsOf } from './mockData.js'
 import { readFileSync } from 'node:fs'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -17,6 +17,14 @@ afterEach(() => { if (root) act(() => root.unmount()); host?.remove(); root = ho
 const QS = ['Same for Amazon?', 'Compare with last month', 'Which products drove it?']
 
 describe('FollowUpChips', () => {
+  it('shows the short label and sends the full question', () => {
+    const onPick = vi.fn()
+    const el = mount(h(FollowUpChips, { items: [{ label: 'why CM2 fell', q: 'Why did CM2 fall on Amazon?' }], onPick }))
+    const b = el.querySelector('button')
+    expect(b.textContent).toBe('why CM2 fell')
+    act(() => b.click())
+    expect(onPick).toHaveBeenCalledWith('Why did CM2 fall on Amazon?')
+  })
   it('renders up to 3 chips in the existing suggestion style', () => {
     const m = renderToStaticMarkup(h(FollowUpChips, { items: [...QS, 'a fourth one'], onPick: () => {} }))
     expect(m.match(/class="af-suggestion af-followup"/g)).toHaveLength(3)
@@ -47,10 +55,18 @@ describe('FollowUpChips', () => {
 
 describe('sendMessage keeps followUps', () => {
   const reply = body => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })))
-  it('maps the connector field (max 3)', async () => {
+  it('maps the connector field (max 3): [{ label, q }], old plain strings too', async () => {
     reply({ text: 'Revenue ₹1.2 Cr', followUps: [...QS, 'x'] })
     const m = await sendMessage([{ role: 'user', text: 'revenue yesterday' }], 't')
-    expect(m.followUps).toEqual(QS)
+    expect(m.followUps).toEqual(QS.map(q => ({ label: q, q })))
+    expect(normFollowUps([{ label: 'why CM2 fell', q: 'Why did CM2 fall on Amazon?' }, { label: 'x' }, null])).toEqual([{ label: 'why CM2 fell', q: 'Why did CM2 fall on Amazon?' }])
+  })
+  it('sends the last answer\'s suggestions so NavAI never repeats them', async () => {
+    reply({ text: 'ok' })
+    const msgs = [{ role: 'user', text: 'pnl' }, { role: 'assistant', text: 'CM2 fell', followUps: [{ label: 'why CM2 fell', q: 'Why did CM2 fall?' }] }, { role: 'user', text: 'and d2c?' }]
+    expect(recentFollowUpsOf(msgs)).toEqual(['Why did CM2 fall?'])
+    await sendMessage(msgs, 't')
+    expect(JSON.parse(fetch.mock.calls[0][1].body).recentFollowUps).toEqual(['Why did CM2 fall?'])
   })
   it('null when the connector sends none (old connector / lookups)', async () => {
     reply({ text: 'AWB found' })

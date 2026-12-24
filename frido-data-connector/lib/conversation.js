@@ -43,48 +43,80 @@ export function withAssumption(text, line) {
   return lines.join('\n');
 }
 
-// ── items 4 / 5 / 7: up to 3 suggested next questions ──
-// meta = { path, metric, scope, range, kind } from the lane that answered (fast lane, P&L lane, lookup …).
-const prevLabel = r => { try { const p = r?.start && r?.end ? previousPeriod(r) : null; return p ? (p.label || `${p.start} to ${p.end}`) : null; } catch { return null; } };
-const uniq3 = a => [...new Set(a.filter(Boolean).map(s => s.replace(/\s+/g, ' ').trim()))].filter(s => s.length <= 80).slice(0, 3);
-export function suggestFollowUps({ question = '', text = '', intent = null, meta = {} } = {}) {
-  if (meta.path === 'lookup' || meta.denied) return [];
+// ── suggested next questions (Batch B items 4 / 5 / 7; tightened 24 Dec 2026, Batch C item A2–A4) ──
+// Only a clearly useful, non-obvious next step: the reason behind a big change, a transfer when stock is uneven across
+// warehouses, the closest question with data after an empty answer, a comparison when a P&L card has none. Never a generic
+// date hop ("Same for 14 Dec"), never something the answer already shows (a channel table → no "by channel"; a SKU list → no
+// "SKU wise"), never a suggestion of the previous turn or a question already asked in the chat.
+// → [{ label, q, score }]: label = the short words shown (chip / WhatsApp "_Next: …_" line), q = the question sent on a pick.
+// channel 'whatsapp' → max 2 and only score ≥ 2 (clearly useful); dashboard → max 3, score ≥ 2 too (same rules).
+const BIG_PCT = 10, BIG_PP = 1;
+const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9%]+/g, ' ').trim();
+// "CM2 33.0% → 32.6% (▼0.4 pp)" / "net revenue ▲12.5%" / "RTO % 9.1% → 7.0% (▼2.1 pp)" → [{ label, dir, size, unit }]
+export function changesIn(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) for (const seg of line.split(/\s·\s|;\s/)) {
+    const m = /^\W*(?:vs [^:]{1,40}:\s*)?([A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z%&][A-Za-z0-9%&./-]*)*?)\s*(?=[₹\d▲▼(−+])[^▲▼\n]{0,40}?\(?([▲▼])\s?([\d.]+)\s?(pp|%)/.exec(seg.replace(/\*\*/g, ''));
+    if (m) out.push({ label: m[1].replace(/\s+%$/, ' %').trim(), dir: m[2] === '▼' ? 'down' : 'up', size: Number(m[3]), unit: m[4] });
+  }
+  return out;
+}
+const isBig = c => (c.unit === 'pp' ? c.size >= BIG_PP : c.size >= BIG_PCT);
+const hasReason = t => /\b(?:because|driven by|due to|drivers?\b|mainly from|the reason|explained by|top movers?)\b/i.test(t);
+const tableHeads = t => String(t || '').split('\n').filter(l => /^\s*\|/.test(l)).slice(0, 40).join(' ').toLowerCase();
+export function suggestFollowUps({ question = '', text = '', intent = null, meta = {}, recent = [], history = [], channel = 'dashboard' } = {}) {
+  if (meta.path === 'lookup' || meta.denied || /which one did you mean/i.test(text)) return [];
   const m = meta.metric || intent?.metrics?.[0] || null;
   const ch = meta.scope && !String(meta.scope).startsWith('courier:') ? meta.scope : intent?.channel || null;
   const range = meta.range || intent?.period || null;
   const ent = intent?.entity?.name || null;
-  // honesty (item 7): an empty answer offers the closest questions that do have data
+  const heads = tableHeads(text);
+  const shows = { channel: /\|\s*channel\s*\|/.test(heads), sku: /\|\s*sku\s*\|/.test(heads), product: /\|\s*product\s*\|/.test(heads), courier: /\|\s*courier\s*\|/.test(heads), warehouse: /\|\s*(?:warehouse|location|facility|city)\s*\|/.test(heads) };
+  const C = [];
+  const add = (label, q, score) => C.push({ label, q, score });
+  const asked = /\bwhy\b|\bkyu|\bkyon\b/i.test(question);
   if (isEmptyAnswer(text)) {
-    return uniq3([
-      ch && ch !== 'd2c' ? `Same for D2C` : ch === 'd2c' ? 'Same for Amazon' : null,
-      range && range.kind !== 'last_month' ? 'Same for last month' : 'Same for this month',
-      ent ? `${ent} on all channels` : m ? `${metricLabel(m)} by channel` : null,
-    ]);
+    // honesty: the closest questions that do have data
+    if (ch && ch !== 'd2c' && ch !== 'all') add('D2C instead', 'Same for D2C', 3);
+    else if (ch === 'd2c') add('all channels', 'Same for all channels', 3);
+    if (range && !['mtd', 'month'].includes(range.kind)) add('this month', 'Same for this month', 3);
+    else if (range) add('last month', 'Same for last month', 3);
+  } else {
+    // 1. a big change with no reason given → why
+    const big = changesIn(text).filter(isBig).sort((a, b) => (b.unit === 'pp' ? b.size * 10 : b.size) - (a.unit === 'pp' ? a.size * 10 : a.size))[0];
+    if (big && !asked && !hasReason(text)) {
+      const what = big.label.replace(/^(?:gross|net)\s+revenue$/i, x => x.toLowerCase());
+      add(`why ${what} ${big.dir === 'down' ? 'fell' : 'rose'}`, `Why did ${ent ? `${ent} ` : ''}${what} ${big.dir === 'down' ? 'fall' : 'rise'}${ch && ch !== 'all' ? ` on ${CHANNEL_LABEL[ch] || ch}` : ''}?`, 3);
+    }
+    // 2. stock uneven across warehouses → transfer plan (the answer flags it; lib/inventoryProducts.js)
+    if (/consider a transfer|\blow\b[^.\n]{0,80}\b(?:has|have)\s+\d+\s*days/i.test(text) && !/\btransfer plan\b|\bsend\b[^.\n]{0,40}units/i.test(text))
+      add('transfer plan', `Transfer plan for ${ent || 'these SKUs'}`, 3);
+    // 3. a P&L card with no comparison → vs last month (the card normally carries one, C13)
+    const pnl = /^pnl/.test(meta.path || '') || ['cm1', 'cm2', 'cm3', 'gm', 'cogs', 'snd', 'net_revenue'].includes(m);
+    if (pnl && !/[▲▼]|\bvs\b/.test(text)) add('vs last month', 'Compare with last month', 2);
+    // 4. weaker ideas (shown only when nothing better and not already in the answer) — score 1, never sent today
+    if (m && !shows.channel && (!ch || ch === 'all')) add('by channel', `${metricLabel(m)} by channel`, 1);
   }
-  if (/^inventory_|critical_low_skus|doi|dead_stock/.test(m || meta.kind || '')) {
-    if (m === 'critical_low_skus') return uniq3(['Show the full list', 'Days of inventory (DOI)', 'Dead stock']);
-    return uniq3(['SKU wise', 'Critical and low SKUs', 'Days of inventory (DOI)']);
+  const seen = new Set([...recent, ...history, question].map(norm));
+  const max = channel === 'whatsapp' ? 2 : 3;
+  const out = [];
+  for (const c of C.filter(c => c.score >= 2).sort((a, b) => b.score - a.score)) {
+    if (seen.has(norm(c.q)) || seen.has(norm(c.label)) || out.some(o => norm(o.q) === norm(c.q))) continue;
+    if (/^same for \d|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(c.q)) continue;   // never a date hop
+    out.push({ label: c.label.length > 28 ? `${c.label.slice(0, 27).trimEnd()}…` : c.label, q: c.q });
+    if (out.length >= max) break;
   }
-  const ml = m ? metricLabel(m) : null;
-  const prev = prevLabel(range);
-  if (/^pnl/.test(meta.path || '') || ['cm1', 'cm2', 'cm3', 'gm', 'cogs', 'snd', 'net_revenue'].includes(m) && ent) {
-    return uniq3([
-      ent ? (ch === 'amazon' ? 'Same for D2C' : 'Same for Amazon') : null,
-      prev ? `Compare with ${prev}` : 'Compare with last month',
-      ml ? `Why did ${ml} change?` : 'Why did it change?',
-    ]);
-  }
-  if (['shipments', 'rto_pct', 'delivered_pct', 'ndr_pct', 'fasr_pct', 'rasr_pct', 'edd_breach_pct', 'cancel_pct'].includes(m)) {
-    return uniq3([`${ml} by courier`, prev ? `Same for ${prev}` : 'Same for last month', `Why did ${ml} change?`]);
-  }
-  if (m) {
-    return uniq3([
-      prev ? `Same for ${prev}` : 'Same for last month',
-      !ch || ch === 'all' ? `${ml} by channel` : 'Same for all channels',
-      m === 'drr' ? 'Gross revenue this month' : `Why did ${ml} change?`,
-    ]);
-  }
-  return [];
+  return out;
+}
+// WhatsApp: ONE short italic line at the end — "_Next: why CM2 fell · vs last month_" (reply with the words or 1 / 2)
+export const nextLine = fus => (fus?.length ? `_Next: ${fus.map(f => f.label || f).join(' · ')}_` : '');
+// a reply that picks a suggestion: "1" / "2", or the label's words ("why cm2 fell") → its question; else null
+export function pickFollowUp(reply, fus = []) {
+  const r = norm(reply);
+  if (!r || !fus.length) return null;
+  if (/^[1-3]$/.test(r)) return fus[Number(r) - 1]?.q || fus[Number(r) - 1] || null;
+  const hit = fus.find(f => norm(f.label || f) === r || norm(f.q || f) === r);
+  return hit ? hit.q || hit : null;
 }
 
 // ── item 3: clarify only when the answer would differ ──

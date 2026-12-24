@@ -11,6 +11,17 @@ export const CATEGORY_COLORS = {
 
 // onStatus (optional): called with each status line ({ id, text, state: 'start' | 'done', ms }) while NavAI works. With it the
 // request asks for the NDJSON stream; a server that answers with plain JSON (old connector, streaming off) works as before.
+// Suggested next questions from the connector: [{ label, q }] (label shown, q sent), or plain strings from an older connector.
+export function normFollowUps(list) {
+  if (!Array.isArray(list)) return null;
+  const out = list.map(x => (typeof x === 'string' ? { label: x, q: x } : x && typeof x.q === 'string' ? { label: String(x.label || x.q), q: x.q } : null)).filter(x => x && x.q.trim()).slice(0, 3);
+  return out.length ? out : null;
+}
+export const recentFollowUpsOf = msgs => {
+  const last = [...(msgs || [])].reverse().find(m => m.role === 'assistant');
+  return (last?.followUps || []).map(f => (typeof f === 'string' ? f : f?.q)).filter(Boolean).slice(0, 6);
+};
+
 export async function sendMessage(conversationMessages, callerToken, onStatus) {
   // Only the message being sent carries file contents (m.attachments, in memory for this request). Saved chats keep
   // just the file names (m.files), so a follow-up needs the file attached again.
@@ -23,6 +34,8 @@ export async function sendMessage(conversationMessages, callerToken, onStatus) {
       body: JSON.stringify({
         callerToken,
         ...(onStatus ? { stream: true } : {}),
+        // the last answer's suggested questions: NavAI never suggests the same one twice in a row
+        ...(recentFollowUpsOf(conversationMessages).length ? { recentFollowUps: recentFollowUpsOf(conversationMessages) } : {}),
         messages: conversationMessages
           .filter(m => m.text && m.text.trim())
           .map(m => ({
@@ -51,7 +64,7 @@ export async function sendMessage(conversationMessages, callerToken, onStatus) {
     sql: data.sql || null,
     model: data.model || null,
     tableKeys: Array.isArray(data.tableKeys) ? data.tableKeys : null,
-    followUps: Array.isArray(data.followUps) && data.followUps.length ? data.followUps.slice(0, 3) : null, // suggested next questions (chips)
+    followUps: normFollowUps(data.followUps), // suggested next questions (chips): [{ label, q }]
     files: Array.isArray(data.files) && data.files.length ? data.files : null, // made by a tool (the Excel of the liquidation analysis); not saved in history
   };
 }

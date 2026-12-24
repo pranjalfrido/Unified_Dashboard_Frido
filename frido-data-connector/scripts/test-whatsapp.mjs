@@ -267,7 +267,7 @@ async function post(wa, payload, { signature } = {}) {
   await cap.finished;
   ok(cap.result().json.text === 'hi' && cap.result().status === 200, 'captureRes collects the /chat JSON reply');
   const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-  ok(/await handleChat\(null, cap\.res, \{ user, body: \{ messages, access \} \}\)/.test(server) && /answer: chatInProcess/.test(server) && /if \(req\.method === 'POST' && req\.url === '\/chat'\) \{\s*await handleChat\(req, res\);/.test(server), 'WhatsApp and /chat run the same handleChat');
+  ok(/await handleChat\(null, cap\.res, \{ user, body: \{ messages, access(?:, recentFollowUps)? \} \}\)/.test(server) && /answer: chatInProcess/.test(server) && /if \(req\.method === 'POST' && req\.url === '\/chat'\) \{\s*await handleChat\(req, res\);/.test(server), 'WhatsApp and /chat run the same handleChat');
   ok(/const authResult = inject \? \{ ok: true, user: inject\.user \}/.test(server) && /const user = \{ \.\.\.authResult\.user, access: normaliseAccess\(body\?\.access\) \}/.test(server), 'injected user + access go through the same normaliseAccess / page checks');
 }
 
