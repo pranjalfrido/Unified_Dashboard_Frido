@@ -117,7 +117,33 @@ function monthTwoDigitYear(t, today) {
   return yy >= 20 && yy <= today.getUTCFullYear() % 100 ? m : null;
 }
 
+// Item B12 (24 Dec 2026), broad wrapper over the resolver below:
+//  (a) "A vs B" with two explicit periods the rules below do not pair ("1 to 11 Dec 2026 vs 20 to 30 Nov" kept only the first
+//      range, test row 313): each side is resolved on its own and the later one is the current period.
+//  (b) a definition / explanation question names "today" as a thing, not as its period ("Why is today left out of 'best day'?",
+//      "how is DOI calculated today", row 360): no period, so no answer is pinned to today's partial numbers.
+const VS_SPLIT = /\s(?:vs\.?|versus|v\/s|compared (?:to|with)|against)\s/i;
+const RELATIVE_KINDS = new Set(['mtd', 'last_month', 'wtd', 'last_week', 'today', 'yesterday', 'last_n_days', 'compare']);
+export const DEFINITION_Q = /^\s*(?:why (?:is|are|does|do|was) today\b|(?:is|does|do) today(?:'s)? (?:count|get|show|appear|includ|exclud|left)|how (?:is|are|do(?:es)?|do we|does navai|does the (?:page|dashboard)) [^?]*\b(?:calculated|computed|defined|measured|worked out|counted|derived|calculate|compute|define|measure|work)\b|what (?:does|do) [^?]*\bmean\b|what(?:'s| is) the (?:definition|formula|meaning|logic)\b|(?:define|explain|meaning of|definition of)\b)/i;
+const TODAY_AS_THING = /\btoday(?:'s)?\s+(?:is|isn't|was|gets?|left out|excluded|faded|partial|counted|shown|drawn)\b|\bwhy (?:is|are|was) today\b|\bis today (?:counted|included|excluded|left)\b/i;
 export function resolveDateRange(text, now = nowInstant()) {
+  const r = resolveCore(text, now);
+  if (!text) return r;
+  const raw = String(text);
+  if (r && (r.kind === 'today' || /^(?:today|now|right now)$/i.test(r.phrase || '')) && (DEFINITION_Q.test(raw) || TODAY_AS_THING.test(raw))) return null;
+  if (r && !r.compare && !r.empty && VS_SPLIT.test(raw)) {
+    const parts = raw.split(VS_SPLIT);
+    if (parts.length === 2) {
+      const a = resolveCore(parts[0], now), b = resolveCore(parts[1], now);
+      if (a && b && a.start && b.start && !a.empty && !b.empty && !a.compare && !b.compare && !(RELATIVE_KINDS.has(a.kind) && RELATIVE_KINDS.has(b.kind)) && (a.start !== b.start || a.end !== b.end)) {
+        const [cur, prev] = a.start >= b.start ? [a, b] : [b, a];
+        return { ...cur, kind: 'compare', base_kind: cur.kind, phrase: `${a.phrase || ''} vs ${b.phrase || ''}`.trim(), compare: { kind: prev.kind, start: prev.start, end: prev.end, label: prev.label } };
+      }
+    }
+  }
+  return r;
+}
+function resolveCore(text, now = nowInstant()) {
   if (!text) return null;
   const t = ' ' + normalizeText(String(text)).toLowerCase().replace(/[’']/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ') + ' ';
   const today = todayIst(now);

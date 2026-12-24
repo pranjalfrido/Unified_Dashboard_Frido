@@ -251,7 +251,7 @@ const EXPECT = {
   // 23 Dec 2026: rows 214–272 = main's test-set rows 121–179 (renumbered when main's connector changes were ported); ranges checked against the page column
   214: "range 2026-12-01..2026-12-11",
   215: "range 2026-12-01..2026-12-11",
-  216: "range 2026-12-01..2026-12-11",
+  216: "compare 2026-12-01..2026-12-11 vs 2026-11-20..2026-11-30",   // B12: both vs-ranges kept
   217: "mtd 2026-12-01..2026-12-14",
   218: "range 2026-12-01..2026-12-11",
   219: "range 2026-12-01..2026-12-11",
@@ -298,7 +298,7 @@ const EXPECT = {
   260: "null",
   261: "null",
   262: "null",
-  263: "today 2026-12-15..2026-12-15",
+  263: "null",   // B12: a definition question names "today" as a thing, not a period
   264: "null",
   265: "null",
   266: "null",
@@ -348,7 +348,7 @@ const EXPECT = {
   303: "null",
   311: "range 2026-12-01..2026-12-11",   // merged from main (ids 121-179 there), renumbered 311-369 on navai/merge-main
   312: "range 2026-12-01..2026-12-11",
-  313: "range 2026-12-01..2026-12-11",   // known gap: the vs-range is not parsed as a compare
+  313: "compare 2026-12-01..2026-12-11 vs 2026-11-20..2026-11-30",   // B12: gap fixed, both vs-ranges kept
   314: "mtd 2026-12-01..2026-12-14",
   315: "range 2026-12-01..2026-12-11",
   316: "range 2026-12-01..2026-12-11",
@@ -395,7 +395,7 @@ const EXPECT = {
   357: "null",
   358: "null",
   359: "null",
-  360: "today 2026-12-15..2026-12-15",   // known gap: a definition question picks up "today"
+  360: "null",   // B12: gap fixed, no period for a definition question
   361: "null",
   362: "null",
   363: "null",

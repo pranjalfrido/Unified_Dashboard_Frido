@@ -150,8 +150,10 @@ export function isFollowUp(text, cur) {
   if (GO_ON.test(s)) return true;
   const words = s.split(/\s+/).length;
   if (FOLLOW_START.test(s) && words <= 10) return true;
-  // a short message that names only some of metric / entity / channel / period ("Amazon?", "last 3 months", "CM2?")
-  return words <= 5 && !isEmpty(cur) && !(cur.metrics.length && cur.entity && cur.period);
+  // a short message that names only some of metric / entity / channel / period ("Amazon?", "last 3 months", "CM2?").
+  // Item B12 (24 Dec 2026): a metric WITH a period or a product is a complete new question even when short ("Amazon sales
+  // yesterday", "D2C ROAS last month", "PCP returns") — it starts fresh and never inherits an earlier product or breakdown.
+  return words <= 5 && !isEmpty(cur) && !(cur.metrics.length && (cur.period || cur.entity));
 }
 
 function merge(prior, cur) {
