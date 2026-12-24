@@ -40,7 +40,7 @@ export function buildWebsiteActions({ skus = [], asp = new Map() } = {}) {
       id: 'website-live-no-stock', page: 'inventory', severity: live.length >= 5 ? 'bad' : 'warn',
       problem: `${live.length} SKU${live.length > 1 ? 's' : ''} are live on the website with no or critical stock, selling ${Math.round(units).toLocaleString('en-IN')} units a day`,
       why: `${top.map(s => `${lab(s)} ${s.stockStatus === 'Out of Stock' ? 'out of stock' : 'critical'}, ${num(s.avgSale)}/day, ${num(s.rtdInvt)} ready`).slice(0, 2).join('; ')}${liveBeforeFloor > live.length ? `; ${liveBeforeFloor - live.length} more live SKUs sell under ${W.liveNoStockMinAvgSale} a day and are left out` : ''}`,
-      action: `Reorder first, or take off the website until stock lands: ${nameList(top.map(lab))} (reorder units are before open POs / inbound)`, owner: 'Supply', impactInr: wk,
+      action: `Reorder first, or take off the website until stock lands: ${nameList(top.map(lab))} (reorder units are before open POs / inbound)`, owner: 'Supply', impactInr: wk, impactKind: 'atRisk', impactPer: 'week',
       button: exportButton('Export these SKUs', () => live.map(row), 'website_live_no_stock.csv'), perm, nav: NAV,
     }))
   }
@@ -51,7 +51,7 @@ export function buildWebsiteActions({ skus = [], asp = new Map() } = {}) {
       id: 'website-stockout-with-stock', page: 'inventory', severity: 'warn',
       problem: `${stockOut.length} SKU${stockOut.length > 1 ? 's' : ''} show Stock out on the website while the warehouse has ${Math.round(rtd).toLocaleString('en-IN')} ready units`,
       why: `${lab(top[0])} has ${num(top[0].rtdInvt)} ready and sells ${num(top[0].avgSale)} a day${d2cFiltered ? '' : `; ${outBeforeFloors - stockOut.length} more SKUs under the sales and stock floors are left out`}`,
-      action: `Switch these to Live on the website: ${nameList(top.map(lab))}`, owner: 'Category', impactInr: wk2,
+      action: `Switch these to Live on the website: ${nameList(top.map(lab))}`, owner: 'Category', impactInr: wk2, impactKind: 'atRisk', impactPer: 'week',
       button: exportButton('Export these SKUs', () => stockOut.map(row), 'website_stockout_with_stock.csv'), perm, nav: NAV,
     }))
   }

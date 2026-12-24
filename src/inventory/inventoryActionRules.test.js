@@ -266,3 +266,18 @@ describe('round 2: names, ₹ at risk, "before open POs / inbound"', () => {
     expect(html).toContain('Show all 9'); expect((html.match(/P\d/g) || []).length).toBe(6)
   })
 })
+
+describe('round 3: ₹ basis (impactKind + impactPer) is explicit on every card with a ₹', () => {
+  const KINDS = ['loss', 'atRisk', 'held', 'value'], PERS = ['day', 'week', 'month', 'once']
+  it('stock-out / reorder cards are atRisk per week; OOS loss cards are loss per week', () => {
+    const skus = [sku('A', { avgSale: 100, stockStatus: 'Critical', inventoryShort: 3000, leadTime: 60, doi: 1 })]
+    const oos = [{ sku: 'A', name: 'N', category: 'c', subCategory: 'Posture', asp: 400, dailyLoss: 90000, lossToDate: 1e6, daysOos: 40, avgDailySale: 3 }]
+    const acts = buildHealthActions({ skus, locations: [], dead: [], oosRows: oos })
+    const by = id => acts.find(a => a.id === id)
+    expect(by('inv-reorder')).toMatchObject({ impactKind: 'atRisk', impactPer: 'week' })
+    expect(by('inv-oos-reorder')).toMatchObject({ impactKind: 'loss', impactPer: 'week' })
+    const withInr = [...acts, ...buildOosActions({ rows: oos })].filter(a => a.impactInr != null)
+    expect(withInr.length).toBeGreaterThan(1)
+    for (const a of withInr) { expect(KINDS).toContain(a.impactKind); expect(PERS).toContain(a.impactPer); expect(a.impactKind === 'held' ? a.impactPer === 'once' : true).toBe(true) }
+  })
+})

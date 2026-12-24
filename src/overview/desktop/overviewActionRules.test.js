@@ -18,3 +18,16 @@ describe('Overview stock card', () => {
     expect(a.impactInr == null).toBe(true)
   })
 })
+
+describe('Overview ₹ basis', () => {
+  const inv = { skus: [{ sku: 'S1', stockStatus: 'Critical', avgSale: 10 }] }
+  it('drop and returns = loss per week (range total / days x 7); stock = atRisk per week; growth has no ₹', () => {
+    const cards = [{ id: 'drop-amazon', severity: 'bad', impact: 700000, title: 'd' }, { id: 'returns', severity: 'bad', impact: 1400000, title: 'r', lines: [] }, { id: 'stock', severity: 'bad', impact: 1, title: 's' }, { id: 'grow-ebo', severity: 'good', impact: 5, title: 'g' }]
+    const a = Object.fromEntries(attentionToActions(cards, { inv, skuRows: [{ sku: 'S1', rev: 1000, units: 10 }], days: 7 }).map(x => [x.id, x]))
+    expect(a['ov-drop-amazon']).toMatchObject({ impactInr: 700000, impactKind: 'loss', impactPer: 'week' })
+    expect(a['ov-returns']).toMatchObject({ impactInr: 1400000, impactKind: 'loss', impactPer: 'week' })
+    expect(a['ov-stock']).toMatchObject({ impactKind: 'atRisk', impactPer: 'week' })
+    expect(a['ov-grow-ebo'].impactInr).toBeNull()
+    expect(attentionToActions([cards[0]], {})[0]).toMatchObject({ impactKind: 'loss', impactPer: 'once' })
+  })
+})

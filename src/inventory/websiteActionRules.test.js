@@ -42,3 +42,12 @@ describe('website vs warehouse actions', () => {
     expect(renderToStaticMarkup(h(WebsiteActions, { actions: [] }))).toBe('')
   })
 })
+
+describe('round 3: website ₹ basis', () => {
+  it('atRisk per week when an ASP is known, no ₹ otherwise', () => {
+    const skus = [s('A', { websiteStatus: 'Live', stockStatus: 'Critical', avgSale: 50 })]
+    const a = buildWebsiteActions({ skus, asp: new Map([['A', 400]]) }).find(x => x.id === 'website-live-no-stock')
+    expect(a).toMatchObject({ impactInr: 50 * 400 * 7, impactKind: 'atRisk', impactPer: 'week' })
+    expect(buildWebsiteActions({ skus }).find(x => x.id === 'website-live-no-stock').impactInr).toBeNull()
+  })
+})

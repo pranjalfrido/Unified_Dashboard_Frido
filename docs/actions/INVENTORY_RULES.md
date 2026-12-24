@@ -39,3 +39,13 @@ Code: `src/inventory/inventoryActionRules.js`. Thresholds: `ACTION_INVENTORY` in
 - **Inbound**: the feed's `inventoryShort` = 30 x avg sale - total stock, so it does NOT subtract open POs. `inv-reorder`, `inv-surge`, `website-live-no-stock`, `sales-*-sku-stock`, `ov-stock` and the export columns now say "(before open POs / inbound)". `inv-oos-reorder` suggested qty column too.
 - **No ₹ because**: `inv-overstock`, `inv-dead` (stock value needs cost), `inv-alloc`, `inv-route`, `inv-place`, `inv-surge` (no per-SKU ASP on those views), Inward / Incoming cards (no price), data checks.
 - **One list**: the Website vs warehouse cards no longer render as a second list; they join the inventory cards in one `ActionList` on Health (desktop and phone), ranked together, 6 shown then "Show all N". The two lists are still published separately to the Overview.
+
+## Round 3: ₹ basis (kind / period of every ₹)
+| Card | impactKind | impactPer |
+|---|---|---|
+| inv-reorder, inv-transfer, inv-raw, inv-leadtime, website-live-no-stock, website-stockout-with-stock | atRisk | week (avg sale x ASP x 7) |
+| inv-oos-reorder, inv-oos-long, inv-oos-has-stock | loss | week (OOS file daily loss x 7: it keeps being lost) |
+| ov-stock (Overview) | atRisk | week |
+| ov-drop-*, ov-returns (Overview) | loss | week (range total / days x 7; `once` if the range length is unknown) |
+| ov-grow-* | none: growth has no ₹ at stake (was the gain, which is not money at stake) |
+| other inventory cards | no ₹ (see Round 2 list) |

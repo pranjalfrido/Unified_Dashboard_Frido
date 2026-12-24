@@ -196,3 +196,14 @@ describe('ranking and render', () => {
     expect(renderToStaticMarkup(h(SalesActions, { actions: [] }))).toBe('')
   })
 })
+
+describe('round 3: ₹ basis', () => {
+  it('every Sales / Return analysis card with a ₹ is a weekly loss (pace: monthly atRisk) with an explicit kind and per', () => {
+    const acts = buildSalesActions({ channels: [ch({ skuRows: rows({ 'S-LOW': 1e5, 'S-OK': 9e6 }), prevSkuRev: { 'S-LOW': 1.5e6, 'S-OK': 9.1e6 } })], range, prevRange: null, inv, scope: 'amazon' })
+    const w = acts.filter(a => a.impactInr != null)
+    expect(w.length).toBeGreaterThan(0)
+    for (const a of w) expect(a).toMatchObject({ impactKind: 'loss', impactPer: 'week' })
+    const p = paceAction({ target: 100e6, mtd: 10e6, daysElapsed: 10, daysInMonth: 30, topChannels: ['A'] })
+    expect(p).toMatchObject({ impactKind: 'atRisk', impactPer: 'month' })
+  })
+})
