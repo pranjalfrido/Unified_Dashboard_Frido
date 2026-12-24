@@ -69,7 +69,7 @@ for (const turns of [['amazon revenue last month', 'stock of PCP'], ['revenue ye
   ok(a?.text && /posture corrector pro/i.test(a.text.split('\n')[0]) && a.meta.metric.startsWith('inventory_'), `stock answer for the product (${(a?.text || a?.declined || '').split('\n')[0]})`);
   ok(a?.text && !/amazon|1–23 Dec/i.test(a.text), 'no Amazon / P&L period anywhere in the stock answer');
   const shown = withAssumption(a?.text || '', assumptionLine({ question: messages.at(-1).content, history: [messages[0].content], intent: P([messages[0].content, messages[2].content]), used: { channel: null, period: a?.meta?.range || null, metric: a?.meta?.metric } }));
-  ok(!/_Assuming:/.test(shown), 'final text has no Assuming line');
+  ok(!/ · reply ".+" to change_/.test(shown), 'final text has no assumption line');
 }
 
 console.log(fails.length ? `test-context-hotfix: ${fails.length} FAILED, ${n} passed\n - ${fails.join('\n - ')}` : `test-context-hotfix: ${n} checks passed`);

@@ -86,13 +86,21 @@ ok(normalizeText('no, Amazon') === 'Amazon', 'correction prefix stripped before 
   const turns = ['revenue last month on d2c', 'same for Amazon'];
   const intent = P(turns);
   const line = assumptionLine({ question: turns[1], history: turns.slice(0, 1), intent, used: { channel: 'amazon', period: intent.period, metric: 'gross_revenue' } });
-  ok(line === `_Assuming: ${NOV} · gross revenue — reply "no, D2C" (or another period) to change._`, `assumption: carried period + metric, channel said → ${line}`);
+  ok(line === `_${NOV} (from earlier) · reply "this month" to change_`, `B8: carried period only (channel + metric said) → ${line}`);
   const full = assumptionLine({ question: 'd2c gross revenue last month', history: [], intent: parseIntent('d2c gross revenue last month', { now, names }), used: { channel: 'd2c', period: { label: NOV }, metric: 'gross_revenue' } });
   ok(full === null, 'nothing assumed when the question said channel, period and metric');
   const def = assumptionLine({ question: 'revenue yesterday', history: [], intent: parseIntent('revenue yesterday', { now, names }), used: { channel: 'all', period: { label: YDAY }, metric: 'gross_revenue' } });
-  ok(def?.startsWith('_Assuming: all channels') && def.includes('"no, Amazon"'), `default channel shown → ${def}`);
+  ok(def === '_All channels · reply "D2C only" to change_', `B8: default channel, short → ${def}`);
   const hi = assumptionLine({ question: 'kal ka revenue', history: [], intent: parseIntent('kal ka revenue', { now, names }), used: { channel: 'all', period: { label: YDAY }, metric: 'gross_revenue' } });
-  ok(hi && !hi.includes(YDAY), `Hinglish "kal" counts as a period the user said → ${hi}`);
+  ok(hi === '_All channels · reply "D2C only" to change_', `Hinglish "kal" counts as a period the user said → ${hi}`);
+  // B8: never "(from earlier)" without an earlier question that named it; never a channel the answer did not apply
+  const noHist = assumptionLine({ question: 'revenue', history: [], intent: { followUp: false }, used: { channel: 'amazon', period: null } });
+  ok(noHist === null, `a channel nobody named and no earlier context → no line (${noHist})`);
+  const fake = assumptionLine({ question: 'and units?', history: ['revenue last month'], intent: { followUp: true }, used: { channel: 'amazon' } });
+  ok(fake === null, `no "Amazon (from earlier)" when no earlier question named Amazon (${fake})`);
+  const real = assumptionLine({ question: 'and units?', history: ['amazon revenue'], intent: { followUp: true }, used: { channel: 'amazon' } });
+  ok(real === '_Amazon (from earlier) · reply "all channels" to change_', `real earlier channel → ${real}`);
+  ok(assumptionLine({ question: 'net revenue on amazon in Nov', history: [], intent: {}, used: { channel: 'amazon', period: { label: NOV }, metric: 'net_revenue' } }) === null, 'everything typed → no line (never restate)');
   const t = withAssumption('**Amazon gross revenue: ₹13.4 Cr** · Nov 2026\n\nUp 4% vs Oct.', line);
   ok(t.split('\n')[1] === line && withAssumption(t, line) === t, 'assumption sits under the headline, once');
 }

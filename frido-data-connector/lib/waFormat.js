@@ -197,7 +197,7 @@ function renderTable(t, { cap = true } = {}) {
 }
 
 // a line that qualifies the numbers: never cut
-const KEEP = /not comparable|can['’]?t tell|cannot tell|not available|no history|estimate|not a dashboard figure|custom calculation|assum|premise|note\b|incomplete|still open|in transit|channel not named|showing d2c/i;
+const KEEP = /reply "[^"]+" to change|not comparable|can['’]?t tell|cannot tell|not available|no history|estimate|not a dashboard figure|custom calculation|assum|premise|note\b|incomplete|still open|in transit|channel not named|showing d2c/i;
 // prose that points at something WhatsApp does not show
 const POINTER = /^(?:here(?:'s| is) the (?:full )?(?:picture|breakdown|table|summary)|see (?:the )?(?:table|chart)s? (?:below|above)|as (?:shown|seen) (?:below|above))[^.]*[:.]?$/i;
 const isSourceLine = l => /^\s*_?\**\s*Sources?:/i.test(l);

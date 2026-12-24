@@ -1,5 +1,5 @@
 // Conversation layer (Batch B, 24 Dec 2026): pure helpers that make a chat read like talking to a person. No I/O.
-//   assumptionLine({ question, history, intent, used })  → "Assuming: D2C · Nov 2026 · net revenue" | null   (item 2)
+//   assumptionLine({ question, history, intent, used })  → "_All channels · reply \"D2C only\" to change_" | null   (item 2, B8)
 //   withAssumption(text, line)                             → the line under the headline, once                 (item 2)
 //   suggestFollowUps({ question, text, intent, meta })     → up to 3 next questions (chips / WhatsApp buttons) (items 4, 5, 7)
 //   clarifyBlock(question, options)                        → numbered options, max 4, one question             (item 3)
@@ -10,31 +10,38 @@ import { normalizeText } from './normalize.js';
 
 import { CHANNEL_LABEL, CHANNEL_SAID } from './channels.js';   // one channel list (lib/channels.js)
 const METRIC_LABEL = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex GST', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'AOV', asp: 'ASP', drr: 'daily run rate', cm1: 'CM1', cm2: 'CM2', cm3: 'CM3', gm: 'gross margin', cogs: 'COGS', snd: 'SnD', roas: 'ROAS', ad_spend: 'ad spend', total_ad_spend: 'ad spend', returns: 'returns', return_pct: 'return %', rto_pct: 'RTO %', revenue: 'revenue', net: 'net revenue', gross: 'gross revenue' };
-const METRIC_SAID = /\b(?:revenue|sales|gmv|orders?|units?|aov|asp|drr|run rate|cm ?[123]|margin|cogs|snd|s&d|roas|spend|returns?|rto|ndr|fasr|stock|inventory|doi|cac|ltv|p&l|pnl|profit|loss)\b/i;
 const metricLabel = m => METRIC_LABEL[m] || String(m || '').replace(/_/g, ' ');
 const periodLabel = p => p?.label || null;
 
-// ── item 2: what NavAI filled in ──
-// used = { channel, period: { label }, metric } as the answer used them. A part is "assumed" when the question did not say it
-// (it came from an earlier turn or a default). Nothing assumed → null. Never for record lookups or refusals (caller decides).
+// ── item 2: what NavAI filled in (rules tightened 24 Dec 2026, item B8) ──
+// used = { channel, period: { label }, metric } as the answering lane APPLIED them (never the parsed intent alone). A part is
+// shown only when the person did not say it AND it changes the number: a default channel ("All channels"), a channel or
+// period carried from an earlier turn, a default period. Never what they typed, never a metric they named in other words,
+// never "(from earlier)" unless an earlier question really named it. Short: _All channels · reply "D2C only" to change_.
+import { CHANNEL_WORDS } from './channels.js';
+const namedIn = (id, texts) => { const re = CHANNEL_WORDS.find(([k]) => k === id)?.[1]; return !!re && texts.some(t => re.test(normalizeText(t).toLowerCase())); };
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+export const ASSUME_RE = /^_.+ · reply ".+" to change_$/;
 export function assumptionLine({ question = '', history = [], intent = null, used = {} } = {}) {
   const q = normalizeText(question);
   const parts = [];
-  // only what the answering lane actually applied (used); never the parsed intent alone (hotfix 24 Dec 2026: a stock answer
-  // showed "Assuming: Amazon · 1–23 Dec" carried from a P&L question although no channel or period was applied)
   const ch = used.channel ?? null;
   const per = used.period ?? null;
-  const met = used.metric && !/^inventory_/.test(used.metric) ? used.metric : null;
-  const fromEarlier = history.length > 0;
-  if (ch && !CHANNEL_SAID.test(q)) parts.push(`${CHANNEL_LABEL[ch] || ch}${fromEarlier && intent?.followUp ? ' (from earlier)' : ''}`);
-  if (per && periodLabel(per) && !resolveDateRange(q)) parts.push(periodLabel(per));
-  if (met && !METRIC_SAID.test(q)) parts.push(metricLabel(met));
+  let alt = null;
+  if (ch && !CHANNEL_SAID.test(q)) {
+    const earlier = ch !== 'all' && intent?.followUp && namedIn(ch, history);
+    if (ch === 'all' || earlier) { parts.push(`${CHANNEL_LABEL[ch] || ch}${earlier ? ' (from earlier)' : ''}`); alt = ch === 'all' ? 'D2C only' : 'all channels'; }
+  }
+  if (per && periodLabel(per) && !resolveDateRange(q)) {
+    const earlier = intent?.followUp && history.some(h => resolveDateRange(normalizeText(h)));
+    parts.push(`${periodLabel(per)}${earlier ? ' (from earlier)' : ''}`);
+    alt = alt || (per.kind === 'last_month' ? 'this month' : 'last month');
+  }
   if (!parts.length) return null;
-  const example = ch && ch !== 'amazon' ? 'Amazon' : 'D2C';
-  return `_Assuming: ${parts.join(' · ')} — reply "no, ${example}" (or another period) to change._`;
+  return `_${cap1(parts.join(' · '))} · reply "${alt}" to change_`;
 }
 export function withAssumption(text, line) {
-  if (!line || !text || /_Assuming: /.test(text)) return text;
+  if (!line || !text || String(text).split('\n').some(l => ASSUME_RE.test(l.trim()))) return text;
   const lines = String(text).split('\n');
   const i = lines.findIndex(l => l.trim());
   if (i < 0) return text;
