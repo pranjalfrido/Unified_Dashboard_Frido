@@ -52,3 +52,6 @@ Cards replace the "Needs attention" card (same title) when any fires; the old ca
 - ₹ impact: every P&L margin card keeps its per-month figure. No ₹ because: cogs-estimated (the real cost is unknown, so the gap cannot be computed), scale-ads (an upside, not a gap), the data checks. Product cost: all four business cards carry ₹ (over50, cost-up, vendor, fx); only the data check has none.
 - "Short by / reorder": none of these cards use that wording, so no "(before open POs / inbound)" note is needed.
 - Cap: the P&L and Product cost lists no longer pass their own `max` (phone used 3, Product cost used 4); the framework cap of 6 and "Show all N" now apply on desktop and phone.
+
+## Round 3 (₹ basis, 24 Dec)
+Kind / period of every ₹: all P&L cards (channel CM1, loss after ads, thin ROAS, cm1-cogs, S&D, COGS bar, price given up, returns, returns up) = **loss, per month** (the period's gap scaled to 30 days). Product cost over50, cost-up, vendor savings (saving if fixed), FX = **loss, per month**. Cards with no ₹ are unchanged (cogs-estimated, scale-ads, data checks). Tests assert kind + period.

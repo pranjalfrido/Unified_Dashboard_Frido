@@ -32,8 +32,13 @@ describe('CM1 below the bar', () => {
     const ch = a.find(x => x.id === 'pnl-shopify-channel-cm1')
     expect(ch.problem).toMatch(/CM1 is 25.0% against the 30% bar/)
     expect(ch.severity).toBe('bad')
-    expect(ch.impactInr).toBeGreaterThan(0)
+    expect(ch.impactInr).toBeGreaterThan(0); expect(ch.impactKind).toBe('loss'); expect(ch.impactPer).toBe('month')
     expect(ch.action).toMatch(/Heavy Mat \(check weight slab and courier\)/)
+  })
+  it('every card with a rupee figure is loss per month', () => {
+    const a = run(rows).filter(x => x.impactInr != null)
+    expect(a.length).toBeGreaterThan(0)
+    for (const x of a) { expect(x.impactKind).toBe('loss'); expect(x.impactPer).toBe('month') }
   })
   it('names a product once across cards', () => {
     const a = run(rows)

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ActionList from '../actions/ActionCard.jsx'
+import { segmentAtRiskMonthly } from '../actions/actionModel.js'
 import { buildCustomerActions, customerActionsForTab, customerActionCtx } from './customerActionRules.js'
 import { ACTION_CUSTOMER as A } from '../config/metricTargets.js'
 
@@ -23,6 +24,12 @@ describe('customer actions on the cached 1-11 Dec data', () => {
     const m = list.find(x => x.id === 'customer:rfm:migration')
     expect(m.impactInr == null || m.impactInr > 0).toBe(true)
   })
+  it('every card with a rupee figure has an explicit valid kind and period', () => {
+    const KINDS = { 'overview:ltvcac': ['atRisk', 'month'], 'overview:stepdown': ['loss', 'month'], 'trends:cacup': ['loss', 'month'], 'trends:costly': ['loss', 'month'], 'cohort:m1': ['atRisk', 'once'], 'purchase:due': ['atRisk', 'once'], 'rfm:cannotlose': ['value', 'month'], 'rfm:migration': ['value', 'month'], 'spend:deep': ['loss', 'month'] }
+    const withInr = list.filter(a => a.impactInr != null)
+    expect(withInr.length).toBeGreaterThan(0)
+    for (const a of withInr) { const want = KINDS[a.id.replace('customer:', '')]; expect(want, a.id).toBeTruthy(); expect([a.impactKind, a.impactPer]).toEqual(want) }
+  })
   it('does not fire O2 (under 14 complete days), A1, R1 or D1', () => {
     for (const id of ['overview:stepdown', 'trends:cacup', 'cohort:m1', 'spend:gap']) expect(ids(list)).not.toContain(`customer:${id}`)
   })
@@ -31,7 +38,8 @@ describe('customer actions on the cached 1-11 Dec data', () => {
     expect(t('purchase:due').problem).toMatch(/Orthotics/)
     expect(t('rfm:cannotlose').problem).toMatch(/42,824/)
     expect(t('spend:deep').problem).toMatch(/Cushions/)
-    expect(t('rfm:cannotlose').impactInr).toBeGreaterThan(3e8)
+    expect(t('rfm:cannotlose').impactInr).toBeCloseTo(segmentAtRiskMonthly(real.rfm.find(x => x.segment === 'Cannot Lose Them').totalRevenue), 0) // 12-month revenue / 12 x churn share
+    expect(t('rfm:cannotlose').impactKind).toBe('value'); expect(t('rfm:cannotlose').impactPer).toBe('month'); expect(t('rfm:cannotlose').why).toMatch(/12 months/)
   })
   it('every business card has a perm, an owner and an action; data checks are grey with owner Data', () => {
     for (const a of list) {

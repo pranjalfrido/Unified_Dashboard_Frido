@@ -47,7 +47,7 @@ export function buildPnlActions({ tab, title, margin, fvRows = [], kpi = null, c
     Tab: title, Product: it.row.sc, Category: it.row.cat, 'Gross (Rs)': Math.round(it.row.gross || 0), 'CM1 %': it.row.cm1Pct != null ? +it.row.cm1Pct.toFixed(1) : '', 'CM2 %': it.row.cm2Pct != null ? +it.row.cm2Pct.toFixed(1) : '',
     'S&D %': it.row.sndPct != null ? +it.row.sndPct.toFixed(1) : '', 'COGS %': it.row.cogsPct != null ? +it.row.cogsPct.toFixed(1) : '', 'Return %': it.row.returnPct != null ? +it.row.returnPct.toFixed(1) : '', ...(extra ? extra(it) : {}), 'Impact per month (Rs)': Math.round(month(it.impact)),
   })), file)
-  const push = a => { const m = makeAction({ page: 'pnl', perm, nav, ...a }); if (m && (m.severity === 'data' || m.impactInr == null || m.impactInr >= ACTION_RULES.minImpactInr)) out.push(m) }
+  const push = a => { const m = makeAction({ page: 'pnl', perm, nav, impactKind: 'loss', impactPer: 'month', ...a }); if (m && (m.severity === 'data' || m.impactInr == null || m.impactInr >= ACTION_RULES.minImpactInr)) out.push(m) }
   const simBtn = items => (canSimulate && items[0] ? simulateButton(simulateLabel, items[0].key) : null)
 
   // ── Data checks (grey) ───────────────────────────────────────────────────────────────────────────────────────
