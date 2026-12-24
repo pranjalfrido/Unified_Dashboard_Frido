@@ -14,7 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import os from 'os';
 import path from 'path';
-import { SNAPSHOT_FILES, SOURCES, INV_INDEX, addFileEntries, finishSnapshot } from './snapshot.js';
+import { SNAPSHOT_FILES, SOURCES, INV_INDEX, ADS_INDEX, addFileEntries, finishSnapshot } from './snapshot.js';
 import { fetchStaticText } from './dashboardApi.js';
 import { log } from './logger.js';
 
@@ -78,7 +78,9 @@ export async function buildLiveSnapshot({ fetchImpl } = {}) {
         data = null;
         const inventory = entries[INV_INDEX] || null;
         delete entries[INV_INDEX];
-        good[d.name] = { entries, inventory, meta, fetchedAt: new Date().toISOString() };
+        const adsDaily = entries[ADS_INDEX] || null;
+        delete entries[ADS_INDEX];
+        good[d.name] = { entries, inventory, adsDaily, meta, fetchedAt: new Date().toISOString() };
         saveDisk(d.name, good[d.name]);
       } catch (e) { status = 'error'; error = `parse: ${String(e.message).slice(0, 100)}`; }
     }
@@ -98,6 +100,7 @@ export async function buildLiveSnapshot({ fetchImpl } = {}) {
     if (!g) { sources[name] = { missing: true, ...(errors[name] ? { error: errors[name] } : {}) }; continue; }
     Object.assign(entries, g.entries);
     if (g.inventory) entries[INV_INDEX] = g.inventory;
+    if (g.adsDaily) entries[ADS_INDEX] = g.adsDaily;
     sources[name] = { ...g.meta, ...(report[name].status === 'kept_previous' ? { kept: true, error: errors[name] || report[name].status } : {}) };
   }
   const snap = finishSnapshot(entries, sources, { prev: current, buildMs: Date.now() - t0 });

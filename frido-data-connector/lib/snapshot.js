@@ -276,6 +276,17 @@ function inventoryEntries(out, data, file) {
   if (idx) out[INV_INDEX] = { ...idx, source: file };
 }
 export const INV_INDEX = '_inventory_index';
+export const ADS_INDEX = '_ads_daily_index';
+// Ads daily index (item B11): [date, platform, spend] rows for the file's whole window. CRED marketing spend is not in this
+// file, so a range answered from it is platform spend only — exactly what the Ads page shows for a range it reads from here.
+function adsEntries(out, data) {
+  const daily = data?.ads?.daily;
+  if (!Array.isArray(daily) || !data.rollingStart || !data.rollingEnd) return;
+  out[ADS_INDEX] = {
+    asOf: data.asOf || null, start: data.rollingStart, end: data.rollingEnd,
+    rows: daily.filter(r => r && r.date && r.platform).map(r => [r.date, r.platform, Number(r.spend) || 0]),
+  };
+}
 
 const isFullMonth = (s, e) => {
   if (!s || !e || s.slice(8) !== '01' || s.slice(0, 7) !== e.slice(0, 7)) return false;
@@ -296,6 +307,9 @@ export const SOURCES = {
   'customer-data': { refreshH: 1, build: customerEntries },
   'return-analysis-data': { refreshH: 1, build: returnEntries },
   'inv-data-7d': { refreshH: 1, build: inventoryEntries },
+  // item B11 (24 Dec 2026): the Ads page's rolling 90-day file (ads.daily = spend per platform per day). Any range inside its
+  // window is answered from it, the same way the Ads page slices it. Rewritten a few times a day, so a 12 h refresh.
+  'ads-data': { refreshH: 12, build: adsEntries, optional: true },
 };
 export const SNAPSHOT_FILES = Object.keys(SOURCES);
 // Hourly files: 3 h (a kept copy from a failed download is still served for up to 3 h, with its own data time); the daily
@@ -319,12 +333,14 @@ export function addFileEntries(entries, name, data) {
 export function finishSnapshot(entries, sources, { builtAt = new Date().toISOString(), prev = null, buildMs = null } = {}) {
   const inventory = entries[INV_INDEX] || null;
   delete entries[INV_INDEX];
+  const adsDaily = entries[ADS_INDEX] || null;
+  delete entries[ADS_INDEX];
   let carried = 0;
   for (const [k, e] of Object.entries(prev?.entries || {})) {
     if (entries[k] || !isFullMonth(e.start, e.end)) continue;
     entries[k] = { ...e, carried: true }; carried++;
   }
-  return { version: SNAPSHOT_VERSION, builtAt, buildMs, sources, carried, count: Object.keys(entries).length, needsLive: NEEDS_LIVE, entries, inventory };
+  return { version: SNAPSHOT_VERSION, builtAt, buildMs, sources, carried, count: Object.keys(entries).length, needsLive: NEEDS_LIVE, entries, inventory, adsDaily };
 }
 
 // files: { '<source name>': json }. prev: an earlier snapshot (closed months are kept, marked carried; never served).

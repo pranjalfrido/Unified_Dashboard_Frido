@@ -180,7 +180,7 @@ export function formatAnswer(metric, scope, entry) {
   const head = metric === 'intransit_buckets'
     ? `**${fmtValue(entry.v, 'pct')}** of delivered shipments took 2–4 days in transit (largest band) · ${m.label}`
     : entry.amount != null ? `**${fmtValue(entry.amount, 'inr')}** (${fmtValue(entry.v, entry.unit || m.unit, !!m.perUnit)} of revenue) · ${m.label}`
-      : `**${fmtValue(entry.v, entry.unit || m.unit, !!m.perUnit)}** · ${m.label}`;
+      : `**${fmtValue(entry.v, entry.unit || m.unit, !!m.perUnit)}** · ${entry.label || m.label}`;
   const when = entry.start ? (entry.start === entry.end ? rangeLabel(entry.start, entry.end) : rangeLabel(entry.start, entry.end)) : `as of ${istTime(entry.asOf)}`;
   const out = [`${head} · ${scopeLabel(metric, scope, entry)} · ${when}`];
   if (entry.note) out.push(entry.note.charAt(0).toUpperCase() + entry.note.slice(1) + '.');
@@ -195,7 +195,7 @@ export function formatAnswer(metric, scope, entry) {
     // blank line first: a text line right under a table is read as a table row
     if (entry.rows.length > shown.length) out.push('', `${entry.rows.length - shown.length} more — ask for the full list.`);
   }
-  out.push('', `Source: ${m.page} · data as of ${istTime(entry.asOf)}${entry.carried ? ' (kept from the month-end file)' : ''}.`);
+  out.push('', `Source: ${entry.page || m.page} · data as of ${istTime(entry.asOf)}${entry.carried ? ' (kept from the month-end file)' : ''}.`);
   return out.join('\n');
 }
 
@@ -240,6 +240,10 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
     const g = gridAnswer({ metric, scope, range, grid });
     return g.ok ? { ok: true, text: g.text, metric, scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true } : { ok: false, reason: g.reason, metric, scope, range };
   }
+  if (!entry && range && metric === 'total_ad_spend' && scope === 'all' && snap.adsDaily && !q.breakdown?.match?.(/^(?:category|product|sku)$/)) {
+    const a = adsRangeAnswer(snap, range, norm.text, now);
+    return a.ok ? { ...a, metric, scope, key: `${key}|ads-daily` } : { ...a, metric, scope, range };
+  }
   if (!entry) return { ok: false, reason: `not in snapshot: ${key}`, metric, scope, range };
   // Carried month-end entries are not served: shipment statuses (delivered, RTO, NDR …) keep moving for weeks after the
   // month closes (Nov NDR: 21.55 % in the 1 Dec file, 22.2 % on the live page later). The agent fetches them live.
@@ -257,6 +261,37 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
   }
   if (metric === 'critical_low_skus' && snap.inventory?.rows?.length) return { ok: true, text: criticalLowAnswer(entry, snap.inventory, norm.text, q.full), metric, scope, range, entry, key };
   return { ok: true, text: formatAnswer(metric, scope, entry), metric, scope, range, entry, key };
+}
+
+// Ad spend for any range inside the Ads page's rolling file (item B11, 24 Dec 2026): ONE total = Σ platform spend over the
+// range's days, with the platform table — exactly what Ads > Overall shows for that range (it slices the same file). "Last N
+// days" means the N complete days up to the file's last day (the page's own window); a range that runs past the data stops
+// there and says so. CRED marketing spend is not in this file, so it is not in the total (the page shows the same).
+const DAY_MS = 864e5;
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+const spanOf = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS) + 1;
+export function adsRangeAnswer(snap, range, text = '', now = new Date()) {
+  const ix = snap?.adsDaily;
+  if (!ix?.rows?.length) return { ok: false, reason: 'no ads daily file' };
+  const asOf = snap.sources?.['ads-data']?.asOf || ix.asOf;
+  const ageH = (now.getTime() - new Date(asOf).getTime()) / 3600e3;
+  if (!(ageH <= maxAgeHours('ads-data'))) return { ok: false, reason: `stale: ads-data is ${ageH.toFixed(1)} h old (limit ${maxAgeHours('ads-data')} h)` };
+  let { start, end } = range, cut = false;
+  if (end > ix.end && /\b(?:last|past|previous)\s+\d+\s*days?\b/i.test(text)) { const n = spanOf(start, end); end = ix.end; start = addDays(end, -(n - 1)); }
+  else if (end > ix.end) { end = ix.end; cut = true; }
+  if (start < ix.start || start > end) return { ok: false, reason: `ad spend for ${start}..${range.end} is outside the Ads daily file (${ix.start}..${ix.end})` };
+  const by = {};
+  for (const [d, p, v] of ix.rows) if (d >= start && d <= end) by[p] = (by[p] || 0) + v;
+  const rows = Object.entries(by).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((t, [, v]) => t + v, 0);
+  if (!total) return { ok: false, reason: `no ad spend rows for ${start}..${end}` };
+  const notes = [];
+  if (cut) notes.push(`data to ${rangeLabel(end, end)} (spend posts a day late)`);
+  // only when CRED marketing spend exists in a month the snapshot holds: otherwise the line changes nothing (item C15)
+  const credSeen = Object.values(snap.entries || {}).some(e => e.rows?.some?.(r => r[0] === 'CRED marketing' && r[1] > 0));
+  if (credSeen) notes.push('CRED marketing spend is not in the daily Ads data, so it is not included — the Ads page shows the same total for this range');
+  const entry = { v: total, rows, rowHead: ['Platform', 'Spend'], start, end, asOf, source: 'ads-data', label: 'Total ad spend (all platforms)', note: notes.join('; ') || undefined };
+  return { ok: true, text: formatAnswer('total_ad_spend', 'all', entry), range: { start, end }, entry };
 }
 
 // DRR: the snapshot's gross + units for the range when it holds both (MTD, last month, one day), else the grid.
