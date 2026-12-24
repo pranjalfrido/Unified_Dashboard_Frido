@@ -51,6 +51,7 @@ export function buildNavModel(d) {
         ...(health ? [sub('health', 'Health', pathForNav('inventory', 'health'), page === 'inventory' && invTab === 'health', () => { go.setPage('inventory'); go.setInvTab('health') })] : []),
         ...(sales ? [sub('sales', 'Sales & allocation', pathForNav('inventory', 'sales'), page === 'inventory' && invTab === 'sales', () => { go.setPage('inventory'); go.setInvTab('sales') })] : []),
         ...(inward ? [sub('inward', 'Inward', pathForNav('inventory', 'inward'), page === 'inventory' && invTab === 'inward', () => { go.setPage('inventory'); go.setInvTab('inward') })] : []),
+        ...(inward ? [sub('incoming', 'Incoming', pathForNav('inventory', 'incoming'), page === 'inventory' && invTab === 'incoming', () => { go.setPage('inventory'); go.setInvTab('incoming') })] : []),
       ]
     }
     if (id === 'logistics') {
