@@ -41,6 +41,7 @@ const a = await L.buildLiveSnapshot({ fetchImpl: serve(files) });
 check('both parts load: stock rows + ads daily', a.snap.inventory?.rows?.length > 1000 && !!a.snap.adsDaily, `inv ${a.snap.inventory?.rows?.length} ads ${!!a.snap.adsDaily}`);
 check('every required part ok', SNAPSHOT_FILES.filter(n => n !== 'logistics-data-forward-lastmonth').every(n => a.report[n]?.status === 'ok'), JSON.stringify(Object.fromEntries(Object.entries(a.report).map(([k, v]) => [k, v.status]))));
 check('one log line per part', SNAPSHOT_FILES.every(n => partLogs(n).length === 1), SNAPSHOT_FILES.map(n => `${n}:${partLogs(n).length}`).join(' '));
+check('optional part not on the dashboard yet → INFO, not WARNING', partLogs('logistics-data-forward-lastmonth')[0]?.status === 'not_found' && partLogs('logistics-data-forward-lastmonth')[0]?.severity === 'INFO');
 check('part log carries status, kb, ms, attempts, as-of, age', (() => { const l = partLogs('inv-data-7d')[0]; return l?.status === 'ok' && l.kb > 0 && typeof l.ms === 'number' && l.attempts === 1 && !!l.asOf && typeof l.age_h === 'number' && l.severity === 'INFO'; })(), JSON.stringify(partLogs('inv-data-7d')[0]));
 
 // 2. Ads download fails on every attempt, no earlier copy: stock and all other parts still load

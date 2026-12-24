@@ -130,7 +130,8 @@ export async function buildLiveSnapshot({ fetchImpl, only = null } = {}) {
       ...(warm ? { pnl_warm: warm } : {}),
     };
     report[d.name] = row;
-    const bad = row.status !== 'ok' || row.stale;
+    // an optional part that does not exist yet (not_found, no copy) is expected: INFO, not a warning on every build
+    const bad = (row.status !== 'ok' && !(SOURCES[d.name]?.optional && row.status === 'not_found')) || row.stale;
     const missing = !g && !SOURCES[d.name]?.optional;
     log({ target: 'navai_snapshot_part', allowed: true, part: d.name, severity: missing ? 'ERROR' : bad ? 'WARNING' : 'INFO', ...row });
   };
