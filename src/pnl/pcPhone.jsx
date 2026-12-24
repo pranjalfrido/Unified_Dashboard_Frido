@@ -16,7 +16,6 @@ import { unit, total, pctTxt, signedPct, fmtDate, fmtQty } from './productCostFm
 import { usePcPage } from './usePcPage.js'
 import { usePcSources } from './pcAccess.js'
 import { useCostSummary, useImportSummary } from './pcSummary.js'
-import PcActions from './pcActions.jsx'
 import { ShipmentDetail } from './ProductCostDetail.jsx'
 import { QUICK, PREVIEW_INFO } from './pcDefs.jsx'
 import { Chip, Row, Tile, SectionHead, ShowAll, BuildUp, Codes } from './pcPhoneKit.jsx'
@@ -184,7 +183,7 @@ function CostPhone({ source, range, onEnd, filtersOpen, setFiltersOpen, onHeader
       <PreviewStrip />
       <ReviewCard ctx={ctx} />
       <MasterTrendCard key={`${source}|${nf}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
-      <PcActions facts={sm.facts} att={sm.att} phone fallback={() => <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />} />
+      <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />
       <SkuCost ctx={ctx} />
       <Movement ctx={ctx} />
       <Savings ctx={ctx} list={sm.mvList} saving={sm.saving} rangeL={sm.rangeL} />
@@ -226,7 +225,7 @@ function ImportPhone({ range, onEnd, filtersOpen, setFiltersOpen, onHeader, onSu
       <PreviewStrip />
       <ReviewCard ctx={ctx} />
       <MasterTrendCard key={`${source}|${p.filtered}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={`${d.startMonth}-01`} end={`${d.endMonth}-28`} granularity="monthly" layout={layout} />
-      <PcActions facts={sm.facts} att={sm.att} phone fallback={() => <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />} />
+      <Attention att={sm.att} endM={sm.endM} setSheet={sh.setSheet} />
       <SkuCost ctx={ctx} />
       <Movement ctx={ctx} />
       <Shipments ctx={ctx} ships={sm.ships} />

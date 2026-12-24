@@ -16,8 +16,6 @@ import { useDetailReady } from '../detailPhase.js'
 import PaceCardMobile from './PaceCardMobile.jsx'
 import GrossFlowMobile from './GrossFlowMobile.jsx'
 import { rsTotal as fmtD } from '../responsive/phoneMoney.js'
-import SalesActions from './SalesActions.jsx'
-import { useSalesActionsContext } from './useSalesActions.js'
 
 // Sales tab below 1024px (docs/responsive/SALES_MOBILE_REDESIGN_PROMPT.md). Display only: every
 // value comes in from the channel tab, which computes it exactly as its desktop view does; this
@@ -263,7 +261,6 @@ export default function SalesMobileView({ channel, metrics, trendRows, start, en
   // Category / reasons / region-tier / geography cards are built from the sales_detail group of
   // /api/bq (staged loading) — a loader card until it lands, an inline error + Retry if it failed.
   const detailReady = useDetailReady()
-  const actions = useSalesActionsContext()
   const cfg = SALES_MOBILE[channel]
   if (!cfg) return null
   if (cfg.placeholder) {
@@ -300,7 +297,6 @@ export default function SalesMobileView({ channel, metrics, trendRows, start, en
           {par?.partialNote && <InfoStrip text={par.partialNote} />}
           {par?.mobNote && <InfoStrip text={par.mobNote} />}
         </div> : null} />
-      <SalesActions actions={actions} phone max={3} />
       {par?.pace && <PaceCardMobile pace={par.pace} loadingLast={par.loadingLast} neutral={!!(par.cfg?.estDays || par.paceAll)} note={par.paceAll ? "Compared with all of Amazon (Seller + Vendor Central): last month's file has no split by account type." : ''} />}
       {flow && <GrossFlowMobile flow={flow} sub={flow.offline ? 'incl. GST · ▲/▼ share vs previous period' : ''} />}
       {cfg.sections.map(s => (!detailReady && DETAIL_SECTIONS[s] ? <DetailGate key={s} label={DETAIL_SECTIONS[s]} height={160} /> : sec[s]?.())).filter(Boolean)}

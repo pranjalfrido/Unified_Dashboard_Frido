@@ -8,8 +8,6 @@ import { Overview, Acquisition, Retention } from './IntelTabsA.jsx'
 import { Behaviour, Segments, Spend } from './IntelTabsB.jsx'
 import { prevPeriod, dayStatus, cohortModel, crossModel, csvOf } from './intelModel.js'
 import { paybackMargin, paybackMonthsOf } from '../customerDerive.js'
-import { buildCustomerActions } from '../customerActionRules.js'
-import { usePublishActions } from '../../actions/useActions.js'
 
 const INTEL_TABS = [
   ['overview', 'Overview'],
@@ -20,7 +18,6 @@ const INTEL_TABS = [
   ['spend', 'Spend & discounts'],
 ]
 
-const EMPTY = []
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a')
@@ -44,11 +41,8 @@ export default function CustomerIntelV2({ data, range, loading, error, onRetry, 
     if (!data) return null
     const k = data.kpis || {}, p = data.prevKpis || {}
     const { margin, label } = paybackMargin()
-    const base = { data, k, p, start, end, prev: prevPeriod(start, end), partial: dayStatus(data, end), payback: paybackMonthsOf(k, margin), paybackLabel: label }
-    return { ...base, actions: buildCustomerActions(base) }
+    return { data, k, p, start, end, prev: prevPeriod(start, end), partial: dayStatus(data, end), payback: paybackMonthsOf(k, margin), paybackLabel: label }
   }, [data, start, end])
-  // The Overview "Top actions" reads the same list (kept after this page closes).
-  usePublishActions('customer', ctx?.actions || EMPTY, start && end ? `${start} to ${end}` : '')
 
   const exportsList = useMemo(() => {
     if (!data) return []

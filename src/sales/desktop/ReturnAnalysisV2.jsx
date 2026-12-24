@@ -19,8 +19,6 @@ import {
 import ReturnChartV2 from './ReturnChartV2.jsx'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 import { CardError, SkeletonStack } from '../../shell/Skeleton.jsx'
-import SalesActions from '../SalesActions.jsx'
-import { useReturnAnalysisActions } from '../useSalesActions.js'
 
 // D2C · Return analysis for the new desktop layout (redesign, Dec 2026). Same request, same data and the same helpers as the existing page
 // (useReturnAnalysis → /api/return-analysis); everything is aggregated on the client (returnAnalysisAgg.js). Phone / tablet use ReturnAnalysisMobile.
@@ -652,7 +650,6 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
   // the sub-channel kept from the D2C tab can be 'ShopifyIndia' (Overall): the route only knows MyFrido / Mobility / all
   const raFilters = useMemo(() => ({ ...filters, subChannel: filters.subChannel === 'MyFrido' || filters.subChannel === 'Mobility' ? filters.subChannel : '' }), [filters])
   const { data, loading, error, retry } = useReturnAnalysis({ filters: raFilters, subCatFirstOrderMap, topProductsPaymentType: payment })
-  const actions = useReturnAnalysisActions({ data, filters })
   const sub = filters.subChannel === 'MyFrido' ? 'MyFrido' : filters.subChannel === 'Mobility' ? 'Mobility' : 'all'
   const setSub = v => setFilters(f => ({ ...f, subChannel: v === 'all' ? '' : v }))
   const range = filters.start && filters.end ? fmtDateRangeHuman(filters.start, filters.end) : ''
@@ -685,7 +682,6 @@ export default function ReturnAnalysisV2({ filters, setFilters, subCatFirstOrder
           {view === 'returns' ? (
             <>
               <Headline data={data} filters={filters} expectedPct={expectedPct} />
-              <SalesActions actions={actions} />
               <SectionHeading title="Return drivers" />
               <ByProduct data={data} />
               <Why data={data} />
