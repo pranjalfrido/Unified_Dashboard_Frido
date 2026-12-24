@@ -7,6 +7,9 @@ import { Drawer, GapList } from './pcParts.jsx'
 import { useProgressive } from './usePcPage.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import { SecondBar, DeskSkeleton, DeskMessage, DCard, DRow, Seg, KpiTiles, DataHealth, StackBars, DLegend, AttentionCard, ListRow, ProgList, VendorSavings } from './pcDesk.jsx'
+import { sc, isDesktopNL } from '../shell/seriesPalette.js'
+import { FilterPills } from '../shell/FilterPills.jsx'
+import TopRows from '../shell/TopRows.jsx'
 import { ReviewBar, SignoffBox, AdjustmentLog } from './pcReviewDesk.jsx'
 import { unmappedText, checkWhyText, packagingTiles, componentsText, pkgAttention, PKG_QUICK, typeGroups, movementByType, coverText, covOfMonth, rangeLabelOf, rangeShortOf, prevOf, buGroup, BU_GROUPS } from './packagingViews.js'
 import { PkgDetail, SrcPill } from './pkgShared.jsx'
@@ -119,7 +122,7 @@ function WhereMoney({ d }) {
   const t = new Map()
   for (const s of sbm) for (const [k, v] of Object.entries(s[field] || {})) t.set(k, (t.get(k) || 0) + v)
   const keys = [...t].sort((a, b) => b[1] - a[1]).slice(0, by === 'type' ? 5 : 6).map(([k]) => k)
-  const parts = [...keys.map((k, i) => [k, PALETTE[i]]), [by === 'type' ? 'Other types' : 'Other vendors', PALETTE[6]], ...(by === 'type' ? [['Not in any BOM', TK.beige], ['Not mapped to a packaging SKU', '#d9d4c7']] : [])]
+  const parts = [...keys.map((k, i) => [k, sc(i, PALETTE[i])]), [by === 'type' ? 'Other types' : 'Other vendors', sc(6, PALETTE[6])], ...(by === 'type' ? [['Not in any BOM', TK.beige], ['Not mapped to a packaging SKU', '#d9d4c7']] : [])]
   const label = m => { const c = covOfMonth(d, m); return `${monthLabel(m)}${c.noData ? ' · none' : c.partial || c.incomplete ? '*' : ''}` }
   const starred = sbm.filter(s => { const c = covOfMonth(d, s.m); return !c.noData && (c.partial || c.incomplete) }).map(s => { const c = covOfMonth(d, s.m); return `${monthLabel(s.m)} ${c.partial ? 'partial' : 'may be incomplete'}` })
   const rows = sbm.map(s => {
@@ -234,11 +237,15 @@ function PkgExplorer({ p }) {
           </div>}
         </div>
       </div>}>
+      {isDesktopNL()
+        ? <div style={{ margin: '14px 0' }}><FilterPills label="Quick filter" options={quick.map(([k, l]) => ({ id: k, label: l, count: (x.chipCounts[k] ?? 0).toLocaleString('en-IN') }))} value={p.chip} onChange={p.setChip} /></div>
+        : (
       <div style={{ display: 'flex', gap: 8, margin: '14px 0', flexWrap: 'wrap' }}>
         {quick.map(([k, l]) => { const on = p.chip === k; return (
           <button key={k} type="button" aria-pressed={on} onClick={() => p.setChip(k)} style={{ ...F(600, 12.5), borderRadius: 999, padding: '6px 12px', cursor: 'pointer', whiteSpace: 'nowrap', background: on ? TK.green : TK.card, color: on ? '#fff' : TK.ink, border: `1px solid ${on ? TK.green : TK.line2}` }}>
             {l} <span style={{ ...NUM, opacity: 0.7, marginLeft: 3 }}>{(x.chipCounts[k] ?? 0).toLocaleString('en-IN')}</span></button>) })}
       </div>
+        )}
       <div className="pc-skus-box" onScroll={onBoxScroll} style={{ overflow: 'auto', maxHeight: 560, border: `1px solid ${TK.line}`, borderRadius: 10 }}>
         <div style={{ minWidth: minW }}>
           <div role="row" style={{ ...grid, position: 'sticky', top: 0, zIndex: 1, background: TK.head, height: 38, borderBottom: `1px solid ${TK.line2}` }}>
@@ -313,7 +320,16 @@ function ByProduct({ p }) {
     <>
       <DCard id="pkg-products" title="Packaging cost by product" note={`${monthLabel(d.endMonth)} packaging ₹ / unit (as Overall / Domestic / Import) · % of goods · ${over} SKUs over 30% · weighted by units sold in the last 60 days`}
         action={<Seg value={p.view} onChange={p.setView} options={[['sub', 'Sub-category'], ['sku', 'SKU']]} />}>
-        <ProgList className="pc-list pkg-products" items={rows} render={line} resetKey={`${p.view}|${rows.length}`} empty="No product with a packaging BOM matches." />
+        {isDesktopNL() ? (rows.length ? <div style={{ marginTop: 8 }}><TopRows key={p.view} items={rows} render={line} topN={10} title={`Packaging cost by ${sub ? 'sub-category' : 'SKU'}`} sub={`${monthLabel(d.endMonth)} · packaging ₹ / unit · % of goods · sorted as in the card`} noun={sub ? 'sub-categories' : 'SKUs'} fileName={sub ? 'packaging_by_subcategory' : 'packaging_by_sku'} rowKey={r => (sub ? r.k : r.key)} onRowClick={r => setOpen(r)} columns={[
+          { key: 'name', label: sub ? 'Sub-category' : 'SKU', value: r => (sub ? r.sub : r.k), render: r => (sub ? r.sub : r.k) },
+          ...(sub ? [] : [{ key: 'sub', label: 'Sub-category', value: r => r.sub || '', render: r => r.sub || '—' }]),
+          { key: 'cat', label: 'Category', value: r => r.cat || '', render: r => r.cat || '—' },
+          ...(sub ? [{ key: 'n', label: 'SKUs', num: true, value: r => r.n }] : []),
+          { key: 'u60', label: 'Sold 60d', num: true, value: r => r.u60, render: r => fmtQty(r.u60), text: r => fmtQty(r.u60) },
+          { key: 'share', label: '% of goods', num: true, value: r => r.share, render: r => pc(r.share), text: r => pc(r.share) },
+          { key: 'pack', label: 'Packaging / unit', num: true, value: r => r.pack, render: r => unit(r.pack), text: r => unit(r.pack) },
+        ]} /></div> : <div style={{ fontSize: 12.5, color: TK.muted, paddingTop: 10 }}>No product with a packaging BOM matches.</div>)
+          : <ProgList className="pc-list pkg-products" items={rows} render={line} resetKey={`${p.view}|${rows.length}`} empty="No product with a packaging BOM matches." />}
       </DCard>
       <Drawer open={!!open} onClose={() => setOpen(null)} title={open ? (sub ? open.sub : open.k) : ''} sub={open ? [open.cat, sub ? `${open.n} SKUs` : open.sub].filter(Boolean).join(' · ') : ''}>
         {open && <Components set={open.set != null ? d.bomSets[open.set] : null} matBy={x.matBy} row={open} onPick={k => { setOpen(null); p.setSel(k) }} />}
@@ -334,7 +350,7 @@ function BoughtUsed({ p }) {
     <DCard id="pkg-bought-used" title="Bought vs used" note={windowText(d)}>
       <div className="pkg-nobom" style={{ fontSize: 12, color: TK.amberInk, background: TK.amberBg, borderRadius: 8, padding: '6px 10px', marginTop: 8 }}>{noBomText(d)} Packaging bought per pack (e.g. a label roll) is compared in the BOM's own unit.</div>
       {d.window?.salesLoaded !== false && <>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>{chip('all', 'All', x.boughtUsed.length)}{BU_GROUPS.map(g => chip(g, g.replace('-bought', ''), counts[g]))}</div>
+        {isDesktopNL() ? <div style={{ marginTop: 10 }}><FilterPills label="Group" options={[['all', 'All', { count: x.boughtUsed.length }], ...BU_GROUPS.map(g => [g, g.replace('-bought', ''), { count: counts[g] }])]} value={p.buChip} onChange={p.setBuChip} /></div> : <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>{chip('all', 'All', x.boughtUsed.length)}{BU_GROUPS.map(g => chip(g, g.replace('-bought', ''), counts[g]))}</div>}
         <ProgList className="pc-list pkg-bu" items={list} render={line} resetKey={`${p.buChip}|${list.length}`} empty="Nothing in this group." />
       </>}
     </DCard>

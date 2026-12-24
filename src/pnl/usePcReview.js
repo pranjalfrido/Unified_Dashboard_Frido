@@ -57,7 +57,7 @@ export function usePcReview({ source, d, reload }) {
   // "Approve & next": the next item at the same level (to review → also flagged), then any open one.
   const nextOpen = k => { const i = items.findIndex(x => x.k === k), cur = items[i]; const ok = x => x.status === 'open' && x.k !== k && x.tier === (cur?.tier || 'check'); return items.slice(i + 1).find(ok) || items.find(ok) || items.find(x => x.status === 'open' && x.k !== k) || null }
   return { can, isAdmin: !!d?.review?.isAdmin, summary: d?.review || null, month, open, setOpen, data, loading: (open || want) && !!qKey && !data && !q.error, error: q.key === qKey ? q.error : null,
-    items, itemOf, nextOpen, busy, ver, ensure, ...api }
+    items, itemOf, nextOpen, busy, ver, ensure, retry: () => setVer(v => v + 1), ...api }
 }
 
 // Plain one-line text for an adjustment (log, trail).

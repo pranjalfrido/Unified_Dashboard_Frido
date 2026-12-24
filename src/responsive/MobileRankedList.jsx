@@ -3,7 +3,7 @@ import { C } from '../utils.js'
 import BottomSheet from './BottomSheet.jsx'
 import RankedRow from './RankedRow.jsx'
 import FullScreenList from './FullScreenList.jsx'
-import { rankItems, barMax, barPctOf } from './rankSort.js'
+import { rankItems, barMax, barPctOf, liveSorts } from './rankSort.js'
 
 // Ranked list for record-style tables on phones (mockups/sales_mobile_mockup.html "Categories &
 // products"). Reusable:
@@ -24,7 +24,8 @@ import { rankItems, barMax, barPctOf } from './rankSort.js'
 //   scopeFor    sortKey => { keep: item => bool, label } | null: rank only the kept items for that sort
 //               (e.g. P&L % sorts skip tiny products), with a "Show all" link to include the rest
 //   rowLayout   passed to RankedRow ('line' = P&L one-line rows)
-export default function MobileRankedList({ title, noun = 'items', items, itemKey, sorts, defaultSort, name, sub, secondary, details, searchText, groupOf, topN = 10, sheetSubtitle, emptyText = 'No data for this period', compact = false, badge, subBadge, valueColor, renderSheet, onSelect, flipOnRetap = false, scopeFor, rowLayout }) {
+//   keepEmptySorts  show every sort chip, even one that is "—" on all rows (default: such chips are hidden)
+export default function MobileRankedList({ title, noun = 'items', items, itemKey, sorts, defaultSort, name, sub, secondary, details, searchText, groupOf, topN = 10, sheetSubtitle, emptyText = 'No data for this period', compact = false, badge, subBadge, valueColor, renderSheet, onSelect, flipOnRetap = false, scopeFor, rowLayout, keepEmptySorts = false }) {
   const M = C.m
   const [sortKey, setSortKey] = useState(defaultSort || sorts[0].key)
   const [dir, setDir] = useState('desc')
@@ -33,6 +34,7 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
   const [selected, setSelected] = useState(null)
 
   const sort = sorts.find(s => s.key === sortKey) || sorts[0]
+  const chipSorts = useMemo(() => (keepEmptySorts ? sorts : liveSorts(items, sorts, sortKey)), [keepEmptySorts, items, sorts, sortKey])
   const scope = scopeFor?.(sort.key) || null
   const pool = useMemo(() => (scope && !scopeAll ? items.filter(scope.keep) : items), [items, scope, scopeAll])
   const ranked = useMemo(() => rankItems(pool, sort.value, dir), [pool, sort, dir])
@@ -44,15 +46,15 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
   return (
     <div className="ranked-list">
       {title && <div style={{ fontSize: M.type.cardTitle, fontWeight: 700, color: M.ink }}>{title}</div>}
-      <div className="ranked-list-line" style={{ fontSize: 12, color: M.muted, marginTop: 2 }}>
+      {items.length > 0 && <div className="ranked-list-line" style={{ fontSize: 12, color: M.muted, marginTop: 2 }}>
         {`Top ${Math.min(topN, ranked.length)} of ${ranked.length} ${noun} · by ${sort.label}${flipOnRetap ? (dir === 'desc' ? ' · highest first' : ' · lowest first') : ''}`}
         {scope && (scopeAll
           ? <> · all {noun} · <button type="button" onClick={() => setScopeAll(false)} style={linkStyle}>{scope.label} only</button></>
           : <> · {scope.label} · <button type="button" onClick={() => setScopeAll(true)} style={linkStyle}>Show all</button></>)}
-      </div>
+      </div>}
 
-      <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '10px -16px 2px', padding: '2px 16px', scrollbarWidth: 'none' }}>
-        {sorts.map(s => {
+      {items.length > 0 && <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '10px -16px 2px', padding: '2px 16px', scrollbarWidth: 'none' }}>
+        {chipSorts.map(s => {
           const on = s.key === sortKey
           return (
             <button key={s.key} type="button" aria-pressed={on} onClick={() => pickSort(s.key)}
@@ -60,7 +62,7 @@ export default function MobileRankedList({ title, noun = 'items', items, itemKey
                 fontSize: compact ? 12 : 12.5, fontWeight: on ? 700 : 500, fontFamily: 'var(--font)', cursor: 'pointer' }}>{s.label}</button>
           )
         })}
-      </div>
+      </div>}
 
       {!visible.length && <div style={{ padding: '16px 0', textAlign: 'center', color: M.muted, fontSize: 13 }}>{emptyText}</div>}
       <div>

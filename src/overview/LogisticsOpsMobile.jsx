@@ -33,9 +33,9 @@ function GroupLabel({ children, style }) {
 }
 const cardTitle = { fontSize: M.type.cardTitle, fontWeight: 700, color: M.ink }
 
-function Tile({ k, value, cur, prevValue, loading, hidden, dataLoading }) {
+function Tile({ k, value, cur, prevValue, loading, hidden, dataLoading, immature }) {
   const meta = METRICS[k]
-  return <KpiTile label={meta.label} value={value} loading={dataLoading} def={meta.def} status={metricStatus(k, cur)} lowerIsBetter={!!meta.lowerIsBetter}
+  return <KpiTile label={meta.label} value={value} loading={dataLoading} def={meta.def} status={immature ? null : metricStatus(k, cur)} lowerIsBetter={!!meta.lowerIsBetter}
     delta={pctChange(cur, prevValue)} deltaLoading={loading} deltaHidden={hidden} />
 }
 
@@ -82,7 +82,7 @@ function SlaBar({ label, value, num, den, loading }) {
 
 // dataLoading: /api/logistics has not answered yet - every value shows a skeleton (logisticsMetrics()
 // of no data is all zeros, which must never be shown as if it were data).
-export default function LogisticsOpsMobile({ m, prev, prevStatus, badgeText, info, showTitle = true, twoCol = false, dataLoading = false }) {
+export default function LogisticsOpsMobile({ m, prev, prevStatus, badgeText, info, showTitle = true, twoCol = false, dataLoading = false, immature = false }) {
   const [flow, setFlow] = useState('fwd')
   const loading = prevStatus === 'loading'
   // All or none per card: no previous-period data (error / flag off) → no ▲/▼ on the whole card.
@@ -110,7 +110,7 @@ export default function LogisticsOpsMobile({ m, prev, prevStatus, badgeText, inf
 
   const tiles = (keys) => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-      {keys.map(([k, cur, prevV]) => <Tile key={k} k={k} value={pct(cur)} cur={cur} prevValue={prevV} loading={loading} hidden={hidden} dataLoading={dataLoading} />)}
+      {keys.map(([k, cur, prevV]) => <Tile key={k} k={k} value={pct(cur)} cur={cur} prevValue={prevV} loading={loading} hidden={hidden} dataLoading={dataLoading} immature={immature} />)}
     </div>
   )
 

@@ -2,6 +2,15 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { C, fmtN, pct } from '../utils.js'
 import { fmtSigned as fmt } from './pnlUtils.js'
 import { useIsMobile } from '../responsive/useBreakpoint.js'
+import { KPICard, Card, GROUP_OPTS, getGroupKey, ComposedChart, AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, chartLegendProps } from '../components.jsx'
+import PnLFinancialTable from './PnLFinancialTable.jsx'
+import InfoPopover from '../responsive/InfoPopover.jsx'
+import { buildFinancialRows } from './financialRows.js'
+import { useMarginRules } from '../responsive/useMarginRules.js'
+import WatchlistCard from '../responsive/WatchlistCard.jsx'
+import MarginMatrix from '../responsive/MarginMatrix.jsx'
+import BiggestFixes from '../responsive/BiggestFixes.jsx'
+import PnLMobileView from './PnLMobileView.jsx'
 
 // value === NOT_AVAILABLE (a card with no number): no sparkline, compact muted text that fits a 375px row.
 // One wording per meaning on the KPI cards (fix/pnl-data): "Not available" = no number can be shown
@@ -51,16 +60,6 @@ function PnLSparkKpiCard({ label, value, sparkData = [], accent }) {
     </div>
   )
 }
-import { KPICard, Card, GROUP_OPTS, getGroupKey, ComposedChart, AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, chartLegendProps } from '../components.jsx'
-import PnLFinancialTable from './PnLFinancialTable.jsx'
-import InfoPopover from '../responsive/InfoPopover.jsx'
-import { buildFinancialRows } from './financialRows.js'
-import { useMarginRules } from '../responsive/useMarginRules.js'
-import WatchlistCard from '../responsive/WatchlistCard.jsx'
-import MarginMatrix from '../responsive/MarginMatrix.jsx'
-import BiggestFixes from '../responsive/BiggestFixes.jsx'
-import PnLMobileView from './PnLMobileView.jsx'
-
 // Metric registry for the trend chart's slicer — order here is the canonical order everywhere
 // (legend, tooltip, checklist) so it always matches PnLFinancialTable.jsx's column order
 // (Gross(Inc) → Gross(Ex) → Units → Returns% → COGS% → GM% → SnD% → CM1% → CM2%). `axis: 'rev'`
@@ -192,7 +191,7 @@ function PnLWaterfallCard({ gross, net, gm, cm1, cm2, showMarketing, actualNet =
 // (deliberately NOT extending that component: it's shared with the Sales tab, and adding %-based
 // margin lines there would risk changing Sales tab charts too) plus a metric slicer letting the
 // user pick any combination of Gross/Net/Returns%/COGS%/GM%/SnD%/CM1%/CM2%/Units to plot, auto-
-// split across ₹/units/% axes by metric type. dailyPnL (day-wise settlement/margin-slab
+// split across ₹/units/% axes by metric type. dailyPnL (day-wise settlement/stock-movement
 // attribution — see amzSC.dailyPnLBySku / amzVCMatrix.dailyPnLBySku in api/bq.js) supplies the
 // %-based metrics; only Amazon populates it today, so the %-metric checkboxes are simply absent
 // (not shown, not just disabled) for any channel without it — nothing to slice that doesn't exist.
@@ -371,7 +370,7 @@ function PnLTrendCard({ title, daily, dailyPnL, grossColor, grossGradId, boxHeig
 // simpler 5-card row (Gross/Net/Returns/Orders/AOV-ASP), unchanged.
 // dailyPnL: optional day-wise series (see api/bq.js amzSC.dailyPnLBySku/amzVCMatrix.dailyPnLBySku)
 // that adds SnD%/GM%/CM1% lines to the trend chart — both currently only populated for Amazon.
-export default function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prevGross, prevReturnRev, prevOrders, subCatData, skuData, adSpendMap, sndBySku, daily, dailyPnL, kpiSummary, prevSummary, grossOfTotalPct, grossColor = C.acc, gradId = 'pnlGrossGrad', showMarketing = true, noReturnAccent = false, includeUnmatched = false, mobilityNetBySubCat = {}, netScale = 1, hideTrendUnits = false, cogsMonthlyMap, startDate, endDate, hasReturnBreakdown = true, inProgress = null, returnsNotCaptured = false, spendAllocated = false, estimatedDays = 0, creditNotesStep = false, marginInfo = null, tab, onSimulate, simulateLabel, mobileLayout = false, mobileExtras = null }) {
+export default function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prevGross, prevReturnRev, prevOrders, subCatData, skuData, adSpendMap, sndBySku, daily, dailyPnL, kpiSummary, prevSummary, grossOfTotalPct, grossColor = C.acc, gradId = 'pnlGrossGrad', showMarketing = true, noReturnAccent = false, includeUnmatched = false, mobilityNetBySubCat = {}, netScale = 1, hideTrendUnits = false, cogsMonthlyMap, startDate, endDate, hasReturnBreakdown = true, inProgress = null, returnsNotCaptured = false, spendAllocated = false, estimatedDays = 0, creditNotesStep = false, creditNote = null, marginInfo = null, tab, onSimulate, simulateLabel, mobileLayout = false, mobileExtras = null, offlinePnl = null, offlineSubRows = null }) {
   const isMob = useIsMobile()
   // Margin watchlist / matrix / biggest fixes (PNL_MASTER_PLAN.md Part B §3): read the Financial View's
   // own rows, so every % here is the table's. The rules are off on In-progress tabs (no new
@@ -490,10 +489,12 @@ export default function PnLChannelTab({ title, note, gross, net, units, orders, 
 
   if (mobileLayout && mobileExtras) {
     return (
-      <PnLMobileView tab={tab} title={title} {...mobileExtras} start={startDate} end={endDate} gross={gross} net={net} units={units} returnRev={returnRev} prevGross={prevGross}
+      <PnLMobileView tab={tab} title={title} {...mobileExtras} start={startDate} end={endDate} gross={gross} net={net} units={units} orders={orders} returnRev={returnRev} prevGross={prevGross}
+        creditNote={creditNote} creditNotesStep={creditNotesStep} estimatedDays={estimatedDays}
         daily={daily} dailyPnL={dailyPnL} kpiSummary={kpiSummary} prevSummary={prevSummary} showMarketing={showMarketing} spendAllocated={spendAllocated}
         returnsNotCaptured={returnsNotCaptured} inProgress={inProgress} actualNet={actualNet} margin={margin} fvRows={fvRows}
-        adSpendReal={showMarketing && !spendAllocated && adSpendMap != null} onSimulate={onSimulate} simulateLabel={simulateLabel} />
+        adSpendReal={showMarketing && !spendAllocated && adSpendMap != null} onSimulate={onSimulate} simulateLabel={simulateLabel}
+        offlinePnl={offlinePnl} offlineSubRows={offlineSubRows} />
     )
   }
 

@@ -1,6 +1,7 @@
 /* global process */
 import { getAdminClient } from './_auth.js'
 import { computePhase2Alerts } from '../src/alerts/phase2Rules.js'
+import { overlayStatus, STATUS_FILE } from '../src/dataStatus.js'
 
 // The alerts bell's two precomputed inputs (public/alerts-data.json, public/alerts-phase2.json) hold every channel's
 // numbers. They are no longer served to the browser (admin only in api/_permissionMap.js); this route reads them on the
@@ -22,7 +23,13 @@ async function readStatic(name, req) {
   const proto = req.headers?.['x-forwarded-proto'] || 'https'
   const r = await fetch(`${proto}://${host}/${name}`, { headers: { 'x-cron-secret': secret } })
   if (!r.ok) throw new Error(`${name} ${r.status}`)
-  return r.json()
+  const j = await r.json()
+  // the hourly job commits a data file only when its content changed: its own generatedAt can be old, public/data-status.json has today's
+  try {
+    const sr = await fetch(`${proto}://${host}/${STATUS_FILE}`, { headers: { 'x-cron-secret': secret } })
+    if (sr.ok) return overlayStatus(await sr.json(), name, j)
+  } catch { /* no status file: the file's own stamps */ }
+  return j
 }
 
 export function filterAlertsData(d, can) {

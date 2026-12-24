@@ -3,16 +3,17 @@
 // the page's kpiSummary through its existing summaryOnly/onSummary hook) into vendor/pnl/pnl-bundle.mjs.
 // The P&L formulas are therefore the page's own code, not a re-implementation.
 //   npm run vendor:pnl                               (= git fetch origin main + node scripts/build-pnl-bundle.mjs origin/main)
-//   node scripts/build-pnl-bundle.mjs [gitRef]      (default origin/main)
+//   node scripts/build-pnl-bundle.mjs [gitRef]      (default origin/main; works from PowerShell and Git Bash)
 // It also writes vendor/pnl/inputs.json: every dashboard source file esbuild bundled, with its git blob id at gitRef.
 // scripts/test-pnl-vendor-drift.mjs fails when any of those files differs on main, i.e. when the copy is older than main's P&L code.
 // After a rebuild, compare the numbers with scripts/compare-pnl-vendor.mjs (old vs new snapshot) before deploying.
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
 import { createHash as hash } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { build } from 'esbuild';
+import { exportFromGit } from './gitExport.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
@@ -20,8 +21,9 @@ const ref = process.argv[2] || 'origin/main';
 const work = path.join(here, '..', '.pnl-src');
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
-const workPosix = work.split(path.sep).join('/');
-execSync(`git archive ${ref} src api | tar --force-local -x -C "${workPosix}"`, { cwd: repo, stdio: 'inherit', shell: 'bash' });
+// api/_d2cNet.js: PnLPage imports it (D2C net option C + the Mobility whitelist guard). It imports ./_resolvedAgg.js (also listed).
+// Extracted with git alone (scripts/gitExport.mjs), no tar and no shell: works from PowerShell, cmd and Git Bash.
+exportFromGit(repo, ref, ['src', 'api/_pnlAgg.js', 'api/_resolvedAgg.js', 'api/_d2cNet.js'], work);
 
 // the one patch: expose kpiSummary (CM1 %, COGS %, marketing % …) through the page's own onSummary callback
 const pagePath = path.join(work, 'src', 'pnl', 'PnLPage.jsx');
@@ -63,13 +65,13 @@ const result = await build({
   banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
 });
 const sha = hash('sha256').update(readFileSync(path.join(here, '..', 'vendor', 'pnl', 'pnl-bundle.mjs'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');   // LF-normalised (see test-pnl-vendor-drift.mjs)
-const srcSha = execSync(`git rev-parse ${ref}`, { cwd: repo }).toString().trim();
+const srcSha = execFileSync('git', ['rev-parse', ref], { cwd: repo }).toString().trim();
 writeFileSync(path.join(here, '..', 'vendor', 'pnl', 'SOURCE.txt'), `source: ${ref} @ ${srcSha}\nbundle sha256: ${sha}\nTEMPORARY copy of PnLPage logic — replace with a shared module (docs/BACKLOG.md)\n`);
 // Every dashboard file that went into the bundle, with its blob id at ref: scripts/test-pnl-vendor-drift.mjs compares these with main.
 const inputs = Object.keys(result.metafile.inputs)
   .map(f => path.relative(work, path.resolve(f)).split(path.sep).join('/'))
   .filter(f => /^(src|api)\//.test(f)).sort()
-  .map(f => ({ path: f, blob: execSync(`git rev-parse "${ref}:${f}"`, { cwd: repo, env: { ...process.env, MSYS_NO_PATHCONV: '1' } }).toString().trim() }));
+  .map(f => ({ path: f, blob: execFileSync('git', ['rev-parse', `${ref}:${f}`], { cwd: repo }).toString().trim() }));
 if (!inputs.some(i => i.path === 'src/pnl/PnLPage.jsx')) throw new Error('inputs list is missing src/pnl/PnLPage.jsx');
 writeFileSync(path.join(here, '..', 'vendor', 'pnl', 'inputs.json'), JSON.stringify({ ref, commit: srcSha, inputs }, null, 1) + '\n');
 rmSync(work, { recursive: true, force: true });

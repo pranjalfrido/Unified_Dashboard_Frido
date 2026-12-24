@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { C } from '../../utils.js'
-import { fmtNum, fmtInt, exportCsv } from '../theme.jsx'
+import { fmtInt, exportCsv } from '../theme.jsx'
+import { rsTotal } from '../../responsive/phoneMoney.js'
 import MobilePageHeader from '../../responsive/MobilePageHeader.jsx'
 import HeaderFilterButton from '../../responsive/HeaderFilterButton.jsx'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
@@ -10,7 +11,7 @@ import BottomSheet from '../../responsive/BottomSheet.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
 import FilterSheet from '../../responsive/FilterSheet.jsx'
 import CollapsibleSection from '../../responsive/CollapsibleSection.jsx'
-import Skeleton from '../../responsive/Skeleton.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import { Card, KV, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { stockedSkus, AGE_BUCKETS, ageOf, oosSummary, lossByCategory, lossByAge, OOS_EXPORT_COLS } from '../oosData.js'
@@ -24,7 +25,8 @@ const OUT30 = '30+'   // the "Out 30+ days" watch row = the 31-60 d and 60+ d bu
 const TOP = 10
 
 const inr = n => (n == null ? '—' : '₹' + Math.round(n).toLocaleString('en-IN'))
-const inrShort = n => (n == null || n === 0 ? '—' : '₹' + fmtNum(n))
+const inrShort = n => (n == null || n === 0 ? '—' : rsTotal(n))
+const inrTot = n => (n == null ? '—' : rsTotal(n))
 const dt = iso => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—')
 const dec = n => (n == null ? '—' : n >= 10 ? Math.round(n).toLocaleString('en-IN') : n.toFixed(2))
 // Days-out colour, the same thresholds as the laptop table (30+ red, 7+ amber).
@@ -35,8 +37,8 @@ const inAge = (r, age) => (age === OUT30 ? r.daysOos >= 31 : ageOf(r.daysOos) ==
 const ageLabel = age => (age === OUT30 ? 'Out 30+ days' : `${age} out`)
 
 const SORTS = [
-  { key: 'loss', label: 'Loss so far', value: r => r.lossToDate || 0, format: r => inr(r.lossToDate) },
-  { key: 'day', label: 'Loss / day', value: r => r.dailyLoss || 0, format: r => `${inr(r.dailyLoss)}/day` },
+  { key: 'loss', label: 'Loss so far', value: r => r.lossToDate || 0, format: r => inrTot(r.lossToDate) },
+  { key: 'day', label: 'Loss / day', value: r => r.dailyLoss || 0, format: r => `${inrTot(r.dailyLoss)}/day` },
   { key: 'days', label: 'Days out', value: r => r.daysOos, format: r => `${r.daysOos} d` },
 ]
 
@@ -58,7 +60,7 @@ function SkuRow({ r, onOpen, last }) {
         <span style={{ display: 'block', fontSize: 13, fontWeight: 700, letterSpacing: '.01em' }}>{r.sku}</span>
         <span style={{ display: 'block', fontSize: 12, color: M.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subCat(r)}</span>
         <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 3 }}>
-          <b style={{ color: daysColor(r.daysOos) }}>{r.daysOos} d out</b> · {inr(r.dailyLoss)}/day
+          <b style={{ color: daysColor(r.daysOos) }}>{r.daysOos} d out</b> · {inrTot(r.dailyLoss)}/day
           {flag && <span style={{ display: 'block', color: M.amber, marginTop: 2 }}>{flag}</span>}
         </span>
       </span>
@@ -76,8 +78,8 @@ function SkuSheet({ r, onClose }) {
     <BottomSheet open={!!r} onClose={onClose} title={r?.sku || ''} subtitle={r ? `${subCat(r)} · ${r.category}` : null}>
       {r && (
         <KV items={[
-          { label: 'Loss so far', value: inr(r.lossToDate), color: M.down },
-          { label: 'Loss / day', value: inr(r.dailyLoss) },
+          { label: 'Loss so far', value: inrTot(r.lossToDate), color: M.down },
+          { label: 'Loss / day', value: inrTot(r.dailyLoss) },
           { label: 'Days out', value: <span style={{ color: daysColor(r.daysOos) }}>{r.daysOos}<span style={{ display: 'block', fontSize: 12, fontWeight: 400, color: M.muted }}>since {dt(r.oosSince)} · {r.oosSource === 'D2C sales stop' ? 'D2C sales stop' : 'stock'}</span></span> },
           { label: 'Avg daily sale', value: <>{dec(r.avgDailySale)}{flag && <span style={{ display: 'block', fontSize: 12, fontWeight: 400, color: M.amber }}>{flag}</span>}</> },
           { label: 'ASP', value: inr(r.asp) },
@@ -89,7 +91,7 @@ function SkuSheet({ r, onClose }) {
   )
 }
 
-export default function OosLossMobile({ open, onClose, data, error }) {
+export default function OosLossMobile({ open, onClose, data, error, onRetry }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   const [cats, setCats] = useState([])
@@ -131,6 +133,8 @@ export default function OosLossMobile({ open, onClose, data, error }) {
   const ageTotal = byAge.reduce((t, b) => t + b.loss, 0)
   const pctOf = (v, t) => (t > 0 ? `${Math.round((v / t) * 100)}%` : '')
   const out30 = useMemo(() => oosSummary(scoped.filter(r => r.daysOos >= 31 && (!cats.length || cats.includes(r.category)))), [scoped, cats])
+  // Loss until restock (desktop OosDesktopV2): loss per day x item-master lead time, SKUs with a lead time only
+  const restock = useMemo(() => { const w = rows.filter(r => r.lossTillRestock != null); return w.length ? w.reduce((t, r) => t + r.lossTillRestock, 0) : null }, [rows])
   const sort = SORTS.find(s => s.key === sortKey)
   const sorted = useMemo(() => [...rows].sort((a, b) => sort.value(b) - sort.value(a)), [rows, sort])
   const categories = useMemo(() => {
@@ -157,6 +161,7 @@ export default function OosLossMobile({ open, onClose, data, error }) {
     { key: 'skus', label: 'SKUs out', value: fmtInt(s.skus) || '0', def: 'SKUs with no stock in live warehouses today that sold (B2C) in the last 180 days.' },
     { key: 'day', label: 'Loss / day', value: inrShort(s.daily), def: 'Avg daily sale × ASP, added up: what each further day out of stock costs.' },
     { key: 'asp', label: 'Avg ASP', value: s.avgAsp == null ? '—' : inr(s.avgAsp), def: `Average selling price across ${s.aspSkus} SKUs (simple average of their 180-day ASPs).` },
+    { key: 'restock', label: 'Loss until restock', tileLabel: 'Until restock', value: restock == null ? '—' : inrShort(restock), def: 'Loss per day × the item-master lead time: what is lost before a PO raised today arrives (SKUs with a lead time only).' },
     { key: 'days', label: 'Avg days out', value: s.skus ? `${Math.round(s.avgDays)} days` : '—', def: `Average out-of-stock streak; the longest is ${s.maxDays} days.` },
   ]
   const menu = {
@@ -182,15 +187,16 @@ export default function OosLossMobile({ open, onClose, data, error }) {
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: `10px max(12px, var(--safe-right)) calc(20px + var(--safe-bottom)) max(12px, var(--safe-left))` }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {error && <Card><div style={{ fontSize: 13, color: M.down }}>Could not load: {error}</div></Card>}
+        {error && <CardState m error={error} retry={onRetry} shape="hero" />}
         {!data && !error && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, pointerEvents: 'none' }} aria-busy="true" aria-label="Loading out-of-stock loss">
-            <Skeleton width="100%" height={232} radius={M.radius.card} /><Skeleton width="100%" height={56} radius={14} /><Skeleton width="100%" height={300} radius={M.radius.card} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <CardState m loading shape="hero" tiles={0} height={232} label="Loading out-of-stock loss" />
+            <CardState m loading shape="list" rows={5} label="Loading out-of-stock loss" />
           </div>
         )}
 
         {data && <>
-          <MasterTrendCard metrics={metrics} layout={layout} summary={false} />
+          <MasterTrendCard metrics={metrics} layout={layout} summary={false} fillLast />
 
           {/* Watch row: SKUs out for more than 30 days (31-60 d and 60+ d) - filters the list. */}
           <button type="button" onClick={() => { setAge(OUT30); toList() }} aria-pressed={age === OUT30}

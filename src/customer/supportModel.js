@@ -22,6 +22,8 @@ export const trimPunct = x => String(x ?? '').replace(/[.\s]+$/, '')
 // C7 (Suraj 27 Oct): cs_dashboard_unified rebuilds at 11:00 IST, so before then "yesterday" is
 // still loading. True when the Day view's latest day is yesterday (IST) and it is before 11:00 IST.
 export const SUPPORT_LOAD_NOTE = "Yesterday's support data loads at 11:00 IST"
+// Round 5 item 6: the Day view's latest day is today (IST): a partial day. Desktop only (greys the changes, no best/low claims).
+export const latestIsToday = (grain, latestKey, now = new Date()) => grain === 'day' && !!latestKey && latestKey === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now)
 export function yesterdayStillLoading(grain, latestKey, now = Date.now()) {
   if (grain !== 'day' || !latestKey) return false
   const ist = new Date(now + 330 * 60000)
@@ -69,6 +71,11 @@ export function buildModel(data) {
     agents: agents[p] || {},
   }))
 }
+
+// Index of the newest period that has a real value (null / NaN / Infinity are skipped), or -1.
+// The First response tile uses it: the newest period (today, or yesterday before the 11:00 IST
+// rebuild) holds no agent replies yet, which used to blank the whole tile.
+export const lastValueIdx = (values) => { for (let i = (values?.length || 0) - 1; i >= 0; i--) { const v = values[i]; if (v != null && isFinite(v)) return i } return -1 }
 
 // avg of a sum/count pair on a ticket row
 export const avg = (row, sum, n) => (row && row[n] ? row[sum] / row[n] : null)

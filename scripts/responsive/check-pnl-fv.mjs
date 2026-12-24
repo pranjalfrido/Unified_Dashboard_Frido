@@ -16,7 +16,7 @@ const VIEWS = [
   ['all'], ['shopify'], ['shopify', 'MyFrido'], ['shopify', 'Mobility'], ['ebo'],
   ['amazon'], ['amazon', 'Seller Central'], ['amazon', 'Vendor Central'], ['flipkart'], ['blinkit'], ['cred'], ['firstcry'],
   ['instamart'], ['zepto'], ['myntra'], ['international'],
-  ['offline'], ['offline', 'B2B'], ['offline', 'Stockist'], ['offline', 'MT GT'], ['offline', 'Miscellaneous', 'Misc'],
+  ['offline'], ['offline', 'B2B'], ['offline', 'Stockist'], ['offline', 'Miscellaneous', 'Misc'],
 ]
 const LAPTOP_COL = { Revenue: 'Gross', 'Net revenue': 'Net', 'Returns %': 'Ret', 'COGS %': 'COGS', 'GM %': 'GM', 'SnD %': 'SnD', 'CM1 %': 'CM1', ROAS: 'ROAS', 'CM2 %': 'CM2' }
 const money = s => {

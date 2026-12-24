@@ -30,13 +30,13 @@ export function ledgers(k, p) {
       { label: 'New customers', cur: k.newCustomers || 0, prev: p.newCustomers || 0, f: 'int' },
       { label: 'Returning customers', cur: k.returningCustomers || 0, prev: p.returningCustomers || 0, f: 'int' },
       { label: 'ROAS', cur: k.roas || 0, prev: p.roas || 0, f: 'x' },
-      { label: 'CAC', cur: k.cac || 0, prev: p.cac || 0, f: 'money', lowerBetter: true },
+      { label: 'CAC', cur: k.cac || 0, prev: p.cac || 0, f: 'unit', lowerBetter: true },
     ] },
     { title: 'Revenue & lifetime value', rows: [
       { label: 'Gross rev (ex GST)', cur: k.grossExcGst || 0, prev: p.grossExcGst || 0, f: 'money' },
       { label: 'Net rev (ex GST)', cur: k.netRevenue || 0, prev: p.netRevenue || 0, f: 'money' },
       { label: 'Repeat rev %', cur: (k.repeatRevenueRate || 0) * 100, prev: (p.repeatRevenueRate || 0) * 100, f: 'pct' },
-      { label: 'LTV (12-mo revenue)', cur: k.ltv12 || 0, prev: pLtv12, f: 'money', noPrev: !pLtv12 },
+      { label: 'LTV (12-mo revenue)', cur: k.ltv12 || 0, prev: pLtv12, f: 'unit', noPrev: !pLtv12 },
       { label: 'LTV : CAC', cur: k.ltvCac || 0, prev: pLtvCac, f: 'x', noPrev: !pLtvCac },
     ] },
   ]

@@ -17,9 +17,9 @@ const raws = (text, section) => {
 };
 const raw = c => Number((/\(raw (-?\d+)\)/.exec(c) || [])[1]);
 
-if (!existsSync(pub('pnl-data')) || !existsSync(pub('pnl-data-lastmonth'))) { console.log('test-period-compare: committed data files not found, skipped'); process.exit(0); }
+const { pinnedPublic } = await import('./fixtures/pin.mjs');   // the pinned commit's files, not the hourly-rewritten working copy
 const files = {};
-for (const f of ['pnl-data-lastmonth', 'pnl-data']) { files[f] = JSON.parse(readFileSync(pub(f), 'utf8')); captureSalesDaily(f, files[f]); }
+for (const f of ['pnl-data-lastmonth', 'pnl-data']) { files[f] = JSON.parse(pinnedPublic(`${f}.json`)); captureSalesDaily(f, files[f]); }
 const cov = salesDailyCoverage();
 ok(cov.start <= '2026-11-01' && cov.end >= '2026-12-07', JSON.stringify(cov));
 const pageDaily = new Map([...files['pnl-data-lastmonth'].shopify.daily, ...files['pnl-data'].shopify.daily].map(r => [r.date, r]));

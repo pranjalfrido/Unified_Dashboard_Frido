@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { C, fmtN } from '../utils.js'
+import { BAR_ONE } from '../shell/seriesPalette.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import { Card, Chips, ShowAllButton } from '../responsive/CardKit.jsx'
@@ -20,6 +21,8 @@ import {
   ttrColumns, AGE_BUCKETS, pendencyRows, driverRows, DOW, MAIN, per100, reasonLink,
 } from './supportModel.js'
 import { yesterdayStillLoading, SUPPORT_LOAD_NOTE } from './supportModel.js'
+import { CardState, MReloadVeil } from '../shell/Skeleton.jsx'
+import { daysOfPeriod, istYesterdayKey } from './supportParity.js'
 
 // Customer Support below 1024px (CUSTOMER_MASTER_PLAN.md Part B §B4 / B4a / B4b, mockups/customer_mockup.html).
 // Display only. Everything is read from the laptop's own model (supportModel.js): the Detailed KPI sheets
@@ -52,6 +55,7 @@ export default function CustomerSupportMobile(p) {
 
   // ── master card: same values and change rule as the laptop KPI cards ──
   const all = q => q.t('All')
+  const yest = istYesterdayKey()
   const kp = [
     { key: 'int', label: 'Interactions', get: q => all(q)?.interactions, f: int, good: null },
     { key: 'uniq', label: 'Unique customers', get: q => all(q)?.unique_int, f: int, good: null },
@@ -59,8 +63,15 @@ export default function CustomerSupportMobile(p) {
     { key: 'itu', label: 'Interactions per unit (ITU)', tileLabel: 'ITU', get: q => div(all(q)?.interactions, q.orders?.units), f: ratio, good: 'down' },
     { key: 'mcr', label: 'MCR (multiple contact)', tileLabel: 'MCR', get: q => div(all(q)?.tasks, all(q)?.interactions), f: pctF, good: 'down' },
     { key: 'fcr', label: 'FCR (first contact)', tileLabel: 'FCR', get: q => fcr(all(q)), f: pctF, good: 'up' },
-    { key: 'frt', label: 'Chat agent FRT', get: q => avg(q.t('Chat'), 'afrt_sum', 'afrt_n'), f: dur, good: 'down' },
+    { key: 'frt', label: 'First response', get: q => avg(q.t('Chat'), 'afrt_sum', 'afrt_n'), f: dur, good: 'down' },
     { key: 'esc', label: 'Escalation rate', get: q => div(all(q)?.escalations, all(q)?.interactions), f: pctF, good: 'down' },
+    // Desktop headline tiles (SupportHeadV2): same expressions
+    { key: 'tpd', label: 'Tickets per day', get: q => div(all(q)?.interactions, daysOfPeriod(grain, q.key, yest)), f: v => (v == null || !isFinite(v) ? '—' : int(v)), good: null,
+      def: 'Interactions in the period ÷ days of the period so far (an unfinished week or month counts up to yesterday).' },
+    { key: 'art', label: 'Avg resolution time', tileLabel: 'Avg resolution', get: q => avg(all(q), 'res_sum', 'res_n'), f: hrs, good: 'down',
+      def: 'Average time from ticket created to resolved or closed, over the tickets of the period that are resolved (all channels). Lower is better.' },
+    { key: 'ans', label: 'Callers answered', get: q => div(q.calls?.unique_answered, q.calls?.unique_calls), f: pctF, good: 'up',
+      def: 'Unique callers with at least one answered call (Ozonetel inbound line).' },
   ]
   const rows = trendModel.map(q => ({ date: grain === 'month' ? `${q.key}-01` : q.key, ...Object.fromEntries(kp.map(k => [k.key, k.get(q) ?? null])) }))
   const dayLoading = yesterdayStillLoading(grain, latest?.key) // C7: grey changes, strip on top
@@ -74,7 +85,11 @@ export default function CustomerSupportMobile(p) {
       point: r => r[k.key], fmtPoint: k.f,
     }
   }
-  const metrics = kp.map(metric)
+  const pend = watch?.rules?.find(r => r.id === 'pending')
+  const subs = { art: `${int(all(latest)?.res_n)} resolved tickets`, ans: latest.calls ? `of ${int(latest.calls.unique_calls)} callers` : 'no calls', tpd: `${int(all(latest)?.interactions)} interactions` }
+  const metrics = [...kp.map(metric).map(m => (subs[m.key] ? { ...m, sub: subs[m.key] } : m)),
+    { key: 'pend', label: 'Pending beyond SLA', tileLabel: 'Pending > SLA', value: pend ? pend.valueText : '—', sub: pend ? pend.line.split(' · ')[0] : '', deltasHidden: true,
+      def: 'Parent + child tickets still open after more than 8 days (as of now, whatever dates are chosen). Same figure as the watchlist.' }]
   const gran = grain === 'month' ? 'monthly' : grain === 'week' ? 'weekly' : 'daily'
 
   // ── volume ──
@@ -102,7 +117,8 @@ export default function CustomerSupportMobile(p) {
   const g = GRAINS.find(x => x.id === grain)
 
   return (
-    <div className="cs-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24, color: M.ink }}>
+    <div className="cs-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24, color: M.ink, position: 'relative' }}>
+      {loading && <MReloadVeil label="Loading support data" />}
       <SegmentToggle options={GRAINS.map(x => ({ id: x.id, label: x.label }))} value={grain} onChange={setGrain} label="Support view" full />
       {dayLoading && <InfoStrip icon="◔" text={SUPPORT_LOAD_NOTE} detail="The support table rebuilds at 11:00 IST; until then yesterday's numbers are partial, so their changes are shown in grey." />}
       <div style={dim}>
@@ -182,7 +198,7 @@ export default function CustomerSupportMobile(p) {
                   {orders7 > 0 ? `${per100(r.cur, orders7)} per 100 orders` : 'per 100 orders: Daily view'}
                   {link && onNavigate && <> · <button type="button" onClick={() => onNavigate(link.dest)} style={{ border: 'none', background: 'none', padding: 0, color: M.green, fontSize: 12, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font)' }}>{link.label} →</button></>}
                 </div>
-                <div aria-hidden="true" style={{ height: 3, background: M.line, borderRadius: 2, marginTop: 4 }}><i style={{ display: 'block', height: '100%', width: `${r.cur / dMax * 100}%`, background: M.green, borderRadius: 2 }} /></div>
+                <div aria-hidden="true" style={{ height: 3, background: M.line, borderRadius: 2, marginTop: 4 }}><i style={{ display: 'block', height: '100%', width: `${r.cur / dMax * 100}%`, background: BAR_ONE, borderRadius: 2 }} /></div>
               </div>
             )
           })}
@@ -245,7 +261,7 @@ function Pending({ data, kind, onAll }) {
 }
 
 // ── Detailed KPIs (B4a): the laptop's sections() as they are, one sheet per section ──
-function Detailed({ dData, dModel, dGrain, setDGrain, dHidden, dBack, secs, dLoading, dError }) {
+function Detailed({ dData, dModel, dGrain, setDGrain, dHidden, dBack, secs, dLoading, dError, onRetryDetail }) {
   const [open, setOpen] = useState(null)
   const [mode, setMode] = useState('count')
   const [group, setGroup] = useState(null)
@@ -307,8 +323,8 @@ function Detailed({ dData, dModel, dGrain, setDGrain, dHidden, dBack, secs, dLoa
     <section id="csm-detailed" style={{ scrollMarginTop: 12 }}>
       <Card title="Detailed KPIs" sub={dGrain === 'day' ? 'Every KPI from the CC sheet, last 7 days' : `${gd.label}: the latest ${dGrain} may be partial`}>
         <SegmentToggle options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }]} value={dGrain} onChange={setDGrain} label="Detailed KPIs view" full />
-        {dError && <div style={{ fontSize: 13, color: M.down, marginTop: 8 }}>Couldn't load the detailed tables: {dError}</div>}
-        {!dData && dLoading && <div aria-busy="true" style={{ height: 200, borderRadius: 12, background: M.soft, marginTop: 8 }} />}
+        {dError && <div style={{ marginTop: 8 }}><CardState m error={dError} retry={onRetryDetail} shape="list" rows={3} /></div>}
+        {!dData && dLoading && <div style={{ marginTop: 8 }}><CardState m loading shape="list" rows={4} label="Loading detailed tables" /></div>}
         {dData && <div style={{ opacity: dLoading ? 0.6 : 1, marginTop: 6 }}>
           {list.map((s, i) => (
             <button key={s.id} type="button" onClick={() => openSec(s.id, s.hasPct)} className="csm-section"

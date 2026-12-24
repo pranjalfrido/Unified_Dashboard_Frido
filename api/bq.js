@@ -1,13 +1,20 @@
-import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, requestTimer } from './_bq.js'
+import { applyD2cSubChannelNet } from './_d2cNet.js'
+import { splitRollupRows, ROLLUP_KEYS, prevSummaryBySub, prevDailyBySub, catPrevBySub, subCatPrevBySub, skuPrevBySub, stateMapBySub, cityRowsBySub, regionRowsBySub, tierRowsBySub } from './_subChannelRollup.js'
+import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, eboSubChannelCondition, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
 import { buildRollingRateMap, resolveDailySkuComponents, CHANNEL_COMPONENTS } from './_returnComponents.js'
+import { MIRROR_MARKETS, MIRROR_CHANNELS, addMirrorQueries, asFirstcryRows } from '../src/config/mirrorMarkets.js'
 import { getPool } from './_db.js'
 import { getStoreIdMap, getStoreCosts, getCostForMonth, storeNameFor } from './_store_pnl.js'
 import { getPhaseDef, pickPhaseFields } from './_bqPhases.js'
 import { withAdsSplit, adsDailyByCategorySQL, adsCategoryBreakdownSQL } from './_adsSplit.js'
 import { loadSndRateSlabs, rateForWeight, loadFkSndRatecard, resolveFkRate } from './_sndRates.js'
+import { addLegacyIntlToChMap } from './_intlSplit.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { gateAdsPayload, callerAccess, withAccessMarker } from './_overviewGate.js'
+import { mayReadAdsData } from './_overviewSections.js'
+import { createRangeCache, rangeKey, isLiveRange } from './_liveRangeCache.js'
 
 // Sub-category "first order date" lookup — precomputed static file (public/subcat-first-order.json),
 // read here server-side once and cached in a module-level variable.
@@ -21,29 +28,29 @@ function loadSubCatFirstOrder() {
   return subCatFirstOrderStatic
 }
 
+// Stock-movement rate for Vendor Central and quick commerce (Blinkit/Zepto/Instamart): ₹10/kg.
+// Seller Central and D2C keep their own ₹4/kg (separate constants, unchanged).
+const PO_CHANNEL_STOCK_MOVEMENT_PER_KG = 10
+
 // Q-commerce (Blinkit/Zepto/Instamart) SnD — identical formula across all three, per user:
-// SnD = (Gross Ex GST × platform_margin%) + stock-movement cost (₹10/kg, same weight-slab
-// mechanism as Amazon VC's ₹4/kg: SUM(ItemQty*Weight_gms) for the row, rounded up to the nearest
-// slab via rateForWeight(), then (slab.weightGm/1000)*10). No returns for these 3 channels, so
-// unlike Amazon VC there's no sales-vs-returned-units split — gross/units here are already the
-// full (only) sale. margin_pct comes from the row's own LEFT JOIN to
-// Frido_Item_Master__productid_sku_mapping.platform_margin (a decimal fraction, e.g. 0.29), done
-// in the query itself since it's a flat per-product lookup, not an ASP-slab lookup like VC.
+// SnD = stock-movement cost only: SUM(ItemQty*Weight_gms) for the row, rounded up to the nearest
+// slab via rateForWeight(), then (slab.weightGm/1000) × ₹10. Changed 2026-12-21 (Suraj): the
+// fact table's selling price for these channels is now the PO rate (what Frido is paid), so the
+// platform margin is already out of revenue — the old platform_margin% component is removed so
+// it isn't deducted twice. No returns for these 3 channels, so gross/units are the full sale.
 function computeQcSnd(rows) {
   const weightSlabs = loadSndRateSlabs()
-  const STOCK_MOVEMENT_RATE_PER_KG = 10
+  const STOCK_MOVEMENT_RATE_PER_KG = PO_CHANNEL_STOCK_MOVEMENT_PER_KG
   const sndBySku = {}
   const dailyPnLBySku = []
   ;(rows || []).forEach(x => {
     const units = parseFloat(x.units) || 0
     const gross = parseFloat(x.gross) || 0
     const excRev = parseFloat(x.exc_rev) || 0
-    const marginPct = parseFloat(x.margin_pct) || 0
     const net = excRev
 
     let snd = 0
     if (excRev > 0) {
-      snd = excRev * marginPct
       const weightGm = parseFloat(x.total_weight) || 0
       if (weightGm > 0) {
         const wRate = rateForWeight(weightSlabs, weightGm)
@@ -56,43 +63,6 @@ function computeQcSnd(rows) {
     }
   })
   return { sndBySku, dailyPnLBySku }
-}
-
-// Vendor Central margin-slab card (public/vc-margin-rates.json) — VC has NO settlement report at
-// all, so unlike Seller Central's settlement-based S&D, VC's S&D is a flat margin% of Gross
-// Revenue per ASP price-slab, ANDed with a margin PERIOD: Old (through oldMarginEndDate), BAU
-// Proposed (after), or Event (any date inside vc-event-calendar.json's ranges, which wins over
-// both Old and BAU for that date regardless of which period it'd otherwise fall in).
-let vcMarginCard = null
-function loadVcMarginCard() {
-  if (vcMarginCard) return vcMarginCard
-  try {
-    const p = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'vc-margin-rates.json')
-    vcMarginCard = JSON.parse(readFileSync(p, 'utf8'))
-  } catch { vcMarginCard = { oldMarginEndDate: null, slabs: [] } }
-  return vcMarginCard
-}
-let vcEventCalendar = null
-function loadVcEventCalendar() {
-  if (vcEventCalendar) return vcEventCalendar
-  try {
-    const p = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'vc-event-calendar.json')
-    vcEventCalendar = JSON.parse(readFileSync(p, 'utf8'))
-  } catch { vcEventCalendar = [] }
-  return vcEventCalendar
-}
-// Slab convention: (minAsp, maxAsp] — lower bound EXCLUSIVE, upper bound INCLUSIVE (an ASP of
-// exactly ₹1000 falls in the 0-1000 slab, not 1000-2000). maxAsp: null means "3000 and above".
-function slabForAsp(slabs, asp) {
-  for (const s of slabs) if (asp > s.minAsp && (s.maxAsp == null || asp <= s.maxAsp)) return s
-  return slabs[slabs.length - 1] || null
-}
-// Which margin period a given OrderDate (a 'YYYY-MM-DD' string) falls into: Event wins outright
-// if the date is inside any event range; otherwise Old vs BAU is a straight date-cutoff compare.
-function vcMarginPeriodFor(orderDate, oldMarginEndDate, events) {
-  for (const ev of events) if (orderDate >= ev.start && orderDate <= ev.end) return 'event'
-  if (oldMarginEndDate && orderDate <= oldMarginEndDate) return 'old'
-  return 'bau'
 }
 
 // Server-side in-memory cache with 5-minute TTL
@@ -118,7 +88,7 @@ const FK_LATEST_TTL = 60 * 60 * 1000
 
 // v14: staged phases (fast/sales_detail/pnl_detail/ads_detail) + shopify.dailySkuCostRows removed
 // v15: pnl_detail ships pnlAgg / pnlTrend instead of the per-SKU-per-day rows; new pnl_margin phase
-const CACHE_VERSION = 15
+const CACHE_VERSION = 16
 function getCacheKey(body) {
   const { start, end, category, subCategory, sku, subChannel, voucher, channel, region, tier, state, city, country, paymentType, channelGroup, phase } = body
   return JSON.stringify({ v: CACHE_VERSION, start, end, category, subCategory, sku, subChannel, voucher, channel, region, tier, state, city, country, paymentType, channelGroup, phase: phase || null })
@@ -140,13 +110,54 @@ function setInCache(key, data) {
   cache.set(key, { data, ts: Date.now() })
 }
 
+// Ads campaigns (read-only SELECT on the ads fact table): current-period figures, previous-period spend and the product(s) / categor(ies) each campaign is
+// linked to, top 50 campaigns per platform. Used by the fast phase and by the light { adsCampaigns } request below (same SQL).
+function adsCampaignsSQL(start, end, ps, pe) {
+  return `SELECT platform, ad_type, campaign_name, spend, revenue, impressions, clicks, orders, ROUND(SAFE_DIVIDE(clicks, impressions)*100,2) AS ctr, ROUND(SAFE_DIVIDE(spend, clicks),2) AS cpc, ROUND(SAFE_DIVIDE(revenue, spend),2) AS roas, prev_spend, link_products, link_categories, n_platform FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY platform ORDER BY spend DESC) AS rn, COUNT(*) OVER (PARTITION BY platform) AS n_platform FROM (SELECT platform, ad_type, campaign_name, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', spend, 0)),0) AS spend, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', revenue, 0)),0) AS revenue, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', impressions, 0)),0) AS impressions, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', clicks, 0)),0) AS clicks, ROUND(SUM(IF(report_date BETWEEN '${start}' AND '${end}', orders, 0)),0) AS orders, ROUND(SUM(IF(report_date BETWEEN '${ps}' AND '${pe}', spend, 0)),0) AS prev_spend, STRING_AGG(DISTINCT IF(report_date BETWEEN '${start}' AND '${end}' AND target_type = 'product' AND TRIM(COALESCE(product_name, '')) != '', TRIM(product_name), NULL), '||') AS link_products, STRING_AGG(DISTINCT IF(report_date BETWEEN '${start}' AND '${end}' AND target_type = 'product' AND TRIM(COALESCE(category, '')) != '', TRIM(category), NULL), '||') AS link_categories FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN LEAST(DATE '${ps}', DATE '${start}') AND '${end}' GROUP BY platform, ad_type, campaign_name HAVING spend > 0)) WHERE rn <= 50 ORDER BY spend DESC`
+}
+function mapAdsCampaign(x) {
+  return { platform: x.platform, adType: x.ad_type, campaign: x.campaign_name, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, ctr: parseFloat(x.ctr)||0, cpc: parseFloat(x.cpc)||0, roas: parseFloat(x.roas)||0, prevSpend: parseFloat(x.prev_spend)||0, nPlatform: parseInt(x.n_platform)||0, products: x.link_products ? String(x.link_products).split('||') : [], categories: x.link_categories ? String(x.link_categories).split('||') : [] }
+}
+
+// Live-range answers (end date today or later): 10-minute per-instance cache keyed by phase + range + every filter + the caller's ad
+// visibility, single flight, admin-only bypass. See api/_liveRangeCache.js and docs/responsive/LIVE_RANGE_CACHE.md. No SQL change.
+const liveCache = createRangeCache()
+export const _liveCache = liveCache
+const captureRes = () => {
+  const r = { code: 200, body: undefined, headers: {}, setHeader(k, v) { r.headers[k] = v }, status(c) { r.code = c; return r }, json(b) { r.body = b; return r }, end() { return r } }
+  return r
+}
 export default async function handler(req, res) {
+  const b = req.body
+  if (req.method !== 'POST' || !b || typeof b !== 'object' || b.adsMonthly || b.adsCampaigns || !b.start || !b.end || !isLiveRange(b.end)) return handlerCore(req, res)
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  const who = await callerAccess(req)
+  const scope = who.everything || mayReadAdsData(who) ? 'ads' : 'noads'
+  const hdr = n => String(req.headers?.[n] || '')
+  const wantsBypass = b.nocache === true || b.nocache === 1 || hdr('x-nocache') === '1' || req.query?.nocache === '1'
+  const bypass = wantsBypass && who.admin === true
+  const out = await liveCache.get(rangeKey('bq', b, scope), async () => {
+    const cap = captureRes()
+    await handlerCore(Object.assign(Object.create(req), { __access: who }), cap)
+    return { status: cap.code, body: cap.body }
+  }, { bypass })
+  res.setHeader('X-Cache-Live', out.source.toUpperCase())
+  // Trimmed answers carry this caller's marker (the cached body may hold another caller's reason, so it is set again here).
+  const trimmed = !(who.everything || mayReadAdsData(who)) && out.status === 200
+  return res.status(out.status).json(trimmed ? withAccessMarker(out.body, who) : out.body)
+}
+
+async function handlerCore(req, res) {
   const timer = requestTimer('bq')
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  // Overview section access: the ad-spend fields leave the server only for people who may read them (api/_overviewGate.js).
+  await gateAdsPayload(req, res)
 
   // Ads "Last 6 months" (ADS_MASTER_PLAN.md Part B §1.2): monthly ad spend / clicks / impressions per
   // platform + monthly channel sales ex GST (same base and Channel grouping as the cards' chMap, no
@@ -179,11 +190,36 @@ export default async function handler(req, res) {
     }
   }
 
+  // Ads Campaigns table (new desktop layout): only the campaigns SELECT above, for one range, without the rest of the fast phase. Cached like adsMonthly.
+  if (req.body?.adsCampaigns) {
+    const { start: cs, end: ce } = req.body
+    const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '')
+    if (!isDate(cs) || !isDate(ce)) return res.status(400).json({ error: 'Bad start / end' })
+    const ck = `adsCampaigns|${cs}|${ce}`
+    const hit = getFromCache(ck)
+    if (hit) { timer.markCacheHit(ck); timer.finish(res); return res.json(hit) }
+    timer.markCacheMiss(ck)
+    try {
+      const n = Math.round((new Date(ce) - new Date(cs)) / 86400000) + 1
+      const cpe = new Date(cs); cpe.setDate(cpe.getDate() - 1)
+      const cps = new Date(cpe); cps.setDate(cps.getDate() - n + 1)
+      const [rows] = await getBQ().query({ query: adsCampaignsSQL(cs, ce, cps.toISOString().slice(0, 10), cpe.toISOString().slice(0, 10)) })
+      const out = { start: cs, end: ce, campaigns: rows.map(mapAdsCampaign) }
+      setInCache(ck, out)
+      timer.finish(res)
+      return res.json(out)
+    } catch (e) {
+      timer.finish(res)
+      return res.status(500).json({ error: String(e.message || e).slice(0, 300) })
+    }
+  }
+
   const { start, end, category, subCategory, sku, subChannel, voucher, channel: activeChannel, region, tier, state, city, country, paymentType, channelGroup, phase } = req.body
   if (!start || !end) return res.status(400).json({ error: 'Missing start or end date' })
 
   const cacheKey = getCacheKey(req.body)
-  const cached = getFromCache(cacheKey)
+  const liveRange = isLiveRange(end)   // live ranges are cached by the 10-minute layer in handler() instead
+  const cached = liveRange ? null : getFromCache(cacheKey)
   if (cached) {
     timer.markCacheHit(cacheKey)
     res.setHeader('X-Cache', 'HIT')
@@ -314,7 +350,7 @@ export default async function handler(req, res) {
     shCategory: `WITH q AS (${base}) SELECT Category, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, SUM(ItemQty) AS units, SUM(CASE WHEN UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%COUP%' AND UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%DFA%' THEN ItemQty ELSE 0 END) AS asp_units, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancelled, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return') THEN OrderId END) AS rto, COUNT(DISTINCT CASE WHEN Order_Status='CIR' THEN OrderId END) AS cir, COUNT(DISTINCT CASE WHEN Order_Status='Exchange' THEN OrderId END) AS exch, SUM(CASE WHEN Order_Status='Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END) AS cancel_rev, SUM(CASE WHEN Order_Status='Cancelled' AND PaymentMode='COD' THEN SellingPrice_Inc_GST ELSE 0 END) AS cod_cancel_rev, SUM(CASE WHEN Order_Status IN ('RTO','Return') THEN SellingPrice_Inc_GST ELSE 0 END) AS rto_rev, SUM(CASE WHEN Order_Status='CIR' THEN SellingPrice_Inc_GST ELSE 0 END) AS cir_rev, SUM(CASE WHEN Order_Status='Exchange' THEN SellingPrice_Inc_GST ELSE 0 END) AS exch_rev FROM q WHERE Channel='Shopify' GROUP BY Category ORDER BY rev DESC`,
     // shCategoryPrev removed — derived from shSubCategoryPrev in payload (confirmed perfect match)
     shSubCategory: `WITH q AS (${base}) SELECT Category, SubCategory, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, SUM(ItemQty) AS units, SUM(CASE WHEN UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%COUP%' AND UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%DFA%' THEN ItemQty ELSE 0 END) AS asp_units, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancelled, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return') THEN OrderId END) AS rto, COUNT(DISTINCT CASE WHEN Order_Status='CIR' THEN OrderId END) AS cir, COUNT(DISTINCT CASE WHEN Order_Status='Exchange' THEN OrderId END) AS exch, SUM(CASE WHEN Order_Status='Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END) AS cancel_rev, SUM(CASE WHEN Order_Status='Cancelled' AND PaymentMode='COD' THEN SellingPrice_Inc_GST ELSE 0 END) AS cod_cancel_rev, SUM(CASE WHEN Order_Status IN ('RTO','Return') THEN SellingPrice_Inc_GST ELSE 0 END) AS rto_rev, SUM(CASE WHEN Order_Status='CIR' THEN SellingPrice_Inc_GST ELSE 0 END) AS cir_rev, SUM(CASE WHEN Order_Status='Exchange' THEN SellingPrice_Inc_GST ELSE 0 END) AS exch_rev FROM q WHERE Channel='Shopify' GROUP BY Category, SubCategory ORDER BY rev DESC`,
-    shSubCategoryPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel='Shopify' GROUP BY Category, SubCategory`,
+    shSubCategoryPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel='Shopify' GROUP BY GROUPING SETS ((Category, SubCategory), (Category, SubCategory, SubChannel))`,
     shDailySubCat: `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, Category, SubCategory, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, SUM(ItemQty) AS units, SUM(CASE WHEN Order_Status='Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END) AS cancel_rev, SUM(CASE WHEN Order_Status IN ('RTO','Return') THEN SellingPrice_Inc_GST ELSE 0 END) AS rto_rev, SUM(CASE WHEN Order_Status='CIR' THEN SellingPrice_Inc_GST ELSE 0 END) AS cir_rev, SUM(CASE WHEN Order_Status='Exchange' THEN SellingPrice_Inc_GST ELSE 0 END) AS exch_rev FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International' AND SubChannel != 'Retail Store' GROUP BY date, Category, SubCategory ORDER BY date`,
     shSKU: `WITH q AS (${base}) SELECT Category, SubCategory, SubChannel, MasterSKU AS sku, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, SUM(ItemQty) AS units, SUM(CASE WHEN Order_Status IN ('Cancelled','RTO','Return','CIR') THEN ItemQty ELSE 0 END) AS return_units, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancelled, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return') THEN OrderId END) AS rto, COUNT(DISTINCT CASE WHEN Order_Status='CIR' THEN OrderId END) AS cir, COUNT(DISTINCT CASE WHEN Order_Status='Exchange' THEN OrderId END) AS exch, SUM(CASE WHEN Order_Status='Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END) AS cancel_rev, SUM(CASE WHEN Order_Status='Cancelled' AND PaymentMode='COD' THEN SellingPrice_Inc_GST ELSE 0 END) AS cod_cancel_rev, SUM(CASE WHEN Order_Status IN ('RTO','Return') THEN SellingPrice_Inc_GST ELSE 0 END) AS rto_rev, SUM(CASE WHEN Order_Status='CIR' THEN SellingPrice_Inc_GST ELSE 0 END) AS cir_rev, SUM(CASE WHEN Order_Status='Exchange' THEN SellingPrice_Inc_GST ELSE 0 END) AS exch_rev FROM q WHERE Channel='Shopify' AND MasterSKU IS NOT NULL AND TRIM(MasterSKU) != '' GROUP BY Category, SubCategory, SubChannel, MasterSKU ORDER BY rev DESC`,
     // Same Category/SubCategory/SKU grain as shSKU, but split by SubChannel (MyFrido/Mobility/
@@ -344,7 +380,7 @@ export default async function handler(req, res) {
     // to exactly one Category/SubCategory via the item master join, so adding them to GROUP BY
     // cannot fan out rows beyond the existing (date, sku, sub_channel) grain.
     shDailySKU: `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, MasterSKU AS sku, SubChannel AS sub_channel, Category AS category, SubCategory AS subcategory, SUM(ItemQty) AS units, SUM(CASE WHEN Order_Status IN ('Cancelled','RTO','Return','CIR') THEN ItemQty ELSE 0 END) AS return_units, ROUND(SUM(SellingPrice_Inc_GST),2) AS rev, ROUND(SUM(SellingPrice_Exc_GST),2) AS exc_rev, ROUND(SUM(CASE WHEN Order_Status='Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END),2) AS cancel_rev, ROUND(SUM(CASE WHEN Order_Status='Cancelled' AND PaymentMode='COD' THEN SellingPrice_Inc_GST ELSE 0 END),2) AS cod_cancel_rev, ROUND(SUM(CASE WHEN Order_Status IN ('RTO','Return') THEN SellingPrice_Inc_GST ELSE 0 END),2) AS rto_rev, ROUND(SUM(CASE WHEN Order_Status='CIR' THEN SellingPrice_Inc_GST ELSE 0 END),2) AS cir_rev, ROUND(SUM(CASE WHEN Order_Status='Exchange' THEN SellingPrice_Inc_GST ELSE 0 END),2) AS exchange_rev FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International' AND SubChannel != 'Retail Store' AND MasterSKU IS NOT NULL AND TRIM(MasterSKU) != '' GROUP BY date, sku, sub_channel, category, subcategory ORDER BY date`,
-    shSKUPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, MasterSKU AS sku, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel='Shopify' AND MasterSKU IS NOT NULL AND TRIM(MasterSKU) != '' GROUP BY Category, SubCategory, MasterSKU`,
+    shSKUPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, MasterSKU AS sku, SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel='Shopify' AND MasterSKU IS NOT NULL AND TRIM(MasterSKU) != '' GROUP BY GROUPING SETS ((Category, SubCategory, MasterSKU), (Category, SubCategory, MasterSKU, SubChannel))`,
     // Real, single-unit item-master weight per SKU (confirmed bug fix 2026-10-23) — NEVER
     // multiplied by ItemQty, unlike shSkuCosts'/shDailySkuCosts' weight_slab (that's a SHIPMENT
     // billing weight, used only internally to pick a courier rate — it is NOT "the product's
@@ -653,7 +689,7 @@ export default async function handler(req, res) {
     // Shopify COD cancellations in returnTrackableRev," reverted that, so COD is counted. This
     // query must stay in lockstep with returnNumerator's CASE WHEN or the Provisional Return% on
     // the Sales "All" subtab would silently diverge from the live number it estimates.)
-    allTabReturnRateMature: `WITH q AS (${buildQuery(rollingStart, rollingEnd, {})}) SELECT Category AS category, SubCategory AS subcategory, MasterSKU AS sku, SUM(ItemQty) AS units, ROUND(SUM(SellingPrice_Inc_GST),2) AS total_rev, ROUND(SUM(CASE WHEN ((Channel='Amazon' AND SubChannel IN ('Amazon Seller Central','Amazon International')) OR Channel IN ('Flipkart','Myntra')) AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status = 'Cancelled' THEN SellingPrice_Inc_GST WHEN Channel IN ('CRED','Firstcry') AND Order_Status = 'Return' THEN SellingPrice_Inc_GST WHEN Channel='Retail' AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='offline_sales' AND Order_Status = 'Credit Note' THEN SellingPrice_Inc_GST ELSE 0 END),2) AS return_rev FROM q WHERE MasterSKU IS NOT NULL AND TRIM(MasterSKU) != '' GROUP BY category, subcategory, sku`,
+    allTabReturnRateMature: `WITH q AS (${buildQuery(rollingStart, rollingEnd, {})}) SELECT Category AS category, SubCategory AS subcategory, MasterSKU AS sku, SUM(ItemQty) AS units, ROUND(SUM(SellingPrice_Inc_GST),2) AS total_rev, ROUND(SUM(CASE WHEN ((Channel='Amazon' AND SubChannel IN ('Amazon Seller Central','Amazon International')) OR Channel IN ('Flipkart','Myntra')) AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status = 'Cancelled' THEN SellingPrice_Inc_GST WHEN Channel IN ('CRED','Firstcry','Nykaa','Scapia') AND Order_Status = 'Return' THEN SellingPrice_Inc_GST WHEN Channel='Retail' AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='offline_sales' AND Order_Status = 'Credit Note' THEN SellingPrice_Inc_GST ELSE 0 END),2) AS return_rev FROM q WHERE MasterSKU IS NOT NULL AND TRIM(MasterSKU) != '' GROUP BY category, subcategory, sku`,
     // offlineCreditNoteRateMature — Offline Sales has no e-commerce return lifecycle at all
     // (confirmed 2026-10-19): Order_Status is only ever 'Sales' or 'Credit Note', no RTO/CIR/
     // Return/Cancelled anywhere. There was also no existing "Returns %" KPI tile for this channel
@@ -704,7 +740,7 @@ export default async function handler(req, res) {
     // shDailySkuCosts removed 2026-10-30 (staged loading): it fed only shopify.dailySkuCostRows, which
     // nothing in src/ ever read (grep -rn dailySkuCostRows src/ → 0 matches), and was the single most
     // expensive query in this file (YTD: 302k rows / ~50MB / ~15s).
-    shState: `WITH q AS (${base}) SELECT UPPER(TRIM(State)) AS state, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units, COUNT(DISTINCT City) AS cities, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN OrderId END) AS rto_orders, SUM(CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST ELSE 0 END) AS return_rev FROM q WHERE Channel='Shopify' AND State IS NOT NULL AND TRIM(State) != '' GROUP BY UPPER(TRIM(State)) ORDER BY rev DESC LIMIT 30`,
+    shState: `WITH q AS (${base}), g AS (SELECT UPPER(TRIM(State)) AS state, SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units, COUNT(DISTINCT City) AS cities, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN OrderId END) AS rto_orders, SUM(CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST ELSE 0 END) AS return_rev FROM q WHERE Channel='Shopify' AND State IS NOT NULL AND TRIM(State) != '' GROUP BY GROUPING SETS ((UPPER(TRIM(State))), (UPPER(TRIM(State)), SubChannel))), w AS (SELECT g.*, MAX(IF(is_total = 1, rev, NULL)) OVER (PARTITION BY state) AS tot_rev FROM g) SELECT * EXCEPT(tot_rev) FROM w WHERE TRUE QUALIFY DENSE_RANK() OVER (ORDER BY tot_rev DESC, state) <= 30 ORDER BY tot_rev DESC, state, is_total DESC`,
     // Day-wise, State-wise component revenue + rolling-window rate, same resolved-rate engine as
     // the SKU-grain queries above (confirmed 2026-10-22) — Top States' Return% was still using the
     // raw live-only rtoPct from shState (RTO+Return+CIR, missing Cancelled entirely), so this adds
@@ -731,9 +767,9 @@ export default async function handler(req, res) {
       GROUP BY state, order_date`,
     // shStateTotal removed — derived from shState rows in payload
     shStatePrev: `WITH q AS (${prevBase}) SELECT UPPER(TRIM(State)) AS state, SUM(SellingPrice_Inc_GST) AS rev, COUNT(DISTINCT OrderId) AS orders FROM q WHERE Channel='Shopify' AND State IS NOT NULL AND TRIM(State) != '' GROUP BY UPPER(TRIM(State))`,
-    shRegion: `WITH q AS (${base}) SELECT Region AS region, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units FROM q WHERE Channel='Shopify' AND Region IS NOT NULL GROUP BY Region ORDER BY rev DESC`,
-    shTier: `WITH q AS (${base}) SELECT City_Tier AS city_tier, Tier_Label AS tier_label, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units FROM q WHERE Channel='Shopify' AND City_Tier IS NOT NULL GROUP BY City_Tier, Tier_Label ORDER BY City_Tier`,
-    shCity: `WITH q AS (${base}) SELECT INITCAP(TRIM(City)) AS city, INITCAP(TRIM(State)) AS state, MAX(Region) AS region, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN OrderId END) AS rto_orders, SUM(CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST ELSE 0 END) AS return_rev FROM q WHERE Channel='Shopify' AND City IS NOT NULL AND TRIM(City) != '' GROUP BY INITCAP(TRIM(City)), INITCAP(TRIM(State)) ORDER BY rev DESC LIMIT 50`,
+    shRegion: `WITH q AS (${base}), g AS (SELECT Region AS region, SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units FROM q WHERE Channel='Shopify' AND Region IS NOT NULL GROUP BY GROUPING SETS ((Region), (Region, SubChannel))), w AS (SELECT g.*, MAX(IF(is_total = 1, rev, NULL)) OVER (PARTITION BY region) AS tot_rev FROM g) SELECT * EXCEPT(tot_rev) FROM w WHERE TRUE ORDER BY tot_rev DESC, region, is_total DESC`,
+    shTier: `WITH q AS (${base}), g AS (SELECT City_Tier AS city_tier, Tier_Label AS tier_label, SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units FROM q WHERE Channel='Shopify' AND City_Tier IS NOT NULL GROUP BY GROUPING SETS ((City_Tier, Tier_Label), (City_Tier, Tier_Label, SubChannel))), w AS (SELECT g.*, MAX(IF(is_total = 1, rev, NULL)) OVER (PARTITION BY city_tier, tier_label) AS tot_rev FROM g) SELECT * EXCEPT(tot_rev) FROM w WHERE TRUE ORDER BY city_tier, is_total DESC`,
+    shCity: `WITH q AS (${base}), g AS (SELECT INITCAP(TRIM(City)) AS city, INITCAP(TRIM(State)) AS state, SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, MAX(Region) AS region, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN OrderId END) AS rto_orders, SUM(CASE WHEN Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST ELSE 0 END) AS return_rev FROM q WHERE Channel='Shopify' AND City IS NOT NULL AND TRIM(City) != '' GROUP BY GROUPING SETS ((INITCAP(TRIM(City)), INITCAP(TRIM(State))), (INITCAP(TRIM(City)), INITCAP(TRIM(State)), SubChannel))), w AS (SELECT g.*, MAX(IF(is_total = 1, rev, NULL)) OVER (PARTITION BY city, state) AS tot_rev FROM g) SELECT * EXCEPT(tot_rev) FROM w WHERE TRUE QUALIFY DENSE_RANK() OVER (ORDER BY tot_rev DESC, city, state) <= 50 ORDER BY tot_rev DESC, city, state, is_total DESC`,
     // Day-wise, City-wise (keyed city::state since city names repeat across states) component
     // revenue + rolling-window rate, same resolved-rate engine as State above.
     shCityComponentRateMature: `WITH q AS (${buildQuery(rollingStart, rollingEnd, {})}) SELECT
@@ -811,7 +847,7 @@ export default async function handler(req, res) {
     // byRTO removed — derived from byOrderStatus in payload (confirmed perfect match)
     // returnNumerator: Shopify cancellations exclude COD (prepaid-only), matching overallReturnPct
     // in _bq.js. Amazon/Flipkart/Myntra/Retail use full cancellations (no PaymentMode field).
-    returnNumerator: subChannel === 'International' ? `SELECT 0 AS return_numerator_rev` : `WITH q AS (${base}) SELECT SUM(CASE WHEN ((Channel='Amazon' AND SubChannel IN ('Amazon Seller Central','Amazon International')) OR Channel IN ('Flipkart','Myntra')) AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status = 'Cancelled' THEN SellingPrice_Inc_GST WHEN Channel IN ('CRED','Firstcry') AND Order_Status = 'Return' THEN SellingPrice_Inc_GST WHEN Channel='Retail' AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='offline_sales' AND Order_Status = 'Credit Note' THEN SellingPrice_Inc_GST ELSE 0 END) AS return_numerator_rev FROM q`,
+    returnNumerator: subChannel === 'International' ? `SELECT 0 AS return_numerator_rev` : `WITH q AS (${base}) SELECT SUM(CASE WHEN ((Channel='Amazon' AND SubChannel IN ('Amazon Seller Central','Amazon International')) OR Channel IN ('Flipkart','Myntra')) AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status IN ('RTO','Return','CIR') THEN SellingPrice_Inc_GST WHEN Channel='Shopify' AND SubChannel != 'Shopify International' AND Order_Status = 'Cancelled' THEN SellingPrice_Inc_GST WHEN Channel IN ('CRED','Firstcry','Nykaa','Scapia') AND Order_Status = 'Return' THEN SellingPrice_Inc_GST WHEN Channel='Retail' AND Order_Status IN ('RTO','Return','CIR','Cancelled') THEN SellingPrice_Inc_GST WHEN Channel='offline_sales' AND Order_Status = 'Credit Note' THEN SellingPrice_Inc_GST ELSE 0 END) AS return_numerator_rev FROM q`,
     // prevTotals + prevAspAovTotals merged — saves 1 prevBase scan
     prevTotals: `WITH q AS (${prevBase}) SELECT SUM(SellingPrice_Inc_GST) AS total_rev, SUM(SellingPrice_Exc_GST) AS total_exc_rev, COUNT(DISTINCT OrderId) AS n_orders, SUM(ItemQty) AS total_qty, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return') THEN OrderId END) AS rto_orders, COUNT(DISTINCT CASE WHEN Order_Status = 'CIR' THEN OrderId END) AS cir_orders, COUNT(DISTINCT CASE WHEN ((Channel='Shopify' AND SubChannel != 'Shopify International') OR (Channel='Amazon' AND SubChannel='Amazon Seller Central') OR Channel IN ('Myntra','Flipkart','Firstcry','CRED')) THEN OrderId END) AS scoped_orders, SUM(CASE WHEN ((Channel='Shopify' AND SubChannel != 'Shopify International') OR (Channel='Amazon' AND SubChannel='Amazon Seller Central') OR Channel IN ('Myntra','Flipkart','Firstcry','CRED')) AND UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%COUP%' AND UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%DFA%' THEN ItemQty ELSE 0 END) AS scoped_asp_qty, SUM(CASE WHEN ((Channel='Shopify' AND SubChannel != 'Shopify International') OR (Channel='Amazon' AND SubChannel='Amazon Seller Central') OR Channel IN ('Myntra','Flipkart','Firstcry','CRED')) THEN SellingPrice_Inc_GST ELSE 0 END) AS scoped_rev FROM q`,
     // momTotals + yoyTotals merged into one UNION ALL — saves 2 full table scans (confirmed match)
@@ -821,7 +857,7 @@ export default async function handler(req, res) {
     // prevShopify + prevShopifyCancel merged — saves 1 prevBase scan (non-International)
     prevShopify: subChannel === 'International'
       ? (() => { const cWhere = country ? ` AND source_system = '${country.replace(/'/g,"''")}'` : ''; return `SELECT SUM(final_total_incl_tax) AS rev, SUM(total_excl_tax) AS exc_rev, COUNT(DISTINCT order_id) AS orders, SUM(qty) AS units, 0 AS rto_orders, 0 AS cir_orders, 0 AS exchange_orders, 0 AS cancelled_orders, 0 AS total_orders FROM \`frido-429506.production.fact_shopify_international_orders\` WHERE order_date BETWEEN '${ps}' AND '${pe}' AND (financial_status IS NULL OR financial_status != 'voided')${cWhere}` })()
-      : `WITH q AS (${prevBase}) SELECT SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS units, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return') THEN OrderId END) AS rto_orders, COUNT(DISTINCT CASE WHEN Order_Status = 'CIR' THEN OrderId END) AS cir_orders, COUNT(DISTINCT CASE WHEN Order_Status='Exchange' THEN OrderId END) AS exchange_orders, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancelled_orders, COUNT(DISTINCT OrderId) AS total_orders FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International'`,
+      : `WITH q AS (${prevBase}) SELECT SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS units, COUNT(DISTINCT CASE WHEN Order_Status IN ('RTO','Return') THEN OrderId END) AS rto_orders, COUNT(DISTINCT CASE WHEN Order_Status = 'CIR' THEN OrderId END) AS cir_orders, COUNT(DISTINCT CASE WHEN Order_Status='Exchange' THEN OrderId END) AS exchange_orders, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancelled_orders, COUNT(DISTINCT OrderId) AS total_orders FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International' GROUP BY GROUPING SETS ((), (SubChannel)) ORDER BY is_total DESC`,
     shTotals: subChannel === 'International'
       ? (() => { const cWhere = country ? ` AND source_system = '${country.replace(/'/g,"''")}'` : ''; return `SELECT SUM(final_total_incl_tax) AS rev, SUM(total_excl_tax) AS exc_rev, COUNT(DISTINCT order_id) AS orders, SUM(qty) AS qty FROM \`frido-429506.production.fact_shopify_international_orders\` WHERE order_date BETWEEN '${start}' AND '${end}' AND (financial_status IS NULL OR financial_status != 'voided')${cWhere}` })()
       : `WITH q AS (${base}) SELECT SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS qty, SUM(CASE WHEN UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%COUP%' AND UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%DFA%' THEN ItemQty ELSE 0 END) AS asp_qty FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International'`,
@@ -830,12 +866,12 @@ export default async function handler(req, res) {
       : `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS units FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International' GROUP BY date ORDER BY date`,
     prevShopifyDaily: subChannel === 'International'
       ? (() => { const cWhere = country ? ` AND source_system = '${country.replace(/'/g,"''")}'` : ''; return `SELECT CAST(order_date AS STRING) AS date, SUM(final_total_incl_tax) AS rev FROM \`frido-429506.production.fact_shopify_international_orders\` WHERE order_date BETWEEN '${ps}' AND '${pe}' AND (financial_status IS NULL OR financial_status != 'voided')${cWhere} GROUP BY date ORDER BY date` })()
-      : `WITH q AS (${prevBase}) SELECT CAST(OrderDate AS STRING) AS date, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International' GROUP BY date ORDER BY date`,
+      : `WITH q AS (${prevBase}) SELECT CAST(OrderDate AS STRING) AS date, SubChannel AS sub_channel, GROUPING(SubChannel) AS is_total, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel='Shopify' AND SubChannel != 'Shopify International' GROUP BY GROUPING SETS ((CAST(OrderDate AS STRING)), (CAST(OrderDate AS STRING), SubChannel)) ORDER BY date, is_total DESC`,
     // prevShopifyCancel merged into prevShopify above
     // prevAmzSC + prevAmzVC merged — saves 1 prevBase scan; result has rows keyed by SubChannel
     prevAmzSC: `WITH q AS (${prevBase}) SELECT SubChannel, SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT CASE WHEN COALESCE(Order_Status,'') != 'Cancelled' THEN OrderId END) AS orders, SUM(CASE WHEN COALESCE(Order_Status,'') != 'Cancelled' THEN ItemQty ELSE 0 END) AS units, SUM(CASE WHEN fulfillment_channel='Amazon' THEN SellingPrice_Inc_GST ELSE 0 END) AS fba_rev, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancelled_orders, COUNT(DISTINCT CASE WHEN FulfilmentStatus='Shipped' THEN OrderId END) AS shipped_orders FROM q WHERE SubChannel IN ('Amazon Seller Central','Amazon Vendor Central') GROUP BY SubChannel`,
     // prevXxxDaily (10 queries) merged into one — confirmed perfect match by compare-prev-daily-merge.mjs
-    prevDailyByChannel: `WITH q AS (${prevBase}) SELECT CAST(OrderDate AS STRING) AS date, Channel, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel IN ('Amazon','Flipkart','Blinkit','Instamart','Zepto','CRED','Firstcry','Myntra','Retail','International') GROUP BY date, Channel ORDER BY date`,
+    prevDailyByChannel: `WITH q AS (${prevBase}) SELECT CAST(OrderDate AS STRING) AS date, Channel, SUM(SellingPrice_Inc_GST) AS rev FROM q WHERE Channel IN ('Amazon','Flipkart','Blinkit','Instamart','Zepto','CRED','Firstcry','Myntra','Retail','International',${MIRROR_CHANNELS.map(c => `'${c}'`).join(',')}) GROUP BY date, Channel ORDER BY date`,
     prevFk: `WITH q AS (${prevBase}) SELECT SUM(SellingPrice_Inc_GST) AS rev, SUM(SellingPrice_Exc_GST) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS units, SUM(CASE WHEN SubChannel='FBF' THEN SellingPrice_Inc_GST ELSE 0 END) AS fbf_rev, SUM(CASE WHEN SubChannel!='FBF' THEN SellingPrice_Inc_GST ELSE 0 END) AS nonfbf_rev, COUNT(DISTINCT CASE WHEN FulfilmentStatus='Cancelled' THEN OrderId END) AS cancel_orders, ROUND(SUM(CASE WHEN Order_Status IN ('Return','RTO') THEN ABS(SellingPrice_Inc_GST) ELSE 0 END),0) AS return_rev, ROUND(SUM(CASE WHEN FulfilmentStatus != 'Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END),0) AS delivered_rev FROM q WHERE Channel='Flipkart'`,
     // prevFkDaily removed — merged into prevDailyByChannel
     // prevBl + prevIn + prevZp merged — saves 2 prevBase scans; rows keyed by Channel
@@ -1135,8 +1171,7 @@ export default async function handler(req, res) {
     // Shopify/Amazon SC/Flipkart already use. return_rev/returned_units feed Net Revenue/
     // Returns%/COGS the same way as every other channel now: Net Revenue = (gross −
     // totalReturnRev) × (1 − gstRatio), Returns% = totalReturnRev/gross, COGS uses net units
-    // (gross units − returned units). Margin-slab SnD stays on GROSS regardless (confirmed with
-    // user — no change there, unlike COGS). Some 'Sales' rows carry a NEGATIVE ItemQty with
+    // (gross units − returned units). Some 'Sales' rows carry a NEGATIVE ItemQty with
     // positive revenue (~10-20/day, every day, confirmed with user this is just how Amazon's VC
     // feed arrives, not a data quality issue to special-case) — units/rev are summed as plain
     // SUM(), no ABS()/filtering, so those rows net out naturally within the total exactly like
@@ -1147,16 +1182,9 @@ export default async function handler(req, res) {
     amzVCCatPrev: `WITH q AS (${prevBase}) SELECT Category, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev FROM q WHERE SubChannel = 'Amazon Vendor Central' AND Category IS NOT NULL GROUP BY Category`,
     amzVCSubCatPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev FROM q WHERE SubChannel = 'Amazon Vendor Central' AND Category IS NOT NULL GROUP BY Category, SubCategory`,
     amzVCSKUPrev: `WITH q AS (${prevBase}) SELECT Category, SubCategory, MasterSKU AS sku, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev FROM q WHERE SubChannel = 'Amazon Vendor Central' AND MasterSKU IS NOT NULL GROUP BY Category, SubCategory, sku`,
-    // Vendor Central S&D — margin-slab based (VC has no settlement report at all, unlike Seller
-    // Central, so this is a completely different mechanism, not the FBA/MFN settlement approach).
-    // Day-wise + SKU-wise so each day's revenue gets costed against that day's own ASP (for the
-    // price slab) and that day's own margin-period (Old vs BAU vs Event, keyed off OrderDate).
-    // A day-range aggregate would blur both — a SKU whose ASP happens to average out near a slab
-    // boundary across a mixed date range would get one wrong slab for its whole range, and orders
-    // spanning the Old/BAU cutover would silently be costed at whichever rate happened to apply
-    // to the LAST day in range. gross (inc-GST) is the SnD cost base per user directive — margin%
-    // is applied to Gross, not Net Revenue (SnD% for the P&L display is still SnD ÷ Net Revenue,
-    // matching Seller Central's convention — only the cost CALCULATION differs, not the ratio).
+    // Vendor Central S&D — stock movement only (₹10/kg on the day's weight slab), day-wise +
+    // SKU-wise. The fact table's VC selling price is now the PO rate, so the old ASP-slab margin%
+    // is removed (2026-12-21, Suraj). SnD% is still SnD ÷ Net Revenue.
     // returned_units/return_rev feed dailyPnLBySku's Net Revenue/Returns% (see comment above
     // amzVCCat) — no ItemQty > 0 filter here (removed): a negative-ItemQty 'Sales' row is a real
     // row that should net into the day's totals via plain SUM(), not be silently dropped.
@@ -1184,6 +1212,8 @@ export default async function handler(req, res) {
     // vcReturnsSelectFragment, same fragment amzVCCat/SubCat/SKU/DailySKU use) is the canonical
     // revenue-based figure: Returns% = return_rev ÷ ordered_rev. See src/App.jsx's vcReturnRate.
     amzVCAccounts: `WITH q AS (${base}) SELECT ChannelAccount AS vendor_account, SUM(ItemQty) AS ordered_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev, ROUND(SUM(SellingPrice_Exc_GST),0) AS ordered_exc_rev, SUM(ItemQty) AS shipped_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS shipped_rev, COUNT(DISTINCT CASE WHEN Order_Status = 'Return' THEN OrderId END) AS returns, ${vcReturnsSelectFragment()} FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY vendor_account ORDER BY ordered_rev DESC`,
+    // Vendor Central accounts, previous period: gives each account row its own 'vs prev' on Sales > Amazon > Vendor Central (dry run 33 MB, additive).
+    amzVCAccountsPrev: `WITH q AS (${prevBase}) SELECT ChannelAccount AS vendor_account, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY vendor_account`,
     amzVCDaily: `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, SUM(ItemQty) AS ordered_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev, SUM(ItemQty) AS shipped_units FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY date ORDER BY date`,
     amzVCASINs: `WITH q AS (${base}) SELECT ProductId AS asin, COALESCE(NULLIF(TRIM(ChannelSKUCode),''), NULLIF(TRIM(MasterSKU),'')) AS sku, SUM(ItemQty) AS ordered_units, ROUND(SUM(SellingPrice_Inc_GST),0) AS ordered_rev, SUM(ItemQty) AS shipped_units, 0 AS returns FROM q WHERE SubChannel = 'Amazon Vendor Central' GROUP BY asin, sku ORDER BY ordered_rev DESC LIMIT 20`,
     // amzIntlPrev/ReturnRate/ReturnCat/ReturnSubCat/ReturnSKU/Countries/CatChannel/SubCatChannel/
@@ -1238,29 +1268,28 @@ export default async function handler(req, res) {
     // Q-commerce (Blinkit/Zepto/Instamart) SnD — same shape as amzVCDailySKU above: one row per
     // (OrderDate, Category, SubCategory, SKU), carrying total_weight (SUM(ItemQty * Weight_gms),
     // im.Weight_gms already joined into every channel's base query) for the ₹10/kg stock-movement
-    // cost, plus platform_margin (per-product %, from Frido_Item_Master__productid_sku_mapping,
-    // joined on ChannelSKUCode=productid + channelname) for the margin-on-gross component. No
-    // returns exist for these 3 channels (confirmed with user), so unlike Amazon VC there's no
-    // returned_units/return_rev split — gross IS sales gross here, full stop.
-    blDailySKU: `WITH q AS (${base}), m AS (SELECT productid, SAFE_CAST(platform_margin AS FLOAT64) AS margin_pct FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping\` WHERE channelname = 'Blinkit')
+    // cost — the only SnD component since 2026-12-21 (selling price = PO rate; platform_margin
+    // join removed). No returns exist for these 3 channels (confirmed with user), so unlike
+    // Amazon VC there's no returned_units/return_rev split — gross IS sales gross here, full stop.
+    blDailySKU: `WITH q AS (${base})
       SELECT CAST(q.OrderDate AS STRING) AS order_date, q.Category AS category, q.SubCategory AS subcategory, q.MasterSKU AS sku,
         SUM(q.ItemQty) AS units, SUM(q.SellingPrice_Inc_GST) AS gross, SUM(q.SellingPrice_Exc_GST) AS exc_rev,
-        SUM(q.ItemQty * q.Weight_gms) AS total_weight, ANY_VALUE(m.margin_pct) AS margin_pct
-      FROM q LEFT JOIN m ON TRIM(q.ChannelSKUCode) = TRIM(m.productid)
+        SUM(q.ItemQty * q.Weight_gms) AS total_weight
+      FROM q
       WHERE q.Channel = 'Blinkit' AND q.MasterSKU IS NOT NULL
       GROUP BY order_date, category, subcategory, sku`,
-    zpDailySKU: `WITH q AS (${base}), m AS (SELECT productid, SAFE_CAST(platform_margin AS FLOAT64) AS margin_pct FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping\` WHERE channelname = 'Zepto')
+    zpDailySKU: `WITH q AS (${base})
       SELECT CAST(q.OrderDate AS STRING) AS order_date, q.Category AS category, q.SubCategory AS subcategory, q.MasterSKU AS sku,
         SUM(q.ItemQty) AS units, SUM(q.SellingPrice_Inc_GST) AS gross, SUM(q.SellingPrice_Exc_GST) AS exc_rev,
-        SUM(q.ItemQty * q.Weight_gms) AS total_weight, ANY_VALUE(m.margin_pct) AS margin_pct
-      FROM q LEFT JOIN m ON TRIM(q.ChannelSKUCode) = TRIM(m.productid)
+        SUM(q.ItemQty * q.Weight_gms) AS total_weight
+      FROM q
       WHERE q.Channel = 'Zepto' AND q.MasterSKU IS NOT NULL
       GROUP BY order_date, category, subcategory, sku`,
-    inDailySKU: `WITH q AS (${base}), m AS (SELECT productid, SAFE_CAST(platform_margin AS FLOAT64) AS margin_pct FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__productid_sku_mapping\` WHERE channelname = 'Instamart')
+    inDailySKU: `WITH q AS (${base})
       SELECT CAST(q.OrderDate AS STRING) AS order_date, q.Category AS category, q.SubCategory AS subcategory, q.MasterSKU AS sku,
         SUM(q.ItemQty) AS units, SUM(q.SellingPrice_Inc_GST) AS gross, SUM(q.SellingPrice_Exc_GST) AS exc_rev,
-        SUM(q.ItemQty * q.Weight_gms) AS total_weight, ANY_VALUE(m.margin_pct) AS margin_pct
-      FROM q LEFT JOIN m ON TRIM(q.ChannelSKUCode) = TRIM(m.productid)
+        SUM(q.ItemQty * q.Weight_gms) AS total_weight
+      FROM q
       WHERE q.Channel = 'Instamart' AND q.MasterSKU IS NOT NULL
       GROUP BY order_date, category, subcategory, sku`,
     blTotals: `WITH q AS (${base}) SELECT SUM(ItemQty) AS units, ROUND(SUM(SellingPrice_Inc_GST),0) AS rev, ROUND(SUM(SellingPrice_Exc_GST),0) AS exc_rev, COUNT(DISTINCT SubCategory) AS skus, COUNT(DISTINCT City) AS cities, COUNT(DISTINCT OrderDate) AS days, COUNT(DISTINCT OrderId) AS orders FROM q WHERE Channel='Blinkit'`,
@@ -1449,7 +1478,7 @@ export default async function handler(req, res) {
     offCitiesPrev: `WITH q AS (${prevBase}) SELECT SubChannel, INITCAP(TRIM(City)) AS city, ROUND(SUM(CASE WHEN Order_Status='Sales' THEN SellingPrice_Inc_GST ELSE 0 END),0) AS rev FROM q WHERE Channel='offline_sales' AND City IS NOT NULL AND TRIM(City) != '' AND Order_Status='Sales' GROUP BY SubChannel, city`,
     // offStateTotal removed — derived from offlineState rows in payload
     // offCityTotal removed — derived from offlineCity rows in payload
-    // Region/City_Tier columns are unpopulated for Stockist/MTGT distributor records, so derive
+    // Region/City_Tier columns are unpopulated for Stockist (and former MT GT) distributor records, so derive
     // from State via pincode_city_master (same pattern as CRED/Firstcry's crRegion/crTier) instead
     // of relying on the raw Region/City_Tier columns which only exist for Shopify B2B rows.
     offlineRegion: `WITH q AS (${baseWithCN}), sm AS (SELECT DISTINCT State, Region FROM \`frido-429506.production.pincode_city_master\` WHERE State IS NOT NULL AND Region IS NOT NULL) SELECT q.SubChannel, sm.Region AS region, COUNT(DISTINCT CASE WHEN q.Order_Status='Sales' THEN q.OrderId END) AS orders, SUM(CASE WHEN q.Order_Status='Sales' THEN q.SellingPrice_Inc_GST ELSE 0 END) AS rev, SUM(CASE WHEN q.Order_Status='Sales' THEN q.ItemQty WHEN q.Order_Status='Credit Note' THEN -q.ItemQty ELSE 0 END) AS units FROM q JOIN sm ON UPPER(TRIM(q.State)) = UPPER(TRIM(sm.State)) WHERE q.Channel='offline_sales' AND q.Order_Status IN ('Sales','Credit Note') GROUP BY q.SubChannel, region ORDER BY rev DESC`,
@@ -1457,7 +1486,7 @@ export default async function handler(req, res) {
     adsTotals: `SELECT platform, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(clicks),SUM(impressions))*100,2) AS ctr, ROUND(SAFE_DIVIDE(SUM(spend),SUM(clicks)),2) AS cpc, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY platform ORDER BY spend DESC`,
     adsDaily: `SELECT CAST(report_date AS STRING) AS date, platform, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY date, platform ORDER BY date`,
     adsByAdType: `SELECT platform, ad_type, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(clicks),SUM(impressions))*100,2) AS ctr, ROUND(SAFE_DIVIDE(SUM(spend),SUM(clicks)),2) AS cpc, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY platform, ad_type ORDER BY platform, spend DESC`,
-    adsCampaigns: `SELECT platform, ad_type, campaign_name, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(clicks),SUM(impressions))*100,2) AS ctr, ROUND(SAFE_DIVIDE(SUM(spend),SUM(clicks)),2) AS cpc, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' GROUP BY platform, ad_type, campaign_name ORDER BY spend DESC LIMIT 100`,
+    adsCampaigns: adsCampaignsSQL(start, end, ps, pe),
     adsByCategory: withAdsSplit(`SELECT platform, category, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' AND category IS NOT NULL AND TRIM(category) != '' GROUP BY platform, category ORDER BY spend DESC`, start, end),
     adsBySku: withAdsSplit(`SELECT platform, category, product_name, ROUND(SUM(spend),0) AS spend, ROUND(SUM(revenue),0) AS revenue, ROUND(SUM(impressions),0) AS impressions, ROUND(SUM(clicks),0) AS clicks, ROUND(SUM(orders),0) AS orders, ROUND(SAFE_DIVIDE(SUM(revenue),SUM(spend)),2) AS roas FROM \`frido-429506.production.fact_all_platform_ads_report\` WHERE report_date BETWEEN '${start}' AND '${end}' AND product_name IS NOT NULL AND TRIM(product_name) != '' GROUP BY platform, category, product_name ORDER BY spend DESC LIMIT 200`, start, end),
     // Ad platform rows have no SKU — only a free-text product_name/campaign-target string — so
@@ -1591,7 +1620,9 @@ export default async function handler(req, res) {
     eboCityPrev: `WITH q AS (${prevBase}) SELECT INITCAP(TRIM(City)) AS city, INITCAP(TRIM(State)) AS state, SUM(SellingPrice_Inc_GST) AS rev, COUNT(DISTINCT OrderId) AS orders FROM q WHERE Channel='Retail' AND City IS NOT NULL AND TRIM(City) != '' GROUP BY INITCAP(TRIM(City)), INITCAP(TRIM(State))`,
     eboRegion: `WITH q AS (${base}) SELECT Region AS region, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units FROM q WHERE Channel='Retail' AND Region IS NOT NULL GROUP BY Region ORDER BY rev DESC`,
     eboTier: `WITH q AS (${base}) SELECT City_Tier AS city_tier, Tier_Label AS tier_label, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(ItemQty) AS units FROM q WHERE Channel='Retail' AND City_Tier IS NOT NULL GROUP BY City_Tier, Tier_Label ORDER BY City_Tier`,
-    eboReturnReasons: `SELECT COALESCE(NULLIF(TRIM(Customer_Return_Reason),''), 'Unknown') AS reason, COALESCE(NULLIF(TRIM(Customer_Sub_Reason),''), 'Unknown') AS sub_reason, COALESCE(NULLIF(TRIM(Category),''), 'Unknown') AS category, COALESCE(NULLIF(TRIM(SubCategory),''), 'Unknown') AS sub_category, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev FROM \`frido-429506.production.fact_all_platform_sales_report\` WHERE OrderDate BETWEEN '${start}' AND '${end}' AND Channel = 'Shopify' AND SubChannel = 'Retail Store' AND Order_Status IN ('RTO','Return','CIR') AND Customer_Return_Reason IS NOT NULL AND TRIM(Customer_Return_Reason) != '' GROUP BY 1,2,3,4 ORDER BY orders DESC`,
+    // Retail Store rows carry Channel='Retail' (not 'Shopify', which matched nothing). Reads the fact
+    // table directly (not ${base}), so the EBO MyFrido/Mobility sub-toggle is applied here explicitly.
+    eboReturnReasons: `SELECT COALESCE(NULLIF(TRIM(Customer_Return_Reason),''), 'Unknown') AS reason, COALESCE(NULLIF(TRIM(Customer_Sub_Reason),''), 'Unknown') AS sub_reason, COALESCE(NULLIF(TRIM(Category),''), 'Unknown') AS category, COALESCE(NULLIF(TRIM(SubCategory),''), 'Unknown') AS sub_category, COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev FROM \`frido-429506.production.fact_all_platform_sales_report\` WHERE OrderDate BETWEEN '${start}' AND '${end}' AND Channel = 'Retail' AND SubChannel = 'Retail Store'${eboSubChannelCondition(subChannel, { prefix: '', categoryCol: 'Category' }) ? ` AND ${eboSubChannelCondition(subChannel, { prefix: '', categoryCol: 'Category' })}` : ''} AND Order_Status IN ('RTO','Return','CIR') AND Customer_Return_Reason IS NOT NULL AND TRIM(Customer_Return_Reason) != '' GROUP BY 1,2,3,4 ORDER BY orders DESC`,
     // eboCIR/eboReturn/eboExchange/eboRTO merged into eboTotals (status breakdown columns added)
     eboDailyReturnTrend: `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, COUNT(DISTINCT OrderId) AS total_orders, SUM(SellingPrice_Inc_GST) AS gross_rev, COUNT(DISTINCT CASE WHEN Order_Status='RTO' THEN OrderId END) AS rto_orders, SUM(CASE WHEN Order_Status='RTO' THEN SellingPrice_Inc_GST ELSE 0 END) AS rto_rev, COUNT(DISTINCT CASE WHEN Order_Status='Return' THEN OrderId END) AS return_orders, SUM(CASE WHEN Order_Status='Return' THEN SellingPrice_Inc_GST ELSE 0 END) AS return_rev, COUNT(DISTINCT CASE WHEN Order_Status='Exchange' THEN OrderId END) AS exch_orders, SUM(CASE WHEN Order_Status='Exchange' THEN SellingPrice_Inc_GST ELSE 0 END) AS exch_rev, COUNT(DISTINCT CASE WHEN Order_Status='CIR' THEN OrderId END) AS cir_orders, SUM(CASE WHEN Order_Status='CIR' THEN SellingPrice_Inc_GST ELSE 0 END) AS cir_rev, COUNT(DISTINCT CASE WHEN Order_Status='Cancelled' THEN OrderId END) AS cancel_orders, SUM(CASE WHEN Order_Status='Cancelled' THEN SellingPrice_Inc_GST ELSE 0 END) AS cancel_rev FROM q WHERE Channel='Retail' GROUP BY date ORDER BY date`,
     // Store-wise EBO P&L (confirmed 2026-08-20): fact_shopify_myfrido_mobility_all_orders.order_name
@@ -1673,6 +1704,8 @@ export default async function handler(req, res) {
     // fields were measured to depend on; no phase (or an unrecognised one) runs every query and
     // returns the full response exactly as before. byChannel/byDate are part of every phase's list —
     // chMap/netRevenueCalc/dailyArr are built from them unconditionally further down.
+    // Nykaa / Scapia: Firstcry's queries again with their own Channel filter (src/config/mirrorMarkets.js).
+    addMirrorQueries(queries)
     const phaseDef = getPhaseDef(phase)
     const filteredQueries = phaseDef
       ? Object.fromEntries(Object.entries(queries).filter(([k]) => phaseDef.queries.has(k)))
@@ -1691,6 +1724,9 @@ export default async function handler(req, res) {
     // Fill missing keys (not run in this phase) with empty arrays so payload builders don't throw
     const r = Object.fromEntries(Object.keys(queries).map(k => [k, []]))
     results.forEach(({ key, rows }) => { r[key] = rows })
+    // Per-D2C-sub-channel rows of the grouped Shopify prev-period + geo queries move to rSub; r[key] keeps
+    // only the all-D2C total rows (old shape) so every existing reader is unchanged. See api/_subChannelRollup.js.
+    const rSub = splitRollupRows(r, ROLLUP_KEYS)
 
     const dateSet = [...new Set(r.byDate.map(x => x.date))].sort()
     const dailyArr = dateSet.map(date => {
@@ -1780,19 +1816,20 @@ export default async function handler(req, res) {
       chMap[key].qty += parseInt(x.qty) || 0
     })
     // Override chMap['Shopify'] netRev using exact same shared-measures formula as the Shopify tab
-    // (India only, from shNetCalc) then add International net rev on top
+    // (India only, from shNetCalc). International is NOT part of D2C: the legacy Shopify International
+    // table (fact_shopify_international_orders) goes into chMap['International'] instead (B1, Dec 2026).
+    // Its net is its ex-GST revenue (no returns are tracked for it), so the sum of chMap is unchanged.
     const shM = computeNetRevenueMeasures(r.shNetCalc?.[0] || {})
     if (shM.grossIncGst > 0) {
-      const intlExcRev = parseFloat(r.shopifyIntlTotals?.[0]?.intl_exc_rev) || 0
-      const intlRev = parseFloat(r.shopifyIntlTotals?.[0]?.intl_rev) || 0
       if (chMap['Shopify']) {
-        chMap['Shopify'].netRev = shM.netRevenueExcGst + intlExcRev
-        chMap['Shopify'].rev = shM.grossIncGst + intlRev
-        chMap['Shopify'].excRev = shM.grossExcGst + intlExcRev
+        chMap['Shopify'].netRev = shM.netRevenueExcGst
+        chMap['Shopify'].rev = shM.grossIncGst
+        chMap['Shopify'].excRev = shM.grossExcGst
       } else {
-        chMap['Shopify'] = { rev: shM.grossIncGst + intlRev, excRev: shM.grossExcGst + intlExcRev, netRev: shM.netRevenueExcGst + intlExcRev, orders: 0, qty: 0 }
+        chMap['Shopify'] = { rev: shM.grossIncGst, excRev: shM.grossExcGst, netRev: shM.netRevenueExcGst, orders: 0, qty: 0 }
       }
     }
+    addLegacyIntlToChMap(chMap, r.shopifyIntlTotals?.[0], r.intlTotals?.[0])
 
     // (Myntra previously had excRev shown directly as netRev here, on the assumption the platform
     // reports net-of-returns — that's false, Myntra has real Return/Cancelled revenue in Order_Status,
@@ -1830,17 +1867,10 @@ export default async function handler(req, res) {
     // Net Rev = Exc-GST Sales − Exc-GST Credit Notes (see offlineTotals) — mirror that here so the
     // All-tab total reconciles with the Offline tab.
     if (r.offlineTotals?.length) {
-      const offRevSales = r.offlineTotals.reduce((s, x) => s + (parseFloat(x.rev_sales) || 0), 0)
-      const offExcRevSales = r.offlineTotals.reduce((s, x) => s + (parseFloat(x.exc_rev_sales) || 0), 0)
-      const offOrders = r.offlineTotals.reduce((s, x) => s + (parseInt(x.orders) || 0), 0)
-      const offUnits = r.offlineTotals.reduce((s, x) => s + (parseInt(x.units) || 0), 0)
-      const offCnExcRev = Math.abs(r.offlineTotals.reduce((s, x) => s + (parseFloat(x.cn_exc_rev) || 0), 0))
-      // Credit Notes count as a real return for the company (confirmed 2026-10-22: "this is
-      // actually a return for me") — surfaced as returnRev (Inc-GST, matching every other
-      // channel's returnRev convention) so the Overall tab's Return% numerator includes Offline's
-      // Credit Notes too, not just e-commerce RTO/CIR/Cancelled/Return.
-      const offCnRev = Math.abs(r.offlineTotals.reduce((s, x) => s + (parseFloat(x.cn_rev) || 0), 0))
-      chMap['offline_sales'] = { rev: offRevSales, excRev: offExcRevSales, netRev: offExcRevSales - offCnExcRev, orders: offOrders, qty: offUnits, returnRev: offCnRev }
+      // Shared definition (api/_bq.js offlineNetFromTotals): net = Sales ex-GST − CN ex-GST; returnRev = CN inc-GST
+      // (feeds the Return % numerator only, never deducted from net again).
+      const off = offlineNetFromTotals(r.offlineTotals)
+      chMap['offline_sales'] = { rev: off.rev, excRev: off.excRev, netRev: off.netRev, orders: off.orders, qty: off.units, returnRev: off.returnRev }
     }
 
     const orderStatusMap = {}
@@ -2685,30 +2715,74 @@ export default async function handler(req, res) {
       if (!crResolvedByCatSubCat[subCatKey]._seen.has(row.sku)) { crResolvedByCatSubCat[subCatKey]._seen.add(row.sku); crResolvedByCatSubCat[subCatKey].cancelRev += resolved.cancelRev; crResolvedByCatSubCat[subCatKey].returnRev += resolved.returnRev; crResolvedByCatSubCat[subCatKey].cancelUnits += resolved.cancelUnits; crResolvedByCatSubCat[subCatKey].returnUnits += resolved.returnUnits }
     })
 
-    const fcResolvedForMaps = resolveDailySkuComponents(
-      (r.fcDailySKUComponents || []).map(x => ({ sku: x.sku, order_date: x.order_date, category: x.category || 'Others', subCategory: x.subcategory || 'Others', gross_inc_gst: x.gross_inc_gst, units: x.units, return_rev: x.return_rev, cancel_rev: x.cancel_rev })),
-      buildRollingRateMap(r.fcComponentRateMature || [], CHANNEL_COMPONENTS.firstcry),
-      CHANNEL_COMPONENTS.firstcry,
-    )
-    const fcResolvedBySku = {} // sku -> {cancelRev, returnRev, cancelUnits, returnUnits}
-    fcResolvedForMaps.forEach(row => {
-      const e = fcResolvedBySku[row.sku] || (fcResolvedBySku[row.sku] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0 })
-      e.cancelRev += row.components?.cancel?.rev || 0
-      e.returnRev += row.components?.return?.rev || 0
-      e.cancelUnits += row.components?.cancel?.units || 0
-      e.returnUnits += row.components?.return?.units || 0
-    })
-    const fcResolvedByCatSubCat = {} // 'Category' or 'Category::SubCategory' -> same shape as fcResolvedBySku, SKU-deduped
-    fcResolvedForMaps.forEach(row => {
-      const cat = row.category || 'Others', sc = row.subCategory || 'Others'
-      const resolved = fcResolvedBySku[row.sku]
-      if (!resolved) return
-      if (!fcResolvedByCatSubCat[cat]) fcResolvedByCatSubCat[cat] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
-      const subCatKey = `${cat}::${sc}`
-      if (!fcResolvedByCatSubCat[subCatKey]) fcResolvedByCatSubCat[subCatKey] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
-      if (!fcResolvedByCatSubCat[cat]._seen.has(row.sku)) { fcResolvedByCatSubCat[cat]._seen.add(row.sku); fcResolvedByCatSubCat[cat].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[cat].returnRev += resolved.returnRev; fcResolvedByCatSubCat[cat].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[cat].returnUnits += resolved.returnUnits }
-      if (!fcResolvedByCatSubCat[subCatKey]._seen.has(row.sku)) { fcResolvedByCatSubCat[subCatKey]._seen.add(row.sku); fcResolvedByCatSubCat[subCatKey].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[subCatKey].returnRev += resolved.returnRev; fcResolvedByCatSubCat[subCatKey].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[subCatKey].returnUnits += resolved.returnUnits }
-    })
+    // Firstcry's resolved maps and payload object, as one function so the markets reported exactly like it
+    // (Nykaa, Scapia: src/config/mirrorMarkets.js) get the very same object from their own rows.
+    // `r` here is the query results with that market's rows under Firstcry's keys (asFirstcryRows).
+    const firstcryObject = (r, channel) => {
+      const fcResolvedForMaps = resolveDailySkuComponents(
+        (r.fcDailySKUComponents || []).map(x => ({ sku: x.sku, order_date: x.order_date, category: x.category || 'Others', subCategory: x.subcategory || 'Others', gross_inc_gst: x.gross_inc_gst, units: x.units, return_rev: x.return_rev, cancel_rev: x.cancel_rev })),
+        buildRollingRateMap(r.fcComponentRateMature || [], CHANNEL_COMPONENTS.firstcry),
+        CHANNEL_COMPONENTS.firstcry,
+      )
+      const fcResolvedBySku = {} // sku -> {cancelRev, returnRev, cancelUnits, returnUnits}
+      fcResolvedForMaps.forEach(row => {
+        const e = fcResolvedBySku[row.sku] || (fcResolvedBySku[row.sku] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0 })
+        e.cancelRev += row.components?.cancel?.rev || 0
+        e.returnRev += row.components?.return?.rev || 0
+        e.cancelUnits += row.components?.cancel?.units || 0
+        e.returnUnits += row.components?.return?.units || 0
+      })
+      const fcResolvedByCatSubCat = {} // 'Category' or 'Category::SubCategory' -> same shape as fcResolvedBySku, SKU-deduped
+      fcResolvedForMaps.forEach(row => {
+        const cat = row.category || 'Others', sc = row.subCategory || 'Others'
+        const resolved = fcResolvedBySku[row.sku]
+        if (!resolved) return
+        if (!fcResolvedByCatSubCat[cat]) fcResolvedByCatSubCat[cat] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
+        const subCatKey = `${cat}::${sc}`
+        if (!fcResolvedByCatSubCat[subCatKey]) fcResolvedByCatSubCat[subCatKey] = { cancelRev: 0, returnRev: 0, cancelUnits: 0, returnUnits: 0, _seen: new Set() }
+        if (!fcResolvedByCatSubCat[cat]._seen.has(row.sku)) { fcResolvedByCatSubCat[cat]._seen.add(row.sku); fcResolvedByCatSubCat[cat].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[cat].returnRev += resolved.returnRev; fcResolvedByCatSubCat[cat].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[cat].returnUnits += resolved.returnUnits }
+        if (!fcResolvedByCatSubCat[subCatKey]._seen.has(row.sku)) { fcResolvedByCatSubCat[subCatKey]._seen.add(row.sku); fcResolvedByCatSubCat[subCatKey].cancelRev += resolved.cancelRev; fcResolvedByCatSubCat[subCatKey].returnRev += resolved.returnRev; fcResolvedByCatSubCat[subCatKey].cancelUnits += resolved.cancelUnits; fcResolvedByCatSubCat[subCatKey].returnUnits += resolved.returnUnits }
+      })
+      return {
+        // ── Resolved per-component Return Revenue/Net Revenue, SKU x day grain (NEW, additive,
+        // 2026-10-22) — Firstcry has only a Return status, single-component resolution.
+        resolvedDailySKU: fcResolvedForMaps,
+        // Shared measures layer — same formula as Shopify/EBO/Amazon SC/All tab.
+        netCalc: (() => {
+          const m = computeNetRevenueMeasures(r.fcTotals?.[0] || {})
+          return { gross: m.grossIncGst, excRev: m.grossExcGst, cancelRev: m.cancelRev, returnRev: m.returnRev, cirRev: m.cirRev, rtoRev: m.rtoRev, netRev: m.netRevenueExcGst, gstCollected: m.gstAmount }
+        })(),
+        prevNetCalc: (() => { const m = computeNetRevenueMeasures(r.prevFc?.[0] || {}); return { netRev: m.netRevenueExcGst, gstCollected: m.gstAmount } })(),
+        prevRev: parseFloat(r.prevFc?.[0]?.rev) || 0,
+        prevExcRev: parseFloat(r.prevFc?.[0]?.exc_rev) || 0,
+        prevOrders: parseInt(r.prevFc?.[0]?.orders) || 0,
+        prevUnits: parseInt(r.prevFc?.[0]?.units) || 0,
+        prevSkus: parseInt(r.prevFc?.[0]?.skus) || 0,
+        prevCities: parseInt(r.prevFc?.[0]?.cities) || 0,
+        prevDaily: prevDailyByChannelMap[channel] || [],
+        totals: r.fcTotals?.[0] ? { orders: parseInt(r.fcTotals[0].orders)||0, units: parseInt(r.fcTotals[0].units)||0, rev: parseFloat(r.fcTotals[0].rev)||0, excRev: parseFloat(r.fcTotals[0].exc_rev)||0, skus: parseInt(r.fcTotals[0].skus)||0, cities: parseInt(r.fcTotals[0].cities)||0, days: parseInt(r.fcTotals[0].days)||0 } : {},
+        daily: (r.fcDaily || []).map(x => ({ date: x.date, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
+        skus: (r.fcSKUs || []).map(x => ({ sku: x.sku, name: x.sku_name, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0 })),
+        // cancelRev/returnRev added to categories and overridden on subCategories/skuMatrix from
+        // fcResolvedByCatSubCat/fcResolvedBySku (built above, same resolved engine as
+        // resolvedDailySKU) — confirmed bug fix 2026-10-22. categories/skuMatrix previously had no
+        // cancelRev/returnRev fields at all.
+        categories: (r.fcCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[x.category]; return { category: x.category, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? 0, returnRev: resolved?.returnRev ?? 0, cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
+        subCategories: (r.fcSubCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[`${x.category}::${x.subcategory}`]; return { category: x.category, subcategory: x.subcategory, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? (parseFloat(x.cancel_rev)||0), rtoRev: parseFloat(x.rto_rev)||0, cirRev: parseFloat(x.cir_rev)||0, returnRev: resolved?.returnRev ?? (parseFloat(x.return_rev)||0), cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
+        skuMatrix: (() => { const m = {}; (r.fcSKUMatrix||[]).forEach(x => { const cat=x.category||'Others', sc=x.subcategory||'Others', sku=x.sku; const resolved = fcResolvedBySku[sku]; if(!m[cat])m[cat]={}; if(!m[cat][sc])m[cat][sc]={}; m[cat][sc][sku]={rev:parseFloat(x.rev)||0,excRev:parseFloat(x.exc_rev)||0,units:parseInt(x.units)||0,orders:parseInt(x.orders)||0,cancelRev:resolved?.cancelRev ?? 0,returnRev:resolved?.returnRev ?? 0,cancelUnits:resolved?.cancelUnits ?? 0,returnUnits:resolved?.returnUnits ?? 0} }); return m })(),
+        states: (r.fcStates || []).map(x => ({ state: x.state, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
+        statePrevMap: Object.fromEntries((r.fcStatesPrev || []).map(x => [x.state, parseFloat(x.rev)||0])),
+        stateTotal: (r.fcStates||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
+        cityTotal: (r.fcCities||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
+        catPrevMap: Object.fromEntries((r.fcCatPrev || []).map(x => [x.category, parseFloat(x.rev)||0])),
+        subCatPrevMap: (r.fcSubCatPrev || []).reduce((m,x) => { m[`${x.category}::${x.subcategory}`] = parseFloat(x.rev)||0; return m }, {}),
+        status: (r.fcStatus || []).map(x => ({ status: x.status, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0 })),
+        cities: (r.fcCities || []).map(x => ({ city: x.city, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
+        cityPrevMap: Object.fromEntries((r.fcCitiesPrev || []).map(x => [x.city, parseFloat(x.rev)||0])),
+        regionRows: (r.fcRegion || []).map(x => ({ name: x.region, region: x.region, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
+        tierRows: (r.fcTier || []).map(x => ({ name: `Tier ${x.city_tier}`, tier: parseInt(x.city_tier)||x.city_tier, label: x.tier_label, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
+      }
+    }
 
     const payload = {
       source: 'postgres-aggregated',
@@ -2737,12 +2811,14 @@ export default async function handler(req, res) {
           m[key].rev += cm.grossIncGst; m[key].excRev += cm.grossExcGst; m[key].netRev += cm.netRevenueExcGst
         })
         const prevShM = computeNetRevenueMeasures(r.prevShNetCalc?.[0] || {})
-        const prevIntlExcRev = parseFloat(r.prevShopifyIntlTotals?.[0]?.intl_exc_rev) || 0
-        const prevIntlRev = parseFloat(r.prevShopifyIntlTotals?.[0]?.intl_rev) || 0
         if (prevShM.grossIncGst > 0) {
-          if (m['Shopify']) { m['Shopify'].rev = prevShM.grossIncGst + prevIntlRev; m['Shopify'].excRev = prevShM.grossExcGst + prevIntlExcRev; m['Shopify'].netRev = prevShM.netRevenueExcGst + prevIntlExcRev }
-          else m['Shopify'] = { rev: prevShM.grossIncGst + prevIntlRev, excRev: prevShM.grossExcGst + prevIntlExcRev, netRev: prevShM.netRevenueExcGst + prevIntlExcRev }
+          if (m['Shopify']) { m['Shopify'].rev = prevShM.grossIncGst; m['Shopify'].excRev = prevShM.grossExcGst; m['Shopify'].netRev = prevShM.netRevenueExcGst }
+          else m['Shopify'] = { rev: prevShM.grossIncGst, excRev: prevShM.grossExcGst, netRev: prevShM.netRevenueExcGst }
         }
+        addLegacyIntlToChMap(m, r.prevShopifyIntlTotals?.[0])
+        // Offline previous period: prevBase leaves credit notes out, so prevByChannel would give gross ex-GST as
+        // 'net'. Override from the prevOffline query (already fetched) with the same shared definition as chMap.
+        applyOfflinePrev(m, r.prevOffline)
         return m
       })(),
       totalRev: adjTotalRev, totalExcRev: adjTotalExcRev, totalQty: adjTotalQty, aspQty: adjAspQty, nOrders: adjNOrders, nDays,
@@ -2864,6 +2940,18 @@ export default async function handler(req, res) {
         prevExchangeOrders: parseInt(r.prevShopify?.[0]?.exchange_orders) || 0,
         prevCancelledOrders: parseInt(r.prevShopify?.[0]?.cancelled_orders) || 0,
         prevDaily: (r.prevShopifyDaily || []).map(x => ({ date: x.date, rev: parseFloat(x.rev) || 0 })),
+        // Per D2C sub-channel (key = lower-cased SubChannel), ADDITIVE: previous-period summary / daily / category /
+        // sub-category / SKU revenue and geo, same shapes as prev*/catPrevMap/subCatPrevMap/skuPrevMap/stateMap/
+        // cityRows/regionRows/tierRows. Geo returnRev here is the raw booked return revenue.
+        prevBySub: prevSummaryBySub(rSub.prevShopify),
+        prevDailyBySub: prevDailyBySub(rSub.prevShopifyDaily),
+        catPrevBySub: catPrevBySub(rSub.shSubCategoryPrev),
+        subCatPrevBySub: subCatPrevBySub(rSub.shSubCategoryPrev),
+        skuPrevBySub: skuPrevBySub(rSub.shSKUPrev),
+        stateMapBySub: stateMapBySub(rSub.shState),
+        cityRowsBySub: cityRowsBySub(rSub.shCity),
+        regionRowsBySub: regionRowsBySub(rSub.shRegion),
+        tierRowsBySub: tierRowsBySub(rSub.shTier),
         // cancelRev/rtoRev/cirRev/exchRev overridden from shResolvedByCatSubCat (resolved engine,
         // confirmed 2026-10-22) — both Sales (this map) and PnL (via netRevenueOf()) read catMap,
         // so this is the single place both sides' Category-grain Return%/Net Revenue come from.
@@ -3583,27 +3671,21 @@ export default async function handler(req, res) {
         catPrevMap: Object.fromEntries((r.amzVCCatPrev||[]).map(x => [x.Category, parseFloat(x.rev)||0])),
         subCatPrevMap: (r.amzVCSubCatPrev||[]).reduce((m,x) => { m[`${x.Category}::${x.SubCategory}`] = parseFloat(x.rev)||0; return m }, {}),
         skuPrevMap: (r.amzVCSKUPrev||[]).reduce((m,x) => { if (!m[x.Category]) m[x.Category] = {}; if (!m[x.Category][x.SubCategory]) m[x.Category][x.SubCategory] = {}; m[x.Category][x.SubCategory][x.sku] = parseFloat(x.rev)||0; return m }, {}),
-        // Vendor Central S&D — see loadVcMarginCard/vcMarginPeriodFor/slabForAsp above. Computed
-        // day-wise (each row here is one (OrderDate, Category, SubCategory, SKU) bucket) so a
-        // selected range spanning the Old→BAU cutover (or an Event date) costs each day at its
-        // own correct margin period, rather than one blended rate for the whole range. Per row:
-        // (1) ASP = that day's own gross ÷ units for this SKU (picks the slab), (2) margin period
-        // from the row's own OrderDate, (3) SnD = Gross × margin% + stock-movement (₹4/kg,
-        // same rate/weight-slab table as Seller Central, applied to the row's total weight).
+        // Vendor Central S&D — stock movement only: ₹10/kg on the row's total weight, rounded up
+        // to the weight slab (rateForWeight). Each row is one (OrderDate, Category, SubCategory,
+        // SKU) bucket. The ASP-slab margin% (Old/BAU/Event) was removed 2026-12-21 (Suraj): the
+        // fact table's VC selling price is now the PO rate, so the margin is already out of
+        // revenue. Rows with no sales units/gross still get no SnD, as before.
         // Computed once as {sndBySku, dailyPnLBySku} and destructured into both response fields
         // — sndBySku (whole-range) and dailyPnLBySku (date-keyed, for the trend chart's day-wise
         // SnD%/CM1% lines, same purpose as Seller Central's dailyPnLBySku above). Net Revenue now
         // subtracts real returns (totalReturnRev, from Order_Status='Return' rows) the same way
         // every other channel does — (gross − totalReturnRev) × (1 − gstRatio) — no longer just
-        // gross-ex-GST. Margin-slab SnD only applies to the SKU's own SUM of Sales-row gross
-        // (confirmed with user: Return rows get zero SnD — the sale that would have incurred the
-        // fee didn't ultimately happen), so ASP/slab lookup keys off sales-only gross/units, not
-        // the day's raw combined SUM.
+        // gross-ex-GST. SnD only applies when the row has real sales (Return rows get zero SnD —
+        // confirmed with user: the sale that would have incurred the cost didn't happen).
         ...(() => {
-          const marginCard = loadVcMarginCard()
-          const events = loadVcEventCalendar()
           const weightSlabs = loadSndRateSlabs()
-          const STOCK_MOVEMENT_RATE_PER_KG = 4
+          const STOCK_MOVEMENT_RATE_PER_KG = PO_CHANNEL_STOCK_MOVEMENT_PER_KG
           const sndBySku = {}
           const dailyPnLBySku = []
           // returnRev below now comes from amzVCResolvedForMaps (the SAME per-(sku,day) resolved
@@ -3625,27 +3707,16 @@ export default async function handler(req, res) {
             const net = Math.max(gross - returnRev, 0) * (1 - gstRatio)
 
             let snd = 0
-            // A row can have real sales units but a null/zero sales gross (e.g.
-            // SellingPrice_Inc_GST missing for that line) — the ASP/margin-slab lookup can't run
-            // without a valid gross, but that's no reason to drop the row's units/revenue from
-            // the trend chart's other lines entirely (verified against a real case: SKU
-            // FR-UCWSC-MB1 on 2026-07-04, 1 unit, gross=NULL — previously silently dropped this
-            // unit, causing a Units KPI/trend mismatch).
+            // Same gate as before (sales units AND sales gross > 0). A row with units but a
+            // null gross (e.g. FR-UCWSC-MB1 on 2026-07-04) still stays in dailyPnLBySku below so
+            // Units KPI and trend agree; it just carries no SnD.
             if (salesUnits > 0 && salesGross > 0) {
-              const asp = salesGross / salesUnits
-              const slab = slabForAsp(marginCard.slabs, asp)
-              if (slab) {
-                const period = vcMarginPeriodFor(x.order_date, marginCard.oldMarginEndDate, events)
-                const marginPct = period === 'event' ? slab.eventPct : period === 'old' ? slab.oldPct : slab.bauPct
-                snd = salesGross * (marginPct / 100)
-
-                const weightGm = parseFloat(x.total_weight) || 0
-                if (weightGm > 0) {
-                  const wRate = rateForWeight(weightSlabs, weightGm)
-                  if (wRate) snd += (wRate.weightGm / 1000) * STOCK_MOVEMENT_RATE_PER_KG
-                }
-                sndBySku[x.sku] = (sndBySku[x.sku] || 0) + snd
+              const weightGm = parseFloat(x.total_weight) || 0
+              if (weightGm > 0) {
+                const wRate = rateForWeight(weightSlabs, weightGm)
+                if (wRate) snd += (wRate.weightGm / 1000) * STOCK_MOVEMENT_RATE_PER_KG
               }
+              sndBySku[x.sku] = (sndBySku[x.sku] || 0) + snd
             }
             if (units > 0 || gross > 0) {
               dailyPnLBySku.push({ date: x.order_date, sku: x.sku, gross, excRev, net, totalReturnRev: returnRev, units, returnedUnits, snd })
@@ -3681,7 +3752,7 @@ export default async function handler(req, res) {
         // for any consumer still displaying a raw returned-order count, but Returns% must ALWAYS
         // be derived as returnRev ÷ orderedRev (revenue ÷ revenue) — never returns ÷ units, which
         // divides a line-item count by an unrelated unit sum (the confirmed Sales-tab VC bug).
-        accounts: (r.amzVCAccounts || []).map(x => ({ account: x.vendor_account, orderedUnits: parseInt(x.ordered_units)||0, orderedRev: parseFloat(x.ordered_rev)||0, orderedExcRev: parseFloat(x.ordered_exc_rev)||0, shippedUnits: parseInt(x.shipped_units)||0, shippedRev: parseFloat(x.shipped_rev)||0, returns: parseInt(x.returns)||0, returnRev: parseFloat(x.return_rev)||0 })),
+        accounts: (r.amzVCAccounts || []).map(x => ({ prevOrderedRev: (() => { const p = (r.amzVCAccountsPrev || []).find(y => y.vendor_account === x.vendor_account); return p ? parseFloat(p.ordered_rev) || 0 : null })(), account: x.vendor_account, orderedUnits: parseInt(x.ordered_units)||0, orderedRev: parseFloat(x.ordered_rev)||0, orderedExcRev: parseFloat(x.ordered_exc_rev)||0, shippedUnits: parseInt(x.shipped_units)||0, shippedRev: parseFloat(x.shipped_rev)||0, returns: parseInt(x.returns)||0, returnRev: parseFloat(x.return_rev)||0 })),
         daily: (() => {
           const realDaily = (r.amzVCDaily || []).map(x => ({ date: x.date, orderedUnits: parseInt(x.ordered_units)||0, orderedRev: parseFloat(x.ordered_rev)||0, shippedUnits: parseInt(x.shipped_units)||0, returnedOrders: 0, estimated: false }))
           const vcDates = realDaily.map(x => x.date).sort()
@@ -3994,7 +4065,7 @@ export default async function handler(req, res) {
         prevOrders: parseInt(r.prevIntl?.[0]?.orders) || 0,
         prevUnits: parseInt(r.prevIntl?.[0]?.units) || 0,
         prevDaily: prevDailyByChannelMap['International'] || [],
-        totals: r.intlTotals?.[0] ? { orders: parseInt(r.intlTotals[0].orders)||0, units: parseInt(r.intlTotals[0].units)||0, rev: parseFloat(r.intlTotals[0].rev)||0, excRev: parseFloat(r.intlTotals[0].exc_rev)||0, skus: parseInt(r.intlTotals[0].skus)||0, cities: parseInt(r.intlTotals[0].cities)||0, days: parseInt(r.intlTotals[0].days)||0 } : {},
+        totals: r.intlTotals?.[0] ? { orders: parseInt(r.intlTotals[0].orders)||0, units: parseInt(r.intlTotals[0].units)||0, rev: parseFloat(r.intlTotals[0].rev)||0, excRev: parseFloat(r.intlTotals[0].exc_rev)||0, skus: parseInt(r.intlTotals[0].skus)||0, cities: parseInt(r.intlTotals[0].cities)||0, days: parseInt(r.intlTotals[0].days)||0, chMapSplit: true } : {},
         daily: (r.intlDaily || []).map(x => ({ date: x.date, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
         categories: (r.intlCategories || []).map(x => ({ category: x.category, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
         subCategories: (r.intlSubCategories || []).map(x => ({ category: x.category, subcategory: x.subcategory, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
@@ -4002,45 +4073,8 @@ export default async function handler(req, res) {
         subCatPrevMap: (r.intlSubCatPrev || []).reduce((m,x) => { m[`${x.category}::${x.subcategory}`] = parseFloat(x.rev)||0; return m }, {}),
         skuMatrix: (() => { const m = {}; (r.intlSKUMatrix||[]).forEach(x => { const cat=x.category||'Others', sc=x.subcategory||'Others', sku=x.sku; if(!m[cat])m[cat]={}; if(!m[cat][sc])m[cat][sc]={}; m[cat][sc][sku]={rev:parseFloat(x.rev)||0,excRev:parseFloat(x.exc_rev)||0,units:parseInt(x.units)||0,orders:parseInt(x.orders)||0} }); return m })(),
       },
-      firstcry: {
-        // ── Resolved per-component Return Revenue/Net Revenue, SKU x day grain (NEW, additive,
-        // 2026-10-22) — Firstcry has only a Return status, single-component resolution.
-        resolvedDailySKU: fcResolvedForMaps,
-        // Shared measures layer — same formula as Shopify/EBO/Amazon SC/All tab.
-        netCalc: (() => {
-          const m = computeNetRevenueMeasures(r.fcTotals?.[0] || {})
-          return { gross: m.grossIncGst, excRev: m.grossExcGst, cancelRev: m.cancelRev, returnRev: m.returnRev, cirRev: m.cirRev, rtoRev: m.rtoRev, netRev: m.netRevenueExcGst, gstCollected: m.gstAmount }
-        })(),
-        prevNetCalc: (() => { const m = computeNetRevenueMeasures(r.prevFc?.[0] || {}); return { netRev: m.netRevenueExcGst, gstCollected: m.gstAmount } })(),
-        prevRev: parseFloat(r.prevFc?.[0]?.rev) || 0,
-        prevExcRev: parseFloat(r.prevFc?.[0]?.exc_rev) || 0,
-        prevOrders: parseInt(r.prevFc?.[0]?.orders) || 0,
-        prevUnits: parseInt(r.prevFc?.[0]?.units) || 0,
-        prevSkus: parseInt(r.prevFc?.[0]?.skus) || 0,
-        prevCities: parseInt(r.prevFc?.[0]?.cities) || 0,
-        prevDaily: prevDailyByChannelMap['Firstcry'] || [],
-        totals: r.fcTotals?.[0] ? { orders: parseInt(r.fcTotals[0].orders)||0, units: parseInt(r.fcTotals[0].units)||0, rev: parseFloat(r.fcTotals[0].rev)||0, excRev: parseFloat(r.fcTotals[0].exc_rev)||0, skus: parseInt(r.fcTotals[0].skus)||0, cities: parseInt(r.fcTotals[0].cities)||0, days: parseInt(r.fcTotals[0].days)||0 } : {},
-        daily: (r.fcDaily || []).map(x => ({ date: x.date, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0 })),
-        skus: (r.fcSKUs || []).map(x => ({ sku: x.sku, name: x.sku_name, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0 })),
-        // cancelRev/returnRev added to categories and overridden on subCategories/skuMatrix from
-        // fcResolvedByCatSubCat/fcResolvedBySku (built above, same resolved engine as
-        // resolvedDailySKU) — confirmed bug fix 2026-10-22. categories/skuMatrix previously had no
-        // cancelRev/returnRev fields at all.
-        categories: (r.fcCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[x.category]; return { category: x.category, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? 0, returnRev: resolved?.returnRev ?? 0, cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
-        subCategories: (r.fcSubCategories || []).map(x => { const resolved = fcResolvedByCatSubCat[`${x.category}::${x.subcategory}`]; return { category: x.category, subcategory: x.subcategory, orders: parseInt(x.orders)||0, units: parseInt(x.units)||0, rev: parseFloat(x.rev)||0, excRev: parseFloat(x.exc_rev)||0, cancelRev: resolved?.cancelRev ?? (parseFloat(x.cancel_rev)||0), rtoRev: parseFloat(x.rto_rev)||0, cirRev: parseFloat(x.cir_rev)||0, returnRev: resolved?.returnRev ?? (parseFloat(x.return_rev)||0), cancelUnits: resolved?.cancelUnits ?? 0, returnUnits: resolved?.returnUnits ?? 0 } }),
-        skuMatrix: (() => { const m = {}; (r.fcSKUMatrix||[]).forEach(x => { const cat=x.category||'Others', sc=x.subcategory||'Others', sku=x.sku; const resolved = fcResolvedBySku[sku]; if(!m[cat])m[cat]={}; if(!m[cat][sc])m[cat][sc]={}; m[cat][sc][sku]={rev:parseFloat(x.rev)||0,excRev:parseFloat(x.exc_rev)||0,units:parseInt(x.units)||0,orders:parseInt(x.orders)||0,cancelRev:resolved?.cancelRev ?? 0,returnRev:resolved?.returnRev ?? 0,cancelUnits:resolved?.cancelUnits ?? 0,returnUnits:resolved?.returnUnits ?? 0} }); return m })(),
-        states: (r.fcStates || []).map(x => ({ state: x.state, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
-        statePrevMap: Object.fromEntries((r.fcStatesPrev || []).map(x => [x.state, parseFloat(x.rev)||0])),
-        stateTotal: (r.fcStates||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
-        cityTotal: (r.fcCities||[]).reduce((s,x)=>s+(parseFloat(x.rev)||0),0),
-        catPrevMap: Object.fromEntries((r.fcCatPrev || []).map(x => [x.category, parseFloat(x.rev)||0])),
-        subCatPrevMap: (r.fcSubCatPrev || []).reduce((m,x) => { m[`${x.category}::${x.subcategory}`] = parseFloat(x.rev)||0; return m }, {}),
-        status: (r.fcStatus || []).map(x => ({ status: x.status, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0 })),
-        cities: (r.fcCities || []).map(x => ({ city: x.city, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, returnRev: parseFloat(x.return_rev)||0 })),
-        cityPrevMap: Object.fromEntries((r.fcCitiesPrev || []).map(x => [x.city, parseFloat(x.rev)||0])),
-        regionRows: (r.fcRegion || []).map(x => ({ name: x.region, region: x.region, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
-        tierRows: (r.fcTier || []).map(x => ({ name: `Tier ${x.city_tier}`, tier: parseInt(x.city_tier)||x.city_tier, label: x.tier_label, orders: parseInt(x.orders)||0, rev: parseFloat(x.rev)||0, units: parseInt(x.units)||0 })),
-      },
+      firstcry: firstcryObject(r, 'Firstcry'),
+      ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.id, firstcryObject(asFirstcryRows(r, m), m.channel)])),
       zepto: {
         prevRev: parseFloat((r.prevBl||[]).find(x=>x.Channel==='Zepto')?.rev) || 0,
         prevExcRev: parseFloat((r.prevBl||[]).find(x=>x.Channel==='Zepto')?.exc_rev) || 0,
@@ -4268,7 +4302,7 @@ export default async function handler(req, res) {
         adsDailyByCategory: (r.adsDailyByCategory || []).map(x => ({ date: x.date, platform: x.platform, category: x.category, subCategory: x.sub_category || null, spend: parseFloat(x.spend) || 0, impressions: parseFloat(x.impressions) || 0, clicks: parseFloat(x.clicks) || 0, orders: parseFloat(x.orders) || 0 })),
         salesDailyByCategory: (r.salesDailyByCategory || []).map(x => ({ date: x.date, platform: x.platform, category: x.category, subCategory: x.sub_category || null, revenue: parseFloat(x.revenue) || 0 })),
         byAdType: (r.adsByAdType || []).map(x => ({ platform: x.platform, adType: x.ad_type, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, ctr: parseFloat(x.ctr)||0, cpc: parseFloat(x.cpc)||0, roas: parseFloat(x.roas)||0 })),
-        campaigns: (r.adsCampaigns || []).map(x => ({ platform: x.platform, adType: x.ad_type, campaign: x.campaign_name, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, ctr: parseFloat(x.ctr)||0, cpc: parseFloat(x.cpc)||0, roas: parseFloat(x.roas)||0 })),
+        campaigns: (r.adsCampaigns || []).map(mapAdsCampaign),
         byCategory: (r.adsByCategory || []).map(x => ({ platform: x.platform, category: x.category, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, roas: parseFloat(x.roas)||0 })),
         bySku: (r.adsBySku || []).map(x => ({ platform: x.platform, category: x.category, sku: x.product_name, spend: parseFloat(x.spend)||0, revenue: parseFloat(x.revenue)||0, impressions: parseFloat(x.impressions)||0, clicks: parseFloat(x.clicks)||0, orders: parseFloat(x.orders)||0, roas: parseFloat(x.roas)||0 })),
         categoryBreakdown: (() => {
@@ -4507,6 +4541,7 @@ export default async function handler(req, res) {
         EBO: payload.ebo?.resolvedDailySKU,
         CRED: payload.cred?.resolvedDailySKU,
         Firstcry: payload.firstcry?.resolvedDailySKU,
+        ...Object.fromEntries(MIRROR_MARKETS.map(m => [m.channel, payload[m.id]?.resolvedDailySKU])),
       }
       Object.entries(resolvedByChannel).forEach(([ch, rows]) => {
         if (!rows || !rows.length || !chMap[ch]) return
@@ -4516,18 +4551,17 @@ export default async function handler(req, res) {
         // chMap[ch].excRev already holds this channel's real exc-GST total (set by the per-channel
         // override blocks above, or the generic byChannel loop) — reuse it for the GST ratio rather
         // than recomputing, same whole-range-GST-ratio formula every resolved-engine consumer uses.
-        const gstRatio = 1 - ((chMap[ch].excRev || 0) / gross)
+        // chMap.Shopify is India only since B1 (International has its own chMap key), same basis as `gross` here.
+        const excForRatio = chMap[ch].excRev || 0
+        const gstRatio = 1 - (excForRatio / gross)
         chMap[ch].netRev = (gross - returnRev) * (1 - gstRatio)
         chMap[ch].returnRev = returnRev
       })
-      // Shopify's chMap entry includes Shopify International (no resolvedDailySKU coverage, no
-      // returns tracked for it) on top — keep that add-on by re-adding its exc-GST net share,
-      // mirroring the original override's `+ intlExcRev` term, so International isn't silently
-      // dropped out of the Overall tab's Shopify net figure.
-      if (resolvedByChannel.Shopify?.length) {
-        const intlExcRev = parseFloat(r.shopifyIntlTotals?.[0]?.intl_exc_rev) || 0
-        chMap['Shopify'].netRev += intlExcRev
-      }
+      // D2C net = MyFrido net + Mobility net (Mobility uses the manager-defined whitelist), so the Sales headline, the Sub-channels table,
+      // Overview and the Overall net all agree (option C, docs/responsive/D2C_NET_RECONCILIATION.md). One shared helper: api/_d2cNet.js.
+      applyD2cSubChannelNet(chMap, payload.shopify, payload.subChannelMap)
+      // International (own chMap key since B1) has no resolvedDailySKU coverage and no tracked returns: its net stays
+      // its ex-GST revenue, as set by addLegacyIntlToChMap, so nothing is re-added here.
       payload.netRevenueCalc = Object.values(chMap).reduce((s, v) => s + (v.netRev || 0), 0)
       payload.rtoRev = (resolvedByChannel.Shopify || []).concat(resolvedByChannel.Amazon, resolvedByChannel.Myntra, resolvedByChannel.EBO).reduce((s, x) => s + (x.components?.rto?.rev || 0), 0)
       payload.cirRev = (resolvedByChannel.Shopify || []).concat(resolvedByChannel.Myntra, resolvedByChannel.EBO).reduce((s, x) => s + (x.components?.cir?.rev || 0), 0)
@@ -4537,7 +4571,7 @@ export default async function handler(req, res) {
       // Offline's Credit Notes (chMap.offline_sales.returnRev, set above) are added on too — a
       // credit note is a real return for the company, same as an e-commerce RTO/CIR/Cancelled/
       // Return (confirmed 2026-10-22).
-      payload.returnRev = resolvedByChannel.Amazon.concat(resolvedByChannel.Flipkart, resolvedByChannel.Myntra, resolvedByChannel.EBO, resolvedByChannel.CRED, resolvedByChannel.Firstcry).reduce((s, x) => s + (x?.components?.return?.rev || 0), 0) + (chMap['offline_sales']?.returnRev || 0)
+      payload.returnRev = resolvedByChannel.Amazon.concat(resolvedByChannel.Flipkart, resolvedByChannel.Myntra, resolvedByChannel.EBO, resolvedByChannel.CRED, resolvedByChannel.Firstcry, ...MIRROR_CHANNELS.map(c => resolvedByChannel[c])).reduce((s, x) => s + (x?.components?.return?.rev || 0), 0) + (chMap['offline_sales']?.returnRev || 0)
       payload.rtoRevDirect = payload.rtoRev
 
       // ── Cross-channel catMap/subCatMap (Overview's "Product Performance" table AND the Overall
@@ -4964,13 +4998,13 @@ export default async function handler(req, res) {
     // the full response.
     if (phaseDef) {
       const phasePayload = pickPhaseFields(payload, phaseDef)
-      setInCache(cacheKey, phasePayload)
+      if (!liveRange) setInCache(cacheKey, phasePayload)
       res.setHeader('X-Cache', 'MISS')
       timer.finish(res)
       return res.json(phasePayload)
     }
 
-    setInCache(cacheKey, payload)
+    if (!liveRange) setInCache(cacheKey, payload)
     res.setHeader('X-Cache', 'MISS')
     timer.finish(res)
     res.json(payload)
@@ -4987,8 +5021,8 @@ export default async function handler(req, res) {
       for (const sc of ['MyFrido', 'Mobility']) {
         const prewarmBody = { ...req.body, subChannel: sc }
         const prewarmKey = getCacheKey(prewarmBody)
-        if (getFromCache(prewarmKey)) continue
-        handler({ method: 'POST', body: prewarmBody }, {
+        if (!liveRange && getFromCache(prewarmKey)) continue
+        handler({ method: 'POST', body: prewarmBody, headers: req.headers, query: req.query }, {
           setHeader() {}, status() { return this }, json() {}, end() {},
         }).catch(e => console.error('[api/bq] prewarm failed', sc, e.message))
       }

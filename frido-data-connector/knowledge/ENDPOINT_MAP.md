@@ -13,6 +13,8 @@ If a figure is marked **browser-computed**, compute it from the response fields 
 
 New response fields (additive): `byAccount` (one row per ClickPost account, same columns as `byCourier` plus `account`, `service_type`), `serviceFilter` (`all`|`Standard`|`SDD/NDD`), and `delivered_same_day` / `delivered_next_day` in `kpis`, `byCourier`, `byAccount` (delivered on the order date / the next day; rate = ÷ `delivered`). The cached `public/logistics-data*.json` files carry them after their next regeneration.
 
+New response fields (additive): `byAccount` (one row per ClickPost account, same columns as `byCourier` plus `account`, `service_type`), `serviceFilter` (`all`|`Standard`|`SDD/NDD`), and `delivered_same_day` / `delivered_next_day` in `kpis`, `byCourier`, `byAccount` (delivered on the order date / the next day; rate = ÷ `delivered`). The cached `public/logistics-data*.json` files carry them after their next regeneration.
+
 Filters (request body / SQL): `start`,`end` (shipment CREATED date), `shipmentType` (`forward`|`reverse`|`all`; page default forward), `courier` (array), `sddNdd` (`Standard` | `SDD/NDD`; `Regular` is an alias of Standard; since 22 Dec 2026 SDD/NDD is an ACCOUNT-level rule: name has Air / Express / SDD / NDD / Same day / Next day / Hyperlocal, or the courier is ElasticRun, Urban Bolt, Skye Air, Blitz or Zippee, so it includes Bluedart Air and Hyperlocal; Standard = the remainder; Safexpress is a brand name = Standard), `paymentMode` (`COD`|`PREPAID`), `pickupState`,`dropState`,`dropCity`,`category`,`subCategory`, `weightSlabs` (`0-500g`,`500g-1kg`,`1-2kg`,`2-5kg`,`5-10kg`,`10-20kg`,`20-50kg`,`50kg+`).
 
 | Metric | Path | Formula / Sep 2026 forward |

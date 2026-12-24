@@ -48,6 +48,7 @@ export const QUICK_QUESTIONS = [
 ]
 
 // Calendar day in IST, as a day number, for grouping by Today / Yesterday.
+const isValidTs = ms => typeof ms === 'number' && isFinite(ms) && ms > 0
 const istDay = ms => Math.floor((ms + 330 * 60000) / 86400000)
 
 // Today / Yesterday / Previous 7 days, from each chat's last activity (`ts`); chats saved before
@@ -55,7 +56,12 @@ const istDay = ms => Math.floor((ms + 330 * 60000) / 86400000)
 export function groupByDate(conversations, now = Date.now()) {
   const today = [], yesterday = [], week = []
   for (const c of conversations) {
-    const d = c.ts ? istDay(now) - istDay(c.ts) : (c.date === 'today' ? 0 : c.date === 'yesterday' ? 1 : 2)
+    let d
+    if (c.ts && isValidTs(c.ts)) {
+      d = istDay(now) - istDay(c.ts)
+    } else {
+      d = c.date === 'today' ? 0 : c.date === 'yesterday' ? 1 : 2
+    }
     if (d <= 0) today.push(c)
     else if (d === 1) yesterday.push(c)
     else week.push(c)
@@ -65,9 +71,11 @@ export function groupByDate(conversations, now = Date.now()) {
 
 // "05:12" for today and yesterday, "27 Oct" for older chats (IST); blank when the chat has no time.
 export function chatTime(c, now = Date.now()) {
-  if (!c?.ts) return ''
-  const opts = istDay(now) - istDay(c.ts) <= 1
-    ? { hour: '2-digit', minute: '2-digit', hour12: false }
-    : { day: 'numeric', month: 'short' }
-  return new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: 'Asia/Kolkata' }).format(c.ts)
+  if (!c?.ts || !isValidTs(c.ts)) return ''
+  try {
+    const opts = istDay(now) - istDay(c.ts) <= 1
+      ? { hour: '2-digit', minute: '2-digit', hour12: false }
+      : { day: 'numeric', month: 'short' }
+    return new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: 'Asia/Kolkata' }).format(c.ts)
+  } catch { return '' }
 }

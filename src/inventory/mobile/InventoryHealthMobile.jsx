@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { C } from '../../utils.js'
 import { fmtNum, fmtInt, fmtDays } from '../theme.jsx'
+import { rsTotal } from '../../responsive/phoneMoney.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import MixBar, { MixLegend } from '../../responsive/MixBar.jsx'
@@ -14,8 +15,12 @@ import StockExplorer from './StockExplorer.jsx'
 import AgeingCard from './AgeingCard.jsx'
 import OosLossMobile from './OosLossMobile.jsx'
 import Skeleton from '../../responsive/Skeleton.jsx'
+import { CardState } from '../../shell/Skeleton.jsx'
 import { useOosData, stockedSkus, oosSummary } from '../oosData.js'
 import InventoryCostTable from '../InventoryCostTable.jsx'
+import WebsiteVsWarehouse from './WebsiteVsWarehouse.jsx'
+import { rtdCoverDays } from './healthParity.js'
+import { statusFor } from '../../config/metricTargets.js'
 
 // Inventory Health below 1024px (docs/responsive/INVENTORY_MOBILE_REDESIGN_PROMPT.md §2). Display
 // only: every value comes from InventoryHealthPage's own memos (Regular facilities - mobile is
@@ -23,8 +28,9 @@ import InventoryCostTable from '../InventoryCostTable.jsx'
 const M = C.m
 const SPLIT = [{ key: 'rtd', label: 'RTD', color: M.green }, { key: 'raw', label: 'RAW', color: M.g3 }, { key: 'blk', label: 'Blocked', color: M.g4 }]
 
-function SummaryCard({ summary, regular, lastSalesDate, layout }) {
+function SummaryCard({ summary, regular, lastSalesDate, layout, dead = [] }) {
   const doi = summary.doi
+  const rtdCover = rtdCoverDays(regular.rtdInvt, summary.totalAvgSale)
   const metrics = [
     { key: 'total', label: 'Total inventory', value: <>{fmtNum(regular.totalInvt)} <span style={{ fontSize: 15, color: M.muted, fontWeight: 600 }}>units</span></>,
       sub: `${fmtDays(doi)} days of inventory${lastSalesDate ? ` · latest sales ${shortDay(lastSalesDate)}` : ''}`,
@@ -34,26 +40,29 @@ function SummaryCard({ summary, regular, lastSalesDate, layout }) {
     { key: 'blk', label: 'Blocked RAW', value: fmtNum(regular.rawBlockedInvt), def: 'RAW units blocked (on hold) in the warehouse.' },
     { key: 'b2c', label: 'Avg sale (B2C)', value: `${fmtNum(summary.avgSaleB2C)}/day`, def: 'Average B2C units sold per day over the avg sale window.' },
     { key: 'tot', label: 'Total avg sale', value: `${fmtNum(summary.totalAvgSale)}/day`, def: 'Average units sold per day across all sales types (B2C + B2B + PO).' },
-    { key: 'doi', label: 'Days of inventory', value: `${fmtDays(doi)} days`, status: doi <= 15 ? 'bad' : undefined, def: 'Total units ÷ average units sold per day (or order allocation, if higher).' },
+    { key: 'doi', label: 'Days of inventory', value: `${fmtDays(doi)} days`, status: statusFor('doiTile', doi) === 'bad' ? 'bad' : undefined, def: 'Total units ÷ average units sold per day (or order allocation, if higher).' },
+    { key: 'cover', label: 'Ship-ready cover', value: rtdCover == null ? '—' : `${fmtInt(rtdCover)} days`, def: 'Ready-to-dispatch units ÷ total avg sale: how many days the stock that can ship today would last.' },
+    { key: 'dead', label: 'Dead stock', value: `${fmtNum(dead.reduce((a, r) => a + (r.totalInvt || 0), 0))} units`, def: 'Units in the sub-categories listed under Dead stock below (more than 200 days of inventory, or no sale with over 200 units). Same list as the desktop Dead stock table.' },
   ]
   const parts = [{ ...SPLIT[0], value: regular.rtdInvt }, { ...SPLIT[1], value: regular.rawInvt }, { ...SPLIT[2], value: regular.rawBlockedInvt }]
   return (
-    <MasterTrendCard metrics={metrics} layout={layout}
+    <MasterTrendCard metrics={metrics} layout={layout} fillLast
       summary={<MixBar parts={parts} height={8} legend fmt={v => ` ${fmtNum(v)}`} label="RTD, RAW and Blocked split" style={{ margin: '2px 0 4px' }} />} />
   )
 }
 
 // Entry to the Out-of-stock loss view (mockups/oos_mockup.html): one row under the summary card with
 // the headline loss and SKU count (the same totals as that view), › opens it full screen.
-function OosEntryRow({ data, error, onOpen }) {
+function OosEntryRow({ data, error, retry, onOpen }) {
   const s = data ? oosSummary(stockedSkus(data)) : null
+  if (error && !data) return <CardState m error={error} retry={retry} shape="tiles" />   // only this row says "Couldn't load this card" + Try again
   return (
     <button type="button" onClick={onOpen} disabled={!data}
       style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 52, padding: '10px 14px', borderRadius: 14, border: `1px solid ${M.line}`, background: M.card, boxShadow: M.cardShadow, textAlign: 'left', fontFamily: 'var(--font)', color: M.ink, cursor: data ? 'pointer' : 'default' }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         <b style={{ display: 'block', fontSize: 13.5 }}>Out-of-stock loss</b>
         <span style={{ display: 'block', fontSize: 12, color: M.muted, marginTop: 1 }}>
-          {s ? <><b style={{ color: M.down }}>₹{fmtNum(s.loss)}</b> lost so far · {fmtInt(s.skus) || 0} SKUs out</> : error ? 'Could not load' : <Skeleton width={150} height={12} />}
+          {s ? <><b style={{ color: M.down }}>{rsTotal(s.loss)}</b> lost so far · {fmtInt(s.skus) || 0} SKUs out</> : <Skeleton width={150} height={12} />}
         </span>
       </span>
       <span aria-hidden="true" style={{ fontWeight: 700, color: M.green, fontSize: 18 }}>›</span>
@@ -111,7 +120,7 @@ function WarehouseCard({ locations, onSeeStock }) {
   )
 }
 
-export default function InventoryHealthMobile({ data, regular, locations, lastSalesDate, showDetailOnly, skus, pivot, regularLocations, filterKey, slow, dead, rtdLevel, setRtdLevel, rtdOptions, allowedTabs, detailSkus, slowSkus, deadSkus, history = null }) {
+export default function InventoryHealthMobile({ data, regular, locations, lastSalesDate, showDetailOnly, skus, pivot, regularLocations, filterKey, slow, dead, rtdLevel, setRtdLevel, rtdOptions, allowedTabs, detailSkus, slowSkus, deadSkus, history = null, webSkus = null }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   const [loc, setLoc] = useState('All')
@@ -122,14 +131,15 @@ export default function InventoryHealthMobile({ data, regular, locations, lastSa
   const [oosOpen, setOosOpen] = useState(false)
   return (
     <div className="inv-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
-      {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} />}
-      {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} onOpen={() => setOosOpen(true)} />}
+      {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} dead={dead} />}
+      {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} retry={oos.retry} onOpen={() => setOosOpen(true)} />}
       {!showDetailOnly && <WarehouseCard locations={locations} onSeeStock={seeStock} />}
+      {!showDetailOnly && webSkus && <WebsiteVsWarehouse skus={webSkus} />}
       <StockExplorer skus={skus} pivot={pivot} regularLocations={regularLocations} loc={loc} setLoc={setLoc} resetKey={filterKey} rtdLevel={rtdLevel} setRtdLevel={setRtdLevel} rtdOptions={rtdOptions} />
       {!showDetailOnly && <AgeingCard slow={slow} dead={dead} />}
       {history}
       {(allowedTabs == null || allowedTabs?.includes('inventory:cost')) && <InventoryCostTable phoneLayout skus={detailSkus || []} isAdmin={allowedTabs == null} slowSkus={slowSkus} deadSkus={deadSkus} />}
-      <OosLossMobile open={oosOpen} onClose={() => setOosOpen(false)} data={oos.data} error={oos.error} />
+      <OosLossMobile open={oosOpen} onClose={() => setOosOpen(false)} data={oos.data} error={oos.error} onRetry={oos.retry} />
     </div>
   )
 }

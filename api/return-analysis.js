@@ -1,5 +1,6 @@
 import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, requestTimer } from './_bq.js'
 import { respCached } from './_respCache.js'
+import { getCancelledAtColumn, cancelByBucketSQL } from './_cancelTiming.js'
 
 // D2C – Return Analysis. Dedicated endpoint (mirrors api/returns.js's single-purpose style)
 // rather than growing api/bq.js further. Reuses buildQuery/netRevenueSelectFragment/
@@ -8,7 +9,7 @@ import { respCached } from './_respCache.js'
 
 const cache = new Map()
 const CACHE_TTL = 5 * 60 * 1000
-const CACHE_VERSION = 11 // 11: byMonth follows category/subCategory (2026-12-03); 7: cancelByBucket counts each cancelled order once; 8: exchangeReasons counts orders; 9: reasonsBySubCategory (2026-10-26); 10: topProductsTypes/topProductsSkus (2026-10-30)
+const CACHE_VERSION = 13 // 13: cancelTimingAvailable flag + Cancelled_At buckets when the column exists (2026-12-19); 12: orders per row; prev-period reasons and daily trend (2026-12-19); 11: byMonth follows category/subCategory (2026-12-03); 7: cancelByBucket counts each cancelled order once; 8: exchangeReasons counts orders; 9: reasonsBySubCategory (2026-10-26); 10: topProductsTypes/topProductsSkus (2026-10-30)
 
 function getCacheKey(body) {
   const { start, end, category, subCategory, subChannel, paymentType, topProductsPaymentType } = body
@@ -92,11 +93,14 @@ async function handler(req, res) {
     const catPaymentTypeClause = paymentType ? ` AND PaymentMode = '${paymentType.replace(/'/g, "''")}'` : ''
     const topProductsPaymentTypeClause = topProductsPaymentType ? ` AND PaymentMode = '${topProductsPaymentType.replace(/'/g, "''")}'` : ''
 
+    // Free metadata check (no query billed), memoised in _cancelTiming.js.
+    const cancelCol = await getCancelledAtColumn(bq)
+
     const queries = {
       // KPI totals — current + previous period, D2C-scoped. Never filtered by either widget's
       // own payment-type dropdown — those scope only their own section.
-      kpiCurrent: `WITH q AS (${base}) SELECT ${netRevenueSelectFragment('q')} FROM q WHERE ${shWhere}`,
-      kpiPrev: `WITH q AS (${prevBase}) SELECT ${netRevenueSelectFragment('q')} FROM q WHERE ${shWhere}`,
+      kpiCurrent: `WITH q AS (${base}) SELECT ${netRevenueSelectFragment('q')}, COUNT(DISTINCT OrderId) AS orders FROM q WHERE ${shWhere}`,
+      kpiPrev: `WITH q AS (${prevBase}) SELECT ${netRevenueSelectFragment('q')}, COUNT(DISTINCT OrderId) AS orders FROM q WHERE ${shWhere}`,
 
       // Daily trend — per-day Cancel/RTO/CIR/Exchange/Return % (client aggregates to weekly/monthly).
       // Only the revenue-basis %s are actually charted (ReturnTrendChart has no qty toggle), but
@@ -112,13 +116,21 @@ async function handler(req, res) {
         FROM q WHERE ${shWhere}
         GROUP BY date ORDER BY date`,
 
+      // Previous period's daily trend (same length, the days right before `start`): the grey line of the headline chart.
+      // kpiPrev above stays its own query.
+      prevDailyTrend: `WITH q AS (${prevBase})
+        SELECT CAST(OrderDate AS STRING) AS date, ${netRevenueSelectFragment('q')},
+          SUM(ItemQty) AS qty
+        FROM q WHERE ${shWhere}
+        GROUP BY date ORDER BY date`,
+
       // Category / Sub-category breakdown, qty AND revenue basis together. `paymentType` was
       // this widget's own dropdown (section 4) — removed from the UI, but left wired here (a
       // no-op filter without a frontend control) in case a future revision brings it back.
       byCategorySubCategory: `WITH q AS (${base})
         SELECT Category AS category, SubCategory AS sub_category,
           ${netRevenueSelectFragment('q')},
-          SUM(ItemQty) AS qty,
+          SUM(ItemQty) AS qty, COUNT(DISTINCT OrderId) AS orders,
           SUM(CASE WHEN Order_Status = 'CIR' THEN ItemQty ELSE 0 END) AS cir_qty,
           SUM(CASE WHEN Order_Status = 'RTO' THEN ItemQty ELSE 0 END) AS rto_qty,
           SUM(CASE WHEN Order_Status = 'Return' THEN ItemQty ELSE 0 END) AS return_qty,
@@ -133,7 +145,7 @@ async function handler(req, res) {
       bySkuVariant: `WITH q AS (${base})
         SELECT Category AS category, SubCategory AS sub_category, MasterSKU AS sku,
           ${netRevenueSelectFragment('q')},
-          SUM(ItemQty) AS qty,
+          SUM(ItemQty) AS qty, COUNT(DISTINCT OrderId) AS orders,
           SUM(CASE WHEN Order_Status = 'CIR' THEN ItemQty ELSE 0 END) AS cir_qty,
           SUM(CASE WHEN Order_Status = 'RTO' THEN ItemQty ELSE 0 END) AS rto_qty,
           SUM(CASE WHEN Order_Status = 'Return' THEN ItemQty ELSE 0 END) AS return_qty,
@@ -146,7 +158,7 @@ async function handler(req, res) {
       byMonth: `WITH q AS (${twelveMoBase})
         SELECT FORMAT_DATE('%Y-%m', DATE(OrderDate)) AS month,
           ${netRevenueSelectFragment('q')},
-          SUM(ItemQty) AS qty,
+          SUM(ItemQty) AS qty, COUNT(DISTINCT OrderId) AS orders,
           SUM(CASE WHEN Order_Status = 'CIR' THEN ItemQty ELSE 0 END) AS cir_qty,
           SUM(CASE WHEN Order_Status = 'RTO' THEN ItemQty ELSE 0 END) AS rto_qty,
           SUM(CASE WHEN Order_Status = 'Return' THEN ItemQty ELSE 0 END) AS return_qty,
@@ -160,7 +172,7 @@ async function handler(req, res) {
       byPaymentType: `WITH q AS (${base})
         SELECT COALESCE(NULLIF(TRIM(PaymentMode), ''), 'Unknown') AS payment_type,
           ${netRevenueSelectFragment('q')},
-          SUM(ItemQty) AS qty,
+          SUM(ItemQty) AS qty, COUNT(DISTINCT OrderId) AS orders,
           SUM(CASE WHEN Order_Status = 'CIR' THEN ItemQty ELSE 0 END) AS cir_qty,
           SUM(CASE WHEN Order_Status = 'RTO' THEN ItemQty ELSE 0 END) AS rto_qty,
           SUM(CASE WHEN Order_Status = 'Return' THEN ItemQty ELSE 0 END) AS return_qty,
@@ -225,33 +237,13 @@ async function handler(req, res) {
       // Cancellation by month + day-bucket + category/sub-category — fixed last 6 calendar months
       // from today (ignores the page date range picker intentionally — this chart is always "last 6
       // months from now" so the numbers don't shift when the user changes the date filter).
+      // Uses the fact table's Cancelled_At when that column exists (see _cancelTiming.js), else '0-1' for all.
       cancelByBucket: (() => {
         const today = new Date()
         const sixMonthsAgo = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 5, 1))
         const sixStart = sixMonthsAgo.toISOString().slice(0, 10)
         const sixEnd = today.toISOString().slice(0, 10)
-        // Each cancelled order is counted once, under its main product (its highest-value line),
-        // so the per-category / per-sub-category counts add up to the month's real number of
-        // cancelled orders. Before 2026-10-26 an order with products from 2+ sub-categories was
-        // counted once per sub-category and the chart's totals ran 14–20% high.
-        return `WITH o AS (
-          SELECT OrderId, OrderDate,
-            COALESCE(NULLIF(TRIM(Category), ''), 'Others') AS category,
-            COALESCE(NULLIF(TRIM(SubCategory), ''), 'Others') AS sub_category,
-            ROW_NUMBER() OVER (PARTITION BY OrderId ORDER BY SellingPrice_Inc_GST DESC, SubCategory, Category) AS rn
-          FROM \`frido-429506.production.fact_all_platform_sales_report\`
-          WHERE OrderDate BETWEEN '${sixStart}' AND '${sixEnd}' AND ${shWhere}
-            AND Order_Status = 'Cancelled')
-        SELECT
-          FORMAT_DATE('%b %Y', OrderDate) AS month,
-          DATE_TRUNC(OrderDate, MONTH) AS month_dt,
-          category,
-          sub_category,
-          '0-1' AS bucket,
-          COUNT(DISTINCT OrderId) AS cancel_count
-        FROM o WHERE rn = 1
-        GROUP BY month, month_dt, category, sub_category, bucket
-        ORDER BY month_dt, category, sub_category, bucket`
+        return cancelByBucketSQL({ sixStart, sixEnd, shWhere, col: cancelCol })
       })(),
 
       // Exchange spotlight: top sub-categories by exchange qty — feeds the horizontal bar chart.
@@ -279,6 +271,27 @@ async function handler(req, res) {
           SUM(SellingPrice_Inc_GST) AS revenue_impact
         FROM \`frido-429506.production.fact_all_platform_sales_report\`
         WHERE OrderDate BETWEEN '${start}' AND '${end}' AND ${shWhere}
+          AND Order_Status = 'Exchange'
+          AND Customer_Return_Reason IS NOT NULL AND TRIM(Customer_Return_Reason) != ''
+        GROUP BY reason, sub_reason ORDER BY cnt DESC`,
+
+      // The same two reason lists for the previous period (the reasons table's "vs prev" column; all products only).
+      prevReturnReasons: `SELECT COALESCE(NULLIF(TRIM(Customer_Return_Reason), ''), 'Unknown') AS reason,
+          COALESCE(NULLIF(TRIM(Customer_Sub_Reason), ''), 'Unknown') AS sub_reason,
+          COUNT(DISTINCT OrderId) AS count,
+          SUM(SellingPrice_Inc_GST) AS revenue_impact
+        FROM \`frido-429506.production.fact_all_platform_sales_report\`
+        WHERE OrderDate BETWEEN '${ps}' AND '${pe}' AND ${shWhere}
+          AND Order_Status IN ('RTO', 'Return', 'CIR')
+          AND Customer_Return_Reason IS NOT NULL AND TRIM(Customer_Return_Reason) != ''
+        GROUP BY reason, sub_reason ORDER BY count DESC`,
+      prevExchangeReasons: `SELECT
+          COALESCE(NULLIF(TRIM(Customer_Return_Reason), ''), 'Unknown') AS reason,
+          COALESCE(NULLIF(TRIM(Customer_Sub_Reason), ''), 'Unknown') AS sub_reason,
+          COUNT(DISTINCT OrderId) AS cnt,
+          SUM(SellingPrice_Inc_GST) AS revenue_impact
+        FROM \`frido-429506.production.fact_all_platform_sales_report\`
+        WHERE OrderDate BETWEEN '${ps}' AND '${pe}' AND ${shWhere}
           AND Order_Status = 'Exchange'
           AND Customer_Return_Reason IS NOT NULL AND TRIM(Customer_Return_Reason) != ''
         GROUP BY reason, sub_reason ORDER BY cnt DESC`,
@@ -427,6 +440,7 @@ async function handler(req, res) {
       return {
         revenue: m.grossIncGst,
         qty,
+        orders: parseInt(row.orders) || 0,
         cancelPct: m.cancelPct * 100,
         rtoPct: m.rtoPct * 100,
         cirPct: m.cirPct * 100,
@@ -442,9 +456,12 @@ async function handler(req, res) {
     }
 
     const payload = {
+      cancelTimingAvailable: !!cancelCol.present,
       kpis: {
         totalRevenue: kpiCur.grossIncGst,
         prevTotalRevenue: kpiPrev.grossIncGst,
+        orders: parseInt(results.kpiCurrent?.[0]?.orders) || 0,
+        prevOrders: parseInt(results.kpiPrev?.[0]?.orders) || 0,
         returnPct: kpiCur.totalReturnPct * 100,
         prevReturnPct: kpiPrev.totalReturnPct * 100,
         cancelPct: kpiCur.cancelPct * 100, prevCancelPct: kpiPrev.cancelPct * 100, cancelRev: kpiCur.cancelRev,
@@ -453,6 +470,7 @@ async function handler(req, res) {
         exchangePct: kpiCur.exchPct * 100, prevExchangePct: kpiPrev.exchPct * 100, exchangeRev: kpiCur.exchRev,
       },
       dailyTrend: (results.dailyTrend || []).map(r => ({ date: r.date, ...withPct(r) })),
+      prevDailyTrend: (results.prevDailyTrend || []).map(r => ({ date: r.date, ...withPct(r) })),
       topProducts: (results.byProductReturns || []).map(r => ({
         category: r.category || 'Others', subCategory: r.sub_category || 'Others',
         grossRev: parseFloat(r.gross_rev) || 0,
@@ -480,6 +498,8 @@ async function handler(req, res) {
       monthlyTable: (results.byMonth || []).map(r => ({ month: r.month, ...withPct(r) })),
       paymentTypeTable: (results.byPaymentType || []).map(r => ({ paymentType: r.payment_type, ...withPct(r) })),
       returnReasons: (results.returnReasons || []).map(r => ({ reason: r.reason, subReason: r.sub_reason, count: parseInt(r.count) || 0, revenueImpact: parseFloat(r.revenue_impact) || 0 })),
+      prevReturnReasons: (results.prevReturnReasons || []).map(r => ({ reason: r.reason, subReason: r.sub_reason, count: parseInt(r.count) || 0, revenueImpact: parseFloat(r.revenue_impact) || 0 })),
+      prevExchangeReasons: (results.prevExchangeReasons || []).map(r => ({ reason: r.reason, subReason: r.sub_reason, count: parseInt(r.cnt) || 0, revenueImpact: parseFloat(r.revenue_impact) || 0 })),
       cancelByBucket: (results.cancelByBucket || []).map(r => ({ month: r.month, monthDt: r.month_dt?.value || r.month_dt, category: r.category, subCategory: r.sub_category, bucket: r.bucket, cancelCount: parseInt(r.cancel_count) || 0 })),
       exchangeByProduct: (results.exchangeByProduct || []).map(r => ({
         category: r.category || 'Others',

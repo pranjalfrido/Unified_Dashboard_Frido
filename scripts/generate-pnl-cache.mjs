@@ -4,7 +4,7 @@
 
 import { writeFileSync } from 'fs'
 import handler from '../api/bq.js'
-import { salesCut } from './_salesCut.mjs'
+import { salesCut, salesCutNoAds, noAdsFileName } from './_salesCut.mjs'
 
 async function generate(start, end, outFile, label, salesFile) {
   console.log(`Generating P&L cache: ${start} → ${end} (${label})`)
@@ -47,6 +47,11 @@ async function generate(start, end, outFile, label, salesFile) {
   const cut = JSON.stringify(salesCut(out))
   writeFileSync(salesFile, cut)
   console.log(`✓ Written ${salesFile} (${(cut.length / 1024 / 1024).toFixed(1)} MB)`)
+
+  // The same cut without the ad-spend fields, for people without ad rights (served under the same permission rule as the full cut).
+  const noAds = JSON.stringify(salesCutNoAds(out))
+  writeFileSync(noAdsFileName(salesFile), noAds)
+  console.log(`✓ Written ${noAdsFileName(salesFile)} (${(noAds.length / 1024 / 1024).toFixed(1)} MB)`)
 }
 
 // MTD: 1st of current month → yesterday

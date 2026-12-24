@@ -44,6 +44,16 @@ const pnl = {
 }
 const wk = { week: 49, start: '2026-11-30', end: '2026-12-06' }
 
+describe('International is its own channel, not inside D2C (B1)', () => {
+  it('the International row reads chMap.International; D2C and the ROAS numerator read India only', () => {
+    const b2 = { ...bq, chMap: { ...bq.chMap, International: ex(5) } }
+    const w = buildWeek({ week: wk, label: 'W49', bq: b2, pnl, customer: null })
+    expect(w.channels.International.gross).toBeCloseTo(5 * 1.18, 9)
+    expect(w.channels.D2C.gross).toBeCloseTo(bq.chMap.Shopify.rev, 9)
+    expect(overallRoas(b2.chMap, bq.ads.totals)).toBeCloseTo(overallRoas(bq.chMap, bq.ads.totals), 12)
+  })
+})
+
 describe('weighted CM2 and ROAS', () => {
   it('CM2 % = total CM2 / total net of the 6 channels (not an average of channel %)', () => {
     const w = buildWeek({ week: wk, label: 'W49', bq, pnl, customer: null })

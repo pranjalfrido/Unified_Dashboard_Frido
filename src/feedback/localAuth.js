@@ -29,5 +29,8 @@ export function localProfileFor(session) {
   const p = LOCAL_PEOPLE[String(session.access_token).replace('local:', '')]
   // rohan = a member who was granted NavAI file upload ('ask:files'); asha has NavAI but not file upload; admin has everything.
   const key = String(session.access_token).replace('local:', '')
-  return { profile: { ...p, is_active: true, avatar_url: null, invited_at: null, last_login_at: null }, tabs: key === 'rohan' ? [...LOCAL_TABS, 'ask:files'] : LOCAL_TABS }
+  // ?tabs=overview,inventory (dev test mode only) narrows the page keys to exactly that list, to try a narrower role.
+  let narrow = null
+  try { const q = new URLSearchParams(window.location.search).get('tabs'); if (q) sessionStorage.setItem('fb_local_tabs', q); const t = sessionStorage.getItem('fb_local_tabs'); if (t) narrow = t.split(',').filter(Boolean) } catch { /* ignore */ }
+  return { profile: { ...p, is_active: true, avatar_url: null, invited_at: null, last_login_at: null }, tabs: narrow || (key === 'rohan' ? [...LOCAL_TABS, 'ask:files'] : LOCAL_TABS) }
 }

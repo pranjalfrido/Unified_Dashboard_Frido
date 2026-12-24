@@ -41,7 +41,7 @@ const getSummary = (tab, start, end) => {
 const deps = { getSummary, access: () => ({ ok: true }), status: () => () => {} };
 const nov = (await getSummary('shopify', '2026-11-01', '2026-11-30')).summary;
 const names = { products: nov.fvRows.filter(r => r.sc).map(r => ({ sub: r.sc, category: r.cat })), categories: [...new Set(nov.fvRows.map(r => r.cat).filter(Boolean))] };
-const snap = buildSnapshot(readFiles(), { builtAt: now.toISOString() });
+const snap = buildSnapshot(readFiles({ rev: (await import('./fixtures/pin.mjs')).PIN }), { builtAt: now.toISOString() });
 
 // the words people use for each metric, and what each level / period sounds like
 const WORD = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex GST', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'AOV', asp: 'ASP', pnl: 'P&L', breakeven_roas: 'breakeven ROAS', roas: 'ROAS', ad_spend: 'ad spend', cm2: 'CM2', cm1: 'CM1', gross_margin: 'gross margin', cogs: 'COGS', unit_cost: 'actual cost', snd: 'SnD', returns_pct: 'returns %', cac: 'CAC', new_customers: 'new customers', repeat_rate: 'repeat rate', ltv_cac: 'LTV:CAC', cir_pct: 'CIR %', rto_pct: 'RTO %', delivered_pct: 'delivery %', ndr_pct: 'NDR %', fasr_pct: 'FASR', s2d_days: 'S2D', shipments: 'shipments', doi: 'DOI', stock: 'stock', inward: 'inward' };

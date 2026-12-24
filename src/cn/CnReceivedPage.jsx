@@ -4,6 +4,9 @@
 // in Documents → Logistics Credit Notes. Built from the dashboard's own pieces (KPICard, Card,
 // MonthRangePicker, chartLegendProps, the Cost Analytics tooltip) and theme tokens only.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { isDesktopNL, SERIES, LINE_TWO } from "../shell/seriesPalette.js";
+import { CardError } from "../shell/Skeleton.jsx";
+import ViewAllModal from "../shell/ViewAllModal.jsx";
 import * as XLSX from "xlsx";
 import { ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from "recharts";
 import { ChevronRight, Info } from "lucide-react";
@@ -27,14 +30,14 @@ const GREEN = () => C.green.tx; // success green: every Received CN amount
 // Analytics' overview trend (OV_SERIES there): B2C lightest, FTL/PTL the accent, 3PL deepest.
 // `id` is the chart data key ("FTL/PTL" is not a safe one).
 const FORMATS = [
-  { key: "B2C", id: "b2c", get color() { return "#4FA88E"; } },
-  { key: "FTL/PTL", id: "ftl", get color() { return C.acc; } },
-  { key: "3PL", id: "tpl", get color() { return C.acd; } },
+  { key: "B2C", id: "b2c", get color() { return isDesktopNL() ? SERIES[0] : "#4FA88E"; } },
+  { key: "FTL/PTL", id: "ftl", get color() { return isDesktopNL() ? SERIES[1] : C.acc; } },
+  { key: "3PL", id: "tpl", get color() { return isDesktopNL() ? SERIES[2] : C.acd; } },
 ].map((f) => ({ ...f, label: categoryLabel(f.key) }));
 const LEGEND_ORDER = [...FORMATS.map((f) => f.id), "pct"];
 const formatOf = (key) => FORMATS.find((f) => f.key === key);
 // The "% of invoice" line: the palette's first non-accent series hue, so it never reads as a format.
-const LINE = () => C.series[1];
+const LINE = () => (isDesktopNL() ? LINE_TWO : C.series[1]);
 
 // ── Shared pieces ────────────────────────────────────────────────────────────
 
@@ -140,7 +143,7 @@ function TrendChart({ months }) {
               {data.map((d) => <Cell key={d.month} fillOpacity={d.partial ? 0.45 : 1} radius={d.top === f.id ? [4, 4, 0, 0] : 0} />)}
             </Bar>
           ))}
-          <Line yAxisId="pct" type="monotone" dataKey="pct" name="% of invoice" stroke={LINE()} strokeWidth={2}
+          <Line connectNulls yAxisId="pct" type="monotone" dataKey="pct" name="% of invoice" stroke={LINE()} strokeWidth={2}
             dot={{ r: 3.5, fill: LINE(), stroke: C.card, strokeWidth: 1.5 }} activeDot={{ r: 5, fill: LINE(), stroke: C.card, strokeWidth: 2 }} connectNulls={false} isAnimationActive={false} />
         </ComposedChart>
       </ResponsiveContainer>
@@ -314,7 +317,8 @@ function TopPartners({ view }) {
   const [showZero, setShowZero] = useState(false);
   const withCn = view.partners.filter((p) => p.total.received > 0).map((p) => ({ ...p, received: p.total.received }));
   const zero = view.partners.filter((p) => p.total.received === 0);
-  const data = all ? withCn : withCn.slice(0, 5);
+  const dnl = isDesktopNL();   // new desktop layout: "Show all" opens the shared modal and the card keeps its height; phone / tablet / old layout expand as before
+  const data = all && !dnl ? withCn : withCn.slice(0, 5);
   const present = FORMATS.filter((f) => withCn.some((p) => p.category === f.key));
   return (
     <Card title="Top partners" note="by received CN"
@@ -334,7 +338,10 @@ function TopPartners({ view }) {
         </ResponsiveContainer>
       )}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 8 }}>
-        {withCn.length > 5 && <button onClick={() => setAll((v) => !v)} style={textBtn}>{all ? "Show top 5" : `Show all partners (${withCn.length})`}</button>}
+        {withCn.length > 5 && <button onClick={() => setAll((v) => (dnl ? true : !v))} style={textBtn}>{all && !dnl ? "Show top 5" : `Show all partners (${withCn.length})`}</button>}
+        {dnl && all && <ViewAllModal title="Top partners" sub="By received CN" noun="partners" rows={withCn} rowKey={(p) => `${p.category}|${p.partner}`}
+          columns={[{ key: "partner", label: "Partner" }, { key: "category", label: "Format" }, { key: "received", label: "Received CN", num: true, render: (p) => formatInr(p.received), text: (p) => String(Math.round(p.received)) }]}
+          defaultSort={{ key: "received", dir: -1 }} fileName="cn_received_top_partners" onClose={() => setAll(false)} />}
         {zero.length > 0 && (
           <button onClick={() => setShowZero((v) => !v)} style={textBtn}>
             {`${showZero ? "Hide" : "Show"} ${zero.length} partner${zero.length === 1 ? "" : "s"} with no CN`}
@@ -360,10 +367,11 @@ function TopPartners({ view }) {
 function MonthTable({ view }) {
   const [all, setAll] = useState(false);
   const rows = [...view.months].reverse().filter((m) => hasActivity(m.total)); // newest first
-  const shown = all ? rows : rows.slice(0, 6);
+  const dnl = isDesktopNL();
+  const shown = all && !dnl ? rows : rows.slice(0, 6);
   return (
     <Card title="Month by format" note="invoice month" style={{ height: "auto", marginTop: 14 }}>
-      <div style={{ overflow: "auto", maxHeight: all ? 520 : undefined }}>
+      <div style={{ overflow: "auto", maxHeight: all && !dnl ? 520 : undefined }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>
             <Th>Month</Th>
@@ -384,8 +392,12 @@ function MonthTable({ view }) {
         </table>
       </div>
       {rows.length > 6 && (
-        <button onClick={() => setAll((v) => !v)} style={{ ...textBtn, marginTop: 10 }}>{all ? "Show the latest 6 months" : "Show all months"}</button>
+        <button onClick={() => setAll((v) => (dnl ? true : !v))} style={{ ...textBtn, marginTop: 10 }}>{all && !dnl ? "Show the latest 6 months" : `Show all ${rows.length} months`}</button>
       )}
+      {dnl && all && <ViewAllModal title="Month by format" sub="Invoice month" noun="months" rows={rows} rowKey={(m) => m.month}
+        columns={[{ key: "month", label: "Month", render: (m) => monthName(m.month) }, ...FORMATS.map((f) => ({ key: f.id, label: f.key === "B2C" ? "B2C" : f.label, num: true, value: (m) => (m.byCat[f.key].n ? m.byCat[f.key].received : null), render: (m) => formatInr(m.byCat[f.key].received), text: (m) => String(Math.round(m.byCat[f.key].received || 0)) })),
+          { key: "rec", label: "Total received", num: true, value: (m) => m.total.received, render: (m) => formatInr(m.total.received) }, { key: "inv", label: "Invoice value", num: true, value: (m) => m.total.invoice, render: (m) => formatInr(m.total.invoice) }, { key: "pct", label: "% of invoice", num: true, value: (m) => shareOf(m.total), render: (m) => formatPct(shareOf(m.total)) }]}
+        defaultSort={{ key: "month", dir: -1 }} fileName="cn_received_month_by_format" onClose={() => setAll(false)} />}
     </Card>
   );
 }
@@ -403,14 +415,15 @@ export default function CnReceivedPage({ onBack, onOpenUploads, onMobileCtrl }) 
   // null until changed: the last 12 months with data. [] = every month.
   const [picked, setPicked] = useState(null);
 
+  const [tries, setTries] = useState(0);   // Try again on the failed card
   useEffect(() => {
     let live = true;
     supabase.rpc("cn_received_summary").then(({ data: d, error: e }) => {
       if (!live) return;
-      if (e) setError(e.message); else setData(d);
+      if (e) setError(e.message); else { setError(null); setData(d); }
     });
     return () => { live = false; };
-  }, []);
+  }, [tries]);
 
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const allMonths = useMemo(() => [...new Set(rows.map((r) => r.month))].sort(), [rows]);
@@ -452,7 +465,7 @@ export default function CnReceivedPage({ onBack, onOpenUploads, onMobileCtrl }) 
   if (phone) {
     return (
       <>
-        <CnReceivedMobile view={view} loading={loading} error={error} monthsCount={months.length} onChangeRange={() => setRangeOpen(true)}
+        <CnReceivedMobile view={view} loading={loading} error={error} onRetry={() => { setError(null); setTries((n) => n + 1); }} monthsCount={months.length} onChangeRange={() => setRangeOpen(true)}
           layout={bp.isPhoneLandscape ? "landscape" : "phone"} />
         {allMonths.length > 0 && <MonthRangePicker variant="sheet" open={rangeOpen} onClose={() => setRangeOpen(false)} months={allMonths} value={rangeValue} onApply={setPicked} title="Invoice months" />}
       </>
@@ -487,7 +500,9 @@ export default function CnReceivedPage({ onBack, onOpenUploads, onMobileCtrl }) 
       </div>
 
       {error ? (
-        <Card style={{ height: "auto" }}><div style={{ padding: 24, textAlign: "center", color: C.red.tx, fontSize: 13 }}>Could not load credit notes: {error}</div></Card>
+        isDesktopNL()
+          ? <CardError retry={() => { setError(null); setTries((n) => n + 1); }} height={140} detail={error} />
+          : <Card style={{ height: "auto" }}><div style={{ padding: 24, textAlign: "center", color: C.red.tx, fontSize: 13 }}>Could not load credit notes: {error}</div></Card>
       ) : loading ? (<>
         <div className="cnr-kpis"><Skeleton h={112} /><Skeleton h={112} /><Skeleton h={112} /><Skeleton h={112} /></div>
         <Skeleton h={340} />

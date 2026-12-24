@@ -242,7 +242,7 @@ for (const q of ['actual cost of slippers', 'landed cost of pcp', 'purchase pric
   const { buildSnapshot } = await import('../lib/snapshot.js');
   const { readFiles } = await import('./build-navai-snapshot.mjs');
   const { fastAnswer } = await import('../lib/fastLane.js');
-  const snap = buildSnapshot(readFiles(), { builtAt: now.toISOString() });
+  const snap = buildSnapshot(readFiles({ rev: (await import('./fixtures/pin.mjs')).PIN }), { builtAt: now.toISOString() });
   const a = fastAnswer(snap, 'D2C return % this month', { now });
   ok(a.ok && /^\*\*₹[\d.,]+ (?:Cr|L|K)\*\* \([\d.]+% of revenue\) · /.test(head(a.text)) && /\| RTO \| [\d.]+% \| ₹/.test(a.text), `1g returns ₹ first: ${a.ok ? head(a.text) : a.reason}`);
 }

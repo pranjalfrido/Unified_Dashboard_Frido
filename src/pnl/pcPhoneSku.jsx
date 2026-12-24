@@ -5,6 +5,7 @@ import { useApi, RULE } from './pcDetailApi.js'
 import { CogsPill, SectionHead, BuildUp, Codes } from './pcPhoneKit.jsx'
 import { M, AMBER, AMBER_BG, GOOD, GOOD_BG, BAD, BAD_BG, NUMS, nSkus, rupee, rate, buildUpOf, BUILD_COLORS } from './pcPhoneData.js'
 import { ReviewBlock, ExcludeAction, PkgOverrideAction, ExcludedLines, PkgPurchaseLines } from './pcReviewParts.jsx'
+import { MListLoading } from '../shell/Skeleton.jsx'
 
 // Product Cost phone view: the SKU cost row and the SKU sheet (path line + phone layout of the laptop drawer's content).
 // Display only: same figures as the laptop drawer (ProductCostDetail.jsx), laid out as rows instead of tables.
@@ -178,7 +179,7 @@ const chip = { display: 'inline-block', fontSize: 12, fontWeight: 600, lineHeigh
 // rv (reviewers): review block with big buttons, Exclude / Override actions; onNext(item): "Approve & next".
 export function SkuPhoneDetail({ source, sku, month, row, skuInfo, rv = null, months = [], onNext = null }) {
   const key = sku && month ? `${source}|${sku}|${month}|${rv?.ver || 0}` : null
-  const { loading, data, error } = useApi(key, { action: 'detail', ...(source !== 'domestic' ? { source } : {}), sku, month })
+  const { loading, data, error, retry } = useApi(key, { action: 'detail', ...(source !== 'domestic' ? { source } : {}), sku, month })
   const cur = row?.cur > 0 ? row.cur : null
   const chips = row ? [basisOf(row).label, row.pb === 'noBom' ? 'No BOM' : null, row.band != null ? `Band ${bandLabel(row.band)}` : null].filter(Boolean) : []
   const sold = aspInfo(skuInfo)
@@ -192,8 +193,8 @@ export function SkuPhoneDetail({ source, sku, month, row, skuInfo, rv = null, mo
       {cur && <div className="pcm-cur" style={{ fontSize: 12.5, color: M.ink, marginTop: 8, ...NUMS }}>P&amp;L COGS today <b>{unit(cur)}</b> · {signedPct((row.cogs - cur) / cur).replace('-', '−')}</div>}
       {row?.prov && <div style={{ fontSize: 12, color: AMBER, marginTop: 4 }}>Provisional: import charges pending</div>}
       {!sold && <div style={{ ...grey, marginTop: 4 }}>Not sold in the last 60 days.</div>}
-      {loading && <div style={{ ...grey, padding: '12px 0' }}>Loading purchase detail…</div>}
-      {error && <div style={{ fontSize: 12, color: BAD, padding: '12px 0' }}>Couldn't load the detail: {error}</div>}
+      {loading && <MListLoading rows={3} label="Loading purchase detail" />}
+      {error && <MListLoading rows={3} label="Loading purchase detail" error={error} retry={retry} />}
       {data && <>
         {source !== 'domestic' && <Shipments data={data} />}
         {source !== 'import' && <Lines data={data} overall={source === 'overall'} rv={rv} sku={sku} />}

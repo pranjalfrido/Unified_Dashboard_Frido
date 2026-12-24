@@ -6,10 +6,12 @@
 // CnReceivedPage through onMobileCtrl.
 import { useEffect, useRef, useState } from "react";
 import { C } from "../utils.js";
+import { BAR_ONE } from "../shell/seriesPalette.js";
 import { supabase } from "../supabase.js";
 import MasterTrendCard from "../responsive/MasterTrendCard.jsx";
 import BottomSheet from "../responsive/BottomSheet.jsx";
 import Skeleton from "../responsive/Skeleton.jsx";
+import { CardState } from "../shell/Skeleton.jsx";
 import { Card, ShowAllButton, Chips, RowText } from "../responsive/CardKit.jsx";
 import {
   categoryLabel, reasonLabel, SHIPMENT_VALUE_REASONS, inMonths, summarize, lastMonths, shareOf, hasActivity,
@@ -187,7 +189,7 @@ function Row({ name, color, sub, value, valueSub, bar: b, onClick, expanded, ind
         padding: `10px 0 10px ${indent ? 16 : 0}px`, fontFamily: "var(--font)", color: muted ? M.muted : M.ink, cursor: onClick ? "pointer" : "default" }}>
       <RowText name={<>{color && <Dot color={color} />}{name}{expanded != null && <span aria-hidden="true" style={{ display: "inline-block", marginLeft: 6, color: M.muted, transform: expanded ? "rotate(90deg)" : "none", transition: `transform ${C.motion.base} ease` }}>›</span>}</>}
         sub={sub} value={value} valueSub={valueSub} />
-      {b != null && <span aria-hidden="true" style={{ display: "block", height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: "block", height: "100%", width: `${Math.max(1, Math.min(100, b))}%`, background: M.green, borderRadius: 2 }} /></span>}
+      {b != null && <span aria-hidden="true" style={{ display: "block", height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: "block", height: "100%", width: `${Math.max(1, Math.min(100, b))}%`, background: BAR_ONE, borderRadius: 2 }} /></span>}
     </Tag>
   );
 }
@@ -320,37 +322,22 @@ function MonthSheet({ open, onClose, view }) {
 // ── States ───────────────────────────────────────────────────────────────────
 
 function LoadingCards() {
-  const rows = (k) => Array.from({ length: k }, (_, i) => (
-    <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 0", borderTop: `1px solid ${M.line}` }}>
-      <span style={{ flex: 1 }}><Skeleton width="55%" height={13} /><br /><Skeleton width="35%" height={11} style={{ marginTop: 6 }} /></span>
-      <Skeleton width={64} height={13} />
-    </div>
-  ));
+  // The shared loading kit (phone shapes): trend card, 4 tiles, then one card per list.
   return (
     <>
-      <div style={{ background: M.masterGrad, border: `1px solid ${M.masterBorder}`, borderRadius: M.radius.card, padding: 16, boxShadow: M.cardShadow }}>
-        <Skeleton width="45%" height={12} />
-        <div style={{ marginTop: 8 }}><Skeleton width="40%" height={26} /></div>
-        <div style={{ marginTop: 8 }}><Skeleton width="70%" height={12} /></div>
-        <div style={{ marginTop: 14 }}><Skeleton width="100%" height={120} radius={10} /></div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8, marginTop: 10 }}>
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} width="100%" height={72} radius={M.radius.tile} />)}
-        </div>
-      </div>
-      <Skeleton width="100%" height={44} radius={12} />
-      <Card title="By format">{rows(3)}</Card>
-      <Card title="Top partners">{rows(4)}</Card>
-      <Card title="Received by reason">{rows(3)}</Card>
+      <CardState m loading shape="hero" tiles={4} label="Loading credit notes" />
+      <CardState m loading shape="list" rows={3} label="Loading credit notes" />
+      <CardState m loading shape="list" rows={4} label="Loading credit notes" />
     </>
   );
 }
 
 // ── Page body ────────────────────────────────────────────────────────────────
 
-export default function CnReceivedMobile({ view, loading, error, monthsCount, onChangeRange, layout = "phone" }) {
+export default function CnReceivedMobile({ view, loading, error, onRetry, monthsCount, onChangeRange, layout = "phone" }) {
   const [table, setTable] = useState(false);
   let body;
-  if (error) body = <Card><div style={{ padding: "12px 0", fontSize: 13, color: M.down }}>Could not load credit notes: {error}</div></Card>;
+  if (error) body = <CardState m error={error} retry={onRetry} shape="hero" />;
   else if (loading) body = <LoadingCards />;
   else if (view.total.n === 0) {
     body = (

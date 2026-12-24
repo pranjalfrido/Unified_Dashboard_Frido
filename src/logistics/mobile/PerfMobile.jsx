@@ -1,6 +1,8 @@
 import { publishNavStat } from '../../responsive/navStats.js'
 import { useCallback, useMemo, useState } from 'react'
 import { C, fmtBig, COURIER_LOGOS } from '../../utils.js'
+import { rsTotal } from '../../responsive/phoneMoney.js'
+import { SERIES, BAR_ONE } from '../../shell/seriesPalette.js'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import SegmentToggle from '../../responsive/SegmentToggle.jsx'
@@ -9,9 +11,10 @@ import StackedBucketRow from '../../responsive/StackedBucketRow.jsx'
 import CompactRankRow from '../../responsive/CompactRankRow.jsx'
 import BottomSheet from '../../responsive/BottomSheet.jsx'
 import ActionMenu from '../../responsive/ActionMenu.jsx'
+import { expandable } from '../courierGroup.js'
 import { Card, ShowAllButton, KV } from '../../responsive/CardKit.jsx'
 import {
-  kpiDelta, rtoPctDelta, SCORE_VIEWS, scoreCols, fmtCol, scoreRows, drillRows, monthTone,
+  kpiDelta, rateDelta, rtoPctDelta, failedPickupDelta, isReverseDir, visibleCols, SCORE_VIEWS, scoreCols, fmtCol, scoreRows, drillRows, monthTone,
   TAT_VIEWS, tatTable, weightRows, fmtSlabValue, GEO_VIEWS, geoRows, rtoAgeingRows, rtoReasonRows, ndrTable, ndrPct,
 } from './perfMobileData.js'
 
@@ -23,13 +26,12 @@ const M = C.m
 const n = v => (v || 0).toLocaleString('en-IN')
 const pct2 = (a, b) => (b ? ((a / b) * 100).toFixed(1) + '%' : '—')
 const d1 = v => (v != null ? (+v).toFixed(1) + 'd' : '—')
-const fmtGMV = v => (v == null ? '—' : v >= 1e7 ? (v / 1e7).toFixed(2) + ' Cr' : v >= 1e5 ? (v / 1e5).toFixed(1) + ' L' : v.toLocaleString('en-IN'))
 
 // ── 2a Master card ─────────────────────────────────────────────────────────
-function PerfMaster({ data, prevData, start, end, layout }) {
+function PerfMaster({ data, prevData, start, end, layout, rev, svc }) {
   const k = data?.kpis || {}, pk = prevData?.kpis || {}
-  // Phone launcher's live number for Logistics (navStats): the RTO % tile's own value
-  if (k.total_shipments) publishNavStat('logistics', { value: pct2(k.rto, k.total_shipments), label: 'RTO' })
+  // Phone launcher's live number for Logistics (navStats): the RTO % tile's own value (not in the Reverse view, which has no RTO)
+  if (k.total_shipments && !rev) publishNavStat('logistics', { value: pct2(k.rto, k.total_shipments), label: 'RTO' })
   // Daily / weekly / monthly rows are the page's own byDay / byWeek / byMonth (TATs are weighted
   // averages, so they are not re-summed here); the previous period is matched by position.
   const groupTrend = useCallback((d, gran) => {
@@ -38,23 +40,37 @@ function PerfMaster({ data, prevData, start, end, layout }) {
     return pick(d).map((r, i) => ({ ...r, date: r.dt, _prev: prev[i] || null }))
   }, [prevData])
   const rtoShare = r => (r?.total ? (r.rto / r.total) * 100 : null)
+  const failShare = r => (r?.total ? ((r.cancelled || 0) / r.total) * 100 : null)
   const tat = key => ({ point: r => r[key] ?? null, prevPoint: r => r._prev?.[key] ?? null, fmtPoint: v => `${(+v).toFixed(1)}d` })
+  const tot = k.total_shipments
+  // Same tiles, order, sub-lines and definitions as the desktop Delivery row (PerfHeadV2): RTO % (Failed pickup % in Reverse),
+  // FASR %, RASR %, Multi-attempt, Total attempted. FASR / RASR changes are the change of the RATE, not of the count.
+  const first = rev
+    ? { key: 'rto', label: 'Failed pickup %', value: pct2(k.cancelled, tot), delta: failedPickupDelta(k, pk), lowerIsBetter: true, sub: `${n(k.cancelled)} of ${n(tot)} pickups`,
+        def: 'Reverse pickups that were cancelled (the customer return never got collected) ÷ all reverse shipments created in the period. Reverse shipments are not returned to origin, so this is the Reverse equivalent of RTO %. A rise is bad (red).',
+        point: failShare, prevPoint: r => failShare(r._prev), fmtPoint: v => `${(+v).toFixed(1)}%` }
+    : { key: 'rto', label: 'RTO %', value: pct2(k.rto, tot), delta: rtoPctDelta(k, pk), lowerIsBetter: true, sub: `${n(k.rto)} of ${n(tot)} shipments`,
+        def: 'Shipments returned to origin (RTO) ÷ all shipments created in the period. A rise is bad (red).', point: rtoShare, prevPoint: r => rtoShare(r._prev), fmtPoint: v => `${(+v).toFixed(1)}%` }
   const metrics = [
-    { key: 'ship', label: 'Total shipments', tileLabel: 'Shipments', value: n(k.total_shipments), delta: kpiDelta(k.total_shipments, pk.total_shipments),
-      sub: `GMV ₹${fmtGMV(k.total_value)} · ${pct2(k.delivered, k.total_shipments)} delivered · ${pct2(k.rto, k.total_shipments)} RTO`,
-      def: `Shipments created in the selected dates. Total attempted: ${n(k.total_ofd_attempts)} (${pct2(k.total_ofd_attempts, k.total_shipments)} of shipments).`,
+    { key: 'ship', label: 'Total shipments', tileLabel: 'Shipments', value: n(tot), delta: kpiDelta(tot, pk.total_shipments),
+      sub: `GMV ${rsTotal(k.total_value)} · ${pct2(k.delivered, tot)} delivered · ${rev ? `${pct2(k.cancelled, tot)} failed pickup` : `${pct2(k.rto, tot)} RTO`}`,
+      def: `Every ${rev ? 'reverse ' : ''}shipment created in the selected period, after the page filters. Total attempted: ${n(k.total_ofd_attempts)} (${pct2(k.total_ofd_attempts, tot)} of shipments).`,
       point: r => r.total, prevPoint: r => r._prev?.total ?? null, fmtPoint: n },
-    { key: 'rto', label: 'RTO %', value: pct2(k.rto, k.total_shipments), delta: rtoPctDelta(k, pk), lowerIsBetter: true,
-      valueColor: (k.rto / (k.total_shipments || 1)) * 100 > 15 ? M.down : undefined, sub: `${n(k.rto)} RTO shipments`,
-      def: 'Returned to origin ÷ shipments. Red above 15%.', point: rtoShare, prevPoint: r => rtoShare(r._prev), fmtPoint: v => `${(+v).toFixed(1)}%` },
-    { key: 'zrto', label: 'Z-RTO', value: fmtBig(k.z_rto), delta: kpiDelta(k.z_rto, pk.z_rto), lowerIsBetter: true, sub: `${pct2(k.z_rto, k.total_shipments)} of shipments`,
-      def: 'Zero-attempt RTO: returned without any delivery attempt.' },
-    { key: 'fasr', label: 'FASR % (of attempted)', tileLabel: 'FASR', value: pct2(k.delivered_1attempt, k.total_ofd_attempts), delta: kpiDelta(k.delivered_1attempt, pk.delivered_1attempt),
-      sub: `${pct2(k.delivered_1attempt, k.total_shipments)} of shipments`, def: 'First-attempt success rate: delivered on the 1st attempt ÷ attempted. ▲/▼ as on desktop (change in first-attempt deliveries).' },
-    { key: 'rasr', label: 'RASR % (of attempted)', tileLabel: 'RASR', value: pct2(k.delivered_multi, k.total_ofd_attempts), delta: kpiDelta(k.delivered_multi, pk.delivered_multi),
-      sub: `${pct2(k.delivered_multi, k.total_shipments)} of shipments`, def: 'Re-attempt success rate: delivered after more than one attempt ÷ attempted.' },
-    { key: 'multi', label: 'Multi-attempt deliveries', tileLabel: 'Multi-att', value: fmtBig(k.delivered_multi), delta: kpiDelta(k.delivered_multi, pk.delivered_multi),
-      sub: `${pct2(k.delivered_multi, k.total_shipments)} of shipments`, def: 'Shipments delivered after more than one attempt.' },
+    first,
+    { key: 'fasr', label: 'FASR % (of attempted)', tileLabel: 'FASR', value: pct2(k.delivered_1attempt, k.total_ofd_attempts), delta: rateDelta(k.delivered_1attempt, k.total_ofd_attempts, pk.delivered_1attempt, pk.total_ofd_attempts),
+      sub: `${pct2(k.delivered_1attempt, tot)} of total`, def: rev ? 'First-attempt success rate: reverse pickups completed on the first attempt ÷ reverse pickups attempted. ▲/▼ is the change of this rate.' : 'First-attempt success rate: delivered on the first attempt ÷ shipments attempted. ▲/▼ is the change of this rate.' },
+    { key: 'rasr', label: 'RASR % (of attempted)', tileLabel: 'RASR', value: pct2(k.delivered_multi, k.total_ofd_attempts), delta: rateDelta(k.delivered_multi, k.total_ofd_attempts, pk.delivered_multi, pk.total_ofd_attempts),
+      sub: `${pct2(k.delivered_multi, tot)} of total`, def: rev ? 'Re-attempt success rate: reverse pickups completed after more than one attempt ÷ reverse pickups attempted. ▲/▼ is the change of this rate.' : 'Re-attempt success rate: delivered after more than one attempt ÷ shipments attempted. ▲/▼ is the change of this rate.' },
+    { key: 'multi', label: 'Multi-attempt deliveries', tileLabel: 'Multi-att del', value: fmtBig(k.delivered_multi), delta: kpiDelta(k.delivered_multi, pk.delivered_multi),
+      sub: `${pct2(k.delivered_multi, tot)} of total`, def: rev ? 'Reverse pickups completed on the second attempt or later.' : 'Delivered on the second attempt or later.' },
+    { key: 'att', label: 'Total attempted', value: fmtBig(k.total_ofd_attempts), delta: kpiDelta(k.total_ofd_attempts, pk.total_ofd_attempts),
+      sub: `${pct2(k.total_ofd_attempts, tot)} of total`, def: rev ? 'Reverse pickups the courier attempted at least once.' : 'Shipments that went out for delivery at least once.' },
+    ...(svc === 'SDD/NDD' && !rev ? [
+      { key: 'sameday', label: 'Delivered same day %', tileLabel: 'Same day', value: pct2(k.delivered_same_day, k.delivered), delta: rateDelta(k.delivered_same_day, k.delivered, pk.delivered_same_day, pk.delivered),
+        sub: `${n(k.delivered_same_day)} of ${n(k.delivered)} delivered`, def: 'SDD/NDD shipments delivered on the order date ÷ delivered shipments. Same order and delivery date fields as Avg fulfilment. ▲/▼ is the change of this rate.' },
+      { key: 'nextday', label: 'Delivered next day %', tileLabel: 'Next day', value: pct2(k.delivered_next_day, k.delivered), delta: rateDelta(k.delivered_next_day, k.delivered, pk.delivered_next_day, pk.delivered),
+        sub: `${n(k.delivered_next_day)} of ${n(k.delivered)} delivered`, def: 'SDD/NDD shipments delivered the calendar day after the order date (not same day, not later) ÷ delivered shipments. ▲/▼ is the change of this rate.' },
+    ] : []),
     { key: 'proc', label: 'Avg processing', tileLabel: 'Order→AWB', value: d1(k.avg_processing), delta: kpiDelta(k.avg_processing, pk.avg_processing), lowerIsBetter: true, sub: 'Order → AWB', def: 'Average days from order date to AWB (shipment) creation.', ...tat('avg_processing_days') },
     { key: 'pick', label: 'Avg pickup TAT', tileLabel: 'AWB→Pickup', value: d1(k.avg_pickup), delta: kpiDelta(k.avg_pickup, pk.avg_pickup), lowerIsBetter: true, sub: 'AWB → pickup', def: 'Average days from AWB (shipment) creation to pickup.', ...tat('avg_pickup_days') },
     { key: 'transit', label: 'Avg in-transit', tileLabel: 'Pickup→Del', value: d1(k.avg_intransit), delta: kpiDelta(k.avg_intransit, pk.avg_intransit), lowerIsBetter: true, sub: 'Pickup → delivery', def: 'Average days from pickup to delivery.', ...tat('avg_intransit_days') },
@@ -68,15 +84,19 @@ const TIERS = [{ id: 'Tier 1', label: 'Tier I' }, { id: 'Tier 2', label: 'Tier I
 const DEFAULT_SORT = { courier: { col: 'total', dir: 'desc' }, zone: { col: '_name', dir: 'asc' }, facility: { col: 'total', dir: 'desc' }, month: { col: '_name', dir: 'asc' } }
 const toneColor = t => (t === 'bad' ? M.down : t === 'watch' ? M.amber : t === 'good' ? M.up : undefined)
 
-function Scorecard({ data, breakdownSrc, lFilters, sc }) {
+function Scorecard({ data, breakdownSrc, lFilters, sc, rev }) {
   const { cSelected, setCSelected, setCPrimary, cView, cDrill, cTier, setCTier, cPayment, setCPayment } = sc
   const [sheet, setSheet] = useState(null) // 'view' | 'filter' | 'sort' | { row }
   const [sorts, setSorts] = useState(DEFAULT_SORT)
   const [open, setOpen] = useState({})
   const [draft, setDraft] = useState({ tier: null, pay: null })
   const sort = sorts[cView] || DEFAULT_SORT.courier
-  const cols = scoreCols(cView)
-  const { rows, avgRtoPct } = useMemo(() => scoreRows(cView, data, breakdownSrc), [cView, data, breakdownSrc])
+  const grouped = cView === 'courier'   // brand rows -> tap to open the accounts; with a View-by drill the brand opens into its zones / facilities / months (all its courier groups added up)
+  const isExp = r => cDrill || expandable(r._accounts || [], r._name)
+  const svc = lFilters.sddNdd || 'all'
+  const { rows, avgRtoPct } = useMemo(() => scoreRows(cView, data, breakdownSrc, grouped ? { svc } : null), [cView, data, breakdownSrc, grouped, svc])
+  const sddCols = grouped && svc === 'SDD/NDD' && !rev
+  const cols = useMemo(() => visibleCols(scoreCols(cView, sddCols), rows), [cView, rows, sddCols])
   const sorted = useMemo(() => {
     const c = sort.col
     return [...rows].sort((a, b) => {
@@ -109,6 +129,7 @@ function Scorecard({ data, breakdownSrc, lFilters, sc }) {
     setOpen({})
   }
   const rowSub = (r, isDrill) => {
+    if (rev) return <>{n(r.total)} · del {r._delPct.toFixed(2)}% · failed pickup {r._cancPct.toFixed(2)}%</>
     const tone = rtoTone(r, isDrill)
     return <>{n(r.total)} · del {r._delPct.toFixed(2)}% · RTO <span style={{ color: toneColor(tone) }}>{r._rtoPct.toFixed(2)}%</span></>
   }
@@ -117,7 +138,7 @@ function Scorecard({ data, breakdownSrc, lFilters, sc }) {
       style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: isDrill ? '8px 0 8px 18px' : '10px 0', borderTop: `1px solid ${M.line}`, fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
       <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, alignItems: 'baseline' }}>
         <span style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
-          {!isDrill && cDrill && <span aria-hidden="true" style={{ fontSize: 10, color: M.muted, transform: open[r._key] ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>}
+          {!isDrill && isExp(r) && <span aria-hidden="true" style={{ fontSize: 10, color: M.muted, transform: open[r._key] ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>}
           {!isDrill && cView === 'courier' && COURIER_LOGOS[r.courier_group] && <img src={COURIER_LOGOS[r.courier_group]} alt="" style={{ width: 18, height: 18, objectFit: 'contain', borderRadius: 4, flexShrink: 0 }} />}
           <span style={{ minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: isDrill ? 13 : M.type.listValue, fontWeight: isDrill ? 500 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r._name}</span>
@@ -129,7 +150,7 @@ function Scorecard({ data, breakdownSrc, lFilters, sc }) {
           <span style={{ fontSize: 12, color: M.muted }}>{sortCol.label}</span>
         </span>
       </span>
-      {!isDrill && <span aria-hidden="true" style={{ display: 'block', height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: 'block', height: '100%', width: `${Math.max(1, ((+r[sortCol.key] || 0) / maxVal) * 100)}%`, background: M.green, borderRadius: 2 }} /></span>}
+      {!isDrill && <span aria-hidden="true" style={{ display: 'block', height: 3, marginTop: 6, borderRadius: 2, background: M.line }}><i style={{ display: 'block', height: '100%', width: `${Math.max(1, ((+r[sortCol.key] || 0) / maxVal) * 100)}%`, background: BAR_ONE, borderRadius: 2 }} /></span>}
     </button>
   )
   const detail = sheet && typeof sheet === 'object' ? sheet.row : null
@@ -143,9 +164,19 @@ function Scorecard({ data, breakdownSrc, lFilters, sc }) {
       {showing && <div style={{ fontSize: 12, color: M.muted, marginTop: 6 }}>Showing {showing}</div>}
       <div style={{ marginTop: 6 }}>
         {!sorted.length && <div style={{ padding: '12px 0', fontSize: 13, color: M.muted }}>No data for this view.</div>}
+        {grouped && sorted.some(isExp) && (() => {
+          const multi = sorted.filter(isExp), all = multi.every(r => open[r._key])
+          return <button type="button" onClick={() => setOpen(all ? {} : Object.fromEntries(multi.map(r => [r._key, true])))} style={{ display: 'block', marginLeft: 'auto', border: 'none', background: 'none', color: M.green, fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer', padding: '4px 0 8px' }}>{all ? 'Collapse all' : 'Expand all'}</button>
+        })()}
         {sorted.map(r => (
           <div key={r._key}>
-            {leaf(r, false, () => (cDrill ? setOpen(o => ({ ...o, [r._key]: !o[r._key] })) : setSheet({ row: r })))}
+            {leaf(r, false, () => (isExp(r) ? setOpen(o => ({ ...o, [r._key]: !o[r._key] })) : setSheet({ row: r })))}
+            {grouped && !cDrill && expandable(r._accounts || [], r._name) && open[r._key] && (
+              <>
+                {[...r._accounts].sort((a, b) => (+b[sortCol.key] || 0) - (+a[sortCol.key] || 0)).map(z => <div key={z._key}>{leaf(z, true, () => setSheet({ row: z, drill: true }))}</div>)}
+                <button type="button" onClick={() => setSheet({ row: r })} style={{ display: 'block', margin: '4px 0 8px 18px', border: 'none', background: 'none', color: M.green, fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer', padding: '6px 0' }}>All columns for {r._name} →</button>
+              </>
+            )}
             {cDrill && open[r._key] && (
               <>
                 {drillRows(cView, cDrill, r, breakdownSrc).map(z => <div key={z._name}>{leaf(z, true, () => setSheet({ row: z, drill: true }))}</div>)}
@@ -214,15 +245,19 @@ function Scorecard({ data, breakdownSrc, lFilters, sc }) {
 function SpeedCard({ data }) {
   const [view, setView] = useState('processing')
   const [pick, setPick] = useState(null)
+  const [open, setOpen] = useState({})
   const v = TAT_VIEWS.find(x => x.id === view)
   const t = useMemo(() => tatTable(view, data), [view, data])
-  const row = (r, soft) => <StackedBucketRow key={r.name} name={r.name} soft={soft} right={r.pcts[0] == null ? '—' : `${r.pcts[0]}%`} rightSub={`within ${v.buckets[0]}`} pcts={r.pcts} labels={v.buckets} flags={r.flags} onClick={() => setPick(r)} />
+  const grp = t.rows.some(r => r.kids)
+  const row = (r, soft, lvl) => <StackedBucketRow key={`${lvl || ''}${r.name}`} name={r.name} soft={soft} right={r.pcts[0] == null ? '—' : `${r.pcts[0]}%`} rightSub={`within ${v.buckets[0]}`} pcts={r.pcts} labels={v.buckets} flags={r.flags}
+    chev={lvl === 'brand' && r.many ? (open[r.name] ? 'open' : 'closed') : undefined} indent={lvl === 'acc'} onClick={lvl === 'brand' && r.many ? () => setOpen(o => ({ ...o, [r.name]: !o[r.name] })) : () => setPick(r)} />
   return (
     <Card title="Speed (TAT buckets)">
-      <SegmentToggle full label="Stage" options={TAT_VIEWS.map(x => ({ id: x.id, label: x.label }))} value={view} onChange={setView} />
+      <SegmentToggle full label="Stage" options={TAT_VIEWS.map(x => ({ id: x.id, label: x.label }))} value={view} onChange={x => { setView(x); setOpen({}) }} />
       <div style={{ fontSize: 12, color: M.muted, margin: '8px 0' }}>{v.def}</div>
       {row(t.total, true)}
-      {t.rows.map(r => row(r, false))}
+      {grp && <ExpandAllM brands={t.rows} open={open} setOpen={setOpen} />}
+      {grp ? t.rows.map(r => <div key={r.name}>{row(r, false, 'brand')}{r.many && open[r.name] && r.kids.map(k => row(k, false, 'acc'))}</div>) : t.rows.map(r => row(r, false))}
       <BottomSheet open={!!pick} onClose={() => setPick(null)} title={pick?.name || ''} subtitle={`${v.label} · ${v.def}`}>
         {pick && <KV items={v.buckets.map((b, i) => ({ label: b, value: pick.pcts[i] == null ? '—' : `${pick.pcts[i]}%`, color: pick.flags[i] ? M.down : undefined }))} />}
       </BottomSheet>
@@ -267,11 +302,19 @@ function GeoCard({ data }) {
 // ── 2f RTO shipment analysis ───────────────────────────────────────────────
 const RTO_MODES = [{ id: 'ageing', label: 'RTO ageing' }, { id: 'delivery', label: 'Delivery ageing' }, { id: 'reasons', label: 'Reasons' }]
 const BASES = [{ id: 'order', label: 'Order creation' }, { id: 'shipment', label: 'Shipment creation' }, { id: 'pickup', label: 'Pickup date' }]
+// Expand all / Collapse all for the brand-grouped lists (same text button the courier scorecard uses)
+function ExpandAllM({ brands, open, setOpen }) {
+  const multi = brands.filter(b => b.many)
+  if (!multi.length) return null
+  const all = multi.every(b => open[b.name])
+  return <button type="button" onClick={() => setOpen(all ? {} : Object.fromEntries(multi.map(b => [b.name, true])))} style={{ display: 'block', marginLeft: 'auto', border: 'none', background: 'none', color: M.green, fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font)', cursor: 'pointer', padding: '4px 0 4px' }}>{all ? 'Collapse all' : 'Expand all'}</button>
+}
 const BUCKET_LABELS = ['0–1d', '2–4d', '5–7d', '8–10d', '10+d']
 function RtoCard({ data, kpis, base, setBase }) {
   const [mode, setMode] = useState('ageing')
   const [pick, setPick] = useState(null)
   const [allReasons, setAllReasons] = useState(false)
+  const [open, setOpen] = useState({})
   const baseLabel = BASES.find(b => b.id === base)?.label.toLowerCase()
   const desc = mode === 'ageing' ? `RTO ageing · ${baseLabel} → RTO mark date` : mode === 'delivery' ? 'RTO delivery ageing · RTO mark date → delivered back' : 'RTO reasons · shipment count & % of total RTO'
   const ageing = useMemo(() => (mode === 'reasons' ? null : rtoAgeingRows(data, mode, base)), [data, mode, base])
@@ -287,10 +330,16 @@ function RtoCard({ data, kpis, base, setBase }) {
       {ageing && (
         <>
           <div aria-hidden="true" style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 12, color: M.muted, margin: '2px 0 8px' }}>
-            {BUCKET_LABELS.map((l, i) => <span key={l}><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, marginRight: 4, background: ['#1f5a3d', '#5f8f75', '#9cc4ad', '#d5dbd7', '#eeebe4'][i] }} />{l}</span>)}
+            {BUCKET_LABELS.map((l, i) => <span key={l}><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, marginRight: 4, background: SERIES[i] }} />{l}</span>)}
           </div>
           <StackedBucketRow soft name="Total" sub={`${n(ageing.total.total)} RTO${mode === 'ageing' ? ` · avg RTO TAT ${d1(kpis.avg_rto_tat)}` : ''}`} right={share8(ageing.total)} rightSub="8d+" pcts={ageing.total.pcts} onClick={() => setPick(ageing.total)} />
-          {ageing.rows.map(r => <StackedBucketRow key={r.name} name={r.name} sub={`${n(r.total)} RTO`} right={share8(r)} rightSub="8d+" pcts={r.pcts} onClick={() => setPick(r)} />)}
+          <ExpandAllM brands={ageing.rows} open={open} setOpen={setOpen} />
+          {ageing.rows.map(r => (
+            <div key={r.name}>
+              <StackedBucketRow name={r.name} sub={`${n(r.total)} RTO`} right={share8(r)} rightSub="8d+" pcts={r.pcts} chev={r.many ? (open[r.name] ? 'open' : 'closed') : undefined} onClick={r.many ? () => setOpen(o => ({ ...o, [r.name]: !o[r.name] })) : () => setPick(r)} />
+              {r.many && open[r.name] && r.kids.map(k => <StackedBucketRow key={k.name} indent name={k.name} sub={`${n(k.total)} RTO`} right={share8(k)} rightSub="8d+" pcts={k.pcts} onClick={() => setPick(k)} />)}
+            </div>
+          ))}
         </>
       )}
       {mode === 'reasons' && (
@@ -310,6 +359,7 @@ function RtoCard({ data, kpis, base, setBase }) {
 // ── 2g NDR ─────────────────────────────────────────────────────────────────
 function NdrCard({ data, pay, setPay }) {
   const [pick, setPick] = useState(null)
+  const [open, setOpen] = useState({})
   const { rows, total } = useMemo(() => ndrTable(data, pay), [data, pay])
   if (!(data?.ndrByCourier || []).length) return null
   const cell = (label, value, color) => (
@@ -331,13 +381,16 @@ function NdrCard({ data, pay, setPay }) {
         </div>
       </div>
       <div style={{ marginTop: 4 }}>
-        {rows.map(r => (
-          <button key={r.courier} type="button" onClick={() => setPick(r)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, width: '100%', textAlign: 'left', border: 'none', borderTop: `1px solid ${M.line}`, background: 'transparent', padding: '10px 0', fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
+        <ExpandAllM brands={rows.map(r => ({ name: r.courier, many: r.many }))} open={open} setOpen={setOpen} />
+        {rows.flatMap(r => [{ r, lvl: 'brand' }, ...(r.many && open[r.courier] ? r.kids.map(k => ({ r: k, lvl: 'acc' })) : [])]).map(({ r, lvl }) => (
+          <button key={`${lvl}${r.courier}`} type="button" onClick={lvl === 'brand' && r.many ? () => setOpen(o => ({ ...o, [r.courier]: !o[r.courier] })) : () => setPick(r)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 10, width: '100%', textAlign: 'left', border: 'none', borderTop: `1px solid ${M.line}`, background: 'transparent', padding: lvl === 'acc' ? '8px 0 8px 18px' : '10px 0', fontFamily: 'var(--font)', color: M.ink, cursor: 'pointer' }}>
             <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: M.type.listValue, fontWeight: 700 }}>{r.courier}</span>
-              <span style={{ display: 'block', fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums' }}>{n(r.ndr_count)} NDR · → del {ndrPct(r.ndr_del, r.ndr_count)} · → RTO {ndrPct(r.ndr_rto, r.ndr_count)}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: lvl === 'acc' ? 13 : M.type.listValue, fontWeight: lvl === 'acc' ? 500 : 700 }}>
+                {lvl === 'brand' && r.many && <span aria-hidden="true" style={{ fontSize: 10, color: M.muted, transform: open[r.courier] ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▶</span>}{r.courier}
+              </span>
+              <span style={{ display: 'block', fontSize: 12, color: M.muted, fontVariantNumeric: 'tabular-nums', paddingLeft: lvl === 'brand' && r.many ? 17 : 0 }}>{n(r.ndr_count)} NDR · → del {ndrPct(r.ndr_del, r.ndr_count)} · → RTO {ndrPct(r.ndr_rto, r.ndr_count)}</span>
             </span>
-            <span style={{ textAlign: 'right' }}><b style={{ display: 'block', fontSize: M.type.listValue }}>{ndrPct(r.ndr_count, r.total_shipments)}</b><span style={{ fontSize: 12, color: M.muted }}>NDR</span></span>
+            <span style={{ textAlign: 'right' }}><b style={{ display: 'block', fontSize: lvl === 'acc' ? 13 : M.type.listValue, fontWeight: lvl === 'acc' ? 500 : 700 }}>{ndrPct(r.ndr_count, r.total_shipments)}</b><span style={{ fontSize: 12, color: M.muted }}>NDR</span></span>
           </button>
         ))}
       </div>
@@ -360,12 +413,12 @@ export default function PerfMobile({ data, prevData, breakdownSrc, filters, lFil
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   return (
     <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, color: M.ink, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
-      <PerfMaster data={data} prevData={prevData} start={filters.start} end={filters.end} layout={layout} />
-      <Scorecard data={data} breakdownSrc={breakdownSrc} lFilters={lFilters} sc={sc} />
+      <PerfMaster data={data} prevData={prevData} start={filters.start} end={filters.end} layout={layout} rev={isReverseDir(lFilters)} svc={lFilters?.sddNdd || 'all'} />
+      <Scorecard data={data} breakdownSrc={breakdownSrc} lFilters={lFilters} sc={sc} rev={isReverseDir(lFilters)} />
       <SpeedCard data={data} />
       <WeightCard data={data} />
       <GeoCard data={data} />
-      <RtoCard data={data} kpis={data?.kpis || {}} base={rtoAgeingBase} setBase={setRtoAgeingBase} />
+      {!(isReverseDir(lFilters) && !(data?.kpis?.rto > 0)) && <RtoCard data={data} kpis={data?.kpis || {}} base={rtoAgeingBase} setBase={setRtoAgeingBase} />}
       <NdrCard data={data} pay={ndrPayFilter} setPay={setNdrPayFilter} />
     </div>
   )

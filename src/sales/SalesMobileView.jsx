@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { C, fmt, fmtN } from '../utils.js'
+import { C, fmtN } from '../utils.js'
+import { rsTotal as fmt, rsUnit } from '../responsive/phoneMoney.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
 import MobileRankedList from '../responsive/MobileRankedList.jsx'
@@ -12,6 +13,9 @@ import { groupSumTrend } from '../responsive/trend.js'
 import { SALES_MOBILE, PRODUCT_SORTS } from './mobileChannelConfig.js'
 import { DetailGate } from '../DetailGate.jsx'
 import { useDetailReady } from '../detailPhase.js'
+import PaceCardMobile from './PaceCardMobile.jsx'
+import GrossFlowMobile from './GrossFlowMobile.jsx'
+import { rsTotal as fmtD } from '../responsive/phoneMoney.js'
 
 // Sales tab below 1024px (docs/responsive/SALES_MOBILE_REDESIGN_PROMPT.md). Display only: every
 // value comes in from the channel tab, which computes it exactly as its desktop view does; this
@@ -204,10 +208,10 @@ function StoresCard({ stores, total, period }) {
     { key: 'net', label: 'Net rev', value: r => r.net, format: r => fmt(r.net) },
     { key: 'orders', label: 'Orders', value: r => r.orders, format: r => fmtN(r.orders) },
     { key: 'units', label: 'Units', value: r => r.units, format: r => fmtN(r.units) },
-    { key: 'aov', label: 'AOV', value: r => r.aov, format: r => fmt(r.aov) },
+    { key: 'aov', label: 'AOV', value: r => r.aov, format: r => rsUnit(r.aov) },
     { key: 'cancelPct', label: 'Cancel %', value: r => r.cancelPct, format: r => p2(r.cancelPct), bar: 'bad' },
     { key: 'cirPct', label: 'CIR %', value: r => r.cirPct, format: r => p2(r.cirPct), bar: 'bad' },
-    { key: 'returnPct', label: 'Total return %', value: r => r.returnPct, format: r => p2(r.returnPct), bar: 'bad' },
+    { key: 'returnPct', label: 'Booked return %', value: r => r.returnPct, format: r => p2(r.returnPct), bar: 'bad' },
   ]
   return (
     <Card title="Store-wise sales" sub={total}>
@@ -252,7 +256,7 @@ function ReasonsCard({ reasons, sub }) {
 // Mobile sections whose data comes from /api/bq's sales_detail group (label shown while loading).
 const DETAIL_SECTIONS = { categories: 'Loading categories', reasons: 'Loading return reasons', regionTier: 'Loading regions & tiers', geo: 'Loading top states & cities' }
 
-export default function SalesMobileView({ channel, metrics, trendRows, start, end, data = {}, onOpenChannel, footer = null }) {
+export default function SalesMobileView({ channel, metrics, trendRows, start, end, data = {}, onOpenChannel, footer = null, par = null, flow = null }) {
   const bp = useBreakpoint()
   // Category / reasons / region-tier / geography cards are built from the sales_detail group of
   // /api/bq (staged loading) — a loader card until it lands, an inline error + Retry if it failed.
@@ -263,13 +267,14 @@ export default function SalesMobileView({ channel, metrics, trendRows, start, en
     return (
       <div className="sales-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
         <Card title={cfg.placeholder.title} right={<span style={{ fontSize: 12, fontWeight: 700, color: M.amber, border: `1px solid ${M.amber}`, borderRadius: 999, padding: '2px 8px' }}>In progress</span>}>
-          <div style={{ fontSize: 13, color: M.muted }}>{cfg.placeholder.text}</div>
+          {data.intl && <div style={{ fontSize: 20, fontWeight: 700, color: M.ink, fontVariantNumeric: 'tabular-nums', marginBottom: 4 }}>{fmtD(data.intl.rev)}<span style={{ fontSize: 13, fontWeight: 500, color: M.muted }}> · {fmtN(data.intl.orders)} orders in this range</span></div>}
+          <div style={{ fontSize: 13, color: M.muted }}>{data.intl ? 'International orders are not part of the D2C total; the revenue, return and cost rules for them are still being decided, so no analysis is shown yet.' : cfg.placeholder.text}</div>
         </Card>
       </div>
     )
   }
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
-  const tiles = cfg.tiles.map(k => ({ key: k, ...metrics[k], deltasHidden: !cfg.deltas || metrics[k]?.deltasHidden })).filter(t => t.value != null)
+  const tiles = cfg.tiles.map(k => ({ key: k, ...metrics[k], deltasHidden: !cfg.deltas || metrics[k]?.deltasHidden || (metrics[k]?.delta === undefined && metrics[k]?.deltaText == null && !metrics[k]?.compare) })).filter(t => t.value != null)
   const sorts = (cfg.productSorts || []).map(k => PRODUCT_SORTS[k]).filter(Boolean)
   const sec = {
     channelShare: () => data.channels?.length > 0 && <ChannelShareCard key="cs" channels={data.channels} onOpenChannel={onOpenChannel} />,
@@ -278,15 +283,22 @@ export default function SalesMobileView({ channel, metrics, trendRows, start, en
     accounts: () => data.accounts?.length > 0 && <AccountsCard key="acc" accounts={data.accounts} note={data.accountsNote} />,
     reasons: () => data.reasons?.length > 0 && <ReasonsCard key="rr" reasons={data.reasons} sub={data.reasonsSub} />,
     regionTier: () => (data.regions?.length > 0 || data.tiers?.length > 0) && <RegionTierCard key="rt" regions={data.regions || []} tiers={data.tiers || []} note={data.regionNote} />,
-    geo: () => !(data.states || data.cities || data.geoUnavailable) ? null : data.geoUnavailable
+    geo: () => !(par?.geo || data.states || data.cities || data.geoUnavailable) ? null : data.geoUnavailable
       ? <Card key="geo" title="Top states & cities"><InfoStrip text={data.geoUnavailable} /></Card>
-      : <GeoCard key="geo" states={data.states || []} cities={data.cities || []} note={data.geoNote} period={data.period} />,
+      : <GeoCard key="geo" states={par?.geo ? par.geo.states : data.states || []} cities={par?.geo ? par.geo.cities : data.cities || []} note={par?.geo ? par.geo.note : data.geoNote} period={data.period} />,
   }
   // One column at every width below 1024px; tablets get wider cards and a 4-up tile grid.
   return (
     <div className="sales-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      <MasterTrendCard key={channel} metrics={tiles} rawRows={trendRows || []} groupTrend={groupSumTrend} start={start} end={end} layout={layout}
-        note={data.note ? <InfoStrip text={data.note} detail={data.noteDetail} /> : null} />
+      <MasterTrendCard key={channel} metrics={tiles} rawRows={trendRows || []} groupTrend={groupSumTrend} start={start} end={end} layout={layout} fillLast
+        note={data.note || par?.partialNote || par?.mobNote || par?.cfg?.cmpNote ? <div style={{ display: 'grid', gap: 6 }}>
+          {data.note && <InfoStrip text={data.note} detail={data.noteDetail} />}
+          {par?.cfg?.cmpNote && <InfoStrip text="Compared with all of Amazon (Seller + Vendor Central), because the previous period has no split by account type." />}
+          {par?.partialNote && <InfoStrip text={par.partialNote} />}
+          {par?.mobNote && <InfoStrip text={par.mobNote} />}
+        </div> : null} />
+      {par?.pace && <PaceCardMobile pace={par.pace} loadingLast={par.loadingLast} neutral={!!(par.cfg?.estDays || par.paceAll)} note={par.paceAll ? "Compared with all of Amazon (Seller + Vendor Central): last month's file has no split by account type." : ''} />}
+      {flow && <GrossFlowMobile flow={flow} sub={flow.offline ? 'incl. GST · ▲/▼ share vs previous period' : ''} />}
       {cfg.sections.map(s => (!detailReady && DETAIL_SECTIONS[s] ? <DetailGate key={s} label={DETAIL_SECTIONS[s]} height={160} /> : sec[s]?.())).filter(Boolean)}
       {footer}
     </div>

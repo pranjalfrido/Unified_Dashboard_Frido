@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { requestKey, gate, createSessionCache } from './staleGate.js'
 import {
   Card, ChartTooltip, chartLegendProps, ResponsiveContainer, BarChart, Bar, LineChart, Line, AreaChart, Area,
   ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from './components.jsx'
+import { Seg as SharedSeg } from './shell/Seg.jsx'
 import MixBar from './responsive/MixBar.jsx'
 import WatchlistCard from './responsive/WatchlistCard.jsx'
 import { computeSupportRules } from './customer/customerRules.js'
 import { publishNavStat } from './responsive/navStats.js'
 import CustomerSupportMobile from './customer/CustomerSupportMobile.jsx'
 import { C as BASE_C, fmtN, exportCSV } from './utils.js'
-import { yesterdayStillLoading, SUPPORT_LOAD_NOTE, orders7Of, per100, reasonLink, GRAINS, chLabel, trimPunct, dur, hrs, pctF, ratio, int, div, periodLabel, buildModel, avg, PCT_DEFAULT, fcr, sections, changeOf, ttrColumns, ttrRows, AGE_BUCKETS, pendencyRows, pendencyCsv, driverRows, detailedCsv, DOW, MAIN, shiftDay } from './customer/supportModel.js'
+import { yesterdayStillLoading, latestIsToday, SUPPORT_LOAD_NOTE, orders7Of, per100, reasonLink, GRAINS, chLabel, trimPunct, dur, hrs, pctF, ratio, int, div, periodLabel, buildModel, avg, PCT_DEFAULT, fcr, sections, changeOf, ttrColumns, ttrRows, AGE_BUCKETS, pendencyRows, pendencyCsv, driverRows, detailedCsv, DOW, MAIN, shiftDay } from './customer/supportModel.js'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import { authFetch } from './authFetch.js'
+
+// New desktop layout (admin "Use new layout"): loaded on demand so the old layout's bundle is unchanged.
+import { SkeletonStack, MSkeletonStack } from './shell/Skeleton.jsx'
+const SupportDesktopV2 = lazy(() => import('./customer/support/SupportDesktopV2.jsx'))
 
 // Customer Support (CC dashboard): Freshdesk tickets + Ozonetel calls + Shopify D2C orders,
 // laid out as the CC spec sheet does — KPIs down the side, periods across (Day 1..7,
@@ -50,19 +56,19 @@ function ShareToggle({ mode, setMode }) {
 // compares against them. With a single period on screen the previous one is shown beside it
 // (PREV | CURRENT | VS PREV); with several, the earlier ones are muted and the latest is bold.
 // back: how many periods earlier the change compares with (7 = same weekday last week in Day view, CA10).
-function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, back = 1 }) {
-  const th = { padding: '10px 12px', fontSize: 11, fontWeight: 700, color: C.t1, textTransform: 'uppercase', letterSpacing: '.07em', whiteSpace: 'nowrap', borderBottom: `1px solid ${C.border2}`, position: 'sticky', top: 0, zIndex: 1, background: C.card }
-  const td = { padding: '13px 12px', fontSize: 13, borderTop: `1px solid ${C.border}`, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
+function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, back = 1, compact = false }) {
+  const th = { padding: compact ? '10px 8px' : '10px 12px', fontSize: 11, fontWeight: 700, color: C.t1, textTransform: 'uppercase', letterSpacing: '.07em', whiteSpace: 'nowrap', borderBottom: `1px solid ${C.border2}`, position: 'sticky', top: 0, zIndex: 1, background: C.card }
+  const td = { padding: compact ? '13px 8px' : '13px 12px', fontSize: 13, borderTop: `1px solid ${C.border}`, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
   const shownModel = model.slice(hidden)
   const withPrev = shownModel.length === 1 && model.length > 1       // show the day before beside the single column
   const cols = withPrev ? model.slice(-2) : shownModel
   let lastGroup = null
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 240 + (cols.length + 1) * 96 }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: (compact ? 200 : 240) + (cols.length + 1) * (compact ? 78 : 96) }}>
         <thead>
           <tr>
-            <th style={{ ...th, textAlign: 'left', minWidth: 190 }}>Metric</th>
+            <th style={{ ...th, textAlign: 'left', minWidth: compact ? 160 : 190 }}>Metric</th>
             {cols.map((p, j) => {
               const isLast = j === cols.length - 1
               const lbl = withPrev ? (isLast ? 'Current' : 'Prev') : periodLabel(grain, p.key)
@@ -85,7 +91,7 @@ function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, ba
                 <tr key={`g${i}`}><td colSpan={cols.length + 2} style={{ ...td, padding: '9px 12px', fontWeight: 700, color: C.acd, background: C.acl, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '.06em' }}>{r.group}</td></tr>
               ),
               <tr key={i} title={r.hint || ''}>
-                <td style={{ ...td, paddingLeft: r.group ? 24 : 12, fontWeight: r.strong ? 700 : 500, color: C.t1, cursor: r.hint ? 'help' : undefined }}>
+                <td style={{ ...td, ...(compact ? { whiteSpace: 'normal', maxWidth: 230 } : null), paddingLeft: r.group ? 24 : 12, fontWeight: r.strong ? 700 : 500, color: C.t1, cursor: r.hint ? 'help' : undefined }}>
                   {r.label}{r.hint && <span style={{ color: C.t3, fontSize: 10, marginLeft: 4 }}>ⓘ</span>}
                 </td>
                 {shown.map((v, j) => {
@@ -108,11 +114,12 @@ function Matrix({ rows, model, grain, deltaLabel, mode = 'count', hidden = 0, ba
 // total), and for every period in view four sub-columns: Created, Resolved, Pending, Avg TTR.
 // Pending and TTR are coloured by whether they improved on the previous period (lower is better),
 // Resolved the other way round; Created is neutral. Hover a figure for the previous value.
-function TtrTable({ data, model, grain, hidden }) {
+function TtrTable({ data, model, grain, hidden, compact = false }) {
   const shown = model.slice(hidden)
   const cols = useMemo(() => ttrColumns(data), [data])
   const box = useRef(null)
   const [scrolls, setScrolls] = useState(false)
+  const [meas, setMeas] = useState('ttr')   // compact (new layout): one measure at a time so every period fits
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -125,22 +132,65 @@ function TtrTable({ data, model, grain, hidden }) {
     { id: 'pending', label: 'Pending', get: x => x.c - x.n, fmt: int, good: 'down' },
     { id: 'ttr', label: 'TTR', get: x => (x.n ? x.h / x.n : null), fmt: hrs, good: 'down' },
   ]
-  const W = 62
-  const head = { padding: '8px 6px', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: C.t1, textAlign: 'center', borderBottom: `1px solid ${C.border2}`, position: 'sticky', zIndex: 1, background: C.card }
-  const cell = { padding: '10px 6px', fontSize: 12.5, borderTop: `1px solid ${C.border}`, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: W }
+  const W = compact ? 46 : 62
+  const head = { padding: compact ? '8px 2px' : '8px 6px', fontSize: compact ? 10 : 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: compact ? '.02em' : '.05em', color: C.t1, textAlign: 'center', borderBottom: `1px solid ${C.border2}`, position: 'sticky', zIndex: 1, background: C.card }
+  const cell = { padding: compact ? '10px 2px' : '10px 6px', fontSize: compact ? 12 : 12.5, borderTop: `1px solid ${C.border}`, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: W }
   const tone = (good, cur, prev) => {
     if (!good || cur == null || prev == null || prev === 0 || cur === prev) return C.t1
     const better = good === 'up' ? cur > prev : cur < prev
     return better ? C.green.tx : C.red.tx
   }
+  if (compact) {
+    // New layout: resolver groups down, every period across, one measure at a time (Created, Resolved, Pending or Avg TTR) + a change column.
+    // Same numbers as the four-sub-column table; the export still writes all four.
+    const m = SUB.find(s => s.id === meas) || SUB[3]
+    const lastI = hidden + shown.length - 1
+    return (
+      <>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '2px 0 10px' }}>
+          <SharedSeg label="TTR measure" options={SUB.map(s => ({ id: s.id, label: s.id === 'ttr' ? 'Avg TTR' : s.label }))} value={meas} onChange={setMeas} />
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <thead>
+              <tr>
+                <th style={{ ...head, textAlign: 'left', minWidth: 120, top: 0 }}>Resolver group</th>
+                {shown.map((p, i) => <th key={p.key} title={periodLabel(grain, p.key)} style={{ ...head, textAlign: 'right', padding: '8px 4px', whiteSpace: 'normal', minWidth: 44, background: i === shown.length - 1 ? C.ach : C.card }}>{periodLabel(grain, p.key)}</th>)}
+                <th style={{ ...head, textAlign: 'right', padding: '8px 4px', whiteSpace: 'normal' }}>vs Prev</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cols.map((col, ci) => {
+                const first = ci === 0 || (col.kind === 'group' && cols[ci - 1].kind === 'type')
+                const valAt = idx => { const x = col.v[model[idx].key]; return x ? m.get(x) : (m.id === 'ttr' ? null : 0) }
+                const bt = first && col.kind === 'group' ? `2px solid ${C.border2}` : cell.borderTop
+                return (
+                  <tr key={col.label}>
+                    <td title={col.label} style={{ ...cell, textAlign: 'left', fontWeight: col.kind === 'type' ? 700 : 500, color: C.t1, background: col.kind === 'type' ? C.acl : C.card, borderTop: bt, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>{col.label}</td>
+                    {shown.map((p, i) => {
+                      const idx = hidden + i, cur = valAt(idx), prev = idx > 0 ? (col.v[model[idx - 1].key] ? m.get(col.v[model[idx - 1].key]) : null) : null
+                      return <td key={p.key} title={prev != null ? `Previous: ${m.fmt(prev)}` : ''} style={{ ...cell, padding: '10px 4px', minWidth: 40, fontSize: 12.5, fontWeight: m.id === 'ttr' ? 700 : 400, color: cur == null ? C.t3 : tone(m.good, cur, prev), background: col.kind === 'type' ? C.acl : i === shown.length - 1 ? 'rgba(' + C.accRgb + ',0.05)' : 'transparent', borderTop: bt }}>{m.fmt(cur)}</td>
+                    })}
+                    <td style={{ ...cell, padding: '10px 4px', minWidth: 60, background: col.kind === 'type' ? C.acl : 'transparent', borderTop: bt }}>
+                      <DeltaPill cur={valAt(lastI)} prev={lastI > 0 ? valAt(lastI - 1) : null} good={m.good} neutral={!m.good} />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )
+  }
   return (
     <>
     {scrolls && <div style={{ fontSize: 11.5, color: C.t3, padding: '8px 4px 2px' }}>← Scroll sideways for earlier {grain === 'day' ? 'days' : grain === 'week' ? 'weeks' : 'months'} (latest on the right)</div>}
     <div ref={box} style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 230 + shown.length * SUB.length * W }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: (compact ? 190 : 230) + shown.length * SUB.length * W }}>
         <thead>
           <tr>
-            <th rowSpan={2} style={{ ...head, top: 0, textAlign: 'left', minWidth: 200, position: 'sticky', left: 0, background: C.card, zIndex: 3, verticalAlign: 'bottom' }}>Resolver group</th>
+            <th rowSpan={2} style={{ ...head, top: 0, textAlign: 'left', minWidth: compact ? 160 : 200, position: 'sticky', left: 0, background: C.card, zIndex: 3, verticalAlign: 'bottom' }}>Resolver group</th>
             {shown.map((p, i) => (
               <th key={p.key} colSpan={SUB.length} style={{ ...head, top: 0, background: i === shown.length - 1 ? C.ach : C.acl, borderLeft: `2px solid ${C.card}` }}>{periodLabel(grain, p.key)}</th>
             ))}
@@ -220,9 +270,9 @@ function PendencyTable({ data, kind }) {
 }
 
 
-function Drivers({ data, model, grain, deltaLabel, mode, hidden, back = 1 }) {
+function Drivers({ data, model, grain, deltaLabel, mode, hidden, back = 1, compact = false }) {
   const rows = useMemo(() => driverRows(data, model), [data, model])
-  return <Matrix rows={rows} model={model} grain={grain} deltaLabel={deltaLabel} mode={mode} hidden={hidden} back={back} />
+  return <Matrix rows={rows} model={model} grain={grain} deltaLabel={deltaLabel} mode={mode} hidden={hidden} back={back} compact={compact} />
 }
 
 
@@ -671,11 +721,20 @@ const row2 = (a, b) => ({ display: 'grid', gridTemplateColumns: `minmax(0, ${a}f
 
 // The date range lives in App so the shared date-range picker can sit in the top bar; the top
 // bar's Refresh button bumps `refreshTick` to bypass the API's 30-minute cache.
-export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, onAgentActivity }) {
+// v2 = the new desktop layout (App passes newShell): same data, model and exports, laid out by customer/support/SupportDesktopV2.jsx. The phone view is unchanged.
+export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, onAgentActivity, v2 = false, onStatus }) {
   const [grain, setGrain] = useState('day')
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(false)
+  // Stale-number rule (src/staleGate.js): each answer carries the key it was fetched for; the page uses it only while that is the key asked for now.
+  const [dataBox, setDataBox] = useState({ d: null, k: null })
+  const [loadingRaw, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [retry, setRetry] = useState(0)
+  const mainKey = requestKey(grain, dateRange?.start, dateRange?.end)
+  const data = gate(dataBox.d, dataBox.k, mainKey)
+  const loading = loadingRaw || (dataBox.k !== mainKey && !error)
+  const [sessRef] = useState(() => createSessionCache(16))
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => { const hit = sessRef.get(mainKey); if (hit) setDataBox(b => (b.k === mainKey ? b : { d: hit, k: mainKey })) }, [mainKey, sessRef])
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1100)
   const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1600))
 
@@ -687,6 +746,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
 
   useEffect(() => {
     const ctl = new AbortController()
+    const myKey = requestKey(grain, dateRange?.start, dateRange?.end)
     setLoading(true); setError(null)
     authFetch(`${API}/api/customer-support`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
@@ -699,11 +759,11 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
         if (!r.ok || !j) throw new Error(j?.error || `the API returned ${r.status}${text ? '' : ' with an empty body'} — is the backend running with the customer-support route?`)
         return j
       })
-      .then(j => setData(j))
+      .then(j => { sessRef.set(myKey, j); setDataBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setError(e.message) })
       .finally(() => setLoading(false))
     return () => ctl.abort()
-  }, [grain, dateRange?.start, dateRange?.end, refreshTick])
+  }, [grain, dateRange?.start, dateRange?.end, refreshTick, retry])
 
   const g = GRAINS.find(x => x.id === grain)
   const model = useMemo(() => (data ? buildModel(data) : []), [data])
@@ -711,12 +771,20 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   // The detailed KPI tables have their own view: last 7 days (default), week-on-week or
   // month-on-month, all ending on the chosen end date. Fetched separately from the page above.
   const [dGrain, setDGrain] = useState('day')
-  const [dData, setDData] = useState(null)
-  const [dLoading, setDLoading] = useState(false)
+  const [dBox, setDBox] = useState({ d: null, k: null })
+  const [dLoadingRaw, setDLoading] = useState(false)
+  const dKey = requestKey(dGrain, dateRange?.end)
+  const dData = gate(dBox.d, dBox.k, dKey)
+  const [dSessRef] = useState(() => createSessionCache(16))
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(() => { const hit = dSessRef.get(dKey); if (hit) setDBox(b => (b.k === dKey ? b : { d: hit, k: dKey })) }, [dKey, dSessRef])
   const [dError, setDError] = useState(null)
+  const [dRetry, setDRetry] = useState(0)   // phone "Try again" on the detailed-tables card
+  const dLoading = dLoadingRaw || (dBox.k !== dKey && !dError)
   useEffect(() => {
     const ctl = new AbortController()
     const end = dateRange?.end
+    const myKey = requestKey(dGrain, end)
     const body = dGrain === 'day' && end ? { grain: 'day', start: shiftDay(end, -7), end }
       : { grain: dGrain, end, periods: dGrain === 'week' ? 4 : 3 }
     setDLoading(true); setDError(null)
@@ -731,11 +799,11 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
         if (!r.ok || !j) throw new Error(j?.error || `the API returned ${r.status}`)
         return j
       })
-      .then(setDData)
+      .then(j => { dSessRef.set(myKey, j); setDBox({ d: j, k: myKey }) })
       .catch(e => { if (e.name !== 'AbortError') setDError(e.message) })
       .finally(() => setDLoading(false))
     return () => ctl.abort()
-  }, [dGrain, dateRange?.end, refreshTick])
+  }, [dGrain, dateRange?.end, refreshTick, dRetry])
   const dModel = useMemo(() => (dData ? buildModel(dData) : []), [dData])
   const secs = useMemo(() => (dModel.length ? sections(dModel) : []), [dModel])
   const gd = GRAINS.find(x => x.id === dGrain)
@@ -751,19 +819,21 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
     { id: 'pend-parent', title: 'Pending ageing - Parent tickets', csv: () => pendencyCsv(data, 'Parent') },
     { id: 'pend-child', title: 'Pending ageing - Child tickets', csv: () => pendencyCsv(data, 'Child') },
   ] : []), [secs, dData, dModel, data])
+  // 'detailed' (new layout's menu) = every Detailed KPI section in one CSV, without the TTR / drivers / pending tables.
+  const runExport = (id) => {
+    const one = exportTables.find(t => t.id === id)
+    if (one?.csv) { exportCSV(one.csv(), `customer_support_${id}_${new Date().toISOString().slice(0, 10)}.csv`); return }
+    const tables = (id === 'all' ? exportTables : id === 'detailed' ? exportTables.filter(t => secs.some(s => s.id === t.id)) : exportTables.filter(t => t.id === id)).filter(t => t.rows)
+    if (!tables.length || !dData) return
+    exportCSV(detailedCsv(tables, dModel, dGrain === 'day' ? 1 : (dData.hidden || 0)), `customer_support_${id === 'all' || id === 'detailed' ? 'detailed_kpis' : id}_${dGrain}_${dData.end}.csv`)
+  }
   useEffect(() => {
     if (!onExportReady) return
     onExportReady({
       view: `${gd.label} view`,
       busy: dLoading,
       items: exportTables.map(({ id, title }) => ({ id, title })),
-      run: (id) => {
-        const one = exportTables.find(t => t.id === id)
-        if (one?.csv) { exportCSV(one.csv(), `customer_support_${id}_${new Date().toISOString().slice(0, 10)}.csv`); return }
-        const tables = (id === 'all' ? exportTables : exportTables.filter(t => t.id === id)).filter(t => t.rows)
-        if (!tables.length || !dData) return
-        exportCSV(detailedCsv(tables, dModel, dGrain === 'day' ? 1 : (dData.hidden || 0)), `customer_support_${id === 'all' ? 'detailed_kpis' : id}_${dGrain}_${dData.end}.csv`)
-      },
+      run: runExport,
     })
     return () => onExportReady(null)
   }, [exportTables, dGrain, dLoading])
@@ -774,6 +844,10 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   const back = grain === 'day' && hidden >= 7 ? 7 : 1
   const latest = model.at(-1), prev = model.length > back ? model.at(-1 - back) : null
   const trendModel = back > 1 ? model.slice(-7) : model
+  // The new header shows what the change arrows compare with, and spins its Refresh button while anything reloads.
+  const vsText = prev ? `${back > 1 ? 'same weekday' : grain === 'month' ? 'previous month' : 'previous week'} · ${periodLabel(grain, prev.key)}` : ''
+  const busy = loading || dLoading
+  useEffect(() => { if (onStatus) onStatus({ loading: busy, vs: vsText }) }, [onStatus, busy, vsText])
   // B2.5: Shopify D2C orders of the 7 days the drivers cover (dispo7 = last 7 days to the end date); Day view only
   const orders7 = grain === 'day' ? orders7Of(model) : 0
   const watch = useMemo(() => computeSupportRules(data, model, back, grain), [data, model, back, grain])
@@ -781,6 +855,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   const pendRule = watch?.rules?.find(r => r.id === 'pending')
   if (pendRule) publishNavStat('customer', { value: pendRule.valueText, label: pendRule.name.replace(/^Pending/, 'pending').replace('> 8 days', '9+ days') })
   const dayLoading = yesterdayStillLoading(grain, latest?.key) // C7
+  const todayPartial = latestIsToday(grain, latest?.key) // Round 5 item 6 (desktop layout only)
   const goRule = id => {
     const target = watch?.rules.find(r => r.id === id)?.target
     document.getElementById(`cs-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -819,13 +894,29 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
 
   // Below 1024px: the phone view (CUSTOMER_MASTER_PLAN.md Part B §B4), same data and model
   if (vw < 1024) {
-    if (error) return <div style={{ margin: 12, background: C.red.bg, color: C.red.tx, padding: '10px 14px', borderRadius: 10, fontSize: 13 }}>Couldn't load support data: {error}</div>
-    if (!data || !latest) return <div aria-busy="true" style={{ margin: 12, height: 360, borderRadius: 18, background: C.m.soft }} />
+    // Phone / tablet: one skeleton per card while loading; a failed load is one card with Try again.
+    if (error) return <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={() => setRetry(n => n + 1)} /></div>
+    if (!data || !latest) return <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading support data" /></div>
     return (
       <div style={{ padding: '12px 12px 0' }}>
         <CustomerSupportMobile data={data} grain={grain} setGrain={setGrain} latest={latest} prev={prev} trendModel={trendModel} watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading}
-          dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} />
+          dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} onRetryDetail={() => setDRetry(n => n + 1)} />
       </div>
+    )
+  }
+
+  if (v2) {
+    const Tables = { Matrix, TtrTable, Drivers }
+    const exportItems = dData ? [
+      { id: 'all', title: 'All tables (one CSV)' }, { id: 'detailed', title: 'Detailed KPIs (CSV)' }, { id: 'ttr', title: 'TTR (CSV)' }, { id: 'drivers', title: 'Volume drivers (CSV)' },
+      { id: 'pend-parent', title: 'Pending ageing · parent (CSV)' }, { id: 'pend-child', title: 'Pending ageing · child (CSV)' },
+    ] : []
+    return (
+      <Suspense fallback={<SkeletonStack layout="support" label="Loading support data" />}>
+        <SupportDesktopV2 data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading || todayPartial} partialToday={todayPartial}
+          watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading} error={error} onRetry={() => setRetry(n => n + 1)} Tables={Tables} exportItems={exportItems} runExport={runExport}
+          dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} gd={gd} />
+      </Suspense>
     )
   }
 

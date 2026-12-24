@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { C, fmt, fmtN } from '../utils.js'
+import { C, fmtN } from '../utils.js'
+import { rsTotal as fmt } from '../responsive/phoneMoney.js'
 import CompactRankRow from '../responsive/CompactRankRow.jsx'
 import BottomSheet from '../responsive/BottomSheet.jsx'
 

@@ -1,6 +1,6 @@
 {
  "ref": "origin/main",
- "commit": "0260fb9381429a5066dc5e5be1bb3f387dc8ccd9",
+ "commit": "f411ad9c70cb48363d4d593c825dd319a6e8c6ce",
  "inputs": [
   {
    "path": "api/_d2cNet.js",
@@ -32,7 +32,7 @@
   },
   {
    "path": "src/config/channelGroups.js",
-   "blob": "1d60029826769f7deaa52bec704d8214e0fc8f3d"
+   "blob": "453107561e4f698620c79b16c7d528ea066ce457"
   },
   {
    "path": "src/config/flags.js",
@@ -40,7 +40,11 @@
   },
   {
    "path": "src/config/metricTargets.js",
-   "blob": "c31875c91fea30aaf04577a702af03fd81c249af"
+   "blob": "69c6c95773d0cebc269d9763d93434fcd2a00336"
+  },
+  {
+   "path": "src/config/mirrorMarkets.js",
+   "blob": "261725234d4540418d683ccf3f629063d4c78260"
   },
   {
    "path": "src/dataCache.js",
@@ -76,7 +80,7 @@
   },
   {
    "path": "src/overview/desktop/SalesTrend.jsx",
-   "blob": "3ccf9bf765b526d9777c8f0a3429277fa7f87f34"
+   "blob": "eb5d857f3d5f208e83c08d42c9ae6616cd4969b9"
   },
   {
    "path": "src/overview/desktop/Spark.jsx",
@@ -96,7 +100,7 @@
   },
   {
    "path": "src/overview/desktop/overviewDesktopData.js",
-   "blob": "5c24ff4538c3be7b59514ad9fbf45049d8bf7857"
+   "blob": "01b98746279ad7f14f0b021e7db1dee51d403b23"
   },
   {
    "path": "src/overview/desktop/paceData.js",
@@ -136,7 +140,7 @@
   },
   {
    "path": "src/pnl/PnLChannelTab.jsx",
-   "blob": "042b22ee3da001382990bd0afedea76ef0a0bc65"
+   "blob": "6bcc7adf56248c8b2d25b8d60967bb8d265d9c0a"
   },
   {
    "path": "src/pnl/PnLFinancialTable.jsx",
@@ -144,11 +148,11 @@
   },
   {
    "path": "src/pnl/PnLMobileView.jsx",
-   "blob": "25444b925b2087bcb02b7ba9b3612fcb9eacc5fc"
+   "blob": "10711f76616860ce6e642adb69714354f28be274"
   },
   {
    "path": "src/pnl/PnLPage.jsx",
-   "blob": "f6a435c298fce84aa1c8ff0f1035680f0bd25617"
+   "blob": "dc07e574b182043bebae17df49656cbfee91b358"
   },
   {
    "path": "src/pnl/PriceSimulator.jsx",
@@ -172,7 +176,7 @@
   },
   {
    "path": "src/pnl/desktop/PnLChannelTabV2.jsx",
-   "blob": "945e1466b21f7cac542afde865466aaee2fc139d"
+   "blob": "b9763dbdfa1cac5d06fe5c4808c9009c93becafb"
   },
   {
    "path": "src/pnl/desktop/PnLFrameV2.jsx",
@@ -180,11 +184,11 @@
   },
   {
    "path": "src/pnl/desktop/PnLHeadlineV2.jsx",
-   "blob": "333bf0bcd32a67b462354eaff3ece9ebcbb7d831"
+   "blob": "bc9027b49f2da662daebbd2cdc3bd58a92cdfe48"
   },
   {
    "path": "src/pnl/desktop/PnLOverallV2.jsx",
-   "blob": "acab14d7f5cace824a964297255dddf3625cca62"
+   "blob": "c04760dc85d2cdde7aafefb2778b05a6d99770f2"
   },
   {
    "path": "src/pnl/desktop/PnLProductTableV2.jsx",
@@ -192,11 +196,11 @@
   },
   {
    "path": "src/pnl/desktop/PnLWatchV2.jsx",
-   "blob": "812fef4c97bd3b5e9bf39c7353c44180f8d1eced"
+   "blob": "f84e8bffcf2d2be6d1347243152e690dde389f97"
   },
   {
    "path": "src/pnl/desktop/pnlV2Data.js",
-   "blob": "1f24f12d00a2d5f1a6ce00bd02bc5bb03cf4ef55"
+   "blob": "9f48b56519696ea60cc04db02bb662321e65acb3"
   },
   {
    "path": "src/pnl/desktop/sndPill.js",
@@ -212,7 +216,7 @@
   },
   {
    "path": "src/pnl/pnlParityMobile.js",
-   "blob": "b80d54b337638ebdebc4b6a4db8e26a8797878b0"
+   "blob": "4c27adc78ea36eeadfa8c7314c2758e4b753c095"
   },
   {
    "path": "src/pnl/pnlToolStore.js",
@@ -272,7 +276,7 @@
   },
   {
    "path": "src/responsive/MarginMatrix.jsx",
-   "blob": "26ad94ecd7879cd7f41778d251509f968d72c902"
+   "blob": "4c2cee880456b9be590d0b81162b4f4b3b7caba6"
   },
   {
    "path": "src/responsive/MasterTrendCard.jsx",
@@ -284,7 +288,7 @@
   },
   {
    "path": "src/responsive/MobileRankedList.jsx",
-   "blob": "8a0677be3cfaa79c244839c60ec888218bc15103"
+   "blob": "90cdf225186206fbc07840cf1bdc6798a22d53fb"
   },
   {
    "path": "src/responsive/RankedRow.jsx",
@@ -308,7 +312,7 @@
   },
   {
    "path": "src/responsive/WatchlistCard.jsx",
-   "blob": "189ccf12626253770d8cfbac4394eff8490a4655"
+   "blob": "0c084fdd14f1217aa5ed7baf6e6396937e151beb"
   },
   {
    "path": "src/responsive/format.js",
@@ -348,7 +352,7 @@
   },
   {
    "path": "src/sales/desktop/channelView.js",
-   "blob": "bd04a73bb680df8eb2e2d7061be9ca30ada8f9b1"
+   "blob": "1e0d332cbf3d838b98c47a1e482b534f6d059273"
   },
   {
    "path": "src/sales/desktop/overallV2Data.js",
@@ -427,6 +431,10 @@
    "blob": "ae1bd816cbfad135c39bc3c5396e2af2c3096ee6"
   },
   {
+   "path": "src/shell/useBoxSize.js",
+   "blob": "873935c248e99c5bae3f349a076c72f916dc6584"
+  },
+  {
    "path": "src/shell/useViewAll.js",
    "blob": "7a0aeb73cd7f7f63bdf816f05570c3992310c5ad"
   },
@@ -448,7 +456,7 @@
   },
   {
    "path": "src/utils.js",
-   "blob": "52be58124ddb1c9d4076ac851883e9205e6d13ab"
+   "blob": "bab75d14ab5f22971d3d82650215a83021226fb8"
   }
  ]
 }

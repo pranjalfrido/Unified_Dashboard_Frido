@@ -12,7 +12,9 @@ const { runPnl } = await import('../../lib/pnlHeadless.js');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = f => JSON.parse(readFileSync(f, 'utf8'));
-const pub = name => read(path.join(PUBLIC, `${name}.json`));
+const { pinnedPublic } = await import('./pin.mjs');
+// the pinned commit's files (scripts/fixtures/pin.mjs); PNL_FIXTURE_PUBLIC=<dir> reads a folder instead
+const pub = name => process.env.PNL_FIXTURE_PUBLIC ? read(path.join(PUBLIC, `${name}.json`)) : JSON.parse(pinnedPublic(`${name}.json`));
 
 const summaries = new Map();
 export async function getSummary(tab, start, end) {

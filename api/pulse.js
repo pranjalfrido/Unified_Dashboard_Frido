@@ -87,10 +87,18 @@ export default async function handler(req, res) {
       res.setHeader('X-Accel-Buffering', 'no')
       res.write(`${JSON.stringify({ type: 'status', id: 'access', text: 'Checking your access', state: 'done', ms: 0 })}\n`)
       const reader = upstream.body.getReader()
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        res.write(value)
+      // the browser left (tab closed, new question): stop reading the connector's reply
+      // (res, not req: req 'close' fires as soon as the request body has been read)
+      res.on?.('close', () => { if (!res.writableEnded) reader.cancel().catch(() => {}) })
+      try {
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          res.write(value)
+        }
+      } catch {
+        // headers are already sent, so a dropped connector becomes an error line the page shows as a sentence
+        if (!res.writableEnded) res.write(`\n${JSON.stringify({ type: 'error', status: 502, error: 'Could not reach data connector. Please try again.' })}\n`)
       }
       return res.end()
     }

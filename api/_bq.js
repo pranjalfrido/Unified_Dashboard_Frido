@@ -333,20 +333,32 @@ export function vcReturnsSelectFragment(alias = '') {
 }
 
 const CHANNEL_GROUPS = {
-  // 'Shopify International' is now dead here — those rows moved to Channel='International' on
-  // the schema change (2026-08), so this subChannels list never matches them anymore. Left as-is
-  // (harmless no-op) rather than removed, since MyFrido/Mobility still need it.
-  d2c:           { channels: ['Shopify'], subChannels: ['MyFrido', 'Mobility', 'Shopify International'] },
+  // D2C = Shopify India (MyFrido, Mobility). International is its own channel (Channel='International').
+  d2c:           { channels: ['Shopify'], subChannels: ['MyFrido', 'Mobility'] },
   // EBO (Retail Store) rows carry Channel='Retail', not 'Shopify' — confirmed against BQ
   // 2026-08-19 (all 35k+ Retail Store rows since 2025-08-05 use Channel='Retail'). The old
   // Channel='Shopify' definition matched zero rows, silently breaking the channelGroup=ebo filter.
   ebo:           { channels: ['Retail'], subChannels: ['Retail Store'] },
-  marketplace:   { channels: ['Amazon', 'Flipkart', 'CRED', 'Myntra', 'Firstcry'] },
+  // Nykaa (Nykaa Fashion) and Scapia come from Unicommerce into the fact table as their own Channel (dbt, Dec 2026).
+  marketplace:   { channels: ['Amazon', 'Flipkart', 'CRED', 'Myntra', 'Firstcry', 'Nykaa', 'Scapia'] },
   quick_commerce:{ channels: ['Blinkit', 'Zepto', 'Instamart'] },
   offline:       { channels: ['offline_sales'] },
   // New unified International channel (both Amazon International + Shopify International sub-
   // brands) — Channel='International' rows, added 2026-08 schema change. See PnL "International" tab.
   international: { channels: ['International'] },
+}
+
+// EBO (Retail Store) MyFrido / Mobility split — the same rule D2C uses. The POS rings each sale up on
+// one of the two Shopify stores, so the order number says which: '#FM…' = Mobility store, anything
+// else ('#MF…') = MyFrido store. Then, like D2C's reassignSubCh (api/bq.js), a Mobility-store line
+// whose product category isn't Mobility (or a spare part) counts as MyFrido.
+// Sent as filters.subChannel = 'EBO-MyFrido' / 'EBO-Mobility' by the EBO tab's sub-toggle.
+export const EBO_SUB_CHANNELS = { 'EBO-MyFrido': 'MyFrido', 'EBO-Mobility': 'Mobility' }
+export function eboSubChannelCondition(subChannel, { prefix = 'u.', categoryCol = 'im.Category_Name' } = {}) {
+  if (!EBO_SUB_CHANNELS[subChannel]) return null
+  const cat = `COALESCE(${categoryCol}, '')`
+  const isMobility = `(COALESCE(${prefix}OrderId, '') LIKE '#FM%' AND (${cat} = 'Mobility' OR REGEXP_CONTAINS(LOWER(${cat}), r'^sparepart')))`
+  return `(${prefix}Channel = 'Retail' AND ${prefix}SubChannel = 'Retail Store' AND ${subChannel === 'EBO-Mobility' ? isMobility : `NOT ${isMobility}`})`
 }
 
 export function buildQuery(s, e, filters = {}) {
@@ -429,7 +441,10 @@ export function buildQuery(s, e, filters = {}) {
     const vals = subChannel.split(',').map(v => v.trim()).filter(Boolean)
     // 'International' maps to SubChannel = 'Shopify International' in the main table.
     // 'ShopifyIndia' means Shopify but NOT international.
-    if (vals.length === 1 && vals[0] === 'International') {
+    if (vals.length === 1 && EBO_SUB_CHANNELS[vals[0]]) {
+      // EBO tab's MyFrido / Mobility sub-toggle (see eboSubChannelCondition above).
+      whereClauses.push(eboSubChannelCondition(vals[0]))
+    } else if (vals.length === 1 && vals[0] === 'International') {
       whereClauses.push(`u.SubChannel = 'Shopify International'`)
     } else if (vals.length === 1 && vals[0] === 'ShopifyIndia') {
       // International orders now carry Channel='International' (not 'Shopify'), so the old
@@ -592,7 +607,8 @@ SELECT
   -- ('true'/'1') at some point historically — CAST to STRING so this keeps working across
   -- either representation instead of erroring on a BOOL/STRING type mismatch.
   CASE WHEN CAST(u.RefundStatus AS STRING) IN ('true', '1') THEN 1 ELSE 0 END AS is_refund,
-  u.Clickpost_Status, u.Unicommerce_Status, u.Order_Status,
+  u.Clickpost_Status, u.Unicommerce_Status,
+  u.Order_Status,
   u.Dispatch_Date, u.Delivered_Date
 FROM \`frido-429506.production.fact_all_platform_sales_report\` u
 LEFT JOIN pincode_master pm ON u.Pincode IS NOT NULL AND TRIM(CAST(u.Pincode AS STRING)) = pm.pincode
@@ -615,6 +631,14 @@ WHERE u.OrderDate BETWEEN '${s}' AND '${e}'
   -- (not the 'S02-' OrderId prefix) since that's the actual, reliable signal — some RTV rows
   -- may not follow the S02- naming convention.
   AND NOT (u.Channel = 'Amazon' AND COALESCE(u.Order_Status, '') = 'RTV (Return to vendor)')
+  -- Amazon Vendor Central returns are not taken into account (decided 2026-12-23, matching the dbt
+  -- fact table's Vendor Central logic): its 'Return' rows are left out, so Vendor Central revenue
+  -- and units are its 'Sales' rows only, no Vendor Central query sees a return, and Return % is
+  -- not shown for it. Net revenue = those Sales rows ex GST.
+  AND NOT (u.SubChannel = 'Amazon Vendor Central' AND COALESCE(u.Order_Status, '') = 'Return')
+  -- MT GT (Offline SubChannel 'MTGT') is removed from the dashboard (Dec 2026): its parties are now booked under Stockist
+  -- (no MTGT rows since 15 Sep 2026), and the older MTGT rows are left out everywhere rather than moved.
+  AND NOT (u.Channel = 'offline_sales' AND COALESCE(u.SubChannel, '') = 'MTGT')
   -- Exchange process (confirmed 2026-08-19): when a Shopify order gets exchanged, Frido's ops
   -- team recreates a NEW OrderId with an '_EX...' suffix (e.g. '#MF0223023108_EX160'), copies over
   -- the original order's details, and ships the replacement product under that new ID. Both the
@@ -677,4 +701,30 @@ export async function syncRange(pool, start, end) {
   }
   console.log(`[sync] ✅ ${start}→${end}: ${bqRows.length} rows in ${((Date.now()-t0)/1000).toFixed(1)}s`)
   return bqRows.length
+}
+
+// Shared Offline net definition (one place; src/offlineNet.js mirrors it for the front end).
+//   net = Σ Sales ex-GST − |Σ Credit Note ex-GST|, credit notes booked on the credit-note date.
+// Credit notes carry no link to the original invoice. returnRev is the CN amount incl. GST
+// (the Return % numerator convention); it is NOT deducted from net a second time.
+// rows: offlineTotals / prevOffline rows (one per SubChannel).
+export function offlineNetFromTotals(rows) {
+  const sum = (k, parse) => (rows || []).reduce((s, x) => s + (parse(x?.[k]) || 0), 0)
+  const f = v => parseFloat(v)
+  const i = v => parseInt(v)
+  const rev = sum('rev_sales', f)
+  const excRev = sum('exc_rev_sales', f)
+  const cnRev = Math.abs(sum('cn_rev', f))
+  const cnExcRev = Math.abs(sum('cn_exc_rev', f))
+  return { rev, excRev, cnRev, cnExcRev, netRev: excRev - cnExcRev, orders: sum('orders', i), units: sum('units', i), returnRev: cnRev }
+}
+
+// Previous-period Offline entry for prevChMap. prevBase leaves credit notes out, so prevByChannel would give gross
+// ex-GST as "net"; this replaces it with the shared definition from the prevOffline rows (already fetched, no extra SQL).
+export function applyOfflinePrev(m, prevOfflineRows) {
+  if (prevOfflineRows?.length) {
+    const p = offlineNetFromTotals(prevOfflineRows)
+    m['offline_sales'] = { rev: p.rev, excRev: p.excRev, netRev: p.netRev }
+  }
+  return m
 }

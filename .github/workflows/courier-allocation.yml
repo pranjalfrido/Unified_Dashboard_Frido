@@ -1,0 +1,122 @@
+name: Courier Allocation
+
+# Nightly rebuild of public/alloc (Courier allocation page data). Moved out of precompute-inventory.yml: the BigQuery extract plus
+# the build used to share that workflow's 45-minute job limit and were cancelled by it. This workflow has its own limit and its own
+# concurrency group, and commits ONLY public/alloc/*. The hourly cache workflow no longer touches the allocation files.
+#
+# 21:30 UTC = 03:00 IST, outside the 09:00-10:25 IST zone_by_frido window. Run by hand: Actions -> Courier Allocation -> Run workflow.
+# Rules (unchanged from the old step, docs/alloc/NIGHTLY_STEP_WIRED.md):
+#  - rule proposals (rules_fwd/rules_rev) are published on Mondays only; other days pass the last Monday as --publish-date
+#  - pincode lookup shards (public/alloc/pin/*.json, pincodes_summary.json) are rebuilt monthly, on the first Monday (a Monday, day 1-7)
+on:
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+
+# Never overlaps itself: a second start waits for the first instead of cancelling it.
+concurrency:
+  group: courier-allocation
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  alloc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Write GCP service account key
+        run: echo '${{ secrets.GCP_SA_KEY }}' > sa_key.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install
+        run: |
+          pip install -r scripts/alloc/requirements.txt -r scripts/alloc/requirements-extract.txt
+
+      # One query over a rolling 13 months, scanning ~1.4 GB (limit 2 GB, checked by a dry run before it runs). The query itself takes
+      # a few seconds; the time used to go on downloading ~3M rows page by page through the bq CLI (24-35 min). extract_bq.py reads the
+      # result with the BigQuery Storage Read API (parallel Arrow streams) and writes the same CSV. If that fails, the old bq CLI
+      # command runs as a fallback (slow, but it fits inside this job's 90 minutes).
+      - name: BigQuery extract (one query, about 1.4 GB scanned)
+        id: extract
+        timeout-minutes: 45
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/sa_key.json
+        run: |
+          mkdir -p .alloc_cache
+          # base_template.sql filters one month (WHERE SUBSTR(c.created_at,1,7) = '__MONTH__'); the nightly job reads a rolling 13 months instead.
+          FROM=$(date -u -d "$(date -u +%Y-%m-01) -13 months" +%Y-%m)
+          sed "s/WHERE SUBSTR(c.created_at, 1, 7) = '__MONTH__'/WHERE SUBSTR(c.created_at, 1, 7) >= '${FROM}'/" scripts/alloc/sql/base_template.sql > /tmp/alloc_base.sql
+          grep -q "created_at, 1, 7) >= '${FROM}'" /tmp/alloc_base.sql || { echo "::error title=Courier allocation::month filter not applied to base_template.sql"; exit 1; }
+          OUT=.alloc_cache/base_${FROM}_rolling.csv
+          START=$SECONDS
+          if python scripts/alloc/extract_bq.py --sql /tmp/alloc_base.sql --out "$OUT" --max-bytes-scan 2000000000; then
+            echo "extract: Storage API path, $((SECONDS - START)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Courier allocation::Storage API extract failed, using the bq CLI fallback (slow)"
+            rm -f "$OUT"
+            gcloud auth activate-service-account --key-file=sa_key.json --project=frido-429506 --quiet
+            bq query --use_legacy_sql=false --dry_run "$(cat /tmp/alloc_base.sql)"
+            bq query --use_legacy_sql=false --maximum_bytes_billed=20000000000 --max_rows=5000000 --format=csv \
+               "$(cat /tmp/alloc_base.sql)" > "$OUT"
+            echo "extract: bq CLI fallback, $((SECONDS - START)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          ls -l .alloc_cache
+          # state -> nearest warehouse (37 rows, ~1 KB) only when the lookup changes: api/data/alloc/state_nearest_wh.csv is committed.
+
+      - name: Build page JSON
+        id: build
+        timeout-minutes: 30
+        run: |
+          # Monday = publish day for proposals; other days pass the last Monday so the published set does not move.
+          PUB=$(date -u -d "last monday" +%F); [ "$(date -u +%u)" = "1" ] && PUB=$(date -u +%F)
+          # one as-of date for every window and card = the extract date (IST); all windows derive from it (scripts/alloc/asof.py)
+          ASOF=$(TZ=Asia/Kolkata date +%F)
+          # pincode lookup shards: monthly, on the first Monday of the month (day 1-7 and a Monday)
+          PINS=""; [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%d)" -le 7 ] && PINS="--pins"
+          python scripts/alloc/run_alloc.py --cache .alloc_cache --ledger public/logistics-cost-data.json \
+                 --out public/alloc --publish-date "$PUB" --as-of "$ASOF" --work .alloc_work $PINS
+
+      # Commits ONLY public/alloc. Same bounded push as the cache workflow: capped fetch/push, a stalled transfer is cut after 60 s
+      # below 1 KB/s, and a push that fails because main moved is redone from the fresh origin/main (up to 3 tries).
+      - name: Commit and push public/alloc
+        timeout-minutes: 28
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}
+          rm -rf /tmp/alloc_generated && cp -r public/alloc /tmp/alloc_generated
+          MAX_TRIES=3
+          ok=0
+          for try in $(seq 1 $MAX_TRIES); do
+            # no new attempt once 20 minutes of this step are gone: the step is capped at 28 minutes
+            if [ "$SECONDS" -gt 1200 ]; then echo "::warning::push step used $SECONDS s, no further attempt"; break; fi
+            echo "--- push attempt $try of $MAX_TRIES"
+            if ! timeout 300 git fetch origin main; then echo "::warning::git fetch timed out or failed (attempt $try)"; sleep $((try * 10)); continue; fi
+            git reset --hard origin/main
+            mkdir -p public/alloc && cp -r /tmp/alloc_generated/. public/alloc/
+            git add public/alloc
+            git diff --cached --quiet && { echo "No changes"; ok=1; break; }
+            git commit -q -m "chore: update courier allocation data"
+            echo "pushing: $(git show --stat --format= HEAD | tail -1)"
+            if timeout 600 git push origin main; then ok=1; break; fi
+            echo "::warning::push attempt $try failed: main moved or the transfer stalled"
+            sleep $((try * 15))
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error title=Courier allocation NOT pushed::push failed after $MAX_TRIES tries: main moved / transfer stalled. public/alloc on main is from the previous successful run. Re-run the workflow."
+            exit 1
+          fi

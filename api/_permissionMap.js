@@ -11,6 +11,9 @@
 // A person passes if they hold ANY listed key. Admins (user_profiles.is_admin) pass everything.
 // Shared data lists every page that uses it (e.g. cogs-monthly: P&L and Inventory).
 
+// Overview sections (api/_overviewSections.js has the defaults): Sales and Logistics come with 'overview'; Ad spend,
+// Customers and the Inventory snapshot need their own key (the snapshot also opens for anyone with an Inventory page).
+const OV_ADS = 'overview:ads', OV_CUST = 'overview:customers', OV_INV = 'overview:inventory'
 const SALES = 'sales*', ADS = 'ads*', PNL = 'pnl-channel', INV = 'inventory*', COST = 'logistics:cost*', DOCS = 'documents*'
 
 // [route, specs, note]
@@ -28,8 +31,9 @@ export const API_RULES = [
   ['cogs-context',      [ DOCS ], 'Documents > COGS ledger'],
   ['packaging-products',[ DOCS ], 'Documents > Packaging BOM'],
   ['cat-daily',         [ SALES, PNL, ADS ], 'Category / SKU daily expand in Sales, P&L, Ads tables'],
-  ['customer',          [ 'overview', 'customer' ], 'Overview customer tile, Customer Intelligence'],
+  ['customer',          [ OV_CUST, 'customer' ], 'Overview customers section (overview:customers), Customer Intelligence'],
   ['customer-support',  [ 'customer:support' ], 'Customer Support'],
+  ['agent-activity',    [ 'customer:agent-activity' ], 'Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins'],
   ['return-analysis',   [ 'overview', SALES ], 'Overview, Sales > return analysis'],
   ['email-controls',    [ 'admin' ], 'Scheduler pause / resume (also checks admin itself)'],
   ['permission-denials',[ 'admin' ], 'Would-be denial log (also checks admin itself)'],
@@ -94,8 +98,12 @@ export const ACTION_RULES = {
 // [file matcher (exact path or /regex/), specs, note]
 export const FILE_RULES = [
   [ /^\/pnl-data(-lastmonth)?\.json$/,        [ PNL ], 'Full P&L payload (COGS, margins, costs): P&L only. Others read sales-data*.json' ],
-  [ /^\/sales-data(-lastmonth)?\.json$/,      [ 'overview', SALES, ADS, PNL ], 'Sales cut of the same query (no P&L detail): Overview, Sales, Ads read it before calling /api/bq' ],
-  [ '/ads-data.json',                          [ 'overview', ADS ], 'Ads cache' ],
+  // The full sales cut holds the ad-spend fields: only people who may read ad data. Everyone else reads the '-noads' copy
+  // (same cut without ads / pnlAdSpendMap / pnlRawAdSpend, written by scripts/generate-pnl-cache.mjs).
+  [ /^\/sales-data(-lastmonth)?-noads\.json$/, [ 'overview', SALES, ADS, PNL ], 'Sales cut without ad-spend fields: Overview, Sales read it before calling /api/bq (src/salesCutFile.js picks it for people without ad rights)' ],
+  [ /^\/sales-data(-lastmonth)?\.json$/,      [ OV_ADS, ADS, PNL ], 'Sales cut of the same query (no P&L detail) WITH the ad-spend fields: needs ad rights (overview:ads, an Ads page or a P&L channel key), the same rule as /api/bq (api/_overviewGate.js). Others read sales-data*-noads.json' ],
+  [ '/ads-data.json',                          [ OV_ADS, ADS ], 'Ads cache (Ads page, Overview ad-spend section)' ],
+  [ '/ads-be-data.json',                       [ PNL ], 'Ads breakeven results taken from the P&L snapshot (CM1-based): same people as pnl-data*.json' ],
   // The bell reads /api/alerts, which filters these two per person on the server. The raw files hold every channel.
   [ '/alerts-data.json',                       [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
   [ '/alerts-phase2.json',                     [ 'admin' ], 'Raw alerts input, read by /api/alerts (server) only' ],
@@ -104,18 +112,20 @@ export const FILE_RULES = [
   [ '/cogs-data.json',                         [ PNL, ADS, 'inventory:cost', 'inventory:inward' ], 'COGS rate card (no page reads it directly any more; /api/cogs-monthly is the source)' ],
   [ '/snd-rates.json',                         [ PNL ], 'P&L shipping-and-delivery rates' ],
   [ '/flipkart-snd-ratecard.json',             [ PNL ], 'P&L Flipkart rate card' ],
+  [ '/data-status.json',                       [ 'any' ], 'As-of time of every hourly data file (timestamps only, no business data); the app overlays them on the data files it loads' ],
   [ '/india-states.json',                      [ 'any' ], 'Map outlines (no business data)' ],
   [ '/india-districts-full.json',              [ 'any' ], 'Map outlines (no business data)' ],
-  [ '/inv-data-7d.json',                       [ 'overview', INV ], 'Overview inventory tile, Inventory' ],
+  [ '/inv-data-7d.json',                       [ OV_INV, INV ], 'Overview inventory snapshot (overview:inventory), Inventory' ],
   [ /^\/inv-data(-\d+d)?\.json$/,              [ INV ], 'Inventory Health snapshots' ],
-  [ '/customer-data.json',                     [ 'overview', 'customer' ], 'Pre-built /api/customer answers (this month, last month): same keys as the route' ],
+  [ '/customer-data.json',                     [ OV_CUST, 'customer' ], 'Pre-built /api/customer answers (this month, last month): same keys as the route' ],
   [ '/oos-data.json',                          [ INV ], 'Pre-built /api/inventory-oos answer: same keys as the route' ],
   [ '/return-analysis-data.json',              [ 'overview', SALES ], 'Pre-built /api/return-analysis answers (this month, last month): same keys as the route' ],
   [ '/inward-data.json',                       [ INV ], 'Inventory > Inward' ],
   [ '/logistics-cost-data.json',               [ COST ], 'Cost Analytics cache' ],
+  [ /^\/alloc\/.+\.json$/,                    [ COST ], 'Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same people as Cost Analytics and /api/courier-allocation' ],
   [ '/logistics-data.json',                    [ 'overview', 'logistics' ], 'Logistics cache (Overview tile + Performance)' ],
   [ /^\/logistics-data-[a-z-]+\.json$/,        [ 'logistics' ], 'Logistics > Performance forward / reverse / COD / prepaid cuts' ],
-  [ '/sales-alloc-data.json',                  [ 'overview', INV ], 'Overview tile, Inventory > Sales & Allocation' ],
+  [ '/sales-alloc-data.json',                  [ OV_INV, INV ], 'Overview inventory snapshot (overview:inventory), Inventory > Sales & Allocation' ],
   [ /^\/purchase-parser-(domestic|import|packaging)\.html$/, [ DOCS ], 'Documents > Purchase Ledger parser pages (loaded with the login token)' ],
   // Read only by api/bq.js on the server (from disk): no browser needs them, so they stay admin only.
   [ '/subcat-first-order.json',                [ 'admin' ], 'Server-side input of api/bq.js' ],

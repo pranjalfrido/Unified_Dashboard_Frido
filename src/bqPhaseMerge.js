@@ -4,8 +4,9 @@
 // (shopify, amzSC, ads, …) — and is merged into the fast object here, two levels deep, so every
 // component keeps reading the same `data.x` / `data.shopify.y` shape as the old single response.
 // Also used by scripts/staged-loading/*.mjs to prove fast + all detail groups == the full response.
+import { MIRROR_IDS } from './config/mirrorMarkets.js'
 
-export const BQ_CHANNEL_OBJECTS = new Set(['shopify', 'flipkart', 'blinkit', 'instamart', 'zepto', 'cred', 'firstcry', 'myntra', 'amzSC', 'amzVCMatrix', 'amzVC', 'amzIntl', 'ebo', 'offline', 'international', 'ads'])
+export const BQ_CHANNEL_OBJECTS = new Set([...['shopify', 'flipkart', 'blinkit', 'instamart', 'zepto', 'cred', 'firstcry', 'myntra', 'amzSC', 'amzVCMatrix', 'amzVC', 'amzIntl', 'ebo', 'offline', 'international', 'ads'], ...MIRROR_IDS])
 
 // Merge order when assembling cached groups: pnl_margin before pnl_detail, so where both are cached
 // the P&L page reads its own group's copy of the fields they share.

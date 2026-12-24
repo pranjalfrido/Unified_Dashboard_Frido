@@ -1743,8 +1743,19 @@ async function handlerCore(req, res) {
         // reported 4,156 false positives — valid ElasticRun IDs such as FR4C4FF49E26WY
         // that merely contain "E2". Real corruption count is zero.
         () => query(pool, `
+          -- unpriced_rows / unpriced_cost: invoice lines in months where the pricing run (scripts/price-ledger.mjs) has
+          -- priced nothing yet ("uploaded but not priced yet"). Same idea as the FTL/PTL count (b2bTotals.unpriced_*): per
+          -- month, so couriers that never have a card rate inside a priced month do not count. Read-only.
+          WITH up AS (
+            SELECT COUNT(*)::int AS unpriced_rows, COALESCE(SUM(i.total_cost), 0)::float8 AS unpriced_cost
+              FROM public.logistics_invoices_b2c i
+             WHERE i.total_cost > 0
+               AND i.month_year IN (SELECT month_year FROM public.logistics_invoices_b2c GROUP BY 1 HAVING COUNT(frido_total_cost) = 0)
+          )
           SELECT
             COUNT(*)::int AS total_rows,
+            (SELECT unpriced_rows FROM up) AS unpriced_rows,
+            (SELECT unpriced_cost FROM up) AS unpriced_cost,
             COUNT(*) FILTER (WHERE total_cost <= 0)::int AS zero_cost,
             -- Unmappable now, not merely non-A-E: region names are mapped, so this counts
             -- only values no rule covers (currently zero).
@@ -1980,10 +1991,22 @@ async function handlerCore(req, res) {
                  MAX(billed)::float8 AS max_cost,
                  SUM(card_rate)::float8 AS card_cost,
                  SUM(variance)::float8 AS variance,
-                 COUNT(card_rate)::int AS priced_trips
-            FROM public.b2b_trip_priced
+                 COUNT(card_rate)::int AS priced_trips,
+                 -- P10 / P90 of the bill per trip for the whole lane + vehicle in this month (all carriers),
+                 -- repeated on each carrier row. Read-only; the columns above are unchanged.
+                 lv.lv_trips, lv.p10, lv.p90
+            FROM public.b2b_trip_priced t
+            CROSS JOIN LATERAL (
+              SELECT COUNT(*)::int AS lv_trips,
+                     percentile_cont(0.1) WITHIN GROUP (ORDER BY p.billed)::float8 AS p10,
+                     percentile_cont(0.9) WITHIN GROUP (ORDER BY p.billed)::float8 AS p90
+                FROM public.b2b_trip_priced p
+               WHERE p.billed > 0${pricedAnd}
+                 AND p.month_year = t.month_year AND p.origin IS NOT DISTINCT FROM t.origin
+                 AND p.dest IS NOT DISTINCT FROM t.dest AND p.vehicle IS NOT DISTINCT FROM t.vehicle
+            ) lv
            WHERE billed > 0${pricedAnd}
-           GROUP BY 1, 2, 3, 4, 5, 6, 7
+           GROUP BY 1, 2, 3, 4, 5, 6, 7, lv.lv_trips, lv.p10, lv.p90
            ORDER BY 9 DESC
         `),
         // ── Rate comparison: same vehicle, different carrier ──

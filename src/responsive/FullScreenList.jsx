@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { C } from '../utils.js'
 import RankedRow from './RankedRow.jsx'
 import MobilePageHeader from './MobilePageHeader.jsx'
-import { rankItems, barMax, barPctOf } from './rankSort.js'
+import { rankItems, barMax, barPctOf, liveSorts } from './rankSort.js'
 
 // "Show all" for record lists (mockups/sales_mobile_mockup.html #full): a full-screen page that
 // slides in over the current one. Search, the same sort chips, optional group chips (e.g.
@@ -53,6 +53,7 @@ export default function FullScreenList({ open, onClose, title, noun = 'items', i
   }, [open])
 
   const sort = sorts.find(s => s.key === sortKey) || sorts[0]
+  const chipSorts = useMemo(() => liveSorts(items, sorts, sortKey), [items, sorts, sortKey])
   const scope = scopeFor?.(sort.key) || null
   const groups = useMemo(() => (groupOf ? ['All', ...new Set(items.map(groupOf).filter(Boolean))] : []), [items, groupOf])
   const needle = q.trim().toLowerCase()
@@ -86,7 +87,7 @@ export default function FullScreenList({ open, onClose, title, noun = 'items', i
           autoFocus={autoFocusSearch && open}
           style={{ width: '100%', marginTop: 0, fontSize: 16, padding: '10px 12px', borderRadius: 12, border: `1px solid ${M.line}`, background: M.soft, color: M.ink, outline: 'none', fontFamily: 'var(--font)' }} />
         <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 6, overflowX: 'auto', marginTop: 8, scrollbarWidth: 'none' }}>
-          {sorts.map(s => chip(s.key === sortKey, s.label, reset(() => pickSort(s.key))))}
+          {chipSorts.map(s => chip(s.key === sortKey, s.label, reset(() => pickSort(s.key))))}
         </div>
         {(flipOnRetap || scope) && (
           <div style={{ fontSize: 12, color: M.muted, marginTop: 6 }}>

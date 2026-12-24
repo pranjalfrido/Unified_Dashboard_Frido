@@ -24,13 +24,14 @@
 
 import { computeResolvedAgg, computeCombinedAgg, computeResolvedAggDetail } from './_resolvedAgg.js'
 import { computePnlAgg, computePnlTrend, PNL_AGG_CHANNELS } from './_pnlAgg.js'
+import { MIRROR_IDS, mirrorPhaseTable } from '../src/config/mirrorMarkets.js'
 
 const TABLE = {
   fast: {
     queries: [
       'adsByAdType', 'adsByCategory', 'adsBySku', 'adsCampaigns', 'adsDaily', 'adsTotals',
       'allSubChannels', 'amzSCComponentRateMature', 'amzSCDaily', 'amzSCDailyNetBySKU', 'amzSCFulfillment', 'amzSCNetCalc',
-      'amzSCStatus', 'amzSCSubCatChannel', 'amzSCTotals', 'amzVCASINs', 'amzVCAccounts', 'amzVCComponentRateMature',
+      'amzSCStatus', 'amzSCSubCatChannel', 'amzSCTotals', 'amzVCASINs', 'amzVCAccounts', 'amzVCAccountsPrev', 'amzVCComponentRateMature',
       'amzVCDaily', 'amzVCDailySKUComponents', 'aspAovTotals', 'blCategories', 'blDaily', 'blTotals',
       'byChannel', 'byDailyReturnTrend', 'byDate', 'byFinancialStatus', 'byFulfilmentStatus', 'byOrderStatus',
       'byPaymentMode', 'byRefundTrend', 'bySubChannel', 'byVoucher', 'byVoucherRaw', 'crComponentRateMature',
@@ -236,8 +237,12 @@ const REDUCED_ONLY = [
       'offline.resolvedDailySKU', 'shopify.resolvedDailySKU', 'zepto.dailyPnLBySku',
 ]
 
+// Nykaa / Scapia (src/config/mirrorMarkets.js) load in the same phases as Firstcry: their queries and fields are
+// Firstcry's with the market's prefix / object name. Kept out of the measured tables so regenerating keeps it.
+mirrorPhaseTable(TABLE, REDUCED_ONLY)
+
 // The per-channel objects whose own keys are phase fields ("shopify.catMap", …).
-const CHANNEL_OBJECTS = new Set(["shopify","flipkart","blinkit","instamart","zepto","cred","firstcry","myntra","amzSC","amzVCMatrix","amzVC","amzIntl","ebo","offline","international","ads"])
+const CHANNEL_OBJECTS = new Set([...["shopify","flipkart","blinkit","instamart","zepto","cred","firstcry","myntra","amzSC","amzVCMatrix","amzVC","amzIntl","ebo","offline","international","ads"], ...MIRROR_IDS])
 
 const DETAIL_PHASES = ['sales_detail', 'pnl_detail', 'ads_detail']
 const KNOWN_FIELDS = new Set([...Object.values(TABLE).flatMap(t => t.fields), ...REDUCED_ONLY])

@@ -1,3 +1,3 @@
-source: origin/main @ 0260fb9381429a5066dc5e5be1bb3f387dc8ccd9
-bundle sha256: e59835e6a842b4589e68224fbf5ad8d573f77e3f0cd5e6446a655c148ddca994
+source: origin/main @ f411ad9c70cb48363d4d593c825dd319a6e8c6ce
+bundle sha256: 417907f3d667f26111685c4abe825e483acd8c9084db31bcaeea1f2d33da202d
 TEMPORARY copy of PnLPage logic — replace with a shared module (docs/BACKLOG.md)
