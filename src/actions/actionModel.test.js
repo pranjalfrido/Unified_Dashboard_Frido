@@ -48,10 +48,10 @@ describe('ActionCard', () => {
     const html = renderToStaticMarkup(h(ActionCard, { action: a, phone: false }))
     for (const t of ['6 of your top 50', 'Amazon is the biggest', 'Reorder 1,200 units', 'Supply', '₹4.5 L', 'Export PO draft']) expect(html).toContain(t)
   })
-  it('phone shows Problem + Action + button; Why / Owner / ₹ wait behind a tap', () => {
+  it('phone shows Problem + Do line + owner chip + ₹ + button; only Why waits behind a tap', () => {
     const html = renderToStaticMarkup(h(ActionCard, { action: a, phone: true }))
     expect(html).toContain('6 of your top 50'); expect(html).toContain('Reorder 1,200 units'); expect(html).toContain('Export PO draft')
-    expect(html).not.toContain('Amazon is the biggest'); expect(html).not.toContain('₹4.5 L')
+    expect(html).toContain('Do: '); expect(html).toContain('₹4.5 L'); expect(html).not.toContain('Amazon is the biggest')
   })
   it('data check: grey, labelled, no business button without a target', () => {
     const d = dataCheck({ id: 'd', problem: 'Myntra has zero orders yesterday', why: 'Looks like a sync gap', action: 'Check the integration sync for Myntra' })
@@ -70,5 +70,20 @@ describe('ActionCard', () => {
     const html = renderToStaticMarkup(h(ActionList, { actions: l, phone: false, max: 5 }))
     expect((html.match(/data-testid="action-card"/g) || []).length).toBe(5)
     expect(html).toContain('Show all 8'); expect(html).toContain('1 data check')
+  })
+})
+
+import { skuLabel } from './actionModel.js'
+describe('Top actions cap per owner + sku label', () => {
+  const mk = (id, owner, impactInr, severity = 'bad') => makeAction({ id, owner, impactInr, severity, problem: id, action: 'x' })
+  it('at most 2 per owner, next best from another team takes the slot', () => {
+    const l = [mk('a', 'Supply', 9e6), mk('b', 'Supply', 8e6), mk('c', 'Supply', 7e6), mk('d', 'Sales', 1e6, 'warn'), mk('e', 'Logistics', 5e5, 'warn')]
+    expect(topActions(l, 4, null, 2).map(a => a.id)).toEqual(['a', 'b', 'd', 'e'])
+    expect(topActions(l, 3).map(a => a.id)).toEqual(['a', 'b', 'c'])
+  })
+  it('skuLabel: product name + code, shortened, code only when no name', () => {
+    expect(skuLabel('FR-TNP-SB1', 'Heel Protector')).toBe('Heel Protector · FR-TNP-SB1')
+    expect(skuLabel('FR-X', 'A very long sub-category name for a product')).toMatch(/^A very long.*… · FR-X$/)
+    expect(skuLabel('FR-X', null)).toBe('FR-X'); expect(skuLabel('FR-X', 'Uncategorized')).toBe('FR-X')
   })
 })
