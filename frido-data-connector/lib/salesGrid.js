@@ -81,6 +81,11 @@ export function byScope(grid, start, end) {
   return [...acc.entries()].sort((a, b) => b[1][0] - a[1][0]);
 }
 
+// The BigQuery runner, set once by the server (lib/fastPath.js configureSalesGrid). Tests never set it: no live query.
+let runner = null;
+export const setGridRunner = fn => { runner = fn || null; };
+export const gridRunner = () => runner;
+
 // ── live store (server) ──────────────────────────────────────────────────────────────────────────────────────────────
 let state = { grid: null, loading: null, error: null, at: 0 };
 export function _setGridForTest(grid) { state = { grid, loading: null, error: null, at: grid ? Date.now() : 0 }; }

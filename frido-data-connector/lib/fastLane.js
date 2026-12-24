@@ -7,6 +7,9 @@ import { resolveDateRange, rangeLabel } from './dateRange.js';
 import { formatRupees } from './format.js';
 import { istTime } from './dates.js';
 import { METRICS, CHANNEL_LABEL, entryKey, maxAgeHours } from './snapshot.js';
+import { normalizeForLane } from './questionNormalize.js';
+import { gridAnswer, drrText, GRID_METRICS } from './salesTotals.js';
+import { criticalLowRows, criticalWhich, CRIT_LIST_TOP, CRIT_LIST_MAX } from './inventoryProducts.js';
 
 // Metric phrases, most specific first. Each: [metric id, regex source]. Matched on the normalised question.
 const P = [
@@ -37,6 +40,8 @@ const P = [
   ['repeat_revenue_pct_d2c', String.raw`repeat revenue(?: %| share)?|share of d2c revenue from returning customers`],
   ['repeat_rate_d2c', String.raw`repeat(?: customer)? rate|share of d2c customers who bought before`],
   ['total_ad_spend', String.raw`total ad spend|ad spend|total advertising spend(?: across all platforms)?|advertising spend`],
+  // DRR (Batch A item 3): ₹ and units per calendar day over the range (lib/salesTotals.js); "this month" when no range is given
+  ['drr', String.raw`drr|daily run[- ]?rate|run[- ]?rate|daily average(?: sales| revenue| units)?|average daily (?:sales|revenue|units|orders)|avg daily (?:sales|revenue|units)|(?:gross )?(?:sales|revenue|units)(?: sold)? per day|per day (?:sales|revenue|units)|avg (?:sales|revenue) per day`],
   ['net_revenue', String.raw`net revenue|net sales|sales after cancellations, rto, returns and cir,? ex gst`],
   ['gross_revenue_ex_gst', String.raw`gross revenue ex gst|gross sales ex gst|revenue ex gst`],
   ['gross_revenue', String.raw`gross revenue|gross sales|total sales including gst|total sales|revenue|sales`],
@@ -48,7 +53,7 @@ const P = [
   ['shipments', String.raw`shipments|shipment count|number of shipments|total shipments`],
   ['new_customers_d2c', String.raw`new customers|new customer count`],
   ['doi', String.raw`doi|days of inventory(?: do we have)?|days of stock`],
-  ['critical_low_skus', String.raw`skus are critically low|critically low skus|critical (?:and |& )?low skus`],
+  ['critical_low_skus', String.raw`skus? (?:that )?(?:are|is) critically low|critically low skus?|critical (?:and |& |\+ |or |/ ?)?low(?: stock)? skus?|critical(?: stock)? skus?|low[- ]stock skus?|low skus?|skus? (?:that are |which are |in )?(?:critical|low)(?: stock)?(?: status)?`],
   ['dead_stock_units', String.raw`dead stock`],
 ].map(([id, src]) => [id, new RegExp(`(?<![\\w-])(?:${src})(?![\\w])`)]);
 
@@ -62,7 +67,7 @@ export const CANON = {
   ltv_cac_d2c: 'ltv to cac', roas_d2c: 'roas', cac_d2c: 'cac', repeat_revenue_pct_d2c: 'repeat revenue %', repeat_rate_d2c: 'repeat rate',
   new_customers_d2c: 'new customers', total_ad_spend: 'total ad spend', net_revenue: 'net revenue', gross_revenue_ex_gst: 'gross revenue ex gst',
   gross_revenue: 'gross revenue', aov: 'aov', asp: 'asp', orders: 'orders', units: 'units', doi: 'doi',
-  critical_low_skus: 'critical and low skus', dead_stock_units: 'dead stock',
+  critical_low_skus: 'critical and low skus', dead_stock_units: 'dead stock', drr: 'drr',
 };
 
 export const metricDomain = id => (/_d2c$/.test(id) ? 'd2c' : ['doi', 'critical_low_skus', 'dead_stock_units'].includes(id) ? 'inventory'
@@ -71,8 +76,11 @@ export const metricDomain = id => (/_d2c$/.test(id) ? 'd2c' : ['doi', 'critical_
 const CHANNEL_WORDS = [['d2c', /\bd2c\b|\bwebsite\b|\bshopify\b/], ['amazon', /\bamazon\b/], ['flipkart', /\bflipkart\b/], ['myntra', /\bmyntra\b/], ['blinkit', /\bblinkit\b/], ['zepto', /\bzepto\b/], ['instamart', /\binstamart\b/], ['ebo', /\bebo\b|\bexperience stores?\b/], ['cred', /\bcred\b/], ['firstcry', /\bfirstcry\b/], ['offline', /\boffline\b/], ['international', /\binternational\b/]];
 const COURIERS = ['bluedart', 'delhivery', 'shadowfax', 'xpressbees', 'ekart', 'dtdc', 'ecomexpress', 'amazonshipping', 'shiprocket', 'smartr', 'porter'];
 
+const LIST_METRICS = new Set(['critical_low_skus']);
+const LIST_WORDS = /\b(?:which|what are|list(?: of| all)?|show(?: me)?(?: all)?|top|ranked|rank|most urgent|urgent|the full list(?: of)?|full list(?: of)?|complete list(?: of)?|entire list(?: of)?|all(?: the)?|sku[- ]?wise|names?|by sku|per sku|status)\b/g;
+
 // Words that carry a range, filler, or the scope: removed before the "nothing left over" check.
-const RANGE_WORDS = /\b(?:this month|last month|current month|previous month|month to date|mtd|qtd|ytd|till|until|to|up to|yesterday|today|right now|now|so far|last|past|previous|\d+ days|days|week|this week|last week|in|on|for|of|from|during|month|month's|yesterday's|today's|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*|\d{1,4}(?:st|nd|rd|th)?|20\d\d)\b/g;
+const RANGE_WORDS = /\b(?:fy ?\d{2,4}(?: ?- ?\d{2,4})?|fy|q[1-4]|quarter|quarter's|year|year's|financial year|ytd|wtd|day before|before|this month|last month|current month|previous month|month to date|mtd|qtd|ytd|till|until|to|up to|yesterday|today|right now|now|so far|last|past|previous|\d+ days|days|week|this week|last week|in|on|for|of|from|during|month|month's|yesterday's|today's|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*|\d{1,4}(?:st|nd|rd|th)?|20\d\d)\b/g;
 const FILLER = /\b(?:what|what's|whats|was|is|were|are|be|the|our|my|we|us|do|did|does|have|has|had|how|much|many|give|me|tell|show|please|a|an|at|its|it|value|overall|all|across|platforms|channels|current|currently|latest|figure|number|total|so|far|pls|kindly|about|there|any|currently)\b/g;
 // Anything here means the question is not a single number: decline straight away.
 const COMPLEX = /\b(?:why|how come|explain|reason|compare|comparison|vs\.?|versus|against|trend|growth|change|changed|drop|dropped|fell|rise|rose|increase|decrease|top|bottom|which|breakdown|break down|split|wise|each|per|by (?:channel|courier|category|product|sku|warehouse|state|city|zone|day|week|month|payment)|list|plan|should|forecast|predict|best|worst|highest|lowest|and|also|or|with|without|excluding|except|only|cod|prepaid|reverse|forward|warehouse|facility|category|sub-?category|product|sku|state|city|zone|pincode|myfrido|mobility|sc|vc)\b/;
@@ -105,6 +113,9 @@ export function parseQuestion(text, now) {
   const br = takeBreakdown(rest);
   rest = br.rest;
   if (br.breakdown === 'mixed') return { decline: 'more than one breakdown' };
+  // A list metric (critical + low SKUs) IS a ranked list: "which / list / top / show all / full list" ask for that list.
+  let full = false;
+  if (hits.length === 1 && LIST_METRICS.has(hits[0])) rest = rest.replace(LIST_WORDS, m => { if (/full|all|complete|entire/.test(m)) full = true; return ' '.repeat(m.length); });
   const c = rest.match(COMPLEX); // checked on what is left, so "returns and CIR" inside a metric name is fine
   if (c) return { decline: `not a single number ("${c[0]}")` };
   if (!hits.length) return { decline: 'no known metric' };
@@ -127,8 +138,8 @@ export function parseQuestion(text, now) {
     if (domain !== 'logistics') return { decline: 'courier filter on a non-logistics metric' };
     scope = `courier:${cour[0]}`;
   }
-  // range
-  const range = resolveDateRange(text, now);
+  // range (DRR with no period = this month till yesterday)
+  const range = resolveDateRange(text, now) || (metric === 'drr' ? resolveDateRange('this month', now) : null);
   if (domain === 'inventory') {
     if (range && range.kind !== 'today') return { decline: 'inventory history is not in the snapshot (current stock only)' };
   } else if (!range) return { decline: 'no date range (ask which period, or the agent defaults)' };
@@ -138,7 +149,7 @@ export function parseQuestion(text, now) {
   // nothing left over
   const left = rest.replace(RANGE_WORDS, ' ').replace(FILLER, ' ').replace(/[(),:;'"%&+\-/]/g, ' ').replace(/\s+/g, ' ').trim();
   if (left) return { decline: `unrecognised words: "${left}"` };
-  return { metric, scope, range: domain === 'inventory' ? null : range, ...(br.breakdown ? { breakdown: br.breakdown } : {}) };
+  return { metric, scope, range: domain === 'inventory' ? null : range, ...(br.breakdown ? { breakdown: br.breakdown } : {}), ...(full ? { full } : {}) };
 }
 
 // ── answer format (docs/NAVAI_ANSWER_FORMAT.md) ──
@@ -190,13 +201,27 @@ export function formatAnswer(metric, scope, entry) {
 // Freshness (D1, 20 Dec 2026): every entry is checked against ITS source file's as-of time. A file older than its normal
 // refresh (+1 h snapshot rebuild, +15 min job runtime; lib/snapshot.js maxAgeHours) means the dashboard job missed a run:
 // the fast lane declines every metric from that file, closed months included, and the agent answers live.
-export function fastAnswer(snap, text, { now = new Date() } = {}) {
+// Sales totals the snapshot does not hold (a week, a quarter, FY26, YTD, any range) come from the daily sales grid when the
+// caller passes one (lib/fastPath.js loads it with a time budget); without it the answer is { ok: false, needsGrid: true }.
+export function fastAnswer(snap, text, { now = new Date(), grid = null } = {}) {
   if (!snap?.entries) return { ok: false, reason: 'no snapshot' };
-  const q = parseQuestion(text, now);
-  if (q.decline) return { ok: false, reason: q.decline };
+  // Hinglish first; typo fixes only when that parse declines on unknown words (lib/questionNormalize.js). The agent still gets the original text.
+  let norm = normalizeForLane(text, { typos: false });
+  let q = parseQuestion(norm.text, now);
+  if (q.decline && /^(?:unrecognised words|no known metric)/.test(q.decline)) {
+    const n2 = normalizeForLane(text);
+    if (n2.fixes.length) { const q2 = parseQuestion(n2.text, now); if (!q2.decline) { norm = n2; q = q2; } }
+  }
+  if (q.decline) return { ok: false, reason: q.decline, normalized: norm };
   const { metric, scope, range } = q;
+  if (metric === 'drr') return drrAnswer(snap, q, grid, now);
   const key = range ? entryKey(metric, scope, range.start, range.end) : entryKey(metric, scope, 'now');
   const entry = snap.entries[key];
+  if (!entry && range && GRID_METRICS.has(metric)) {
+    if (!grid) return { ok: false, needsGrid: true, reason: `not in snapshot: ${key} (needs the sales grid)`, metric, scope, range };
+    const g = gridAnswer({ metric, scope, range, grid });
+    return g.ok ? { ok: true, text: g.text, metric, scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true } : { ok: false, reason: g.reason, metric, scope, range };
+  }
   if (!entry) return { ok: false, reason: `not in snapshot: ${key}`, metric, scope, range };
   // Carried month-end entries are not served: shipment statuses (delivered, RTO, NDR …) keep moving for weeks after the
   // month closes (Nov NDR: 21.55 % in the 1 Dec file, 22.2 % on the live page later). The agent fetches them live.
@@ -212,5 +237,44 @@ export function fastAnswer(snap, text, { now = new Date() } = {}) {
     const okDim = q.breakdown === 'any' || head === want || (metric === 'total_ad_spend' && want === 'Channel' && head === 'Platform');
     if (!(entry.rows?.length >= 2) || !okDim) return { ok: false, reason: `no ${q.breakdown} table for ${key} in the snapshot`, metric, scope, range };
   }
+  if (metric === 'critical_low_skus' && snap.inventory?.rows?.length) return { ok: true, text: criticalLowAnswer(entry, snap.inventory, norm.text, q.full), metric, scope, range, entry, key };
   return { ok: true, text: formatAnswer(metric, scope, entry), metric, scope, range, entry, key };
+}
+
+// DRR: the snapshot's gross + units for the range when it holds both (MTD, last month, one day), else the grid.
+function drrAnswer(snap, q, grid, now) {
+  const { scope, range } = q;
+  const g = snap.entries[entryKey('gross_revenue', scope, range.start, range.end)], u = snap.entries[entryKey('units', scope, range.start, range.end)];
+  const key = entryKey('drr', scope, range.start, range.end);
+  if (g && u && !g.carried) {
+    const src = snap.sources?.[g.source];
+    const ageH = (now.getTime() - new Date(src?.asOf || g.asOf).getTime()) / 3600e3;
+    if (ageH <= maxAgeHours(g.source)) {
+      const days = Math.round((Date.parse(`${range.end}T00:00:00Z`) - Date.parse(`${range.start}T00:00:00Z`)) / 864e5) + 1;
+      return { ok: true, text: drrText({ rev: g.v, units: u.v, days, scope, start: range.start, end: range.end, source: `${g.page || 'Sales'} · data as of ${istTime(g.asOf)}` }), metric: 'drr', scope, range, entry: g, key };
+    }
+  }
+  if (!grid) return { ok: false, needsGrid: true, reason: `not in snapshot: ${key} (needs the sales grid)`, metric: 'drr', scope, range };
+  const a = gridAnswer({ metric: 'drr', scope, range, grid });
+  return a.ok ? { ok: true, text: a.text, metric: 'drr', scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true } : { ok: false, reason: a.reason, metric: 'drr', scope, range };
+}
+
+// Critical + Low SKUs (Batch A item 2): the count AND the ranked SKU list (top 10, then "N more"; "full list" = up to 50).
+export function criticalLowAnswer(entry, idx, text, full = false) {
+  const which = criticalWhich(text);
+  const rows = criticalLowRows(idx, which);
+  const nC = rows.filter(r => r.st === 'Critical').length, nL = rows.length - nC;
+  const label = which === 'critical' ? 'Critical' : which === 'low' ? 'Low' : 'Critical or Low';
+  const split = which === 'both' ? ` (${indian(nC)} Critical · ${indian(nL)} Low)` : '';
+  const out = [`**${indian(rows.length)} SKUs are ${label}**${split} · company-wide, 7-day avg sale · as of ${istTime(entry.asOf)}`];
+  if (!rows.length) { out.push('', `No SKU is ${label} right now.`); }
+  else {
+    const n = full ? Math.min(rows.length, CRIT_LIST_MAX) : rows.length <= CAP_MIN ? rows.length : CRIT_LIST_TOP;
+    out.push('', 'Most urgent first: Critical before Low, then fewest days of inventory (DOI), then higher daily sale.', '',
+      '| # | SKU | Product | Status | Stock (units) | Avg sale / day | DOI (days) |', '| --- | --- | --- | --- | --- | --- | --- |');
+    rows.slice(0, n).forEach((r, i) => out.push(`| ${i + 1} | ${r.s} | ${r.p || '—'} | ${r.st} | ${indian(r.u)} | ${indian(r.a)} | ${r.d ?? '—'} |`));
+    if (rows.length > n) out.push('', full ? `${indian(rows.length - n)} more — the full list is on Inventory > Health (filter Status = Critical, Low).` : `${indian(rows.length - n)} more — ask for the full list.`);
+  }
+  out.push('', `Source: Inventory > Health (Regular + Live facilities) · data as of ${istTime(entry.asOf)}.`);
+  return out.join('\n');
 }

@@ -205,7 +205,7 @@ Match the user's word here first (case and punctuation ignored: "fasr%", "FASR",
 10. **Revenue by channel** · `byChannel` · Gross grouped by Channel/SubChannel; D2C = Channel 'Shopify', EBO = Channel 'Retail' · table.
 11. **Revenue by category** · `catMap`/`shCategory` · Gross grouped by category; any category containing "spare" → Others · top N table with share %.
 12. **Top SKUs** (best sellers) · **Changed to match code:** the Sales page has per-channel SKU lists, no single all-channel top-N tile. Answer from the SKU grouping of the asked channel (or all channels, labelled) · top N table: SKU · Sub-category · Category · ₹.
-13. **DRR** (daily run rate) · **Changed to match code:** units ÷ calendar days in the range (a column in the category/SKU table). Revenue per day is the **Daily Avg Net Rev** tile (net ÷ days); on the Amazon and Offline tabs that tile actually shows GROSS ÷ days (say so).
+13. **DRR** (daily run rate) · **Changed to match code:** units ÷ calendar days in the range (a column in the category/SKU table). Revenue per day is the **Daily Avg Net Rev** tile (net ÷ days); on the Amazon and Offline tabs that tile actually shows GROSS ÷ days (say so). **NavAI (24 Dec 2026, Batch A):** a "DRR" / "run rate" / "per day" question is answered in code as **₹ / day and units / day** = the range's gross (incl. GST) and units ÷ calendar days elapsed (MTD = 1st to yesterday when no period is given), any channel, never the total units; from the snapshot for MTD / last month / one day, else the daily sales grid.
 14. **Growth vs previous period** (growth, MoM, WoW) · Same-length previous period immediately before the range · % change.
 
 

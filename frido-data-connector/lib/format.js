@@ -166,3 +166,19 @@ export function cogsSentence(note) {
     : e.own ? `${m} uses its own per-SKU cost (actual)` : `${m} uses ${e.from} per-SKU cost (carried forward)`));
   return [...out, ...other].join('; ');
 }
+
+// One ₹ unit rule for every answer on every channel (Batch A item 7, 24 Dec 2026): a ₹ total written with a unit that is not
+// formatRupees' own ("₹901.2 L", "₹0.9 Cr", "₹1,250 K", "₹9 crore", "₹12 lakh") is re-written in the canonical unit
+// ("₹9.01 Cr", "₹90.00 L", "₹1.25 L"). Already-canonical values are left exactly as written. Applied where every answer
+// leaves the server (dashboard and WhatsApp alike), so the same number never shows in two formats.
+const UNIT_MULT = { cr: 1e7, crore: 1e7, crores: 1e7, l: 1e5, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, k: 1e3 };
+export function canonicalRupees(text) {
+  return String(text ?? '').replace(/₹\s?(\d[\d,]*(?:\.\d+)?)\s?(Cr|crores?|L|lakhs?|lacs?|K|k)\b(?![\w])/g, (m, num, unit) => {
+    const u = unit.toLowerCase(), v = Number(num.replace(/,/g, ''));
+    if (!Number.isFinite(v)) return m;
+    const canon = u === 'cr' || u === 'l' || u === 'k';
+    const inRange = u === 'cr' ? v >= 1 : u === 'l' ? v >= 1 && v < 100 : u === 'k' ? v >= 1 && v < 100 : false;
+    if (canon && inRange && unit !== 'k') return m;
+    return formatRupees(v * UNIT_MULT[u]);
+  });
+}

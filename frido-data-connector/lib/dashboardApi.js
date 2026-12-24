@@ -4,10 +4,11 @@
 // Results are cached per endpoint + params (item 14, 20 Dec 2026): bq (Sales / Ads / P&L inputs for one date range, all
 // channels) for 1 h, everything else 30 min. The cache is bounded by size (the bq / pnl-data payloads are 40-55 MB of JSON),
 // a hit moves the entry to the back of the queue, and identical requests in flight share one download.
-import { formatValueByName, formatTsv, indianInt } from './format.js';
-import { istTime, inventoryDataTime } from './dates.js';
+import { formatValueByName, formatTsv, indianInt, formatRupees } from './format.js';
+import { istTime, inventoryDataTime, istDates } from './dates.js';
 import { logisticsScope, logisticsMetricsText } from './logisticsMetrics.js';
 import { salesMetricsText, customerMetricsText } from './pageMetrics.js';
+import { getGrid, byScope, gridRunner, GRID_START } from './salesGrid.js';
 
 const DASH = process.env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
 // The dashboard's login wall (middleware.js) lets NavAI read the data endpoints with its own read-only secret in
@@ -298,6 +299,10 @@ export async function runDashboardApi(args = {}, seen) {
     if (lscope.scope === 'overview' || lscope.shipmentType === 'all') delete params.shipmentType;
     else params.shipmentType = lscope.shipmentType;
   }
+  // Long ranges (Batch A item 1): /api/bq for more than LONG_RANGE_DAYS is never fetched — a full-year payload is 500 MB+ and
+  // took the service down ("D2C gross revenue FY26" → 503 after 51 s). The answer is the daily grid's totals by channel, or a
+  // partial answer that says what is missing; never a guess.
+  if (endpoint === 'bq' && !params.adsMonthly) { const lr = await longRangeGuard(params); if (lr) return lr; }
   const { data, cached, ageMin } = await fetchEndpoint(endpoint, params);
   let head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ` · cached${ageMin ? ` (fetched ${ageMin} min ago)` : ''}` : ''}
 ${verificationLine(endpoint, args)}`;
@@ -331,4 +336,25 @@ regular view needs an inventory file (inv-data-7d/15d/30d).` };
     else out.push(scalarText(v, path.split('.').pop(), seen));
   }
   return { text: out.join('\n').slice(0, 60000) };
+}
+
+// ── long-range guard (Batch A item 1) ──
+export const LONG_RANGE_DAYS = 62;
+const spanDays = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5) + 1;
+export async function longRangeGuard(params, { grid: given, waitMs = 4000 } = {}) {
+  const { start, end } = params || {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(end || '') || spanDays(start, end) <= LONG_RANGE_DAYS) return null;
+  const grid = given !== undefined ? given : await getGrid({ runQuery: gridRunner(), yesterday: istDates().yesterday, waitMs });
+  const head = `dashboard_api bq · params ${JSON.stringify(params)} · LONG RANGE (${spanDays(start, end)} days > ${LONG_RANGE_DAYS}): /api/bq is not fetched for long ranges (payload too large).`;
+  const rules = 'ANSWER RULES: give the totals below (they are the Sales page base rows, summed by day). Net revenue, returns, products, cities and ads for this whole range are NOT available in one call: say so in one line, and offer the closest valid question (a single month, e.g. last month or this month, or gross by channel). Never estimate net revenue or returns.';
+  if (!grid?.days) return { text: `${head}\nPARTIAL: the daily sales grid is still loading, so no total is available right now. Say that plainly, give no number, and suggest asking for one month (e.g. last month) or trying again in a minute.\n${rules}` };
+  const hi = end > grid.end ? grid.end : end, lo = start < GRID_START ? GRID_START : start;
+  const rows = byScope(grid, lo, hi);
+  const days = spanDays(lo, hi);
+  const t = ['scope\tgross_incl_gst\tgross_ex_gst\torders_sum_of_daily\tunits\tdrr_per_day'];
+  let tot = [0, 0, 0, 0];
+  for (const [s, x] of rows) { t.push(`${s}\t${formatRupees(x[0])}\t${formatRupees(x[1])}\t${Math.round(x[2])}\t${Math.round(x[3])}\t${formatRupees(x[0] / days)}`); for (let i = 0; i < 4; i++) tot[i] += x[i]; }
+  t.push(`all\t${formatRupees(tot[0])}\t${formatRupees(tot[1])}\t${Math.round(tot[2])}\t${Math.round(tot[3])}\t${formatRupees(tot[0] / days)}`);
+  const cover = `COVERED: ${lo} to ${hi} (${days} days)${hi < end ? `; days after ${hi} are not in the daily data yet` : ''}${start < GRID_START ? `; the daily data starts ${GRID_START}` : ''}. Scope ids: d2c = D2C, ebo = EBO … Orders for amazon / blinkit / zepto / instamart are not order counts (units count as orders there): do not quote them.`;
+  return { text: `${head}\nSALES TOTALS BY CHANNEL (daily sales grid, data to ${grid.end}):\n${t.join('\n')}\n${cover}\n${rules}`, longRange: true };
 }

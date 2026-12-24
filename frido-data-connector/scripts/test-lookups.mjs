@@ -45,7 +45,9 @@ SHIP.push(
   { awb: '90000000025', order_id: '#MF2600000091', courier_partner: 'Bluedart', clickpost_unified_status: 'InTransit', created_at: '2026-11-13 12:00:00', pickup_date: '2026-11-14 10:00:00', drop_city: 'Pune' },
   { awb: '90000000033 ', order_id: '#MF2600000092', courier_partner: 'Delhivery', clickpost_unified_status: 'Delivered', created_at: '2026-10-02 12:00:00', delivery_date: '2026-10-06 12:00:00', drop_city: 'Nashik', rawOnly: true },
 );
-const OTHER = [{ src: 'unicommerce', awb: '70000000041', order_id: 'MYN0000000001', channel: 'Myntra', courier: 'Ekart', status: 'DELIVERED', created: '2026-12-10', picked: '2026-12-11', delivered: '2026-12-14', rto_marked: null }];
+// Batch A item 8: in the ClickPost REPORT table (stage 1 hit) but with no raw-feed row near that day, and in Unicommerce
+const REPORT_ONLY = [{ awb: '70000000058', day: '2026-12-12' }];
+const OTHER = [{ src: 'unicommerce', awb: '70000000058', order_id: 'MYN0000000002', channel: 'Myntra', courier: 'Ekart', status: 'SHIPPED', created: '2026-12-12', picked: '2026-12-13', delivered: null, rto_marked: null }, { src: 'unicommerce', awb: '70000000041', order_id: 'MYN0000000001', channel: 'Myntra', courier: 'Ekart', status: 'DELIVERED', created: '2026-12-10', picked: '2026-12-11', delivered: '2026-12-14', rto_marked: null }];
 const RET = [{ awb: 'R0000000002MFR', forward_order_id: '#MF2600000093', forward_awb: '90000000058', courier_partner: 'Bluedart Reverse', created_at: '2026-12-22 10:00:00', return_status: 'Approved', clickpost_unified_status: 'PickupPending', Return_Type: 'Return', return_reason: 'Size issue' }, { awb: 'R0000000001MFR', forward_order_id: '#MF2600000001', forward_awb: '10000000001', courier_partner: 'Delhivery', created_at: '2026-12-20 10:00:00', return_status: 'Approved', clickpost_unified_status: 'PickedUp', Return_Type: 'Return', return_reason: 'Size issue', sub_reason: 'Too small', refund_status: 'Processed', refunded_amount: '1999', refund_method: 'UPI', refund_processed_on: '2026-12-22' }];
 const SHOP = [
   { order_name: '#MF2600000001', order_date: '2026-12-12', financial_status: 'paid', payment_type: 'Prepaid', refunded: 0, phone: P1, email: E1, customer_id: '7000000000001' },
@@ -91,6 +93,7 @@ const deps = {
       case 'awbWhere': return [
         ...SHIP.filter(r => !r.rawOnly && (inU(r.awb, p.awbs) || inU(r.rto_awb, p.awbs))).map(r => ({ src: 'clickpost', id: r.awb, day: dayOf(r.created_at) })),
         ...RET.filter(r => inU(r.awb, p.awbs) || inU(r.forward_awb, p.awbs)).map(r => ({ src: 'clickpost_returns', id: r.awb, day: dayOf(r.created_at) })),
+        ...REPORT_ONLY.filter(r => inU(r.awb, p.awbs)).map(r => ({ src: 'clickpost', id: r.awb, day: r.day })),
         ...OTHER.filter(r => inU(r.awb, p.awbs)).map(r => ({ src: r.src, id: r.awb, day: r.created }))];
       case 'awbWhereDeep': return SHIP.filter(r => inU(r.awb, p.awbs) || inU(r.rto_awb, p.awbs)).map(r => ({ src: 'clickpost', id: r.awb, day: dayOf(r.created_at) }));
       case 'shipKeysNear': return SHIP.filter(r => inWin(r.created_at, p) && (inU(r.awb, p.awbs) || inU(r.rto_awb, p.awbs))).map(r => ({ awb: r.awb, order_id: r.order_id, day: dayOf(r.created_at) }));
@@ -270,7 +273,11 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
   ({ r, c } = await run('awb 0090000000033', LOG));
   ok(r.meta.found && /AWB 90000000033/.test(r.text) && c.some(x => x.name === 'awbWhereDeep'), '7b leading zeros + stored with a trailing space + only in the raw feed: stage 2 (every partition) finds it');
   ({ r, c } = await run('awb 70000000041', LOG));
-  ok(r.meta.found && r.meta.source === 'unicommerce' && /found in Unicommerce sale orders/.test(r.text) && /Delivered 14 Dec/.test(r.text), '7b only in Unicommerce: answered from that record, says where it was found');
+  ok(r.meta.found && r.meta.source === 'unicommerce' && /Found in: Unicommerce sale orders\. Not in the ClickPost tracking feed\./.test(r.text) && /Delivered 14 Dec/.test(r.text), '7b only in Unicommerce: answered from that record, says where it was found');
+  // Batch A item 8 golden: ClickPost has it (report table) and so does Unicommerce: both named, never "not in ClickPost"
+  ({ r, c } = await run('What is the status of awb 70000000058', LOG));
+  ok(r.meta.found && /Found in: ClickPost tracking \(Logistics → Performance\), Unicommerce sale orders\./.test(r.text) && !/Not in the ClickPost/i.test(r.text)
+    && JSON.stringify(r.meta.foundIn) === JSON.stringify(['clickpost', 'unicommerce']) && c.filter(x => x.name === 'shipKeysNear').length === 2, `item 8: names every source it was found in (${r.text.split('\n').find(l => /Found in/.test(l))})`);
   ({ r, c } = await run('awb 90000000058', LOG));
   ok(r.meta.found && /forward shipment of order #MF2600000093 · a return pickup was raised/.test(r.text), '7b only the forward AWB of a return pickup: answered from the returns feed');
   ok(!JSON.stringify(r.meta).includes('90000000058'), '7b the lookup meta (logged) never carries the AWB');

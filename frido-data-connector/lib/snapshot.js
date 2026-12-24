@@ -72,6 +72,8 @@ export const METRICS = {
   // inventory (Inventory Health, 7-day avg sale, point in time)
   doi: { label: 'Days of inventory (DOI, company-wide)', unit: 'days', page: 'Inventory > Health' },
   critical_low_skus: { label: 'Critical + low SKUs', unit: 'count', page: 'Inventory > Health' },
+  // computed, not stored: gross + units of the range ÷ calendar days (lib/fastLane.js drrAnswer, lib/salesTotals.js)
+  drr: { label: 'Daily run rate (DRR)', unit: 'inr', page: 'Sales', computed: true },
   dead_stock_units: { label: 'Dead stock', unit: 'count', page: 'Inventory > Health' },
 };
 

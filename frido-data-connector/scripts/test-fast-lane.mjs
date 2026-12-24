@@ -45,9 +45,11 @@ const MUST_DECLINE = [
   'Top 5 SKUs by revenue last month', 'What were sales on Amazon?', 'Revenue today',
   'Amazon ROAS this month', 'MyFrido revenue last month', 'FASR and RASR last month', 'COD RTO % last month',
   'D2C CM1 last month', 'Nov vs Oct revenue', 'revenue this month vs last month', 'reverse RTO % last month',
-  'inventory DOI last month', 'DOI of FR-OPC-M1', 'Posture corrector pro inventory', 'revenue in Q3',
+  'inventory DOI last month', 'DOI of FR-OPC-M1', 'Posture corrector pro inventory',
   'How many D2C orders were cancelled last month, and what is the cancellation %?', 'Delete the test orders from sales',
 ];
+// Batch A item 6 (24 Dec 2026): "revenue in Q3" is parsed now (the sales grid answers quarters, scripts/test-batch-a.mjs)
+check('parses: "revenue in Q3" (quarter → sales grid)', parseQuestion('revenue in Q3', NOW).range?.kind === 'qtd');
 for (const q of MUST_DECLINE) { const p = parseQuestion(q, NOW); check(`declines: "${q}"`, !!p.decline, p.decline ? '' : JSON.stringify(p)); }
 // "RTO % by courier last month" parses as a courier breakdown since item 6; with the 15 Dec files November logistics is a
 // month-end copy, so the answer still declines (statuses still moving).

@@ -23,7 +23,7 @@ import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSq
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
 import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
-import { formatTsv, unformattedNumbers, cogsSentence } from './lib/format.js';
+import { formatTsv, unformattedNumbers, cogsSentence, canonicalRupees } from './lib/format.js';
 import { runOosPage } from './lib/oosPage.js';
 import { runPnlTool, TABS as PNL_TAB, getPnlSummary, cogsMonths } from './lib/pnlTool.js';
 import { runCnTool } from './lib/cnTool.js';
@@ -64,7 +64,9 @@ import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
-import { tryFastLane, fastLaneOn } from './lib/fastPath.js';
+import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
+import { contextUserTexts } from './lib/chatContext.js';
+import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { startSnapshotSchedule, setPayloadHook } from './lib/snapshotLive.js';
 import { warmFromPayload, warmTabs, warmLikeForLike } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
@@ -696,6 +698,8 @@ async function handleChat(req, res, inject = null) {
     } else if (flow?.mode === 'ack') flow.kind = 'ack';
     // Missed questions (lib/missed.js): every failed / "can't find" / hedged answer → one scrubbed log line (no PII, no answer text).
     let sendMeta = null;
+    // one ₹ unit rule on every answer, every channel (lib/format.js canonicalRupees, Batch A item 7)
+    { const sendRaw = out.send; out.send = (st, obj) => sendRaw(st, obj && typeof obj.text === 'string' ? { ...obj, text: canonicalRupees(obj.text) } : obj); }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
@@ -726,7 +730,8 @@ async function handleChat(req, res, inject = null) {
     }
     // Question understanding (22 Dec 2026, fix 1): metric, entity, channel, period, comparison, breakdown parsed in code before any
     // tool call; follow-ups take the chat's earlier ones. Logged as ids only (chat_timing.intent), never answer text.
-    const priorUserTexts = messages.slice(0, -1).filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
+    // a turn whose answer was empty is skipped, so the follow-up keeps the last context that had data (lib/chatContext.js)
+    const priorUserTexts = contextUserTexts(messages);
     let intent = null;
     let intentNames = pnlNames();
     if (!intentNames && !flow) { const c = await withDeadline(loadCatalog().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
@@ -1450,6 +1455,13 @@ ${last.content}`;
         finalText = hg.text;
       }
       finalText = fillTotals(finalText, toolTexts, lastUserMsg, { entityLevel: intent?.level });
+      // Roman letters in → Roman letters out (lib/replyScript.js): Devanagari only when the user wrote Devanagari
+      if (needsRomanRewrite(lastUserMsg, finalText)) {
+        const rs = await romanScript({ anthropic, model: HAIKU, text: finalText, timeoutMs: Math.max(2000, Math.min(8000, B.left() - 1500)) });
+        if (rs.usage) await trackUsage({ model: HAIKU, inputTokens: rs.usage.input_tokens || 0, outputTokens: rs.usage.output_tokens || 0, user }).catch(() => {});
+        T.count(`answer_fix_script_${rs.how}`);
+        finalText = rs.text;
+      }
       const tableKeys = keyColumns(lastUserMsg, finalText);
 
       doneChecking();
@@ -1510,5 +1522,8 @@ httpServer.listen(PORT, () => {
     return daily || warm ? { ...(warm || {}), ...(daily ? { sales_daily: daily } : {}) } : null;
   });
   if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
+  // daily sales grid (lib/salesGrid.js): built now in the background (~8 s, ~1 GB read), then every 3 h on use; feeds the fast lane's
+  // long-range totals and the /api/bq long-range guard. NAVAI_GRID=0 turns it off (both then answer "not available right now").
+  if (process.env.NAVAI_GRID !== '0') configureSalesGrid({ getBQ });
   console.log(`frido-data-connector listening on port ${PORT}`);
 });

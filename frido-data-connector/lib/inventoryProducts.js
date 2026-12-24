@@ -487,3 +487,20 @@ export function stockCodeAnswer({ computed = null, toolTexts = [], finalText = '
   if (!inv.length || (inv.length !== toolTexts.length && hasSkuTable(finalText))) return null;
   return inv.join('\n\n---\n\n').replace(/^Copy these figures as they are[^\n]*\n+/gm, '');
 }
+
+// ── Critical + Low SKU list (Batch A item 2, 24 Dec 2026) ─────────────────────
+// The page's status per SKU (Inventory Health, 7-day avg sale). Ranked most urgent first: Critical before Low, then fewest
+// days of inventory, then the higher avg sale (sells out sooner in units). Same SKUs the page counts in criticalLowCount.
+export const CRIT_LIST_TOP = 10, CRIT_LIST_MAX = 50;
+export function criticalLowRows(idx, which = 'both') {
+  const want = which === 'critical' ? /^Critical$/ : which === 'low' ? /^Low$/ : /^(Critical|Low)$/;
+  const rank = st => (st === 'Critical' ? 0 : 1);
+  return (idx?.rows || []).filter(r => want.test(r.st))
+    .sort((a, b) => rank(a.st) - rank(b.st) || (a.d ?? 1e9) - (b.d ?? 1e9) || (b.a || 0) - (a.a || 0) || String(a.s).localeCompare(String(b.s)));
+}
+export function criticalWhich(q) {
+  const t = String(q || '').toLowerCase();
+  const crit = /\bcritical(?!ly low)\b|\bcritically\b(?! low)/.test(t), low = /\blow\b/.test(t) && !/\bcritically low\b/.test(t);
+  if (/\bcritical\s*(?:and|&|\+|or|\/)\s*low\b/.test(t) || /\bcritically low\b/.test(t)) return 'both';
+  return crit && !low ? 'critical' : low && !crit ? 'low' : 'both';
+}

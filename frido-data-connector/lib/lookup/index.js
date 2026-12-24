@@ -229,7 +229,11 @@ async function awbLookup(c, ctx) {
     ctx.searchedAll = true;
     const days = [...new Set(where.filter(w => /^clickpost$|^fulfillment$|^shopify$|^unicommerce$/.test(w.src) && /^\d{4}-\d{2}-\d{2}/.test(w.day || '')).map(w => String(w.day).slice(0, 10)))].sort();
     if (days.length) keys = await ctx.deps.bq('shipKeysNear', { awbs: ids, from: addDays(days[0], -3), to: minIso(today, addDays(days.at(-1), 10)) });
+    // ClickPost HAS the AWB (report table / raw feed) but not near that day: once more over ±45 days before saying anything else
+    const cpDays = [...new Set(where.filter(w => w.src === 'clickpost' && /^\d{4}-\d{2}-\d{2}/.test(w.day || '')).map(w => String(w.day).slice(0, 10)))].sort();
+    if (!keys.length && cpDays.length) { tried++; keys = await ctx.deps.bq('shipKeysNear', { awbs: ids, from: addDays(cpDays[0], -45), to: minIso(today, addDays(cpDays.at(-1), 45)) }); }
   }
+  ctx.foundIn = [...new Set(where.map(w => w.src))];
   ctx.widened = Math.max(0, tried - 1);
   if (!keys.length) {
     // found only outside the ClickPost shipment feed: a return pickup, or a marketplace / aggregator record
@@ -239,7 +243,7 @@ async function awbLookup(c, ctx) {
       if (!where.some(w => w.src === src)) continue;
       const q = { fulfillment: 'awbDetailFulfil', unicommerce: 'awbDetailUc', myntra: 'awbDetailMyntra', shopify: 'awbDetailShop', amazon_fba: 'awbDetailFba' }[src];
       const d = (await ctx.deps.bq(q, { awbs: ids }))[0];
-      if (d) return otherSourceAwb(d, src, ctx);
+      if (d) return otherSourceAwb(d, src, ctx, ctx.foundIn);
     }
     return null;
   }
@@ -264,8 +268,9 @@ async function awbLookup(c, ctx) {
     if (cn?.length) extra.push(`Credit note: ${cn.map(r => `${r.reason}: expected ${rs(num(r.expected_cn))}, ${r.cn_received_amt == null ? 'pending' : `received ${rs(num(r.cn_received_amt))}${clean(r.cn_number) ? ` (${r.cn_number})` : ''}`}`).join('; ')}`);
   }
   if (extra.length) out.push('', ...extra.map(x => `${x}.`));
-  out.push('', 'Source: Logistics → Performance (ClickPost tracking)' + (extra.length ? ' + Logistics → Cost / credit notes' : '') + '.');
-  return { text: out.join('\n'), tableKeys: [], meta: { type: 'awb', found: true, widened: ctx.widened } };
+  const also = (ctx.foundIn || []).filter(x => x !== 'clickpost').map(x => SRC_LABEL[x]).filter(Boolean);
+  out.push('', 'Source: Logistics → Performance (ClickPost tracking)' + (extra.length ? ' + Logistics → Cost / credit notes' : '') + (also.length ? `. Also found in: ${also.join(', ')}` : '') + '.');
+  return { text: out.join('\n'), tableKeys: [], meta: { type: 'awb', found: true, widened: ctx.widened, foundIn: ctx.foundIn || ['clickpost'] } };
 }
 // the AWB asked about is the forward AWB of a return pickup (the forward shipment itself is not in the feed)
 function forwardFromReturn(rows, ids) {
@@ -275,12 +280,18 @@ function forwardFromReturn(rows, ids) {
     `Return AWB ${r.awb} (${clean(r.courier_partner) || 'courier'}) · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'}`, '', ...returnLines([r]).map(x => `- ${x}`), '',
     'The forward shipment is not in the ClickPost shipment feed; this is from the returns feed.', '', 'Source: Sales → Returns (ClickPost returns).'].join('\n'), tableKeys: [], meta: { type: 'awb', found: true, source: 'clickpost_returns' } };
 }
-const SRC_LABEL = { fulfillment: 'Fulfilment (all couriers and aggregators)', unicommerce: 'Unicommerce sale orders', myntra: 'Myntra orders report', shopify: 'Shopify orders (waybill)', amazon_fba: 'Amazon FBA shipments' };
-function otherSourceAwb(d, src, ctx) {
+const SRC_ORDER = ['clickpost', 'clickpost_returns', 'fulfillment', 'unicommerce', 'myntra', 'shopify', 'amazon_fba'];
+const SRC_LABEL = { clickpost: 'ClickPost tracking (Logistics → Performance)', clickpost_returns: 'ClickPost returns (Sales → Returns)', fulfillment: 'Fulfilment (all couriers and aggregators)', unicommerce: 'Unicommerce sale orders', myntra: 'Myntra orders report', shopify: 'Shopify orders (waybill)', amazon_fba: 'Amazon FBA shipments' };
+// foundIn = every source whose rows matched the AWB (stage 1 / 2): the answer names them all, and says "not in the ClickPost
+// tracking feed" only when ClickPost was not one of them (Batch A item 8: it said so for an AWB that ClickPost did have).
+function otherSourceAwb(d, src, ctx, foundIn = [src]) {
+  const all = [...new Set([src, ...foundIn])].filter(x => SRC_LABEL[x]).sort((a, b) => SRC_ORDER.indexOf(a) - SRC_ORDER.indexOf(b));
+  const inCp = all.includes('clickpost');
+  const where = `Found in: ${all.map(x => SRC_LABEL[x]).join(', ')}.${inCp ? ' The ClickPost row has no tracking detail for it yet, so the details below are from ' + SRC_LABEL[src] + '.' : ' Not in the ClickPost tracking feed.'}`;
   const st = d.rto_marked ? `RTO ${ds(d.rto_marked) || ''}`.trim() : d.delivered ? `Delivered ${ds(d.delivered)}` : human(d.status) || clean(d.status) || 'status not recorded';
   const tl = [d.created && `Created ${dl(d.created)}`, d.picked && `Picked up / dispatched ${dl(d.picked)}`, d.delivered && `Delivered ${dl(d.delivered)}`, d.rto_marked && `RTO marked ${dl(d.rto_marked)}`].filter(Boolean);
   return { text: [`**AWB ${d.awb} · ${st}${clean(d.courier) ? ` · ${d.courier}` : ''}**`, [clean(d.order_id) && `Order ${d.order_id}`, clean(d.channel)].filter(Boolean).join(' · '),
-    ...(tl.length ? ['', ...tl.map(x => `- ${x}`)] : []), '', `Not in the ClickPost shipment feed; found in ${SRC_LABEL[src]}.`, '', `Source: ${SRC_LABEL[src]}.`].join('\n'), tableKeys: [], meta: { type: 'awb', found: true, source: src, widened: ctx.widened } };
+    ...(tl.length ? ['', ...tl.map(x => `- ${x}`)] : []), '', where, '', `Source: ${all.map(x => SRC_LABEL[x]).join(' + ')}.`].join('\n'), tableKeys: [], meta: { type: 'awb', found: true, source: src, foundIn: all, widened: ctx.widened } };
 }
 function returnAwb(r) {
   return { text: [`**Return AWB ${r.awb} · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'} · ${clean(r.courier_partner) || 'courier'}**`,

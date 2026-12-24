@@ -7,11 +7,24 @@ import { fastAnswer, parseQuestion, metricDomain } from './fastLane.js';
 import { routeWithHaiku } from './router.js';
 import { checkEndpoint } from './pageAccess.js';
 import { dashAuth } from './dashboardApi.js';
-import { nowInstant } from './dates.js';
+import { nowInstant, istDates } from './dates.js';
+import { getGrid, refreshGrid, GRID_MAX_BYTES, setGridRunner, gridRunner } from './salesGrid.js';
 import { getSnapshot } from './snapshotLive.js';
 import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, isTransferQuestion, transferAnswer } from './inventoryProducts.js';
 import { maxAgeHours } from './snapshot.js';
 import { cachedSkuNames } from './productMatch.js';
+
+// Daily sales grid (lib/salesGrid.js): the server configures the BigQuery runner once at start-up (configureSalesGrid) and the
+// grid loads in the background; tests never configure it, so no test can run a live query. A question that needs the grid
+// waits at most GRID_WAIT_MS for it (the hard time budget) and otherwise goes to the agent, whose long-range /api/bq call is
+// refused and answered from the grid or as a partial answer (lib/dashboardApi.js longRangeGuard).
+export const GRID_WAIT_MS = 4000;
+export function configureSalesGrid({ getBQ } = {}) {
+  if (!getBQ) return;
+  setGridRunner(async sql => { const [rows] = await getBQ().query({ query: sql, maximumBytesBilled: GRID_MAX_BYTES, jobTimeoutMs: 60000 }); return rows; });
+  refreshGrid({ runQuery: gridRunner(), yesterday: istDates().yesterday });
+}
+export async function salesGrid({ now = nowInstant(), waitMs = GRID_WAIT_MS } = {}) { return getGrid({ runQuery: gridRunner(), yesterday: istDates(now).yesterday, waitMs }); }
 
 const TTL_MS = 10 * 60 * 1000, FAIL_TTL_MS = 2 * 60 * 1000;
 let snapCache = { at: 0, snap: null, ok: false };
@@ -81,6 +94,11 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
       if (inv.product) { T?.set('fast_lane', `inventory: ${inv.reason}`); return { declined: `inventory: ${inv.reason}` }; }
     }
     let a = fastAnswer(snap, text, { now });
+    if (!a.ok && a.needsGrid) {
+      const grid = await salesGrid({ now });
+      T?.mark('sales_grid');
+      a = grid ? fastAnswer(snap, text, { now, grid }) : { ...a, reason: `${a.reason}; grid not ready in ${GRID_WAIT_MS / 1000} s` };
+    }
     let routed = null;
     if (!a.ok && routerOn() && !noRouter && anthropic && /^(no known metric|unrecognised words)/.test(a.reason)) {
       T?.label('router');
