@@ -216,7 +216,8 @@ function withSalesCompare(a, snap, { now = new Date(), grid = null, compareGrid 
   if (!g || !COMPARE_METRICS.has(a.metric) || !r || r.start === r.end || a.notPosted?.length) return a;
   if (isRecentDay(r.end, now)) {
     const valueOf = (sc, d) => { const e = snap.entries[entryKey('gross_revenue', sc, d, d)]; return e ? e.v : sumRange(g, sc, d, d).rev; };
-    if (notPostedChannels({ day: r.end, valueOf, scopes: a.scope === 'all' ? undefined : [a.scope] }).length) return a;
+    const todayIst = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    if (notPostedChannels({ day: r.end, valueOf, scopes: a.scope === 'all' ? undefined : [a.scope], partly: r.end < todayIst }).length) return a;
   }
   const line = salesCompareLine({ grid: g, metric: a.metric, scope: a.scope, start: r.start, end: r.end });
   if (!line) return a;
@@ -230,7 +231,8 @@ function withNotPosted(a, snap, { now = new Date(), grid = null } = {}) {
   const r = a.range;
   if (!POSTING_METRICS.has(a.metric) || !r || r.start !== r.end || !isRecentDay(r.start, now)) return a;
   const valueOf = (sc, d) => { const e = snap.entries[entryKey('gross_revenue', sc, d, d)]; return e ? e.v : grid ? sumRange(grid, sc, d, d).rev : 0; };
-  const list = notPostedChannels({ day: r.start, valueOf, scopes: a.scope === 'all' ? undefined : [a.scope] });
+  const todayIst = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const list = notPostedChannels({ day: r.start, valueOf, scopes: a.scope === 'all' ? undefined : [a.scope], partly: r.start < todayIst });
   const note = notPostedNote(list, { scope: a.scope, day: r.start });
   if (!note) return a;
   const lines = a.text.split('\n');

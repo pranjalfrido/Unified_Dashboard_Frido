@@ -424,6 +424,8 @@ const EXPECT = {
   386: "last_n_days 2026-09-17..2026-12-15",   // B11: the ads lane then uses the 90 complete days to the file's last day
   387: "last_month 2026-11-01..2026-11-30",
   388: "null",   // B12: definition question
+  389: "null",   // E2: critical low stock (point in time)
+  390: "yesterday 2026-12-14..2026-12-14",   // E3: kal ki sales
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

@@ -103,11 +103,14 @@ export function gridAnswer({ metric, scope, range, grid }) {
 
 // ── item B9: yesterday / today — name the channels whose data has not posted yet (24 Dec 2026) ──
 // A channel that sells most days (≥ 5 of the 7 days before, ≥ ₹10 K a day on average) but shows nothing — or under 15% of
-// its usual level — on one of the latest 2 days has not posted that day yet (marketplace feeds post late). Instead of a
+// its usual level — on one of the latest 2 days has not posted that day yet (15–60% on a completed day: partly posted, E3) (marketplace feeds post late). Instead of a
 // silently low total, the answer names it. valueOf(scope, date) → ₹ for that channel and day (snapshot or grid).
 import { CHANNEL_IDS } from './channels.js';
 const MIN_AVG = 10000, LOW_SHARE = 0.15;
-export function notPostedChannels({ day, valueOf, scopes = CHANNEL_IDS }) {
+// item E3 (24 Dec 2026): a completed day under PARTLY_SHARE (60%) of the usual level is "partly posted" (Amazon ₹16.99 L
+// against a usual ~₹35 L on 23 Dec was not flagged). Not for today: a day in progress is always below its usual level.
+export const PARTLY_SHARE = 0.6;
+export function notPostedChannels({ day, valueOf, scopes = CHANNEL_IDS, partly = true }) {
   const out = [];
   for (const sc of scopes) {
     const hist = [];
@@ -117,15 +120,25 @@ export function notPostedChannels({ day, valueOf, scopes = CHANNEL_IDS }) {
     const avg = selling.reduce((a, v) => a + v, 0) / selling.length;
     if (avg < MIN_AVG) continue;
     const v = Number(valueOf(sc, day)) || 0;
-    if (v < avg * LOW_SHARE) out.push({ scope: sc, value: v, usual: avg });
+    if (v < avg * LOW_SHARE) out.push({ scope: sc, value: v, usual: avg, partly: false });
+    else if (partly && v < avg * PARTLY_SHARE) out.push({ scope: sc, value: v, usual: avg, partly: true });
   }
-  return out.sort((a, b) => b.usual - a.usual);
+  return out.sort((a, b) => a.partly - b.partly || b.usual - a.usual);
 }
 export function notPostedNote(list, { scope = 'all', day }) {
   if (!list.length) return null;
-  const name = x => `${channelLabel(x.scope)} (usually ~${formatRupees(x.usual)} a day)`;
-  if (scope !== 'all') return `${channelLabel(scope)}'s data for ${rangeLabel(day, day)} has not fully posted yet (usually ~${formatRupees(list[0].usual)} a day), so this is not a real drop — ask again later today.`;
-  return `Not posted yet for ${rangeLabel(day, day)}: ${list.map(name).join(', ')} — the total will rise when ${list.length === 1 ? 'it posts' : 'they post'}.`;
+  const usual = x => `usually ~${formatRupees(x.usual)} a day`;
+  const none = list.filter(x => !x.partly), part = list.filter(x => x.partly);
+  if (scope !== 'all') {
+    const x = list[0];
+    return x.partly
+      ? `${channelLabel(scope)}'s data for ${rangeLabel(day, day)} looks partly posted (${formatRupees(x.value)} so far, ${usual(x)}), so this may not be a real drop — ask again later today.`
+      : `${channelLabel(scope)}'s data for ${rangeLabel(day, day)} has not fully posted yet (${usual(x)}), so this is not a real drop — ask again later today.`;
+  }
+  const parts = [];
+  if (none.length) parts.push(`Not posted yet for ${rangeLabel(day, day)}: ${none.map(x => `${channelLabel(x.scope)} (${usual(x)})`).join(', ')}`);
+  if (part.length) parts.push(`${none.length ? 'Partly posted' : `Partly posted for ${rangeLabel(day, day)}`}: ${part.map(x => `${channelLabel(x.scope)} (${formatRupees(x.value)} so far, ${usual(x)})`).join(', ')}`);
+  return `${parts.join('. ')} — the total will rise when ${list.length === 1 ? 'it posts' : 'they post'}.`;
 }
 // the latest 2 days (IST) are the ones that can still be missing
 export function isRecentDay(day, now = new Date()) {

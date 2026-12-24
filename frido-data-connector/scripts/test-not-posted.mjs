@@ -52,5 +52,36 @@ const head = t => (t || '').split('\n').slice(0, 3).join(' | ');
   ok(isRecentDay('2026-12-23', now) && isRecentDay('2026-12-22', now) && !isRecentDay('2026-12-15', now), 'latest 2 days only');
 }
 
+// item E3: partly posted (15–60% of the usual day) on a completed day. Golden: canary 00162 "kal ki sales" on 24 Dec — Amazon
+// ₹16.99 L against a usual ~₹35 L was not flagged; Offline ₹1.65 L (under 15%) was.
+{
+  const { entryKey } = await import('../lib/snapshot.js');
+  const { PARTLY_SHARE } = await import('../lib/salesTotals.js');
+  const s2 = { ...snap, entries: { ...snap.entries } };
+  const put = (sc, v) => { const k = entryKey('gross_revenue', sc, '2026-12-23', '2026-12-23'); s2.entries[k] = { ...(s2.entries[k] || { metric: 'gross_revenue', scope: sc, start: '2026-12-23', end: '2026-12-23', source: 'pnl-data', asOf: snap.entries[entryKey('gross_revenue', 'd2c', '2026-12-23', '2026-12-23')]?.asOf }), v }; };
+  put('amazon', 1699000); put('offline', 165000);
+  const usualOf = sc => { const vs = []; for (let i = 16; i <= 22; i++) { const e = s2.entries[entryKey('gross_revenue', sc, `2026-12-${i}`, `2026-12-${i}`)]; if (e?.v > 0) vs.push(e.v); } return vs.reduce((a, v) => a + v, 0) / vs.length; };
+  ok(1699000 / usualOf('amazon') < PARTLY_SHARE && 1699000 / usualOf('amazon') > 0.15, `fixture: Amazon is between 15% and 60% of usual (${(1699000 / usualOf('amazon')).toFixed(2)})`);
+  const k = fastAnswer(s2, 'kal ki sales', { now });
+  ok(k.ok && /Not posted yet for 23 Dec 2026: [^\n]*Offline \(usually ~₹[\d.]+ L a day\)/.test(k.text), `golden kal ki sales: Offline still "not posted" (${head(k.text)})`);
+  ok(/Partly posted: [^\n]*Amazon \(₹16\.99 L so far, usually ~₹[\d.]+ L a day\)/.test(k.text), `golden kal ki sales: Amazon flagged partly posted with so-far and usual (${head(k.text)})`);
+  ok(k.notPosted?.includes('amazon') && k.notPosted?.includes('offline'), 'both named in notPosted');
+  ok(/the total will rise when they post\.$/m.test(k.text), 'one sentence ending, plural');
+  const a1 = fastAnswer(s2, 'amazon sales yesterday', { now });
+  ok(a1.ok && /Amazon's data for 23 Dec 2026 looks partly posted \(₹16\.99 L so far, usually ~₹[\d.]+ L a day\)/.test(a1.text), `one channel partly: says so (${head(a1.text || a1.reason)})`);
+  // rule details: 59% flagged, 61% not; a day in progress (today) never "partly"
+  const days = ['2026-12-23', '2026-12-22', '2026-12-21', '2026-12-20', '2026-12-19', '2026-12-18', '2026-12-17', '2026-12-16'];
+  const vals = { p59: [29500, ...Array(7).fill(50000)], p61: [30500, ...Array(7).fill(50000)], z: [0, ...Array(7).fill(50000)] };
+  const valueOf = (sc, d) => vals[sc][days.indexOf(d)] ?? 0;
+  const l = notPostedChannels({ day: '2026-12-23', valueOf, scopes: ['p59', 'p61', 'z'] });
+  ok(l.map(x => `${x.scope}:${x.partly}`).join() === 'z:false,p59:true', `59% partly, 61% fine, 0 not posted, not-posted listed first: ${l.map(x => `${x.scope}:${x.partly}`)}`);
+  ok(notPostedChannels({ day: '2026-12-23', valueOf, scopes: ['p59', 'z'], partly: false }).map(x => x.scope).join() === 'z', 'partly:false (today) → only the not-posted rule');
+  const only = notPostedNote([{ scope: 'amazon', value: 1699000, usual: 3500000, partly: true }], { day: '2026-12-23' });
+  ok(/^Partly posted for 23 Dec 2026: Amazon \(₹16\.99 L so far, usually ~₹35(\.00)? L a day\) — the total will rise when it posts\.$/.test(only), `only partly: own date, singular (${only})`);
+  const todayNow = new Date('2026-12-23T08:00:00Z');
+  const t2 = fastAnswer(s2, 'aaj ki sales', { now: todayNow });
+  ok(!t2.ok || !/Partly posted/.test(t2.text), `today (day in progress): never "partly posted" (${head(t2.text || t2.reason)})`);
+}
+
 console.log(fails.length ? `test-not-posted: ${fails.length} FAILED, ${n} passed\n - ${fails.join('\n - ')}` : `test-not-posted: ${n} checks passed`);
 process.exit(fails.length ? 1 : 0);
