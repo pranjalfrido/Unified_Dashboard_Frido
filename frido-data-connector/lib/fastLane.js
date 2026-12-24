@@ -73,7 +73,7 @@ export const CANON = {
 export const metricDomain = id => (/_d2c$/.test(id) ? 'd2c' : ['doi', 'critical_low_skus', 'dead_stock_units'].includes(id) ? 'inventory'
   : ['shipments', 'delivered_pct', 'rto_pct', 'fasr_pct', 'rasr_pct', 'z_rto_pct', 'z_rto_share_of_rto', 'ndr_pct', 'ndr_resolved_pct', 'cancel_pct', 'edd_breach_pct', 'multi_att_del_pct', 's2d_days', 'o2d_days', 'processing_days', 'pickup_days', 'rto_tat_days', 'intransit_buckets'].includes(id) ? 'logistics' : 'sales');
 
-const CHANNEL_WORDS = [['d2c', /\bd2c\b|\bwebsite\b|\bshopify\b/], ['amazon', /\bamazon\b/], ['flipkart', /\bflipkart\b/], ['myntra', /\bmyntra\b/], ['blinkit', /\bblinkit\b/], ['zepto', /\bzepto\b/], ['instamart', /\binstamart\b/], ['ebo', /\bebo\b|\bexperience stores?\b/], ['cred', /\bcred\b/], ['firstcry', /\bfirstcry\b/], ['offline', /\boffline\b/], ['international', /\binternational\b/]];
+import { CHANNEL_WORDS } from './channels.js';   // one channel list (lib/channels.js)
 const COURIERS = ['bluedart', 'delhivery', 'shadowfax', 'xpressbees', 'ekart', 'dtdc', 'ecomexpress', 'amazonshipping', 'shiprocket', 'smartr', 'porter'];
 
 const LIST_METRICS = new Set(['critical_low_skus']);

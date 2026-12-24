@@ -4,7 +4,8 @@
 //   gridAnswer({ metric, scope, range, grid }) → { ok: true, text, … } | { ok: false, reason }
 // DRR (daily run rate) = the range's ₹ and units ÷ its elapsed calendar days (days without a sale count as days: a run rate
 // is per calendar day, the way the Sales page divides MTD by days elapsed). drrText() is shared with the snapshot path.
-import { sumRange, LATE_POSTING, GRID_START } from './salesGrid.js';
+import { sumRange, byScope, LATE_POSTING, GRID_START } from './salesGrid.js';
+import { channelLabel } from './channels.js';
 import { formatRupees } from './format.js';
 import { rangeLabel } from './dateRange.js';
 import { CHANNEL_LABEL } from './snapshot.js';
@@ -12,7 +13,7 @@ import { CHANNEL_LABEL } from './snapshot.js';
 export const GRID_METRICS = new Set(['gross_revenue', 'gross_revenue_ex_gst', 'units', 'orders', 'drr']);
 // Orders: Amazon Vendor Central and quick commerce have no customer orders (their ids are per line), and the Sales page
 // counts units as orders there; the grid's distinct-id count would not match, so those scopes are not answered from it.
-const ORDER_SCOPES = new Set(['d2c', 'flipkart', 'myntra', 'ebo', 'cred', 'firstcry', 'offline', 'international']);
+import { ORDER_SCOPES } from './channels.js';
 const LABEL = { gross_revenue: 'Gross revenue (incl. GST)', gross_revenue_ex_gst: 'Gross revenue ex GST', units: 'Units sold', orders: 'Orders', drr: 'Daily run rate (DRR)' };
 const indian = n => Math.round(n).toLocaleString('en-IN');
 const dayDiff = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5) + 1;
@@ -40,7 +41,8 @@ export function gridAnswer({ metric, scope, range, grid }) {
   if (start > end) return { ok: false, reason: 'range is after the latest day in the grid' };
   const s = sumRange(grid, scope, start, end);
   const where = CHANNEL_LABEL[scope] || scope;
-  const source = `Sales page base data (daily sales grid, same filters as the Sales page) · data to ${rangeLabel(grid.end, grid.end)}`;
+  // the same page label as the snapshot path (lib/fastLane.js): one question, one source, whichever path answers it
+  const source = `Overview / Sales · data to ${rangeLabel(grid.end, grid.end)}`;
   if (!s.daysWithData) {
     return { ok: true, empty: true, text: `**No sales recorded** for ${where} in ${rangeLabel(start, end)}.\n\nThe daily sales data has no ${where} rows in that range (it covers ${rangeLabel(GRID_START, grid.end)}).\n\nSource: ${source}.` };
   }
@@ -57,6 +59,13 @@ export function gridAnswer({ metric, scope, range, grid }) {
   else out.push('', `Gross ${formatRupees(s.rev)} (incl. GST) · ${ctx.replace(/^Units [^·]+· /, '')}.`);
   if (metric === 'orders') notes.push('An order is counted on its order date (a sum of daily counts; the page\'s count over the whole range can be ~0.2% lower).');
   for (const n of notes) out.push(n);
+  // all channels, gross: the same by-channel table as the snapshot path (every channel the data has, Nykaa / Scapia included)
+  if (scope === 'all' && (metric === 'gross_revenue' || metric === 'gross_revenue_ex_gst')) {
+    const k = metric === 'gross_revenue' ? 0 : 1;
+    const rows = byScope(grid, start, end).filter(([, a]) => a[k]).sort((a, b) => b[1][k] - a[1][k]);
+    // top 10 + "N more", the same shape as the snapshot path
+    if (rows.length > 1) out.push('', `| Channel | ${metric === 'gross_revenue' ? 'Gross revenue' : 'Gross revenue ex GST'} |`, '| --- | --- |', ...rows.slice(0, 10).map(([sc, a]) => `| ${channelLabel(sc)} | ${formatRupees(a[k])} |`), ...(rows.length > 10 ? ['', `${rows.length - 10} more — ask for the full list.`] : []));
+  }
   out.push('', `Source: ${source}.`);
   return { ok: true, text: out.join('\n'), value: v, start, end };
 }

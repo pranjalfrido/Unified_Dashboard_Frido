@@ -25,10 +25,11 @@ export function gridSql(start, end) {
 }
 
 // Channel / sub-channel of a row → the fast lane's scope id (lib/snapshot.js CHANNEL_LABEL). Unknown channels count in 'all' only.
-const SCOPE_OF = { Shopify: 'd2c', Amazon: 'amazon', Flipkart: 'flipkart', Myntra: 'myntra', Blinkit: 'blinkit', Zepto: 'zepto', Instamart: 'instamart', Retail: 'ebo', EBO: 'ebo', CRED: 'cred', Firstcry: 'firstcry', offline_sales: 'offline', International: 'international' };
+// (lib/channels.js: one channel list; an unknown channel gets its own id and still counts in 'all')
+import { scopeOfDataKey } from './channels.js';
 export function scopeOfRow(channel, subChannel) {
   if (channel === 'Shopify' && /international/i.test(subChannel || '')) return 'international';
-  return SCOPE_OF[channel] || String(channel || 'other').toLowerCase();
+  return scopeOfDataKey(channel);
 }
 export const LATE_POSTING = new Set(['flipkart', 'myntra']);
 

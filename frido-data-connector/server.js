@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { CHANNEL_IDS } from './lib/channels.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import http from 'http';
@@ -623,7 +624,7 @@ async function whatsappPreview(req, res) {
 // POST /chat. `inject` = { user, body } from an in-process caller (WhatsApp, lib/whatsapp.js): the caller has already
 // authenticated the person and read their page access from the database, so the API-key / token check and the request body
 // are skipped; everything after them — fast lane, P&L lane, intent parse, metric registry, tools, checks — is the same code.
-const CH_KEYS = new Set(['all', 'd2c', 'amazon', 'flipkart', 'myntra', 'blinkit', 'zepto', 'instamart', 'ebo', 'cred', 'firstcry', 'offline', 'international']);
+const CH_KEYS = new Set(['all', ...CHANNEL_IDS]);   // lib/channels.js
 async function handleChat(req, res, inject = null) {
   {
     if (!inject) setCors(req, res);

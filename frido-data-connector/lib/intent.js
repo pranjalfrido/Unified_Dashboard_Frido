@@ -35,8 +35,9 @@ export function findMetrics(text) {
   return { ids: out, spans: taken };
 }
 
-export const CHANNELS = [['d2c', /\bd2c\b|\bwebsite\b|\bshopify\b|\bmyfrido\b|\bown site\b/], ['amazon', /\bamazon\b|\bamz\b/], ['flipkart', /\bflipkart\b|\bfk\b/], ['myntra', /\bmyntra\b/], ['blinkit', /\bblinkit\b/], ['zepto', /\bzepto\b/], ['instamart', /\binstamart\b/], ['ebo', /\bebo\b|\bexperience stores?\b|\bretail\b/], ['cred', /\bcred\b/], ['firstcry', /\bfirstcry\b/], ['offline', /\boffline\b/], ['international', /\binternational\b/]];
-export const CHANNEL_LABEL = { d2c: 'D2C', amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', ebo: 'EBO', cred: 'CRED', firstcry: 'Firstcry', offline: 'Offline', international: 'International' };
+import { CHANNEL_WORDS, CHANNEL_LABEL as CH_LABEL } from './channels.js';   // one channel list (lib/channels.js)
+export const CHANNELS = CHANNEL_WORDS;
+export const CHANNEL_LABEL = Object.fromEntries(Object.entries(CH_LABEL).filter(([k]) => k !== 'all'));
 // Sub-channels (22 Dec 2026 canary: "How did MyFrido revenue change …" was answered for D2C = MyFrido + Mobility). Kept in
 // the parse; they scope the answer (period_compare scope, labels) and keep the question off the channel-level lanes.
 // [id, words, parent channel, label]

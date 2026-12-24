@@ -17,8 +17,9 @@ const r2 = v => (v == null || !Number.isFinite(Number(v)) ? null : +Number(v).to
 const rk = (start, end) => `${start}..${end}`;
 export const entryKey = (metric, scope, start, end) => `${metric}|${scope}|${end == null ? start : rk(start, end)}`;
 
-const CHANNELS = { Shopify: 'd2c', Amazon: 'amazon', Flipkart: 'flipkart', Myntra: 'myntra', Blinkit: 'blinkit', Zepto: 'zepto', Instamart: 'instamart', EBO: 'ebo', CRED: 'cred', Firstcry: 'firstcry', offline_sales: 'offline', International: 'international' };
-export const CHANNEL_LABEL = { all: 'all channels', d2c: 'D2C', amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', ebo: 'EBO', cred: 'CRED', firstcry: 'Firstcry', offline: 'Offline', international: 'International' };
+// channels: lib/channels.js (one list); every channel in the files counts, a new one included (Nykaa / Scapia, Dec 2026)
+import { CHANNEL_LABEL as CH_LABEL, scopeOfDataKey, channelLabel, dailyChannelKeys } from './channels.js';
+export const CHANNEL_LABEL = CH_LABEL;
 
 // Metric catalogue: label, unit, page. The fast lane's parser maps words to these ids.
 export const METRICS = {
@@ -125,9 +126,9 @@ function salesEntries(out, data, file) {
     });
   }
   // per channel + by-channel breakdowns
-  const ch = Object.entries(data.chMap || {}).filter(([k]) => CHANNELS[k]);
+  const ch = Object.entries(data.chMap || {}).filter(([, c]) => c && typeof c === 'object');
   for (const [k, c] of ch) {
-    const sc = CHANNELS[k];
+    const sc = scopeOfDataKey(k);
     add(out, 'gross_revenue', sc, s, e, c.rev, src);
     add(out, 'gross_revenue_ex_gst', sc, s, e, c.excRev, src);
     add(out, 'net_revenue', sc, s, e, c.netRev, src, { note: 'provisional for the latest 15 days' });
@@ -137,7 +138,7 @@ function salesEntries(out, data, file) {
     else if (c.orders) add(out, 'aov', sc, s, e, c.rev / c.orders, src);
   }
   if (data.shopify?.totals?.aspQty) add(out, 'asp', 'd2c', s, e, data.shopify.totals.rev / data.shopify.totals.aspQty, src);
-  const byCh = metric => ch.map(([k, c]) => [CHANNEL_LABEL[CHANNELS[k]], r2(c[metric])]).filter(r => r[1]).sort((a, b) => b[1] - a[1]);
+  const byCh = metric => ch.map(([k, c]) => [channelLabel(scopeOfDataKey(k)), r2(c[metric])]).filter(r => r[1]).sort((a, b) => b[1] - a[1]);
   for (const [metric, field] of [['gross_revenue', 'rev'], ['net_revenue', 'netRev'], ['orders', 'orders'], ['units', 'qty']]) {
     const k = entryKey(metric, 'all', s, e);
     if (out[k]) { out[k].rows = byCh(field); out[k].rowHead = ['Channel', METRICS[metric].label]; }
@@ -146,13 +147,14 @@ function salesEntries(out, data, file) {
   for (const d of data.dailyArr || []) {
     if (!d?.date) continue;
     let g = 0, o = 0, u = 0; const rows = [];
-    for (const [k, sc] of Object.entries(CHANNELS)) {
+    for (const k of dailyChannelKeys(d)) {
+      const sc = scopeOfDataKey(k);
       const rev = Number(d[k]) || 0; if (!rev && !d[`${k}_o`]) continue;
       g += rev; o += Number(d[`${k}_o`]) || 0; u += Number(d[`${k}_u`]) || 0;
       add(out, 'gross_revenue', sc, d.date, d.date, rev, src);
       add(out, 'orders', sc, d.date, d.date, d[`${k}_o`], src);
       add(out, 'units', sc, d.date, d.date, d[`${k}_u`], src);
-      rows.push([CHANNEL_LABEL[sc], r2(rev)]);
+      rows.push([channelLabel(sc), r2(rev)]);
     }
     add(out, 'gross_revenue', 'all', d.date, d.date, g, src, { rows: rows.sort((a, b) => b[1] - a[1]), rowHead: ['Channel', 'Gross revenue'] });
     add(out, 'orders', 'all', d.date, d.date, o, src);

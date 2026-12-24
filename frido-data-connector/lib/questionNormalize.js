@@ -35,7 +35,7 @@ revenue sales gross net orders order units unit aov asp roas cac ltv repeat cust
 cancellation cancellations shipments shipment delivered delivery ndr fasr rasr breach doi dead stock critical critically low skus sku
 spend advertising ad ads drr daily average run rate per day days today yesterday week weekly month monthly quarter year ytd mtd qtd
 last this previous current till until since from to for of in on during fy so far total overall all channels channel what was is
-were how much many show tell give me the our d2c website shopify amazon flipkart myntra blinkit zepto instamart ebo cred firstcry offline
+were how much many show tell give me the our d2c website shopify amazon flipkart myntra blinkit zepto instamart ebo cred firstcry nykaa scapia offline
 international bluedart delhivery shadowfax xpressbees ekart dtdc january february march april may june july august september october
 november december jan feb mar apr jun jul aug sep sept oct nov dec value percentage rate share excluding gst ex inclusive including
 list full which top show complete entire status urgent rank ranked names wise why versus compare comparison breakdown split trend

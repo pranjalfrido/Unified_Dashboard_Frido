@@ -8,8 +8,7 @@ import { resolveDateRange, previousPeriod } from './dateRange.js';
 import { isEmptyAnswer } from './chatContext.js';
 import { normalizeText } from './normalize.js';
 
-const CHANNEL_LABEL = { all: 'all channels', d2c: 'D2C', amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', ebo: 'EBO', cred: 'CRED', firstcry: 'Firstcry', offline: 'Offline', international: 'International' };
-const CHANNEL_SAID = /\b(?:d2c|website|shopify|myfrido|mobility|amazon|amz|flipkart|fk|myntra|blinkit|zepto|instamart|ebo|cred|firstcry|offline|international|all channels|overall|quick commerce|qc)\b/i;
+import { CHANNEL_LABEL, CHANNEL_SAID } from './channels.js';   // one channel list (lib/channels.js)
 const METRIC_LABEL = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex GST', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'AOV', asp: 'ASP', drr: 'daily run rate', cm1: 'CM1', cm2: 'CM2', cm3: 'CM3', gm: 'gross margin', cogs: 'COGS', snd: 'SnD', roas: 'ROAS', ad_spend: 'ad spend', total_ad_spend: 'ad spend', returns: 'returns', return_pct: 'return %', rto_pct: 'RTO %', revenue: 'revenue', net: 'net revenue', gross: 'gross revenue' };
 const METRIC_SAID = /\b(?:revenue|sales|gmv|orders?|units?|aov|asp|drr|run rate|cm ?[123]|margin|cogs|snd|s&d|roas|spend|returns?|rto|ndr|fasr|stock|inventory|doi|cac|ltv|p&l|pnl|profit|loss)\b/i;
 const metricLabel = m => METRIC_LABEL[m] || String(m || '').replace(/_/g, ' ');
