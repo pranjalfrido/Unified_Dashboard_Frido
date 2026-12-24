@@ -5,9 +5,10 @@
 // vendor savings = what the page shows for the picked range; FX = the month's impact as the page shows it.
 // NOT evaluable on the cached server (api/product-cost answers 503): covered by tests with fixtures only.
 import { ACTION_PRODUCT_COST, ACTION_RULES } from '../config/metricTargets.js'
-import { makeAction, dataCheck, exportButton, linkButton, inrShort, nameList } from '../actions/actionModel.js'
+import { makeAction, dataCheck, exportButton, linkButton, inrShort, nameList, skuLabel } from '../actions/actionModel.js'
 
 const C = ACTION_PRODUCT_COST
+const lbl = r => skuLabel(r.k, r.name)
 const pc = v => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(0)}%`)
 
 export function buildProductCostActions(facts) {
@@ -24,21 +25,21 @@ export function buildProductCostActions(facts) {
     const top = weak.slice(0, C.maxNames)
     const impact = weak.reduce((s, r) => s + (r.pct > C.over50Pct ? r.rev60 * (r.pct - C.over50Pct) / 100 : 0), 0) / 2
     push({ id: `pc-${source}-over50`, severity: 'bad', problem: `${weak.length} SKU${weak.length > 1 ? 's have' : ' has'} COGS above ${C.over50Pct}% of price (${facts.endM})`,
-      why: `Highest sellers first: ${top.map(r => `${r.k} at ${pc(r.pct)}`).join(', ')}.`, action: `Renegotiate the rate or raise the price of ${nameList(top.map(r => r.k), C.maxNames)}; use the price simulator for the new price.`,
+      why: `Highest sellers first: ${top.map(r => `${lbl(r)} at ${pc(r.pct)}`).join(', ')}.`, action: `Renegotiate the rate or raise the price of ${nameList(top.map(lbl), C.maxNames)}; use the price simulator for the new price.`,
       owner: 'Category', impactInr: impact || null,
-      button: exportButton('Export these SKUs', () => weak.map(r => ({ SKU: r.k, 'COGS % of price': r.pct != null ? +r.pct.toFixed(1) : '', 'Sales 60d (Rs)': Math.round(r.rev60) })), `product_cost_${source}_over50.csv`) })
+      button: exportButton('Export these SKUs', () => weak.map(r => ({ Product: r.name || '', SKU: r.k, 'COGS % of price': r.pct != null ? +r.pct.toFixed(1) : '', 'Sales 60d (Rs)': Math.round(r.rev60) })), `product_cost_${source}_over50.csv`) })
   }
   const up = facts.up
   if (up && up.dPct >= C.costUpPct) {
-    push({ id: `pc-${source}-cost-up`, severity: 'warn', problem: `Cost of ${up.k} rose ${up.dPct.toFixed(1)}% vs last month (${facts.endM})`, why: `Main cause: ${String(up.cause || '').toLowerCase()} change.`,
-      action: `Ask the vendor for the old ${String(up.cause || 'rate').toLowerCase()} or check the last purchase order for ${up.k}.`, owner: 'Supply', impactInr: up.qty60 ? up.d * up.qty60 / 2 : null, button: drill('Open SKU', 'up') })
+    push({ id: `pc-${source}-cost-up`, severity: 'warn', problem: `Cost of ${lbl(up)} rose ${up.dPct.toFixed(1)}% vs last month (${facts.endM})`, why: `Main cause: ${String(up.cause || '').toLowerCase()} change.`,
+      action: `Ask the vendor for the old ${String(up.cause || 'rate').toLowerCase()} or check the last purchase order for ${lbl(up)}.`, owner: 'Supply', impactInr: up.qty60 ? up.d * up.qty60 / 2 : null, button: drill('Open SKU', 'up') })
   }
   const vend = facts.vend
   if (vend && vend.saving > 0) {
     const top = [...vend.list].sort((a, b) => b.saving - a.saving).slice(0, C.maxNames)
-    push({ id: `pc-${source}-vendor`, severity: 'good', problem: `Buying at the best vendor rate would save ${inrShort(vend.saving)} (${facts.rangeL})`, why: `${vend.list.length} SKUs have more than one vendor; biggest: ${top.map(x => `${x.k} (${x.vendors} vendors)`).join(', ')}.`,
-      action: `Move the next order of ${nameList(top.map(x => x.k), C.maxNames)} to the cheapest vendor.`, owner: 'Supply', impactInr: vend.saving,
-      button: exportButton('Export SKU and vendors', () => vend.list.map(x => ({ SKU: x.k, Vendors: x.vendors, 'Saving (Rs)': Math.round(x.saving) })), `product_cost_${source}_vendor_savings.csv`) })
+    push({ id: `pc-${source}-vendor`, severity: 'good', problem: `Buying at the best vendor rate would save ${inrShort(vend.saving)} (${facts.rangeL})`, why: `${vend.list.length} SKUs have more than one vendor; biggest: ${top.map(x => `${lbl(x)} (${x.vendors} vendors)`).join(', ')}.`,
+      action: `Move the next order of ${nameList(top.map(lbl), C.maxNames)} to the cheapest vendor.`, owner: 'Supply', impactInr: vend.saving,
+      button: exportButton('Export SKU and vendors', () => vend.list.map(x => ({ Product: x.name || '', SKU: x.k, Vendors: x.vendors, 'Saving (Rs)': Math.round(x.saving) })), `product_cost_${source}_vendor_savings.csv`) })
   }
   const fx = facts.fx
   if (fx && fx.impact > 0 && fx.impact >= C.fxMinInr) {
@@ -56,7 +57,7 @@ export function buildProductCostActions(facts) {
   const um = card('unmappedImport'); if (um) lines.push(`${um.count} import names not mapped to a SKU (left out of COGS)`)
   const zd = card('zeroDuty'); if (zd) lines.push(`${zd.count} SKUs carry no duty: confirm the exemption`)
   if (facts.noBom) lines.push(`top sellers without a packaging BOM, ${facts.noBom.sub} first (${inrShort(facts.noBom.revenue60)} sales in 60 days)`)
-  if (facts.gap) lines.push(`${facts.gap.k} differs ${Math.abs(facts.gap.varPct).toFixed(0)}% from the P&L COGS: confirm which is right`)
+  if (facts.gap) lines.push(`${lbl(facts.gap)} differs ${Math.abs(facts.gap.varPct).toFixed(0)}% from the P&L COGS: confirm which is right`)
   if (lines.length) {
     out.push(dataCheck({ id: `pc-${source}-data`, page: 'pnl-product-cost', perm, nav, problem: `${lines.length} data problem${lines.length > 1 ? 's' : ''} in the cost data (${facts.endM})`, why: `${lines.join('; ')}.`,
       action: 'Fix these in the cost data; the costs of the SKUs involved are provisional until then.',

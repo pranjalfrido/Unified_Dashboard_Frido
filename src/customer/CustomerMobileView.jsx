@@ -52,7 +52,7 @@ export default function CustomerMobileView({ custData: cd, tab, setTab, start, e
   const openRule = id => { const t = watch?.rules.find(r => r.id === id)?.target; if (t) { setTab(t); document.querySelector('.page-scroll')?.scrollTo?.({ top: 0 }) } }
   return (
     <div className="cust-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      {tabActions.length > 0 && <ActionList actions={tabActions} phone title="What to do" max={3} className="xu-actl mc" />}
+      {tabActions.length > 0 && <ActionList actions={tabActions} phone title="What to do" className="xu-actl mc" />}
       {tabActions.length > 0 && <style>{".ac-list.mc{margin:0}"}</style>}
       {tab === 'overview' && <Overview {...props} watch={watch} onOpenRule={openRule} />}
       {tab === 'trends' && <Acquisition {...props} />}

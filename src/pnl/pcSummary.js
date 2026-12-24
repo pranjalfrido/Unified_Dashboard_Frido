@@ -80,11 +80,11 @@ export function useCostSummary(p, source, act) {
   // Raw facts for the action cards (pcActionRules.js): same rows the attention lines above were made from, nothing recomputed.
   const facts = {
     source, endM, rangeL, endPartial,
-    weak: weak.map(r => ({ k: r.k, pct: aspOf(r.s) ? r.cogs / aspOf(r.s) * 100 : null, rev60: r.s.rev60 || 0, cogs: r.cogs, asp: aspOf(r.s) })).sort((a, b) => b.rev60 - a.rev60),
-    up: !endPartial && mvEnd.up[0] ? { k: mvEnd.up[0].k, dPct: mvEnd.up[0].dPct * 100, cause: mvEnd.up[0].cause, d: mvEnd.up[0].d, qty60: mvEnd.up[0].s?.qty60 || 0 } : null,
-    vend: { saving, list: mvList.slice(0, 50).map(x => ({ k: x.k || x.sku, vendors: (x.vendors || []).length, saving: x.saving || 0 })) },
+    weak: weak.map(r => ({ k: r.k, name: r.s?.sub || '', pct: aspOf(r.s) ? r.cogs / aspOf(r.s) * 100 : null, rev60: r.s.rev60 || 0, cogs: r.cogs, asp: aspOf(r.s) })).sort((a, b) => b.rev60 - a.rev60),
+    up: !endPartial && mvEnd.up[0] ? { k: mvEnd.up[0].k, name: mvEnd.up[0].s?.sub || '', dPct: mvEnd.up[0].dPct * 100, cause: mvEnd.up[0].cause, d: mvEnd.up[0].d, qty60: mvEnd.up[0].s?.qty60 || 0 } : null,
+    vend: { saving, list: mvList.slice(0, 50).map(x => ({ k: x.k || x.sku, name: skus[x.k || x.sku]?.sub || '', vendors: (x.vendors || []).length, saving: x.saving || 0 })) },
     noBom: nb[0] ? { sub: nb[0].sub, revenue60: nb[0].revenue60 || 0 } : null,
-    gap: nvcEnd.skuVar[0] ? { k: nvcEnd.skuVar[0].k, varPct: nvcEnd.skuVar[0].varPct * 100 } : null,
+    gap: nvcEnd.skuVar[0] ? { k: nvcEnd.skuVar[0].k, name: nvcEnd.skuVar[0].s?.sub || '', varPct: nvcEnd.skuVar[0].varPct * 100 } : null,
     cards: cards.map(c => ({ key: c.key, count: c.count, value: c.value, label: c.title || c.label || c.key })),
     attKeys: att.map(a => a.key),
   }
