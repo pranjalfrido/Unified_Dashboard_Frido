@@ -4,8 +4,8 @@ import { useViewAll } from '../../../shell/useViewAll.js'
 
 // Framed, sortable table for Inward (new desktop layout): fixed column widths (never sideways), one-line normal-case headers with the full
 // name in the hover title, a Total row, "Top N of M · Show all": Show all opens the shared ViewAllModal (the card keeps its height). `scrollAll` is kept for old callers and ignored.
-//   columns: [{ key, label, title?, num?, w (percent), render?(r), text?(r), sort?(r), cls?(r) }]
-export default function IwTable({ columns, rows, total, defaultSort, top = 10, search, q = '', onRowClick, empty = 'No rows for these filters', label }) {
+//   columns: [{ key, label, title?, num?, w (percent), render?(r), text?(r), sort?(r), cls?(r) }]; rowClass?(r) adds a class to a row (e.g. 'sel').
+export default function IwTable({ columns, rows, total, defaultSort, top = 10, search, q = '', onRowClick, empty = 'No rows for these filters', label, rowClass }) {
   const [sort, setSort] = useState(defaultSort || null)
   const va = useViewAll()
   const filtered = useMemo(() => (search && q.trim() ? rows.filter(r => search(r, q.trim().toLowerCase())) : rows), [rows, q, search])
@@ -40,7 +40,7 @@ export default function IwTable({ columns, rows, total, defaultSort, top = 10, s
       </thead>
       <tbody>
         {shown.map(r => (
-          <tr key={r._key} className={onRowClick ? 'clk' : ''} onClick={onRowClick ? () => onRowClick(r) : undefined}
+          <tr key={r._key} className={`${onRowClick ? 'clk' : ''}${rowClass?.(r) ? ` ${rowClass(r)}` : ''}`.trim() || undefined} onClick={onRowClick ? () => onRowClick(r) : undefined}
             onKeyDown={onRowClick ? e => { if (e.key === 'Enter') onRowClick(r) } : undefined} tabIndex={onRowClick ? 0 : undefined}>
             {columns.map(c => {
               const txt = c.text ? c.text(r) : r[c.key]

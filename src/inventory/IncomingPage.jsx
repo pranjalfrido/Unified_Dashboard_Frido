@@ -5,19 +5,20 @@
 // Internal POs are excluded server-side; vendors missing from vendor_mapping show as "Unmapped".
 // One vendor order appears many times in Unicommerce (per warehouse, per carton lot, -RTD); the server
 // folds those into one PO / one order line, so every number here counts each order once.
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { IC } from './theme.jsx'
 import Seg from './Seg.jsx'
 import { C, fmtBig } from '../utils.js'
 import { usePhone } from './useInward.js'
 import { Card, InwardTable, KpiDesk, Legend, InfoTip } from './InwardPage.jsx'
-import { stockIndex, attachStock, fmtUnits, fmtDayYear, fmtPct, pctChange, addDays, dayDiff, SOURCE_COLORS, SOURCE_TYPES } from './inwardUtils.js'
+import { fmtUnits, fmtDayYear, fmtPct, addDays, SOURCE_COLORS } from './inwardUtils.js'
+import { useIncomingView } from './useIncomingView.js'
 import ActionList from '../actions/ActionCard.jsx'
 import { usePublishActions } from '../actions/useActions.js'
 import { rankActions } from '../actions/actionModel.js'
 import { buildIncomingActions } from './inventoryActionRules.js'
-import { GRAINS, bucketLabel, decodeBooked, bookingTrend, bookedBetween, facilityBars, arrivalsByWeek, vendorPendency, sameDaysLastMonth } from './incomingModel.js'
+import { GRAINS, bucketLabel, bookingTrend, facilityBars } from './incomingModel.js'
 
 const M = C.m
 
@@ -64,9 +65,15 @@ const FAC_METRICS = [{ value: 'booked', label: 'POs booked' }, { value: 'open', 
 const FAC_PERIODS = [{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: '365', label: '12 months' }, { value: 'all', label: 'All' }]
 
 const qtyText = (l, key) => (l.unit === 'unclear' ? 'unit unclear' : fmtUnits(l[key]))
-const hit = (q, ...vals) => vals.some(v => String(v || '').toLowerCase().includes(q))
 
-export default function IncomingPage({ data, loading, error, invData, invLoading }) {
+const IncomingDesktopV2 = lazy(() => import('./desktop/incoming/IncomingDesktopV2.jsx'))
+
+// New desktop layout (≥ 1024 px, the default) → IncomingDesktopV2, styled like the other Inventory sub-tabs; phone and the old layout → this page.
+export default function IncomingPage(props) {
+  return props.v2 ? <Suspense fallback={null}><IncomingDesktopV2 {...props} /></Suspense> : <IncomingPageLegacy {...props} />
+}
+
+function IncomingPageLegacy({ data, loading, error, invData, invLoading }) {
   const { isPhone, width } = usePhone()
   const [source, setSource] = useState('all')
   const [q, setQ] = useState('')
@@ -76,50 +83,11 @@ export default function IncomingPage({ data, loading, error, invData, invLoading
   const [facPeriod, setFacPeriod] = useState('90')
   const [vendor, setVendor] = useState(null)
 
-  const today = data?.today
-  const statuses = useMemo(() => data?.statuses || [], [data])
-  const labelOf = useMemo(() => Object.fromEntries(statuses.map(s => [s.id, s.label])), [statuses])
-  const allLines = useMemo(() => {
-    const cols = data?.lineCols || []
-    const skus = data?.skus || {}
-    return (data?.lines || []).map(a => {
-      const l = Object.fromEntries(cols.map((c, i) => [c, a[i]]))
-      const s = skus[l.sku] || {}
-      return { ...l, name: s.name || l.sku, category: s.category, subCategory: s.subCategory, _key: `${l.po}|${l.sku}` }
-    })
-  }, [data])
-  const allBooked = useMemo(() => decodeBooked(data), [data])
-  const sources = useMemo(() => {
-    const have = new Set([...allBooked.map(r => r.sourceType), ...allLines.map(l => l.sourceType)])
-    return [...SOURCE_TYPES, 'Unmapped'].filter(s => have.has(s))
-  }, [allBooked, allLines])
-
-  // Source filter: everything. Search: the future-PO and vendor tables only.
-  const lines = useMemo(() => (source === 'all' ? allLines : allLines.filter(l => l.sourceType === source)), [allLines, source])
-  const booked = useMemo(() => (source === 'all' ? allBooked : allBooked.filter(r => r.sourceType === source)), [allBooked, source])
-  const needle = q.trim().toLowerCase()
-  const searched = useMemo(() => (needle ? lines.filter(l => hit(needle, l.po, l.sku, l.name, l.vendor, l.facility, l.subCategory)) : lines), [lines, needle])
+  const { today, labelOf, allLines, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
 
   // Late POs (expected date passed): this tab is the one that loads expected dates. All sources, whatever the source filter says.
   const actions = useMemo(() => rankActions(buildIncomingActions({ lines: allLines, vendorPerf: data?.vendorPerf })), [allLines, data?.vendorPerf])
   usePublishActions('inventory-incoming', actions, today ? `open POs to ${fmtDayYear(today)}` : '')
-
-  const kpi = useMemo(() => {
-    if (!today) return null
-    const open = lines.filter(l => l.status !== 'full')
-    const sum = ls => ls.reduce((a, l) => a + (l.pending || 0), 0)
-    const pos = ls => new Set(ls.map(l => l.po)).size
-    const prevRange = sameDaysLastMonth(today)
-    const mtd = bookedBetween(booked, `${today.slice(0, 7)}-01`, today), prev = bookedBetween(booked, prevRange.from, prevRange.to)
-    const due30 = open.filter(l => l.status === 'due30'), overdue = open.filter(l => l.status === 'arriving' || l.status === 'stale')
-    const full = lines.filter(l => l.status === 'full')
-    return {
-      mtd, prev, mtdDelta: pctChange(mtd.pos, prev.pos),
-      openPos: pos(open), openLines: open.length, pending: sum(open), unclear: open.filter(l => l.unit === 'unclear').length,
-      due30: sum(due30), due30Lines: due30.length, overdue: sum(overdue), stale: sum(open.filter(l => l.status === 'stale')),
-      toClosePos: pos(full), toCloseLines: full.length,
-    }
-  }, [lines, booked, today])
 
   const trend = useMemo(() => bookingTrend(booked, grain, today), [booked, grain, today])
   const trendSources = useMemo(() => sources.filter(s => trend.some(p => p.bySource[s]?.[trendMetric] > 0)), [sources, trend, trendMetric])
@@ -128,20 +96,6 @@ export default function IncomingPage({ data, loading, error, invData, invLoading
 
   const facFrom = facPeriod === 'all' || !today ? null : addDays(today, -Number(facPeriod) + 1)
   const facRows = useMemo(() => facilityBars({ booked, lines, metric: facMetric, from: facFrom }), [booked, lines, facMetric, facFrom])
-  const arrivals = useMemo(() => (today ? arrivalsByWeek(lines, today) : []), [lines, today])
-
-  const vendorRows = useMemo(() => vendorPendency(searched, data?.vendorPerf), [searched, data])
-  const vendorLines = useMemo(() => (vendor ? searched.filter(l => l.vendor === vendor) : []), [searched, vendor])
-
-  const idx = useMemo(() => stockIndex(invData), [invData])
-  const futureRows = useMemo(() => {
-    const fut = searched.filter(l => l.status === 'due30' || l.status === 'later')
-    const stock = new Map(attachStock([...new Set(fut.map(l => l.sku))].map(sku => ({ sku })), idx).map(r => [r.sku, r]))
-    return fut.map(l => {
-      const s = stock.get(l.sku) || {}
-      return { ...l, daysToGo: dayDiff(today, l.eta), stock: s.stock ?? null, avgSale: s.avgSale ?? null, doi: s.doi ?? null }
-    })
-  }, [searched, idx, today])
 
   const num = (key, label, extra) => ({ key, label, num: true, text: r => fmtUnits(r[key]), csv: r => r[key] ?? '', ...extra })
   const dateCol = (key, label) => ({ key, label, text: r => fmtDayYear(r[key]), csv: r => r[key] || '' })
