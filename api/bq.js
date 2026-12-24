@@ -15,6 +15,10 @@ import { gateAdsPayload, callerAccess, withAccessMarker } from './_overviewGate.
 import { mayReadAdsData } from './_overviewSections.js'
 import { createRangeCache, rangeKey, isLiveRange } from './_liveRangeCache.js'
 
+// Query keys that belong to one channel other than EBO (D2C/Shopify, Flipkart, Myntra, Amazon SC/VC, Blinkit,
+// Instamart, Zepto, FirstCry, CRED, Offline, International) — skipped for an EBO MyFrido / Mobility request.
+export const OTHER_CHANNEL_QUERY = /^(sh[A-Z]|shopify|mobility|fk|mn[A-Z]|amzSC|amzVC|bl[A-Z]|in[A-Z]|intl|fc[A-Z]|cr[A-Z]|zp[A-Z]|off|prev(Shopify|Sh[A-Z]|Fk|Mn|Bl|Fc|Cr|Intl|AmzSC|Offline))|Fk$/
+
 // EBO store × month revenue (joined to the POS store_id by order number). `b` is the base CTE: the page's own base,
 // or the sub-channel-agnostic one for eboStoreMonthlyAll (EBO MyFrido / Mobility fixed-cost split).
 const eboStoreMonthlySQL = b => `WITH q AS (${b}),
@@ -1712,9 +1716,13 @@ async function handlerCore(req, res) {
     // returns the full response exactly as before. byChannel/byDate are part of every phase's list —
     // chMap/netRevenueCalc/dailyArr are built from them unconditionally further down.
     const phaseDef = getPhaseDef(phase)
-    const filteredQueries = phaseDef
-      ? Object.fromEntries(Object.entries(queries).filter(([k]) => phaseDef.queries.has(k)))
-      : queries
+    // EBO MyFrido / Mobility (subChannel EBO-*): only the Sales / P&L EBO tabs send it (the frontend clears it on every
+    // other page / tab) and they read data.ebo alone, so the other channels' queries are skipped: under the EBO filter they
+    // are empty or, for the ones reading their own tables (Amazon VC, …), not shown. ~125 → ~45 queries per call, which is
+    // what makes the toggle and its background prefetch quick. Shared queries (byChannel, byDate, totals, ads, …) still run.
+    const eboSubOnly = !!EBO_SUB_CHANNELS[subChannel]
+    const filteredQueries = Object.fromEntries(Object.entries(queries).filter(([k]) =>
+      (!phaseDef || phaseDef.queries.has(k)) && !(eboSubOnly && OTHER_CHANNEL_QUERY.test(k))))
 
     // Store P&L reference data lives in Supabase, not BigQuery — fetched alongside the BQ run
     // rather than blocking on it first. Defensive fallback to empty maps on failure (Supabase
