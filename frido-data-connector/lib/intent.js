@@ -232,6 +232,18 @@ export function parseIntent(text, { now = nowInstant(), history = [], names = nu
   return { ...out, level, periodType: pt, followUp, goOn: followUp && GO_ON.test(String(text || '').trim()), sources };
 }
 
+// Item B12 (24 Dec 2026): a short follow-up ("aur amazon pe?" after "kal ki sales") is understood here, but the fast lane only
+// read the raw words and sent it to the agent (10-20 s). For a simple follow-up — one metric, at most one channel, a known
+// period, no product / breakdown / comparison — this is the merged question in words the lane reads; null otherwise.
+const LANE_WORDS = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex gst', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'aov', asp: 'asp', total_ad_spend: 'total ad spend' };
+export function laneQuestion(intent) {
+  if (!intent?.followUp || intent.whyChange || intent.comparison || intent.entity || intent.subChannel || intent.breakdown || intent.list || intent.goOn) return null;
+  if (intent.metrics?.length !== 1 || (intent.channels?.length || 0) > 1) return null;
+  const w = LANE_WORDS[intent.metrics[0]], p = intent.period;
+  if (!w || !p?.start || !p.end || p.empty) return null;
+  return `${intent.channel ? `${CHANNEL_LABEL[intent.channel] || intent.channel} ` : ''}${w} from ${p.start} to ${p.end}`;
+}
+
 const fmtMetrics = ms => ms.map(m => METRICS[m]?.label || m).join(', ');
 export function intentLabel(intent) {
   const parts = [];

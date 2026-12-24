@@ -56,7 +56,7 @@ const FLOW_MODEL = 'claude-sonnet-4-6';
 import { detectFlow, preflightDenial, planMarkdown, resultMarkdown, parseSettingChange, classifyFollowUp, answerQuestion, phoneHints, isLiquidationTopic, ASK_LINE, ACK_LINE } from './lib/liquidationFlow.js';
 import { buildKnowledge, sectionsForTopics, TOPICS } from './lib/knowledgeSections.js';
 import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseCheck.js';
-import { parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
+import { laneQuestion, parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
 import { checkToolSource } from './lib/metricRegistry.js';
 import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
 import { lossListAnswer } from './lib/lossList.js';
@@ -819,7 +819,9 @@ async function handleChat(req, res, inject = null) {
     // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
     // a sub-channel question (MyFrido, Mobility, Amazon SC / VC, quick commerce) skips it: the snapshot holds whole channels
     if (!flow && !intent?.subChannel) {
-      const fast = await tryFastLane({ text: lastUserMsg, messages, user, attachments: lastAttached, anthropic, T, noRouter: !!intent?.entity && ['product', 'category', 'sku'].includes(intent.entity.level) });
+      // a simple follow-up ("aur amazon pe?") goes to the lane as the merged question (lib/intent.js laneQuestion, item B12)
+      const laneQ = laneQuestion(intent);
+      const fast = await tryFastLane({ text: laneQ || lastUserMsg, messages: laneQ ? [{ role: 'user', content: laneQ }] : messages, user, attachments: lastAttached, anthropic, T, noRouter: !!intent?.entity && ['product', 'category', 'sku'].includes(intent.entity.level) });
       const ru = fast?.routed?.usage;
       if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
       if (fast?.text) {

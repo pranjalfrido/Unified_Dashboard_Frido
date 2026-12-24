@@ -57,6 +57,24 @@ const now = new Date('2026-12-12T06:00:00Z');
   ok(k.followUp && k.channel === 'amazon' && k.period?.start === '2026-12-23' && k.metrics.includes('gross_revenue'), `"aur amazon pe?" = Amazon sales 23 Dec (${JSON.stringify({ fu: k.followUp, ch: k.channel, p: k.period?.start, m: k.metrics })})`);
 }
 
+// (d) a simple follow-up reaches the fast lane as the merged question (laneQuestion)
+{
+  const { laneQuestion } = await import('../lib/intent.js');
+  const { fastAnswer } = await import('../lib/fastLane.js');
+  const { buildSnapshot } = await import('../lib/snapshot.js');
+  const { readFiles } = await import('./build-navai-snapshot.mjs');
+  const nowD = new Date('2026-12-24T01:00:00Z');
+  const k = parseIntent('aur amazon pe?', { now: nowD, history: ['kal ki sales'] });
+  const lq = laneQuestion(k);
+  ok(lq === 'Amazon gross revenue from 2026-12-23 to 2026-12-23', `laneQuestion (${lq})`);
+  const snap = buildSnapshot(readFiles({ rev: '9e21a951' }), { builtAt: nowD.toISOString() });
+  const a = fastAnswer(snap, lq, { now: nowD });
+  ok(a.ok && a.scope === 'amazon' && /has not fully posted yet/.test(a.text), 'answered by the lane: Amazon 23 Dec with the not-posted note');
+  ok(laneQuestion(parseIntent('kal ki sales', { now: nowD })) === null, 'a new question keeps its own words');
+  ok(laneQuestion(parseIntent('why?', { now: nowD, history: ['kal ki sales'] })) === null, '"why?" is not a lane question');
+  ok(laneQuestion(parseIntent('product wise', { now: nowD, history: ['amazon sales last month'] })) === null, 'a breakdown follow-up is not a lane question');
+}
+
 console.log(`test-b12-gaps: ${n} passed, ${fails.length} failed`);
 for (const f of fails) console.log('  FAIL', f);
 process.exit(fails.length ? 1 : 0);
