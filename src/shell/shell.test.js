@@ -38,6 +38,19 @@ describe('nav model', () => {
   })
 })
 
+describe('nav model: Inventory sub-items', () => {
+  const subsOf = (inward, extra = {}) => base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, docs: () => false, inward: () => inward, inventory: () => true }, ...extra })
+    .flatMap(x => x.items).find(i => i.id === 'inventory').subs
+  it('lists Incoming after Inward for people with Inward access, linking to /inventory/incoming', () => {
+    const subs = subsOf(true)
+    expect(subs.map(s => s.id)).toEqual(['health', 'sales', 'inward', 'incoming'])
+    expect(subs.find(s => s.id === 'incoming').href).toBe('/inventory/incoming')
+  })
+  it('hides Inward and Incoming without Inward access', () => {
+    expect(subsOf(false).map(s => s.id)).toEqual(['health', 'sales'])
+  })
+})
+
 describe('display scale (A1)', () => {
   it('high DPI desktop viewport -> 0.75', () => {
     expect(scaleFor({ dpr: 1.5, width: 1280 })).toBe(0.75)
