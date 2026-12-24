@@ -136,13 +136,13 @@ for (const q of ['cloud stock', 'comfort inventory']) {
     // Zero-stock collapse (20 Dec): SKUs at 0 units are one line, not table rows; table rows + "N more" + zero line = all SKUs.
     const inStock = pg.rows.filter(r => r.totalInvt > 0), zero = pg.rows.filter(r => !(r.totalInvt > 0));
     const more = Number((a.text.match(/(\d+) more SKUs in stock — ask for the full list\./) || [])[1] || 0);
-    const zl = a.text.match(/\*\*(\d+) SKUs? at 0 units\*\*/);
+    const zl = a.text.match(/\*\*Out of stock(?: in \w+)?: (\d+) SKUs?\*\*/);
     check('  … SKU table shows 25 in-stock rows, then "N more SKUs in stock"', (a.text.match(/^\| FR-/gm) || []).length === Math.min(25, inStock.length) && more === Math.max(0, inStock.length - 25), `more ${more}, in stock ${inStock.length}`);
     check(`  … zero-stock line counts ${zero.length} SKUs (page rows at 0 units)`, zero.length ? !!zl && Number(zl[1]) === zero.length : !zl, zl?.[0]);
     check('  … every SKU accounted for: table + more + zero = page SKU count', Math.min(25, inStock.length) + more + zero.length === pg.rows.length);
     check('  … no table row shows 0 units', !/^\| FR-[^|]+\| 0 \|/m.test(a.text));
     const sellingZero = zero.filter(r => r.avgSale > 0);
-    if (sellingZero.length) check('  … zero-stock SKUs still selling are listed first, with their avg sale', new RegExp(`${sellingZero.length} still selling: `).test(a.text));
+    if (sellingZero.length) check('  … zero-stock SKUs still selling are listed first, with their avg sale', new RegExp('still selling, restock: ').test(a.text));
     check('  … names the other product for its SKUs (never a blank "<product>" placeholder)', /SKUs of the other product: ask "Cloud Comfort/.test(a.text) && !/<product>/.test(a.text), (a.text.match(/^SKUs of the other.*$/m) || [''])[0]);
     check('  … SKU rows = page rows', !skuRowsMatch(a.text), skuRowsMatch(a.text));
   }
@@ -189,7 +189,7 @@ const maxCols = t => Math.max(0, ...t.split('\n').filter(l => l.startsWith('|'))
   check('Q1 "Posture corrector inventory": product table + SKU table of the biggest', one.a?.ok && one.a.kind === 'products' && hasSkuTable(one.a.text), one.a?.reason);
   check('Q1: footer names the other products (real names, no blank name, no "Ask \'SKU wise\'")', /SKUs of the other 3 products: ask "Orthotics Posture Corrector Pro", /.test(one.a.text) && !/<product>|Ask ' SKU wise'|Ask 'SKU wise'/.test(one.a.text), (one.a.text.match(/^SKUs of the other.*$/m) || [''])[0]);
   check('Q1: phone layout: product table = Product · Units · DOI · Status; SKU count in the headline', /^\| Product \| Units \| DOI \| Status \|$/m.test(one.a.text) && /products \(11 SKUs\) match/.test(headOf(one.a.text)));
-  check('Q1: SKU table = SKU · Units · Avg/day · DOI · Status; website in one line under it', /^\| SKU \| Units \| Avg\/day \| DOI \| Status \|$/m.test(one.a.text) && /^(?:Website: all \d+ SKUs above are Live\.|\*\*Website Stock Out:\*\* .+)$/m.test(one.a.text));
+  check('Q1: SKU table = SKU · Units · Avg/day · DOI · Status; website in one line under it', /^\| SKU \| Units \| Avg\/day \| DOI \| Status \|$/m.test(one.a.text) && !/are Live/.test(one.a.text));
   const two = chatOf(Q1, Q2);
   check('Q2 "Orthotics Posture Corrector Pro" after a stock answer → stock follow-up (no stock word needed)', two.r?.followUp && two.a?.ok && two.a.kind === 'product', JSON.stringify(two.r));
   check(`Q2: same format as Q1: headline = page total (${ind(proPg.totalInvt)} units), warehouse line, SKU table`, two.a.text.startsWith(`**${PRO}: ${ind(proPg.totalInvt)} units`) && /^By warehouse: /m.test(two.a.text) && hasSkuTable(two.a.text), headOf(two.a.text));
@@ -203,7 +203,7 @@ const maxCols = t => Math.max(0, ...t.split('\n').filter(l => l.startsWith('|'))
   const chain = chatOf(Q1, Q2, 'FR-OPPC-M1', 'in BLR'), ws = pageLocation([pageSku('FR-OPPC-M1')], 'BLR');
   check(`chain Q1 → Q2 → "FR-OPPC-M1" → "in BLR" = FR-OPPC-M1 in BLR (${ind(ws.units)} units)`, chain.a?.ok && chain.a.kind === 'sku_location' && headOf(chain.a.text).includes(`in BLR: ${ind(ws.units)} units`), chain.r?.text);
   const skuW = chatOf(Q1, 'SKU wise');
-  const skuWRows = (skuW.a?.text.match(/^\| FR-/gm) || []).length, skuWZero = Number((skuW.a?.text.match(/\*\*(\d+) SKUs? at 0 units\*\*/) || [])[1] || 0);
+  const skuWRows = (skuW.a?.text.match(/^\| FR-/gm) || []).length, skuWZero = Number((skuW.a?.text.match(/\*\*Out of stock(?: in \w+)?: (\d+) SKUs?\*\*/) || [])[1] || 0);
   check('follow-up "SKU wise" after Q1 → the SKUs of all 4 products (table + zero line = 11 SKUs)', skuW.a?.ok && /SKUs of all 4 products/.test(skuW.a.text) && skuWRows + skuWZero === 11 && !/SKUs of the other/.test(skuW.a.text), `${skuWRows} + ${skuWZero}`);
   const skuW2 = chatOf(Q1, Q2, 'SKU wise');
   check('follow-up "SKU wise" after Q2 → the product\'s SKU table', skuW2.a?.ok && skuW2.a.kind === 'product' && hasSkuTable(skuW2.a.text), skuW2.r?.text);

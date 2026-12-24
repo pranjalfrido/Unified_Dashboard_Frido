@@ -171,7 +171,7 @@ const n0 = v => indianInt(v);
 const perDay = v => (v > 0 && v < 10 && v % 1 ? v.toFixed(1) : indianInt(v));
 const doiTxt = d => (d == null ? 'DOI n/a (no sales)' : `DOI ${n0(d)} days`);
 const source = idx => `Source: Inventory > Health (Regular warehouses, 7-day avg sale${idx.win ? ` ${idx.win}` : ''}) · stock as of ${idx.time}.`;
-const allocNote = t => (t.alloc > t.avg ? ` (DOI uses order allocation ${perDay(t.alloc)}/day, the larger)` : '');
+const allocNote = t => (t.alloc > t.avg ? ` (DOI uses the higher planned rate, ${perDay(t.alloc)}/day)` : '');   // plain words (item C15)
 const whLine = rows => {
   const w = warehouses(rows).filter(x => x.units > 0).sort((a, b) => b.units - a.units);
   return w.length ? `By warehouse: ${w.map(x => `${x.loc} ${n0(x.units)} (${x.doi == null ? 'no sales' : `${n0(x.doi)} d`})`).join(' · ')}` : 'By warehouse: no stock in any warehouse';
@@ -189,15 +189,37 @@ function zeroLine(zero, { full, loc }) {
     const txt = shown.map(r => (withAvg ? `${r.s} (${perDay(avgOf(r))}/day)` : r.s)).join(', ');
     return rs.length > shown.length ? `${txt} +${rs.length - shown.length} more` : txt;
   };
+  // plain words (item C15, 24 Dec 2026): "Out of stock: X (no recent sales)", the ones still selling first with "restock"
   const parts = [];
-  if (selling.length) parts.push(`${selling.length} still selling: ${list(selling, true)}`);
-  if (idle.length) parts.push(`${idle.length} with no sales: ${list(idle, false)}`);
-  return `**${zero.length} SKU${zero.length === 1 ? '' : 's'} at 0 units${loc ? ` in ${loc}` : ''}** — ${parts.join(' · ')}.`;
+  if (selling.length) parts.push(`still selling, restock: ${list(selling, true)}`);
+  if (idle.length) parts.push(`${list(idle, false)} (no recent sales)`);
+  return `**Out of stock${loc ? ` in ${loc}` : ''}: ${zero.length} SKU${zero.length === 1 ? '' : 's'}** — ${parts.join(' · ')}.`;
+}
+// The most actionable finding, right under the headline (item C14, 24 Dec 2026), in this order: SKUs out of stock that still
+// sell (restock), warehouses running low while another holds months of stock (transfer), SKUs running low. null = nothing to do.
+export const LOW_DOI = 20, HIGH_DOI = 60;
+export function actionLine(rows) {
+  const parts = [];
+  const oos = rows.filter(r => !(r.u > 0) && r.a > 0).sort((a, b) => b.a - a.a);
+  if (oos.length) parts.push(`Out of stock but still selling: ${oos.slice(0, 3).map(r => `${r.s} (${perDay(r.a)}/day)`).join(', ')}${oos.length > 3 ? ` +${oos.length - 3} more` : ''} — restock first`);
+  const ws = warehouses(rows).filter(w => w.avg > 0 || w.units > 0);
+  const low = ws.filter(w => w.avg > 0 && w.doi != null && w.doi < LOW_DOI).sort((a, b) => a.doi - b.doi);
+  const high = ws.filter(w => w.units > 0 && (w.doi == null || w.doi >= HIGH_DOI)).sort((a, b) => b.units - a.units)[0];
+  if (low.length && high) {
+    const names = low.slice(0, 3).map(w => `${w.loc} (${n0(w.doi)} d)`);
+    const joined = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+    parts.push(`${joined} ${low.length > 1 ? 'are' : 'is'} low; ${high.loc} has ${high.doi == null ? `${n0(high.units)} units and no sales` : `${n0(high.doi)} days`} — consider a transfer`);
+  } else if (low.length) parts.push(`${low.slice(0, 3).map(w => `${w.loc} (${n0(w.doi)} d)`).join(', ')} running low — reorder`);
+  if (!parts.length) {
+    const lowSku = rows.filter(r => r.u > 0 && r.a > 0 && ['Critical', 'Low'].includes(r.st)).sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9));
+    if (lowSku.length) parts.push(`Running low: ${lowSku.slice(0, 3).map(r => `${r.s} (${r.d == null ? 'n/a' : `${n0(r.d)} d`})`).join(', ')}${lowSku.length > 3 ? ` +${lowSku.length - 3} more` : ''}`);
+  }
+  return parts.length ? `${parts.join('. ')}.` : null;
 }
 // The website status of the SKUs in the table (phone layout: not a column). Zero-stock SKUs are in the zero line.
 function websiteLine(shown, full) {
   const out = shown.filter(r => r.w === 'Stock Out').map(r => r.s);
-  if (!out.length) return `Website: all ${shown.length} SKUs above are Live.`;
+  if (!out.length) return null;   // all Live: nothing to read (item C15)
   const list = full ? out : out.slice(0, ZERO_LIST);
   return `**Website Stock Out:** ${list.join(', ')}${out.length > list.length ? ` +${out.length - list.length} more` : ''} (${out.length} of ${shown.length} SKUs above).`;
 }
@@ -212,7 +234,8 @@ function skuTable(rows, { full = false, loc = null } = {}) {
     out.push(...(loc
       ? ['| SKU | Units | Avg/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => { const w = atLocation([r], loc); return `| ${r.s} | ${n0(w.units)} | ${perDay(w.avg)} | ${w.doi == null ? '—' : n0(w.doi)} | ${w.status} |`; })]
       : ['| SKU | Units | Avg/day | DOI | Status |', '|---|---|---|---|---|', ...shown.map(r => `| ${r.s} | ${n0(r.u)} | ${perDay(r.a)} | ${r.d == null ? '—' : n0(r.d)} | ${r.st} |`)]));
-    if (!loc) out.push('', websiteLine(shown, full)); // blank line first: a text line right under a table becomes a table row
+    const wl = loc ? null : websiteLine(shown, full);
+    if (wl) out.push('', wl); // blank line first: a text line right under a table becomes a table row
     if (sorted.length > shown.length) out.push('', `${sorted.length - shown.length} more SKUs in stock — ask for the full list.`);
   }
   const z = zeroLine(zero, { full, loc });
@@ -235,6 +258,7 @@ function productText(idx, name, rows, loc, opts) {
   }
   return [
     `**${name}: ${n0(t.units)} units · ${doiTxt(t.doi)} · ${t.status}** · ${t.skus} SKUs · stock as of ${idx.time}`,
+    ...(actionLine(rows) ? [actionLine(rows)] : []),
     '',
     `7-day avg sale: ${perDay(t.avg)} units/day${allocNote(t)}.`,
     whLine(rows),
@@ -253,6 +277,7 @@ function productsText(idx, label, groups, loc, opts) {
   const where = loc ? ` in ${loc}` : '';
   const head = [
     `**${list.length} products (${all.length} SKUs) match "${label}"${where}: ${n0(tot.units)} units in total · ${doiTxt(tot.doi)}** · stock as of ${idx.time}`,
+    ...(!loc && actionLine(big.rows) ? [`${big.name}: ${actionLine(big.rows)}`] : []),
     '',
     '| Product | Units | DOI | Status |',
     '|---|---|---|---|',
