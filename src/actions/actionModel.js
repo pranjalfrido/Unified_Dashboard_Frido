@@ -50,8 +50,29 @@ export function visibleActions(list, can) {
 
 // Overview "Top actions": business actions only (never data checks), the best `n` across pages after the access filter.
 // "Good" cards (a channel growing) come after every bad / warn card.
-export function topActions(list, n = 5, can) {
-  return rankActions(visibleActions(list, can).filter(a => !isDataCheck(a))).slice(0, n)
+// No more than `perOwner` cards per owner team, so one team cannot fill the list; a skipped card makes room for the next best from another team.
+export function topActions(list, n = 5, can, perOwner = Infinity) {
+  const ranked = rankActions(visibleActions(list, can).filter(a => !isDataCheck(a)))
+  if (!Number.isFinite(perOwner)) return ranked.slice(0, n)
+  const used = {}, out = []
+  for (const a of ranked) {
+    const o = a.owner || '-'
+    if ((used[o] || 0) >= perOwner) continue
+    used[o] = (used[o] || 0) + 1
+    out.push(a)
+    if (out.length >= n) break
+  }
+  return out
+}
+
+// A product the way a person says it: "Heel Protector · FR-TNP-SB1". `name` = product name (or the sub-category when the data has no name); long names are cut.
+export function skuLabel(code, name, max = 26) {
+  const c = String(code ?? '').trim()
+  let n = String(name ?? '').trim()
+  if (!c) return n
+  if (!n || n.toLowerCase() === c.toLowerCase() || /^(uncategori[sz]ed|null|undefined|-)$/i.test(n)) return c
+  if (n.length > max) n = `${n.slice(0, max - 1).trimEnd()}…`
+  return `${n} · ${c}`
 }
 
 // ── buttons ──────────────────────────────────────────────────────────────────────────────────────────────────────

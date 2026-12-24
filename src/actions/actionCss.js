@@ -20,6 +20,7 @@ export const ACTION_CSS = `
 .ac.ph{display:block;padding:12px 14px;border-radius:14px}
 .ac.ph .ac-ph{display:block;width:100%;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .ac.ph .ac-p{font-size:14px}.ac.ph .ac-a{font-size:13.5px;margin-top:2px}
+.ac.ph .ac-m{display:flex;margin-top:6px}
 .ac.ph .ac-rest{margin-top:8px;padding-top:8px;border-top:1px solid #eef1ef;display:flex;flex-direction:column;gap:4px}
 .ac.ph .ac-btn{display:block;width:100%;margin-top:8px;min-height:40px;text-align:center;font-size:13.5px}
 .ac.ph .ac-chev{float:right;color:#76807b;font-size:12px;margin-left:8px}

@@ -296,6 +296,8 @@ export const channelReturnStatus = (channelKey, value) => (returnPctByChannel[ch
 // Each page has its own block (ACTION_<PAGE>) so page work never touches another page's numbers.
 export const ACTION_RULES = {
   topActions: 5,              // Overview "Top actions": how many, across pages
+  topPerOwner: 2,             // review 24 Dec: at most this many cards per owner team in Top actions, so one team cannot fill all 5
+  maxPerPage: 6,              // review 24 Dec: cards shown per page before "Show all N"
   minImpactInr: 10000,        // proposed: an action whose ₹ impact is known and below this is not shown
   daysPerWeek: 7,
 }

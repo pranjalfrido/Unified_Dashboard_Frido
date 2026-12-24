@@ -3,6 +3,7 @@ import { isPhoneShell } from '../shell/seriesPalette.js'
 import { runButton, canRun } from './actionRun.js'
 import { ACTION_CSS } from './actionCss.js'
 import { inrShort, isDataCheck, rankActions } from './actionModel.js'
+import { ACTION_RULES } from '../config/metricTargets.js'
 
 export function ActionCard({ action: a, handlers = {}, phone, showFrom }) {
   const ph = phone ?? isPhoneShell()
@@ -17,14 +18,12 @@ export function ActionCard({ action: a, handlers = {}, phone, showFrom }) {
       <div className={`ac ph ${a.severity}`} data-testid="action-card" data-action-id={a.id}>
         <button type="button" className="ac-ph" aria-expanded={open} onClick={() => setOpen(o => !o)}>
           {data && <span className="ac-tag">Data check</span>}
-          <span className="ac-chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
+          {a.why && <span className="ac-chev" aria-hidden="true">{open ? '▴' : '▾'}</span>}
           <span className="ac-p" style={{ display: 'block' }}>{a.problem}</span>
-          {a.action && <span className="ac-a" style={{ display: 'block' }}>{a.action}</span>}
-        </button>
-        {open && <div className="ac-rest">
-          {a.why && <span className="ac-w"><b>Why: </b>{a.why}</span>}
+          {a.action && <span className="ac-a" style={{ display: 'block' }}><b>Do: </b>{a.action}</span>}
           <span className="ac-m">{owner}{impact}{from}</span>
-        </div>}
+        </button>
+        {open && a.why && <div className="ac-rest"><span className="ac-w"><b>Why: </b>{a.why}</span></div>}
         {btn}
       </div>
     )
@@ -41,10 +40,11 @@ export function ActionCard({ action: a, handlers = {}, phone, showFrom }) {
 }
 
 // A page's list: business actions first (severity, then ₹), the top `max` shown, "Show all N" for the rest; data checks sit at the end, grey.
-export default function ActionList({ actions, handlers, max = 5, title = 'What to do', sub, phone, showFrom, className = '' }) {
+export default function ActionList({ actions, handlers, max = ACTION_RULES.maxPerPage, title = 'What to do', sub, phone, showFrom, className = '' }) {
   const [all, setAll] = useState(false)
   const ranked = rankActions(actions)
   if (!ranked.length) return null
+  max = Math.min(max, ACTION_RULES.maxPerPage) // page cap: never more than maxPerPage cards before "Show all N"
   const biz = ranked.filter(a => !isDataCheck(a)), chk = ranked.filter(isDataCheck)
   const shown = all ? ranked : [...biz.slice(0, max), ...(biz.length >= max ? [] : chk.slice(0, max - biz.length))]
   return (

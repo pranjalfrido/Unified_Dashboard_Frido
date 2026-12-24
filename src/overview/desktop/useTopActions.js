@@ -31,6 +31,6 @@ export function useTopActions({ data, filters, invSnapshotData, fwd, sec, can, p
     const replaced = c => (sales.length && (c.id.startsWith('drop-') || c.id === 'returns')) || (stock.length && c.id === 'stock')
     own.push(...attentionToActions(cards.filter(c => !replaced(c)), { chMap: data?.chMap, prevChMap: data?.prevChMap, inv: invSnapshotData, skuRows: data?.skuRows }), ...sales, ...stock)
     const seen = new Set(own.map(a => a.id))
-    return topActions([...own, ...published.filter(a => !seen.has(a.id))], ACTION_RULES.topActions, can)
+    return topActions([...own, ...published.filter(a => !seen.has(a.id))], ACTION_RULES.topActions, can, ACTION_RULES.topPerOwner)
   }, [data, filters, invSnapshotData, fwd, sec, can, published, prevState])
 }
