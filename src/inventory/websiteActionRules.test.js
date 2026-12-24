@@ -10,7 +10,7 @@ const ids = a => a.map(x => x.id)
 describe('website vs warehouse actions', () => {
   it('live with critical / no stock: ranked by avg sale, owner Supply, export', () => {
     const a = buildWebsiteActions({ skus: [s('A', { websiteStatus: 'Live', stockStatus: 'Critical', avgSale: 50 }), s('B', { websiteStatus: 'Live', stockStatus: 'Out of Stock', avgSale: 90 })] }).find(x => x.id === 'website-live-no-stock')
-    expect(a.action).toMatch(/B and A/); expect(a.owner).toBe('Supply'); expect(a.button.kind).toBe('export')
+    expect(a.action).toMatch(/Sub · B and Sub · A/); expect(a.owner).toBe('Supply'); expect(a.button.kind).toBe('export')
     expect(a.button.rows()).toHaveLength(2)
   })
   it('live with stock, or a live SKU that barely sells, does not fire', () => {
@@ -19,7 +19,7 @@ describe('website vs warehouse actions', () => {
   })
   it('stock-out on website with stock at the warehouse: Category', () => {
     const a = buildWebsiteActions({ skus: [s('A'), s('B', { rtdInvt: 900 })] }).find(x => x.id === 'website-stockout-with-stock')
-    expect(a.owner).toBe('Category'); expect(a.action).toMatch(/B and A/)
+    expect(a.owner).toBe('Category'); expect(a.action).toMatch(/Sub · B and Sub · A/)
   })
   it('floors: no sales or fewer than 50 ready units are left out (the noisy list)', () => {
     const l = websiteLists([s('A', { avgSale: 0 }), s('B', { rtdInvt: 20 }), s('C')])

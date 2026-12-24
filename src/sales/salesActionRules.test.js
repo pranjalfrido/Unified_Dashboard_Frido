@@ -33,14 +33,14 @@ describe('channel gross down', () => {
   })
   it('names stock-out SKUs when most of the biggest drops are Low / Critical (owner Supply, export button)', () => {
     const a = build([ch({ skuRows: rows({ 'S-LOW': 1e5, 'S-OK': 9e6 }), prevSkuRev: { 'S-LOW': 1.5e6, 'S-OK': 9.1e6 } })])[0]
-    expect(a.action).toMatch(/Reorder or transfer stock first: S-LOW/)
+    expect(a.action).toMatch(/Reorder or transfer stock first: Sub S-LOW · S-LOW/)
     expect(a.owner).toBe('Supply')
     expect(a.button.kind).toBe('export')
     expect(a.button.rows().find(r => r.SKU === 'S-LOW')['Stock status']).toBe('Critical')
   })
   it('a single SKU that is most of the drop gets a listing / Buy Box action', () => {
     const a = build([ch({ cur: { rev: 8e6, orders: 6400 }, prev: { rev: 10e6, orders: 8000 }, skuRows: rows({ 'S-OK': 5e6, 'S-OK2': 3e6 }), prevSkuRev: { 'S-OK': 6.6e6, 'S-OK2': 3.4e6 } })])[0]
-    expect(a.action).toMatch(/listing, price and Buy Box for S-OK/)
+    expect(a.action).toMatch(/listing, price and Buy Box for Sub S-OK · S-OK/)
   })
   it('does not fire at -3%, below the previous-period floor, or for estimated days', () => {
     expect(build([ch({ cur: { rev: 9.7e6, orders: 8000 } })]).filter(a => a.id.endsWith('-drop'))).toHaveLength(0)
@@ -66,7 +66,7 @@ describe('SKU down 25%+', () => {
   const sc = o => ch({ cur: { rev: 9.9e6, orders: 9900 }, prev: { rev: 10e6, orders: 10000 }, ...o })
   it('with stock available: listing / price / Buy Box (Category) + export', () => {
     const l = build([sc({ skuRows: rows({ 'S-OK': 1e5 }), prevSkuRev: { 'S-OK': 1.2e6 } })]).find(a => a.id === 'sales-amazon-sku-listing')
-    expect(l.owner).toBe('Category'); expect(l.action).toMatch(/Buy Box for S-OK/); expect(l.button.kind).toBe('export')
+    expect(l.owner).toBe('Category'); expect(l.action).toMatch(/Buy Box for Sub S-OK · S-OK/); expect(l.button.kind).toBe('export')
   })
   it('Low / Critical stock: reorder (Supply), not a listing check', () => {
     const l = build([sc({ skuRows: rows({ 'S-LOW': 1e5 }), prevSkuRev: { 'S-LOW': 1.2e6 } })])

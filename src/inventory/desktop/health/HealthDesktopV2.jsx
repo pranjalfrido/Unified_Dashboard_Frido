@@ -10,7 +10,6 @@ import { chipsFor } from '../../../shell/filterKit.js'
 import { IV_STATUS, IV_STATUS_ORDER, statusColor, allocClass, fmtInt, fmtUnitsShort, fmtIstTime } from '../shared/ivFormat.js'
 import { healthLines, stockOutRows } from './healthInsights.js'
 import { useOosData, stockedSkus, oosSummary } from '../../oosData.js'
-import WebsiteActions from '../../WebsiteActions.jsx'
 import { useWebsiteActions } from '../../useWebsiteActions.js'
 import OosLossView from '../../OosLossView.jsx'
 import ActionList from '../../../actions/ActionCard.jsx'
@@ -355,9 +354,11 @@ export default function HealthDesktopV2({ m }) {
     const has = (a, v) => !a?.length || a.includes(v)
     return m.rawSkus.filter(r => has(filters.category, r.category) && has(filters.subCategory, r.subCategory) && has(filters.productId, r.sku))
   }, [filters.stockStatus, filters.category, filters.subCategory, filters.productId, m.rawSkus, regularSkus])
-  const webActions = useWebsiteActions(webSkus)
+  const webActions = useWebsiteActions(webSkus, oos.data ? oosRows : null)
   // Action cards (Reorder, transfer, overstock ...): the unfiltered feed, so the list does not move with the page filters.
   const actions = useMemo(() => rankActions(buildHealthActions({ skus: m.rawSkus || data.skus, locations: whLocations, dead: m.filteredDead, oosRows: oos.data ? oosRows : null })), [m.rawSkus, data.skus, whLocations, m.filteredDead, oos.data, oosRows])
+  // One list on the page (cap 6 + Show all N): the website cards join the inventory cards, ranked together.
+  const allActions = useMemo(() => rankActions([...actions, ...webActions]), [actions, webActions])
   usePublishActions('inventory-health', actions, asOf ? `snapshot ${fmtIstTime(asOf)}` : '')
   // A sentence an action card carries (same fact, plus the action) is not shown twice; the website cards replace their two "What stands out" lines the same way.
   const lines = useMemo(() => {
@@ -413,11 +414,10 @@ export default function HealthDesktopV2({ m }) {
           </Card>
         )}
 
-        {!showDetailOnly && <ActionList actions={actions} title="What to do" />}
+        {!showDetailOnly && <ActionList actions={allActions} title="What to do" />}
         {!showDetailOnly && <WarehouseCards locations={whLocations} filters={filters} />}
         {!showDetailOnly && <Stands lines={lines} sub={snap ? `Snapshot ${snap}` : undefined} onLink={openOos} />}
 
-        {!showDetailOnly && <WebsiteActions actions={webActions} />}
         {!showDetailOnly && <WebsiteVsWarehouse skus={webSkus} />}
 
         <DetailCard m={m} />

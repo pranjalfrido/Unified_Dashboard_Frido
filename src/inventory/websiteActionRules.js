@@ -1,13 +1,14 @@
 // "Website vs warehouse" action cards (Inventory Health). Pure; reads the SKU rows the card already shows (website status, stock status, avg sale, RTD).
 // Thresholds: ACTION_WEBSITE in src/config/metricTargets.js. docs: docs/actions/sales_RULES.md
-import { ACTION_WEBSITE as W } from '../config/metricTargets.js'
-import { makeAction, dataCheck, exportButton, nameList } from '../actions/actionModel.js'
+import { ACTION_WEBSITE as W, ACTION_RULES } from '../config/metricTargets.js'
+import { makeAction, dataCheck, exportButton, nameList, skuLabel } from '../actions/actionModel.js'
 import { stockOutRows } from './desktop/health/healthInsights.js'
 
 const BAD = new Set(['Out of Stock', 'Critical'])
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 const NAV = { page: 'inventory', sub: 'health' }
-const row = s => ({ SKU: s.sku, 'Sub-category': s.subCategory || '', 'Stock status': s.stockStatus || '', 'Ready to dispatch': num(s.rtdInvt), 'Total stock': num(s.totalInvt), 'Avg sale / day': num(s.avgSale), Website: s.websiteStatus || '', 'D2C units, 12 mo': s.d2cUnits365 ?? '' })
+const lab = s => skuLabel(s.sku, s.name || s.subCategory)
+const row = s => ({ SKU: s.sku, Product: lab(s), 'Sub-category': s.subCategory || '', 'Stock status': s.stockStatus || '', 'Ready to dispatch': num(s.rtdInvt), 'Total stock': num(s.totalInvt), 'Avg sale / day': num(s.avgSale), Website: s.websiteStatus || '', 'D2C units, 12 mo': s.d2cUnits365 ?? '' })
 
 // The two lists, with the materiality floors applied. Also used by the tests.
 export function websiteLists(skus = []) {
@@ -18,7 +19,8 @@ export function websiteLists(skus = []) {
   return { live, out, d2cFiltered: so.filtered, outBeforeFloors: so.rows.length, liveBeforeFloor: skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus)).length }
 }
 
-export function buildWebsiteActions({ skus = [] } = {}) {
+// asp = Map(sku -> ASP) from the OOS rows when the page has them; else the median ASP of the SKU's sub-category in the loaded rows; no ASP = no ₹.
+export function buildWebsiteActions({ skus = [], asp = new Map() } = {}) {
   if (!skus.length) return []
   const perm = 'inventory'
   const out = []
@@ -33,21 +35,23 @@ export function buildWebsiteActions({ skus = [] } = {}) {
   }
   if (live.length) {
     const top = live.slice(0, W.topN), units = live.reduce((s, r) => s + num(r.avgSale), 0)
+    const priced = live.filter(s => asp.has(s.sku)), wk = priced.length ? priced.reduce((t, s) => t + num(s.avgSale) * asp.get(s.sku) * ACTION_RULES.daysPerWeek, 0) : null
     out.push(makeAction({
       id: 'website-live-no-stock', page: 'inventory', severity: live.length >= 5 ? 'bad' : 'warn',
       problem: `${live.length} SKU${live.length > 1 ? 's' : ''} are live on the website with no or critical stock, selling ${Math.round(units).toLocaleString('en-IN')} units a day`,
-      why: `${top.map(s => `${s.sku} ${s.stockStatus === 'Out of Stock' ? 'out of stock' : 'critical'}, ${num(s.avgSale)}/day, ${num(s.rtdInvt)} ready`).slice(0, 2).join('; ')}${liveBeforeFloor > live.length ? `; ${liveBeforeFloor - live.length} more live SKUs sell under ${W.liveNoStockMinAvgSale} a day and are left out` : ''}`,
-      action: `Reorder first, or take off the website until stock lands: ${nameList(top.map(s => s.sku))}`, owner: 'Supply', impactInr: null,
+      why: `${top.map(s => `${lab(s)} ${s.stockStatus === 'Out of Stock' ? 'out of stock' : 'critical'}, ${num(s.avgSale)}/day, ${num(s.rtdInvt)} ready`).slice(0, 2).join('; ')}${liveBeforeFloor > live.length ? `; ${liveBeforeFloor - live.length} more live SKUs sell under ${W.liveNoStockMinAvgSale} a day and are left out` : ''}`,
+      action: `Reorder first, or take off the website until stock lands: ${nameList(top.map(lab))} (reorder units are before open POs / inbound)`, owner: 'Supply', impactInr: wk,
       button: exportButton('Export these SKUs', () => live.map(row), 'website_live_no_stock.csv'), perm, nav: NAV,
     }))
   }
   if (stockOut.length) {
     const top = stockOut.slice(0, W.topN), rtd = stockOut.reduce((s, r) => s + num(r.rtdInvt), 0)
+    const pr2 = stockOut.filter(s => asp.has(s.sku)), wk2 = pr2.length ? pr2.reduce((t, s) => t + num(s.avgSale) * asp.get(s.sku) * ACTION_RULES.daysPerWeek, 0) : null // sales a week the website cannot take
     out.push(makeAction({
       id: 'website-stockout-with-stock', page: 'inventory', severity: 'warn',
       problem: `${stockOut.length} SKU${stockOut.length > 1 ? 's' : ''} show Stock out on the website while the warehouse has ${Math.round(rtd).toLocaleString('en-IN')} ready units`,
-      why: `${top[0].sku} has ${num(top[0].rtdInvt)} ready and sells ${num(top[0].avgSale)} a day${d2cFiltered ? '' : `; ${outBeforeFloors - stockOut.length} more SKUs under the sales and stock floors are left out`}`,
-      action: `Switch these to Live on the website: ${nameList(top.map(s => s.sku))}`, owner: 'Category', impactInr: null,
+      why: `${lab(top[0])} has ${num(top[0].rtdInvt)} ready and sells ${num(top[0].avgSale)} a day${d2cFiltered ? '' : `; ${outBeforeFloors - stockOut.length} more SKUs under the sales and stock floors are left out`}`,
+      action: `Switch these to Live on the website: ${nameList(top.map(lab))}`, owner: 'Category', impactInr: wk2,
       button: exportButton('Export these SKUs', () => stockOut.map(row), 'website_stockout_with_stock.csv'), perm, nav: NAV,
     }))
   }

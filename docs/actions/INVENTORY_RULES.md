@@ -31,3 +31,11 @@ Code: `src/inventory/inventoryActionRules.js`. Thresholds: `ACTION_INVENTORY` in
 - ₹ tied up in overstock and the "Missing COGS" data check: need cogs-monthly (503 on cache).
 - Website vs warehouse sentences (web-crit / web-out) are left to the Sales agent.
 - ₹ for transfer / routing / surge cards: no freight or cost data, so units and revenue moved are quoted instead.
+
+## Round 2 (review 24 Dec): names, ₹, inbound, one list
+- **SKU names**: every SKU in a card (problem, why, action, and a `Product` column in each export) is `skuLabel(code, name)`, e.g. "Heel Protector · FR-TNP-SB1". Name = the OOS row's `name`; else the stock feed's `subCategory`; else the code alone. The 3 SKUs on `inv-oos-data` have no name by definition, so code only.
+- **ASP for "₹ of sales a week at risk" (avg sale x ASP x 7)**, in this order: (1) the SKU's own ASP from the OOS rows (when the OOS file has loaded); (2) the median ASP of the SKU's sub-category in those OOS rows; (3) none: the card shows no ₹. The Health page does not load the Sales SKU rows, so Sales rev/units is not used there. The Overview stock card uses (own ASP = SKU rev / units in the selected range).
+- **New ₹**: `inv-transfer` (short warehouses' avg sale x ASP x 7), `inv-raw` (SKUs with nothing ready to ship), `website-live-no-stock`, `website-stockout-with-stock` (previously null); `inv-reorder` and `inv-leadtime` now price SKUs through the sub-category fallback too. Overview `ov-stock`.
+- **Inbound**: the feed's `inventoryShort` = 30 x avg sale - total stock, so it does NOT subtract open POs. `inv-reorder`, `inv-surge`, `website-live-no-stock`, `sales-*-sku-stock`, `ov-stock` and the export columns now say "(before open POs / inbound)". `inv-oos-reorder` suggested qty column too.
+- **No ₹ because**: `inv-overstock`, `inv-dead` (stock value needs cost), `inv-alloc`, `inv-route`, `inv-place`, `inv-surge` (no per-SKU ASP on those views), Inward / Incoming cards (no price), data checks.
+- **One list**: the Website vs warehouse cards no longer render as a second list; they join the inventory cards in one `ActionList` on Health (desktop and phone), ranked together, 6 shown then "Show all N". The two lists are still published separately to the Overview.

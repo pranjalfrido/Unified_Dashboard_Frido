@@ -20,7 +20,6 @@ import { useOosData, stockedSkus, oosSummary } from '../oosData.js'
 import InventoryCostTable from '../InventoryCostTable.jsx'
 import WebsiteVsWarehouse from './WebsiteVsWarehouse.jsx'
 import { rtdCoverDays } from './healthParity.js'
-import WebsiteActions from '../WebsiteActions.jsx'
 import { useWebsiteActions } from '../useWebsiteActions.js'
 import { statusFor } from '../../config/metricTargets.js'
 import ActionList from '../../actions/ActionCard.jsx'
@@ -135,20 +134,20 @@ export default function InventoryHealthMobile({ data, regular, locations, lastSa
   // Out-of-stock loss: loaded with the page (one shared request, see oosData.js), opened full screen.
   const oos = useOosData(!showDetailOnly)
   const [oosOpen, setOosOpen] = useState(false)
-  const webActions = useWebsiteActions(webSkus)
   // Action cards (same rules as the desktop page, unfiltered feed). The out-of-stock "reorder first" card lives inside the loss view on the phone,
   // next to its entry row, so it is published to Overview but not drawn here.
   const oosRows = useMemo(() => (oos.data ? stockedSkus(oos.data) : null), [oos.data])
+  const webActions = useWebsiteActions(webSkus, oosRows)
   const actions = useMemo(() => rankActions(buildHealthActions({ skus: data.skus, locations: warehouseRows(locations), dead, oosRows })), [data.skus, locations, dead, oosRows])
   usePublishActions('inventory-health', actions, '')
-  const shown = useMemo(() => actions.filter(a => a.id !== 'inv-oos-reorder'), [actions])
+  // One list (cap 6 + Show all N): the website cards join the inventory cards, ranked together.
+  const shown = useMemo(() => rankActions([...actions.filter(a => a.id !== 'inv-oos-reorder'), ...(webSkus ? webActions : [])]), [actions, webActions, webSkus])
   return (
     <div className="inv-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
       {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} dead={dead} />}
       {!showDetailOnly && <ActionList actions={shown} title="What to do" phone />}
       {!showDetailOnly && <OosEntryRow data={oos.data} error={oos.error} retry={oos.retry} onOpen={() => setOosOpen(true)} />}
       {!showDetailOnly && <WarehouseCard locations={locations} onSeeStock={seeStock} />}
-      {!showDetailOnly && webSkus && <WebsiteActions actions={webActions} phone />}
       {!showDetailOnly && webSkus && <WebsiteVsWarehouse skus={webSkus} />}
       <StockExplorer skus={skus} pivot={pivot} regularLocations={regularLocations} loc={loc} setLoc={setLoc} resetKey={filterKey} rtdLevel={rtdLevel} setRtdLevel={setRtdLevel} rtdOptions={rtdOptions} />
       {!showDetailOnly && <AgeingCard slow={slow} dead={dead} />}

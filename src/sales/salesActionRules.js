@@ -5,7 +5,7 @@
 //
 // buildSalesActions(input) is reusable: the Overview can call it with scope 'all' and the same channel list (see channelInputsFromData).
 import { ACTION_SALES as A, ACTION_RULES, ALERT_RULES } from '../config/metricTargets.js'
-import { makeAction, dataCheck, exportButton, linkButton, inrShort, nameList } from '../actions/actionModel.js'
+import { makeAction, dataCheck, exportButton, linkButton, inrShort, nameList, skuLabel } from '../actions/actionModel.js'
 import { skuTotals } from './desktop/overallV2Data.js'
 
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
@@ -48,8 +48,10 @@ export function skuChanges(skuRows, prevSkuRev) {
   }
   return out
 }
-const withStock = (rows, idx) => rows.map(r => { const s = idx.get(key(r.sku)); return { ...r, stock: s ? s.stockStatus : null, rtd: s ? num(s.rtdInvt) : null, avgSale: s ? num(s.avgSale) : null, doi: s?.doi ?? null } })
-const skuExport = rows => rows.map(r => ({ SKU: r.sku, 'Sub-category': r.sub, 'This period (₹)': Math.round(r.cur), 'Previous (₹)': Math.round(r.prev), 'Change (₹)': Math.round(r.change), 'Change (%)': r.pct == null ? '' : +r.pct.toFixed(1), 'Stock status': r.stock || 'not in inventory file', 'Ready to dispatch': r.rtd ?? '', 'Avg sale / day': r.avgSale ?? '' }))
+// product name (the sub-category the SKU rows carry) + code
+const lab = r => skuLabel(r.sku, r.name || r.sub)
+const withStock = (rows, idx) => rows.map(r => { const s = idx.get(key(r.sku)); return { ...r, label: lab(r), stock: s ? s.stockStatus : null, rtd: s ? num(s.rtdInvt) : null, avgSale: s ? num(s.avgSale) : null, doi: s?.doi ?? null } })
+const skuExport = rows => rows.map(r => ({ SKU: r.sku, Product: lab(r), 'Sub-category': r.sub, 'This period (₹)': Math.round(r.cur), 'Previous (₹)': Math.round(r.prev), 'Change (₹)': Math.round(r.change), 'Change (%)': r.pct == null ? '' : +r.pct.toFixed(1), 'Stock status': r.stock || 'not in inventory file', 'Ready to dispatch': r.rtd ?? '', 'Avg sale / day': r.avgSale ?? '' }))
 
 // ── per-channel rules ────────────────────────────────────────────────────────────────────────────────────────────────
 // ch = { id, name, cur:{rev,orders}, prev:{rev,orders}|null, comparable, estDays, skuRows, prevSkuRev, ret:{value,limit}|null, subCatMap, reasons, orderBasis }
@@ -90,16 +92,16 @@ function channelDrop(ch, ctx, used) {
   let action, owner, button
   const exp = top.length ? exportButton('Export top SKU drops', () => skuExport(rows.slice(0, 20)), `${ch.id}_sku_drops.csv`) : null
   if (stockDriven) {
-    const names = lowTop.map(r => r.sku)
-    names.forEach(n => used.add(n))
+    const names = lowTop.map(r => r.label)
+    lowTop.forEach(r => used.add(r.sku))
     action = `Reorder or transfer stock first: ${nameList(names)} (${lowTop.map(r => `${r.stock}${r.rtd != null ? `, ${r.rtd} ready` : ''}`).slice(0, 2).join(' / ')})`; owner = 'Supply'; button = exp
   } else if (split?.aovDriven) {
-    action = `Check discounts and combos on ${ch.name}: order value fell ${pctFmt(aovPct)}${top.length ? `; biggest SKU drops ${nameList(top.map(r => r.sku), 2)}` : ''}`; owner = 'Category'; button = exp || linkButton(`Open ${ch.name}`, navOf(ch.id))
+    action = `Check discounts and combos on ${ch.name}: order value fell ${pctFmt(aovPct)}${top.length ? `; biggest SKU drops ${nameList(top.map(r => r.label), 2)}` : ''}`; owner = 'Category'; button = exp || linkButton(`Open ${ch.name}`, navOf(ch.id))
   } else if (one) {
     used.add(one.sku)
-    action = `Check the listing, price and Buy Box for ${one.sku}: it alone is ${Math.round(-one.change / -chg * 100)}% of the drop`; owner = 'Category'; button = exp
+    action = `Check the listing, price and Buy Box for ${one.label}: it alone is ${Math.round(-one.change / -chg * 100)}% of the drop`; owner = 'Category'; button = exp
   } else {
-    action = top.length ? `Orders are down: check ad spend and the listings of ${nameList(top.map(r => r.sku))}` : `Orders are down: open ${ch.name} and check the top SKUs' stock, listing and ad spend`; owner = 'Sales'; button = exp || linkButton(`Open ${ch.name}`, navOf(ch.id))
+    action = top.length ? `Orders are down: check ad spend and the listings of ${nameList(top.map(r => r.label))}` : `Orders are down: open ${ch.name} and check the top SKUs' stock, listing and ad spend`; owner = 'Sales'; button = exp || linkButton(`Open ${ch.name}`, navOf(ch.id))
   }
   return makeAction({
     id: `sales-${ch.id}-drop`, page: 'sales', severity: pct <= -A.dropPct ? 'bad' : 'warn',
@@ -123,8 +125,8 @@ function skuActions(ch, ctx, used) {
     out.push(makeAction({
       id: `sales-${ch.id}-sku-stock`, page: 'sales', severity: 'warn',
       problem: `${ch.name}: ${low.length} SKU${low.length > 1 ? 's' : ''} sold 25%+ less (${inrShort(sum)}) and ${low.length > 1 ? 'are' : 'is'} Low, Critical or out of stock`,
-      why: `Stock, not demand: ${f.sku} is ${f.stock} with ${f.rtd ?? 0} units ready against ${f.avgSale ?? 0} sold a day${guardNote}`,
-      action: `Reorder ${nameList([f.sku, ...low.map(r => r.sku).filter(x => x !== f.sku)])}`, owner: 'Supply', impactInr: weekly(sum, ctx.days),
+      why: `Stock, not demand: ${f.label} is ${f.stock} with ${f.rtd ?? 0} units ready against ${f.avgSale ?? 0} sold a day${guardNote}`,
+      action: `Reorder ${nameList([f.label, ...low.filter(r => r !== f).map(r => r.label)])} (before open POs / inbound)`, owner: 'Supply', impactInr: weekly(sum, ctx.days),
       button: exportButton('Export these SKUs', () => skuExport(low), `${ch.id}_sku_down_low_stock.csv`), perm: permOf(ch.id), nav: navOf(ch.id),
     }))
   }
@@ -133,8 +135,8 @@ function skuActions(ch, ctx, used) {
     out.push(makeAction({
       id: `sales-${ch.id}-sku-listing`, page: 'sales', severity: 'warn',
       problem: `${ch.name}: ${ok.length} SKU${ok.length > 1 ? 's' : ''} sold 25%+ less (${inrShort(sum)}) with stock available`,
-      why: `${ok[0].sku} fell ${pctFmt(ok[0].pct)} (${inrShort(-ok[0].change)}) while ${ok[0].rtd ?? 0} units are ready to dispatch`,
-      action: `Check the listing, price and Buy Box for ${nameList(ok.map(r => r.sku))}`, owner: 'Category', impactInr: weekly(sum, ctx.days),
+      why: `${ok[0].label} fell ${pctFmt(ok[0].pct)} (${inrShort(-ok[0].change)}) while ${ok[0].rtd ?? 0} units are ready to dispatch`,
+      action: `Check the listing, price and Buy Box for ${nameList(ok.map(r => r.label))}`, owner: 'Category', impactInr: weekly(sum, ctx.days),
       button: exportButton('Export these SKUs', () => skuExport(ok), `${ch.id}_sku_down_with_stock.csv`), perm: permOf(ch.id), nav: navOf(ch.id),
     }))
   }
@@ -317,7 +319,7 @@ export function buildReturnAnalysisActions({ data, range = null } = {}) {
     const t = swaps.slice(0, 3), sum = swaps.reduce((s, r) => s + num(r.exchRev), 0)
     out.push(makeAction({
       id: 'sales-ra-size-exchange', page: 'sales', severity: 'warn', problem: `${swaps.length} SKU${swaps.length > 1 ? 's' : ''} exchange ${A.exchangeBarPct}%+ of units for another size (${inrShort(sum)})`,
-      why: t.map(r => `${r.sku} to ${r.top1Sku} (${Math.round(r.top1Pct)}%)`).join('; '), action: `Show a size guide on ${nameList(t.map(r => r.sku))}, or default the size to ${nameList(t.map(r => r.top1Sku), 2)}`, owner: 'Category', impactInr: weekly(sum, days), perm, nav,
+      why: t.map(r => `${skuLabel(r.sku, r.subCategory)} to ${skuLabel(r.top1Sku, r.subCategory)} (${Math.round(r.top1Pct)}%)`).join('; '), action: `Show a size guide on ${nameList(t.map(r => skuLabel(r.sku, r.subCategory)))}, or default the size to ${nameList(t.map(r => skuLabel(r.top1Sku, r.subCategory)), 2)}`, owner: 'Category', impactInr: weekly(sum, days), perm, nav,
       button: exportButton('Export these SKUs', () => swaps.map(r => ({ SKU: r.sku, Product: r.subCategory, 'Exchange %': +r.exchPct.toFixed(1), 'Exchange (₹)': Math.round(r.exchRev), 'Mostly exchanged to': r.top1Sku, 'Share %': +r.top1Pct.toFixed(0) })), 'return_analysis_size_exchanges.csv'),
     }))
   }

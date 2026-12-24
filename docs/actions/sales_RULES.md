@@ -42,3 +42,9 @@ The two `What stands out` lines `web-crit` and `web-out` (Inventory Health) say 
 - **Sub-tabs** (D2C MyFrido / Mobility, Offline sub-channels, Amazon Seller / Vendor Central, EBO stores): previous-period SKU rows exist only per channel, so SKU rules are skipped there; channel drop and return rules still run (Amazon Seller / Vendor Central only when the previous period has its own split).
 - **Offline orders vs order value**: B2B orders are lumpy, so the split is not used for Offline.
 - Reasons for Amazon, Flipkart, Myntra and other marketplaces: only D2C and EBO load return reasons, so those tabs name products without a reason-based fix.
+
+## Round 2 (review 24 Dec)
+- **SKU names**: channel-drop, SKU-mover (`sales-*-sku-stock`, `sales-*-sku-listing`) and size-exchange cards name SKUs as "product · code" (product = the sub-category the SKU rows carry); exports gain a `Product` column. Return-reason / return-product cards already name sub-categories, not codes.
+- **₹**: unchanged and already on every Sales card: the channel's or SKUs' gross change (or the return / cancel excess) as a weekly figure. Pace card has none while no target is loaded.
+- **Inbound**: the SKU stock card says "Reorder ... (before open POs / inbound)"; the inventory file has no open POs.
+- Overview `ov-stock` (Needs attention "stock") now names the top-selling at-risk SKUs with product + code and shows avg sale x own ASP x 7 (see INVENTORY_RULES.md). The Overview D2C/channel cards are unchanged.

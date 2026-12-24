@@ -5,6 +5,7 @@ import {
   reorderTopSellers, transferBeforeBuy, overstock, deadStock, allocationOffBand, rawNotReady, leadLongerThanCover,
   oosReorderFirst, oosLongOut, oosButStock, oosDataCheck, buildHealthActions, buildOosActions, coveredLines, HEALTH_LINE_COVERED, OOS_LINE_COVERED,
   vendorRejection, overInwarded, unmappedVendors, buildInwardActions, buildIncomingActions, buildSalesAllocActions, salesCovered, INWARD_LINE_COVERED,
+  aspMapOf,
 } from './inventoryActionRules.js'
 import { rankActions, isDataCheck } from '../actions/actionModel.js'
 import ActionList from '../actions/ActionCard.jsx'
@@ -26,8 +27,8 @@ describe('H1 reorder top sellers', () => {
   it('fires for top sellers that are Low / Critical / OOS, with N and "or transfer from"', () => {
     const { action: a } = reorderTopSellers(skus)
     expect(a.id).toBe('inv-reorder'); expect(a.severity).toBe('bad'); expect(a.owner).toBe('Supply')
-    expect(a.problem).toContain('2 of your top 50 sellers'); expect(a.action).toContain('A 4,303 (or transfer from KOL)'); expect(a.action).toContain('B 2,851')
-    expect(a.button.kind).toBe('export'); expect(a.button.rows()[0]).toMatchObject({ SKU: 'A', 'Reorder units': 4303, 'Or transfer from': 'KOL' })
+    expect(a.problem).toContain('2 of your top 50 sellers'); expect(a.action).toContain('Posture · A 4,303 (or transfer from KOL)'); expect(a.action).toContain('Posture · B 2,851'); expect(a.action).toContain('(before open POs / inbound)')
+    expect(a.button.kind).toBe('export'); expect(a.button.rows()[0]).toMatchObject({ SKU: 'A', 'Reorder units (before open POs / inbound)': 4303, 'Or transfer from': 'KOL' })
   })
   it('does not fire when every top seller is Sufficient, and ignores a reorder under the minimum units', () => {
     expect(reorderTopSellers([sku('C', { stockStatus: 'Sufficient' })]).action).toBeNull()
@@ -243,5 +244,25 @@ describe('ranking, line replacement, render', () => {
     const d = renderToStaticMarkup(h(ActionList, { actions: acts, phone: false })), p = renderToStaticMarkup(h(ActionList, { actions: acts, phone: true }))
     for (const html of [d, p]) { expect(html).toContain('top 50 sellers'); expect(html).toContain('Reorder 4,303 units'); expect(html).toContain('Export PO draft') }
     expect(p).toContain('ac ph')
+  })
+})
+
+describe('round 2: names, ₹ at risk, "before open POs / inbound"', () => {
+  it('stock-out cards carry ₹ a week at risk: own ASP, else the sub-category median ASP', () => {
+    const skus = [sku('A', { avgSale: 100, stockStatus: 'Critical', inventoryShort: 3000 }), sku('B', { avgSale: 50, stockStatus: 'Critical', inventoryShort: 1500 })]
+    const oos = [{ sku: 'A', subCategory: 'Posture', asp: 400, dailyLoss: 1, lossToDate: 1 }, { sku: 'Z', subCategory: 'Posture', asp: 600, dailyLoss: 1, lossToDate: 1 }]
+    const a = reorderTopSellers(skus, { asp: aspMapOf(oos, skus) }).action
+    expect(a.impactInr).toBe(100 * 400 * 7 + 50 * 600 * 7) // B has no own ASP: median of Posture rows (600)
+    expect(reorderTopSellers(skus).action.impactInr).toBeNull() // no OOS rows: no ₹, never a guess
+  })
+  it('names carry product + code and unit counts say they are before open POs', () => {
+    const a = oosReorderFirst([{ sku: 'FR-TNP-SB1', name: 'Heel Protector', category: 'c', dailyLoss: 90000, lossToDate: 1e6, daysOos: 5 }])
+    expect(a.action).toContain('Heel Protector · FR-TNP-SB1')
+    expect(a.button.rows()[0]['Suggested qty (30 days, before open POs / inbound)']).toBeDefined()
+  })
+  it('Health with 8+ cards shows 6, then Show all N', () => {
+    const acts = Array.from({ length: 9 }, (_, i) => ({ id: `x${i}`, page: 'inventory', severity: 'warn', owner: 'Supply', problem: `P${i}`, action: 'Do', why: 'w', impactInr: 1e6 - i }))
+    const html = renderToStaticMarkup(h(ActionList, { actions: acts }))
+    expect(html).toContain('Show all 9'); expect((html.match(/P\d/g) || []).length).toBe(6)
   })
 })

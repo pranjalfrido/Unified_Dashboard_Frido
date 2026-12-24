@@ -1,4 +1,4 @@
-import { makeAction, linkButton, inrShort, nameList } from '../../actions/actionModel.js'
+import { makeAction, linkButton, inrShort, nameList, skuLabel } from '../../actions/actionModel.js'
 import { chLabel } from './overviewDesktopData.js'
 
 // "Top actions" on the Overview: each existing "Needs attention" card (attentionRules.js, numbers unchanged) gets Why, Action and Owner,
@@ -26,10 +26,15 @@ export function attentionToActions(cards, { chMap = {}, prevChMap = {}, inv = nu
     }
     if (c.id === 'stock') {
       // the at-risk SKUs that sell the most (the card counts them among the top 50 sellers), not the first ones in file order
-      const rev = skuRows.reduce((m, r) => m.set(String(r.sku).trim().toLowerCase(), (m.get(String(r.sku).trim().toLowerCase()) || 0) + (r.rev || 0)), new Map())
-      const top = (inv?.skus || []).filter(s => ['Critical', 'Low', 'Out of Stock'].includes(s.stockStatus) && rev.get(String(s.sku).trim().toLowerCase()) > 0)
-        .sort((a, b) => rev.get(String(b.sku).trim().toLowerCase()) - rev.get(String(a.sku).trim().toLowerCase())).slice(0, 3).map(s => s.sku)
-      return makeAction({ ...base, why: c.lines?.[0] || '', action: top.length ? `Reorder first: ${nameList(top)} (your best sellers among them)` : 'Reorder the Critical and Out of stock SKUs, biggest sellers first', owner: 'Supply', perm: 'inventory', nav: { page: 'inventory' }, button: linkButton('Open Inventory', { page: 'inventory' }) })
+      const kk = x => String(x).trim().toLowerCase()
+      const agg = skuRows.reduce((m, r) => { const e = m.get(kk(r.sku)) || { rev: 0, units: 0, sub: '' }; e.rev += r.rev || 0; e.units += r.units || 0; e.sub = e.sub || r.subCategory || ''; return m.set(kk(r.sku), e) }, new Map())
+      const risk = (inv?.skus || []).filter(s => ['Critical', 'Low', 'Out of Stock'].includes(s.stockStatus) && agg.get(kk(s.sku))?.rev > 0)
+        .sort((a, b) => agg.get(kk(b.sku)).rev - agg.get(kk(a.sku)).rev)
+      const top = risk.slice(0, 3).map(s => skuLabel(s.sku, agg.get(kk(s.sku)).sub || s.subCategory))
+      // ₹ of sales a week at risk = avg sale x the SKU's own ASP in the selected range (rev / units) x 7, over the at-risk selling SKUs
+      const priced = risk.filter(s => agg.get(kk(s.sku)).units > 0 && s.avgSale > 0)
+      const weekRisk = priced.length ? priced.reduce((t, s) => { const e = agg.get(kk(s.sku)); return t + s.avgSale * (e.rev / e.units) * 7 }, 0) : null
+      return makeAction({ ...base, impactInr: weekRisk ?? base.impactInr, why: c.lines?.[0] || '', action: top.length ? `Reorder first (before open POs / inbound): ${nameList(top)} (your best sellers among them)` : 'Reorder the Critical and Out of stock SKUs, biggest sellers first (before open POs / inbound)', owner: 'Supply', perm: 'inventory', nav: { page: 'inventory' }, button: linkButton('Open Inventory', { page: 'inventory' }) })
     }
     if (c.id === 'returns') {
       return makeAction({ ...base, why: (c.lines || []).join(' · '), action: 'Open Return analysis and fix the top reason for the worst products', owner: 'Category', perm: 'sales', nav: { page: 'sales' }, button: linkButton('Open Sales', { page: 'sales' }) })
