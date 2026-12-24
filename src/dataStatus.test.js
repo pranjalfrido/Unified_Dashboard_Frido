@@ -54,7 +54,7 @@ describe('commit plan', () => {
     planCommit({ generatedDir: gen, publicDir: pub })
     expect(JSON.parse(fs.readFileSync(path.join(pub, 'data-status.json'), 'utf8')).files['inv-data-7d.json'].asOf).toBe('KEEP')
   })
-  it('lists every file the workflow used to add', () => { expect(DATA_FILES).toContain('pnl-data-lastmonth.json'); expect(DATA_FILES).toHaveLength(29) })
+  it('lists every file the workflow used to add', () => { expect(DATA_FILES).toContain('pnl-data-lastmonth.json'); expect(DATA_FILES).toHaveLength(28) })
 })
 
 describe('loadDataFile overlays data-status.json', () => {

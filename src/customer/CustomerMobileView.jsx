@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { C, fmtN } from '../utils.js'
 import { rsTotal as fmt, rsUnit } from '../responsive/phoneMoney.js'
 import { useBreakpoint } from '../responsive/useBreakpoint.js'
@@ -16,9 +16,6 @@ import MixBar from '../responsive/MixBar.jsx'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
 import FullScreenTable from '../responsive/FullScreenTable.jsx'
 import { heatBg, heatInk } from '../responsive/heat.js'
-import ActionList from '../actions/ActionCard.jsx'
-import { usePublishActions } from '../actions/useActions.js'
-import { buildCustomerActions, customerActionCtx, customerActionsForTab } from './customerActionRules.js'
 import { SEG_META, GRID_PLACEMENT } from './customerDefs.js'
 import { pctChg, dailyRows, ledgers, deriveAcquisition, deriveRetention, deriveBehaviour, deriveSegments, deriveDiscounts, paybackMargin, ltvCacOnMargin } from './customerDerive.js'
 
@@ -45,15 +42,9 @@ export default function CustomerMobileView({ custData: cd, tab, setTab, start, e
   const rows = dailyRows(cd)
   const pay = paybackMargin() // C2: fixed 35% for now
   const props = { cd, rows, start, end, layout, pay }
-  // Action cards (docs/actions/CUSTOMER_SUPPORT_RULES.md): same rules as the laptop, published for the Overview "Top actions".
-  const actions = useMemo(() => buildCustomerActions(customerActionCtx(cd, start, end)), [cd, start, end])
-  usePublishActions('customer', actions, start && end ? `${start} to ${end}` : '')
-  const tabActions = customerActionsForTab(actions, tab)
   const openRule = id => { const t = watch?.rules.find(r => r.id === id)?.target; if (t) { setTab(t); document.querySelector('.page-scroll')?.scrollTo?.({ top: 0 }) } }
   return (
     <div className="cust-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      {tabActions.length > 0 && <ActionList actions={tabActions} phone title="What to do" className="xu-actl mc" />}
-      {tabActions.length > 0 && <style>{".ac-list.mc{margin:0}"}</style>}
       {tab === 'overview' && <Overview {...props} watch={watch} onOpenRule={openRule} />}
       {tab === 'trends' && <Acquisition {...props} />}
       {tab === 'cohort' && <Retention {...props} />}

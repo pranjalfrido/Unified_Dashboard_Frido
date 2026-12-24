@@ -15,7 +15,7 @@ function ratioText(ratio) {
   return fill(T.ratioHolding, { r })
 }
 
-export function inwardInsights(data, skip = null) {
+export function inwardInsights(data) {
   const k = data?.kpis
   if (!k?.cur) return []
   const cur = k.cur, prev = k.prev || {}
@@ -78,6 +78,5 @@ export function inwardInsights(data, skip = null) {
   const src = [...(data.sourceMix || [])].filter(x => x.sourceType && x.sourceType !== 'Unmapped' && x.units > 0).sort((a, b) => b.units - a.units)
   if (src.length && mixTotal >= R.minUnits) spares.push({ id: 'sp-source', key: 'sp-source', tone: 'good', w: 1, text: fill(SPARE_TEXT.sourceTop, { name: src[0].sourceType, share: (src[0].units / mixTotal * 100).toFixed(0) }) })
   const dd = makeDedupe()
-  const keep = l => !skip || !skip.has(l.id) // a line an action card now carries (same fact + the action) is dropped
-  return evenFill(dd(lines.filter(keep)), dd(spares), R.maxLines)
+  return evenFill(dd(lines), dd(spares), R.maxLines)
 }

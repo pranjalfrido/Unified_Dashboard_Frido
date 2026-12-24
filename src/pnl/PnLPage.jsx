@@ -2406,7 +2406,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           simulateLabel={activeTab === 'offline' ? 'B2B costing' : 'Price simulator'}
           mobileLayout={mobileLayout}
           mobileExtras={mobileLayout ? {
-            amzView: amzChannelView, period: fmtDateRange(filters.start, filters.end), cogsFailed: cogsState.failed, mobNotListed: activeMobNotListed,
+            amzView: amzChannelView, period: fmtDateRange(filters.start, filters.end), cogsFailed: cogsState.failed,
             overall: activeTab === 'all' && channelKpis ? { entries: channelKpis, returnPct: salesMetrics(data).totalReturnPct, cogsLoading: cogsMonthlyMap == null } : null,
             tools: MOBILE_TOOLS[activeTab] || [], onTool: id => { setToolProduct(null); setActiveTool(id); window.scrollTo({ top: 0 }) },
             storeRows: activeTab === 'ebo' ? storePnLRows : null, renderStoreTable: () => <StorePnLTable rows={storePnLRows} stickyFirst />,

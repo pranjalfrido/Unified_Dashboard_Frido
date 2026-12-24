@@ -31,9 +31,6 @@ import { vehicleDisplayLabel, mergeOtherVehicles } from './logistics/costV2/vehi
 import { VehicleName, VehicleBars } from './logistics/costV2/VehicleBits.jsx'
 import { chartRowsTopN } from './shell/topNOther.js'
 import { lastFullMonth, isPartialMonth, fullMonthsOnly } from './logistics/costV2/costPartial.js'
-import { buildCostActions } from './logistics/costV2/costActionRules.js'
-import ActionList from './actions/ActionCard.jsx'
-import { usePublishActions } from './actions/useActions.js'
 import { partialMonthAreas } from './logistics/costV2/costHatch.js'
 import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
 import { authFetch } from './authFetch.js'
@@ -4475,16 +4472,6 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   const allDrilled = drill && drill.scope === scope && deskChips.some(c => c.key === drill.key) ? () => { setFilters(f => ({ ...f, [drill.key]: [] })); setDrill(null) } : null
   // refetching = a different server filter / scope than the one `agg` answers is loading; a plain reload keeps the numbers dimmed
   const refetching = loading && !!agg && aggKey !== filterKey
-  // Action cards (Logistics Cost): built from the aggregates already loaded; also published for the Overview "Top actions".
-  const costActions = useMemo(() => buildCostActions({
-    couriers: Object.entries(agg?.byCourier || {}).map(([courier, b]) => ({ courier, n: b.n, cost: b.cost, wt: b.wt, declWt: b.declWt, overN: b.overN, overKg: b.overKg })),
-    lfl: agg?.likeForLike, trendAll: agg?.trendAll, selMonth, laneVeh: b2bLaneVehRows, transRows: b2bTransRows, vehCarrier: b2bVehCarrierRows,
-    tplPartners: tpl?.partners, tplMonths: tpl?.totals?.months, health: agg?.health, b2bTotals: b2b?.totals,
-    lflMonths: (opts.months || []).length, spend: { b2c: (agg?.trendAll || []).reduce((t, r) => t + (Number(r.cost) || 0), 0) || agg?.cost, b2b: b2b?.totals?.cost }, monthsInView: filters.months?.length ? filters.months : (scopeMonths || []),
-  }), [agg, selMonth, b2bLaneVehRows, b2bTransRows, b2bVehCarrierRows, tpl, b2b, filters.months, scopeMonths, opts.months])
-  const scopeActions = costActions[scope] || []
-  usePublishActions('logistics-cost', costActions.all, filters.months?.length ? filters.months.join(', ') : '')
-
   let content
   if (v2on && error) {
     content = <CostError message={error} onRetry={() => { setError(null); setReloadKey(k => k + 1) }} />
@@ -7531,7 +7518,7 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
       mob = <Cost3plMobile tpl={tpl} agg={agg} tplTrend={tplTrend} shareBySite={tplShareBySite} whTrend={tplWhTrend} whNames={tplWhNames} layout={mobileLayout}
         headDelta={tplHeadDelta(tpl.totals?.monthKeys, tplTrendMonths, tpl.totals?.cost, (tpl.warehouses || []).some(w => !(w.shipments > 0)))} />
     }
-    if (mob) content = <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, background: BASE_C.m.bg, color: BASE_C.m.ink, padding: phoneHeader ? '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' : '4px 0 24px' }}>{scopeActions.length > 0 && <ActionList actions={scopeActions} title="What to do" phone />}{mob}</div>
+    if (mob) content = <div className="log-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, background: BASE_C.m.bg, color: BASE_C.m.ink, padding: phoneHeader ? '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' : '4px 0 24px' }}>{mob}</div>
     // Phone / tablet loading: one skeleton per card (phone shapes) instead of the old "Loading ..." cards; a failed load is one card with Try again.
     else if (error) content = <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={() => { setError(null); setReloadKey(k => k + 1) }} /></div>
     else if (scope === 'all' ? !overall : scope === 'b2c' ? (loading && (!agg || refetching)) : scope === 'b2b' ? !b2b : scope === 'tpl' ? !tpl : false) content = <div style={{ padding: 12 }}><MSkeletonStack kind={scope === 'all' ? 'dash' : 'list'} label="Loading costs" /></div>
@@ -7694,7 +7681,6 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
           {/* Refetch holds the previous render at reduced opacity — no skeleton flash,
               no layout jump, per the interaction rules. */}
           <div className={v2on ? 'xgc-flow' : undefined} style={{ opacity: loading && agg && !refetching ? 0.55 : 1, transition: 'opacity .18s ease' }}>
-            {!costMobile && scopeActions.length > 0 && <ActionList actions={scopeActions} title="What to do" />}
             {content}
           </div>
         </div>

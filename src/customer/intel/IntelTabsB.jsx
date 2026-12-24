@@ -4,7 +4,6 @@ import { SEG_META } from '../customerDefs.js'
 import { Card, Delta, Seg, Tile, Group, SplitBox, Stands, Legend, XChart, HBars, Tiles, Info, G } from './intelKit.jsx'
 import { Hero } from './IntelTabsA.jsx'
 import { axisInr, axisNum, rangeLabel, dayLabel, crossModel, discountModel, rfmModel, buildSeries, autoGran, AT_RISK } from './intelModel.js'
-import IntelActions from './IntelActions.jsx'
 import { insightsFor } from './intelInsights.js'
 import { GranSeg } from './intelKit.jsx'
 
@@ -58,7 +57,6 @@ export function Behaviour({ ctx, onExport }) {
           <Tile label="Categories / order" info="Average distinct categories in an order, this period." value={basket.avgCategoriesPerOrder ? basket.avgCategoriesPerOrder.toFixed(2) : '—'} delta={<span className="xu-delta nu">this period</span>} sub={`${basket.avgItemsPerOrder ? basket.avgItemsPerOrder.toFixed(1) : '—'} items per order`} />
         </Group>} />
       <Stands lines={stands} sub={`lifetime to ${asOf} unless marked`} />
-      <IntelActions ctx={ctx} tab="purchase" />
       <Card title="Cross-sell affinity" sub="first purchase → second purchase · lift over chance" ctl={<><Seg value={view} onChange={setView} options={[['lift', 'Lift'], ['rate', 'Rate %'], ['count', 'Count']]} /><Seg value={grain} onChange={setGrain} options={[['Category', 'Category'], ['Sub-category', 'Sub-category']]} /></>}>
         <div className="xu-xsw0"><div className="xu-xsw">
           <div style={{ overflowX: 'auto' }}>
@@ -168,7 +166,6 @@ export function Segments({ ctx }) {
           <Tile label="Win-back customers" info="Customers in the win-back segments." value={Lk(m.atRiskCust)} sub={m.totalCust ? `${(m.atRiskCust / m.totalCust * 100).toFixed(1)}% of the base` : ''} />
         </Group>} />
       <Stands lines={stands} sub={`12 months to ${asOf}`} />
-      <IntelActions ctx={ctx} tab="rfm" />
       <div className="xu-g2">
         <Card title="RFM segments" sub={`${m.sorted.length} segments, by revenue`} info={rulesInfo}>
           <div className="xu-sg">
@@ -268,7 +265,6 @@ export function Spend({ ctx }) {
         <XChart data={series} bars={[{ key: 'spend', name: 'Ad spend', color: G.g, max: 30 }]} lines={[{ key: lineKey, name: lineName, color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={axisInr} tipFmt={(v, n) => [fmt(v), n]} />
       </Hero>
       <Stands lines={stands} sub={`${cl} vs ${pl}`} />
-      <IntelActions ctx={ctx} tab="spend" />
       <div className="xu-g2">
         <Card title="Discount distribution" sub="orders by actual % off MRP" ctl={<Seg value={dd} onChange={setDd} options={[['aov', 'AOV'], ['disc', 'Avg disc %'], ['rev', 'Revenue %'], ['repeat', 'Repeat %']]} />}>
           {dm.rows.length > 0 ? <><Legend items={[{ name: 'Orders', color: G.g }, { name: dn, color: G.l2, type: 'line' }]} /><XChart data={dm.rows.map(r => ({ ...r, label: r.bucket }))} bars={[{ key: 'totalOrders', name: 'Orders', color: G.g, valFmt: axisNum }]} lines={[{ key: dk, name: dn, color: G.l2, axis: 'r' }]} leftFmt={axisNum} rightFmt={dd === 'aov' ? axisInr : v => `${v}%`} tipFmt={(v, n) => [n === 'Orders' ? fmtN(v) : df(v), n]} height={230} /></> : <div className="xu-state">No discount data.</div>}

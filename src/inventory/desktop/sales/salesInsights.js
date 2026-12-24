@@ -21,7 +21,7 @@ export function momentum3(daily0 = [], today = istTodayStr()) {
 }
 
 // fd: the page's filtered data; fs: flowSummary(qty); swap: biggestSwap(qty); lists: flowLists(qty); movers: day2 qty risers (sub-category)
-export function buildSalesStands({ fd, fs, swap, lists, risers, fallers, regions, snapAsOf, skip = null }) {
+export function buildSalesStands({ fd, fs, swap, lists, risers, fallers, regions, snapAsOf }) {
   const out = []
   const total = fs?.total || fd?.summary?.totalUnits || 0
   const T = R.text
@@ -95,7 +95,7 @@ export function buildSalesStands({ fd, fs, swap, lists, risers, fallers, regions
   if (cats.length >= 2 && catTotal >= R.minBase) spares.push({ id: 'category', tone: 'watch', topic: 'category-top', weight: 30, text: fillText(R.spare.category, { name: cats[0].category, pct: pct1(cats[0].qty / catTotal), others: cats.slice(1, 3).map(c => `${c.category} ${pct1(c.qty / catTotal)}`).join(', ') }) })
   const rg = (regions || []).filter(r => r.demand >= R.minBase && r.localPct != null).sort((a, b) => a.localPct - b.localPct)[0]
   if (rg) spares.push({ id: 'region', tone: 'bad', topic: 'nolocal-spare', weight: 35, text: fillText(R.spare.region, { name: name(rg.code), pct: pct0(rg.localPct), demand: fmtInt(rg.demand) }) })
-  return evenFill(skip ? out.filter(l => !skip.has(l.id)) : out, spares, R.maxLines) // a line an action card now carries is dropped
+  return evenFill(out, spares, R.maxLines)
 }
 
 // Keep the order, cap at maxLines, and make the count even by dropping the weakest point.

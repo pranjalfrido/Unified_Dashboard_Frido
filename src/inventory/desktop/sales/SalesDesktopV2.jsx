@@ -10,10 +10,6 @@ import { topProductsFrom } from '../../mobile/saMobileData.js'
 import { rangeLabel, previousPeriodFromRows, healthIndex, buildFlow, flowSummary, flowLists, regionTable, biggestSwap, splitMovers, matrixColumnInfo } from './salesModel.js'
 import { buildSalesStands, momentum3, flowChips, channelChips, categoryChips } from './salesInsights.js'
 import SalesFlowCard from './SalesFlowCard.jsx'
-import ActionList from '../../../actions/ActionCard.jsx'
-import { usePublishActions } from '../../../actions/useActions.js'
-import { rankActions } from '../../../actions/actionModel.js'
-import { buildSalesAllocActions, salesCovered } from '../../inventoryActionRules.js'
 import ViewAllModal from '../../../shell/ViewAllModal.jsx'
 import { SALES_CSS } from './salesCss.js'
 import { SalesRangeControl } from './SalesControls.jsx'
@@ -219,6 +215,7 @@ function MatrixCard({ M, revenueAvailable, dates, setFilters, filters, data, exp
 export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilters, v2, filterPanel, filterCount, matrix, exportMatrix, revenueAvailable }) {
   const [gran, setGran] = useState('daily')
   const [tile, setTile] = useState('units')
+  const dedupe = useMemo(() => makeDedupe(), [])
   const sum = fd.summary
   const rowsAll = data.rawRows
   const prev = useMemo(() => {
@@ -259,17 +256,8 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
   const lists = useMemo(() => (flow ? flowLists(flow, 'qty') : null), [flow])
   const regions = useMemo(() => (flow ? regionTable(flow, 'qty') : null), [flow])
   const swap = useMemo(() => (flow ? biggestSwap(flow, 'qty') : null), [flow])
-  const actions = useMemo(() => rankActions(buildSalesAllocActions({ fs: fsQ, lists, regions, swap, fillRate: sum.exactFillRate, riserSkus: fd.topMovers?.sku?.day2?.qty?.risers, healthSkus: hd?.skus })), [fsQ, lists, regions, swap, sum.exactFillRate, fd.topMovers, hd])
-  usePublishActions('inventory-sales', actions, rangeText)
-  const covered = useMemo(() => salesCovered(actions), [actions])
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt on purpose when `covered` changes
-  const dedupe = useMemo(() => makeDedupe(), [covered]) // one dedupe per render set; rebuilt when the cards change so a claim never goes stale
-  // The cards carry the swap and "no local stock" facts: the in-card callouts for them stay hidden (same dedupe topics the lines used).
-  if (covered.has('swap')) dedupe([{ text: 'action:swap', topic: 'swap' }], 'actions')
-  if (covered.has('gap')) dedupe([{ text: 'action:nolocal', topic: ['nolocal', 'gap'] }], 'actions')
-  const stands = useMemo(() => buildSalesStands({ fd, fs: fsQ, swap, lists, risers: fd.topMovers?.subCategory?.day2?.qty?.risers, fallers: fd.topMovers?.subCategory?.day2?.qty?.fallers, regions, snapAsOf: snapText, skip: covered }), [fd, fsQ, swap, lists, regions, snapText, covered])
+  const stands = useMemo(() => buildSalesStands({ fd, fs: fsQ, swap, lists, risers: fd.topMovers?.subCategory?.day2?.qty?.risers, fallers: fd.topMovers?.subCategory?.day2?.qty?.fallers, regions, snapAsOf: snapText }), [fd, fsQ, swap, lists, regions, snapText])
   const standsD = dedupe(stands, 'stands')
-
   const flowC = flowChips({ swap, regions, total: fsQ?.total || 0 })
 
   // top-bar controls + exports
@@ -319,8 +307,6 @@ export default function SalesDesktopV2({ fd, data, filters, setFilters, dateFilt
         <Legend items={[...chart.bars.map(b => ({ name: `${b.name}${b.key === 'units' ? ' (K)' : ''}`, color: b.color, type: 'bar' })), ...chart.lines.map(l => ({ name: `${l.name}${l.key === 'rev' ? ' (₹)' : ''}`, color: l.color, type: 'line' }))]} />
         <XChart data={chartData} bars={chart.bars} lines={chart.lines} leftFmt={chart.left} rightFmt={fmtRupee} tipFmt={(v, n) => [n === 'Units' ? fmtInt(v) : fmtRupee(v), n]} height={200} />
       </Card>
-
-      <ActionList actions={actions} title="What to do" />
 
       <Stands lines={standsD} sub={`${rangeText}${prev ? ` vs ${rangeLabel(prev.range?.start, prev.range?.end)}` : ''}`} />
 
