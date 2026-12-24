@@ -327,8 +327,39 @@ function valueFromTables(text, intent) {
 
 export function headlineGuard(text, intent, opts = {}) {
   const sc = subChannelFix(text, intent, opts.sources);
-  const r = headlineGuard0(sc.text, intent, opts);
-  return sc.fixed && !r.fixed ? { text: r.text, fixed: sc.fixed } : r;
+  const r0 = headlineGuard0(sc.text, intent, opts);
+  const r = sc.fixed && !r0.fixed ? { text: r0.text, fixed: sc.fixed } : r0;
+  const c = compareChangeFix(r.text, intent);
+  return c.fixed ? { text: c.text, fixed: r.fixed ? `${r.fixed}+${c.fixed}` : c.fixed } : r;
+}
+// A comparison headline always carries the change (item B10, 24 Dec 2026: "Bluedart RTO % is 6.9% for 1–23 Dec, vs 12.3% in
+// 1–23 Nov" lost its −5.4 pp). Two values of one unit in the headline and no change → the change is added from those two
+// numbers: rates in pp, ₹ and counts in %. The first value is the current period (the order every compare template uses).
+const CHANGE_SAID = /[▲▼]|\bpp\b|[+−-]\s?\d+(?:\.\d+)?\s?%|\b(?:up|down|rose|fell|grew|dropped|declined|increased|decreased)\s+(?:by\s+)?[+−-]?[₹\d]/i;
+const NUM = { pct: /(-?\d+(?:\.\d+)?)\s?%/g, inr: /₹\s?(\d[\d,]*(?:\.\d+)?)\s?(Cr|L|K)?\b/g };
+const inrVal = (n, u) => Number(String(n).replace(/,/g, '')) * ({ Cr: 1e7, L: 1e5, K: 1e3 }[u] || 1);
+export function compareChangeFix(text, intent) {
+  if (!text || !intent?.comparison) return { text, fixed: null };
+  const lines = String(text).split('\n');
+  const i = lines.findIndex(l => l.trim());
+  if (i < 0 || /^\s*\|/.test(lines[i])) return { text, fixed: null };
+  const head = lines[i], p = plain(head);
+  if (CHANGE_SAID.test(p)) return { text, fixed: null };
+  let add = null;
+  const pc = [...p.matchAll(NUM.pct)].map(m => Number(m[1]));
+  const rs = [...p.matchAll(NUM.inr)].map(m => inrVal(m[1], m[2]));
+  if (pc.length >= 2 && rs.length < 2) { const d = pc[0] - pc[1]; if (Number.isFinite(d)) add = `${d < 0 ? '▼' : d > 0 ? '▲' : ''}${Math.abs(d).toFixed(1)} pp`; }
+  else if (rs.length >= 2 && rs[1]) { const d = (rs[0] - rs[1]) / rs[1] * 100; if (Number.isFinite(d)) add = `${d < 0 ? '▼' : d > 0 ? '▲' : ''}${Math.abs(d).toFixed(1)}%`; }
+  if (!add) return { text, fixed: null };
+  // right after the clause that holds the second value ("… vs 12.3% in 1–23 Nov 2026 (▼5.4 pp), but …"), else at the end
+  const re = pc.length >= 2 && rs.length < 2 ? /-?\d+(?:\.\d+)?\s?%/g : /₹\s?\d[\d,]*(?:\.\d+)?\s?(?:Cr|L|K)?\b/g;
+  const ms = [...head.matchAll(re)];
+  const after = ms[1] ? ms[1].index + ms[1][0].length : -1;
+  const rest = after >= 0 ? head.slice(after) : '';
+  const stop = rest.search(/,\s|\s[—–-]\s|\*\*|\.\s|\.$|$/);
+  const at = after >= 0 ? after + (stop < 0 ? rest.length : stop) : head.replace(/\*\*\s*$/, '').replace(/[.\s]+$/, '').length;
+  lines[i] = `${head.slice(0, at).replace(/\s+$/, '')} (${add})${head.slice(at)}`;
+  return { text: lines.join('\n'), fixed: 'compare_change' };
 }
 // A MyFrido / Mobility question: the headline's label must match the scope its NUMBER comes from (canary 00124: never relabel a
 // number to a narrower scope). The headline's first ₹ figure is looked up in the tool texts this answer used:
