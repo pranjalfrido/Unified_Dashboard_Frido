@@ -76,8 +76,12 @@ export default function IncomingPage(props) {
   if (props.v2) return <Suspense fallback={null}><IncomingDesktopV2 {...props} /></Suspense>
   if (isPhone) {
     return (
-      <div style={{ background: M.bg, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '12px 16px 96px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <IncomingMobile {...props} layout={width >= 768 ? 'tablet' : 'phone'} />
+      // The scroll box is a plain block and the column sits inside it: as direct children of a height-capped flex column,
+      // the cards would shrink to fit instead of scrolling.
+      <div style={{ background: M.bg, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '12px 16px 96px', boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <IncomingMobile {...props} layout={width >= 768 ? 'tablet' : 'phone'} />
+        </div>
       </div>
     )
   }
