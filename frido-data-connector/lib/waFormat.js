@@ -231,6 +231,7 @@ function blocksOf(markdown) {
 
 // render: { text, more: [lines for "more"], link, hadTable, trimmed, kinds }
 export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app', question = '', cap = true, maxChars = MAX_CHARS } = {}) {
+  markdown = stripInternal(markdown); // item E2: never send text written for the model
   const blocks = blocksOf(markdown);
   const link = deepLink(markdown, baseUrl);
   // headline: the first text line before any table; a table-first answer leads with its first table's title row
@@ -321,4 +322,5 @@ export const QUICK = {
 export function menuMessage({ pnl = true, text = 'Ask me anything about sales, inventory, P&L, ads or logistics — or pick a quick question.' } = {}) {
   const rows = Object.entries(QUICK).filter(([, q]) => pnl || !q.pnl).map(([id, q]) => ({ id, title: q.title }));
   return { type: 'list', body: { text }, action: { button: 'Quick questions', sections: [{ title: 'NavAI', rows }] } };
-}
+}import { stripInternal } from './internalText.js';
+

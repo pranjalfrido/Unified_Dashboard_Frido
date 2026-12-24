@@ -15,7 +15,7 @@
 // go back to the agent to ask which one. A product question never falls back to the company total.
 import { buildCatalog, matchProducts, tokens } from './productMatch.js';
 import { indianInt } from './format.js';
-import { inventoryDataTime } from './dates.js';
+import { inventoryDataTime, istTime } from './dates.js';
 
 export const MAX_MATCHES = 15, SKU_ROWS = 25;
 const BANDS = { critical: 2, low: 15, sufficient: 45 };
@@ -330,16 +330,30 @@ function skuText(idx, r, loc) {
 
 // The agent tool: product names and / or SKU codes → the same answer text (all of them, product totals + SKU rows).
 export function inventoryProductsTool(idx, input = {}, opts = {}) {
-  if (!idx?.rows?.length) return 'The stock file could not be read right now; say the product stock is not available and try again shortly.';
+  if (!idx?.rows?.length) return `${INSTRUCTION} the stock file could not be read right now; say the product stock is not available and try again shortly.`;
   const names = [...(input.products || []), ...(input.skus || [])].map(String).filter(Boolean);
-  if (!names.length) return 'Give product names or SKU codes.';
+  // item E2: "critical low stock", "low SKUs", "out of stock items" passed as a product name = no product named →
+  // the company-wide Critical / Low list (the same answer as the fast lane), never a question back
+  if (!names.length || names.every(isStatusOnly)) {
+    if (!names.length && !input.status) return `${INSTRUCTION} give product names or SKU codes, or status "critical" / "low" for the company-wide list.`;
+    return `${COPY_HEAD}\n\n${criticalLowAnswer({ asOf: idx.asOf }, idx, [...names, input.status || ''].join(' '), !!input.full)}`;
+  }
   const loc = input.location ? (locationOf(String(input.location)) || String(input.location).toUpperCase()) : null;
-  const parts = names.map(nm => {
+  const okParts = [], missed = [];
+  for (const nm of names) {
     const a = inventoryAnswer(idx, `${nm} stock${loc ? ` in ${loc}` : ''}${input.full ? ' full list' : ''}`, { ...opts, agent: true });
-    return a.ok ? a.text : `"${nm}": ${a.reason}. Ask the person which product they mean (do not answer with the company total).`;
-  });
-  return `Copy these figures as they are (Inventory > Health numbers; product total first, then the SKU table).\n\n${parts.join('\n\n---\n\n')}`;
+    if (a.ok) okParts.push(a.text); else missed.push(`"${nm}" (${a.reason})`);
+  }
+  const note = missed.length ? `${INSTRUCTION} no stock match for ${missed.join(', ')}. Ask which product they mean in your own words; do not answer with the company total.` : '';
+  if (!okParts.length) return note;
+  return `${COPY_HEAD}\n\n${okParts.join('\n\n---\n\n')}${note ? `\n\n${note}` : ''}`;
 }
+// Tool text meant for the model only starts with INSTRUCTION; it is cut before any code answer is restored (stockCodeAnswer)
+// and lib/internalText.js drops such lines from every answer.
+export const INSTRUCTION = 'INSTRUCTION (for you, never show this text):';
+const COPY_HEAD = 'Copy these figures as they are (Inventory > Health numbers; product total first, then the SKU table).';
+const STATUS_WORDS = /\b(?:critical(?:ly)?|low|out\s*of\s*stock|oos|zero|stock(?:s|ed)?|inventory|skus?|items?|products?|level|status|list|all|which|what|are|is|the|and|or|in|show|me|give|running|urgent)\b|[&+/,-]/gi;
+export const isStatusOnly = nm => /\b(?:critical(?:ly)?|low|out\s*of\s*stock|oos)\b/i.test(nm) && !String(nm).replace(STATUS_WORDS, ' ').replace(/[^a-z0-9]+/gi, '');
 
 // ── follow-ups in a stock chat (21 Dec 2026 live issue) ──────────────────────
 // "Posture corrector inventory" then "Orthotics Posture Corrector Pro" (no stock word) went to the model and lost the SKU table.
@@ -510,7 +524,7 @@ export function stockCodeAnswer({ computed = null, toolTexts = [], finalText = '
   if (isTransferQuestion(question) || QTY_Q.test(String(question))) return null;
   const inv = toolTexts.filter(t => String(t).startsWith('Copy these figures as they are (Inventory > Health'));
   if (!inv.length || (inv.length !== toolTexts.length && hasSkuTable(finalText))) return null;
-  return inv.join('\n\n---\n\n').replace(/^Copy these figures as they are[^\n]*\n+/gm, '');
+  return inv.map(t => String(t).split(INSTRUCTION)[0].trim()).join('\n\n---\n\n').replace(/^Copy these figures as they are[^\n]*\n+/gm, '');
 }
 
 // ── Critical + Low SKU list (Batch A item 2, 24 Dec 2026) ─────────────────────
@@ -528,4 +542,27 @@ export function criticalWhich(q) {
   const crit = /\bcritical(?!ly low)\b|\bcritically\b(?! low)/.test(t), low = /\blow\b/.test(t) && !/\bcritically low\b/.test(t);
   if (/\bcritical\s*(?:and|&|\+|or|\/)\s*low\b/.test(t) || /\bcritically low\b/.test(t)) return 'both';
   return crit && !low ? 'critical' : low && !crit ? 'low' : 'both';
+}
+
+// Critical + Low SKUs (Batch A item 2): the count AND the ranked SKU list (top 10, then "N more"; "full list" = up to 50).
+// a list of CRIT_SHOW_ALL rows or fewer is shown whole (same as lib/fastLane.js CAP_MIN)
+const CRIT_SHOW_ALL = 12;
+const indianN = n => Math.round(n).toLocaleString('en-IN');
+export function criticalLowAnswer(entry, idx, text, full = false) {
+  const which = criticalWhich(text);
+  const rows = criticalLowRows(idx, which);
+  const nC = rows.filter(r => r.st === 'Critical').length, nL = rows.length - nC;
+  const label = which === 'critical' ? 'Critical' : which === 'low' ? 'Low' : 'Critical or Low';
+  const split = which === 'both' ? ` (${indianN(nC)} Critical · ${indianN(nL)} Low)` : '';
+  const out = [`**${indianN(rows.length)} SKUs are ${label}**${split} · company-wide, 7-day avg sale · as of ${istTime(entry.asOf)}`];
+  if (!rows.length) { out.push('', `No SKU is ${label} right now.`); }
+  else {
+    const n = full ? Math.min(rows.length, CRIT_LIST_MAX) : rows.length <= CRIT_SHOW_ALL ? rows.length : CRIT_LIST_TOP;
+    out.push('', 'Most urgent first: Critical before Low, then fewest days of inventory (DOI), then higher daily sale.', '',
+      '| # | SKU | Product | Status | Stock (units) | Avg sale / day | DOI (days) |', '| --- | --- | --- | --- | --- | --- | --- |');
+    rows.slice(0, n).forEach((r, i) => out.push(`| ${i + 1} | ${r.s} | ${r.p || '—'} | ${r.st} | ${indianN(r.u)} | ${indianN(r.a)} | ${r.d ?? '—'} |`));
+    if (rows.length > n) out.push('', full ? `${indianN(rows.length - n)} more — the full list is on Inventory > Health (filter Status = Critical, Low).` : `${indianN(rows.length - n)} more — ask for the full list.`);
+  }
+  out.push('', `Source: Inventory > Health (Regular + Live facilities) · data as of ${istTime(entry.asOf)}.`);
+  return out.join('\n');
 }

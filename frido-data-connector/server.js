@@ -61,6 +61,7 @@ import { checkToolSource } from './lib/metricRegistry.js';
 import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
 import { lossListAnswer } from './lib/lossList.js';
 import { topListAnswer } from './lib/topList.js';
+import { stripInternal } from './lib/internalText.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
@@ -923,6 +924,7 @@ async function handleChat(req, res, inject = null) {
           skus: { type: 'array', items: { type: 'string' }, description: 'SKU codes, e.g. ["FR-OPC-M1"]' },
           location: { type: 'string', description: 'One warehouse, e.g. BLR / GGN / PNQ / MUM / KOL / HYD / CHN (or the city name)' },
           full: { type: 'boolean', description: 'true only when the person asks for the full SKU list' },
+          status: { type: 'string', enum: ['critical', 'low', 'critical and low'], description: 'Critical / Low SKUs with no product named: leave products empty and set this; the answer is the company-wide list' },
         },
       },
     }, {
@@ -1454,6 +1456,8 @@ ${last.content}`;
           if (finalText !== before) T.count(hasSkuTable(before) ? 'answer_inventory_code' : 'answer_inventory_restored');
         }
       }
+      // item E2: a line written for the model (tool instructions) never reaches the person
+      { const si = stripInternal(finalText); if (si !== finalText) { T.count('answer_internal_stripped'); finalText = si; } }
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.
       for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, cacheWrite1h: u.cache_write_1h, user }).catch(() => {});

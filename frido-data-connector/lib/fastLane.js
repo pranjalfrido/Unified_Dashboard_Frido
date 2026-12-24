@@ -10,7 +10,7 @@ import { METRICS, CHANNEL_LABEL, entryKey, maxAgeHours } from './snapshot.js';
 import { normalizeForLane } from './questionNormalize.js';
 import { gridAnswer, drrText, GRID_METRICS, notPostedChannels, notPostedNote, isRecentDay, salesCompareLine } from './salesTotals.js';
 import { sumRange } from './salesGrid.js';
-import { criticalLowRows, criticalWhich, CRIT_LIST_TOP, CRIT_LIST_MAX } from './inventoryProducts.js';
+import { criticalLowAnswer } from './inventoryProducts.js';
 
 // Metric phrases, most specific first. Each: [metric id, regex source]. Matched on the normalised question.
 const P = [
@@ -328,22 +328,5 @@ function drrAnswer(snap, q, grid, now) {
   return a.ok ? { ok: true, text: a.text, metric: 'drr', scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true } : { ok: false, reason: a.reason, metric: 'drr', scope, range };
 }
 
-// Critical + Low SKUs (Batch A item 2): the count AND the ranked SKU list (top 10, then "N more"; "full list" = up to 50).
-export function criticalLowAnswer(entry, idx, text, full = false) {
-  const which = criticalWhich(text);
-  const rows = criticalLowRows(idx, which);
-  const nC = rows.filter(r => r.st === 'Critical').length, nL = rows.length - nC;
-  const label = which === 'critical' ? 'Critical' : which === 'low' ? 'Low' : 'Critical or Low';
-  const split = which === 'both' ? ` (${indian(nC)} Critical · ${indian(nL)} Low)` : '';
-  const out = [`**${indian(rows.length)} SKUs are ${label}**${split} · company-wide, 7-day avg sale · as of ${istTime(entry.asOf)}`];
-  if (!rows.length) { out.push('', `No SKU is ${label} right now.`); }
-  else {
-    const n = full ? Math.min(rows.length, CRIT_LIST_MAX) : rows.length <= CAP_MIN ? rows.length : CRIT_LIST_TOP;
-    out.push('', 'Most urgent first: Critical before Low, then fewest days of inventory (DOI), then higher daily sale.', '',
-      '| # | SKU | Product | Status | Stock (units) | Avg sale / day | DOI (days) |', '| --- | --- | --- | --- | --- | --- | --- |');
-    rows.slice(0, n).forEach((r, i) => out.push(`| ${i + 1} | ${r.s} | ${r.p || '—'} | ${r.st} | ${indian(r.u)} | ${indian(r.a)} | ${r.d ?? '—'} |`));
-    if (rows.length > n) out.push('', full ? `${indian(rows.length - n)} more — the full list is on Inventory > Health (filter Status = Critical, Low).` : `${indian(rows.length - n)} more — ask for the full list.`);
-  }
-  out.push('', `Source: Inventory > Health (Regular + Live facilities) · data as of ${istTime(entry.asOf)}.`);
-  return out.join('\n');
-}
+// criticalLowAnswer lives in lib/inventoryProducts.js (the stock tool uses it too, item E2); re-exported here.
+export { criticalLowAnswer };
