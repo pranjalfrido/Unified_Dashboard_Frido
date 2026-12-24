@@ -16,7 +16,6 @@ import { NotePill } from '../../shell/EstimatePieces.jsx'
 import { useViewportWidth } from '../../responsive/useBreakpoint.js'
 import { useAdsMonthly } from '../useAdsMonthly.js'
 import { CardState } from '../../shell/Skeleton.jsx'
-import AdsActions from '../AdsActions.jsx'
 
 const CSS = `
 .av2{--g:#1f5a3d;--mu:#76807b;--tx:#18221d;--ln:#e6ebe8;padding:0;display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -406,14 +405,6 @@ export default function AdsDesktopV2({ m, onNearBE }) {
               </>
             )}
           </section>
-
-          {/* What to do: action cards (not under a category filter: the rules read the whole tab) */}
-          {!isCred && !filtered && <AdsActions model={{
-            tab: m.tab, tabLabel, start: m.start, end: m.end, watch: m.watch, productRows: m.productRows, beByProd: m.beByProd, prevByProd: m.prevByProd,
-            campaigns: (m.campaigns || []).filter(c => !m.campaignPlatforms || m.campaignPlatforms.includes(c.platform)), campaignsStatus: m.campaignsStatus,
-            adTypes: (m.ads?.byAdType || []).filter(r => !m.campaignPlatforms || m.campaignPlatforms.includes(r.platform)),
-            channelRows: isOverall && table ? table.rows : [], channelBE: m.channelBE, tabBE: m.tabBE, unattributed: m.unattributed, totalSpend: m.totalSpendForShare,
-          }} />}
 
           {/* Is the spend working? */}
           {<>

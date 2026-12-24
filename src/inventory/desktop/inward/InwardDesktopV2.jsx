@@ -14,10 +14,6 @@ import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import { SalesRangeControl } from '../sales/SalesControls.jsx'
 import { SALES_CSS } from '../sales/salesCss.js'
 import { inwardInsights } from './inwardInsights.js'
-import ActionList from '../../../actions/ActionCard.jsx'
-import { usePublishActions } from '../../../actions/useActions.js'
-import { rankActions } from '../../../actions/actionModel.js'
-import { buildInwardActions, coveredLines, INWARD_LINE_COVERED } from '../../inventoryActionRules.js'
 import {
   istToday, agoText, shortVendor, vendorRows, mainVendorIndex, skuTableRows, subCatTableRows, vendorMasterRows, rollupSubCats, sparkValues, ACTIVE_DAYS,
 } from './inwardModel.js'
@@ -72,9 +68,7 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
   const trend = useMemo(() => rollup(data?.daily || [], grain).map((r, i, a) => ({ ...r, ratio: r.sales > 0 ? r.total / r.sales : null, partial: grain === 'daily' && a.length > 1 && i === a.length - 1 && r.date === today })), [data?.daily, grain, today]) // partial = today (IST), Round 5 item 6
   const types = useMemo(() => (opts.sourceTypes || SOURCE_TYPES).filter(t => (data?.daily || []).some(d => d[t])), [opts.sourceTypes, data?.daily])
   const spark = useMemo(() => sparkValues(data?.daily), [data?.daily])
-  const acts = useMemo(() => rankActions(buildInwardActions({ data, mainVendorOf: s => main.sku(s.skuKey) })), [data, main])
-  usePublishActions('inventory-inward', acts, meta ? fmtRange(meta.start, meta.end) : '')
-  const lines = useMemo(() => inwardInsights(data, coveredLines(acts, INWARD_LINE_COVERED)), [data, acts])
+  const lines = useMemo(() => inwardInsights(data), [data])
   const activeSources = filters.sourceType || []
   const toggleSource = t => setFilters(f => { const cur = f.sourceType || []; return { ...f, sourceType: cur.includes(t) ? cur.filter(x => x !== t) : [...cur, t] } })
 
@@ -225,8 +219,6 @@ export default function InwardDesktopV2({ data, loading, error, status, invData,
               </div>
               <IwChart data={trend} grain={grain} mode={chartSel} types={types} />
             </section>
-
-            <ActionList actions={acts} title="What to do" />
 
             <Stands lines={lines} sub={meta ? `${fmtRange(meta.start, meta.end)} vs ${fmtRange(meta.prevStart, meta.prevEnd)}` : undefined} />
 

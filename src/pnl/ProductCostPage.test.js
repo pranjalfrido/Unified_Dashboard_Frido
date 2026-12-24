@@ -174,8 +174,7 @@ describe('Product Cost Analysis page', () => {
     const spend = [...el.querySelectorAll('.pc-kpi')].find(c => c.textContent.includes('Purchase spend'))
     const badge = spend.querySelector('.pc-kpi-delta')
     if (badge) expect(badge.style.color).toBe('rgb(61, 70, 66)') // grey: spend is neither good nor bad
-    // the action cards took the place of the Needs attention lines (feat/actions-pnl); the old card is the fallback when nothing fires
-    expect((el.querySelector('.pc-attention') || el.querySelector('[data-testid=action-list]')).textContent).toMatch(/Jun 26|May 26 – Jun 26|sales 60 days|Jun 2026|COGS above|data problem/)
+    expect(el.querySelector('.pc-attention').textContent).toMatch(/Jun 26|May 26 – Jun 26|sales 60 days/)
     expect(text(el.querySelector('#pc-gaps'))).toMatch(/all uploaded months|sold in the last 60 days|picked months/i)
     const box = el.querySelector('.pc-skus-box')
     expect(box.style.maxHeight).toBe('560px'); expect(box.style.overflow).toBe('auto')

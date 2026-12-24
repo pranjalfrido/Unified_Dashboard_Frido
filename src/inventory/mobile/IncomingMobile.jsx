@@ -6,11 +6,7 @@ import { C } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
 import { Card, ShowAllButton, Chips } from '../../responsive/CardKit.jsx'
-import ActionList from '../../actions/ActionCard.jsx'
-import { usePublishActions } from '../../actions/useActions.js'
-import { rankActions } from '../../actions/actionModel.js'
 import { CardState } from '../../shell/Skeleton.jsx'
-import { buildIncomingActions } from '../inventoryActionRules.js'
 import { InfoTip } from '../InwardPage.jsx'
 import { useIncomingView } from '../useIncomingView.js'
 import { bookingTrend, facilityBars } from '../incomingModel.js'
@@ -98,10 +94,8 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
   const [fullFuture, setFullFuture] = useState(false)
   const [fullVendors, setFullVendors] = useState(false)
 
-  const { today, labelOf, allLines, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q: '', vendor })
+  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q: '', vendor })
 
-  const actions = useMemo(() => rankActions(buildIncomingActions({ lines: allLines, vendorPerf: data?.vendorPerf })), [allLines, data?.vendorPerf])
-  usePublishActions('inventory-incoming', actions, today ? `open POs to ${fmtDayYear(today)}` : '')
 
   const groupTrend = useMemo(() => (_rows, g) => bookingTrend(booked, GRAN_TO_MODEL[g] || 'month', today), [booked, today])
   const facRows = useMemo(() => facilityBars({ booked, lines, metric: facMetric, from: today ? addDays(today, -89) : null }), [booked, lines, facMetric, today])
@@ -171,8 +165,6 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
       <Chips label="Source" value={source} onChange={setSource} options={[{ id: 'all', label: 'All sources' }, ...sources.map(s => ({ id: s, label: s }))]} />
 
       <MasterTrendCard metrics={openMetrics} layout={layout} summary={<StatusSplit rows={statusRows} />} />
-
-      {actions.length > 0 && <div className="inc-ac"><style>{'.inc-ac .ac-list{margin:0}'}</style><ActionList actions={actions} title="What to do" phone /></div>}
 
       <MasterTrendCard key={gran} metrics={bookMetrics} rawRows={booked} groupTrend={groupTrend} start={booked.length ? booked.reduce((a, r) => (r.d < a ? r.d : a), today) : today} end={today}
         layout={layout} fillLast granularity={gran} windowMenu={{ title: 'Show (daily / weekly / monthly)', options: GRAN_OPTIONS, value: gran, onChange: setGran }} />

@@ -11,10 +11,6 @@ import { useMarginRules } from '../../responsive/useMarginRules.js'
 import PnLHeadlineV2, { PnLBridgeV2 } from './PnLHeadlineV2.jsx'
 import { WatchlistV2, MatrixFixesV2 } from './PnLWatchV2.jsx'
 import ProductTableV2 from './PnLProductTableV2.jsx'
-import ActionList from '../../actions/ActionCard.jsx'
-import { usePublishActions } from '../../actions/useActions.js'
-import { buildPnlActions } from '../pnlActionRules.js'
-import { rankActions } from '../../actions/actionModel.js'
 import { SV2_CSS } from '../../sales/desktop/ui.jsx'
 import { returnPctByChannel } from '../../config/metricTargets.js'
 import { bridgeSteps, bridgeBars, roomForAds, pctChange, chartRowsOf } from './pnlV2Data.js'
@@ -171,10 +167,6 @@ export default function PnLChannelTabV2(p) {
     avail: { cm1: kpi?.cm1 != null, cogs: kpi?.cogs != null, ret: !returnsNotCaptured, spend: showMarketing && !spendAllocated && adSpendMap != null },
     prevRows: prevReady ? prevSummary.rows || null : null,
   })
-  const cogsFailed = !!cogs?.failed
-  const actions = useMemo(() => rankActions(buildPnlActions({ tab, title, margin, fvRows, kpi, cogsFailed, startDate, endDate, inProgress: !!inProgress, returnsNotCaptured, canSimulate: !!onSimulate, simulateLabel: simulateLabel || 'Simulate', mobNotListed: mobNotListed?.items?.length || 0, spendAllocated: !!spendAllocated })),
-    [tab, title, margin, fvRows, kpi, cogsFailed, startDate, endDate, inProgress, returnsNotCaptured, onSimulate, simulateLabel, mobNotListed, spendAllocated])
-  usePublishActions(`pnl:${tab}`, actions, fmtDateRangeHuman(startDate, endDate))
   const pendingPrev = margin && prevStatus === 'loading' ? [`ASP down > ${margin.bars.aspDrop}%`, ...(margin.bars.retUp != null && !returnsNotCaptured ? [`Returns up > ${margin.bars.retUp} pts`] : [])] : []
 
   const pr = prevRange(startDate, endDate)
@@ -281,7 +273,6 @@ export default function PnLChannelTabV2(p) {
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} estDays={estimatedDays} />
       {offlineSubRows && <OfflineSubTable {...offlineSubRows} />}
-      {margin && !inProgress && <ActionList actions={actions} handlers={{ onSimulate: onSimulate ? (k => onSimulate(k)) : undefined }} title="What to do" sub={`${title} · ₹ impact is per month`} />}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
       <ProductTableV2 key={tab} m={m} rowsRef={productRowsRef} />

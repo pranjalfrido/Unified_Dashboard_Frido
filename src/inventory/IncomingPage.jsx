@@ -15,10 +15,6 @@ import { Card, InwardTable, KpiDesk, Legend, InfoTip } from './InwardPage.jsx'
 import { fmtUnits, fmtDayYear, fmtPct, addDays, SOURCE_COLORS } from './inwardUtils.js'
 import { useIncomingView } from './useIncomingView.js'
 import IncomingMobile from './mobile/IncomingMobile.jsx'
-import ActionList from '../actions/ActionCard.jsx'
-import { usePublishActions } from '../actions/useActions.js'
-import { rankActions } from '../actions/actionModel.js'
-import { buildIncomingActions } from './inventoryActionRules.js'
 import { GRAINS, bucketLabel, bookingTrend, facilityBars } from './incomingModel.js'
 
 const M = C.m
@@ -98,11 +94,8 @@ function IncomingPageLegacy({ data, loading, error, invData, invLoading }) {
   const [facPeriod, setFacPeriod] = useState('90')
   const [vendor, setVendor] = useState(null)
 
-  const { today, labelOf, allLines, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
+  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
 
-  // Late POs (expected date passed): this tab is the one that loads expected dates. All sources, whatever the source filter says.
-  const actions = useMemo(() => rankActions(buildIncomingActions({ lines: allLines, vendorPerf: data?.vendorPerf })), [allLines, data?.vendorPerf])
-  usePublishActions('inventory-incoming', actions, today ? `open POs to ${fmtDayYear(today)}` : '')
 
   const trend = useMemo(() => bookingTrend(booked, grain, today), [booked, grain, today])
   const trendSources = useMemo(() => sources.filter(s => trend.some(p => p.bySource[s]?.[trendMetric] > 0)), [sources, trend, trendMetric])
@@ -220,8 +213,6 @@ function IncomingPageLegacy({ data, loading, error, invData, invLoading }) {
             title="Everything ordered has been received but the PO is still open in Unicommerce" />
         </div>
       )}
-
-      {actions.length > 0 && <div className="inc-ac"><style>{'.inc-ac .ac-list{margin:0}'}</style><ActionList actions={actions} title="What to do" phone={isPhone || undefined} /></div>}
 
       {data && (
         <Card isPhone={isPhone} inlineHeader title="PO booking trend" sub={`${metricLabel} booked per ${grainInfo.label.toLowerCase()}, ${grainInfo.span} · ${sourceLabel}`}

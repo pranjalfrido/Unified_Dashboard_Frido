@@ -12,7 +12,6 @@ export const XU_CSS = `
 .xu-menu{position:absolute;right:0;top:40px;z-index:30;background:#fff;border:1px solid #dfe7e2;border-radius:14px;box-shadow:0 14px 40px rgba(15,42,29,.16);padding:10px;min-width:260px;display:flex;flex-direction:column;gap:2px}
 .xu-menu b{font-size:12.5px;padding:4px 8px 6px}.xu-menu button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:9px;font:500 12.5px/1.2 inherit;font-family:inherit;color:var(--tx);cursor:pointer}
 .xu-menu button:hover{background:#f2f6f3}.xu-menu button[disabled]{opacity:.45;cursor:default}
-.xu-actl{margin:0 !important}
 .xu-wrap{padding:12px var(--gut,24px) 40px;display:flex;flex-direction:column;gap:16px;width:100%}
 .xu-card{background:#fff;border:1px solid #e3e9e5;border-radius:18px;padding:var(--card-pad,20px 22px);box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
 .xu-ct{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}

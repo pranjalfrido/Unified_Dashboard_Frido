@@ -10,10 +10,6 @@ import { IW_CSS } from '../inward/iwCss.js'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import { useIncomingView } from '../../useIncomingView.js'
 import { GRAINS, bucketLabel, bookingTrend, facilityBars } from '../../incomingModel.js'
-import ActionList from '../../../actions/ActionCard.jsx'
-import { usePublishActions } from '../../../actions/useActions.js'
-import { rankActions } from '../../../actions/actionModel.js'
-import { buildIncomingActions } from '../../inventoryActionRules.js'
 
 // Inventory → Incoming, new desktop layout (≥ 1024 px). Same data and numbers as IncomingPage (both read useIncomingView);
 // drawn with the Inventory desktop kit, so it matches Health / Sales & allocation / Inward: green chart palette, framed tables, Export menu.
@@ -47,10 +43,8 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const [facPeriod, setFacPeriod] = useState('90')
   const [vendor, setVendor] = useState(null)
 
-  const { today, labelOf, allLines, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
+  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
 
-  const acts = useMemo(() => rankActions(buildIncomingActions({ lines: allLines, vendorPerf: data?.vendorPerf })), [allLines, data?.vendorPerf])
-  usePublishActions('inventory-incoming', acts, today ? `open POs to ${fmtDayYear(today)}` : '')
 
   // Booking trend: stacked by source when every source is shown, else one bar. The current bucket is still filling, so it is faded.
   const trend = useMemo(() => bookingTrend(booked, grain, today), [booked, grain, today])
@@ -198,8 +192,6 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
               {stacked && <Legend items={trendBars.map(b => ({ name: b.name, color: b.color }))} />}
               <XChart data={trendData} bars={trendBars} stacked={stacked} height={240} leftFmt={fmtUnitsShort} tipFmt={(v, name) => [fmtUnits(v), name]} dots={false} />
             </section>
-
-            <ActionList actions={acts} title="What to do" />
 
             <div className="iv-g2">
               <Card title="POs by warehouse"
