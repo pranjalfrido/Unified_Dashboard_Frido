@@ -28,6 +28,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/customer` | `overview:customers`, `customer` | Overview customers section (overview:customers), Customer Intelligence |
 | `/api/customer-support` | `customer:support` | Customer Support |
 | `/api/agent-activity` | `customer:agent-activity` | Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins |
+| `/api/actions-summary` | `overview` | Overview Top actions: the hourly cross-page cards, trimmed on the server to the person's access keys (no session: 401) |
 | `/api/return-analysis` | `overview`, `sales*` | Overview, Sales > return analysis |
 | `/api/email-controls` | `admin` | Scheduler pause / resume (also checks admin itself) |
 | `/api/permission-denials` | `admin` | Would-be denial log (also checks admin itself) |
@@ -86,7 +87,7 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `^/inv-data(-\d+d)?\.json$` | `inventory*` | Inventory Health snapshots |
 | `/customer-data.json` | `overview:customers`, `customer` | Pre-built /api/customer answers (this month, last month): same keys as the route |
 | `/oos-data.json` | `inventory*` | Pre-built /api/inventory-oos answer: same keys as the route |
-| `/actions-summary.json` | `overview` | Overview Top actions from every page's cache (scripts/generate-actions-summary.mjs). Each card carries the page permission it needs; the browser filters on read |
+| `/actions-summary.json` | `admin` | Raw Overview Top actions input (every page's cards), read by /api/actions-summary (server) only, which returns the cards this person may see |
 | `/return-analysis-data.json` | `overview`, `sales*` | Pre-built /api/return-analysis answers (this month, last month): same keys as the route |
 | `/inward-data.json` | `inventory*` | Inventory > Inward |
 | `/logistics-cost-data.json` | `logistics:cost*` | Cost Analytics cache |
