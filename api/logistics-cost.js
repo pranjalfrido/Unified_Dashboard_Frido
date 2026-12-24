@@ -243,6 +243,12 @@ const GST_DIVISOR = 1.18
 export const ZONE_MAP_SQL = col => `
   CASE
     WHEN UPPER(TRIM(${col})) IN ('A','B','C','D','E') THEN UPPER(TRIM(${col}))
+    -- Delhivery's own sub-zones, present on its Surface/Heavy invoices from Oct 2026
+    -- (C1/C2, D1/D2, F). Unmapped they dropped ~24k of ~51k Delhivery rows a month
+    -- (Rs 49L in Oct-Nov) from every figure. F is its special-area zone (NE/J&K) -> E.
+    WHEN UPPER(TRIM(${col})) IN ('C1','C2')    THEN 'C'
+    WHEN UPPER(TRIM(${col})) IN ('D1','D2')    THEN 'D'
+    WHEN UPPER(TRIM(${col})) = 'F'             THEN 'E'
     WHEN UPPER(TRIM(${col})) = 'WEST'          THEN 'A'
     WHEN UPPER(TRIM(${col})) = 'INTRA CITY'    THEN 'A'
     WHEN UPPER(TRIM(${col})) = 'NORTH'         THEN 'B'
