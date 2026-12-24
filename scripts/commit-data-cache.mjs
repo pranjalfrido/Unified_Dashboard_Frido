@@ -20,7 +20,7 @@ export const DATA_FILES = [
   'logistics-cost-data.json', 'ads-data.json', 'pnl-data.json', 'pnl-data-lastmonth.json', 'sales-data.json', 'sales-data-lastmonth.json',
   'sales-data-noads.json', 'sales-data-lastmonth-noads.json', 'alerts-data.json', 'alerts-phase2.json', 'customer-data.json',
   'return-analysis-data.json', 'oos-data.json', 'logistics-data-forward-cod.json', 'logistics-data-forward-prepaid.json',
-  'logistics-data-reverse-cod.json', 'logistics-data-reverse-prepaid.json', 'ads-be-data.json',
+  'logistics-data-reverse-cod.json', 'logistics-data-reverse-prepaid.json', 'ads-be-data.json', 'actions-summary.json',
 ]
 
 const readJson = p => JSON.parse(fs.readFileSync(p, 'utf8'))
