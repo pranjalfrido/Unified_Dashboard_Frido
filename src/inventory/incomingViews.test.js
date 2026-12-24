@@ -1,0 +1,50 @@
+// Inventory → Incoming: the phone view (IncomingMobile) and the new desktop view (IncomingDesktopV2) render from one
+// payload and show the same headline numbers as the shared hook computes. Small hand-made payload, same shape as
+// POST /api/inward { mode: 'incoming' }.
+import { describe, it, expect } from 'vitest'
+import { createElement as h } from 'react'
+import { renderToString } from 'react-dom/server'
+import IncomingMobile from './mobile/IncomingMobile.jsx'
+import IncomingDesktopV2 from './desktop/incoming/IncomingDesktopV2.jsx'
+
+const lineCols = ['po', 'sku', 'vendor', 'sourceType', 'facility', 'unit', 'ordered', 'received', 'pending', 'grns', 'raised', 'eta', 'lastGrn', 'copies', 'openCopies', 'overdueDays', 'status']
+const data = {
+  asOf: '2026-12-24T10:00:00', today: '2026-12-24',
+  statuses: [{ id: 'due30', label: 'Due in 30 days' }, { id: 'later', label: 'Due later' }, { id: 'arriving', label: 'Overdue, still arriving' }, { id: 'stale', label: 'Overdue, no GRN 30d+' }, { id: 'noeta', label: 'No expected date' }, { id: 'full', label: 'Received in full, PO open' }],
+  skus: { 'SKU-A': { name: 'Alpha Cushion', category: 'Cushions', subCategory: 'Seat' }, 'SKU-B': { name: 'Beta Brace', category: 'Braces', subCategory: 'Knee' } },
+  lineCols,
+  lines: [
+    ['PO-1', 'SKU-A', 'Vendor One', 'Domestic', 'Vadgaon_OPS', 'pieces', 500, 0, 500, 0, '2026-12-01', '2026-12-30', null, 1, 1, 0, 'due30'],
+    ['PO-2', 'SKU-B', 'Vendor Two', 'Import', 'Hexalog_GGN2', 'pieces', 300, 100, 200, 1, '2026-10-01', '2026-11-01', '2026-12-20', 1, 1, 53, 'arriving'],
+    ['PO-3', 'SKU-A', 'Vendor Two', 'Import', 'Hexalog_GGN2', 'pieces', 80, 0, 80, 0, '2026-09-01', '2026-10-01', null, 1, 1, 84, 'stale'],
+    ['PO-4', 'SKU-B', 'Vendor One', 'Domestic', 'Vadgaon_OPS', 'pieces', 50, 50, 0, 1, '2026-11-15', '2026-12-10', '2026-12-12', 1, 1, 0, 'full'],
+  ],
+  unresolved: { lines: 0 },
+  bookedCols: ['d', 'facility', 'sourceType', 'pos', 'lines', 'pcs', 'unclear'],
+  booked: [['2026-11-05', 'Vadgaon_OPS', 'Domestic', 3, 6, 400, 0], ['2026-12-01', 'Vadgaon_OPS', 'Domestic', 1, 1, 500, 0], ['2026-12-03', 'Hexalog_GGN2', 'Import', 1, 2, 90, 0]],
+  vendorPerf: { 'Vendor One': { pos12m: 4, closed12m: 2, fill: 0.95 } },
+}
+const text = html => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
+
+describe('Incoming views render the same numbers', () => {
+  const phone = text(renderToString(h(IncomingMobile, { data, loading: false, error: null, invData: null, invLoading: false })))
+  const desk = text(renderToString(h(IncomingDesktopV2, { data, loading: false, error: null, invData: null, invLoading: false, v2: { active: true } })))
+
+  it('phone: pending pieces, open POs, due in 30 days, overdue, POs to close, booked this month', () => {
+    expect(phone).toMatch(/Pending pieces[^0-9]*780/)       // 500 + 200 + 80; the fully received line carries none
+    expect(phone).toMatch(/Open POs[^0-9]*3/)
+    expect(phone).toMatch(/Due in 30 days[^0-9]*500/)
+    expect(phone).toMatch(/Overdue pieces[^0-9]*280/)
+    expect(phone).toMatch(/POs to close[^0-9]*1/)
+    expect(phone).toMatch(/POs booked this month[^0-9]*2/)
+    expect(phone).toContain('Vendor Two')                    // pendency list
+    expect(phone).toContain('SKU-A · Alpha Cushion')         // future POs list
+  })
+
+  it('desktop: the same headline numbers', () => {
+    expect(desk).toMatch(/Pending pieces[^0-9]*780/)
+    expect(desk).toMatch(/Open POs[^0-9]*3/)
+    expect(desk).toMatch(/Overdue pieces[^0-9]*280/)
+    expect(desk).toContain('Pendency by vendor')
+  })
+})

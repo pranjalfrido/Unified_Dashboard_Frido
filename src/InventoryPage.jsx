@@ -838,7 +838,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
               sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} v2={v2on ? { active: true, dates: inwardDates, setDates: setInwardDates, refresh: inward.refresh, loading: !!inward.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Inward.</div>)}
         {tab === 'incoming' && (hasInward
-          ? <IncomingPage data={incoming.data} loading={incoming.loading} error={incoming.error} invData={inv.data} invLoading={inv.loading}
+          ? <IncomingPage data={incoming.data} loading={incoming.loading} error={incoming.error} invData={inv.data} invLoading={inv.loading} onRetry={incoming.refresh}
               v2={v2on ? { active: true, refresh: incoming.refresh, loading: !!incoming.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Incoming.</div>)}
       </div>

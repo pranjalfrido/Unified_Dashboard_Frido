@@ -14,6 +14,7 @@ import { usePhone } from './useInward.js'
 import { Card, InwardTable, KpiDesk, Legend, InfoTip } from './InwardPage.jsx'
 import { fmtUnits, fmtDayYear, fmtPct, addDays, SOURCE_COLORS } from './inwardUtils.js'
 import { useIncomingView } from './useIncomingView.js'
+import IncomingMobile from './mobile/IncomingMobile.jsx'
 import ActionList from '../actions/ActionCard.jsx'
 import { usePublishActions } from '../actions/useActions.js'
 import { rankActions } from '../actions/actionModel.js'
@@ -68,9 +69,19 @@ const qtyText = (l, key) => (l.unit === 'unclear' ? 'unit unclear' : fmtUnits(l[
 
 const IncomingDesktopV2 = lazy(() => import('./desktop/incoming/IncomingDesktopV2.jsx'))
 
-// New desktop layout (≥ 1024 px, the default) → IncomingDesktopV2, styled like the other Inventory sub-tabs; phone and the old layout → this page.
+// New desktop layout (≥ 1024 px, the default) → IncomingDesktopV2; phone → IncomingMobile (the shared phone kit, like Inward);
+// both styled like the other Inventory sub-tabs. Old desktop layout / tablet → this page.
 export default function IncomingPage(props) {
-  return props.v2 ? <Suspense fallback={null}><IncomingDesktopV2 {...props} /></Suspense> : <IncomingPageLegacy {...props} />
+  const { isPhone, width } = usePhone()
+  if (props.v2) return <Suspense fallback={null}><IncomingDesktopV2 {...props} /></Suspense>
+  if (isPhone) {
+    return (
+      <div style={{ background: M.bg, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '12px 16px 96px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <IncomingMobile {...props} layout={width >= 768 ? 'tablet' : 'phone'} />
+      </div>
+    )
+  }
+  return <IncomingPageLegacy {...props} />
 }
 
 function IncomingPageLegacy({ data, loading, error, invData, invLoading }) {
