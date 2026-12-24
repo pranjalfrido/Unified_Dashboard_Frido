@@ -14,6 +14,12 @@ describe('product cost actions', () => {
     expect(a.action).toMatch(/FR-A, FR-B and FR-C/); expect(a.impactInr).toBeCloseTo((4000000 * 0.12 + 2000000 * 0.05 + 900000 * 0.01) / 2, 0)
     expect(a.button.kind).toBe('export'); expect(a.perm).toBe('pnl:product-cost:overall')
   })
+  it('names show product (sub-category) + code, bare code when no name', () => {
+    const [a] = buildProductCostActions(facts({ weak: [{ k: 'FR-A', name: 'Heel Protector', pct: 62, rev60: 4000000 }, { k: 'FR-B', pct: 55, rev60: 2000000 }] }))
+    expect(a.why).toMatch(/Heel Protector · FR-A at 62%/); expect(a.action).toMatch(/Heel Protector · FR-A and FR-B/)
+    const f = buildProductCostActions(facts({ up: { k: 'FR-U', name: 'Insoles', dPct: 12, cause: 'Rate', d: 30, qty60: 4000 } }))
+    expect(f[0].problem).toMatch(/Insoles · FR-U/)
+  })
   it('does not fire when nothing is over, and drops a tiny impact', () => {
     expect(buildProductCostActions(facts())).toEqual([])
     expect(buildProductCostActions(facts({ weak: [{ k: 'X', pct: 51, rev60: 5000 }] }))).toEqual([])

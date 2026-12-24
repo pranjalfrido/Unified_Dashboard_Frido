@@ -5,5 +5,5 @@ import { customerActionsForTab } from '../customerActionRules.js'
 export default function IntelActions({ ctx, tab }) {
   const list = customerActionsForTab(ctx?.actions, tab)
   if (!list.length) return null
-  return <ActionList actions={list} title="What to do" className="xu-actl" max={4} />
+  return <ActionList actions={list} title="What to do" className="xu-actl" />
 }

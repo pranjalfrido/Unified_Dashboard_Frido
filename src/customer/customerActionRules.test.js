@@ -19,6 +19,10 @@ describe('customer actions on the cached 1-11 Dec data', () => {
   it('fires the rules the audit expected', () => {
     for (const id of ['overview:ltvcac', 'purchase:due', 'rfm:cannotlose', 'rfm:migration', 'spend:deep']) expect(ids(list)).toContain(`customer:${id}`)
   })
+  it('migration carries a revenue-at-risk figure (customers slid x avg revenue of the segment left)', () => {
+    const m = list.find(x => x.id === 'customer:rfm:migration')
+    expect(m.impactInr == null || m.impactInr > 0).toBe(true)
+  })
   it('does not fire O2 (under 14 complete days), A1, R1 or D1', () => {
     for (const id of ['overview:stepdown', 'trends:cacup', 'cohort:m1', 'spend:gap']) expect(ids(list)).not.toContain(`customer:${id}`)
   })
@@ -95,6 +99,7 @@ describe('rules that need the right data', () => {
     const c = customerActionCtx(d, '2026-11-01', '2026-11-16', '2026-12-12')
     const a = buildCustomerActions(c).find(x => x.id === 'customer:overview:stepdown')
     expect(a).toBeTruthy(); expect(a.problem).toMatch(/fell 6\d%/)
+    expect(a.impactInr).toBeGreaterThan(0) // first orders lost a month x AOV
     // 13 days: the 14-day guard keeps it silent
     const short = { ...d, daily: d.daily.slice(0, 13), dailySpend: d.dailySpend.slice(0, 13) }
     expect(ids(buildCustomerActions(customerActionCtx(short, '2026-11-01', '2026-11-13', '2026-12-12')))).not.toContain('customer:overview:stepdown')

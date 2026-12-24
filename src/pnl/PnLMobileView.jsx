@@ -490,7 +490,7 @@ export default function PnLMobileView({
 
       {roomCard && <RoomCard view={{ ...roomCard, note: roomNote ? `${roomCard.note} ${roomNote}` : roomCard.note }} />}
 
-      {margin && !inProgress && <ActionList actions={actions} phone handlers={{ onSimulate: simulate || undefined }} title="What to do" sub="₹ impact is per month" max={3} />}
+      {margin && !inProgress && <ActionList actions={actions} phone handlers={{ onSimulate: simulate || undefined }} title="What to do" sub="₹ impact is per month" />}
 
       {margin && (
         <WatchlistCard result={margin} channel={title} variant="mobile" onOpenRule={setRuleList}

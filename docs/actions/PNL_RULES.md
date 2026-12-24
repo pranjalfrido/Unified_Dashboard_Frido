@@ -46,3 +46,9 @@ Cards replace the "Needs attention" card (same title) when any fires; the old ca
 - Overall tab: only channel totals, no product rows; channel-level bars there are already shown in the table.
 - Product cost: COGS % trend contributors (`movementBySub`) and the COGS Tracker pre-save warning are not turned into cards.
 - Product-level COGS vs a "target cost" for the price-given-up card is not available; it only reports the price move.
+
+## Round 2 (review 24 Dec, items 4-7)
+- Names: P&L cards name products by sub-category (`sc`), which is the page's own product name; no SKU code is on the P&L, so nothing to label. Product cost cards (over50, cost-up, vendor, data check "gap vs P&L COGS") now show `Sub-category · SKU` via `skuLabel(code, sub-category)` (never the SKU-master name); `facts.*.name` comes from the page's own `skus[k].sub` (`pcSummary.js`). CSV exports add a `Product` column (sub-category) beside `SKU`.
+- ₹ impact: every P&L margin card keeps its per-month figure. No ₹ because: cogs-estimated (the real cost is unknown, so the gap cannot be computed), scale-ads (an upside, not a gap), the data checks. Product cost: all four business cards carry ₹ (over50, cost-up, vendor, fx); only the data check has none.
+- "Short by / reorder": none of these cards use that wording, so no "(before open POs / inbound)" note is needed.
+- Cap: the P&L and Product cost lists no longer pass their own `max` (phone used 3, Product cost used 4); the framework cap of 6 and "Show all N" now apply on desktop and phone.

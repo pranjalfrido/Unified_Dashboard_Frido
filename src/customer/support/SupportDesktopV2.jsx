@@ -147,7 +147,7 @@ export default function SupportDesktopV2(p) {
             {loading && <ReloadVeil label="Loading support data" />}
             <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} partialToday={partialToday} pending={watch?.rules.find(r => r.id === 'pending')} /></div>
             <StandsCard lines={lines.stands} sub={standsSub} />
-            <ActionList actions={actions} title="What to do" className="cs-ac" max={5} />
+            <ActionList actions={actions} title="What to do" className="cs-ac" />
             <WatchCard watch={watch} onRule={goRule} />
             <VolumeSection data={data} latest={latest} trendModel={trendModel} grain={grain} orders7={orders7} onNavigate={onNavigate} co={lines.drivers} />
             <SpeedSection latest={latest} prev={prev} trendModel={trendModel} grain={grain} frtCo={lines.frt} slaCo={lines.sla} />

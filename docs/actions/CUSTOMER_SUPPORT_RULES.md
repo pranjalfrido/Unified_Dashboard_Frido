@@ -31,3 +31,10 @@ Not built: B2 cross-sell (a line already shows the pairs), S2 recent users (same
 | partial, unassigned, inbound-frt (K6-K8) | partial latest day; Unassigned >=20% of interactions; Inbound ticket first reply > 24 h | grey Data checks | Data | unassignedMinShare (proposed) | audit | Yes |
 
 Partial day: K1 and K5 (latest-period figures) are held and one grey card says so; pending, missed calls and drivers still show. Not possible with the loaded data: ticket ids, caller numbers, the courier behind a ticket, SKU behind a contact driver.
+
+## Round 2 (review 24 Dec, items 4-7)
+- Names: no SKU codes on the Customer or Support pages (categories, segments, channels, resolver groups), so nothing to label.
+- ₹ impact added: stepdown = first orders lost a month, (new customers a day before - now) x AOV x 30 (estimate, a month). migration = revenue at risk, customers that slid x average 12-month revenue of the segment they left (not a forecast; null if the segment row is missing). Already had ₹: ltvcac, cacup, costly, m1, due, cannotlose, deep.
+- No ₹ because: spend gap (discount-led repeat: no revenue base for the customers that repeat), Support cards (first reply, contact drivers, pending tickets, missed calls, escalations: the page holds no cost per contact and no order value tied to a ticket or call; an invented rate would be a made-up number), all data checks.
+- "Short by / reorder": the only "reorder" wording is the customer repurchase reminder (due card), not stock, so no inbound note applies.
+- Cap: the Customer tabs (desktop, phone) and Support (desktop, phone) no longer pass their own `max` (3 to 5); the framework cap of 6 and "Show all N" apply everywhere.

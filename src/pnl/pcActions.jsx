@@ -11,5 +11,5 @@ export default function PcActions({ facts, att = [], fallback, phone }) {
   usePublishActions(`pnl-product-cost:${facts?.source || 'overall'}`, actions, facts?.endM || '')
   if (!actions.length) return fallback ? fallback() : null
   const onNav = (_nav, f) => att.find(a => a.key === f?.att)?.onClick?.()
-  return <ActionList actions={actions} phone={phone} handlers={{ onNav }} title="Needs attention" sub={`${facts.endM} · ₹ impact per month unless stated`} max={4} />
+  return <ActionList actions={actions} phone={phone} handlers={{ onNav }} title="Needs attention" sub={`${facts.endM} · ₹ impact per month unless stated`} />
 }

@@ -52,12 +52,14 @@ function stepDownCard(ctx) {
   const s0 = sum(first, 'spend'), s1 = sum(last, 'spend'), n0 = sum(first, 'newC'), n1 = sum(last, 'newC')
   const sc = chg(s1, s0), nc = chg(n1, n0)
   if (sc == null || nc == null || sc > -A.stepPct || nc > -A.stepPct) return null
+  // ₹ = first orders lost a month at the new daily rate: (new customers a day before - now) x AOV x 30. Estimate.
+  const stepLoss = (n0 - n1) * (ctx.k.aov || 0) * 30
   return mk('overview', 'stepdown', {
     severity: 'warn', owner: 'Marketing',
     problem: `Ad spend fell ${Math.abs(sc).toFixed(0)}% inside the range (${inrShort(s0)} to ${inrShort(s1)} a day from ${dayLabel(last[0].key)}) and new customers fell ${Math.abs(nc).toFixed(0)}% with it (${fmtN(Math.round(n0))} to ${fmtN(Math.round(n1))} a day).`,
     why: `Acquisition followed spend: CAC went ${fmtUnit(s0 / n0)} to ${fmtUnit(s1 / n1)} a customer, so the drop is budget, not efficiency.`,
     action: `Confirm the cut was planned (post-sale); if not, restore the daily budget from ${dayLabel(last[0].key)}.`,
-    impactInr: null, button: linkButton('Open Ads', { page: 'ads' }),
+    impactInr: minImpact(stepLoss) && stepLoss > 0 ? stepLoss : null, button: linkButton('Open Ads', { page: 'ads' }),
   })
 }
 
@@ -156,12 +158,15 @@ function migrationCard(ctx) {
   if (!steps.length) return null
   const recent = (ctx.data.rfm || []).find(x => x.segment === 'Recent Users')
   const slide = steps.find(s => s.from === 'Recent Users') || steps[0]
+  // ₹ = revenue at risk: customers that slid x the average 12-month revenue of the segment they left. Not a forecast.
+  const fromRfm = (ctx.data.rfm || []).find(x => x.segment === slide.from)
+  const moveRev = (slide.customers || 0) * (fromRfm?.avgRevenue || 0)
   return mk('rfm', 'migration', {
     severity: 'warn', owner: 'Marketing',
     problem: `${steps.map(s => `${Lk(s.customers)} customers slid from ${s.from} to ${s.to}`).join(' and ')} between ${dayLabel(prevPeriod(ctx.start, ctx.end).end)} and ${dayLabel(ctx.end)}.`,
     why: recent ? `${Lk(recent.customers)} customers are still Recent Users (${Cr(recent.totalRevenue || 0)} of 12-month revenue): the group that has not yet ordered a second time.` : '',
     action: `Nudge ${slide.from === 'Recent Users' ? 'Recent Users' : slide.from} toward a second order inside 30 days, before they slip to ${slide.to}.`,
-    impactInr: null,
+    impactInr: moveRev > 0 && minImpact(moveRev) ? moveRev : null,
     button: exportButton('Export segment moves', (ctx.data.segMigration || []).map(s => ({ From: s.from, To: s.to, Customers: s.customers })), 'customer_segment_migration.csv'),
   })
 }
