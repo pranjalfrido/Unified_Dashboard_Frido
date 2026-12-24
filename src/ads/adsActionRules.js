@@ -85,7 +85,7 @@ export function buildAdsActions(m) {
         problem: `${lbl(m, `${sorted.length} product${sorted.length === 1 ? '' : 's'} spend more on ads than they earn`)}: ${inrShort(total)} lost after ads on ${inrShort(spend)} spend (${rangeTxt})`,
         why: `${top.row.subCategory} is the biggest: ${x2(top.row.roas)} against a ${be != null && Number.isFinite(be) ? x2(be) : 'CM1 ≤ 0'} breakeven on ${inrShort(top.row.spend)} spend; the top 3 hold ${Math.round(cut3 / total * 100)}% of the loss.`,
         action: `Lower bids or pause ads on ${nameList(sorted.map(x => x.row.subCategory), N)} until ROAS clears breakeven.`,
-        impactInr: weekly,
+        impactInr: weekly, impactKind: 'loss', impactPer: 'week',
         button: exportButton('Export loss products', () => sorted.map(x => ({ Category: x.row.category, Product: x.row.subCategory, Spend: Math.round(x.row.spend), Revenue: Math.round(x.row.revenue), ROAS: +(x.row.roas || 0).toFixed(2), 'Breakeven ROAS': Number.isFinite(m.beByProd?.[x.row.subCategory]) ? +m.beByProd[x.row.subCategory].toFixed(2) : 'CM1 <= 0', 'Loss after ads': Math.round(-x.impact), 'Loss per week': Math.round(wk(-x.impact, days)) })), `${A.exportName}_loss_products_${scopeTag}.csv`),
       }))
     }
@@ -104,7 +104,7 @@ export function buildAdsActions(m) {
         problem: `${lbl(m, `${kept.length} ${pl(kept.length, 'line', 'lines')} ${pl(kept.length, 'spent', 'spent')} ${inrShort(total)} and returned no sales`)} (${rangeTxt})`,
         why: `${kept[0].name} is the biggest: ${inrShort(kept[0].spend)} spent for zero revenue${kept[0].platform ? ` on ${kept[0].platform}` : ''}. Meta and Google are not checked (they report no revenue).`,
         action: `Pause ${nameList(kept.map(x => x.name), N)}; turn ${pl(kept.length, 'it', 'them')} back on only with a fixed test budget.`,
-        impactInr: weekly,
+        impactInr: weekly, impactKind: 'loss', impactPer: 'week',
         button: exportButton('Export no-sales list', () => kept.map(x => ({ Type: x.what, Platform: x.platform || '', Name: x.name, Spend: Math.round(x.spend), 'Spend per week': Math.round(x.weekly) })), `${A.exportName}_no_sales_${scopeTag}.csv`),
       }))
     }
@@ -125,7 +125,7 @@ export function buildAdsActions(m) {
         problem: `${lbl(m, `${kept.length} ${unit}${kept.length === 1 ? '' : 's'} ${pl(kept.length, 'runs', 'run')} below breakeven ROAS`)}: ${inrShort(loss)} spent above what the margin covers (${rangeTxt})`,
         why: `${top.name} returns ${x2(top.roas)} against a ${x2(top.be)} breakeven on ${inrShort(top.spend)} spend. ROAS is the platform's own attributed revenue ÷ spend, so it reads low next to the page's total-sales ROAS.`,
         action: `Cut budget or pause ${nameList(kept.map(x => x.name), N)}, and keep ${pl(kept.length, 'it', 'the ones')} only if ${pl(kept.length, 'it sells', 'they sell')} at the margin.`,
-        impactInr: weekly,
+        impactInr: weekly, impactKind: 'loss', impactPer: 'week',
         button: exportButton('Export cut / pause list', () => kept.map(x => ({ Platform: x.platform, 'Ad type': x.kind, Name: x.name, Spend: Math.round(x.spend), Revenue: Math.round(x.revenue), ROAS: +x.roas.toFixed(2), 'Breakeven ROAS': +x.be.toFixed(2), 'Below breakeven': Math.round(x.loss), 'Below breakeven per week': Math.round(x.weekly) })), `${A.exportName}_below_breakeven_${scopeTag}.csv`),
       }))
     }
@@ -147,7 +147,7 @@ export function buildAdsActions(m) {
         problem: `${lbl(m, `${kept.length} product${kept.length === 1 ? '' : 's'} got more ad spend and a lower ROAS`)}: ${inrShort(extra)} more than ${prevLab}`,
         why: `${top.row.subCategory}: spend ▲${Math.round(top.spendUp)}%, ROAS ${x2(top.roasPrev)} → ${x2(top.roasNow)} (▼${Math.abs(Math.round(top.roasDown))}%).${sale ? ` ${prevLab} was ${sale.name}, so part of the ROAS drop is the sale, not the ads.` : ''}`,
         action: sale ? `Hold ${nameList(kept.map(x => x.row.subCategory), N)} at today's budget and re-check after a normal week before adding more.` : `Return budget on ${nameList(kept.map(x => x.row.subCategory), N)} to last period's level.`,
-        impactInr: weekly,
+        impactInr: weekly, impactKind: 'atRisk', impactPer: 'week',
         button: exportButton('Export products', () => kept.map(x => ({ Category: x.row.category, Product: x.row.subCategory, Spend: Math.round(x.row.spend), 'Spend change %': Math.round(x.spendUp), 'ROAS now': +x.roasNow.toFixed(2), 'ROAS before': +x.roasPrev.toFixed(2), 'Extra spend': Math.round(x.extra), 'Extra spend per week': Math.round(x.weekly) })), `${A.exportName}_spend_up_roas_down_${scopeTag}.csv`),
       }))
     }
@@ -165,7 +165,7 @@ export function buildAdsActions(m) {
         problem: `${kept.length} channel${kept.length === 1 ? '' : 's'} run below breakeven ROAS: ${nameList(kept.map(r => `${r.label} ${x2(r.roas)} vs ${x2(r.be)}`), N)}`,
         why: `${top.label} spent ${inrShort(top.spend)} and was ${inrShort(top.loss)} above what its margin covers.`,
         action: `Move budget from ${nameList(kept.map(r => r.label), N)} to channels that sit well above breakeven.`,
-        impactInr: kept.reduce((s, x) => s + x.weekly, 0),
+        impactInr: kept.reduce((s, x) => s + x.weekly, 0), impactKind: 'loss', impactPer: 'week',
         button: exportButton('Export channels', () => kept.map(r => ({ Channel: r.label, Spend: Math.round(r.spend), Revenue: Math.round(r.rev), ROAS: +r.roas.toFixed(2), 'Breakeven ROAS': +r.be.toFixed(2), 'Above what margin covers': Math.round(r.loss) })), `${A.exportName}_channels_${scopeTag}.csv`),
       }))
     }
@@ -186,7 +186,7 @@ export function buildAdsActions(m) {
           problem: `${nameList(kept.map(r => r.label), N)} ${kept.length === 1 ? 'returns' : 'return'} well above breakeven: ${nameList(kept.map(r => `${x2(r.roas)} vs ${x2(r.be)}`), N)}`,
           why: `${top.label} spent ${inrShort(top.spend)}${top.prevSpend > 0 ? ` (${top.spend >= top.prevSpend ? '▲' : '▼'}${Math.abs(Math.round((top.spend / top.prevSpend - 1) * 100))}% vs ${prevLab})` : ''}, so there is room before returns fall to breakeven.`,
           action: `Raise ${nameList(kept.map(r => r.label), N)} budgets by ${A.scaleExtraSpendPct}% and watch ROAS for a week.`,
-          impactInr: kept.reduce((s, x) => s + x.weekly, 0),
+          impactInr: kept.reduce((s, x) => s + x.weekly, 0), impactKind: 'atRisk', impactPer: 'week',
           button: exportButton('Export channels', () => kept.map(r => ({ Channel: r.label, Spend: Math.round(r.spend), ROAS: +r.roas.toFixed(2), 'Breakeven ROAS': +r.be.toFixed(2), 'Profit upside per week': Math.round(r.weekly) })), `${A.exportName}_scale_channels.csv`),
         }))
       }
@@ -205,7 +205,7 @@ export function buildAdsActions(m) {
         problem: `${lbl(m, `${kept.length} product${kept.length === 1 ? '' : 's'} ${pl(kept.length, 'returns', 'return')} well above breakeven with flat or lower spend`)}: ${nameList(kept.map(x => x.row.subCategory), N)}`,
         why: `${top.row.subCategory} returns ${x2(top.row.roas)} against a ${x2(top.be)} breakeven${top.spendChg != null ? `, spend ${top.spendChg >= 0 ? '▲' : '▼'}${Math.abs(Math.round(top.spendChg))}% vs ${prevLab}` : ''}. Upside assumes today's ROAS holds, which it rarely does at higher spend.`,
         action: `Raise bids or budget on ${nameList(kept.map(x => x.row.subCategory), N)} by ${A.scaleExtraSpendPct}% and keep stock behind them.`,
-        impactInr: kept.reduce((s, x) => s + x.weekly, 0),
+        impactInr: kept.reduce((s, x) => s + x.weekly, 0), impactKind: 'atRisk', impactPer: 'week',
         button: exportButton('Export products', () => kept.map(x => ({ Category: x.row.category, Product: x.row.subCategory, Spend: Math.round(x.row.spend), ROAS: +x.row.roas.toFixed(2), 'Breakeven ROAS': +x.be.toFixed(2), 'Spend change %': x.spendChg == null ? '' : Math.round(x.spendChg), 'Profit upside per week': Math.round(x.weekly) })), `${A.exportName}_scale_products_${scopeTag}.csv`),
       }))
     }

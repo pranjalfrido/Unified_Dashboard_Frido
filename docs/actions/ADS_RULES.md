@@ -28,3 +28,5 @@ Skipped, to avoid repeating a line the page already shows or because the data is
 ## Round 2 (review of 24 Dec)
 
 Campaign cards (no-sales, below-breakeven) now name the campaign with the product it advertises, e.g. "SP-Heel (Heel Protector)" (first product of the campaign master's list; not repeated if the name already has it). Ads cards name products by sub-category, never SKU codes, so `skuLabel` is not needed. Every business card already carries ₹ a week; the grey "spend not linked to a product" data check has no ₹ (unmapped spend is not a loss). Cap 6 with "Show all N" on desktop and phone (the page-level max of 5 / 3 was removed). No reorder numbers on Ads.
+
+Round 3 kinds (all per week): loss-products, no-sales, campaigns-below-BE, channels-below-BE = loss; spend-up-ROAS-down (extra spend to take back) = atRisk; scale-up cards (good) = atRisk basis, shown as "upside".

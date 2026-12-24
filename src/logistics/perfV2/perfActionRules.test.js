@@ -37,8 +37,24 @@ describe('courier and count lead the problem line, ₹ from GMV / shipments', ()
     const by = [{ courier_group: 'Bluedart', critical_stuck: 2421, total: 60000 }, { courier_group: 'Delhivery', critical_stuck: 407, total: 40000 }]
     const a = stuckAction({ kpis: fwdK({ total_value: 100000 * 1000 }), byCourier: by })
     expect(a.problem.startsWith('Bluedart: 2,421 stuck. Escalate.')).toBe(true)
-    expect(a.impactInr).toBe(2828 * 1000)
+    expect(a.impactKind).toBe('held'); expect(a.impactPer).toBe('once')
+    expect(a.impactInr).toBeCloseTo(2421 * 1000 * 0.08 + 407 * 1000 * 0.08, 0)   // parcels x AOV x overall RTO % (no courier RTO in the rows)
+    expect(a.why).toContain('AOV')
+    const own = stuckAction({ kpis: fwdK({ total_value: 100000 * 1000 }), byCourier: [{ ...by[0], rto: 6000, total: 60000 }, by[1]] })
+    expect(own.impactInr).toBeCloseTo(2421 * 1000 * 0.1 + 407 * 1000 * 0.08, 0)   // Bluedart's own 10% RTO
     expect(stuckAction({ kpis: fwdK(), byCourier: by }).impactInr).toBeNull()
+  })
+})
+
+describe('every ₹ card carries a kind and period', () => {
+  it('RTO mix and COD are loss per month when the range is known, held cards are held/once', () => {
+    const rows = [cz('Big', 'A', 20000, 1400), cz('Big', 'B', 50000, 6000), cz('Small', 'A', 20000, 1000), cz('Small', 'B', 10000, 600)]
+    const r = { start: '2026-12-01', end: '2026-12-10' }
+    const a = rtoAboveMixAction({ kpis: fwdK(), byCourierZone: rows }, r)
+    expect(a.impactKind).toBe('loss'); expect(a.impactPer).toBe('month')
+    expect(rtoAboveMixAction({ kpis: fwdK(), byCourierZone: rows }).impactPer).toBe('once')
+    const e = eddZoneAction({ kpis: fwdK({ total_value: 1e8 }), byCourierZone: [cz('Bluedart', 'B', 6000, 300, 3000, 2500), cz('Other', 'A', 20000, 1000, 19000, 800)] })
+    expect(e.impactKind).toBe('held'); expect(e.impactPer).toBe('once')
   })
 })
 
