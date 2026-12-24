@@ -32,6 +32,16 @@ describe('stuck shipments', () => {
   it('does not fire below the count floor', () => { expect(stuckAction({ kpis: fwdK(), byCourier: [{ courier_group: 'X', critical_stuck: 40 }] })).toBeNull() })
 })
 
+describe('courier and count lead the problem line, ₹ from GMV / shipments', () => {
+  it('stuck card starts with the courier, count and verb; ₹ = stuck x average order value', () => {
+    const by = [{ courier_group: 'Bluedart', critical_stuck: 2421, total: 60000 }, { courier_group: 'Delhivery', critical_stuck: 407, total: 40000 }]
+    const a = stuckAction({ kpis: fwdK({ total_value: 100000 * 1000 }), byCourier: by })
+    expect(a.problem.startsWith('Bluedart: 2,421 stuck. Escalate.')).toBe(true)
+    expect(a.impactInr).toBe(2828 * 1000)
+    expect(stuckAction({ kpis: fwdK(), byCourier: by }).impactInr).toBeNull()
+  })
+})
+
 describe('EDD miss by courier x zone', () => {
   const rows = [cz('Bluedart', 'B', 6000, 300, 3000, 2500), cz('Bluedart', 'D', 8000, 400, 6000, 2000), cz('Delhivery', 'B', 100, 5, 40, 60), cz('Other', 'A', 20000, 1000, 19000, 800)]
   it('fires for the lanes well above the blended miss and ignores thin lanes', () => {

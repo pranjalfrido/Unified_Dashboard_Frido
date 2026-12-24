@@ -91,7 +91,7 @@ function AlertsCard() {
   return (
     <>
       {errs.rf && !rf && <Note style={{ marginTop: 0, marginBottom: 6 }}>Alerts based on the rule proposals could not load. <button type="button" onClick={() => retry(['rf'])} style={{ border: 'none', background: 'none', padding: 0, color: M.green, fontWeight: 700, fontSize: 12, textDecoration: 'underline', fontFamily: 'var(--font)', cursor: 'pointer' }}>Try again</button></Note>}
-      <ActionList actions={actions} max={3} phone title="What to do" handlers={{ onNav }} />
+      <ActionList actions={actions} phone title="What to do" handlers={{ onNav }} />
     </>
   )
 }

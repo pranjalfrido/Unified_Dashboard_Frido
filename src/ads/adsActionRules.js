@@ -42,9 +42,14 @@ const keep = (list, floor = ACTION_RULES.minImpactInr) => list.filter(x => x.wee
 // Campaign (or ad-type) rows the platform reports revenue for.
 function adUnits(m) {
   const camps = (m.campaigns || []).filter(c => c.spend > 0 && !NO_REVENUE.includes(c.platform))
-  if (m.campaignsReady && (m.campaigns || []).length) return camps.map(c => ({ name: c.campaign, platform: c.platform, kind: c.adType, spend: c.spend, revenue: c.revenue || 0 }))
+  if (m.campaignsReady && (m.campaigns || []).length) return camps.map(c => ({ name: withProduct(c.campaign, c.products), platform: c.platform, kind: c.adType, spend: c.spend, revenue: c.revenue || 0 }))
   return (m.adTypes || []).filter(r => r.spend > 0 && !NO_REVENUE.includes(r.platform))
     .map(r => ({ name: `${r.platform} ${r.adType}`, platform: r.platform, kind: r.adType, spend: r.spend, revenue: r.revenue || 0, adType: true }))
+}
+// Campaign name with the product it advertises (first product of the campaign master's list), e.g. "SP-Heel-Auto (Heel Protector)".
+const withProduct = (name, products) => {
+  const p = String(products || '').split(',')[0].trim()
+  return p && !String(name).toLowerCase().includes(p.toLowerCase()) ? `${name} (${p})` : name
 }
 const beOf = (m, platform) => {
   const id = BE[platform]
@@ -213,7 +218,7 @@ export function buildAdsActions(m) {
     out.push(dataCheck({
       ...b, id: `ads-unattributed-${scopeTag}`,
       problem: `${(share * 100).toFixed(1)}% of ad spend (${inrShort(m.unattributed)}) is not linked to a product, above the ${Math.round(ADS_RULES.unattributedShare * 100)}% bar`,
-      why: un.length ? `Largest unlinked campaigns: ${nameList(un.slice(0, N).map(c => `${c.campaign} (${inrShort(c.spend)})`), N)}. Category and product ROAS ignore this spend.` : 'Category and product ROAS ignore this spend; the unlinked campaigns are in the Campaigns table.',
+      why: un.length ? `Largest unlinked campaigns: ${nameList(un.slice(0, N).map(c => `${c.campaign} (${inrShort(c.spend)})`), N)}. No ₹ a week: it is unmapped spend, not a loss. Category and product ROAS ignore this spend.` : 'Category and product ROAS ignore this spend; the unlinked campaigns are in the Campaigns table.',
       action: 'Map these campaigns to products in the campaign master.',
       button: un.length ? exportButton('Export unlinked campaigns', () => un.map(c => ({ Platform: c.platform, 'Ad type': c.adType, Campaign: c.campaign, Spend: Math.round(c.spend) })), `${A.exportName}_unlinked_campaigns_${scopeTag}.csv`) : null,
     }))

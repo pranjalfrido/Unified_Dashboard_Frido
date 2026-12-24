@@ -24,3 +24,7 @@ Skipped, to avoid repeating a line the page already shows or because the data is
 - "0 orders in 7 days" per campaign: the page loads range totals only, so the rule is "no revenue in the range".
 - Ad-type below breakeven uses the platform's attributed revenue against a total-sales breakeven, so it reads low; the card says so.
 - Link buttons / Simulate: the page has no filter intake for deep links, the export carries the named rows.
+
+## Round 2 (review of 24 Dec)
+
+Campaign cards (no-sales, below-breakeven) now name the campaign with the product it advertises, e.g. "SP-Heel (Heel Protector)" (first product of the campaign master's list; not repeated if the name already has it). Ads cards name products by sub-category, never SKU codes, so `skuLabel` is not needed. Every business card already carries ₹ a week; the grey "spend not linked to a product" data check has no ₹ (unmapped spend is not a loss). Cap 6 with "Show all N" on desktop and phone (the page-level max of 5 / 3 was removed). No reorder numbers on Ads.
