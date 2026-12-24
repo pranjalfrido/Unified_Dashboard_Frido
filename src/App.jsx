@@ -50,6 +50,7 @@ import { publishPhoneHeaderExtras } from './shell/phoneHeaderExtras.js'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
 import { supabase } from './supabase.js'
 import { overviewSectionsFor, OVERVIEW_ALL_SECTIONS } from './overview/sectionAccess.js'
+import { registerActionRouter } from './actions/actionNav.js'
 import { hasPermission, normalizeTabs, productCostSources, PC_KEYS } from './permissionTree.js'
 import { wantsSalesData, wantsAlerts, isRefused } from './fetchGate.js'
 import PnLPage from './pnl/PnLPage.jsx'
@@ -93,6 +94,10 @@ try {
 import { PerfHeadV2, PerfStripV2 } from './logistics/perfV2/PerfHeadV2.jsx'
 import { Callout, Bullets, TatSectionV2, WeightSectionV2, AgeingSectionV2, ReasonsSectionV2, NdrSectionV2 } from './logistics/perfV2/PerfSectionsV2.jsx'
 import { headlineBullets, courierCallouts } from './logistics/perfV2/perfInsights.js'
+import { ACTION_LOGISTICS } from './config/metricTargets.js'
+import { buildPerfActions } from './logistics/perfV2/perfActionRules.js'
+import ActionList from './actions/ActionCard.jsx'
+import { usePublishActions } from './actions/useActions.js'
 import { PERF_SHORT } from './logistics/perfV2/perfShort.js'
 import { rangeShort } from './logistics/perfV2/perfFmt.js'
 import ColGroupRow from './logistics/perfV2/ColGroupRow.jsx'
@@ -117,7 +122,7 @@ import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
 import FilterDrawer from './shell/FilterDrawer.jsx'
 import { chipsFor, useInlineFlyout } from './shell/filterKit.js'
 import AdsDesktopV2 from './ads/desktop/AdsDesktopV2.jsx'
-import { breakevenOf, PNL_ID, ADS_V2_TABS, AD_CHANNELS } from './ads/desktop/adsV2Data.js'
+import { breakevenOf, PNL_ID, ADS_V2_TABS, AD_CHANNELS, channelTableRows } from './ads/desktop/adsV2Data.js'
 import SalesOverallV2 from './sales/desktop/SalesOverallV2.jsx'
 import ReturnAnalysisV2 from './sales/desktop/ReturnAnalysisV2.jsx'
 import ChannelTabV2 from './sales/desktop/ChannelTabV2.jsx'
@@ -129,7 +134,10 @@ import SectionHeading from './shell/SectionHeading.jsx'
 import { plainTitle } from './shell/plainTitle.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, NEW_LAYOUT_DEFAULT } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
+import TopActions from './overview/desktop/TopActions.jsx'
+import { useTopActions } from './overview/desktop/useTopActions.js'
 import SalesMobileView from './sales/SalesMobileView.jsx'
+import { useSalesActions, SalesActionsProvider } from './sales/useSalesActions.js'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
 import { resolvedAggOf, resolvedAggWhere, resolvedBySkuOf } from '../api/_resolvedAgg.js'
 import { DetailGate } from './DetailGate.jsx'
@@ -1222,6 +1230,10 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onFilterUI, lFilters, lActiveCount, opts, fetchLogistics, loading])
 
+  // Action cards (Logistics Performance): built from the loaded data only; also published for the Overview "Top actions".
+  const perfActions = useMemo(() => (data ? buildPerfActions(data) : []), [data])
+  usePublishActions('logistics', perfActions, rangeShort(filters.start, filters.end))
+
   if (logMobile) {
     // LOGISTICS_MOBILE_REDESIGN_PROMPT.md §2: same data and page state, mobile cards.
     return (
@@ -1235,7 +1247,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         {!data && !(error && !rawData && !staleData) && <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading logistics" /></div>}
         {error && !rawData && !staleData && <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={fetchLogistics} /></div>}
         {data && (
-          <PerfMobile data={data} prevData={prevData} breakdownSrc={breakdownSrc} filters={filters} lFilters={lFilters}
+          <PerfMobile actions={perfActions} data={data} prevData={prevData} breakdownSrc={breakdownSrc} filters={filters} lFilters={lFilters}
             sc={{ cSelected, setCSelected, cPrimary, setCPrimary, cView, cDrill, cTier, setCTier, cPayment, setCPayment }}
             rtoAgeingBase={rtoAgeingBase} setRtoAgeingBase={setRtoAgeingBase} ndrPayFilter={ndrPayFilter} setNdrPayFilter={setNdrPayFilter} />
         )}
@@ -1366,6 +1378,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         )}
 
         {v2on && stands.length > 0 && <div className="xg-stcard"><h3>What stands out<span>{rangeShort(filters.start, filters.end)} vs the previous period</span></h3><Bullets items={stands} title="Highlights" /></div>}
+        {v2on && perfActions.length > 0 && <ActionList actions={perfActions} max={ACTION_LOGISTICS.maxActions} title="What to do" className="ac-desk" />}
         {/* ── Monthly Trend + Courier TAT ── */}
         {!v2on && <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />}
         <div style={{ display: v2on || secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
@@ -6046,7 +6059,7 @@ const WideCard = ({ span = 12, children, style }) => (
   </div>
 )
 
-function OverviewPage({ sections, accessFailed, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
+function OverviewPage({ can, sections, accessFailed, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
   // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
   const sec = sections || OVERVIEW_ALL_SECTIONS
   const [productSearch, setProductSearch] = useState('')
@@ -6408,6 +6421,7 @@ function OverviewPage({ sections, accessFailed, hideSalesTrend = false, hideChan
   const ovLRange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
   const fwdM = useForwardLogistics(ovLRange, ovMobile && !!sec.logistics)
   const revM = useReverseLogistics(ovLRange, ovMobile && !!sec.logistics)
+  const topActionsM = useTopActions({ data, filters, invSnapshotData, fwd: fwdM, sec, can, prevState: salesPrevD }) // phone Top actions (same list as the desktop)
 
   // Channel Scorecard, mobile: the desktop cards' own per-channel figures, pre-formatted.
   const scorecardChannels = sortedCh.map(([ch, v]) => {
@@ -6485,6 +6499,7 @@ function OverviewPage({ sections, accessFailed, hideSalesTrend = false, hideChan
     // Plain section labels (not collapsible): every section is always shown.
     return (
       <div className="ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 24 }}>
+        <TopActions actions={topActionsM} phone />
         {sec.sales && <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
           layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} fillLast
           note={ovHm?.partial ? <InfoStrip text={`Today is partial: ▲/▼ compare ${ovHm.k} complete day${ovHm.k === 1 ? '' : 's'} with the first ${ovHm.k} of the previous period, and today is left out of the pace.`} /> : null} />}
@@ -9076,7 +9091,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
   // the values computed above exactly as the desktop tiles below use them.
   // Opt-in desktop layout (admin "Use new layout"): same numbers, new presentation. Never computed on phone/tablet or for the old layout.
   if (v2 && !salesMobile) {
-    return <SalesOverallV2 data={data} filters={{ start: rangeStart, end: rangeEnd }} prevState={prevState} logos={CHANNEL_LOGOS} onOpenChannel={key => { const t = TABS.find(x => x.ch === key); if (t) onOpenChannel(t.id) }}
+    return <SalesOverallV2 allowedTabs={allowedTabs} data={data} filters={{ start: rangeStart, end: rangeEnd }} prevState={prevState} logos={CHANNEL_LOGOS} onOpenChannel={key => { const t = TABS.find(x => x.ch === key); if (t) onOpenChannel(t.id) }}
       geoFull={kind => { const { enrichedStates, enrichedCities } = allGeoInputs(); return kind === 'cities'
         ? <ShopifyGeoRichTable title="All cities" rows={enrichedCities} firstKey="city" firstLabel="City" formatFirst={v => v ? v.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : v} showRTO={false} showAOV={false} showASP={false} hideExport />
         : <ShopifyGeoRichTable title="All states" rows={enrichedStates} firstKey="state" firstLabel="State" formatFirst={v => v ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() : v} showRTO={false} showAOV={false} showASP={false} hideExport /> }}
@@ -12878,6 +12893,14 @@ function AdsTab({ data, filters = {}, selPlatform, setSelPlatform, allowedTabs, 
             watch={watchM} dayRows={isCredM ? [] : adsDayRows} series={adsSeries} monthly={adsMonthly} shareRows={adsShareRows} pacing={adsPacing}
             overview={overview} amazonSplit={amazonSplit} unattributed={isCredM ? 0 : adsUnattributed} totalSpend={totalSpend}
             catRows={catRowsM} prodRows={isCredM ? cv.prods.map(r2 => ({ category: r2.cat, subCategory: r2.name, spend: r2.spend, revenue: r2.rev })) : [...adsProductRows, ...adsExtraRows.map(r2 => ({ ...r2, subCategory: r2.label }))]}
+            actionModel={isCredM || isCatFiltered ? null : (() => {
+              const platsM = !selPlatform ? null : isD2C ? d2cPlatforms : [selPlatform]
+              return {
+                tab: selPlatform, tabLabel: chLabel, start: filters.start, end: filters.end, watch: watchM, productRows: adsProductRows, beByProd: selPlatform ? adsBeRoas : overallBeProdM, prevByProd: adsPrevByProd,
+                adTypes: (ads.byAdType || []).filter(r2 => !platsM || platsM.includes(r2.platform)), unattributed: adsUnattributed, totalSpend, tabBE: tabBeM,
+                channelBE: chBeM, channelRows: !selPlatform ? channelTableRows({ totals, prevTotals, netRev: platformNetRev, prevNetRev: prevPlatformNetRev, credSpend: credAdditionalSpend, data, be: chBeM, ordersReady: false }).rows : [],
+              }
+            })()}
             beRoas={selPlatform ? adsBeRoas : overallBeProdM} pendingNote={adsPendingNote} beNote={roasBe ? { text: roasBe.text.replace(/^BE /, ''), color: roasBe.color } : null} />
         </div>
       </div>
@@ -16553,6 +16576,8 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   const prevState = useMemo(() => ({ ...(prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev,
     // channel tabs: each channel's own region / tier / SKU rows come from the detail phase too
     ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev, ...(dv.off ? { off: { ...(v.off || {}), ...dv.off } } : {}) } : v] })) } } : prevFast), needDetail: needPrevDet }), [prevFast, prevDet, needPrevDet])
+  // Action cards on the phone (the desktop layouts compute their own): SalesMobileView reads the list from this context
+  const phoneSalesActions = useSalesActions({ enabled: phoneSales && !desktopV2, data, filters, prevState, id: activeTab, offlineSub, amzView: channelView, allowedTabs, pageKey: 'sales-phone' })
 
   // Return Analysis opened from Sales → D2C (the phone entry card or "⋯"): remember the D2C sub-tab
   // and scroll position so the page's back arrow (or Back) returns to the same spot.
@@ -17842,6 +17867,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   if (!filteredData) return null
   return (
     <SalesPrevContext.Provider value={prevState}>
+    <SalesActionsProvider value={phoneSalesActions}>
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Tab bar */}
       {(desktopV2 ? ch => <ScrollTabs activeKey={activeTab} right={rightCtl}>{ch}</ScrollTabs> : ch => <div className="sales-tabs">{ch}</div>)(
@@ -17893,6 +17919,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
         {activeTab === 'cx' && <CXTab data={filteredData} />}
       </div>
     </div>
+    </SalesActionsProvider>
     </SalesPrevContext.Provider>
   )
 }
@@ -21546,6 +21573,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // chip; dismissing it only clears the chip itself (there's no applied filter to clear, since
   // filter-restoration isn't in scope for Phase 1 — see comment above).
   const navAlert = (nav, title) => { if (nav?.page) { goTo(nav.page, nav.sub, nav.sub2, true); setFromAlert(title || null) } }
+  useEffect(() => { registerActionRouter(goTo) }) // action-card buttons (src/actions) open pages through the same router
 
   const { page, sub: urlSub, sub2: urlSub2 } = parseUrl(location.pathname)
   const invTab = page === 'inventory' ? (urlSub || 'health') : 'health'
@@ -22874,9 +22902,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 sections={ovSections} accessFailed={ovAccessFailed} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                ? <OverviewDesktopV2 can={k => !!profile?.is_admin || hasPermission(allowedTabs, k)} sections={ovSections} accessFailed={ovAccessFailed} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
                     legacy={<OverviewPage sections={ovSections} accessFailed={ovAccessFailed} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
-                : <OverviewPage sections={ovSections} accessFailed={ovAccessFailed} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
+                : <OverviewPage can={k => !!profile?.is_admin || hasPermission(allowedTabs, k)} sections={ovSections} accessFailed={ovAccessFailed} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
           {page === 'sales' && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} eboSubChannelFromUrl={eboSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}

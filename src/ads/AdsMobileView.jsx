@@ -23,6 +23,7 @@ import { BE_COLOR } from './desktop/adsV2Data.js'
 import { DetailGate } from '../DetailGate.jsx'
 import { CardState } from '../shell/Skeleton.jsx'
 import { useDetailReady } from '../detailPhase.js'
+import AdsActions from './AdsActions.jsx'
 
 // Ads below 1024px (ADS_MASTER_PLAN.md Part B §3, mockups/ads_mockup.html phone). Display only: AdsTab
 // passes the same values its laptop cards / tables show. Order: master card → watchlist → daily spend →
@@ -35,7 +36,7 @@ const x2 = v => (v != null && isFinite(v) ? `${v.toFixed(2)}x` : '—')
 export default function AdsMobileView({
   channel, metrics, trendRows, start, end, fmt,
   watch, dayRows, series, monthly, shareRows, pacing, overview, amazonSplit,
-  unattributed, totalSpend, catRows, prodRows, beRoas, pendingNote, credMode = false, beNote = null,
+  unattributed, totalSpend, catRows, prodRows, beRoas, pendingNote, credMode = false, beNote = null, actionModel = null,
 }) {
   const bp = useBreakpoint()
   // Watchlist, daily-by-channel revenue and category / product spend come from the ads_detail group
@@ -79,6 +80,8 @@ export default function AdsMobileView({
       <MasterTrendCard key={channel} metrics={metrics} rawRows={trendRows} groupTrend={groupSumTrend} start={start} end={end} layout={layout} fillLast={credMode} summary={credMode ? <div style={{ height: 0 }} /> : null} />
 
       {beNote && <div style={{ background: M.card, borderRadius: M.radius.card, padding: '10px 16px', boxShadow: M.cardShadow, fontSize: 13, fontWeight: 600, color: beNote.color }}>Breakeven ROAS {beNote.text}</div>}
+
+      {detailReady && actionModel && !credMode && <AdsActions model={actionModel} phone />}
 
       {!credMode && !detailReady && <DetailGate phase="ads_detail" label="Loading watchlist & daily spend" height={200} />}
       {detailReady && watch && <WatchlistCard result={watch} channel={channel} variant="mobile" title="Ads watchlist" onOpenRule={setRuleOpen} />}

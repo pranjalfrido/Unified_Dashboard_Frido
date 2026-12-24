@@ -289,3 +289,216 @@ export const returnPctByChannel = {
 // Status ('good' | 'warn' | 'bad' | null) for the desktop keys above; null target or value = neutral.
 export const desktopStatus = statusFor
 export const channelReturnStatus = (channelKey, value) => (returnPctByChannel[channelKey] ? statusFor('returnPct', value, { channel: channelKey }) : null)
+
+
+// ── Action cards (docs: navigator_handoff/laptop_polish/ACTIONABLE_INSIGHTS_PLAN.md) ─────────────────────────────────────────
+// Every threshold an action rule uses lives here. "// proposed" = no value in the plan: a conservative default, to be confirmed.
+// Each page has its own block (ACTION_<PAGE>) so page work never touches another page's numbers.
+export const ACTION_RULES = {
+  topActions: 5,              // Overview "Top actions": how many, across pages
+  minImpactInr: 10000,        // proposed: an action whose ₹ impact is known and below this is not shown
+  daysPerWeek: 7,
+}
+
+export const ACTION_OVERVIEW = {
+}
+
+export const ACTION_SALES = {
+  // Channel gross down: plan "at least 10%, or at least 5% and ₹50 L+" (same numbers as the Overview Needs attention rule)
+  dropPct: 10, dropSoftPct: 5, dropSoftInr: 5000000,
+  minChangeInr: 100000,        // proposed: a channel / SKU change under ₹1 L is noise (audit: SKU bar ₹1 L)
+  minPrevInr: 500000,          // proposed: the previous period must be at least ₹5 L, so a tiny channel's % swing is not an action
+  skuDropPct: 25,              // plan: SKU down at least 25%
+  skuMinPrevInr: 200000,       // proposed: the SKU sold at least ₹2 L in the previous period
+  stockDrivenShare: 40,        // proposed: when this % of the biggest SKU drops are Low / Critical / out of stock the driver is stock
+  lowStock: ['Out of Stock', 'Critical', 'Low'],
+  topSkus: 5,
+  // Sale-period guard: a previous period that overlaps one of these windows is not a normal week, so "down vs previous" demand rules stay quiet.
+  saleGuardMinDays: 3,         // proposed: overlap days that make the previous period a sale period
+  saleWindows: [               // proposed: no sale calendar exists in the code (vc-event-calendar.json is empty); edit this list
+    { name: 'Black Friday sale', start: '2026-11-20', end: '2026-11-30' },
+    { name: 'Diwali sale', start: '2026-11-01', end: '2026-11-10' },
+    { name: 'Christmas sale', start: '2026-12-20', end: '2026-12-26' },
+    { name: 'Republic Day sale', start: '2026-01-19', end: '2026-01-26' },
+    { name: 'Black Friday sale', start: '2025-11-20', end: '2025-11-30' },
+  ],
+  // Return % above the bar: the channel's own red limit (returnPctByChannel); impact = the part above the bar.
+  // Product-level bar (Return analysis): a product this far over is named even when the channel as a whole is under its limit.
+  productReturnPct: 15,        // proposed
+  productMinLostInr: 500000,   // proposed: ₹5 L lost to returns / cancels in the range
+  // D2C Return analysis page limits (the red numbers the page itself shows: ReturnAnalysisV2 LIMITS)
+  returnLimits: { cancelPct: 4, rtoPct: 12, cirPct: 12, exchangePct: 8, totalReturnPct: 25 },
+  codGapPts: 10,               // proposed: COD total return % above prepaid by this many points
+  codMinSharePct: 10,          // proposed: COD must be at least this % of gross
+  wrongItemMinInr: 100000,     // proposed: wrong / missing item returns of at least ₹1 L
+  exchangeBarPct: 15,          // page rule (exchTone): Exch % >= 15 is red
+  exchangeMinInr: 100000,      // proposed
+  cancelUnknownPct: 20,        // proposed: more than this % of cancels with no cancel date is a Data check
+  zeroMinAvgOrders: 5,         // proposed: a channel that averages at least this many orders a day but shows 0 on the latest day
+  // Pace: only when a monthly target is loaded (none exists in the data today, so the rule stays silent)
+  paceBehindPct: 5,            // proposed
+}
+
+export const ACTION_ADS = {
+  // Existing bars are reused as they are: ADS_RULES.minSpend (product floor), noSalesSpend / noSalesRoas, unattributedShare,
+  // roasDropPct / roasDropMinSpend. Every ₹ impact is per week: a range total divided by its days x ACTION_RULES.daysPerWeek.
+  campaignMinSpend: 25000,       // proposed: a campaign / ad type needs this ₹ spend in the range to be called below breakeven or no-sales
+  campaignNoSalesMinSpend: 10000, // proposed: spend with zero revenue above this = pause (same ₹ as ADS_RULES.noSalesSpend)
+  spendUpPct: 25,                // proposed: 'spend up, ROAS down': spend ▲ at least this % vs the previous period
+  channelBeTolerancePct: 2,      // proposed: a channel within this % below its breakeven is marginal, not flagged
+  scaleRoasAboveBePct: 50,       // plan: 'ROAS well above breakeven' = +50% or more (the same 'well above' step the page caption uses)
+  scaleMinSpend: 20000,          // proposed: a product / channel needs this ₹ spend to be a scale-up candidate (below it the ₹ is noise)
+  scaleSpendMaxUpPct: 10,        // proposed: 'spend flat or down': spend ▲ at most this % vs the previous period
+  scaleExtraSpendPct: 20,        // proposed: the upside is counted on this % more spend at today's ROAS
+  saleWindows: [                 // proposed: a previous period that overlaps one of these is a sale, so 'down vs previous' is partly seasonal
+    { name: 'Black Friday', start: '2026-11-20', end: '2026-11-30' },
+  ],
+  namesShown: 3,
+  exportName: 'ads_actions',
+}
+
+export const ACTION_PNL = {
+  perMonthDays: 30,           // P&L ₹ impacts are the selected period scaled to 30 days (so cards compare across period lengths)
+  sndPctMax: 25,              // S&D above this % of net: check weight slab / courier (plan: audit extra, works without COGS)
+  cogsOverNetPct: 100,        // COGS above this % of net = data problem, not a business action
+  scaleCm2Mult: 2,            // proposed: a product "scales" when CM2 % is at least this multiple of the tab's CM2 target
+  scaleMinRoas: 3,            // proposed: and ROAS is at least this
+  maxNames: 3,                // products named in a sentence
+  maxExportRows: 200,
+}
+
+export const ACTION_INVENTORY = {
+  // Health: reorder top sellers (plan H1)
+  topSellers: 50,                                   // the plan: top 50 SKUs by avg sale
+  reorderStatuses: ['Out of Stock', 'Critical', 'Low'],
+  targetDays: 30,                                   // days of sale a PO should cover: same 30 days the feed's `inventoryShort` uses
+  reorderMinUnits: 100,                             // proposed: a reorder under this many units is not worth a card line
+  // Transfer instead of buy (plan H2)
+  transferLocMinSale: 5,                            // location avg sale per day (audit)
+  transferMinExcess: 500,                           // donor warehouse holds at least this many units (plan)
+  transferKeepDays: 45,                             // donor keeps this many days of its own sale: the page's Excess bar
+  transferMinQty: 100,                              // proposed
+  // Overstock / dead (plan H3)
+  overstockMinUnits: 1000,                          // plan: Excess SKU with >= 1,000 units
+  overstockSkusNamed: 3,
+  // Allocation off band (plan H4)
+  allocMinAvgSale: 500,                             // audit: warehouse avg sale per day, keeps CHN (64/day) out as noise
+  // Raw stock not ready to ship (audit)
+  rawMinUnits: 500,                                 // audit
+  rawCoverDays: 7,                                  // audit: ready-to-ship under 7 days of sale
+  // Lead time longer than cover (plan H8)
+  leadMinSale: 5,                                   // proposed: SKU sells at least this many units a day
+  leadStatuses: ['Out of Stock', 'Critical'],
+  // Out of stock loss (plan O1, O2, O3)
+  oosTopN: 10,                                      // plan: top 10 SKUs by daily loss
+  oosLongMinSkus: 5,                                // proposed: fewer SKUs out for > OOS_RULES.longDays are not a pattern
+  oosStockMinUnits: 20,                             // proposed: OOS yet stock on hand: ignore a handful of units
+  oosStockMinDailyLoss: 1000,                       // proposed: ₹ a day, SKUs under this are not listed
+  // Inward (plan I2, I3, I1)
+  rejectMinPct: 3,                                  // plan (audit): vendor rejection at or above this %
+  rejectBadPct: 10,                                 // proposed: at or above this the card is red
+  rejectMinUnits: 500,                              // plan (audit): received + rejected units
+  internalVendor: /(_INTERNAL|INTERNAL_|b2b_ret|VADGAON_RETURN|VADGAON_RET)/i, // pseudo vendors (internal transfers / returns), not suppliers
+  overInwardMinUnits: 2000,                         // audit
+  overInwardSalesShare: 0.25,                       // audit: sold under 25% of what came in
+  unmappedMinUnits: 100,                            // same floor as the existing Inward line
+  // Incoming (open POs, plan I5)
+  lateMinPending: 200,                              // proposed: pending pieces overdue per vendor
+  lateVendorsNamed: 3,
+  // Sales & allocation (plan S1, S2, S4)
+  routeMinUnits: 500,                               // proposed: avoidable far-shipped units needed for the card
+  placeMinUnits: 500,                               // proposed
+  surgeMinUnits: 100,                               // proposed: riser SKU sells at least this many units on the last day
+  surgeMinGrowthPct: 100,                           // proposed: and at least doubled
+  surgeCoverDays: 3,                                // proposed: ready-to-ship cover under this many days
+  namedSkus: 3,
+}
+
+export const ACTION_LOGISTICS = {
+  roundTripInr: 180,          // proposed (audit): freight lost on one extra RTO (forward + return leg), used for the ₹ on RTO cards
+  rtoMix: { minExcess: 100, minShare: 0.03 },       // courier RTO above what its zone mix expects: at least 100 excess RTOs (audit floor) on a courier with 3%+ of volume; gap from PERF_RULES.rtoGapPts
+  stuck: { minCount: 100, minShare: 0.2, maxNames: 3 },  // proposed: shipments in transit more than 5 days past EDD (critical_stuck) per courier; names couriers with 100+ or 20%+ of the stuck total
+  edd: { minVolume: 300, maxNames: 2 },               // courier x zone with 300+ shipments and EDD miss 3+ pts above blended (PERF_RULES.eddGapPts)
+  cod: { rtoMult: 3, minCodShareOfRto: 60, targetRtoPct: 12 },  // COD RTO % at least 3x prepaid and COD at least 60% of RTOs (plan); target 12% from the audit
+  reverse: { cancelledPct: 5, slowShare5d: 40, minShare: 0.03 }, // reverse: cancelled pickups 5%+ (existing "Failed pickups" line); 5+ day in-transit share 40%+ is slow // proposed (40)
+  ndr: { minOpen: 100, minShare: 0.02 },              // open NDRs (not delivered, not RTO) of 100+ on a courier x payment above blended NDR %
+  dataCheck: { reasonCoveragePct: 80 },               // proposed: RTO reasons recorded for under 80% of RTOs is a data problem, not an action
+  reasons: { rejected: 5, unreachable: 4, mismatch: 3, delayed: 3, outOfArea: 2, maxLines: 4 },  // proposed: min % of RTO for the new "What to act on" lines (the original 4 keep their mins in perfInsightRules.js); at most 4 lines shown (was 3)
+  maxActions: 5,
+}
+
+export const ACTION_LOGISTICS_COST = {
+  lfl: { minN: 50, gapPct: 10, maxNames: 2 },         // same lane (zone, slab, leg): both couriers 50+ parcels, 10%+ apart (COST_RULES.lfl.gapPct)
+  overWeight: { watchPct: 30, gapPts: 5, minImpactInr: 100000 },   // billed in a heavier slab than declared: above 30% or 5+ pts over blended; minImpactInr proposed (1 L over the months shown)
+  drift: { minPct: 15, minCpsPct: 5, minMonths: 2, minKgBase: 10000 },           // proposed: cost per kg up 15%+ (page watches 5%) since the first month with 100+ parcels, cost per parcel also up 5%+ (else it is lighter parcels in the mix, not a rise); 10,000+ kg in the latest full month
+  lane: { minTrips: 8, minVarianceInr: 100000 },      // FTL/PTL lane billed above its rate card: 8+ priced trips (plan), at least 1 L over card // proposed (1 L)
+  vendor: { shareWatch: 0.6, minTrips: 10 },          // one transporter above 60% of FTL/PTL spend (COST_RULES.freight.topShareWatch); benchmark vehicle needs 10+ trips // proposed (10)
+  tpl: { gapMult: 1.25, minUnits: 5000, minImpactInr: 100000 },    // 3PL partner 1.25x blended per unit (COST_RULES.tplPartner.gapMult); 5000+ units // proposed
+  data: { unpricedPct: 2, badZoneN: 1000 },           // proposed: unpriced invoice lines worth 2%+ of the spend, or 1,000+ rows with a bad zone, raise a Data check
+  maxActions: 5,
+}
+
+export const ACTION_CUSTOMER = {
+  // Overview
+  ltvCacMarginMin: 3,         // O1: LTV:CAC on margin below this (same bar as INTEL_RULES.overview.ltvCacTarget and CUSTOMER_RULES.ltvCacMin)
+  stepPct: 25,                // O2: spend AND new customers both down by more than this % (last 7 vs first 7 complete days); same as INTEL_RULES.overview.stepPct
+  stepWindow: 7,              // O2: days in each window
+  stepMinDays: 14,            // O2: needs this many complete days (the existing 14-day guard; below it the card stays silent)
+  // Acquisition
+  cacUpPct: 10,               // A1: CAC up at least this % while ROAS down (same as CUSTOMER_RULES.cacUpPct)
+  costlyDays: 2,              // A2: at least this many days with CAC above average + 1 std-dev (the Acquisition tab's "costly" band)  // proposed
+  costlyMinCacUpPct: 15,      // A2: ... and a costly day averages at least this % above the average CAC  // proposed
+  // Retention
+  m1DropPts: 0.5,             // R1: latest complete cohort M1 below its 12-cohort average by this many pts (same as CUSTOMER_RULES.m1DropPts)
+  m1MinCohort: 1000,          // R1: cohort size floor (same as CUSTOMER_RULES.m1MinCohort)
+  // Purchase behaviour
+  dueMinCustomers: 10000,     // B1: a category needs this many customers due to repurchase  // proposed (audit: minimum 10,000)
+  dueTopCategories: 4,        // B1: categories named
+  dueConversionPct: 1,        // B1: ₹ estimate = due customers x this % x average order value (audit: 1%)  // proposed
+  // Segments
+  cannotLoseMinCustomers: 1000, // S1: same floor as INTEL_RULES.segments.cannotLoseMinCustomers
+  migrationMinCustomers: 10000, // S3: a segment step (e.g. Recent Users to About To Sleep) of at least this many customers  // proposed
+  othersMinSharePct: 5,       // data check: 'Others' RFM bucket holds at least this % of the 12-month revenue  // proposed
+  // Spend & discounts
+  discountGapPts: 5,          // D1: first-order discount repeat gap (same as CUSTOMER_RULES.discountGapPts)
+  discountedOrderPct: 75,     // D2: a category where at least this % of orders used a discount (audit)
+  discountAvgDiscPct: 10,     // D2: ... at an average discount of at least this %  (audit)
+  discountMinOrders: 1000,    // D2: category order floor  // proposed
+}
+
+export const ACTION_SUPPORT = {
+  frtMaxCards: 2,             // K1: channels named (worst two against target, as the page's own line)
+  missedHourMinSharePct: 10,  // K4: an hour's missed-call share must be at least this %  // proposed
+  missedHourMinCalls: 50,     // K4: ... on at least this many calls in that hour  // proposed
+  missedHoursNamed: 3,        // K4: hours named
+  driverRisePct: 10,          // K2: a contact driver up at least this % (7 days vs the 7 before)  // proposed (plan: 3%, too noisy on 20+ drivers)
+  driverMinRise: 50,          // K2: ... and by at least this many contacts  // proposed
+  driverCards: 3,             // K2: most-rising drivers named
+  pendingMinOver: 20,         // K3: a resolver group needs this many tickets over 8 days (= SUPPORT_INSIGHT_RULES.pending.minGroupTickets)
+  pendingOverShare: 0.15,     // K3: ... and this share of its pending tickets (= SUPPORT_INSIGHT_RULES.pending.overShare)
+  pendingGroupsNamed: 3,      // K3: groups named per card
+  escalationMinCount: 50,     // K5: escalations in the latest period  // proposed (audit: floor of 50 on a tiny base)
+  unassignedMinShare: 0.2,    // K6 data check: 'Unassigned' holds at least this share of all agent interactions  // proposed
+}
+
+export const ACTION_ALLOC = {
+  minImpactInr: 1000,        // proposed: a ₹ figure under this is left off the card
+  returnCostInr: 180,        // proposed: round-trip freight per extra return (audit estimate), used only for the far-warehouse card
+  perm: ['logistics:cost', 'logistics:cost:all', 'logistics:cost:b2c', 'logistics:cost:b2b'], // same keys as hasCostAccess
+}
+
+export const ACTION_WEBSITE = {
+  minAvgSale: 1,               // proposed: units / day; "out on the website" SKUs that do not sell are not an action
+  minRtd: 50,                  // proposed: ready-to-dispatch units (audit: stops dead / excess items with 1-7 units a day from filling the list)
+  minD2cUnits365: 3,           // existing page rule (stockOutRows): 3+ D2C units in 12 months; used when the field is loaded
+  liveNoStockMinAvgSale: 5,    // proposed: live with no / critical stock only matters for items that sell at least this many a day
+  topN: 5,
+  missingFieldShare: 50,       // proposed: Data check when d2cUnits365 is missing on at least this % of SKUs
+}
+
+export const ACTION_PRODUCT_COST = {
+  over50Pct: 50,              // SKU COGS above this % of its price (the page's own "over 50" attention line)
+  costUpPct: 5,               // proposed: cost of a SKU up by at least this % vs last month is an action
+  fxMinInr: 100000,           // proposed: exchange-rate impact below this is ignored
+  maxNames: 3,
+}

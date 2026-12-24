@@ -1,3 +1,5 @@
+import { ACTION_LOGISTICS } from '../../config/metricTargets.js'
+
 // Logistics › Performance (new layout): every rule and threshold behind the "What stands out" bullets and the one-line callouts (Slowest / Fastest /
 // Watch / Best …) lives in this file. perfInsights.js computes the lines from the loaded data with these rules, so they change with the date range,
 // tab and filters, and a line is left out when there is nothing to say. No sentence is written by hand except the templates in perfInsights.js.
@@ -43,4 +45,10 @@ export const RTO_ACTIONS = [
   { match: 'order already cancelled', min: 5, text: '**{share}%** were already-cancelled orders that still shipped: stop them at the warehouse.' },
   { match: 'customer unavailable', min: 8, text: '**{reason}** is {share}% of RTO: a delivery-slot message before the first attempt helps.' },
   { match: 'address issue', min: 4, text: '**{reason}** is {share}% of RTO: validate the address at checkout.' },
+  // Added with the action cards (mins in ACTION_LOGISTICS.reasons).
+  { match: 'rejected by customer', min: ACTION_LOGISTICS.reasons.rejected, text: '**{reason}** is {share}% of RTO: nudge the buyer to prepaid, or confirm intent on COD before dispatch.' },
+  { match: 'customer unreachable', min: ACTION_LOGISTICS.reasons.unreachable, text: '**{reason}** is {share}% of RTO: confirm the phone number at checkout and call before dispatch.' },
+  { match: 'mismatch', min: ACTION_LOGISTICS.reasons.mismatch, text: '**{reason}** is {share}% of RTO: order side, fix the stock sync so these are not sold.' },
+  { match: 'delivery delayed', min: ACTION_LOGISTICS.reasons.delayed, text: '**{reason}** is {share}% of RTO: the courier gave up on a delay, raise it with the courier lane by lane.' },
+  { match: 'out of delivery area', min: ACTION_LOGISTICS.reasons.outOfArea, text: '**{reason}** is {share}% of RTO: block these pincodes at checkout.' },
 ]

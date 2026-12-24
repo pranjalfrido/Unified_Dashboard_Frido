@@ -7,6 +7,7 @@ import { PCT_DEFAULT, periodLabel } from '../supportModel.js'
 import { makeDedupe } from '../supportInsightRules.js'
 import { SUPPORT_V2_CSS } from './supportV2Css.js'
 import { Seg } from './SupportBits.jsx'
+import ActionList from '../../actions/ActionCard.jsx'
 import { CardState, CardError, SkeletonStack, ReloadVeil } from '../../shell/Skeleton.jsx'
 import { usePopover } from './supportUi.js'
 import { SupportHeadV2, StandsCard, WatchCard, GrainSeg } from './SupportHeadV2.jsx'
@@ -89,7 +90,7 @@ function DetailedCard({ p, Tables }) {
 }
 
 export default function SupportDesktopV2(p) {
-  const { data, model, latest, prev, back, grain, setGrain, trendModel, dayLoading, partialToday, watch, orders7, onNavigate, loading, error, Tables, exportItems, runExport, dLoading, onRetry } = p
+  const { actions, data, model, latest, prev, back, grain, setGrain, trendModel, dayLoading, partialToday, watch, orders7, onNavigate, loading, error, Tables, exportItems, runExport, dLoading, onRetry } = p
   const [active, setActive] = useState('cs-top')
   const bodyRef = useRef(null)
 
@@ -146,6 +147,7 @@ export default function SupportDesktopV2(p) {
             {loading && <ReloadVeil label="Loading support data" />}
             <div id="cs-top" style={{ scrollMarginTop: 8 }}><SupportHeadV2 model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading} partialToday={partialToday} pending={watch?.rules.find(r => r.id === 'pending')} /></div>
             <StandsCard lines={lines.stands} sub={standsSub} />
+            <ActionList actions={actions} title="What to do" className="cs-ac" max={5} />
             <WatchCard watch={watch} onRule={goRule} />
             <VolumeSection data={data} latest={latest} trendModel={trendModel} grain={grain} orders7={orders7} onNavigate={onNavigate} co={lines.drivers} />
             <SpeedSection latest={latest} prev={prev} trendModel={trendModel} grain={grain} frtCo={lines.frt} slaCo={lines.sla} />

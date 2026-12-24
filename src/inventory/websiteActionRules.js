@@ -1,0 +1,55 @@
+// "Website vs warehouse" action cards (Inventory Health). Pure; reads the SKU rows the card already shows (website status, stock status, avg sale, RTD).
+// Thresholds: ACTION_WEBSITE in src/config/metricTargets.js. docs: docs/actions/sales_RULES.md
+import { ACTION_WEBSITE as W } from '../config/metricTargets.js'
+import { makeAction, dataCheck, exportButton, nameList } from '../actions/actionModel.js'
+import { stockOutRows } from './desktop/health/healthInsights.js'
+
+const BAD = new Set(['Out of Stock', 'Critical'])
+const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
+const NAV = { page: 'inventory', sub: 'health' }
+const row = s => ({ SKU: s.sku, 'Sub-category': s.subCategory || '', 'Stock status': s.stockStatus || '', 'Ready to dispatch': num(s.rtdInvt), 'Total stock': num(s.totalInvt), 'Avg sale / day': num(s.avgSale), Website: s.websiteStatus || '', 'D2C units, 12 mo': s.d2cUnits365 ?? '' })
+
+// The two lists, with the materiality floors applied. Also used by the tests.
+export function websiteLists(skus = []) {
+  const live = skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus) && num(s.avgSale) >= W.liveNoStockMinAvgSale).sort((a, b) => num(b.avgSale) - num(a.avgSale))
+  const so = stockOutRows(skus)
+  // the page's own rule (3+ D2C units in 12 months) applies when the field is loaded; the floors below always apply
+  const out = so.rows.filter(s => num(s.avgSale) >= W.minAvgSale && num(s.rtdInvt) >= W.minRtd)
+  return { live, out, d2cFiltered: so.filtered, outBeforeFloors: so.rows.length, liveBeforeFloor: skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus)).length }
+}
+
+export function buildWebsiteActions({ skus = [] } = {}) {
+  if (!skus.length) return []
+  const perm = 'inventory'
+  const out = []
+  const missing = skus.filter(s => s.d2cUnits365 == null).length / skus.length * 100
+  const { live, out: stockOut, d2cFiltered, outBeforeFloors, liveBeforeFloor } = websiteLists(skus)
+  if (missing >= W.missingFieldShare) {
+    out.push(dataCheck({
+      id: 'website-d2c-missing', page: 'inventory', problem: `The 12-month D2C units field is missing on ${Math.round(missing)}% of SKUs`,
+      why: `Without it the "out on website, in stock at the warehouse" list cannot hide SKUs nobody buys, so it is limited to SKUs selling ${W.minAvgSale}+ a day with ${W.minRtd}+ ready units`,
+      action: 'Re-run the nightly inventory cache that writes d2cUnits365', perm, nav: NAV,
+    }))
+  }
+  if (live.length) {
+    const top = live.slice(0, W.topN), units = live.reduce((s, r) => s + num(r.avgSale), 0)
+    out.push(makeAction({
+      id: 'website-live-no-stock', page: 'inventory', severity: live.length >= 5 ? 'bad' : 'warn',
+      problem: `${live.length} SKU${live.length > 1 ? 's' : ''} are live on the website with no or critical stock, selling ${Math.round(units).toLocaleString('en-IN')} units a day`,
+      why: `${top.map(s => `${s.sku} ${s.stockStatus === 'Out of Stock' ? 'out of stock' : 'critical'}, ${num(s.avgSale)}/day, ${num(s.rtdInvt)} ready`).slice(0, 2).join('; ')}${liveBeforeFloor > live.length ? `; ${liveBeforeFloor - live.length} more live SKUs sell under ${W.liveNoStockMinAvgSale} a day and are left out` : ''}`,
+      action: `Reorder first, or take off the website until stock lands: ${nameList(top.map(s => s.sku))}`, owner: 'Supply', impactInr: null,
+      button: exportButton('Export these SKUs', () => live.map(row), 'website_live_no_stock.csv'), perm, nav: NAV,
+    }))
+  }
+  if (stockOut.length) {
+    const top = stockOut.slice(0, W.topN), rtd = stockOut.reduce((s, r) => s + num(r.rtdInvt), 0)
+    out.push(makeAction({
+      id: 'website-stockout-with-stock', page: 'inventory', severity: 'warn',
+      problem: `${stockOut.length} SKU${stockOut.length > 1 ? 's' : ''} show Stock out on the website while the warehouse has ${Math.round(rtd).toLocaleString('en-IN')} ready units`,
+      why: `${top[0].sku} has ${num(top[0].rtdInvt)} ready and sells ${num(top[0].avgSale)} a day${d2cFiltered ? '' : `; ${outBeforeFloors - stockOut.length} more SKUs under the sales and stock floors are left out`}`,
+      action: `Switch these to Live on the website: ${nameList(top.map(s => s.sku))}`, owner: 'Category', impactInr: null,
+      button: exportButton('Export these SKUs', () => stockOut.map(row), 'website_stockout_with_stock.csv'), perm, nav: NAV,
+    }))
+  }
+  return out.filter(Boolean)
+}

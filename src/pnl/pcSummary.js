@@ -77,7 +77,18 @@ export function useCostSummary(p, source, act) {
   if (nb.length) att.push({ key: 'bom', tone: 'amber', text: 'Top sellers without a packaging BOM', sub: `${nb[0].sub} first · sales 60 days`, value: total(nb[0].revenue60), onClick: () => act.tableTo('nobom') })
   if (nvcEnd.skuVar[0]) { const g = nvcEnd.skuVar[0]; att.push({ key: 'gap', text: `Largest gap vs P&L COGS: ${g.k}`, sub: `${whereOf(g.s) || '—'} · ${endM}`, value: signedPct(g.varPct), onClick: () => act.openSku(g) }) }
 
-  return { k, fRows, series, spendBy, endPartial, cards, atStake, endM, prevM, rangeL, tiles, att, mvList, saving }
+  // Raw facts for the action cards (pcActionRules.js): same rows the attention lines above were made from, nothing recomputed.
+  const facts = {
+    source, endM, rangeL, endPartial,
+    weak: weak.map(r => ({ k: r.k, pct: aspOf(r.s) ? r.cogs / aspOf(r.s) * 100 : null, rev60: r.s.rev60 || 0, cogs: r.cogs, asp: aspOf(r.s) })).sort((a, b) => b.rev60 - a.rev60),
+    up: !endPartial && mvEnd.up[0] ? { k: mvEnd.up[0].k, dPct: mvEnd.up[0].dPct * 100, cause: mvEnd.up[0].cause, d: mvEnd.up[0].d, qty60: mvEnd.up[0].s?.qty60 || 0 } : null,
+    vend: { saving, list: mvList.slice(0, 50).map(x => ({ k: x.k || x.sku, vendors: (x.vendors || []).length, saving: x.saving || 0 })) },
+    noBom: nb[0] ? { sub: nb[0].sub, revenue60: nb[0].revenue60 || 0 } : null,
+    gap: nvcEnd.skuVar[0] ? { k: nvcEnd.skuVar[0].k, varPct: nvcEnd.skuVar[0].varPct * 100 } : null,
+    cards: cards.map(c => ({ key: c.key, count: c.count, value: c.value, label: c.title || c.label || c.key })),
+    attKeys: att.map(a => a.key),
+  }
+  return { k, fRows, series, spendBy, endPartial, cards, atStake, endM, prevM, rangeL, tiles, att, mvList, saving, facts }
 }
 
 // ── Import ────────────────────────────────────────────────────────────────────
@@ -139,5 +150,13 @@ export function useImportSummary(p, act) {
 
   const cards = p.gapCardsOf(d.gapCards || [])
   const atStake = cards.filter(c => ['unmappedImport', 'unallocated'].includes(c.key)).reduce((a, c) => a + c.value, 0)
-  return { ships, fRows, lbmList, cur, endPartial, j, tiles, att, cards, atStake, endM, rangeL }
+  const facts = {
+    source: 'import', endM, rangeL, endPartial,
+    pend: cur.pending ? { count: cur.pending, shipments: cur.shipments, goods: pendEnd.reduce((a, s) => a + s.goods, 0) } : null,
+    flag: cur.flagged ? { count: cur.flagged, pct: Math.round(d.settings.flagPct * 100) } : null,
+    fx: fx && fx.impact != null && !endPartial ? { roe: fx.roe, prevRoe: fx.prevRoe, usd: fx.usd, impact: fx.impact } : null,
+    cards: cards.map(c => ({ key: c.key, count: c.count, value: c.value, label: c.title || c.label || c.key })),
+    attKeys: att.map(a => a.key),
+  }
+  return { ships, fRows, lbmList, cur, endPartial, j, tiles, att, cards, atStake, endM, rangeL, facts }
 }

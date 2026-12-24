@@ -14,6 +14,9 @@ import CollapsibleSection from '../../responsive/CollapsibleSection.jsx'
 import { CardState } from '../../shell/Skeleton.jsx'
 import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import { Card, KV, ShowAllButton } from '../../responsive/CardKit.jsx'
+import ActionList from '../../actions/ActionCard.jsx'
+import { rankActions } from '../../actions/actionModel.js'
+import { buildOosActions } from '../inventoryActionRules.js'
 import { stockedSkus, AGE_BUCKETS, ageOf, oosSummary, lossByCategory, lossByAge, OOS_EXPORT_COLS } from '../oosData.js'
 
 // Out-of-stock loss below 1024px (mockup: docs/responsive/mockups/oos_mockup.html; look and
@@ -127,6 +130,7 @@ export default function OosLossMobile({ open, onClose, data, error, onRetry }) {
   // Each card is drawn from the rows matching every OTHER filter, as on the laptop.
   const match = (r, { skipCat, skipAge } = {}) => (skipCat || !cats.length || cats.includes(r.category)) && (skipAge || !age || inAge(r, age))
   const rows = useMemo(() => scoped.filter(r => match(r)), [scoped, cats, age])
+  const actions = useMemo(() => rankActions(buildOosActions({ rows })), [rows]) // follows the filters; Overview gets the Health tab's copy
   const byCat = useMemo(() => lossByCategory(scoped.filter(r => match(r, { skipCat: true }))), [scoped, age])
   const byAge = useMemo(() => lossByAge(scoped.filter(r => match(r, { skipAge: true }))), [scoped, cats])
   const catTotal = useMemo(() => oosSummary(scoped.filter(r => match(r, { skipCat: true }))).loss, [scoped, age])
@@ -197,6 +201,7 @@ export default function OosLossMobile({ open, onClose, data, error, onRetry }) {
 
         {data && <>
           <MasterTrendCard metrics={metrics} layout={layout} summary={false} fillLast />
+          <ActionList actions={actions} title="What to do" phone />
 
           {/* Watch row: SKUs out for more than 30 days (31-60 d and 60+ d) - filters the list. */}
           <button type="button" onClick={() => { setAge(OUT30); toList() }} aria-pressed={age === OUT30}

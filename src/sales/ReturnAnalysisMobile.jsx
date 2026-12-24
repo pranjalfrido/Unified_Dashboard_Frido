@@ -14,6 +14,8 @@ import MixBar, { MixLegend } from '../responsive/MixBar.jsx'
 import { Card, Chips, KV, ShowAllButton, RowText } from '../responsive/CardKit.jsx'
 import { useRaBasis, setRaBasis, exportExchangeCsv, groupReturnTrend, immatureSince, maturityText, isRed, exchTone, sizeSwapPct, isSizeSwap, REASON_KINDS, reasonsFor, reasonProducts } from './returnAnalysisData.js'
 import { CardState, MSkeletonStack, MReloadVeil } from '../shell/Skeleton.jsx'
+import SalesActions from './SalesActions.jsx'
+import { useReturnAnalysisActions } from './useSalesActions.js'
 
 // Sales → D2C → Return Analysis below 1024px (docs/responsive/RETURN_ANALYSIS_MOBILE_PROMPT_1.md,
 // RETURN_ANALYSIS_PLAN.md). Display only: every number is the desktop page's own field from
@@ -377,6 +379,7 @@ export default function ReturnAnalysisMobile({ data, loading, error, onRetry, fi
   const basis = useRaBasis()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   const period = filters.start && filters.end ? shortRange(d0(filters.start), d0(filters.end)) : ''
+  const actions = useReturnAnalysisActions({ data, filters })
 
   // Header "⋯": page-wide Qty / Rev and the page's CSV exports (the desktop cards' Export buttons).
   useEffect(() => {
@@ -397,6 +400,7 @@ export default function ReturnAnalysisMobile({ data, loading, error, onRetry, fi
       {loading && data && <MReloadVeil label="Loading return analysis" />}
       {error && <CardState m error={error} retry={onRetry} shape="hero" />}
       {data && <MasterCard data={data} filters={filters} layout={layout} />}
+      {data && <SalesActions actions={actions} phone max={3} />}
       {data && <PaymentCard rows={data.paymentTypeTable} basis={basis} />}
       {data && <TopProductsCard data={data} basis={basis} paymentType={topProductsPaymentType} setPaymentType={setTopProductsPaymentType} period={period} />}
       {data && <CategoryCard data={data} basis={basis} period={period} />}

@@ -1,4 +1,5 @@
 import { PERF_RULES as R, RTO_ACTIONS, rtoGroupOf } from './perfInsightRules.js'
+import { ACTION_LOGISTICS } from '../../config/metricTargets.js'
 
 // Computes every highlight / "What stands out" bullet / callout line of Logistics › Performance (new layout) from the loaded data.
 // Rules and thresholds: perfInsightRules.js. A function returns [] (the line hides) when the data cannot support it.
@@ -148,7 +149,15 @@ export function ageingCallouts(rows, kind) {
 
 // ── RTO reasons ──
 export function reasonSplit(reasons) {
-  const rs = (reasons || []).filter(r => r.reason && r.total > 0)
+  // One row per reason: the page's rows may still be per courier x reason (the raw API shape), and a share read from the first row alone understates it.
+  const merged = new Map()
+  ;(reasons || []).forEach(r => {
+    if (!r.reason || !(r.total > 0)) return
+    const k = String(r.reason).trim().toLowerCase(), e = merged.get(k)
+    if (e) e.total += r.total
+    else merged.set(k, { ...r })
+  })
+  const rs = [...merged.values()]
   const g = { customer: 0, order: 0, courier: 0 }
   rs.forEach(r => { g[rtoGroupOf(r.reason)] += r.total })
   const total = g.customer + g.order + g.courier
@@ -160,7 +169,7 @@ export function reasonActions(split) {
     const r = split.rows.find(x => x.reason.toLowerCase().includes(a.match))
     if (r && r.share >= a.min) out.push({ tone: r.share >= R.reasons.topShareWatch * 100 ? 'bad' : 'watch', text: a.text.replace('{reason}', r.reason).replace('{share}', f1(r.share)) })
   })
-  return out.slice(0, 3)
+  return out.slice(0, ACTION_LOGISTICS.reasons.maxLines)
 }
 
 // ── NDR ──  rows = the page's per-courier aggregate, totals = its total row
