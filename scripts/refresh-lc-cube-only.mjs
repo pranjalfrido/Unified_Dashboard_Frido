@@ -15,7 +15,7 @@
 import pkg from 'pg'
 import { config } from 'dotenv'
 import { loadCourierProfiles, persistCourierProfiles } from './courier-profiles.mjs'
-import { buildCube } from '../api/logistics-cost.js'
+import { buildCube, ZONE_MAP_SQL } from '../api/logistics-cost.js'
 config()
 
 const directUrl = process.env.SUPABASE_DB_URL
@@ -84,12 +84,12 @@ const SLAB = `CASE WHEN i.charged_weight_courier > 0 AND i.charged_weight_courie
 
 await swap('lc_fwd_median', `
   CREATE TABLE __TARGET__ AS
-  SELECT i.courier_name, i.zone, COALESCE(i.courier_account_type, '(none)') AS acct,
+  SELECT i.courier_name, (${ZONE_MAP_SQL('i.zone')}) AS zone, COALESCE(i.courier_account_type, '(none)') AS acct,
          ${SLAB} AS slab,
          percentile_cont(0.5) WITHIN GROUP (ORDER BY ${EX_GST.replace(/total_cost|freight_charge|surcharge|other_charge/g, m => 'i.' + m)}) AS fwd_t
     FROM public.logistics_invoices_b2c i
    WHERE upper(i.shipment_mode) = 'FORWARD' AND i.total_cost > 0
-     AND i.zone IN ('A','B','C','D','E') AND i.charged_weight_courier <= 500
+     AND (${ZONE_MAP_SQL('i.zone')}) IS NOT NULL AND i.charged_weight_courier <= 500
    GROUP BY 1, 2, 3, 4
 `, 'CREATE INDEX __IDX__ ON __TARGET__ (courier_name, zone, acct, slab)')
 
