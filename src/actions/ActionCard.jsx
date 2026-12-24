@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { isPhoneShell } from '../shell/seriesPalette.js'
 import { runButton, canRun } from './actionRun.js'
 import { ACTION_CSS } from './actionCss.js'
-import { inrShort, isDataCheck, rankActions } from './actionModel.js'
+import { impactText, isDataCheck, rankActions } from './actionModel.js'
 import { ACTION_RULES } from '../config/metricTargets.js'
 
 export function ActionCard({ action: a, handlers = {}, phone, showFrom }) {
@@ -10,7 +10,8 @@ export function ActionCard({ action: a, handlers = {}, phone, showFrom }) {
   const [open, setOpen] = useState(false)
   const data = isDataCheck(a)
   const btn = canRun(a.button, handlers) ? <button type="button" className="ac-btn" onClick={() => runButton(a.button, handlers)}>{a.button.label}</button> : null
-  const impact = a.impactInr != null && a.impactInr > 0 ? <span className="ac-imp" title="₹ at stake">{inrShort(a.impactInr)}{a.severity === 'good' ? ' upside' : ' at stake'}</span> : null
+  const impTxt = impactText(a, showFrom)  // Top actions (showFrom) shows the normalised month figure; a page shows the card's own period
+  const impact = impTxt ? <span className="ac-imp" title="₹ at stake">{impTxt}</span> : null
   const owner = a.owner ? <span className="ac-own">{data ? 'Data check · ' : ''}{a.owner}</span> : null
   const from = showFrom && a._range ? <span className="ac-from">{a._range}</span> : null
   if (ph) {

@@ -87,3 +87,32 @@ describe('Top actions cap per owner + sku label', () => {
     expect(skuLabel('FR-X', null)).toBe('FR-X'); expect(skuLabel('FR-X', 'Uncategorized')).toBe('FR-X')
   })
 })
+
+import { monthlyImpact, impactText, segmentAtRiskMonthly } from './actionModel.js'
+describe('₹ basis: kind, period, monthly ranking', () => {
+  const mk = (id, o) => makeAction({ id, severity: 'bad', owner: 'Supply', problem: id, action: 'x', ...o })
+  it('converts to a month: week x 30/7, day x 30, month/once/held as they are', () => {
+    expect(monthlyImpact(mk('a', { impactInr: 700000, impactKind: 'atRisk', impactPer: 'week' }))).toBeCloseTo(3000000)
+    expect(monthlyImpact(mk('b', { impactInr: 1000, impactKind: 'loss', impactPer: 'day' }))).toBe(30000)
+    expect(monthlyImpact(mk('c', { impactInr: 5e5, impactKind: 'loss', impactPer: 'month' }))).toBe(5e5)
+    expect(monthlyImpact(mk('d', { impactInr: 2e5, impactKind: 'held' }))).toBe(2e5)
+  })
+  it('held is always a snapshot, value is always a month; no basis = atRisk per month (no conversion)', () => {
+    expect(mk('h', { impactInr: 1, impactKind: 'held', impactPer: 'week' }).impactPer).toBe('once')
+    expect(mk('v', { impactInr: 1, impactKind: 'value', impactPer: 'week' }).impactPer).toBe('month')
+    const d = mk('n', { impactInr: 1 }); expect([d.impactKind, d.impactPer]).toEqual(['atRisk', 'month'])
+  })
+  it('ranks inside a severity by ₹ a month, so a weekly and a monthly figure compare fairly', () => {
+    const wk = mk('week', { impactInr: 500000, impactKind: 'atRisk', impactPer: 'week' })   // 21.4 L a month
+    const mo = mk('month', { impactInr: 1500000, impactKind: 'loss', impactPer: 'month' })  // 15 L a month
+    const big = mk('seg', { impactInr: segmentAtRiskMonthly(31.07e7), impactKind: 'value' }) // 31.07 Cr / 12 x 20% = 51.8 L
+    expect(rankActions([mo, wk, big]).map(a => a.id)).toEqual(['seg', 'week', 'month'])
+  })
+  it('label next to the ₹: lost / at risk / likely returns / at risk a month', () => {
+    expect(impactText(mk('a', { impactInr: 22e5, impactKind: 'atRisk', impactPer: 'week' }))).toBe('₹22.0 L at risk a week')
+    expect(impactText(mk('b', { impactInr: 22e5, impactKind: 'loss', impactPer: 'month' }))).toBe('₹22.0 L lost a month')
+    expect(impactText(mk('c', { impactInr: 5e5, impactKind: 'held' }))).toBe('₹5.0 L likely returns')
+    expect(impactText(mk('d', { impactInr: 5e6, impactKind: 'value' }))).toBe('₹50.0 L at risk a month')
+    expect(impactText(mk('e', { impactInr: 1e5, impactKind: 'atRisk', impactPer: 'week' }), true)).toBe('₹4.3 L at risk a month')
+  })
+})

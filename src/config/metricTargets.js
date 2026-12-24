@@ -300,6 +300,8 @@ export const ACTION_RULES = {
   maxPerPage: 6,              // review 24 Dec: cards shown per page before "Show all N"
   minImpactInr: 10000,        // proposed: an action whose ₹ impact is known and below this is not shown
   daysPerWeek: 7,
+  daysPerMonth: 30,           // converts a weekly / daily ₹ to "a month" for the ranking
+  segmentChurnShare: 0.2,     // proposed: share of a customer segment's monthly revenue treated as at risk ("Cannot lose them" etc.), review 24 Dec
 }
 
 export const ACTION_OVERVIEW = {

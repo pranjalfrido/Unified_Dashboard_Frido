@@ -6,15 +6,25 @@
 //   why        the ONE main driver (optional: leave out what the data cannot support)
 //   action     one plain sentence naming the actual SKUs / couriers / campaigns / pincodes (required)
 //   owner      one of OWNERS
-//   impactInr  ₹ at stake (lost a week, or saved a month if fixed); decides the ranking inside a severity. null = not computable
+//   impactInr  ₹ figure of the card, in the period given by impactPer. null = not computable
+//   impactKind what the ₹ is: 'loss' (money already lost), 'atRisk' (sales / margin that will be lost if nothing is done), 'held' (parcels stuck / late: the
+//              order value LIKELY TO COME BACK = parcels x AOV x the courier's RTO %), 'value' (a customer segment: monthly revenue x a churn share).
+//   impactPer  'day' | 'week' | 'month' | 'once' (a snapshot, e.g. held parcels). Top actions ranks by monthlyImpact(a) = impactInr converted to a month.
 //   button     { kind, label, ... } built with the helpers below (optional)
 //   perm       permission key(s) a user needs to see it (same keys as the bell alerts, e.g. 'sales:amazon', 'inventory', 'logistics')
 //   nav        { page, sub, sub2 } the page the card belongs to (used by "Top actions" on the Overview)
+
+import { ACTION_RULES } from '../config/metricTargets.js'
 
 export const OWNERS = ['Marketing', 'Category', 'Supply', 'Logistics', 'Support', 'Finance', 'Sales', 'Ops', 'Data']
 export const SEVERITY_RANK = { bad: 0, warn: 1, good: 2, data: 3 }
 
 export const isDataCheck = a => a?.severity === 'data'
+
+export const IMPACT_KINDS = ['loss', 'atRisk', 'held', 'value']
+export const IMPACT_PERS = ['day', 'week', 'month', 'once']
+// The words that sit next to the ₹ so "lost", "at risk" and "likely returns" are never confused.
+export const IMPACT_LABEL = { loss: 'lost', atRisk: 'at risk', held: 'likely returns', value: 'at risk a month' }
 
 // Normalise one action. Returns null when it is not usable (no problem / no action text), so a rule can simply `return makeAction({...})`.
 export function makeAction(o) {
@@ -22,20 +32,46 @@ export function makeAction(o) {
   const data = o.severity === 'data'
   if (!data && !o.action) return null
   const impact = Number.isFinite(o.impactInr) ? Math.max(0, o.impactInr) : null
+  // no basis given: sales / margin at risk, already per month (no conversion, so a card that forgot to say never out-ranks one that did)
+  const kind = IMPACT_KINDS.includes(o.impactKind) ? o.impactKind : 'atRisk'
+  const per = IMPACT_PERS.includes(o.impactPer) ? o.impactPer : 'month'
   return {
     id: String(o.id), page: o.page || '', severity: SEVERITY_RANK[o.severity] != null ? o.severity : 'warn',
     problem: String(o.problem), why: o.why || '', action: o.action || '', owner: data ? 'Data' : (OWNERS.includes(o.owner) ? o.owner : (o.owner || '')),
-    impactInr: data ? null : impact, button: o.button || null, perm: o.perm ?? null, nav: o.nav || null,
+    impactInr: data ? null : impact, impactKind: data || impact == null ? null : kind, impactPer: data || impact == null ? null : (kind === 'held' ? 'once' : kind === 'value' ? 'month' : per), button: o.button || null, perm: o.perm ?? null, nav: o.nav || null,
   }
 }
 
 // A data problem (COGS above 100 % of revenue, missing cost, unmapped store, zero orders from a sync gap): grey card, owner Data.
 export const dataCheck = o => makeAction({ ...o, severity: 'data', owner: 'Data', impactInr: null })
 
-// Severity first (bad, warn, good, then data checks), then ₹ impact (bigger first), then id so the order is stable.
+// ₹ a month at stake: the card's ₹ converted to a month, so a weekly stock-out figure and a monthly margin figure can be compared.
+// held (parcels stuck) and once (a snapshot) are taken as they are; value cards are already a month.
+export function monthlyImpact(a) {
+  const v = a?.impactInr
+  if (!Number.isFinite(v) || v <= 0) return 0
+  if (a.impactPer === 'day') return v * ACTION_RULES.daysPerMonth
+  if (a.impactPer === 'week') return v * ACTION_RULES.daysPerMonth / ACTION_RULES.daysPerWeek
+  return v
+}
+
+// "₹95.3 L at risk a month": the ₹ with its label. `monthly` shows the normalised month figure (Overview Top actions); a page card shows its own period.
+export function impactText(a, monthly = false) {
+  if (!Number.isFinite(a?.impactInr) || a.impactInr <= 0) return ''
+  const kind = a.impactKind || 'atRisk'
+  if (a.severity === 'good') return `${inrShort(monthly ? monthlyImpact(a) : a.impactInr)} upside`
+  if (kind === 'held' || kind === 'value') return `${inrShort(a.impactInr)} ${IMPACT_LABEL[kind]}`
+  const per = monthly ? 'month' : a.impactPer
+  return `${inrShort(monthly ? monthlyImpact(a) : a.impactInr)} ${IMPACT_LABEL[kind]}${per && per !== 'once' ? ` a ${per}` : ''}`
+}
+
+// A customer segment's ₹ at risk a month: its 12-month revenue / 12 x the share that churns (ACTION_RULES.segmentChurnShare).
+export const segmentAtRiskMonthly = revenue12m => (Number.isFinite(revenue12m) && revenue12m > 0 ? (revenue12m / 12) * ACTION_RULES.segmentChurnShare : null)
+
+// Severity first (bad, warn, good, then data checks), then ₹ a month at stake (bigger first), then id so the order is stable.
 export function rankActions(list) {
   return [...(list || [])].filter(Boolean).sort((a, b) =>
-    SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || (b.impactInr || 0) - (a.impactInr || 0) || (a.id < b.id ? -1 : 1))
+    SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || monthlyImpact(b) - monthlyImpact(a) || (a.id < b.id ? -1 : 1))
 }
 
 // Keep what the person may see. `can(key)` is hasPermission(allowedTabs, key) (admins: always true). A card with no perm is visible to everyone.
