@@ -11,6 +11,7 @@
 // identical across themes and several are kept as plain static values.
 import { cssVar } from './theme.js'
 import { ALERT_RULES, ADS_RULES, CUSTOMER_RULES } from './config/metricTargets.js'
+import { INVENTORY_HEALTH_KEYS } from './permissionTree.js'
 
 const tok = (name, fallback) => cssVar(name, fallback)
 
@@ -398,13 +399,13 @@ export function computeCombinedAlerts(data, logisticsData, invSnapshotData, base
     return {
       type: atRisk >= 5 ? 'red' : 'amber', title: `${atRisk} of your top 20 best-selling SKUs at stockout risk`,
       body: 'Critical, Low, or Out of Stock status on a top-20-by-revenue SKU.',
-      key: 'top20Stockout', requiredPermission: 'inventory', nav: { page: 'inventory', sub: 'health' },
+      key: 'top20Stockout', requiredPermission: INVENTORY_HEALTH_KEYS, nav: { page: 'inventory', sub: 'health' },
     }
   })()
 
   // #2 Fleet-wide stockout risk (inventory) — ALERT_RULES.fleetStockoutSkus (> 250, unchanged).
   const fleetStockoutAlert = invSnapshotData && (invSummary.criticalLowCount || 0) > ALERT_RULES.fleetStockoutSkus
-    ? { type: 'amber', title: `${fmtN(invSummary.criticalLowCount)} SKUs at stockout risk`, body: `Critical + Low stock status count above ${ALERT_RULES.fleetStockoutSkus} SKUs.`, key: 'fleetStockout', requiredPermission: 'inventory', nav: { page: 'inventory', sub: 'health' } }
+    ? { type: 'amber', title: `${fmtN(invSummary.criticalLowCount)} SKUs at stockout risk`, body: `Critical + Low stock status count above ${ALERT_RULES.fleetStockoutSkus} SKUs.`, key: 'fleetStockout', requiredPermission: INVENTORY_HEALTH_KEYS, nav: { page: 'inventory', sub: 'health' } }
     : null
 
   // #3/#4/#11/#6 read scripts/generate-alerts-cache.mjs's hourly static output (public/alerts-data.json)

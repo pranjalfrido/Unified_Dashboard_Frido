@@ -9,6 +9,7 @@
 // Two kinds: SPIKE alerts -> bell list (unread badge); TARGET alerts (fixed business targets that are missed on
 // > 1 day in 3 — see docs/ALERTS_PHASE2_BACKTEST.md) -> the bell's separate "Targets missed" section, refreshed
 // weekly by the script, never counted in the badge.
+import { INVENTORY_HEALTH_KEYS } from '../permissionTree.js'
 import { ALERT_RULES as R, ADS_RULES, CUSTOMER_RULES, SUPPORT_RULES, PNL_RULE_BARS, PNL_RULE_BAR_OVERRIDES, PNL_CHANNEL_GROUP } from '../config/metricTargets.js'
 
 let _cache = null
@@ -148,9 +149,9 @@ function rules(cache) {
   // #14 OOS loss bands (overall + top categories)
   if (cache.oos) {
     const atoms = []
-    if (cache.oos.loss > R.oosOverallWarn) atoms.push({ entity: 'Overall', perm: 'inventory', sev: cache.oos.loss > R.oosOverallCrit ? 'red' : 'amber', text: `Overall ${rs(cache.oos.loss)} lost across ${cache.oos.skus} SKUs`, nav: { page: 'inventory', sub: 'health' } })
+    if (cache.oos.loss > R.oosOverallWarn) atoms.push({ entity: 'Overall', perm: INVENTORY_HEALTH_KEYS, sev: cache.oos.loss > R.oosOverallCrit ? 'red' : 'amber', text: `Overall ${rs(cache.oos.loss)} lost across ${cache.oos.skus} SKUs`, nav: { page: 'inventory', sub: 'health' } })
     const cats = Object.entries(cache.oos.byCategory || {}).filter(([, v]) => v > R.oosCategoryWarn).sort((x, y) => y[1] - x[1]).slice(0, 3)
-    for (const [c, v] of cats) atoms.push({ entity: c, perm: 'inventory', sev: v > R.oosCategoryCrit ? 'red' : 'amber', text: `${c} ${rs(v)}`, nav: { page: 'inventory', sub: 'health' } })
+    for (const [c, v] of cats) atoms.push({ entity: c, perm: INVENTORY_HEALTH_KEYS, sev: v > R.oosCategoryCrit ? 'red' : 'amber', text: `${c} ${rs(v)}`, nav: { page: 'inventory', sub: 'health' } })
     add('oosLoss', 'spike', n => `Out-of-stock loss high: ${n}`, atoms, `as of ${cache.oos.asOf}`)
   }
 
@@ -228,7 +229,8 @@ export function computePhase2Alerts(cache, viewer) {
   if (!cache) return { spikes: [], targets: [] }
   // /api/alerts already built this person's alerts on the server (same function, their permissions).
   if (cache.precomputed) return { spikes: cache.spikes || [], targets: cache.targets || [] }
-  const canSee = perm => perm === 'admin' ? !!viewer.isAdmin : viewer.can(perm)
+  // perm = one key, 'admin', or a list (any one grants it)
+  const canSee = perm => perm === 'admin' ? !!viewer.isAdmin : Array.isArray(perm) ? perm.some(k => viewer.can(k)) : viewer.can(perm)
   const spikes = [], targets = []
   for (const r of rules(cache)) {
     const atoms = r.atoms.filter(a => canSee(a.perm)).sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'red' ? -1 : 1))
