@@ -1,6 +1,6 @@
 {
  "ref": "origin/main",
- "commit": "f411ad9c70cb48363d4d593c825dd319a6e8c6ce",
+ "commit": "1f9d4fea89a6b82094bda88e2e287aa7660e315a",
  "inputs": [
   {
    "path": "api/_d2cNet.js",
@@ -152,7 +152,7 @@
   },
   {
    "path": "src/pnl/PnLPage.jsx",
-   "blob": "dc07e574b182043bebae17df49656cbfee91b358"
+   "blob": "0e8a9c4c89fcea3f32136263f857cee65ccbed4c"
   },
   {
    "path": "src/pnl/PriceSimulator.jsx",

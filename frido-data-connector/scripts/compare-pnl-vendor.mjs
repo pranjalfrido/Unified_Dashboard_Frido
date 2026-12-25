@@ -9,7 +9,7 @@
 import { writeFileSync, readFileSync } from 'fs';
 
 const [mode, a, b, out] = process.argv.slice(2);
-const TABS = [['shopify', 'D2C'], ['amazon', 'Amazon'], ['offline', 'Offline']];
+const TABS = [['shopify', 'D2C'], ['amazon', 'Amazon'], ['ebo', 'EBO'], ['offline', 'Offline']];
 const KPI = ['gross', 'net', 'returnRev', 'units', 'cogs', 'cogsPct', 'gm', 'gmPct', 'snd', 'sndPct', 'cm1', 'cm1Pct', 'spend', 'spendPct', 'roas', 'cm2', 'cm2Pct'];
 const ROW = ['gross', 'net', 'units', 'returnPct', 'cogsPct', 'gmPct', 'sndPct', 'cm1', 'cm1Pct', 'spend', 'roas', 'cm2', 'cm2Pct'];
 

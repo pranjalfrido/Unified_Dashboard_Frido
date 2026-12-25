@@ -136835,6 +136835,7 @@ var PNL_TABS = [
   { id: "international", label: "International" },
   { id: "offline", label: "Offline Sales", logo: "/offline-sales.png" }
 ];
+var PNL_EBO_SUBS = [{ id: "", label: "Overall" }, { id: "EBO-MyFrido", label: "MyFrido" }, { id: "EBO-Mobility", label: "Mobility" }];
 var pick2 = (v) => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 });
 function netOf(subCatData, netScale = 1) {
   let gross = 0, excRev = 0, net = 0, returnRev = 0, units = 0;
@@ -138474,13 +138475,15 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   }, [summarySig]);
   if (summaryOnly) return null;
   if (!data || !channelData) return null;
+  const eboSub = PNL_EBO_SUBS.some((o) => o.id && o.id === filters?.subChannel) ? filters.subChannel : "";
+  const setEboSub = (id) => setFilters?.((f) => (f.subChannel || "") === id ? f : { ...f, subChannel: id });
   const subOpts = activeTab === "shopify" ? [{ id: "all", label: "Overall" }, { id: "MyFrido", label: "MyFrido" }, { id: "Mobility", label: "Mobility" }].map((o) => ({ ...o, active: !activeTool && d2cSubCh === o.id, onPick: () => {
     setActiveTool(null);
     setD2cSubCh(o.id);
   } })) : activeTab === "amazon" ? [{ id: "all", label: "Overall" }, { id: "sc", label: "Seller Central" }, { id: "vc", label: "Vendor Central" }].map((o) => ({ ...o, active: amzChannelView === o.id, onPick: () => setAmzChannelView(o.id) })) : activeTab === "offline" ? [{ id: "all", label: "Overall" }, { id: "b2b", label: "B2B" }, { id: "Stockist", label: "Stockist" }, { id: "misc", label: "Miscellaneous" }].map((o) => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => {
     setActiveTool(null);
     setOfflineSub(o.id);
-  } })) : null;
+  } })) : activeTab === "ebo" && setFilters ? PNL_EBO_SUBS.map((o) => ({ ...o, active: eboSub === o.id, onPick: () => setEboSub(o.id) })) : null;
   const toolList = activeTab === "shopify" ? PNL_TOOLS : activeTab === "offline" ? OFFLINE_TOOLS : [];
   const subTools = toolList.map((t) => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => {
     setToolProduct(null);
@@ -138523,6 +138526,10 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
         tab.label
       ] }, tab.id);
     }) }),
+    !phoneHeader && !newFrame && activeTab === "ebo" && setFilters && /* @__PURE__ */ jsx51("div", { className: "fbar", children: /* @__PURE__ */ jsx51("div", { className: "fbar-inner", children: PNL_EBO_SUBS.map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
+      i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+      /* @__PURE__ */ jsx51("button", { onClick: () => setEboSub(opt.id), style: { fontSize: 12, fontWeight: eboSub === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: eboSub === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
+    ] }, opt.id || "all")) }) }),
     !phoneHeader && !newFrame && (!activeTool || activeTab === "shopify") && /* @__PURE__ */ jsx51("div", { className: "fbar", children: /* @__PURE__ */ jsxs47("div", { className: "fbar-inner", children: [
       activeTab === "shopify" && [{ id: "all", label: "Overall" }, { id: "MyFrido", label: "MyFrido" }, { id: "Mobility", label: "Mobility" }].map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
         i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
