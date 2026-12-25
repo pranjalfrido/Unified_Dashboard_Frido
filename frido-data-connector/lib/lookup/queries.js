@@ -1,3 +1,5 @@
+import { typedParams } from '../bigquery.js';
+
 // Record-level lookups: ONE fixed, parameterised query per lookup step (no free-form SQL, no string building with the id).
 // Docs: C:\temp\NAVAI_LOOKUPS.md / knowledge/ENDPOINT_MAP.md Group 6.
 // Cost (24 Dec 2026, second round): order and AWB lookups read under 100 MB each. Every table they touch is read by a DATE
@@ -174,6 +176,8 @@ export const SQL = {
     FROM ${T.grn}
     WHERE GRNCode = @id OR POCode = @id OR GRNInvoiceNo = @id
     LIMIT 300`,
+  // when the orders table was last rebuilt (metadata only, no bytes billed) → "not synced yet" answers
+  ordersRefreshed: `SELECT CAST(TIMESTAMP_MILLIS(last_modified_time) AS STRING) AS t FROM \`frido-429506.production.__TABLES__\` WHERE table_id = @table LIMIT 1`,
   // the days after knowledge/lookup-anchors.json was built (lib/lookup/anchors.js refreshTail; id columns only)
   anchorTailOrders: `SELECT ${KEY('id')} AS k, CAST(d AS STRING) AS d, APPROX_QUANTILES(${DIG('id')}, 50)[OFFSET(1)] AS lo, APPROX_QUANTILES(${DIG('id')}, 50)[OFFSET(49)] AS hi
     FROM (SELECT DISTINCT UPPER(OrderId) AS id, OrderDate AS d FROM ${T.fact}
@@ -210,7 +214,7 @@ export function liveRunners({ getBQ, queryParams }) {
       const types = Object.fromEntries(Object.entries(params)
         .filter(([k, v]) => (Array.isArray(v) && !v.length) || k === 'n' || DATE_PARAMS.has(k))
         .map(([k, v]) => [k, Array.isArray(v) ? ['STRING'] : k === 'n' ? 'INT64' : 'DATE']));
-      const [job] = await getBQ().createQueryJob({ query, params, ...(Object.keys(types).length ? { types } : {}), maximumBytesBilled: BYTES_CAP, jobTimeoutMs: JOB_TIMEOUT_MS, useQueryCache: true });
+      const [job] = await getBQ().createQueryJob({ query, params: typedParams(params, types), ...(Object.keys(types).length ? { types } : {}), maximumBytesBilled: BYTES_CAP, jobTimeoutMs: JOB_TIMEOUT_MS, useQueryCache: true });
       const [rows, , res] = await job.getQueryResults({ autoPaginate: false, maxResults: 1000 });
       stats.bytes += Number(res?.totalBytesProcessed || 0); stats.queries++;
       return (rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' && 'value' in v ? v.value : v])));

@@ -9,7 +9,7 @@ import { detectLookup, optionPick } from './detect.js';
 import { checkLookup } from '../pageAccess.js';
 import { maskPhone, maskEmail, maskKey, phoneKey, emailKey } from './mask.js';
 import { formatRupees, indianInt } from '../format.js';
-import { windowFor, refreshTail } from './anchors.js';
+import { windowFor, refreshTail, beyondNewest, tailFresh } from './anchors.js';
 
 // ── rate limit and pending options (in memory, per person; nothing about the record is kept) ──
 const PER_HOUR = Math.max(1, Number(process.env.NAVAI_LOOKUP_PER_HOUR) || 30);
@@ -49,7 +49,7 @@ const chName = c => CHANNEL_LABEL[c] || c || '—';
 const STATUS = { InTransit: 'In transit', OutForDelivery: 'Out for delivery', FailedDelivery: 'Delivery failed (NDR)', PickedUp: 'Picked up', PickupPending: 'Pickup pending', OrderPlaced: 'AWB created, not picked up', OriginCityOut: 'In transit', 'RTO-InTransit': 'RTO in transit', 'RTO-Delivered': 'RTO delivered back', 'RTO-Marked': 'RTO marked', Delivered: 'Delivered', Lost: 'Lost', Damaged: 'Damaged' };
 const human = s => STATUS[String(s || '').replace(/\s+/g, '')] || clean(s) || null;
 const SOURCE = 'Source: Logistics (ClickPost tracking) + Sales orders + Returns + Customer Support';
-const notFound = (what, hint) => ({ text: [`**No record found for ${what}.**`, hint || 'Check the id (order ids look like #MF2612345678, 403-1234567-1234567 or OD…; AWBs are the courier\'s tracking number).', '', 'Searched: orders of the last 800 days, all ClickPost shipments, returns of the last 400 days.'].join('\n'), tableKeys: [], meta: { found: false } });
+const notFound = (what, hint) => ({ text: [`**No record found for ${what}.**`, hint || 'Check the id (order ids look like #MF2612345678, 403-1234567-1234567 or OD…; AWBs are the courier\'s tracking number).', '', 'Searched: orders of every date (since 2022), all ClickPost shipments, returns of the last 400 days.'].join('\n'), tableKeys: [], meta: { found: false } });
 const deny = (r, type) => ({ text: r.text, tableKeys: [], meta: { type, found: null, denied: true } });
 
 // ── date windows (cost: every table is read by partition; see queries.js) ──
@@ -58,15 +58,22 @@ const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5)
 const minIso = (a, b) => (a < b ? a : b);
 // Tried in order until something is found: the id's own window (anchors), then a short default, then wider. Widening is rare
 // (an id from a series that is not sequential, or an old record) and is counted in meta.widened.
-export const LADDER = { orders: [14, 90, 800], awbs: [14], returnAwbs: [30, 400] };   // AWBs then: one all-time probe (awbDay)
+// orders end in an ALL-TIME step (25 Dec 2026: the old last step was 800 days and 1.4 M older order lines were never searched;
+// all dates cost ~200 MB on the two columns orderDays reads, vs ~165 MB for 800 days)
+export const ALL_TIME_FROM = '2015-01-01';
+export const LADDER = { orders: [14, 90, 'all'], awbs: [14], returnAwbs: [30, 400] };   // AWBs then: one all-time probe (awbDay)
 // after the order: returns are read for RET_DAYS, a customer's tickets for TIX_DAYS (the returns feed is not clustered, so
 // every extra day is billed; an old order with the default 200 days read ~48 MB of returns alone)
 export const RET_DAYS = 75, TIX_DAYS = 60;
 // the id's own window first, then every ladder window that the anchor window does not already cover (23 Dec 2026: an AWB's
 // anchor window replaced the whole AWB ladder, so a miss there skipped the default 14 days)
+// An id NEWER than every id known for its series (anchors file + tail) skips the anchor and the 90-day step: last 14 days,
+// then all time.
+const step = (d, today) => (d === 'all' ? { from: ALL_TIME_FROM, to: today, how: 'all' } : { from: addDays(today, -d), to: today, how: `${d}d` });
 export function windows(kind, id, today) {
+  if (kind === 'orders' && beyondNewest(kind, id).beyond) return [step(14, today), step('all', today)];
   const a = windowFor(kind, id, today);
-  const ladder = LADDER[kind].map(d => ({ from: addDays(today, -d), to: today, how: `${d}d` }));
+  const ladder = LADDER[kind].map(d => step(d, today));
   return a ? [a, ...ladder.filter(w => !(a.from <= w.from && w.to <= a.to))] : ladder;
 }
 // An AWB as people type it: spaces, dashes, dots, quotes, lower case, a leading zero added or dropped by a spreadsheet.
@@ -381,6 +388,27 @@ async function skuOrders(c, ctx) {
 }
 
 const DAYS_CS = 365;   // a customer's tickets: last year
+// An order id newer than the newest order BigQuery has for its series: say it is not synced yet (with the table's last refresh
+// time) instead of "no record". Only after every window (incl. all time) found nothing.
+export const TAIL_WAIT_MS = 3000;
+export const SYNC_NOTE = 'Orders reach the dashboard data once a day, around 08:30 IST, so a new order can take up to ~24 hours to appear';
+const istTime = iso => { const t = Date.parse(iso); if (!Number.isFinite(t)) return null; const d = new Date(t + 5.5 * 3600e3); return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} IST`; };
+async function notSynced(id, ctx) {
+  const b = beyondNewest('orders', id);
+  if (!b.beyond) return null;
+  let last = null;
+  try { last = istTime(String((await ctx.deps.bq('ordersRefreshed', { table: 'fact_all_platform_sales_report' }))[0]?.t || '')); } catch { /* the note still stands */ }
+  const sure = tailFresh();
+  return {
+    text: [
+      sure ? `**Order ${id} is not synced yet.**` : `**Order ${id} may not be synced yet.**`,
+      `It is newer than the newest order of its series in the dashboard data (${dl(b.newest) || b.newest}). ${SYNC_NOTE}${last ? ` (last refresh: ${last})` : ''}.`,
+      '', 'Searched: orders of every date (since 2022). Ask again after the next refresh, or check the order in Shopify.',
+    ].join('\n'),
+    tableKeys: [], meta: { type: 'order', found: false, notSynced: true, sure, widened: ctx.widened },
+  };
+}
+
 const FLOW = { order: orderLookup, invoice: invoiceLookup, awb: awbLookup, customer: customerLookup, ticket: ticketLookup, grn: grnLookup, po: grnLookup, cn: cnLookup, sku_orders: skuOrders };
 async function invoiceLookup(c, ctx) {
   const ships = await ctx.deps.bq('shipments', { ids: [c.id] });
@@ -429,9 +457,13 @@ export async function lookupAnswer(text, { user, deps }) {
   }
   if (rateLimited(user)) return { text: `You've reached the lookup limit (${PER_HOUR} an hour). Try again later.`, tableKeys: [], meta: { type, found: null, limited: true } };
   const ctx = { user, deps, today: deps.today || istToday(), widened: 0 };
-  refreshTail(deps);   // newer ids than the anchors file (not awaited; at most every 12 h)
+  // newer ids than the anchors file: kept current every 6 h (startTailRefresh); an order id beyond everything known waits up
+  // to TAIL_WAIT_MS for a fresh read, so its window (and the "not synced yet" answer) uses today's data
+  const fresh = refreshTail(deps, Date.now(), { force: type === 'order' && beyondNewest('orders', d.id).beyond });
+  if (fresh && type === 'order' && beyondNewest('orders', d.id).beyond) await Promise.race([fresh, new Promise(res => setTimeout(res, TAIL_WAIT_MS).unref?.())]);
   const r = type === 'ambiguous' ? await resolve(d, ctx) : await FLOW[type](d, ctx);
   if (r) return { ...r, meta: { type, ...r.meta } };
+  if (type === 'order') { const ns = await notSynced(d.id, ctx); if (ns) return ns; }
   if (type === 'awb') return { text: [`**No record found for AWB ${d.id}.**`, 'Searched every date in: ClickPost shipments (incl. RTO AWBs) and returns, fulfilment (all couriers and aggregators), Unicommerce, Myntra, Shopify waybills and Amazon FBA. Check the number with the courier.'].join('\n'), tableKeys: [], meta: { type, found: false, widened: ctx.widened, searchedAll: !!ctx.searchedAll } };
   const what = type === 'customer' ? (d.by === 'email' ? `customer ${maskEmail(d.id)}` : `customer ${maskPhone(d.id)}`) : `${LABEL[type] ? LABEL[type].replace(/^an? /, '') : 'id'} ${d.id}`;
   return { ...notFound(what), meta: { type, found: false, widened: ctx.widened } };

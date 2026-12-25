@@ -12,6 +12,7 @@ import { runSupabase, queryRows, queryParams } from './lib/supabase.js';
 import { lookupAnswer } from './lib/lookup/index.js';
 import { detectLookup, optionPick } from './lib/lookup/detect.js';
 import { liveRunners as lookupRunners } from './lib/lookup/queries.js';
+import { startTailRefresh } from './lib/lookup/anchors.js';
 import { noteMissed } from './lib/missed.js';
 import { runRepo } from './lib/repo.js';
 import { isAllowed, blockReason } from './lib/safety.js';
@@ -65,7 +66,7 @@ import { stripInternal } from './lib/internalText.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
-import { getBQ, guardSql } from './lib/bigquery.js';
+import { getBQ, guardSql, typedParams } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
 import { contextUserTexts } from './lib/chatContext.js';
@@ -782,7 +783,7 @@ async function handleChat(req, res, inject = null) {
         catalog: () => loadCatalog().catch(() => null),
         cogsRows: async b => (await fetchEndpoint('cogs-monthly', b)).data?.rows || [],
         // net units per SKU = the weights of the average (fixed read-only SQL, capped at 500 MB, 6 s)
-        units: async ({ skus, from, to }) => (await getBQ().query({ query: UNITS_SQL, params: { skus, from, to }, types: { from: 'DATE', to: 'DATE', skus: ['STRING'] }, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 6000 }))[0],
+        units: async ({ skus, from, to }) => (await getBQ().query({ query: UNITS_SQL, params: typedParams({ skus, from, to }, { from: 'DATE', to: 'DATE' }), types: { from: 'DATE', to: 'DATE', skus: ['STRING'] }, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 6000 }))[0],
         today: istDates().today,
       };
       const done = out.status('Reading the COGS rate card');
@@ -1565,5 +1566,7 @@ httpServer.listen(PORT, () => {
   // daily sales grid (lib/salesGrid.js): built now in the background (~8 s, ~1 GB read), then every 3 h on use; feeds the fast lane's
   // long-range totals and the /api/bq long-range guard. NAVAI_GRID=0 turns it off (both then answer "not available right now").
   if (process.env.NAVAI_GRID !== '0') configureSalesGrid({ getBQ });
+  // record lookups: ids newer than knowledge/lookup-anchors.json (lib/lookup/anchors.js) — read now, then every 6 h (~40 MB each)
+  if (process.env.NAVAI_LOOKUP_TAIL !== '0') startTailRefresh(lookupRunners({ getBQ, queryParams }));
   console.log(`frido-data-connector listening on port ${PORT}`);
 });

@@ -6,7 +6,7 @@ import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { detectLookup, optionPick } from '../lib/lookup/detect.js';
-import { lookupAnswer, _resetLookups, day, LADDER } from '../lib/lookup/index.js';
+import { lookupAnswer, _resetLookups, day, LADDER, ALL_TIME_FROM } from '../lib/lookup/index.js';
 import { _setAnchors, windowFor, series } from '../lib/lookup/anchors.js';
 import { SQL, PG } from '../lib/lookup/queries.js';
 import { maskPhone, maskEmail, maskKey, scrub } from '../lib/lookup/mask.js';
@@ -252,8 +252,8 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
   ok(r.meta.found && r.meta.widened === 0 && c.filter(x => x.p.from).every(x => span(x.p) <= 25 || x.name === 'returns' || x.name === 'ticketsByCustomer'), `7b anchored order: every window ≤ 25 days (${c.map(x => x.name + ':' + (x.p.from ? span(x.p) : '-')).join(' ')})`);
   ok(!c.some(x => ['shipments', 'customerIds', 'customerOrders'].includes(x.name)), '7b no report-table / customer query on the order path');
   ok(c.filter(x => x.name === 'shipDetail').length === 1 && c.find(x => x.name === 'shipDetail').p.day === '2026-12-12', '7b shipment detail reads ONE partition (the AWB creation day)');
-  ({ r, c } = await run('order MF2600000003'));   // newer than its anchor block, really placed 2 Nov → widened once
-  ok(r.meta.found && r.meta.widened === 2 && c.filter(x => x.name === 'orderLines').map(x => span(x.p)).join(',') === '13,1' && c.filter(x => x.name === 'orderDays').map(x => span(x.p)).join(',') === '15,91', `7b a miss in the id window still tries the 14-day default, then widens to 90 days: day probes, then one day of full rows (${c.filter(x => x.name === 'orderLines').map(x => span(x.p))})`);
+  ({ r, c } = await run('order MF2600000003'));   // newer than every id of its series (25 Dec 2026 rule), really placed 2 Nov
+  ok(r.meta.found && r.meta.widened === 1 && c.filter(x => x.name === 'orderLines').map(x => span(x.p)).join(',') === '1' && c.filter(x => x.name === 'orderDays').map(x => x.p.from === ALL_TIME_FROM ? 'all' : span(x.p)).join(',') === '15,all', `7b an id beyond the newest anchor tries the 14-day default, then all time: day probes, then one day of full rows (${c.filter(x => x.name === 'orderDays').map(x => x.p.from)})`);
   ({ r, c } = await run('order 403-0000000-0000001', u(['sales:amazon'])));
   ok(r.meta.found && r.meta.widened === 0 && span(c.find(x => x.name === 'orderDays').p) === LADDER.orders[0] + 1 && span(c.find(x => x.name === 'orderLines').p) === 1, '7b an Amazon id (no anchor) probes the 14-day default for its day, then reads that day');
   ({ r, c } = await run('awb 10000000001', LOG));

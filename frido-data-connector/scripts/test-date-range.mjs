@@ -432,6 +432,9 @@ const EXPECT = {
   394: "mtd 2026-12-01..2026-12-14",   // G1: logistics action line
   395: "mtd 2026-12-01..2026-12-14",   // G1: one courier worse than all
   396: "mtd 2026-12-01..2026-12-14",   // G1: delivered % MTD, no action
+  397: "null",   // 25 Dec: order lookup miss (DATE params) — ids are never dates
+  398: "null",   // 25 Dec: too-new order → not synced yet
+  399: "null",   // 25 Dec: old order → all-time step
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
