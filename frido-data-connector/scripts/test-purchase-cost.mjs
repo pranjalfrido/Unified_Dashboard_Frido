@@ -3,7 +3,7 @@
 // SYNTHETIC fixtures only (made-up vendors / SKUs / Tally names); no Supabase, no BigQuery. The end-to-end case runs the
 // vendored page calc (vendor/pc/pc-bundle.mjs) on synthetic ledger rows.
 import { findMetrics, parseIntent } from '../lib/intent.js';
-import { wantsPurchaseCost, purchaseCostAnswer, monthsAsked, purchaseLines, parityRows, sameSkuGap, loadPurchaseData, _resetPurchaseCache, PC_PG, PC_TTL_MS } from '../lib/purchaseCost.js';
+import { wantsPurchaseCost, purchaseCostAnswer, monthsAsked, purchaseLines, parityRows, sameSkuGap, loadPurchaseData, _resetPurchaseCache, PC_PG, PC_TTL_MS, vendorKey, _setVendorAliases } from '../lib/purchaseCost.js';
 import { wantsUnitCost } from '../lib/unitCost.js';
 import { checkPurchaseCost } from '../lib/pageAccess.js';
 import { sourcesFor } from '../lib/metricRegistry.js';
@@ -33,10 +33,13 @@ const intentOf = q => parseIntent(q, { names: NAMES, now: NOW });
   ok(sourcesFor('purchase_cost', 'product', 'range').some(r => /Product Cost Analysis/.test(r.page)) && sourcesFor('unit_cost', 'product', 'closed_month').some(r => /COGS rate card/.test(r.page)), '1 metric registry: purchase cost = Product Cost Analysis, unit cost = COGS rate card');
 }
 
-// 2. "last 3 months" = the 3 months ending this month (Oct, Nov, Dec MTD); no period = the same; a named month = that month
+// 2. "last 3 months" = the last 3 COMPLETE months (Sep, Oct, Nov on 25 Dec; one rule with lib/dateRange.js), this month to date
+//    kept apart; no period = the same; a named month = that month
 {
   const w = monthsAsked(intentOf(Q), TODAY);
-  ok(w.months.join(',') === '2026-10,2026-11,2026-12' && w.from === '2026-10-01' && w.to === TODAY && /Oct – Dec 2026 \(Dec MTD\)/.test(w.label), `2 last 3 months → Oct–Dec MTD: ${JSON.stringify(w)}`);
+  ok(w.months.join(',') === '2026-09,2026-10,2026-11' && w.from === '2026-09-01' && w.to === '2026-11-30' && w.label === 'Sep – Nov 2026' && w.mtd?.from === '2026-12-01' && w.mtd.to === TODAY, `2 last 3 months → Sep–Nov + Dec MTD apart: ${JSON.stringify(w)}`);
+  const p = intentOf(Q).period;
+  ok(p.start === w.from && p.end === w.to, '2 the same months as the shared date resolver');
   ok(monthsAsked({ metrics: ['purchase_cost'] }, TODAY).months.length === 3 && /No period named/.test(monthsAsked({}, TODAY).note), '2 no period → last 3 months, said');
   const o = monthsAsked(intentOf('purchase cost of test belt by vendor in Oct 2026'), TODAY);
   ok(o.months.join() === '2026-10' && o.from === '2026-10-01' && o.to === '2026-10-31', `2 a named month: ${JSON.stringify(o)}`);
@@ -75,15 +78,39 @@ const ask = (q, user, data) => purchaseCostAnswer(intentOf(q), q, deps(user, dat
 {
   const r = await ask(Q);
   const t = r?.text || '';
-  ok(/^\*\*Test Neck Pillow purchase cost, Oct – Dec 2026 \(Dec MTD\): cheapest vendor Alpha Foams at ₹245\/unit vs costliest Beta Polymers at ₹275\/unit on the same 1 SKU \(\+12\.2%\)/.test(t), `3 headline: cheapest vs costliest on the same SKUs\n${t.split('\n')[0]}`);
+  ok(/^\*\*Test Neck Pillow purchase cost, Sep – Nov 2026: cheapest vendor Alpha Foams at ₹245\/unit vs costliest Beta Polymers at ₹275\/unit on the same 1 SKU \(\+12\.2%\)/.test(t), `3 headline: cheapest vs costliest on the same SKUs\n${t.split('\n')[0]}`);
   ok(/average rate ₹262 in Oct \(2,300 units\) → ₹248 in Nov \(230 units\), −5\.1%/.test(t), `3 headline has the month trend: ${t.split('\n')[0]}`);
   ok(/\| Month \| Vendor \| Source \| Qty \| Rate \/ unit \| Value \|/.test(t) && /\| Oct 2026 \| Alpha Foams \| Domestic \| 1,000 \| ₹245 \| ₹2\.45 L \|/.test(t) && /\| Nov 2026 \| Gamma Traders \| Domestic \| 80 \| ₹255 \|/.test(t), '3 vendor × month rows with qty, rate per unit and value');
   ok(/\| \*\*Total\*\* \| \| \| \*\*2,530\*\* \|/.test(t), '3 a total row (Jul purchase outside the window is not counted)');
   ok(/By vendor: Alpha Foams ₹245 × 1,150 · Gamma Traders ₹255 × 80 · Beta Polymers ₹275 × 1,300/.test(t), `3 per-vendor totals over the range: ${(t.match(/By vendor:.*/) || [])[0]}`);
-  ok(/Dec 2026: no purchase data uploaded yet \(purchase register uploaded domestic to 30 Nov 2026, import to 1 Nov 2026\)/.test(t) && !/No purchase in Dec/.test(t), '3 Dec = not uploaded yet (not "no purchase")');
-  ok(/Last 3 months = Oct, Nov, Dec 2026/.test(t) && /not the P&L COGS rate card/.test(t) && /Product Cost Analysis/.test(t), '3 says which months and which source (not the COGS rate card)');
+  ok(/No purchase in Sep 2026\./.test(t) && !/Dec 2026/.test(t) && !/month to date/.test(t), '3 a covered month without purchases is said; Dec MTD (no data) is not shown at all');
+  ok(/Last 3 months = Sep, Oct, Nov \(complete months\)/.test(t) && /not the P&L COGS rate card/.test(t) && /Product Cost Analysis/.test(t), '3 says which months and which source (not the COGS rate card)');
   ok(/By SKU/.test(t) && /FR-TST-A1/.test(t) && !/units sold/i.test(t), '3 SKU detail; no "units sold" column from the rate card');
   ok(r.meta.kind === 'purchase_cost' && r.meta.months.length === 3, '3 meta');
+}
+
+// 3b. this month to date has purchases → shown separately (not in the table / total); a complete month not uploaded yet is said
+{
+  const dec = { ...DOM, lastDataDate: '2026-12-10', _detail: { domLines: [...DOM._detail.domLines, L('FR-TST-A1', '2026-12-03', 'Alpha Foams', 200, 50000)] } };
+  const t = (await ask(Q, ADMIN, { dom: dec, imp: IMP })).text;
+  ok(/\*\*Dec 2026 month to date\*\* \(shown separately\): Alpha Foams ₹250 × 200/.test(t) && /\| \*\*Total\*\* \| \| \| \*\*2,530\*\* \|/.test(t), `3b Dec MTD apart, total unchanged: ${t}`);
+  const jan = await purchaseCostAnswer(intentOf(Q), Q, { ...deps(), today: '2027-01-05' });
+  ok(/Dec 2026: no purchase data uploaded yet/.test(jan.text) && /Last 3 months = Oct, Nov, Dec/.test(jan.text), `3b on 5 Jan the last 3 months are Oct–Dec and Dec is "not uploaded yet": ${jan.text.split('\n')[0]}`);
+}
+
+// 3c. vendor display names: one name per supplier (alias file + automatic rule), raw Tally names kept in the details
+{
+  _setVendorAliases({ 'Shri Krishna Polyurethane Industries Pvt Ltd': ['Shri Krishna Polyurethane Ind.Pvt.Ltd', 'Shri Krishna Polyure Thane Industries Pvt Ltd'] });
+  ok(vendorKey('Shri Krishna Polyurethane Ind.Pvt.Ltd') === vendorKey('Shri Krishna Polyure Thane Industries Pvt Ltd') && vendorKey('M/s S.P. International') === vendorKey('S.P.International- Supplier') && vendorKey('Gajanan Polyfoam') === vendorKey('Gajanan Polyfoam-Supplier'), '3c spacing / punctuation / legal words / "-Supplier" tag ignored in the vendor key');
+  ok(vendorKey('M Fab') !== vendorKey('M Fab_Gujarat(Vapi)') && vendorKey('Ayush Enterprises') !== vendorKey('Comfort Footwears'), '3c different names stay different (a location suffix is not merged)');
+  const sk = { ...DOM, _detail: { domLines: [L('FR-TST-A1', '2026-10-05', 'Shri Krishna Polyurethane Ind.Pvt.Ltd', 100, 27500), L('FR-TST-B1', '2026-10-06', 'Shri Krishna Polyure Thane Industries Pvt Ltd', 100, 27500), L('FR-TST-A1', '2026-10-07', 'Gajanan Polyfoam-Supplier', 100, 24500), L('FR-TST-B1', '2026-11-07', 'Gajanan Polyfoam', 50, 12250)] } };
+  const t = (await ask(Q, ADMIN, { dom: sk, imp: IMP })).text;
+  ok(/\| Oct 2026 \| Shri Krishna Polyurethane Industries Pvt Ltd \| Domestic \| 200 \| ₹275 \|/.test(t), `3c the two Shri Krishna spellings are one row: ${t}`);
+  ok(/\| Oct 2026 \| Gajanan Polyfoam \| Domestic \| 100 \|/.test(t) && !/\| Gajanan Polyfoam-Supplier \|/.test(t), '3c the plain spelling is shown, not the "-Supplier" tag');
+  ok(/Vendor names grouped: .*Shri Krishna Polyurethane Industries Pvt Ltd = "Shri Krishna Polyure Thane Industries Pvt Ltd" \+ "Shri Krishna Polyurethane Ind\.Pvt\.Ltd"/.test(t), '3c raw names listed under "Vendor names grouped"');
+  ok(/By SKU[^\n]*Shri Krishna Polyurethane Ind\.Pvt\.Ltd/.test(t) && /By SKU[^\n]*Shri Krishna Polyure Thane Industries Pvt Ltd/.test(t), '3c the SKU details keep the raw Tally names');
+  ok(purchaseLines({ dom: sk, imp: IMP }).some(l => l.vendor === 'Gajanan Polyfoam-Supplier'), '3c the data itself keeps raw names (display only)');
+  _setVendorAliases(null);
 }
 
 // 4. vendors charging the same per SKU: the gap is SKU mix, said so (not "cheapest vs costliest")

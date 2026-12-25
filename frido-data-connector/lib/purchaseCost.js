@@ -10,7 +10,41 @@
 // Access: P&L → Product Cost Analysis per source (lib/pageAccess.js checkPurchaseCost).
 // Pure apart from deps: { access() → {ok, domestic, import, text}, catalog() → { products: [{sub, category, skus:[{code}]}] },
 //   load() → { dom, imp } (computeDomestic / computeImport results), today: 'YYYY-MM-DD' }.
+import { readFileSync } from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { formatRupees, indianInt } from './format.js';
+
+// ── vendor display names (25 Dec 2026): one name per supplier for grouping; raw Tally names kept for the details ──
+// knowledge/vendor-aliases.json (explicit spellings) + an automatic rule: names equal after dropping spacing, punctuation and
+// legal-form words are one vendor. The display name = the alias target, else the spelling with the most purchase value.
+const LEGAL = new Set(['pvt', 'private', 'ltd', 'limited', 'llp', 'co', 'company', 'ind', 'industries', 'industry', 'ms', 'the', 'supplier', 'suppliers', 'vendor']);   // + Tally's "-Supplier" ledger tag
+export const vendorKey = s => String(s || '').toLowerCase().replace(/m\/s/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w && !LEGAL.has(w)).join('');
+let ALIAS = null;
+function aliasMap() {
+  if (ALIAS) return ALIAS;
+  ALIAS = new Map();
+  try {
+    const j = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'knowledge', 'vendor-aliases.json'), 'utf8'));
+    for (const [to, froms] of Object.entries(j.aliases || {})) for (const f of [to, ...froms]) ALIAS.set(vendorKey(f), to);
+  } catch { /* no file: the automatic rule only */ }
+  return ALIAS;
+}
+export function _setVendorAliases(obj) { ALIAS = null; if (obj) { ALIAS = new Map(); for (const [to, froms] of Object.entries(obj)) for (const f of [to, ...froms]) ALIAS.set(vendorKey(f), to); } }
+// lines → the same lines with vendor = display name and raw = the Tally name; merged: [{ name, raws: [...] }] (2+ spellings)
+export function displayVendors(lines) {
+  const groups = new Map();   // group key → Map(raw → value)
+  const keyOf = raw => { const k = vendorKey(raw); const a = aliasMap().get(k); return a ? `alias:${a}` : `auto:${k || raw}`; };
+  for (const l of lines) { const g = keyOf(l.vendor); const m = groups.get(g) || new Map(); m.set(l.vendor, (m.get(l.vendor) || 0) + l.value); groups.set(g, m); }
+  const name = new Map(), merged = [];
+  for (const [g, m] of groups) {
+    const tagged = s => /\b(?:suppliers?|vendor)\b/i.test(s);   // prefer the plain spelling over a "-Supplier" ledger tag
+    const n = g.startsWith('alias:') ? g.slice(6) : [...m].sort((a, b) => tagged(a[0]) - tagged(b[0]) || b[1] - a[1])[0][0];
+    name.set(g, n);
+    if (m.size > 1 || (g.startsWith('alias:') && ![...m.keys()].includes(n))) merged.push({ name: n, raws: [...m.keys()].sort() });
+  }
+  return { lines: lines.map(l => ({ ...l, raw: l.vendor, vendor: name.get(keyOf(l.vendor)) })), merged };
+}
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const mName = m => { const [y, mm] = String(m).split('-').map(Number); return `${MON[mm - 1]} ${y}`; };
@@ -34,11 +68,15 @@ export const ASKS_PO_GRN = /\b(?:po|grn)s?\b|purchase order|goods receipt/i;
 export function monthsAsked(intent, today) {
   const cur = today.slice(0, 7);
   const p = intent?.period;
-  const n = p?.kind === 'last_n_months' ? monthsBetween(p.start.slice(0, 7), p.end.slice(0, 7)).length : !p || p.empty ? 3 : 0;
+  // "last N months" = the N COMPLETE months (one rule with lib/dateRange.js and the P&L months answer, 25 Dec 2026); this month to
+  // date is returned as `mtd` and shown separately only when it has purchases
+  const n = p?.kind === 'last_n_months' ? (p.months || monthsBetween(p.start.slice(0, 7), p.end.slice(0, 7)).length) : !p || p.empty ? 3 : 0;
   if (n) {
-    const months = monthsBetween(addMonths(cur, 1 - n), cur);
-    const label = months[0].slice(0, 4) === cur.slice(0, 4) ? `${mShort(months[0])} – ${mShort(cur)} ${cur.slice(0, 4)} (${mShort(cur)} MTD)` : `${mName(months[0])} – ${mName(cur)} (${mShort(cur)} MTD)`;
-    return { from: `${months[0]}-01`, to: today, months, label, note: `${p ? `Last ${n} months` : 'No period named: the last 3 months'} = ${months.map(mShort).join(', ')} ${cur.slice(0, 4)} (${mShort(cur)} month to date).` };
+    const months = monthsBetween(addMonths(cur, -n), addMonths(cur, -1));
+    const last = months.at(-1), to = new Date(Date.UTC(+last.slice(0, 4), +last.slice(5, 7), 0)).toISOString().slice(0, 10);
+    const label = months.length === 1 ? mName(last) : months[0].slice(0, 4) === last.slice(0, 4) ? `${mShort(months[0])} – ${mShort(last)} ${last.slice(0, 4)}` : `${mName(months[0])} – ${mName(last)}`;
+    const mtd = { from: `${cur}-01`, to: today, months: [cur], label: `${mName(cur)} month to date` };
+    return { from: `${months[0]}-01`, to, months, label, mtd, note: `${p ? `Last ${n} months` : 'No period named: the last 3 months'} = ${months.map(mShort).join(', ')} (complete months).` };
   }
   const from = p.start, to = p.end > today ? today : p.end;
   const months = monthsBetween(from.slice(0, 7), to.slice(0, 7));
@@ -91,7 +129,7 @@ export function productTable(lines, keys, win) {
     add(cells, `${l.month}|${l.vendor}|${l.src}`, l, { month: l.month, vendor: l.vendor, src: l.src });
     add(vend, `${l.vendor}|${l.src}`, l, { vendor: l.vendor, src: l.src });
     add(mon, l.month, l, { month: l.month });
-    add(sku, `${l.sku}|${l.vendor}|${l.month}`, l, { sku: l.sku, vendor: l.vendor, month: l.month, src: l.src });
+    add(sku, `${l.sku}|${l.raw || l.vendor}|${l.month}`, l, { sku: l.sku, vendor: l.raw || l.vendor, month: l.month, src: l.src });   // details: the raw Tally name
   }
   const last = mine.filter(l => l.date < win.from).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
   return {
@@ -181,7 +219,8 @@ export async function purchaseCostAnswer(intent, question, deps) {
   const scope = scopeOf(intent.entity, catalog);
   if (scope && !scope.some(p => p.keys.length)) return { text: `**No SKUs found for ${scope.map(p => p.sub).join(', ')} in the item master**, so its purchase lines can't be matched. Check the product name.`, tableKeys: [], meta: { kind: 'purchase_cost_unknown' } };
   const data = await deps.load();
-  const lines = purchaseLines(data, allow);
+  const dv = displayVendors(purchaseLines(data, allow));
+  const lines = dv.lines;
   const cov = coverageNote(win, { domLast: data.dom?.lastDataDate, impLast: data.imp?.lastDataDate, allow });
   const notes = [];
   if (win.note) notes.push(win.note);
@@ -199,15 +238,25 @@ export async function purchaseCostAnswer(intent, question, deps) {
     const top = [...vend.values()].sort((a, b) => b.value - a.value);
     if (!top.length) return { text: [`**No purchases in ${win.label}.**`, cov || '', '', src].filter(x => x !== null).join('\n'), tableKeys: [], meta: { kind: 'purchase_cost', products: 0 } };
     headline = `Purchases ${win.label}: ${rsBig(inWin.reduce((a, l) => a + l.value, 0))} from ${top.length} vendors; largest ${top[0].vendor} (${rsBig(top[0].value)}).`;
+    const m = win.mtd ? lines.filter(l => l.date >= win.mtd.from && l.date <= win.mtd.to) : [];
+    if (m.length) notes.push(`${win.mtd.label}: ${rsBig(m.reduce((a, l) => a + l.value, 0))} from ${new Set(m.map(l => l.vendor)).size} vendors (not in the table).`);
     body = ['', '| Vendor | Value | Qty | SKUs | Months |', '| --- | ---: | ---: | ---: | --- |', ...top.slice(0, ROWS).map(v => `| ${v.vendor} | ${rsBig(v.value)} | ${indianInt(v.qty)} | ${v.skus.size} | ${[...v.months].sort().map(mShort).join(', ')} |`),
       '', 'A vendor\'s rate per unit needs a product: ask e.g. "purchase cost of slippers by vendor last 3 months".'];
   } else {
     const many = scope.filter(p => p.keys.length).length > 1;
     const newest = [allow.domestic && data.dom?.lastDataDate, allow.import && data.imp?.lastDataDate].filter(Boolean).sort().at(-1) || null;
-    const blocks = scope.filter(p => p.keys.length).slice(0, 6).map(p => ({ p, ...productBlock(p, productTable(lines, p.keys, win), win, many, newest) }));
+    const blocks = scope.filter(p => p.keys.length).slice(0, 6).map(p => {
+      const b = productBlock(p, productTable(lines, p.keys, win), win, many, newest);
+      const mt = win.mtd ? productTable(lines, p.keys, win.mtd) : null;
+      if (mt?.cells.length) b.out.push('', `**${win.mtd.label}** (shown separately): ${mt.vendors.map(x => `${x.vendor} ${rs(rate(x))} × ${indianInt(x.qty)}`).join(' · ')}.`);
+      return { p, ...b };
+    });
     headline = many ? `Purchase cost by vendor, ${win.label}: ${blocks.length} products.` : blocks[0].headline || blocks[0].out[0].replace(/\*\*/g, '');
     body = blocks.flatMap(b => (many ? ['', ...b.out] : b.headline ? b.out : b.out.slice(1)));
   }
+  const shown = new Set((scope ? lines.filter(l => scope.some(p => p.keys.includes(l.key))) : lines).filter(l => l.date >= win.from && l.date <= (win.mtd?.to || win.to)).map(l => l.vendor));
+  const merged = dv.merged.filter(m => shown.has(m.name));
+  if (merged.length) notes.push(`Vendor names grouped: ${merged.map(m => `${m.name} = ${m.raws.map(r => `"${r}"`).join(' + ')}`).join('; ')} (Tally spellings).`);
   const text = [`**${headline}**`, ...body, '', ...[cov, ...notes].filter(Boolean), how, '', src].join('\n').replace(/\n{3,}/g, '\n\n');
   return { text, tableKeys: [], meta: { kind: 'purchase_cost', products: scope ? scope.length : 0, months: win.months } };
 }

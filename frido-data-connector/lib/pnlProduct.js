@@ -258,7 +258,9 @@ export function familyTable({ summary, entity, channel, start, end, metrics = []
 }
 
 // Month by month (a "last 3 months" follow-up): Month | asked metric(s) | gross | CM2 %.
-export function monthsTable({ months, entity, channel, metrics = [] }) {
+// "last N months" (25 Dec 2026, one rule everywhere): the N COMPLETE months; the current month to date is shown as a separate,
+// labelled row after them only when it has data (mtd = { start, end, values } | null), never counted in the headline.
+export function monthsTable({ months, entity, channel, metrics = [], mtd = null }) {
   const ok = months.filter(m => m.values);
   const keys = [...new Set([...metrics.flatMap(m => METRIC_LINES[m] || []), 'gross', 'cm2Pct'])].filter(k => ok.some(m => has(m.values, k))).slice(0, 4);
   if (!ok.length) return null;
@@ -269,7 +271,10 @@ export function monthsTable({ months, entity, channel, metrics = [] }) {
   const costMore = cc ? [cc[0], cc[2]].filter(k => keys.includes(k)).map(k => `${LINE[k][1]} ${fmtLine(k, last.values)} vs ${fmtLine(k, first.values)}`) : [];
   const head = `**${LINE[main][1]} ${fmtLine(main, last.values)}** in ${periodName(last.start, last.end)} vs ${fmtLine(main, first.values)} in ${periodName(first.start, first.end)}${costMore.length ? ` · ${costMore.join(' · ')}` : ''} · ${whoOf(entity, channel)}.`;
   const t = [`| Month | ${keys.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${keys.map(() => ' ---: |').join('')}`, ...months.map(m => `| ${periodName(m.start, m.end)} | ${keys.map(k => (m.values ? fmtLine(k, m.values) : NA)).join(' | ')} |`)];
-  return { text: [head, '', ...t, '', `Source: ${SOURCE(channel, entity)}.`].join('\n'), tableKeys: [LINE[main][1]] };
+  const showMtd = mtd?.values && keys.some(k => has(mtd.values, k));
+  if (showMtd) t.push(`| ${periodName(mtd.start, mtd.end)} (month to date) | ${keys.map(k => fmtLine(k, mtd.values)).join(' | ')} |`);
+  const mtdNote = showMtd ? [`The last ${months.length} complete months; ${periodName(mtd.start, mtd.end)} is month to date, shown separately.`] : [];
+  return { text: [head, '', ...t, '', ...mtdNote, `Source: ${SOURCE(channel, entity)}.`].join('\n'), tableKeys: [LINE[main][1]] };
 }
 
 // "Dec full-month projection at the current run-rate": MTD × days in month ÷ days elapsed (net revenue only; labelled).

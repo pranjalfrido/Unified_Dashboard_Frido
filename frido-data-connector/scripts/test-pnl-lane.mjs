@@ -74,6 +74,24 @@ const qa = 'Posture corrector pro D2C ROAS last month';
   }
 }
 
+// ── (a2) 25 Dec 2026, one rule: "last N months" = the N complete months; this month to date as a separate, labelled row only
+//    when it has data (here the saved Nov payload stands in for 1–14 Dec), never in the headline
+{
+  const q = 'Posture corrector pro D2C CM2 last 3 months';
+  const dates = { month_start: '2026-12-01', yesterday: '2026-12-14' };
+  const withMtd = { ...deps, dates, getSummary: (tab, s, e) => (s === '2026-12-01' ? getSummary(tab, '2026-11-01', '2026-11-30') : getSummary(tab, s, e)) };
+  let r = null; try { r = await pnlLaneAnswer(P(q), q, withMtd); } catch (e) { if (!e.skip) throw e; skipped.push(`${q}: ${e.message}`); }
+  if (r) {
+    show(q, r);
+    ok(/^\| Sep 2026 \|/m.test(r.text) && /^\| Nov 2026 \|/m.test(r.text) && !/^\| Dec 2026 \|/m.test(r.text), '(a2) the 3 complete months Sep–Nov');
+    ok(/^\| 1–14 Dec 2026 \(month to date\) \|/m.test(r.text) && /The last 3 complete months; 1–14 Dec 2026 is month to date, shown separately\./.test(r.text), `(a2) MTD row apart + note: ${r.text}`);
+    ok(!/Dec/.test(r.text.split('\n')[0]), '(a2) the headline compares complete months only');
+    const empty = { ...deps, dates, getSummary: async (tab, s, e) => (s === '2026-12-01' ? { summary: { fvRows: [] }, asOf: null, source: 'saved' } : getSummary(tab, s, e)) };
+    const r2 = await pnlLaneAnswer(P(q), q, empty);
+    ok(!/month to date/.test(r2.text), '(a2) no MTD row when this month has no data');
+  }
+}
+
 // ── (b) REGRESSION 22 Dec: "Last month and current month D2C P&L variance" — no permission stop, like for like (1–18 Dec vs
 //    1–18 Nov, not full Nov vs MTD), headline about the P&L (CM2 % + net revenue), no "top of N", phone keys Current · Change.
 const qb = 'Last month and current month D2C P&L variance';

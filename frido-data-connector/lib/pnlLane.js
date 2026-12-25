@@ -112,7 +112,15 @@ export async function pnlLaneAnswer(intent, question, deps) {
         try { const g = await deps.getSummary(tab, r.start, r.end); months.push({ ...r, values: valuesFor(g.summary, entity) }); }
         catch (e) { if (e?.code !== 'PNL_MISREAD') throw e; months.push({ ...r, values: null }); notes.push(`${periodName(r.start, r.end)}: can't be read from the data as the P&L page shows it (older data), so it is left blank.`); }
       }
-      const t = monthsTable({ months, entity, channel: want.channel, metrics: want.metrics });
+      // "last N months" = N complete months; this month to date as a separate row only when it has data (within the budget)
+      let mtd = null;
+      const d = deps.dates || istDates();
+      if (period.kind === 'last_n_months' && d.yesterday >= d.month_start) {
+        const g = await Promise.race([deps.getSummary(tab, d.month_start, d.yesterday).catch(() => null), new Promise(r => setTimeout(() => r(null), deps.prevBudgetMs ?? 2500))]);
+        const v = g ? valuesFor(g.summary, entity) : null;
+        if (v && (Number(v.gross) > 0 || Number(v.units) > 0 || Number(v.net) > 0)) mtd = { start: d.month_start, end: d.yesterday, values: v };
+      }
+      const t = monthsTable({ months, entity, channel: want.channel, metrics: want.metrics, mtd });
       return t ? { ...t, text: notes.length ? t.text.replace('\n\n', `\n${notes.join('\n')}\n\n`) : t.text, meta: { kind: 'pnl_months', tab, n: months.length } } : null;
     }
     if (intent.comparison) {
