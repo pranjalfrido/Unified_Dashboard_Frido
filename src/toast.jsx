@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { setToastHandler } from './errorLogger.js'
 
 const Ctx = createContext(null)
 
@@ -11,6 +12,8 @@ export function showToast(message, type = 'error') {
     setTimeout(() => { if (_show) _show(message, type) }, 300)
   }
 }
+// errorLogger.js shows its toasts through this (it must not import a .jsx file: Node scripts load it)
+setToastHandler(showToast)
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
