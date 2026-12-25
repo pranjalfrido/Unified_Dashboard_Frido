@@ -11,6 +11,7 @@
 // The push sender (scripts/send-push.mjs) derives these 5 via dedicated BQ queries.
 
 import { ALERT_RULES } from '../config/metricTargets.js'
+import { INVENTORY_HEALTH_KEYS } from '../permissionTree.js'
 
 // alertsData = parsed alerts-data.json  (logistics + returns + zeroOrders blocks)
 // invSummary = invSnapshotData?.summary  (criticalLowCount)
@@ -24,7 +25,7 @@ export function computePhase1StaticAlerts(alertsData, invSummary) {
   // #2 Fleet-wide stockout risk
   const criticalLowCount = invSummary?.criticalLowCount || 0
   if (criticalLowCount > ALERT_RULES.fleetStockoutSkus) {
-    alerts.push({ type: 'amber', title: `${criticalLowCount} SKUs at stockout risk`, body: `Critical + Low stock count above ${ALERT_RULES.fleetStockoutSkus} SKUs.`, key: 'fleetStockout', requiredPermission: 'inventory', nav: { page: 'inventory', sub: 'health' }, category: 'inventory' })
+    alerts.push({ type: 'amber', title: `${criticalLowCount} SKUs at stockout risk`, body: `Critical + Low stock count above ${ALERT_RULES.fleetStockoutSkus} SKUs.`, key: 'fleetStockout', requiredPermission: INVENTORY_HEALTH_KEYS, nav: { page: 'inventory', sub: 'health' }, category: 'inventory' })
   }
 
   // #3 Delivery % low

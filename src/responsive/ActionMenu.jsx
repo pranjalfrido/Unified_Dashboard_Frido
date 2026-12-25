@@ -4,7 +4,7 @@ import BottomSheet from './BottomSheet.jsx'
 
 // "⋯" page-actions menu (docs/responsive/MOBILE_DESIGN_SYSTEM.md §3: buttons such as Export,
 // special views, Refresh). Opens a bottom sheet with one 48px row per action, grouped.
-//   items: [{ id, label, onSelect, group?, strong? }]   (empty → renders nothing)
+//   items: [{ id, label, onSelect, group?, strong?, dot? (red dot after the label) }]   (empty → renders nothing)
 //   tone: 'dark' = in the phone page header (Ivory: borderless icon, index.css .mph-ib), 'light' on a card
 //   dot: a small red dot on ⋯ (MobilePageHeader: unread notifications)
 //   note: optional plain line at the top of the sheet (data source, last update), so it need not take
@@ -32,7 +32,7 @@ export default function ActionMenu({ items, title = 'Actions', tone = 'dark', la
             {items.filter(i => (i.group || '') === g).map(i => (
               <button key={i.id} type="button" onClick={() => { setOpen(false); i.onSelect() }}
                 style={{ display: 'flex', alignItems: 'center', width: '100%', minHeight: 48, padding: '0 2px', border: 'none', borderTop: `1px solid ${M.line}`, background: 'none',
-                  color: M.ink, fontSize: 14, fontWeight: i.strong ? 700 : 500, fontFamily: 'var(--font)', textAlign: 'left', cursor: 'pointer' }}>{i.label}</button>
+                  color: M.ink, fontSize: 14, fontWeight: i.strong ? 700 : 500, fontFamily: 'var(--font)', textAlign: 'left', cursor: 'pointer' }}>{i.label}{i.dot && <span aria-label="serious" style={{ width: 8, height: 8, borderRadius: '50%', background: '#c0392b', marginLeft: 8, flex: 'none' }} />}</button>
             ))}
           </div>
         ))}

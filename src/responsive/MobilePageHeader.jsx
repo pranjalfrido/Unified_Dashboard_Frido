@@ -1,3 +1,4 @@
+import { useActionsUi, openActions } from '../actions/actionsUi.js'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import FilteredStrip from './FilteredStrip.jsx'
@@ -53,14 +54,16 @@ export default function MobilePageHeader({ onBack, backLabel, lead, tag, title, 
 
   const hasStrip = !!strip?.items?.length
   const n = notifications?.count || 0
+  const act = useActionsUi() // the Actions panel's count for this page (0 = no item)
   const fbk = useFeedback()
   const items = [
+    ...(act.n > 0 ? [{ id: 'actions', label: `⚡ Actions (${act.n})`, dot: act.serious, onSelect: () => setTimeout(() => openActions(), 350) }] : []),
     ...(notifications ? [{ id: 'notifications', label: `Notifications (${n})`, onSelect: notifications.onOpen }] : []),
     ...(menu?.items || []),
     { id: 'send-feedback', label: 'Send feedback', onSelect: () => setTimeout(() => fbk.open(), 350), group: menu?.items?.length ? 'Help' : '' },
   ]
   const more = (items.length || menu?.note)
-    ? <ActionMenu items={items} title={menu?.title || 'More'} note={menu?.note} dot={n > 0} label={n > 0 ? `More, ${n} notifications` : 'More actions'} />
+    ? <ActionMenu items={items} title={menu?.title || 'More'} note={menu?.note} dot={n > 0 || (act.n > 0 && act.serious)} label={n > 0 ? `More, ${n} notifications` : act.n > 0 && act.serious ? 'More, serious actions' : 'More actions'} />
     : null
   const context = sub || caption
   return (

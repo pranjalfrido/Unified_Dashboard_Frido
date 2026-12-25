@@ -184,3 +184,7 @@ export function getAllLeafKeys(node) {
   if (!node.isGroup) return [node.key]
   return node.children.flatMap(getAllLeafKeys)
 }
+
+// Keys that open the Inventory Health tab (App.jsx hasHealth: 'inventory' or 'inventory:detail'). An alert whose nav is Inventory Health
+// is keyed to this list (any one grants it), so anyone who can open that page gets it — not to the bare leaf 'inventory'.
+export const INVENTORY_HEALTH_KEYS = ['inventory', 'inventory:detail']

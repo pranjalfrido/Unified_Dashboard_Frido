@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { makeAction } from './actionModel.js'
+import { makeAction, makeCan } from './actionModel.js'
 import { panelList, groupActions, impactParts, actionForAttention, isSerious } from './panelModel.js'
 
+const ADMIN = makeCan({ isAdmin: true })
 const NOW = new Date('2026-12-12T04:30:00Z')
 const A = o => makeAction({ id: 'x', page: 'p', problem: 'P', action: 'Do it', owner: 'Supply', severity: 'warn', ...o })
 const ids = l => l.map(a => a.id)
@@ -11,34 +12,34 @@ describe('panelList', () => {
   it('Overview: own live cards + the hourly cache, one card per id (live wins)', () => {
     const own = [A({ id: 'a', problem: 'live' })]
     const s = sum([A({ id: 'a', problem: 'cached' }), A({ id: 'b' })])
-    const l = panelList({ page: 'overview', published: own, summary: s, can: () => true, refTime: NOW.getTime() })
+    const l = panelList({ page: 'overview', published: own, summary: s, can: ADMIN, refTime: NOW.getTime() })
     expect(ids(l)).toEqual(['a', 'b'])
     expect(l[0].problem).toBe('live')
   })
   it('Overview: live Sales cards (Supply / Category) and the cached cards are all listed, deduped by id', () => {
     const own = [A({ id: 'sales-shopify-drop', page: 'sales', owner: 'Supply', impactInr: 3.6e7, impactKind: 'loss', impactPer: 'month' }), A({ id: 'sales-all-sku-stock', page: 'sales', owner: 'Supply' })]
     const s = sum([{ ...A({ id: 'sales-shopify-drop', problem: 'cached copy' }), _from: 'sales' }, { ...A({ id: 'sales-offline-drop' }), _from: 'sales' }, A({ id: 'c', owner: 'Logistics' })])
-    const l = panelList({ page: 'overview', published: own, summary: s, can: () => true, refTime: NOW.getTime() })
+    const l = panelList({ page: 'overview', published: own, summary: s, can: ADMIN, refTime: NOW.getTime() })
     expect(ids(l).sort()).toEqual(['c', 'sales-all-sku-stock', 'sales-offline-drop', 'sales-shopify-drop'])
     expect(l.find(a => a.id === 'sales-shopify-drop').problem).toBe('P') // live copy, not "cached copy"
     expect(groupActions(l).teams.map(t => t.owner)).toContain('Supply') // the Supply group exists
   })
   it('Overview: the live Sales list published by the Sales page (laptop or phone key) adds to the Overview list as well', () => {
-    const l = panelList({ page: 'overview', published: [A({ id: 'ov-1' }), A({ id: 'sales-x-drop', page: 'sales', _from: 'sales' })], summary: null, can: () => true })
+    const l = panelList({ page: 'overview', published: [A({ id: 'ov-1' }), A({ id: 'sales-x-drop', page: 'sales', _from: 'sales' })], summary: null, can: ADMIN })
     expect(ids(l)).toEqual(['ov-1', 'sales-x-drop'])
   })
   it('another page: only what that page published, never the cache', () => {
-    const l = panelList({ page: 'sales', published: [A({ id: 'a' })], summary: sum([A({ id: 'b' })]), can: () => true, refTime: NOW.getTime() })
+    const l = panelList({ page: 'sales', published: [A({ id: 'a' })], summary: sum([A({ id: 'b' })]), can: ADMIN, refTime: NOW.getTime() })
     expect(ids(l)).toEqual(['a'])
   })
   it('no usable cache (missing / failed / too old): live cards stand alone', () => {
     const own = [A({ id: 'a' })]
-    expect(ids(panelList({ page: 'overview', published: own, summary: null, can: () => true }))).toEqual(['a'])
-    expect(ids(panelList({ page: 'overview', published: own, summary: sum([A({ id: 'b' })], { asOf: '2020-01-01T00:00:00Z' }), can: () => true, refTime: NOW.getTime() }))).toEqual(['a'])
+    expect(ids(panelList({ page: 'overview', published: own, summary: null, can: ADMIN }))).toEqual(['a'])
+    expect(ids(panelList({ page: 'overview', published: own, summary: sum([A({ id: 'b' })], { asOf: '2020-01-01T00:00:00Z' }), can: ADMIN, refTime: NOW.getTime() }))).toEqual(['a'])
   })
-  it('access: a card whose key the person lacks never shows; no key = everyone; good cards never show', () => {
-    const l = panelList({ page: 'sales', published: [A({ id: 'a', perm: 'sales' }), A({ id: 'b', perm: 'inventory' }), A({ id: 'c' }), A({ id: 'd', severity: 'good' })], can: k => k === 'sales' })
-    expect(ids(l)).toEqual(['a', 'c'])
+  it('access: a card whose key the person lacks never shows; no key = hidden (admins only); good cards never show', () => {
+    const l = panelList({ page: 'sales', published: [A({ id: 'a', perm: 'sales' }), A({ id: 'b', perm: 'inventory' }), A({ id: 'c' }), A({ id: 'd', severity: 'good' })], can: makeCan({ tabs: ['sales'] }) })
+    expect(ids(l)).toEqual(['a'])
   })
 })
 

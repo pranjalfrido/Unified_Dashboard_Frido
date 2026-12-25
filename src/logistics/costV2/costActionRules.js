@@ -211,7 +211,7 @@ export function buildCostActions(input = {}) {
   const partialAll = inView.length > 0 && inView.every(m => isPartialMonth(m, input.today))
   const empty = { all: [], b2c: [], b2b: [], tpl: [] }
   if (partialAll) {
-    const hold = dataCheck({ id: 'cost-partial-months', page: 'logistics-cost', perm: 'logistics:cost', nav, problem: `${inView.join(', ')} ${inView.length === 1 ? 'is' : 'are'} still being invoiced, so cost actions are held back until the invoices are in.` })
+    const hold = dataCheck({ id: 'cost-partial-months', page: 'logistics-cost', perm: ['logistics:cost:all', 'logistics:cost:b2c', 'logistics:cost:b2b', 'logistics:cost:tpl'], nav, problem: `${inView.join(', ')} ${inView.length === 1 ? 'is' : 'are'} still being invoiced, so cost actions are held back until the invoices are in.` })
     return { all: [hold], b2c: [hold], b2b: [hold], tpl: [hold] }
   }
   // like-for-like rows are not narrowed to the selected months (like the trend and the rate grid): their ₹ is spread over the months the ledger holds

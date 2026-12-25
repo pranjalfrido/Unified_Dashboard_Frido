@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import handler, { filterSummary } from '../api/actions-summary.js'
+import { makeCan } from './actions/actionModel.js'
 import { requirementFor, isAllowed } from '../api/_permissionMap.js'
 
 const SUMMARY = {
@@ -30,9 +31,9 @@ describe('/api/actions-summary access', () => {
   it('returns only the cards the access keys allow (admin: all)', async () => {
     const ids = r => r.body.actions.map(a => a.id)
     expect(ids(await call({ authorization: 'Bearer good' }, adminClient({ prof: { is_admin: true, is_active: true } })))).toEqual(['a-sales', 'a-inv', 'a-log', 'a-open'])
-    expect(ids(await call({ authorization: 'Bearer good' }, adminClient({ tabs: ['sales:amazon'] })))).toEqual(['a-sales', 'a-open'])
-    expect(ids(await call({ authorization: 'Bearer good' }, adminClient({ tabs: ['inventory:sales', 'logistics'] })))).toEqual(['a-inv', 'a-log', 'a-open'])
-    expect(ids(await call({ authorization: 'Bearer good' }, adminClient({ tabs: ['overview'] })))).toEqual(['a-open'])
+    expect(ids(await call({ authorization: 'Bearer good' }, adminClient({ tabs: ['sales:amazon'] })))).toEqual(['a-sales'])
+    expect(ids(await call({ authorization: 'Bearer good' }, adminClient({ tabs: ['inventory:sales', 'logistics'] })))).toEqual(['a-inv', 'a-log'])
+    expect(ids(await call({ authorization: 'Bearer good' }, adminClient({ tabs: ['overview'] })))).toEqual([]) // 'a-open' has no key: admins only
   })
   it('a missing / broken file -> 503, not an empty 200', async () => {
     expect((await call({ authorization: 'Bearer good' }, adminClient(), async () => { throw new Error('x') })).code).toBe(503)
@@ -43,8 +44,8 @@ describe('/api/actions-summary access', () => {
     expect((await call({}, adminClient(), undefined, 'DELETE')).code).toBe(405)
   })
   it('filterSummary keeps coverage and drops unreadable cards', () => {
-    const o = filterSummary(SUMMARY, k => k === 'logistics')
-    expect(o.actions.map(a => a.id)).toEqual(['a-log', 'a-open']); expect(o.coverage.missing.pnl).toBeTruthy()
+    const o = filterSummary(SUMMARY, makeCan({ tabs: ['logistics'] }))
+    expect(o.actions.map(a => a.id)).toEqual(['a-log']); expect(o.coverage.missing.pnl).toBeTruthy()
   })
 })
 

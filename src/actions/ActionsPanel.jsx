@@ -4,7 +4,7 @@ import BottomSheet from '../responsive/BottomSheet.jsx'
 import { runButton, canRun } from './actionRun.js'
 import { useActionsList } from './useActionsList.js'
 import { groupActions, impactParts, isSerious } from './panelModel.js'
-import { useActionsUi, setActionsUi, closeActions, toggleActions, openActions } from './actionsUi.js'
+import { useActionsUi, setActionsUi, closeActions, toggleActions } from './actionsUi.js'
 import { inrShort } from './actionModel.js'
 
 // The Actions panel: "⚡ N actions" in the top bar next to the bell (laptop) or under the page header (phone) opens it.
@@ -13,9 +13,6 @@ const CSS = `
 .apn-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:1px solid #d6e3db;border-radius:12px;background:#fff;color:#1f5a3d;font:600 13px/1 Inter,sans-serif;cursor:pointer;position:relative;white-space:nowrap;flex:none}
 .apn-btn:hover{background:#e6f0ea}.apn-btn.on{background:#1f5a3d;color:#fff;border-color:#1f5a3d}
 .apn-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#c0392b;border:2px solid #fff}
-.apn-strip{display:flex;align-items:center;padding:8px 14px;background:#f4f2ed;border-bottom:1px solid #eeebe4}
-.apn-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid #dbe8df;color:#1f5a3d;font:600 13px/1 Inter,sans-serif;cursor:pointer}
-.apn-chip i{width:8px;height:8px;border-radius:50%;background:#c0392b}
 .apn-scrim{position:fixed;inset:0;background:rgba(15,42,29,.18);z-index:1190}
 .apn-panel{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:100vw;background:#fff;z-index:1200;box-shadow:-8px 0 28px rgba(15,42,29,.16);border-left:1px solid #eeebe4;display:flex;flex-direction:column;font-family:Inter,sans-serif;color:#1c2420}
 .apn-hd{padding:14px 16px 10px;border-bottom:1px solid #eeebe4;display:flex;align-items:flex-start;gap:8px}
@@ -135,19 +132,5 @@ export function ActionsButton() {
         <Bolt /> {ui.n} action{ui.n === 1 ? '' : 's'}{ui.serious && <span className="apn-dot" />}
       </button>
     </>
-  )
-}
-
-// Phone: a strip under the page header with one chip.
-export function ActionsChip() {
-  const ui = useActionsUi()
-  if (!ui.n) return null
-  return (
-    <div className="apn-strip" data-testid="actions-strip">
-      <style>{CSS}</style>
-      <button type="button" className="apn-chip" onClick={() => openActions()} aria-label={`${ui.n} actions`} data-testid="actions-chip">
-        <Bolt /> {ui.n} action{ui.n === 1 ? '' : 's'}{ui.serious && <i />}
-      </button>
-    </div>
   )
 }

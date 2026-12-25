@@ -219,7 +219,7 @@ export async function runSend(slot, dryRun = false, req = null) {
     const tabs = tabsMap[userId] || []
     const viewer = {
       isAdmin,
-      can: k => isAdmin || tabs.includes(k) || tabs.some(t => t.startsWith(k + ':')),
+      can: k => isAdmin || tabs.includes(k), // exact keys, like the bell (a prefix match let 'inventory:sales' see 'inventory' alerts)
     }
     const { spikes: p2Spikes } = computePhase2Alerts(phase2Data, viewer)
 

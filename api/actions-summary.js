@@ -1,12 +1,12 @@
 /* global process */
 import { getAdminClient } from './_auth.js'
-import { visibleActions } from '../src/actions/actionModel.js'
+import { visibleActions, makeCan } from '../src/actions/actionModel.js'
 import { overlayStatus, STATUS_FILE } from '../src/dataStatus.js'
 
 // Overview "Top actions" from every page's hourly cache. The file the hourly job writes (public/actions-summary.json, built by
 // scripts/generate-actions-summary.mjs) holds every page's cards, so it is NOT served to the browser (admin only in api/_permissionMap.js,
 // like alerts-data.json). This route reads it on the server and returns only the cards the signed-in person may see:
-// a card with a `perm` is kept when the person holds one of those keys (admins: all), a card without one is kept for everyone.
+// a card with a `perm` is kept when the person holds one of those keys (admins: all), a card WITHOUT one is kept for admins only (fail closed).
 // No session: 401. Same session and access check as api/alerts.js.
 
 const FILE = 'actions-summary.json'
@@ -52,7 +52,7 @@ export default async function handler(req, res, deps = {}) {
     if (te) return res.status(500).json({ error: 'Could not check access' })
     tabs = (rows || []).map(r => r.tab)
   }
-  const can = k => isAdmin || tabs.includes(k)
+  const can = makeCan({ isAdmin, tabs })
   try {
     const read = deps.readStatic || (n => readStatic(n, req))
     const out = filterSummary(await read(FILE), can)
