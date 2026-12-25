@@ -589,7 +589,7 @@ export async function chatInProcess({ user, access, messages, recentFollowUps = 
   if (!cap.res.writableEnded) return { error: 'no_reply' };
   const { status, json } = cap.result();
   if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}` };
-  return { text: json.text, fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
+  return { text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
 }
 const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
@@ -725,7 +725,7 @@ async function handleChat(req, res, inject = null) {
           followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
         } catch { /* never block an answer */ }
       }
-      return sendRaw(st, { ...obj, text, ...(followUps?.length ? { followUps } : {}) });
+      return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(obj.waText) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
@@ -751,7 +751,7 @@ async function handleChat(req, res, inject = null) {
         const lkTiming = T.finish({ path: 'lookup', kind: lk.meta?.type || null, ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_lookup', allowed: !lk.meta?.denied, type: lk.meta?.type || null, found: lk.meta?.found ?? null, limited: !!lk.meta?.limited, error: lk.meta?.error || null, channel: user.channel || 'dashboard', ms: Date.now() - lt0, mb: Math.round(lkDeps.stats.bytes / 1e5) / 10, queries: lkDeps.stats.queries, widened: lk.meta?.widened || 0 });
         if (lkTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...lkTiming });
-        out.send(200, { text: lk.text, sql: null, model: null, tableKeys: lk.tableKeys || [], fast: true, ...(lkTiming && body?.debugTiming === true ? { timing: lkTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        out.send(200, { text: lk.text, ...(lk.waText ? { waText: lk.waText } : {}), sql: null, model: null, tableKeys: lk.tableKeys || [], fast: true, ...(lkTiming && body?.debugTiming === true ? { timing: lkTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
     }
@@ -793,7 +793,7 @@ async function handleChat(req, res, inject = null) {
         const pcTiming = T.finish({ path: 'purchase_cost', kind: pcA.meta?.kind || null, ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_purchase_cost', allowed: !pcA.denied, kind: pcA.meta?.kind || null, intent: intentLog(intent) });
         if (pcTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...pcTiming });
-        out.send(200, { text: pcA.text, sql: null, model: null, tableKeys: pcA.tableKeys || [], fast: true, ...(pcTiming && body?.debugTiming === true ? { timing: pcTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        out.send(200, { text: pcA.text, ...(pcA.waText ? { waText: pcA.waText } : {}), sql: null, model: null, tableKeys: pcA.tableKeys || [], fast: true, ...(pcTiming && body?.debugTiming === true ? { timing: pcTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
     }

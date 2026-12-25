@@ -193,7 +193,9 @@ function productBlock(p, t, win, many, newest = null) {
   else vText = `cheapest vendor ${cheap.vendor} at ${rs(rate(cheap))}/unit, costliest ${dear.vendor} at ${rs(rate(dear))}/unit (${sgn(pct(rate(dear), rate(cheap)))}; different SKUs, so partly SKU mix)`;
   const tText = trend == null ? (bought.length === 1 ? `bought only in ${mName(bought[0].month)}` : '') : `average rate ${rs(rate(bought[0]))} in ${mShort(bought[0].month)} (${indianInt(bought[0].qty)} units) → ${rs(rate(bought.at(-1)))} in ${mShort(bought.at(-1).month)} (${indianInt(bought.at(-1).qty)} units), ${sgn(trend)}`;
   const headline = `${p.sub} purchase cost, ${win.label}: ${vText}${tText ? `; ${tText}` : ''}.`;
+  const swing = volumeSwing(bought);
   if (many) out.push(`**${headline}**`);
+  if (swing) out.push('', swing);
   out.push('', `| Month | Vendor | Source | Qty | Rate / unit | Value |`, '| --- | --- | --- | ---: | ---: | ---: |',
     ...t.cells.slice(0, ROWS).map(c => `| ${mName(c.month)} | ${c.vendor} | ${c.src === 'Import' ? 'Import (landed)' : 'Domestic'} | ${indianInt(c.qty)} | ${rs(rate(c))} | ${rsBig(c.value)} |`));
   if (t.cells.length > ROWS) out.push(`| … ${t.cells.length - ROWS} more rows | | | | | |`);
@@ -205,7 +207,34 @@ function productBlock(p, t, win, many, newest = null) {
     out.push('', `By SKU (top ${Math.min(SKU_ROWS, t.skus.length)} by value): ${t.skus.slice(0, SKU_ROWS).map(s => `${s.sku} ${s.vendor} ${mShort(s.month)} ${rs(rate(s))} × ${indianInt(s.qty)}`).join(' · ')}.`);
     if (v.length >= 2 && !gap) out.push('Vendors can supply different SKUs (sizes / variants), so part of a vendor gap can be SKU mix.');
   }
-  return { out, headline };
+  return { out, headline, vendors: v, bought, swing };
+}
+// a month's volume far from another's (12,087 units in Sep → 232 in Nov): the rate trend then rests on a small month
+export const SWING_X = 3;
+export function volumeSwing(bought) {
+  const b = (bought || []).filter(m => m.qty > 0);
+  if (b.length < 2) return null;
+  const hi = b.reduce((a, m) => (m.qty > a.qty ? m : a)), lo = b.reduce((a, m) => (m.qty < a.qty ? m : a));
+  if (hi.qty < 100 || hi.qty < SWING_X * lo.qty) return null;
+  const [f, t] = hi.month < lo.month ? [hi, lo] : [lo, hi];
+  return `Volume swung sharply: ${indianInt(f.qty)} units in ${mShort(f.month)} → ${indianInt(t.qty)} in ${mShort(t.month)} (${sgn(pct(t.qty, f.qty))}), so the month-to-month rate change rests on a small month.`;
+}
+// WhatsApp short form: headline + top vendors + month trend (+ volume swing); the table goes to "details"
+function waSummary({ headline, blocks, top, win, cov, src }) {
+  const out = [`**${headline}**`];
+  if (blocks && blocks.length === 1 && blocks[0].vendors?.length) {
+    const b = blocks[0];
+    const tv = [...b.vendors].sort((x, y) => y.qty - x.qty).slice(0, 3);
+    out.push('', `Top vendors: ${tv.map(x => `${x.vendor} ${rs(rate(x))} × ${indianInt(x.qty)}`).join(' · ')}${b.vendors.length > 3 ? ` · +${b.vendors.length - 3} more` : ''}.`);
+    if (b.bought?.length >= 2) out.push(`By month: ${b.bought.map(m => `${mShort(m.month)} ${rs(rate(m))} × ${indianInt(m.qty)}`).join(' · ')}.`);
+    if (b.swing) out.push(b.swing);
+  } else if (blocks && blocks.length > 1) {
+    for (const b of blocks.slice(0, 3)) if (b.headline) out.push('', `• ${b.headline}`);
+    if (blocks.length > 3) out.push(`+${blocks.length - 3} more products`);
+  } else if (top) out.push('', `Largest vendors: ${top.slice(0, 5).map(v => `${v.vendor} ${rsBig(v.value)}`).join(' · ')}.`);
+  if (cov) out.push('', cov);
+  out.push('', src);
+  return out.join('\n');
 }
 
 export async function purchaseCostAnswer(intent, question, deps) {
@@ -229,7 +258,7 @@ export async function purchaseCostAnswer(intent, question, deps) {
   if (!allow.domestic) notes.push('Domestic purchases are not shown: no access to Product Cost → Domestic.');
   const how = 'Rate = value ÷ qty, excl. GST; import = landed (goods + duty + freight + CHA). Purchase vouchers only; debit-note re-bookings, stockist buy-backs and sample shipments left out, as on the page.';
   const src = 'Source: P&L → Product Cost Analysis (Tally purchase register), not the P&L COGS rate card.';
-  let body = [], headline;
+  let body = [], headline, waBlocks = null, waTop = null;
   if (!scope) {
     // no product named: vendors across all products in the window
     const inWin = lines.filter(l => l.date >= win.from && l.date <= win.to);
@@ -238,6 +267,7 @@ export async function purchaseCostAnswer(intent, question, deps) {
     const top = [...vend.values()].sort((a, b) => b.value - a.value);
     if (!top.length) return { text: [`**No purchases in ${win.label}.**`, cov || '', '', src].filter(x => x !== null).join('\n'), tableKeys: [], meta: { kind: 'purchase_cost', products: 0 } };
     headline = `Purchases ${win.label}: ${rsBig(inWin.reduce((a, l) => a + l.value, 0))} from ${top.length} vendors; largest ${top[0].vendor} (${rsBig(top[0].value)}).`;
+    waTop = top;
     const m = win.mtd ? lines.filter(l => l.date >= win.mtd.from && l.date <= win.mtd.to) : [];
     if (m.length) notes.push(`${win.mtd.label}: ${rsBig(m.reduce((a, l) => a + l.value, 0))} from ${new Set(m.map(l => l.vendor)).size} vendors (not in the table).`);
     body = ['', '| Vendor | Value | Qty | SKUs | Months |', '| --- | ---: | ---: | ---: | --- |', ...top.slice(0, ROWS).map(v => `| ${v.vendor} | ${rsBig(v.value)} | ${indianInt(v.qty)} | ${v.skus.size} | ${[...v.months].sort().map(mShort).join(', ')} |`),
@@ -252,13 +282,15 @@ export async function purchaseCostAnswer(intent, question, deps) {
       return { p, ...b };
     });
     headline = many ? `Purchase cost by vendor, ${win.label}: ${blocks.length} products.` : blocks[0].headline || blocks[0].out[0].replace(/\*\*/g, '');
+    waBlocks = blocks;
     body = blocks.flatMap(b => (many ? ['', ...b.out] : b.headline ? b.out : b.out.slice(1)));
   }
   const shown = new Set((scope ? lines.filter(l => scope.some(p => p.keys.includes(l.key))) : lines).filter(l => l.date >= win.from && l.date <= (win.mtd?.to || win.to)).map(l => l.vendor));
   const merged = dv.merged.filter(m => shown.has(m.name));
   if (merged.length) notes.push(`Vendor names grouped: ${merged.map(m => `${m.name} = ${m.raws.map(r => `"${r}"`).join(' + ')}`).join('; ')} (Tally spellings).`);
   const text = [`**${headline}**`, ...body, '', ...[cov, ...notes].filter(Boolean), how, '', src].join('\n').replace(/\n{3,}/g, '\n\n');
-  return { text, tableKeys: [], meta: { kind: 'purchase_cost', products: scope ? scope.length : 0, months: win.months } };
+  const waText = waSummary({ headline, blocks: waBlocks, top: waTop, win, cov, src });
+  return { text, waText, tableKeys: [], meta: { kind: 'purchase_cost', products: scope ? scope.length : 0, months: win.months } };
 }
 
 // ── data (server.js): the page's inputs, read-only, cached 30 min ──

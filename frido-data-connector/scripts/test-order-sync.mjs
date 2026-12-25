@@ -76,7 +76,7 @@ const ask = (q, deps) => lookupAnswer(q, { user: ADMIN, deps });
   const { log, deps } = setup();
   const r = await ask(q, deps);
   ok(r?.meta?.found === true && r.meta.widened === 0, `2 found on the anchor window (found=${r?.meta?.found}, widened=${r?.meta?.widened})`);
-  ok(/Placed 9 Dec 2026/.test(r?.text || '') && !/No record found/.test(r?.text || ''), '2 the answer shows the order, not "No record found"');
+  ok(/placed 9 Dec 2026/.test(r?.text || '') && !/No record found/.test(r?.text || ''), '2 the answer shows the order, not "No record found"');
   const ol = log.find(c => c.name === 'orderLines');
   ok(ol && ol.raw.from instanceof Object && ol.p.from === '2026-12-08' && ol.p.to === '2026-12-10', `2 orderLines got DATE values for its window: ${JSON.stringify(ol?.p)}`);
 }

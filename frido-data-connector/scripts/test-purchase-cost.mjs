@@ -3,7 +3,8 @@
 // SYNTHETIC fixtures only (made-up vendors / SKUs / Tally names); no Supabase, no BigQuery. The end-to-end case runs the
 // vendored page calc (vendor/pc/pc-bundle.mjs) on synthetic ledger rows.
 import { findMetrics, parseIntent } from '../lib/intent.js';
-import { wantsPurchaseCost, purchaseCostAnswer, monthsAsked, purchaseLines, parityRows, sameSkuGap, loadPurchaseData, _resetPurchaseCache, PC_PG, PC_TTL_MS, vendorKey, _setVendorAliases } from '../lib/purchaseCost.js';
+import { toWhatsApp } from '../lib/waFormat.js';
+import { wantsPurchaseCost, purchaseCostAnswer, volumeSwing, monthsAsked, purchaseLines, parityRows, sameSkuGap, loadPurchaseData, _resetPurchaseCache, PC_PG, PC_TTL_MS, vendorKey, _setVendorAliases } from '../lib/purchaseCost.js';
 import { wantsUnitCost } from '../lib/unitCost.js';
 import { checkPurchaseCost } from '../lib/pageAccess.js';
 import { sourcesFor } from '../lib/metricRegistry.js';
@@ -185,6 +186,19 @@ const ask = (q, user, data) => purchaseCostAnswer(intentOf(q), q, deps(user, dat
   const r = await purchaseCostAnswer(intentOf(Q), Q, { ...deps(), load: async () => data });
   ok(/cheapest vendor Alpha Foams at ₹245\/unit vs costliest Beta Polymers at ₹275\/unit on the same 1 SKU/.test(r.text), `9 answer from the page calc: ${r.text.split('\n')[0]}`);
   _resetPurchaseCache();
+}
+
+
+// 3d. WhatsApp short form (25 Dec 2026: the live answer was 1,107 chars): headline + top vendors + month trend + volume swing;
+//     the vendor × month table only in "details"
+{
+  const r = await ask(Q);
+  const w = toWhatsApp(r.waText, { baseUrl: 'https://nav.test', question: Q, detailsHint: true }).text;
+  ok(r.waText && w.length <= 960 && /Top vendors: Beta Polymers ₹275 × 1,300 · Alpha Foams ₹245 × 1,150 · Gamma Traders ₹255 × 80/.test(w) && /By month: Oct ₹262 × 2,300 · Nov ₹248 × 230/.test(w), `3d WhatsApp: top vendors + month trend (${w.length} chars)\n${w}`);
+  ok(!/\| Month \| Vendor/.test(r.waText) && !/1\. Oct 2026 — /.test(w) && /Reply 'details' for the full answer/.test(w), '3d no table on WhatsApp; "details" for it');
+  ok(/Volume swung sharply: 2,300 units in Oct → 230 in Nov \(−90\.0%\)/.test(r.text) && /Volume swung sharply/.test(w), '3d a sharp volume swing gets one line (dashboard + WhatsApp)');
+  ok(volumeSwing([{ month: '2026-09', qty: 12087 }, { month: '2026-10', qty: 5219 }, { month: '2026-11', qty: 232 }]) === 'Volume swung sharply: 12,087 units in Sep → 232 in Nov (−98.1%), so the month-to-month rate change rests on a small month.', '3d the live case: Sep 12,087 → Nov 232');
+  ok(volumeSwing([{ month: '2026-10', qty: 1000 }, { month: '2026-11', qty: 600 }]) === null && volumeSwing([{ month: '2026-10', qty: 60 }, { month: '2026-11', qty: 5 }]) === null, '3d no line for a normal change or tiny volumes');
 }
 
 if (fails.length) { console.error(`test-purchase-cost: ${fails.length} FAILED of ${n + fails.length}\n- ${fails.join('\n- ')}`); process.exit(1); }

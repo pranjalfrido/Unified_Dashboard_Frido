@@ -31,6 +31,8 @@ const T = {
   uc: '`frido-429506.production.Unicommerce_Sale_Orders_Report`',
   fba: '`frido-429506.Frido_BigQuery.Frido_AmazonSeller_FBAAmazonFulfilledShipmentsReport`',
   myntra: '`frido-429506.production.fact_myntra_orders_report`',
+  amzFlat: '`frido-429506.production.AmazonSeller_FlatFileReturnsReport`',
+  amzFba: '`frido-429506.production.AmazonSeller_FBAReturnsReport`',
 };
 const DAYS = 800;   // customer history searched
 // id series key, same as scripts/build-lookup-anchors.mjs (prefix 3)
@@ -109,23 +111,25 @@ export const SQL = {
     FROM ${T.fba} WHERE UPPER(TRIM(tracking_number)) IN UNNEST(@awbs) LIMIT 1`,
   shipDetail: `SELECT awb, order_id, courier_partner, clickpost_unified_status, created_at, pickup_date, delivery_date, rto_mark_date, rto_awb,
       out_for_delivery_attempts, out_for_delivery_1st_attempt, out_for_delivery_2nd_attempt, out_for_delivery_3rd_attempt,
-      reason_for_last_failed_delivery, time_stamp_of_last_failed_delivery, expected_delivery_date_by_courier_partner, shipment_weight,
-      payment_mode, cod_value, invoice_number, from_warehouse, drop_city, drop_pincode, latest_remark, drop_phone, drop_email,
-      CAST(data_date AS STRING) AS latest_timestamp,
+      out_for_delivery_4th_attempt, out_for_delivery_5th_attempt, reason_for_last_failed_delivery, time_stamp_of_last_failed_delivery,
+      remark_of_last_failed_delivery, expected_delivery_date_by_courier_partner, expected_date_of_delivery_max, destination_hub_in_scan_time,
+      shipment_weight, payment_mode, cod_value, invoice_number, from_warehouse, drop_city, drop_pincode, drop_state, latest_remark,
+      latest_timestamp, current_location, order_date, drop_phone, drop_email, CAST(data_date AS STRING) AS data_date,
       IF(rvp_reason IS NOT NULL AND rvp_reason NOT IN ('', 'None', 'nan'), 'Reverse', 'Forward') AS shipment_type
     FROM ${T.rawShip}
     WHERE partition_date = @day AND order_id IN UNNEST(@ids) AND awb IN UNNEST(@awbs)   -- order_id = the cluster key: an old partition 47 → 12 MB
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY awb ORDER BY data_date DESC) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY awb ORDER BY data_date DESC, latest_timestamp DESC, ingested_at DESC) = 1
     LIMIT 20`,
   shipDetailByAwb: `SELECT awb, order_id, courier_partner, clickpost_unified_status, created_at, pickup_date, delivery_date, rto_mark_date, rto_awb,
       out_for_delivery_attempts, out_for_delivery_1st_attempt, out_for_delivery_2nd_attempt, out_for_delivery_3rd_attempt,
-      reason_for_last_failed_delivery, time_stamp_of_last_failed_delivery, expected_delivery_date_by_courier_partner, shipment_weight,
-      payment_mode, cod_value, invoice_number, from_warehouse, drop_city, drop_pincode, latest_remark, drop_phone, drop_email,
-      CAST(data_date AS STRING) AS latest_timestamp,
+      out_for_delivery_4th_attempt, out_for_delivery_5th_attempt, reason_for_last_failed_delivery, time_stamp_of_last_failed_delivery,
+      remark_of_last_failed_delivery, expected_delivery_date_by_courier_partner, expected_date_of_delivery_max, destination_hub_in_scan_time,
+      shipment_weight, payment_mode, cod_value, invoice_number, from_warehouse, drop_city, drop_pincode, drop_state, latest_remark,
+      latest_timestamp, current_location, order_date, drop_phone, drop_email, CAST(data_date AS STRING) AS data_date,
       IF(rvp_reason IS NOT NULL AND rvp_reason NOT IN ('', 'None', 'nan'), 'Reverse', 'Forward') AS shipment_type
     FROM ${T.rawShip}
     WHERE partition_date = @day AND awb IN UNNEST(@awbs)
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY awb ORDER BY data_date DESC) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY awb ORDER BY data_date DESC, latest_timestamp DESC, ingested_at DESC) = 1
     LIMIT 20`,
   shipments: `SELECT awb, order_id, reference_number, courier_partner, clickpost_unified_status, created_at, pickup_date, delivery_date, rto_mark_date, rto_awb,
       out_for_delivery_attempts, out_for_delivery_1st_attempt, out_for_delivery_2nd_attempt, out_for_delivery_3rd_attempt,
@@ -136,13 +140,36 @@ export const SQL = {
     WHERE awb IN UNNEST(@ids) OR order_id IN UNNEST(@ids) OR reference_number IN UNNEST(@ids) OR invoice_number IN UNNEST(@ids)
     LIMIT 20`,
   returns: `SELECT awb, forward_order_id, forward_awb, courier_partner, created_at, pickup_date, return_status, clickpost_unified_status,
-      return_reason, sub_reason, return_sku, return_quantity, refund_status, refunded_amount, refund_method, refund_processed_on, exchange_order_id,
-      CAST(data_date AS STRING) AS latest_timestamp
+      return_reason, sub_reason, customer_comment, return_sku, return_quantity, request_created_on, approved_on, shipment_picked_up_on, closed_on,
+      rejection_reason, refund_status, refundable_amount, refunded_amount, refund_method, refund_initiated_on, refund_processed_on, exchange_order_id,
+      latest_timestamp
     FROM ${T.rawRet}
     WHERE partition_date BETWEEN @from AND @to
       AND (forward_order_id IN UNNEST(@ids) OR forward_awb IN UNNEST(@awbs) OR awb IN UNNEST(@awbs))
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY awb ORDER BY data_date DESC) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY awb ORDER BY data_date DESC, latest_timestamp DESC, ingested_at DESC) = 1
     LIMIT 20`,
+  // every pull of one AWB (the raw feed keeps a row per AWB per pull, several a day): the scan history of the journey view and
+  // each failed attempt's own remark. One partition (the AWB creation day), ~15 MB.
+  shipHistory: `SELECT CAST(data_date AS STRING) AS data_date, clickpost_unified_status AS status, latest_timestamp AS scan_at, latest_remark AS remark, current_location AS loc
+    FROM ${T.rawShip}
+    WHERE partition_date = @day AND awb IN UNNEST(@awbs)
+    ORDER BY scan_at
+    LIMIT 400`,
+  // new vs repeat customer on the order card: the customer's D2C orders over 400 days (~140 MB; only with Customer access)
+  customerOrderCount: `SELECT COUNT(DISTINCT OrderId) AS n, CAST(MIN(OrderDate) AS STRING) AS first
+    FROM ${T.fact}
+    WHERE OrderDate BETWEEN @from AND @to AND Channel = 'Shopify' AND CAST(CustomerId AS STRING) = @cid AND NOT REGEXP_CONTAINS(OrderId, r'_EX')
+    LIMIT 1`,
+  // Amazon returns (reason, status, refund; FBA: Amazon's grading + customer comment). Both reports are small (~7 MB), unpartitioned.
+  amazonReturns: `SELECT src, order_id, requested, reason, status, resolution, refunded, disposition, comment FROM (
+      SELECT 'flat' AS src, Order_ID AS order_id, CAST(Return_request_date AS STRING) AS requested, CAST(Return_Reason AS STRING) AS reason,
+        CAST(Return_request_status AS STRING) AS status, CAST(Resolution AS STRING) AS resolution, CAST(Refunded_Amount AS STRING) AS refunded,
+        CAST(NULL AS STRING) AS disposition, CAST(NULL AS STRING) AS comment
+      FROM ${T.amzFlat} WHERE Order_ID IN UNNEST(@ids)
+      UNION ALL
+      SELECT 'fba', order_id, CAST(return_date AS STRING), reason, status, CAST(NULL AS STRING), CAST(NULL AS STRING), detailed_disposition, customer_comments
+      FROM ${T.amzFba} WHERE order_id IN UNNEST(@ids)
+    ) ORDER BY requested DESC LIMIT 20`,
   ticket: `SELECT ticket_id, source, channel, group_name, status, ticket_type, disposition, sub_category, sub_category_2, CAST(event_ts AS STRING) AS created,
       CAST(resolved_ts AS STRING) AS resolved, is_resolved, is_escalation, sla_status, ttr_hours, customer_key
     FROM ${T.cs}

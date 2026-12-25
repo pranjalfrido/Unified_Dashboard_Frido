@@ -230,7 +230,9 @@ function blocksOf(markdown) {
 }
 
 // render: { text, more: [lines for "more"], link, hadTable, trimmed, kinds }
-export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app', question = '', cap = true, maxChars = MAX_CHARS } = {}) {
+// detailsHint: the markdown is an answer's WhatsApp short form (waText: the card's sections 1–4, the purchase-cost summary); the full
+// answer is kept for "details", so the reply always says how to get it.
+export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app', question = '', cap = true, maxChars = MAX_CHARS, detailsHint = false } = {}) {
   markdown = stripInternal(markdown); // item E2: never send text written for the model
   const blocks = blocksOf(markdown);
   const link = deepLink(markdown, baseUrl);
@@ -282,7 +284,7 @@ export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel
   for (let k = proseIdx.length - 1; text.length > maxChars && k >= 0; k--) { drop.add(proseIdx[k]); text = build(drop); }
   // something was left out (beyond the list's own "more"): say how to get it
   const cut = [...drop].some(i => !defnIdx.includes(i));
-  if (cap && cut && source) text = text.replace(/\n\nView in Navigator: /, `\n\nReply 'details' for the full answer.\n\nView in Navigator: `);
+  if (cap && (cut || detailsHint) && source && !/reply 'details'/i.test(text)) text = text.replace(/\n\nView in Navigator: /, `\n\nReply 'details' for the full answer.\n\nView in Navigator: `);
   if (text.length > HARD_MAX) text = `${text.slice(0, HARD_MAX - 1)}…`;
   return { text, more, link, hadTable: rendered.some(b => b.type === 'table'), trimmed: drop.size > 0 || more.length > 0, kinds: rendered.filter(b => b.r).map(b => b.r.kind) };
 }
@@ -322,5 +324,6 @@ export const QUICK = {
 export function menuMessage({ pnl = true, text = 'Ask me anything about sales, inventory, P&L, ads or logistics — or pick a quick question.' } = {}) {
   const rows = Object.entries(QUICK).filter(([, q]) => pnl || !q.pnl).map(([id, q]) => ({ id, title: q.title }));
   return { type: 'list', body: { text }, action: { button: 'Quick questions', sections: [{ title: 'NavAI', rows }] } };
-}import { stripInternal } from './internalText.js';
+}
+import { stripInternal } from './internalText.js';
 

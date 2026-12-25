@@ -120,5 +120,10 @@ function one(type, id, channel = null, by = null) { return { type, id, channel, 
 // a number typed as an order: as typed, with "#", and as a Shopify order name
 function orderForms(n) { return [...new Set([n, `#${n}`, ...(/^\d{10}$/.test(n) ? [`#MF${n}`] : [])])]; }
 
+// the order journey view (lib/lookup/journey.js): "journey / timeline / track / kahan hai / where is <order or AWB>".
+// "tracking no / number / id" names the AWB, it is not a journey request.
+const JOURNEY = /\b(?:journey|timeline|time ?line|track(?!ing\s*(?:no|number|id)\b)(?:ing)?|kaha+n?\s*(?:hai|h|tak|pahunch\w*|pohoch\w*)|kidhar|where(?:'s| is)|scan history|status history|history of)\b/i;
+export const wantsJourney = text => JOURNEY.test(String(text || '')) || JOURNEY.test(normalizeText(String(text || '')));
+
 // "2" after a numbered options answer
 export const optionPick = text => { const m = /^\s*(?:option\s*)?([1-9])\s*[.)]?\s*$/i.exec(String(text || '')); return m ? Number(m[1]) : null; };

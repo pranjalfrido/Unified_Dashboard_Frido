@@ -5,11 +5,14 @@
 //
 //   lookupAnswer(text, { user, deps, now }) → null (not a lookup) | { text, tableKeys, meta: { type, found, denied?, limited? } }
 //   deps: { bq(name, params) → rows, pg(name, params) → rows }
-import { detectLookup, optionPick } from './detect.js';
 import { checkLookup } from '../pageAccess.js';
+import { detectLookup, optionPick, wantsJourney } from './detect.js';
 import { maskPhone, maskEmail, maskKey, phoneKey, emailKey } from './mask.js';
-import { formatRupees, indianInt } from '../format.js';
 import { windowFor, refreshTail, beyondNewest, tailFresh } from './anchors.js';
+import { day, dl, ds, rs, num, clean, isTrue, chName, human, indianInt, last4 } from './fmt.js';
+import { orderCard, shipStatus, SOURCE } from './card.js';
+import { journeyCard } from './journey.js';
+import { returnLines as retDetail } from './reasons.js';
 
 // ── rate limit and pending options (in memory, per person; nothing about the record is kept) ──
 const PER_HOUR = Math.max(1, Number(process.env.NAVAI_LOOKUP_PER_HOUR) || 30);
@@ -26,31 +29,10 @@ export function rateLimited(user, now = Date.now()) {
 }
 export function _resetLookups() { hits.clear(); pending.clear(); }
 
-// ── small formatters ──
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-// "2026-12-18 14:22:11", "2026-12-18T08:52:11Z", "18-12-2026 14:22" → { iso: '2026-12-18', label: '18 Dec 2026' }
-export function day(v) {
-  const s = String(v ?? '').trim();
-  if (!s || /^(?:null|none|nan|undefined|-)$/i.test(s)) return null;
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (!m) { const x = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(s); if (x) m = [null, x[3], x[2].padStart(2, '0'), x[1].padStart(2, '0')]; }
-  if (!m) return null;
-  return { iso: `${m[1]}-${m[2]}-${m[3]}`, label: `${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}`, short: `${Number(m[3])} ${MON[Number(m[2]) - 1]}` };
-}
-const dl = v => day(v)?.label || null;
-const ds = v => day(v)?.short || null;
-const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
-const rs = n => (n == null || !Number.isFinite(Number(n)) ? '—' : formatRupees(Number(n), { perUnit: Math.abs(Number(n)) < 1e5 }));
-const num = v => (v == null || v === '' ? null : Number(v));
-const last4 = s => `…${String(s).slice(-4)}`;
-const clean = v => (v == null || /^(?:null|none|nan|-)?$/i.test(String(v).trim()) ? null : String(v).trim());
-const CHANNEL_LABEL = { Shopify: 'D2C', Retail: 'EBO', offline_sales: 'Offline' };
-const chName = c => CHANNEL_LABEL[c] || c || '—';
-const STATUS = { InTransit: 'In transit', OutForDelivery: 'Out for delivery', FailedDelivery: 'Delivery failed (NDR)', PickedUp: 'Picked up', PickupPending: 'Pickup pending', OrderPlaced: 'AWB created, not picked up', OriginCityOut: 'In transit', 'RTO-InTransit': 'RTO in transit', 'RTO-Delivered': 'RTO delivered back', 'RTO-Marked': 'RTO marked', Delivered: 'Delivered', Lost: 'Lost', Damaged: 'Damaged' };
-const human = s => STATUS[String(s || '').replace(/\s+/g, '')] || clean(s) || null;
-const SOURCE = 'Source: Logistics (ClickPost tracking) + Sales orders + Returns + Customer Support';
-const notFound = (what, hint) => ({ text: [`**No record found for ${what}.**`, hint || 'Check the id (order ids look like #MF2612345678, 403-1234567-1234567 or OD…; AWBs are the courier\'s tracking number).', '', 'Searched: orders of every date (since 2022), all ClickPost shipments, returns of the last 400 days.'].join('\n'), tableKeys: [], meta: { found: false } });
+// ── small formatters (lib/lookup/fmt.js) ──
+export { day };
 const deny = (r, type) => ({ text: r.text, tableKeys: [], meta: { type, found: null, denied: true } });
+const notFound = (what, hint) => ({ text: [`**No record found for ${what}.**`, hint || 'Check the id (order ids look like #MF2612345678, 403-1234567-1234567 or OD…; AWBs are the courier\'s tracking number).', '', 'Searched: orders of every date (since 2022), all ClickPost shipments, returns of the last 400 days.'].join('\n'), tableKeys: [], meta: { found: false } });
 
 // ── date windows (cost: every table is read by partition; see queries.js) ──
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -93,46 +75,66 @@ async function shipmentRows(ctx, keys) {
   return (await Promise.all(days.map(([day, ks]) => {
     const awbs = [...new Set(ks.map(k => k.awb))].slice(0, 10);
     const ids = ks.every(k => k.order_id) ? [...new Set(ks.map(k => k.order_id))].slice(0, 10) : [];
-    return ids.length ? ctx.deps.bq('shipDetail', { day, awbs, ids }) : ctx.deps.bq('shipDetailByAwb', { day, awbs });
+    return (ids.length ? ctx.deps.bq('shipDetail', { day, awbs, ids }) : ctx.deps.bq('shipDetailByAwb', { day, awbs })).then(rows => rows.map(r => ({ ...r, _day: day })));
   }))).flat();
 }
 
-// ── shipments: the forward shipment of an order, and its story ──
+// ── shipments: the forward shipment of an order ──
 function forward(ships) {
   return [...ships].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
     .find(s => !/reverse|rvp/i.test(String(s.shipment_type || ''))) || ships[0] || null;
 }
-function shipStatus(s) {
-  if (!s) return null;
-  if (clean(s.rto_mark_date)) return `RTO ${ds(s.rto_mark_date) || ''}`.trim() + (/rto-?delivered/i.test(s.clickpost_unified_status) ? ' (back at warehouse)' : '');
-  if (day(s.delivery_date)) return `Delivered ${ds(s.delivery_date)}`;
-  return human(s.clickpost_unified_status) || 'Shipped';
-}
-function timeline(s) {
-  const out = [];
-  if (!s) return out;
-  if (day(s.created_at)) out.push(`AWB created ${dl(s.created_at)}${clean(s.from_warehouse) ? ` · from ${s.from_warehouse}` : ''}`);
-  if (day(s.pickup_date)) out.push(`Picked up ${dl(s.pickup_date)}`);
-  const ofd = [s.out_for_delivery_1st_attempt, s.out_for_delivery_2nd_attempt, s.out_for_delivery_3rd_attempt].map(ds).filter(Boolean);
-  const n = num(s.out_for_delivery_attempts) || ofd.length;
-  if (n) out.push(`Out for delivery: ${n} attempt${n === 1 ? '' : 's'}${ofd.length ? ` (${ofd.join(', ')})` : ''}${clean(s.reason_for_last_failed_delivery) ? ` · last failed: ${s.reason_for_last_failed_delivery}${ds(s.time_stamp_of_last_failed_delivery) ? `, ${ds(s.time_stamp_of_last_failed_delivery)}` : ''}` : ''}`);
-  const edd = day(s.expected_delivery_date_by_courier_partner) || day(s.expected_date_of_delivery_max);
-  const del = day(s.delivery_date);
-  if (del) out.push(`Delivered ${del.label}${edd ? ` · EDD ${edd.short}: ${daysBetween(edd.iso, del.iso) > 0 ? `${daysBetween(edd.iso, del.iso)} day${daysBetween(edd.iso, del.iso) === 1 ? '' : 's'} late` : 'on time'}` : ''}`);
-  else if (edd && !clean(s.rto_mark_date)) out.push(`EDD ${edd.label}`);
-  if (day(s.rto_mark_date)) out.push(`RTO marked ${dl(s.rto_mark_date)}${clean(s.rto_awb) ? ` · return AWB ${s.rto_awb}` : ''}${/rto-?delivered/i.test(s.clickpost_unified_status) ? ' · delivered back' : ''}`);
-  if (!del && !clean(s.rto_mark_date) && clean(s.latest_remark)) out.push(`Latest: ${s.latest_remark}${ds(s.latest_timestamp) ? ` (${ds(s.latest_timestamp)})` : ''}`);
-  return out;
-}
-function returnLines(rets) {
-  return rets.slice(0, 3).map(r => {
-    const kind = clean(r.Return_Type) || (clean(r.exchange_order_id) ? 'Exchange' : 'Return');
-    const refund = num(r.refunded_amount) ? ` · refund ${rs(num(r.refunded_amount))}${clean(r.refund_method) ? ` (${r.refund_method})` : ''}${clean(r.refund_status) ? ` ${String(r.refund_status).toLowerCase()}` : ''}${ds(r.refund_processed_on) ? ` ${ds(r.refund_processed_on)}` : ''}` : clean(r.refund_status) ? ` · refund ${String(r.refund_status).toLowerCase()}` : '';
-    return `${kind} requested ${dl(r.created_at) || '—'}${clean(r.return_reason) ? ` (${r.return_reason}${clean(r.sub_reason) ? ` – ${r.sub_reason}` : ''})` : ''} · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'}${refund}${clean(r.exchange_order_id) ? ` · exchange order ${r.exchange_order_id}` : ''}`;
-  });
-}
 const ticketLine = t => `#${t.ticket_id} ${[clean(t.sub_category) || clean(t.disposition) || clean(t.ticket_type), clean(t.status) || (t.is_resolved ? 'Resolved' : 'Open')].filter(Boolean).join(' · ')} (${ds(t.created) || '—'}, ${clean(t.source) || '—'})`;
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `| ${head.map((h, i) => (i ? '---:' : '---')).join(' | ')} |`, ...rows.map(r => `| ${r.join(' | ')} |`)];
+const istNowKey = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+
+// Sales-order lines → the card's order facts (lib/lookup/card.js)
+function orderFacts(id, own, channel, ex) {
+  const L = own[0] || {};
+  const fin = clean(L.FinancialStatus);
+  return {
+    kind: 'order', id, channel, sub: clean(L.SubChannel), placed: day(L.OrderDate)?.iso || null, pay: clean(L.payment_type), financial: fin,
+    refunded: isTrue(L.RefundStatus) || /refund/i.test(fin || ''), refundWords: /partial/i.test(fin || '') ? 'partly refunded' : 'refunded',
+    value: own.reduce((a, l) => a + (num(l.SellingPrice_Inc_GST) || 0), 0), units: own.reduce((a, l) => a + (num(l.ItemQty) || 0), 0),
+    orderStatus: clean(L.Order_Status), fulfilment: clean(L.FulfilmentStatus), ucStatus: clean(L.Unicommerce_Status), factDelivered: clean(L.Delivered_Date),
+    cancelled: !!(clean(L.Cancelled_At) || /cancel/i.test(L.Order_Status || '')), cancelledAt: clean(L.Cancelled_At),
+    lines: own.map(l => ({ sku: clean(l.masterskucode), product: clean(l.SubCategory), qty: num(l.ItemQty) || 0, price: num(l.SellingPrice_Inc_GST) })),
+    exchanges: ex, returnReason: clean(L.Customer_Return_Reason), returnSubReason: clean(L.Customer_Sub_Reason), customerId: clean(L.CustomerId),
+    customer: { city: clean(L.City), pin: clean(L.Pincode) },
+  };
+}
+// the rest of a card: scan history, Amazon returns, zone, credit notes / freight (by access), customer + tickets (by access)
+async function enrich(o, ctx, d0) {
+  const s = o.ship, today = ctx.today, user = ctx.user, q = (name, p) => ctx.deps.bq(name, p).catch(() => null);
+  const wantHist = s && (ctx.journey || clean(s.rto_mark_date) || num(s.out_for_delivery_attempts) > 0 || clean(s.reason_for_last_failed_delivery));
+  const phone = s?.drop_phone, email = s?.drop_email;
+  const ckeys = [phoneKey(phone), emailKey(email)].filter(Boolean);
+  const canTix = checkLookup(user, 'ticket').ok, canCust = canTix || checkLookup(user, 'customer').ok;
+  const pg = (name, p) => (ctx.deps.pg ? ctx.deps.pg(name, p).catch(() => null) : null);
+  const [hist, mkt, zone, cn, freight, tix, cnt] = await Promise.all([
+    wantHist ? q('shipHistory', { day: s._day || String(s.created_at || '').slice(0, 10), awbs: [s.awb] }) : null,
+    /amazon/i.test(o.channel || '') && (/^(?:return|cir|rto)$/i.test(o.orderStatus || '') || ctx.journey) ? q('amazonReturns', { ids: [o.id] }) : null,
+    s && !clean(s.zone_by_frido || s.zone) ? pg('zone', [s.awb]) : null,
+    s && checkLookup(user, 'cn').ok ? pg('cnByAwb', [String(s.awb).toUpperCase()]) : null,
+    s && o.kind === 'awb' && checkLookup(user, 'freight').ok ? pg('freight', [s.awb]) : null,
+    canTix && ckeys.length ? q('ticketsByCustomer', { keys: ckeys, from: addDays(d0, -3), to: minIso(today, addDays(d0, TIX_DAYS)) }) : null,
+    canCust && !ctx.journey && o.customerId && o.channel === 'Shopify' ? q('customerOrderCount', { cid: o.customerId, from: addDays(today, -CUSTOMER_DAYS), to: today }) : null,
+  ]);
+  o.hist = (hist || []).map(h => ({ ...h, at: h.scan_at ?? h.at }));
+  o.mkt = mkt || [];
+  if (zone?.[0]?.zone) s.zone = `${zone[0].zone} (courier bill)`;
+  o.cn = cn || [];
+  o.freight = freight;   // null = not looked up; [] = looked up, not billed
+  o.tickets = canTix ? (ckeys.length ? (tix || []) : null) : null;
+  o.customer = { ...(o.customer || {}), phone, email, city: o.customer?.city || clean(s?.drop_city), pin: o.customer?.pin || clean(s?.drop_pincode) };
+  if (cnt?.[0] && num(cnt[0].n) > 0) { o.customer.orders = num(cnt[0].n); o.customer.first = cnt[0].first; }
+  return o;
+}
+const render = (o, ctx, meta) => {
+  const card = ctx.journey ? journeyCard(o, { today: ctx.today, nowKey: ctx.nowKey }) : orderCard(o, { today: ctx.today });
+  return { text: card.text, waText: card.waText, tableKeys: ctx.journey ? [] : ['Qty', 'Price'], meta: { ...meta, ...(ctx.journey ? { journey: true } : {}), flags: card.flags.map(f => f.key) } };
+};
+export const CUSTOMER_DAYS = 400;
 
 // ── order ──
 async function orderLookup(c, ctx) {
@@ -153,14 +155,15 @@ async function orderLookup(c, ctx) {
     }
     [lines, keys] = await Promise.all([
       ctx.deps.bq('orderLines', { ids, base, from: w.from, to: w.to }),
-      anchored ? ctx.deps.bq('shipKeysByOrder', { ids, from: w.from, to: minIso(today, addDays(w.to, 10)) }) : [],
+      anchored ? ctx.deps.bq('shipKeysByOrder', { ids, from: w.from, to: minIso(today, addDays(w.to, SHIP_KEY_DAYS)) }) : [],
     ]);
     if (lines.length || keys.length) break;
   }
   ctx.widened = Math.max(0, tried - 1);
   if (!lines.length && !keys.length) return null;
   const placed = lines.map(l => day(l.OrderDate)?.iso).filter(Boolean).sort()[0];
-  if (!keys.length && placed && !keysDone) keys = await ctx.deps.bq('shipKeysByOrder', { ids, from: addDays(placed, -1), to: minIso(today, addDays(placed, 10)) });
+  // keys: from the order day to 21 days after (an order can wait well over the old 10 days for its AWB: #MF0224230118, 10 days)
+  if (!keys.length && placed && !keysDone) keys = await ctx.deps.bq('shipKeysByOrder', { ids, from: addDays(placed, -1), to: minIso(today, addDays(placed, SHIP_KEY_DAYS)) });
   // 2. shipment detail (one partition per AWB creation day) + returns (created after the order)
   const d0 = placed || String(keys[0]?.day || today).slice(0, 10);
   const [ships, rets] = await Promise.all([
@@ -174,41 +177,14 @@ async function orderLookup(c, ctx) {
   const channel = own[0]?.Channel || c.channel || (/^#(?:MF|FM)/.test(id) ? 'Shopify' : null);
   const acc = checkLookup(ctx.user, 'order', channel);
   if (!acc.ok) return deny(acc, 'order');
-  const s = forward(ships.filter(x => !x.order_id || x.order_id === id || ids.includes(x.order_id)));
-  const L = own[0] || {};
-  const cancelled = clean(L.Cancelled_At) || /cancel/i.test(L.Order_Status || '') ? (ds(L.Cancelled_At) ? `Cancelled ${ds(L.Cancelled_At)}` : 'Cancelled') : null;
-  const ret = /^(?:CIR|Exchange)$/i.test(L.Order_Status || '') ? ` · ${L.Order_Status === 'CIR' ? 'return (CIR)' : 'exchange'}` : '';
-  const status = cancelled || (s ? shipStatus(s) + ret : clean(L.Order_Status) || clean(L.FulfilmentStatus) || 'Placed, not shipped yet');
-  const head = `**Order ${id} · ${status}${s ? ` · ${clean(s.courier_partner) || 'courier'} AWB ${last4(s.awb)}` : ''}**`;
-  const value = own.reduce((a, l) => a + (num(l.SellingPrice_Inc_GST) || 0), 0);
-  const units = own.reduce((a, l) => a + (num(l.ItemQty) || 0), 0);
-  const pay = clean(L.payment_type) || clean(s?.payment_mode);
-  const facts = [`Placed ${dl(L.OrderDate) || '—'} · ${chName(channel)}${clean(L.SubChannel) ? ` (${L.SubChannel})` : ''}`, pay && `${pay}`, own.length && `${rs(value)} · ${indianInt(units)} unit${units === 1 ? '' : 's'}`,
-    clean(L.City) || clean(s?.drop_city) ? `to ${clean(L.City) || clean(s?.drop_city)} ${clean(L.Pincode) || clean(s?.drop_pincode) || ''}`.trim() : null].filter(Boolean).join(' · ');
-  const out = [head, facts];
-  const tl = [...(cancelled && !s ? [`Cancelled ${dl(L.Cancelled_At) || ''}`.trim()] : []), ...timeline(s), ...returnLines(rets)];
-  const fin = clean(L.FinancialStatus), refund = clean(L.RefundStatus);
-  if (!rets.some(r => num(r.refunded_amount) > 0) && (/refund/i.test(fin || '') || refund)) tl.push(`Refund: ${[fin && /refund/i.test(fin) && fin.replace(/_/g, ' '), refund && refund.replace(/_/g, ' ')].filter(Boolean).join(' · ')} (Shopify)`);
-  if (clean(L.Customer_Return_Reason) && !rets.length) tl.push(`Return reason: ${L.Customer_Return_Reason}${clean(L.Customer_Sub_Reason) ? ` – ${L.Customer_Sub_Reason}` : ''}`);
-  if (tl.length) out.push('', ...tl.map(x => `- ${x}`));
-  if (own.length) out.push('', ...table(['SKU', 'Product', 'Qty', 'Price'], own.slice(0, 20).map(l => [clean(l.masterskucode) || '—', clean(l.SubCategory) || '—', indianInt(num(l.ItemQty) || 0), rs(num(l.SellingPrice_Inc_GST))])));
-  if (s && !clean(s.zone_by_frido || s.zone) && ctx.deps.pg) { const z = await ctx.deps.pg('zone', [s.awb]).catch(() => null); if (z?.[0]?.zone) s.zone = `${z[0].zone} (courier bill)`; }
-  const more = [s && `AWB ${s.awb} (${clean(s.courier_partner) || '—'})`, s && clean(s.zone_by_frido || s.zone) && `zone ${s.zone_by_frido || s.zone}`, s && num(s.shipment_weight) && `${num(s.shipment_weight)} kg`,
-    s && clean(s.invoice_number) && `invoice ${s.invoice_number}${ds(s.invoice_date) ? ` (${ds(s.invoice_date)})` : ''}`, clean(L.Unicommerce_Status) && `Unicommerce: ${L.Unicommerce_Status}`, ex.length && `exchange orders: ${ex.join(', ')}`].filter(Boolean);
-  if (more.length) out.push('', `Details: ${more.join(' · ')}.`);
-  // customer (masked) and their support tickets (Customer Support access only)
-  const phone = s?.drop_phone, email = s?.drop_email;
-  if (phone || email) out.push(`Customer: ${[phone && `phone ${maskPhone(phone)}`, email && maskEmail(email)].filter(Boolean).join(' · ')}.`);
-  if (checkLookup(ctx.user, 'ticket').ok) {
-    const ckeys = [phoneKey(phone), emailKey(email)].filter(Boolean);
-    const tix = ckeys.length ? await ctx.deps.bq('ticketsByCustomer', { keys: ckeys, from: addDays(d0, -3), to: minIso(today, addDays(d0, TIX_DAYS)) }) : [];
-    if (tix.length) out.push(`Support tickets (this customer): ${tix.slice(0, 3).map(ticketLine).join('; ')}${tix.length > 3 ? `; +${tix.length - 3} more` : ''}.`);
-    else if (ckeys.length) out.push('Support tickets: none for this customer.');
-  }
-  if (!own.length) out.push('', 'Not in the Sales order table yet (shipment found in ClickPost only).');
-  out.push('', SOURCE + '.');
-  return { text: out.join('\n'), tableKeys: ['Qty', 'Price'], meta: { type: 'order', found: true, widened: ctx.widened } };
+  const o = orderFacts(id, own, channel, ex);
+  o.ship = forward(ships.filter(x => !x.order_id || x.order_id === id || ids.includes(x.order_id)));
+  o.rets = rets;
+  if (!own.length) o.notes = ['Not in the Sales order table yet (shipment found in ClickPost only).'];
+  await enrich(o, ctx, d0);
+  return render(o, ctx, { type: 'order', found: true, widened: ctx.widened });
 }
+export const SHIP_KEY_DAYS = 21;
 
 // ── AWB ──
 async function awbLookup(c, ctx) {
@@ -258,33 +234,29 @@ async function awbLookup(c, ctx) {
   const [ships, rets] = await Promise.all([shipmentRows(ctx, keys), ctx.deps.bq('returns', { ids: [], awbs: ids, from: d0, to: minIso(today, addDays(d0, RET_DAYS)) })]);
   const s = ships.find(x => sameAwb(x.awb, ids)) || ships.find(x => sameAwb(x.rto_awb, ids)) || null;
   if (!s) return rets.length ? returnAwb(rets[0]) : null;
-  if (!clean(s.zone_by_frido || s.zone) && ctx.deps.pg) { const z = await ctx.deps.pg('zone', [s.awb]).catch(() => null); if (z?.[0]?.zone) s.zone = `${z[0].zone} (courier bill)`; }
-  const out = [`**AWB ${s.awb} · ${shipStatus(s)} · ${clean(s.courier_partner) || 'courier'}**`,
-    [clean(s.order_id) && `Order ${s.order_id}`, clean(s.payment_mode) && `${s.payment_mode}${num(s.cod_value) ? ` ${rs(num(s.cod_value))}` : ''}`, clean(s.zone_by_frido || s.zone) && `zone ${s.zone_by_frido || s.zone}`,
-      num(s.shipment_weight) && `${num(s.shipment_weight)} kg`, clean(s.drop_city) && `to ${s.drop_city} ${clean(s.drop_pincode) || ''}`.trim()].filter(Boolean).join(' · ')];
-  const tl = [...timeline(s), ...returnLines(rets)];
-  if (tl.length) out.push('', ...tl.map(x => `- ${x}`));
-  const extra = [];
-  if (checkLookup(ctx.user, 'freight').ok && ctx.deps.pg) {
-    const f = await ctx.deps.pg('freight', [s.awb]).catch(() => null);
-    if (f?.length) extra.push(`Freight billed: ${f.map(r => `${rs(num(r.total_cost))} (${clean(r.month_year) || '—'}${num(r.charged_weight_courier) ? `, ${num(r.charged_weight_courier)} kg charged` : ''}${clean(r.zone) ? `, zone ${r.zone}` : ''})`).join('; ')}`);
-    else if (f) extra.push('Freight: not billed yet (no courier invoice line for this AWB)');
+  // the order behind the AWB (its Sales lines, when the person may see that channel): a few days around ClickPost's order date
+  let o = { kind: 'awb', id: clean(s.order_id), channel: null, lines: [], customer: {} };
+  const od = day(s.order_date)?.iso;
+  if (clean(s.order_id) && od) {
+    const lines = await ctx.deps.bq('orderLines', { ids: [s.order_id], base: '', from: addDays(od, -1), to: addDays(od, 1) }).catch(() => []);
+    const own = (lines || []).filter(l => l.OrderId === s.order_id);
+    const channel = own[0]?.Channel || null;
+    if (own.length && checkLookup(ctx.user, 'order', channel).ok) o = { ...orderFacts(s.order_id, own, channel, []), kind: 'awb' };
+    else if (own.length) o.notes = [`Order ${s.order_id}: items and value need ${chName(channel)} Sales access.`];
   }
-  if (checkLookup(ctx.user, 'cn').ok && ctx.deps.pg) {
-    const cn = await ctx.deps.pg('cnByAwb', [String(s.awb).toUpperCase()]).catch(() => null);
-    if (cn?.length) extra.push(`Credit note: ${cn.map(r => `${r.reason}: expected ${rs(num(r.expected_cn))}, ${r.cn_received_amt == null ? 'pending' : `received ${rs(num(r.cn_received_amt))}${clean(r.cn_number) ? ` (${r.cn_number})` : ''}`}`).join('; ')}`);
-  }
-  if (extra.length) out.push('', ...extra.map(x => `${x}.`));
+  o.ship = s;
+  o.rets = rets;
+  await enrich(o, ctx, od || d0);
   const also = (ctx.foundIn || []).filter(x => x !== 'clickpost').map(x => SRC_LABEL[x]).filter(Boolean);
-  out.push('', 'Source: Logistics → Performance (ClickPost tracking)' + (extra.length ? ' + Logistics → Cost / credit notes' : '') + (also.length ? `. Also found in: ${also.join(', ')}` : '') + '.');
-  return { text: out.join('\n'), tableKeys: [], meta: { type: 'awb', found: true, widened: ctx.widened, foundIn: ctx.foundIn || ['clickpost'] } };
+  o.sourceLine = 'Source: Logistics → Performance (ClickPost tracking)' + (o.lines.length ? ' + Sales orders' : '') + (o.cn?.length || o.freight ? ' + Logistics → Cost / credit notes' : '') + (o.tickets ? ' + Customer Support' : '') + (also.length ? `. Also found in: ${also.join(', ')}` : '');
+  return render(o, ctx, { type: 'awb', found: true, widened: ctx.widened, foundIn: ctx.foundIn || ['clickpost'] });
 }
 // the AWB asked about is the forward AWB of a return pickup (the forward shipment itself is not in the feed)
 function forwardFromReturn(rows, ids) {
   const r = rows.find(x => sameAwb(x.forward_awb, ids));
   if (!r) return null;
   return { text: [`**AWB ${r.forward_awb} · forward shipment of order ${clean(r.forward_order_id) || '—'} · a return pickup was raised**`,
-    `Return AWB ${r.awb} (${clean(r.courier_partner) || 'courier'}) · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'}`, '', ...returnLines([r]).map(x => `- ${x}`), '',
+    `Return AWB ${r.awb} (${clean(r.courier_partner) || 'courier'}) · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'}`, '', ...retDetail(r).map(x => `- ${x}`), '',
     'The forward shipment is not in the ClickPost shipment feed; this is from the returns feed.', '', 'Source: Sales → Returns (ClickPost returns).'].join('\n'), tableKeys: [], meta: { type: 'awb', found: true, source: 'clickpost_returns' } };
 }
 const SRC_ORDER = ['clickpost', 'clickpost_returns', 'fulfillment', 'unicommerce', 'myntra', 'shopify', 'amazon_fba'];
@@ -302,7 +274,7 @@ function otherSourceAwb(d, src, ctx, foundIn = [src]) {
 }
 function returnAwb(r) {
   return { text: [`**Return AWB ${r.awb} · ${human(r.clickpost_unified_status) || clean(r.return_status) || 'open'} · ${clean(r.courier_partner) || 'courier'}**`,
-    [`Order ${clean(r.forward_order_id) || '—'}`, clean(r.Return_Type), clean(r.forward_awb) && `forward AWB ${r.forward_awb}`].filter(Boolean).join(' · '), '', ...returnLines([r]).map(x => `- ${x}`), '', 'Source: Sales → Returns (ClickPost returns).'].join('\n'), tableKeys: [], meta: { type: 'awb', found: true } };
+    [`Order ${clean(r.forward_order_id) || '—'}`, clean(r.Return_Type), clean(r.forward_awb) && `forward AWB ${r.forward_awb}`].filter(Boolean).join(' · '), '', ...retDetail(r).map(x => `- ${x}`), '', 'Source: Sales → Returns (ClickPost returns).'].join('\n'), tableKeys: [], meta: { type: 'awb', found: true } };
 }
 
 // ── customer (D2C: the Customer page's customers are Shopify customers) ──
@@ -456,7 +428,7 @@ export async function lookupAnswer(text, { user, deps }) {
     if (!acc.ok) return deny(acc, type);
   }
   if (rateLimited(user)) return { text: `You've reached the lookup limit (${PER_HOUR} an hour). Try again later.`, tableKeys: [], meta: { type, found: null, limited: true } };
-  const ctx = { user, deps, today: deps.today || istToday(), widened: 0 };
+  const ctx = { user, deps, today: deps.today || istToday(), nowKey: deps.nowKey || istNowKey(), widened: 0, journey: !pick && wantsJourney(text) };
   // newer ids than the anchors file: kept current every 6 h (startTailRefresh); an order id beyond everything known waits up
   // to TAIL_WAIT_MS for a fresh read, so its window (and the "not synced yet" answer) uses today's data
   const fresh = refreshTail(deps, Date.now(), { force: type === 'order' && beyondNewest('orders', d.id).beyond });

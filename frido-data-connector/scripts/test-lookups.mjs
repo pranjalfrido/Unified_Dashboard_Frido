@@ -31,7 +31,7 @@ const FACT = [
   { OrderId: '#MF9000000002', Channel: 'Shopify', OrderDate: '2026-12-01', masterskucode: 'FR-TEST-A1', SubCategory: 'Test Posture Belt', ItemQty: 1, SellingPrice_Inc_GST: 1999, payment_type: 'Prepaid', Order_Status: 'Delivered', City: 'Mumbai', CustomerId: '7000000000002' },
 ];
 const SHIP = [
-  { awb: '10000000001', order_id: '#MF2600000001', reference_number: 'VADGOPS000001', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-12 18:00:00', pickup_date: '2026-12-13 11:00:00', delivery_date: '2026-12-18 15:20:00', expected_delivery_date_by_courier_partner: '2026-12-17', out_for_delivery_attempts: '2', out_for_delivery_1st_attempt: '2026-12-17 09:00:00', out_for_delivery_2nd_attempt: '2026-12-18 09:00:00', reason_for_last_failed_delivery: 'Customer not available', time_stamp_of_last_failed_delivery: '2026-12-17 13:00:00', shipment_weight: '0.5', payment_mode: 'PREPAID', invoice_number: 'INSOPS000001', invoice_date: '2026-12-12', from_warehouse: 'Vadgaon', drop_city: 'Pune', drop_pincode: '411001', drop_phone: P1, drop_email: E1 },
+  { awb: '10000000001', order_id: '#MF2600000001', reference_number: 'VADGOPS000001', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-12 18:00:00', pickup_date: '2026-12-13 11:00:00', delivery_date: '2026-12-18 15:20:00', expected_delivery_date_by_courier_partner: '2026-12-17', out_for_delivery_attempts: '2', out_for_delivery_1st_attempt: '2026-12-17 09:00:00', out_for_delivery_2nd_attempt: '2026-12-18 09:00:00', reason_for_last_failed_delivery: 'Customer not available', time_stamp_of_last_failed_delivery: '2026-12-17 13:00:00', shipment_weight: '500', order_date: '2026-12-12 00:00:00', payment_mode: 'PREPAID', invoice_number: 'INSOPS000001', invoice_date: '2026-12-12', from_warehouse: 'Vadgaon', drop_city: 'Pune', drop_pincode: '411001', drop_phone: P1, drop_email: E1 },
   { awb: 'SF0000000001MFR', order_id: '403-0000000-0000001', courier_partner: 'Shadowfax', clickpost_unified_status: 'FailedDelivery', created_at: '2026-12-15 10:00:00', pickup_date: '2026-12-16 10:00:00', out_for_delivery_attempts: '1', out_for_delivery_1st_attempt: '2026-12-19 10:00:00', reason_for_last_failed_delivery: 'Address incomplete', time_stamp_of_last_failed_delivery: '2026-12-19 16:00:00', expected_delivery_date_by_courier_partner: '2026-12-20', shipment_weight: '0.4', payment_mode: 'PREPAID', drop_city: 'Delhi', drop_pincode: '110001', latest_remark: 'Consignee address incomplete', latest_timestamp: '2026-12-19 16:00:00' },
   { awb: '20000000000001', order_id: '#MF2600000003', courier_partner: 'Delhivery', clickpost_unified_status: 'RTO-Delivered', created_at: '2026-11-02 12:00:00', pickup_date: '2026-11-03 12:00:00', rto_mark_date: '2026-11-09 12:00:00', rto_awb: '20000000000009', payment_mode: 'COD', cod_value: '1999', drop_city: 'Pune', drop_phone: P1 },
   { awb: '30000000002', order_id: '#MF9000000002', courier_partner: 'Bluedart', clickpost_unified_status: 'Delivered', created_at: '2026-12-01 10:00:00', delivery_date: '2026-12-04 10:00:00', drop_city: 'Mumbai', drop_phone: P2 },
@@ -158,12 +158,12 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
 {
   const r = await ask('#MF2600000001', CSU);
   ok(head(r) === '**Order #MF2600000001 · Delivered 18 Dec · Bluedart AWB …0001**', `2 order headline: ${head(r)}`);
-  ok(/Placed 12 Dec 2026 · D2C \(MyFrido\) · Prepaid · ₹2,499 · 3 units · to Pune 411001/.test(r.text), '2 key facts (value = Σ line totals, units)');
-  ok(/Out for delivery: 2 attempts \(17 Dec, 18 Dec\) · last failed: Customer not available, 17 Dec/.test(r.text) && /Delivered 18 Dec 2026 · EDD 17 Dec: 1 day late/.test(r.text), '2 timeline: NDR attempts + EDD vs actual');
-  ok(/Return requested 20 Dec 2026 \(Size issue – Too small\) · Picked up · refund ₹1,999 \(UPI\) processed 22 Dec/.test(r.text), '2 return + refund');
+  ok(/\*\*Order:\*\* placed 12 Dec 2026 · D2C \(MyFrido\) · Prepaid, no refund · ₹2,499 · 3 units · Delivered 18 Dec/.test(r.text), '2 key facts (value = Σ line totals, units; no raw refund boolean)');
+  ok(/Out for delivery 2 times — 17 Dec 09:00 \(Customer not available\); 18 Dec 09:00 \(1 failed attempt before delivery\)/.test(r.text) && /Delivered 18 Dec 15:20 \(EDD 17 Dec: 1 day late\)/.test(r.text), '2 shipment: NDR attempts + EDD vs actual');
+  ok(/Return requested 20 Dec 2026 · reason: Size issue – Too small/.test(r.text) && /Refund ₹1,999 \(UPI\) processed 22 Dec/.test(r.text) && /QC result: not recorded/.test(r.text), '2 return + reason + refund');
   ok(/\| FR-TEST-A1 \| Test Posture Belt \| 1 \| ₹1,999 \|/.test(r.text), '2 items table');
-  ok(/Customer: phone …0001 · t…@example\.com\./.test(r.text), '2 customer masked');
-  ok(/Support tickets \(this customer\): #654321 Late delivery · Resolved/.test(r.text), '2 tickets for a Customer Support user');
+  ok(/\*\*Customer:\*\* phone …0001 · t…@example\.com · Pune 411001/.test(r.text), '2 customer masked');
+  ok(/\*\*Support tickets \(this customer\):\*\* 2 \(1 open\) — #654321 Late delivery · Resolved/.test(r.text), '2 tickets for a Customer Support user');
   noPII(r.text, '2 order');
   const s = await ask('is order ka status kya hai MF2600000001', u(['sales:shopify']));
   ok(head(s).startsWith('**Order #MF2600000001 · Delivered') && !/Support tickets/.test(s.text), '2 Hinglish; a Sales user gets no ticket section');
@@ -182,14 +182,16 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
 {
   const r = await ask('awb 10000000001', LOG);
   ok(head(r) === '**AWB 10000000001 · Delivered 18 Dec · Bluedart**', `3 AWB headline: ${head(r)}`);
-  ok(/Order #MF2600000001 · PREPAID · zone D \(courier bill\) · 0.5 kg · to Pune 411001/.test(r.text), '3 AWB facts incl. zone (courier bill) + weight');
+  ok(/\*\*Order:\*\* #MF2600000001 · placed 12 Dec 2026/.test(r.text) && /weight 500 g · zone D \(courier bill\)/.test(r.text), '3 AWB card: its order + zone (courier bill) + weight in grams');
   ok(/Freight billed: ₹68\.50 \(Dec-2026, 0\.5 kg charged, zone D\)/.test(r.text), '3 freight for a Logistics-cost user');
   const plain = await ask('10000000001', u(['logistics']));
   ok(head(plain) === head(r) && !/Freight/.test(plain.text), '3 AWB alone; no freight without Logistics → Cost');
   const cn = await ask('awb 20000000000001', LOG);
-  ok(/Credit note: Lost\/Damage: expected ₹1,200, pending/.test(cn.text) && /^\*\*AWB 20000000000001 · RTO 9 Nov/.test(head(cn)), '3 RTO AWB with its pending CN');
-  const sf = await ask('SF0000000001MFR kaha hai', CSU);
-  ok(/Latest: Consignee address incomplete \(19 Dec\)/.test(sf.text) && /EDD 20 Dec 2026/.test(sf.text), '3 in-transit AWB: latest remark + EDD');
+  ok(/Credit note \(courier\) Lost\/Damage: expected ₹1,200, pending/.test(cn.text) && /^\*\*AWB 20000000000001 · RTO 9 Nov/.test(head(cn)), '3 RTO AWB with its pending CN');
+  const sf = await ask('awb SF0000000001MFR', CSU);
+  ok(/last scan: Consignee address incomplete \(19 Dec 16:00\)/.test(sf.text) && /EDD 20 Dec \(passed\)/.test(sf.text) && /Needs attention:\*\* 1 failed delivery attempt/.test(sf.text), '3 in-transit AWB: last scan + EDD + NDR attention');
+  const sfj = await ask('SF0000000001MFR kaha hai', CSU);
+  ok(sfj.meta.journey && /^\*\*Journey · AWB SF0000000001MFR/.test(head(sfj)), '3 "kaha hai" opens the journey view');
   const den = await ask('awb 10000000001', u(['sales:shopify']));
   ok(den.meta.denied && /Logistics or Customer Support/.test(den.text), '3 a Sales-only user cannot look up an AWB');
 }
@@ -249,7 +251,7 @@ ok(optionPick('2') === 2 && optionPick('option 1') === 1 && optionPick('2 orders
   const run = async (q, user = ADMIN) => { calls.length = 0; const r = await lookupAnswer(q, { user, deps }); return { r, c: [...calls] }; };
   const span = p => (Date.parse(p.to) - Date.parse(p.from)) / 864e5 + 1;
   let { r, c } = await run('#MF2600000001');
-  ok(r.meta.found && r.meta.widened === 0 && c.filter(x => x.p.from).every(x => span(x.p) <= 25 || x.name === 'returns' || x.name === 'ticketsByCustomer'), `7b anchored order: every window ≤ 25 days (${c.map(x => x.name + ':' + (x.p.from ? span(x.p) : '-')).join(' ')})`);
+  ok(r.meta.found && r.meta.widened === 0 && c.filter(x => x.p.from).every(x => span(x.p) <= 25 || x.name === 'returns' || x.name === 'ticketsByCustomer' || x.name === 'customerOrderCount'), `7b anchored order: every window ≤ 25 days (${c.map(x => x.name + ':' + (x.p.from ? span(x.p) : '-')).join(' ')})`);
   ok(!c.some(x => ['shipments', 'customerIds', 'customerOrders'].includes(x.name)), '7b no report-table / customer query on the order path');
   ok(c.filter(x => x.name === 'shipDetail').length === 1 && c.find(x => x.name === 'shipDetail').p.day === '2026-12-12', '7b shipment detail reads ONE partition (the AWB creation day)');
   ({ r, c } = await run('order MF2600000003'));   // newer than every id of its series (25 Dec 2026 rule), really placed 2 Nov
