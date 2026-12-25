@@ -78,7 +78,11 @@ export function routeOf(text, { prior = null, now = new Date(), names = NAMES } 
     // other ranges (last 7 days, a week …) come from the daily sales grid, which has no ASP and no Amazon orders (page only)
     const r = fq?.range, snapRange = r && (r.start === r.end || (r.start.endsWith('-01') && (r.start.slice(0, 7) === r.end.slice(0, 7))));
     const notHeld = fq && ((fq.metric === 'asp' && (!['d2c', 'all'].includes(fq.scope) || !snapRange)) || (fq.metric === 'orders' && fq.scope === 'amazon' && !snapRange));
-    if (fq && !fq.decline && !notHeld) return done(`fast:${fq.metric}:${fq.scope}${fq.breakdown ? `:${fq.breakdown}` : ''}`);
+    // logistics: month-to-date only; per courier only shipments / delivered / RTO / FASR (build-bank.mjs LOGI_COURIER_HELD)
+    const LOGI = ['shipments', 'delivered_pct', 'rto_pct', 'fasr_pct', 'ndr_pct', 's2d_days'];
+    const mtd = r && r.start.endsWith('-01') && r.start.slice(0, 7) === now.toISOString().slice(0, 7);
+    const logiNotHeld = fq && LOGI.includes(fq.metric) && (!mtd || (/^courier:/.test(fq.scope || '') && !['shipments', 'delivered_pct', 'rto_pct', 'fasr_pct'].includes(fq.metric)));
+    if (fq && !fq.decline && !notHeld && !logiNotHeld) return done(`fast:${fq.metric}:${fq.scope}${fq.breakdown ? `:${fq.breakdown}` : ''}`);
   }
   if (isInventoryQuestion(text) || (intent.metrics || []).some(m => ['stock', 'doi'].includes(m))) return done('inventory');
   return done('agent');

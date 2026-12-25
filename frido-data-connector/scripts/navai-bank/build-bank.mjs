@@ -152,8 +152,12 @@ for (const [m, prod, ch, p, seed] of [
 ]) prodQ(m, prod, ch, p, seed);
 
 // ── 3. logistics (fast lane, courier scope) ──
+// 25 Dec (canary scorecard run 2): the logistics snapshot (logistics-data-forward.json) holds month-to-date only, and its
+// courier table has shipments / delivered / RTO / FASR (no NDR or S2D per courier); other periods are read live by the agent
+export const LOGI_COURIER_HELD = new Set(['shipments', 'delivered_pct', 'rto_pct', 'fasr_pct']);
 const logQ = (m, cour, p, seed) => {
-  const [en, sh, area, persona, source, route] = MET[m];
+  const [en, sh, area, persona, source, route0] = MET[m];
+  const route = p === 'this_month' && (!cour || LOGI_COURIER_HELD.has(m)) ? route0 : 'agent';
   const pp = PER[p], alt = PER[ALT_PER[p]], c = cour ? COUR[cour] : null;
   const ask = `What is ${c ? c[0] + ' ' : 'overall '}${en} ${pp[0]}?`;
   const hi = `${c ? c[1] + ' ka ' : ''}${en} ${pp[1]} kitna hai?`;
@@ -164,7 +168,7 @@ for (const [m, cour, p, seed] of [
   ['rto_pct', null, 'this_month', 'wa_preview: rto_lane'], ['rto_pct', 'Delhivery', 'this_month', 'wa_preview: rto_courier'], ['rto_pct', 'Bluedart', 'last_month'], ['rto_pct', 'Xpressbees', 'last_7'],
   ['delivered_pct', null, 'last_month'], ['delivered_pct', 'Bluedart', 'this_month'], ['delivered_pct', 'Shadowfax', 'last_month'],
   ['ndr_pct', null, 'this_month'], ['ndr_pct', 'Delhivery', 'last_month'], ['ndr_pct', 'Bluedart', 'last_7'],
-  ['fasr_pct', null, 'last_month'], ['fasr_pct', 'Xpressbees', 'this_month'], ['s2d_days', null, 'last_month'], ['s2d_days', 'Delhivery', 'this_month'],
+  ['fasr_pct', null, 'last_month'], ['fasr_pct', 'Bluedart', 'this_month'], ['s2d_days', null, 'last_month'], ['s2d_days', 'Delhivery', 'this_month'],
   ['shipments', null, 'yesterday'], ['shipments', 'Bluedart', 'last_7'], ['shipments', null, 'last_month'],
   ['rto_pct', 'Shadowfax', 'nov'], ['delivered_pct', 'Delhivery', 'last_7'], ['s2d_days', 'Bluedart', 'nov'],
 ]) logQ(m, cour, p, seed);
@@ -206,7 +210,7 @@ for (const [m, ch, cur, prev, seed] of [
 for (const [m, by, p, seed] of [['net_revenue', 'channel', 'last_month', 'test_set'], ['gross_revenue', 'channel', 'this_month'], ['rto_pct', 'courier', 'last_month'], ['orders', 'state', 'last_month'], ['ad_spend', 'platform', 'last_month'], ['gross_revenue', 'category', 'nov']]) {
   const [en, sh, area, persona, source] = MET[m]; const pp = PER[p];
   const ask = `${en} by ${by} ${pp[0]}`;
-  add({ area, persona, route: ['channel', 'courier', 'platform'].includes(by) ? 'fast' : 'agent', metric: m, source, type: 'table', seed }, [['en', ask[0].toUpperCase() + ask.slice(1)], ['hinglish', `${by} wise ${en} ${pp[1]}`], ['short', `${sh} by ${by} ${pp[2]}`], ['typo', typo(ask)], ['followup', `by ${by}`, `${en} ${pp[0]}`]]);
+  add({ area, persona, route: ['channel', 'courier', 'platform'].includes(by) && !(by === 'courier' && p !== 'this_month') ? 'fast' : 'agent', metric: m, source, type: 'table', seed }, [['en', ask[0].toUpperCase() + ask.slice(1)], ['hinglish', `${by} wise ${en} ${pp[1]}`], ['short', `${sh} by ${by} ${pp[2]}`], ['typo', typo(ask)], ['followup', `by ${by}`, `${en} ${pp[0]}`]]);
 }
 
 // ── 8. lists (top / loss / critical) ──

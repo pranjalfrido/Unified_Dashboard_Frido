@@ -1,6 +1,7 @@
 // scripts/navai-scorecard.mjs (analyst framework D4, 25 Dec 2026): the grading helpers, offline with fixture answers.
 import { readFileSync } from 'fs';
-import { headlineNumber, sameNumber, gradeTurn, consistency, summarize, pickTurns, parseCsv, summaryLine, pickMode, estimateCost, perTurnFrom, actualCost, isLaneRow, DEFAULT_COST_USD } from './navai-scorecard.mjs';
+import { headlineNumber, sameNumber, gradeTurn, consistency, summarize, pickTurns, parseCsv, summaryLine, pickMode, estimateCost, perTurnFrom, actualCost, isLaneRow, DEFAULT_COST_USD, stopReason, OUTAGE_TEXT } from './navai-scorecard.mjs';
+import { routeOf } from './navai-bank/route.mjs';
 import { collectUsage, trackUsage, calcCost } from '../lib/costTracker.js';
 import { CSV } from './navai-bank/build-bank.mjs';
 
@@ -112,6 +113,23 @@ ok(H('**Shipments: 1,14,297**')?.v === 114297 && H('FY26 D2C gross ₹350 Cr')?.
 const SRC = readFileSync(new URL('./navai-scorecard.mjs', import.meta.url), 'utf8');
 ok(/a\?\.text && a\.ok !== false/.test(SRC), 'files check uses the lane answer text (fastAnswer has no ok field)');
 ok(/again in \(\\d\+\) min/.test(SRC) && /max-wait-min/.test(SRC), 'rate-limited asks wait and retry (bounded)');
+
+// 25 Dec run 2: real spend must stop the run at --max-inr; a provider outage (no credit) stops it after 5 failures in a row
+ok(stopReason({ spentUsd: 6.9, maxInr: 600, inrPerUsd: 88 }) && /max-inr 600/.test(stopReason({ spentUsd: 6.9, maxInr: '600', inrPerUsd: 88 })), 'spend at the cap stops the run');
+ok(stopReason({ spentUsd: 6.7, maxInr: 600, inrPerUsd: 88 }) === null, 'spend under the cap keeps going');
+ok(stopReason({ spentUsd: 99, maxInr: null }) === null, 'no cap → no spend stop');
+ok(/outage/.test(stopReason({ outageStreak: 5 }) || '') && stopReason({ outageStreak: 4 }) === null, '5 outage replies in a row stop the run, 4 do not');
+ok(OUTAGE_TEXT.test("NavAI couldn't answer that right now. Please try again in a minute.") && !OUTAGE_TEXT.test('₹32.33 Cr'), 'outage text matches the connector reply');
+ok(/stopReason\(\{ spentUsd, maxInr: arg\('max-inr'\)/.test(SRC) && /break; \}/.test(SRC), 'the run loop checks the stop rule after every turn');
+// logistics snapshot = month-to-date only; per courier only shipments / delivered / RTO / FASR
+{ const now = new Date('2026-12-25T10:00:00Z'), R = q => routeOf(q, { now }).route;
+  ok(/^fast:rto_pct/.test(R('What is overall RTO % this month?')), 'RTO % MTD → fast');
+  ok(R('What is overall RTO % last month?') === 'agent', 'RTO % last month → agent (not in the logistics snapshot)');
+  ok(R('What is Bluedart shipments last 7 days?') === 'agent', 'courier shipments 7d → agent');
+  ok(/^fast:delivered_pct:courier/.test(R('What is Bluedart delivered % this month?')), 'courier delivered % MTD → fast');
+  ok(R('What is Delhivery ship to delivery days this month?') === 'agent', 'courier S2D → agent (not in the courier table)');
+  const rows = CSV.split('\n').filter(l => /^Q\d+,logistics,/.test(l) && /,en,/.test(l));
+  ok(rows.length > 10 && rows.filter(l => /last month|last 7|yesterday/i.test(l) && /,fast,/.test(l) && !/why|kyu/i.test(l)).length === 0, 'bank: no logistics fast expectation outside month-to-date'); }
 
 if (fails.length) { console.error(`\n${fails.length} FAILED:\n - ${fails.join('\n - ')}`); process.exit(1); }
 console.log(`test-scorecard: ${n} checks passed`);

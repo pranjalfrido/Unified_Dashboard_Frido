@@ -45,7 +45,10 @@ ok(followUpMetricClash('aur amazon?', 'Amazon gross revenue from 2026-11-01 to 2
 ok(followUpMetricClash('and orders?', 'D2C orders from 2026-11-01 to 2026-11-30') === null, 'same metric = no clash');
 // a fresh question with DRR still works and other metric-only follow-ups are unchanged
 ok(routeOf('What is our DRR this month?', { now }).route === 'fast:drr:all', 'plain DRR question');
-ok(routeOf('and NDR?', { prior: 'RTO % for Bluedart last month', now }).route === 'fast:ndr_pct:courier:bluedart', 'courier follow-up NDR');
+// the logistics snapshot is month-to-date only, with no per-courier NDR (25 Dec), so the switch is checked on delivered % MTD;
+// NDR for a courier last month switches metric too, but is read live (agent), never answered as RTO
+ok(routeOf('and delivered %?', { prior: 'RTO % for Bluedart this month', now }).route === 'fast:delivered_pct:courier:bluedart', 'courier follow-up delivered %');
+ok(routeOf('and NDR?', { prior: 'RTO % for Bluedart last month', now }).route === 'agent', 'courier follow-up NDR last month → agent, not RTO');
 
 if (fails.length) { console.log(fails.map(f => `FAIL ${f}`).join('\n')); console.log(`test-followup-metric: ${fails.length} failed, ${n} passed`); process.exit(1); }
 console.log(`test-followup-metric: all ${n} passed`);

@@ -16,7 +16,7 @@
 //        [--slow-ms 20000] [--dry-run] (list what would be asked, no calls)
 //        [--mode nightly|weekly]  nightly = every code-lane question (all phrasings) + 30 sampled agent questions (en, the
 //                                 sample changes each day); weekly = the full bank. Overrides --phrasings.
-//        [--sample 30] [--max-inr N] (stop before running when the estimate is above N) [--inr-per-usd 88]
+//        [--sample 30] [--max-inr N] (stop before running when the estimate is above N, and mid-run once the real spend reaches N) [--inr-per-usd 88]
 // Cost: an estimate in ₹ is printed before any call (per-turn averages from the last scorecard JSON in <out> that has
 // usage, else defaults); after the run the real tokens / ₹ come from each preview reply's `usage` (lib/costTracker.js).
 // Auth: as scripts/navai-wa-preview: x-api-key = CONNECTOR_API_KEY as an admin (body access.isAdmin), else
@@ -146,6 +146,15 @@ export function actualCost(usages, inrPerUsd = INR_PER_USD) {
   return s;
 }
 
+// 25 Dec (run 2 overspent: ₹1,323 vs a ₹229 estimate, then hit "credit balance too low"): stop mid-run when the real spend
+// reaches --max-inr, or when the connector keeps failing (5 "couldn't answer right now" in a row = provider outage / no credit)
+export const OUTAGE_TEXT = /couldn't answer that right now/i;
+export function stopReason({ spentUsd = 0, maxInr = null, inrPerUsd = INR_PER_USD, outageStreak = 0, outageLimit = 5 }) {
+  if (maxInr != null && Number.isFinite(Number(maxInr)) && spentUsd * inrPerUsd >= Number(maxInr)) return `spend ₹${Math.round(spentUsd * inrPerUsd)} reached --max-inr ${maxInr}`;
+  if (outageStreak >= outageLimit) return `${outageStreak} "couldn't answer right now" replies in a row (provider outage or no API credit)`;
+  return null;
+}
+
 export const summaryLine = (s, when, host) => `${when} ${host} questions ${s.questionPass}/${s.questions} (${s.questionPassPct}%) · turns ${s.turnPassPct}% · new failures ${s.newFailures.length ? s.newFailures.join(',') : 'none'} · fixed ${s.fixed.length} · slow ${s.slow.length} · by check ${JSON.stringify(s.failuresByCheck)}`;
 
 // ── CLI ──
@@ -216,21 +225,27 @@ async function main() {
   { const r = await ask('reset'); if (r.http === 401 || r.http === 403) { console.error(`preview refused: HTTP ${r.http}`); process.exit(1); } }
   const results = [];
   const fileNums = new Map();
+  let spentUsd = 0, outageStreak = 0, stopped = null;
   for (const row of turns) {
     if (!fileNums.has(row.qid)) fileNums.set(row.qid, fileNumFor(bank.find(b => b.qid === row.qid && b.phrasing === 'en')));
     await ask('reset');
-    if (row.prior) { const pr = await ask(row.prior); usages.push(pr.usage || null); }
+    if (row.prior) { const pr = await ask(row.prior); usages.push(pr.usage || null); spentUsd += Number(pr.usage?.usd) || 0; }
     const r = await ask(row.question);
-    usages.push(r.usage || null);
+    usages.push(r.usage || null); spentUsd += Number(r.usage?.usd) || 0;
+    outageStreak = (r.messages || []).some(m => OUTAGE_TEXT.test(m.text || '')) ? outageStreak + 1 : 0;
     const g = gradeTurn(row, r, { fileNum: fileNums.get(row.qid), slowMs });
     results.push({ qid: row.qid, area: row.area, phrasing: row.phrasing, q: row.question, prior: row.prior || null, expected_route: row.expected_route, status: r.status || null, lane: r.lane || null, ms: r.ms, head: g.head, fileNum: fileNums.get(row.qid) || null, checks: g.checks, failed: g.failed, usage: r.usage || null, messages: (r.messages || []).map(m => m.text) });
     console.log(`  ${row.qid} ${row.phrasing.padEnd(9)} ${(r.ms / 1000).toFixed(1).padStart(5)} s ${String(r.lane || r.status).padEnd(6)} ${g.failed.length ? `FAIL ${g.failed.join(',')}` : 'ok'}`);
+    stopped = stopReason({ spentUsd, maxInr: arg('max-inr'), inrPerUsd, outageStreak });
+    if (stopped) { console.error(`stopped early: ${stopped} (after ${results.length}/${turns.length} turns)`); break; }
   }
   mkdirSync(outDir, { recursive: true });
   const prevFile = existsSync(outDir) ? readdirSync(outDir).filter(f => /^navai-scorecard-\d{4}-\d\d-\d\dT[\d-]+\.json$/.test(f)).sort().pop() : null;
   const prev = prevFile ? JSON.parse(readFileSync(path.join(outDir, prevFile), 'utf8')).summary : null;
   const summary = summarize(results, prev, slowMs);
   summary.mode = mode || null;
+  summary.stopped = stopped;
+  summary.turnsPlanned = turns.length;
   summary.rateLimitWaitMin = waitedMin;
   summary.rateLimited = results.filter(t => t.status === 'rate_limited').length;
   summary.cost = { estimate: est, actual: actualCost(usages, inrPerUsd) };
