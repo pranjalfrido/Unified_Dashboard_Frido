@@ -50,7 +50,10 @@ export function headlineNumber(answer) {
   const bold = [...t.matchAll(/\*{1,2}([^*\n]+)\*{1,2}/g)].map(m => m[1]);
   const first = t.split('\n').find(l => l.trim()) || '';
   for (const s of [...bold, first]) {
-    const m = /(−|-)?\s*(₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:(cr|crore|l|lakh|lac|k)(?![a-z]))?\s*(%|x(?![a-z])|days?(?![a-z]))?/i.exec(s.replace(/\b20\d\d-\d\d-\d\d\b/g, ''));
+    // a number glued to letters is a name (D2C, CM2, FY26, Q3, 9dec), and a bare year (Nov 2026) is a date, not the headline
+    const MON = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+    const clean = s.replace(/\b20\d\d-\d\d-\d\d\b/g, '').replace(new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${MON}\\b|\\b${MON}\\s+\\d{1,2}\\b(?!,\\d)|\\(\\d{1,2}\\s*[–-]\\s*\\d{1,2}\\)`, 'gi'), ' ').replace(/[a-z]+\d+[a-z\d]*|\d+[a-z]{2,}\b/gi, w => (/^\d[\d,.]*(?:cr|crore|lakh|lac|days?)$/i.test(w) ? w : ' ')).replace(/(?<![₹\d.,])\b20[1-3]\d\b(?![\d.,%]|\s*(?:cr|l|k|x|units|orders)\b)/gi, ' ');
+    const m = /(−|-)?\s*(₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:(cr|crore|l|lakh|lac|k)(?![a-z]))?\s*(%|x(?![a-z])|days?(?![a-z]))?/i.exec(clean);
     if (!m) continue;
     let v = parseFloat(m[3].replace(/,/g, '')); if (m[1]) v = -v;
     const kind = m[5] === '%' ? 'pct' : /^x$/i.test(m[5] || '') ? 'x' : /^day/i.test(m[5] || '') ? 'days' : m[2] || m[4] ? 'inr' : 'count';
@@ -65,9 +68,9 @@ const LANE_ROUTES = new Set(['fast', 'pnl_lane', 'lookup', 'journey', 'purchase_
 // one turn → checks + failed list. expected = the bank row; r = preview result; fileNum = the number from the files (or null)
 export function gradeTurn(row, r, { fileNum = null, slowMs = SLOW_MS } = {}) {
   const text = r?.answer ?? (r?.messages || []).map(m => m.text).join('\n');
-  const answered = !!r && r.status === 'answered' && !!String(text || '').trim() && !(String(text).length < 160 && FAILED_TEXT.test(text));
+  const answered = !!r && (r.status === 'answered' || /^layout_(?:more|details|full)$/.test(r.status || '')) && !!String(text || '').trim() && !(String(text).length < 160 && FAILED_TEXT.test(text));
   const codeExpected = LANE_ROUTES.has(row.expected_route);
-  const route = !answered ? false : codeExpected ? r.lane === 'lane' : true;
+  const route = !answered ? false : codeExpected && r.status === 'answered' ? r.lane === 'lane' : true;
   const speed = Number.isFinite(r?.ms) ? r.ms <= slowMs : false;
   const head = answered ? headlineNumber(text) : null;
   const files = fileNum ? sameNumber(head, fileNum) : null;
@@ -184,10 +187,24 @@ async function main() {
     if (row.phrasing !== 'en') return null;
     const r = routeOf(row.question, { now });
     const a = /^fast:/.test(r.route) ? fastAnswer(snap, row.question, { now }) : /^entity_card/.test(r.route) ? entityCardAnswer(snap, row.question, { now }) : null;
-    return a?.ok ? headlineNumber(a.text) : null;
+    return a?.text && a.ok !== false ? headlineNumber(a.text) : null;
   };
 
+  // the preview counts questions per number per hour (resets don't count): on "rate_limited" wait the minutes it names and
+  // ask again (at most --max-wait-min in all, default 90), so a nightly run longer than the limit is paced, never graded
+  let waitedMin = 0;
+  const maxWait = Number(arg('max-wait-min', 90));
   const ask = async text => {
+    for (;;) {
+      const r = await ask1(text);
+      if (r.status !== 'rate_limited') return r;
+      const m = Number(/again in (\d+) min/.exec((r.messages || []).map(x => x.text).join(' '))?.[1] || 5);
+      if (waitedMin + m > maxWait) return r;
+      console.log(`  rate-limited by the preview: waiting ${m} min (${waitedMin + m}/${maxWait} min used)`);
+      waitedMin += m; await new Promise(z => setTimeout(z, m * 60000 + 5000));
+    }
+  };
+  const ask1 = async text => {
     const t0 = Date.now();
     try {
       const res = await fetch(`${base.replace(/\/$/, '')}/whatsapp/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...AUTH.headers }, body: JSON.stringify({ phone, text, ...AUTH.body }), signal: AbortSignal.timeout(120000) });
@@ -214,6 +231,8 @@ async function main() {
   const prev = prevFile ? JSON.parse(readFileSync(path.join(outDir, prevFile), 'utf8')).summary : null;
   const summary = summarize(results, prev, slowMs);
   summary.mode = mode || null;
+  summary.rateLimitWaitMin = waitedMin;
+  summary.rateLimited = results.filter(t => t.status === 'rate_limited').length;
   summary.cost = { estimate: est, actual: actualCost(usages, inrPerUsd) };
   const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
   const host = new URL(base).host;

@@ -154,7 +154,7 @@ export function createWhatsApp(deps = {}) {
       return L({ email, allowed: true, status: `layout_${c}` });
     }
     const rate = store.take(e164);
-    if (!rate.ok) { await meta.text(m.from, `You've reached ${Number(env.WA_RATE_PER_HOUR) || 30} questions this hour. Try again in ${rate.retryMin} min.`); return L({ email, allowed: true, status: 'rate_limited', question: q.slice(0, 300) }); }
+    if (!rate.ok) { await meta.text(m.from, `You've reached ${deps.rateLimitText || Number(env.WA_RATE_PER_HOUR) || 30} questions this hour. Try again in ${rate.retryMin} min.`); return L({ email, allowed: true, status: 'rate_limited', question: q.slice(0, 300) }); }
     // suggested next steps (NAVAI_WA_NEXT=1 only; off by default): "1" / "2" or the suggestion's words ask its question —
     // never right after a clarification, where "2" is the pick (lib/conversation.js resolveClarifyReply)
     const lastFu = lastAns.get(e164);
@@ -270,7 +270,9 @@ export function createWhatsApp(deps = {}) {
       const holder = { cur };
       pv = { holder, wa: createWhatsApp({
         ...deps, env: { ...env, WA_CHECKING_MS: '3600000', WA_PHONE_NUMBER_ID: env.WA_PHONE_NUMBER_ID || 'preview' },
-        store: createStore({ perHour: 500, now: deps.now }),
+        // admin preview / scorecard: WA_PREVIEW_PER_HOUR (default 2000; a nightly scorecard asks ≈ 940 questions)
+        store: createStore({ perHour: Number(env.WA_PREVIEW_PER_HOUR) || 2000, now: deps.now }),
+        rateLimitText: Number(env.WA_PREVIEW_PER_HOUR) || 2000,
         meta: {
           text: async (to, body) => { holder.cur.sent.push({ type: 'text', text: body }); return { ok: true, status: 200 }; },
           interactive: async (to, i) => { holder.cur.sent.push({ type: 'interactive', text: `${i?.body?.text || ''}\n[${i?.action?.button || 'list'}] ${(i?.action?.sections?.[0]?.rows || []).map(r => r.title).join(' | ')}`, interactive: i }); return { ok: true, status: 200 }; },

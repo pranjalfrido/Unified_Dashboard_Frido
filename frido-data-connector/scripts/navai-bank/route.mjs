@@ -74,7 +74,11 @@ export function routeOf(text, { prior = null, now = new Date(), names = NAMES } 
   if (!intent.subChannel) {
     const lq = laneQuestion(intent);
     const fq = lq && followUpMetricClash(text, lq) ? null : laneParse(lq || text, now);
-    if (fq && !fq.decline) return done(`fast:${fq.metric}:${fq.scope}${fq.breakdown ? `:${fq.breakdown}` : ''}`);
+    // the snapshot holds ASP for all channels and D2C only (other channels are read live: fastAnswer declines "not in snapshot")
+    // other ranges (last 7 days, a week …) come from the daily sales grid, which has no ASP and no Amazon orders (page only)
+    const r = fq?.range, snapRange = r && (r.start === r.end || (r.start.endsWith('-01') && (r.start.slice(0, 7) === r.end.slice(0, 7))));
+    const notHeld = fq && ((fq.metric === 'asp' && (!['d2c', 'all'].includes(fq.scope) || !snapRange)) || (fq.metric === 'orders' && fq.scope === 'amazon' && !snapRange));
+    if (fq && !fq.decline && !notHeld) return done(`fast:${fq.metric}:${fq.scope}${fq.breakdown ? `:${fq.breakdown}` : ''}`);
   }
   if (isInventoryQuestion(text) || (intent.metrics || []).some(m => ['stock', 'doi'].includes(m))) return done('inventory');
   return done('agent');

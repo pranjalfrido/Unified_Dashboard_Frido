@@ -369,6 +369,7 @@ async function post(wa, payload, { signature } = {}) {
   { const hu = harness({ answerImpl: () => ({ text: '**x**', usage: { input: 10, output: 2, cacheRead: 0, cacheWrite: 0, usd: 0.01, calls: 1 } }) });
     const pv = await hu.wa.preview({ phone: '919800000001', text: 'Gross revenue yesterday' });
     ok(pv.usage?.calls === 1 && pv.usage.usd === 0.01, 'preview passes the answer usage through (scorecard cost)'); }
+  ok(/WA_PREVIEW_PER_HOUR\) \|\| 2000/.test(readFileSync(new URL('../lib/whatsapp.js', import.meta.url), 'utf8')), 'preview limit: WA_PREVIEW_PER_HOUR, default 2000 (nightly scorecard ≈ 940 asks)');
   const pu = await h.wa.preview({ phone: UNKNOWN, text: 'Gross revenue yesterday' });
   ok(pu.ok && pu.status === 'unknown_number' && pu.messages[0].text === NOT_AUTHORISED, 'preview of an unknown number shows the refusal');
   ok((await h.wa.preview({ phone: 'abc', text: 'x' })).error === 'bad_phone', 'preview: bad phone');

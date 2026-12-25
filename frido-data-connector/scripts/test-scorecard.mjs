@@ -98,5 +98,20 @@ ok(readFileSync(new URL('./navai-scorecard.mjs', import.meta.url), 'utf8').inclu
   ok(true, 'trackUsage outside a collector still works');
 }
 
+// 26 Dec canary run: names and dates are not headlines; continuations count as answered
+ok(H('*D2C ROAS last month: 2.41x*')?.v === 2.41, 'D2C is not the number 2');
+ok(H('**₹32.33 Cr · Gross revenue · D2C · Nov 2026 (1–30)**')?.v === 32.33e7, 'year and (1–30) skipped');
+ok(H('*Posture Corrector Pro · Amazon CM2 · Nov 2026: ₹4.2 L*')?.v === 4.2e5, 'CM2 / 2026 skipped');
+ok(H('*Myntra ASP 19 Dec – 25 Dec: ₹812*')?.v === 812, 'day-month dates skipped');
+ok(H('*Order #MF0224230118 · Delivered 22 Dec*') === null, 'an order id is not a headline number');
+ok(H('**Shipments: 1,14,297**')?.v === 114297 && H('FY26 D2C gross ₹350 Cr')?.v === 350e7, 'Indian grouping kept; FY26 skipped');
+{ const g = gradeTurn({ expected_route: 'fast' }, { status: 'layout_more', lane: null, ms: 300, messages: [{ text: '11. Product K — ₹1.2 L\n12. Product L — ₹1.1 L' }] });
+  ok(g.checks.answered && g.checks.route && !g.failed.length, `a "more" continuation counts as answered (${g.failed})`); }
+{ const g = gradeTurn({ expected_route: 'fast' }, { status: 'rate_limited', lane: null, ms: 100, messages: [{ text: "You've reached 2000 questions this hour. Try again in 12 min." }] });
+  ok(!g.checks.answered, 'rate_limited is never answered'); }
+const SRC = readFileSync(new URL('./navai-scorecard.mjs', import.meta.url), 'utf8');
+ok(/a\?\.text && a\.ok !== false/.test(SRC), 'files check uses the lane answer text (fastAnswer has no ok field)');
+ok(/again in \(\\d\+\) min/.test(SRC) && /max-wait-min/.test(SRC), 'rate-limited asks wait and retry (bounded)');
+
 if (fails.length) { console.error(`\n${fails.length} FAILED:\n - ${fails.join('\n - ')}`); process.exit(1); }
 console.log(`test-scorecard: ${n} checks passed`);
