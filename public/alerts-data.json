@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-25T09:21:19.883Z",
+  "generatedAt": "2026-12-25T10:21:33.881Z",
   "logistics": {
     "windowStart": "2026-12-04",
     "windowEnd": "2026-12-10",
     "rangeLabel": "Orders 4–10 Dec",
     "total": 57197,
-    "delivered": 50329,
-    "rto": 4886,
-    "deliveryPct": 87.99,
-    "rtoPct": 8.54,
+    "delivered": 50332,
+    "rto": 4888,
+    "deliveryPct": 88,
+    "rtoPct": 8.55,
     "slaBreachPct": 21.32,
     "slaBreachAvailable": true
   },
