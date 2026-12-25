@@ -11,6 +11,7 @@ import { normalizeForLane } from './questionNormalize.js';
 import { gridAnswer, drrText, GRID_METRICS, notPostedChannels, notPostedNote, isRecentDay, salesCompareLine } from './salesTotals.js';
 import { sumRange } from './salesGrid.js';
 import { criticalLowAnswer } from './inventoryProducts.js';
+import { logisticsAction, ACTION_METRICS } from './logisticsAction.js';
 
 // Metric phrases, most specific first. Each: [metric id, regex source]. Matched on the normalised question.
 const P = [
@@ -227,7 +228,17 @@ const withGridAsOf = (text, grid) => (grid?.builtAt ? text.replace(/(Source: Ove
 
 export function fastAnswer(snap, text, opts = {}) {
   const a = fastAnswerCore(snap, text, opts);
-  return a.ok ? withSalesCompare(withNotPosted(a, snap, opts), snap, opts) : a;
+  return a.ok ? withLogisticsAction(withSalesCompare(withNotPosted(a, snap, opts), snap, opts), snap) : a;
+}
+// item G1 (25 Dec 2026): a logistics answer leads with the single most useful action (lib/logisticsAction.js), right under
+// the headline and before the details
+function withLogisticsAction(a, snap) {
+  if (!ACTION_METRICS.has(a.metric) || !/^logistics/.test(a.entry?.source || '')) return a;
+  const act = logisticsAction({ snap, metric: a.metric, scope: a.scope, entry: a.entry });
+  if (!act) return a;
+  const lines = a.text.split('\n');
+  lines.splice(1, 0, '', act.line);
+  return { ...a, text: lines.join('\n'), action: act.courier };
 }
 // item C14: a multi-day sales total gets one line vs the previous period from the daily grid, when the caller has one in
 // memory (opts.compareGrid or opts.grid; never waited for). Left out when the last day has channels not posted yet.

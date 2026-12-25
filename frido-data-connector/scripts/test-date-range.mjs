@@ -429,6 +429,9 @@ const EXPECT = {
   391: "yesterday 2026-12-14..2026-12-14",   // F1: kal ki sales on a stale file → grid
   392: "yesterday 2026-12-14..2026-12-14",   // F1: D2C yesterday on a stale file → grid
   393: "mtd 2026-12-01..2026-12-14",   // F1: MTD on a stale file → grid
+  394: "mtd 2026-12-01..2026-12-14",   // G1: logistics action line
+  395: "mtd 2026-12-01..2026-12-14",   // G1: one courier worse than all
+  396: "mtd 2026-12-01..2026-12-14",   // G1: delivered % MTD, no action
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
