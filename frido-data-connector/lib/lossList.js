@@ -10,6 +10,7 @@
 import { TABS } from './pnlTool.js';
 import { valuesOf, periodName } from './pnlProduct.js';
 import { CHANNEL_LABEL } from './intent.js';
+import { normalizeText } from './normalize.js';
 import { PNL_CHANNELS } from './metricRegistry.js';
 import { istDates, istTime } from './dates.js';
 import { formatRupees } from './format.js';
@@ -33,14 +34,17 @@ export const LOSS_METRICS = {
 
 // → null | { metric, level: 'product' | 'category', n, channel, defaultedChannel, defaultedMetric }
 export function wantsLossList(intent, question) {
-  const q = String(question || '');
+  // the person's words and the normalised ones (Hinglish "sabse zyada" = highest, "kaunse" = which) — 25 Dec 2026
+  const q0 = String(question || ''), qn = normalizeText(q0);
+  const q = qn === q0 ? q0 : `${q0} | ${qn}`;
   if (!LOSS_RE.test(q) || NOT_MARGIN.test(q)) return null;
   const listy = LIST_OF.test(q) || /\b(?:top|bottom|worst|which|list|rank)\b/i.test(q);
   if (!listy) return null;
   // one named product / sku is a card, not a list
   if (intent?.entity && ['product', 'sku'].includes(intent.entity.level) && !intent.entity.several && !/\b(?:products|skus|items)\b/i.test(q)) return null;
   if (intent?.subChannel || (intent?.channels?.length > 1)) return null;
-  const hit = METRIC_WORDS.find(([, re]) => re.test(q));
+  // the margin the person named wins over one the glossary added ("loss making" → "negative cm2" must not beat "on CM1")
+  const hit = METRIC_WORDS.find(([, re]) => re.test(q0)) || METRIC_WORDS.find(([, re]) => re.test(qn));
   const metric = hit ? hit[0] : 'cm2';
   const level = /\bcategor(?:y|ies)\b/i.test(q) && !/\bsub-?categor/i.test(q) ? 'category' : 'product';
   const n = Math.min(Math.max(Number((/\b(?:top|bottom|worst|first)\s+(\d{1,3})\b/i.exec(q) || /\b(\d{1,3})\s+(?:loss|negative|worst|losing)/i.exec(q) || [])[1]) || 10, 1), 50);

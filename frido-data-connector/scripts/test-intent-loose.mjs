@@ -59,7 +59,8 @@ eqIntent('D2C gross magin last month', 'D2C gross margin last month');
   const cl = P('vs last month', ['D2C CM2 this month']);
   ok(cl.comparison?.current?.start === '2026-12-01' && cl.comparison?.previous?.start === '2026-11-01', '"vs last month" after MTD = this month vs last month');
   const blr = P('in BLR', ['posture corrector pro inventory']);
-  ok(blr.followUp && blr.entity?.name === 'BLR', '"in BLR" = the same stock question at BLR');
+  // 25 Dec 2026: the product stays the entity and BLR is the location (was entity = BLR, which lost the product)
+  ok(blr.followUp && blr.entity?.name === 'Orthotics Posture Corrector Pro' && blr.location === 'BLR', '"in BLR" = the same stock question at BLR');
   const why2 = P('why did it go up?', ['Amazon returns % last month']);
   ok(why2.whyChange && why2.channel === 'amazon' && why2.comparison?.previous?.start === '2026-10-01', '"why did it go up?" keeps the earlier question');
   ok(!P('why?').whyChange || !P('why?').comparison, 'a "why?" with nothing before it has no comparison to invent');

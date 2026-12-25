@@ -33,7 +33,7 @@ export const METRICS = {
   // per-unit purchase cost of a product / SKU (23 Dec 2026: "actual cogs of slipper" answered the same COGS % as "cogs of slipper").
   // The COGS rate card the P&L uses (product_cogs_monthly via /api/cogs-monthly), per SKU and month, actual or carried forward.
   // 25 Dec 2026: purchase / buying / landed / vendor words moved to purchase_cost (what we paid each vendor, Cost Analysis).
-  unit_cost: { label: 'Cost per unit', unit: 'inr', family: 'cost', words: String.raw`(?:actual|exact|real|true|unit|per[- ]unit|product|sku|item) (?:cost|cogs)s?|cost price|(?:cost|cogs) per (?:unit|piece|pc)|per (?:unit|piece) (?:cost|cogs)|unit[- ]wise cost|cogs rate(?: card)?` },
+  unit_cost: { label: 'Cost per unit', unit: 'inr', family: 'cost', words: String.raw`(?:actual|exact|real|true|unit|per[- ]unit|product|sku|item) (?:cost|cogs)s?|cost price|(?:cost|cogs)(?: us)? per (?:unit|piece|pc)|per (?:unit|piece) (?:cost|cogs)|unit[- ]wise cost|cogs rate(?: card)?` },
   // purchase cost by vendor and month (25 Dec 2026, live miss "Purchase cost of travel neck pillow through different vendors"):
   // P&L → Product Cost Analysis's Tally purchase register (lib/purchaseCost.js). Longest match wins over unit_cost / inward.
   purchase_cost: { label: 'Purchase cost', unit: 'inr', family: 'cost', words: String.raw`(?:purchase|purchasing|buying|procurement|landed|import) (?:cost|rate|price|value)s?(?: per (?:unit|piece|pc))?|purchased? (?:at|from|for)|bought (?:at|from|for)|(?:vendor|supplier)s?(?! central)(?:[- ]?wise)?(?: (?:rate|price|cost|purchase)s?)?|suppl(?:y|ies|ied) by|who suppl(?:y|ies)|(?:po|grn) (?:rate|price|cost|value)s?|purchase (?:register|ledger|history)|landed` },
@@ -42,7 +42,7 @@ export const METRICS = {
   // sales
   net_revenue: { label: 'Net revenue', unit: 'inr', family: 'sales', words: String.raw`net revenue|net sales|\bnet\b` },
   gross_revenue_ex_gst: { label: 'Gross revenue ex GST', unit: 'inr', family: 'sales', words: String.raw`(?:gross )?(?:revenue|sales) ex gst|gross ex gst` },
-  gross_revenue: { label: 'Gross revenue', unit: 'inr', family: 'sales', words: String.raw`gross revenue|gross sales|revenue|sales|gmv` },
+  gross_revenue: { label: 'Gross revenue', unit: 'inr', family: 'sales', words: String.raw`gross revenue|gross sales|revenue|sales|gmv|how much (?:did |have )?we (?:sell|sold)` },
   units: { label: 'Units', unit: 'count', family: 'sales', words: String.raw`units?(?: sold)?|quantity sold|qty sold` },
   orders: { label: 'Orders', unit: 'count', family: 'sales', words: String.raw`orders|order count|number of orders` },
   asp: { label: 'ASP', unit: 'inr', family: 'sales', words: String.raw`asp|average selling price` },
@@ -59,7 +59,7 @@ export const METRICS = {
   delivered_pct: { label: 'Delivered %', unit: 'pct', family: 'logistics', words: String.raw`delivery ?%|delivery rate|delivered ?%` },
   ndr_pct: { label: 'NDR %', unit: 'pct', family: 'logistics', words: String.raw`ndr ?%|ndr rate|\bndr\b` },
   fasr_pct: { label: 'FASR', unit: 'pct', family: 'logistics', words: String.raw`fasr|first[- ]attempt success` },
-  s2d_days: { label: 'S2D (shipped → delivered)', unit: 'days', family: 'logistics', words: String.raw`s2d|shipped to delivered|transit time` },
+  s2d_days: { label: 'S2D (shipped → delivered)', unit: 'days', family: 'logistics', words: String.raw`s2d|ship(?:ped)? to deliver(?:y|ed)(?: days| time)?|transit time` },
   shipments: { label: 'Shipments', unit: 'count', family: 'logistics', words: String.raw`shipments?` },
   // inventory (Inventory > Health, Regular warehouses)
   doi: { label: 'DOI', unit: 'days', family: 'inventory', words: String.raw`doi|days of (?:inventory|stock|cover)` },

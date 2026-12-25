@@ -16,6 +16,7 @@ import { cachedPnlNames } from './pnlCache.js';
 import { cachedCatalogProducts } from './productMatch.js';
 import { CHANNEL_LABEL, LIST_Q } from './intent.js';
 import { istDates } from './dates.js';
+import { normalizeText } from './normalize.js';
 import { formatRupees } from './format.js';
 
 export function names() {
@@ -33,7 +34,8 @@ const AGENT_WORDS = /\b(?:why|how come|explain|reason|because|cause|driver|drive
 const CHANNEL_PNL = new Set(['pnl', 'cm1', 'cm2', 'cogs', 'gross_margin', 'snd', 'ad_spend']);
 
 export function wantsLane(intent, question) {
-  if (!intent || AGENT_WORDS.test(String(question || ''))) return null;
+  // Hinglish too ("November mein CM2 kyu gira?" is a why): the normalised words are checked as well (25 Dec 2026)
+  if (!intent || AGENT_WORDS.test(String(question || '')) || AGENT_WORDS.test(normalizeText(String(question || '')))) return null;
   // a list / ranking ("Which D2C products have negative CM2") → the product list path, never one card (canary 22 Dec)
   if (intent.list || LIST_Q.test(String(question || ''))) return null;
   // a sub-channel (MyFrido, Mobility, Amazon SC / VC, quick commerce): the P&L tabs here are whole channels
@@ -56,7 +58,9 @@ export function wantsLane(intent, question) {
     if (several && intent.entity.names.length >= 10) return null;   // true ambiguity: the agent asks which product
     return { kind: months ? 'months' : several ? 'family' : lvl, channel, defaulted: !intent.channel, metrics, months, pt };
   }
-  if (!lvl && intent.channel && PNL_CHANNELS.includes(intent.channel) && metrics.some(m => CHANNEL_PNL.has(m))) return { kind: months ? 'months' : 'channel', channel: intent.channel, metrics, months, pt, adsOnly: metrics.every(m => m === 'ad_spend' || m === 'roas') };
+  // ROAS of a marketplace channel = its P&L tab (25 Dec 2026, question bank: "Amazon ROAS last month" went to the agent);
+  // D2C ROAS stays the Ads page's number (the fast lane)
+  if (!lvl && intent.channel && PNL_CHANNELS.includes(intent.channel) && metrics.some(m => CHANNEL_PNL.has(m) || (m === 'roas' && intent.channel !== 'd2c'))) return { kind: months ? 'months' : 'channel', channel: intent.channel, metrics, months, pt, adsOnly: metrics.every(m => m === 'ad_spend' || m === 'roas') };
   return null;
 }
 

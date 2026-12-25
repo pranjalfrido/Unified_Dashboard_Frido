@@ -25,7 +25,7 @@ const P = [
   ['edd_breach_pct', String.raw`edd breach(?: %| rate)?|share of delivered shipments that missed the promised date`],
   ['rto_tat_days', String.raw`(?:avg |average )?rto tat|average rto mark to rto delivered time(?: \(days\))?`],
   ['intransit_buckets', String.raw`in-?transit tat buckets|s2d buckets|tat buckets`],
-  ['s2d_days', String.raw`(?:avg |average )?s2d|average shipped to delivered time(?: \(days\))?`],
+  ['s2d_days', String.raw`(?:avg |average )?s2d|(?:average )?ship(?:ped)? to deliver(?:y|ed)(?: time| days)?(?: \(days\))?`],
   ['o2d_days', String.raw`(?:avg |average )?o2d|average order to delivered time(?: \(days\))?`],
   ['processing_days', String.raw`(?:avg |average )?processing tat|average order to awb processing time(?: \(days\))?`],
   ['pickup_days', String.raw`(?:avg |average )?pickup tat|average awb to pickup time(?: \(days\))?`],
@@ -279,7 +279,7 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
   // Hinglish first; typo fixes only when that parse declines on unknown words (lib/questionNormalize.js). The agent still gets the original text.
   let norm = normalizeForLane(text, { typos: false });
   let q = parseQuestion(norm.text, now);
-  if (q.decline && /^(?:unrecognised words|no known metric)/.test(q.decline)) {
+  if (q.decline && /^(?:unrecognised words|no known metric|no date range)/.test(q.decline)) {   // "last mnth" / "Novmber": the date word was the typo
     const n2 = normalizeForLane(text);
     if (n2.fixes.length) { const q2 = parseQuestion(n2.text, now); if (!q2.decline) { norm = n2; q = q2; } }
   }

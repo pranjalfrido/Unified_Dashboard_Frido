@@ -1,0 +1,22 @@
+{
+ "note": "scripts/test-paraphrase.mjs --baseline; only ever shrink this list",
+ "inconsistent": [
+  "Q028:short",
+  "Q093:short",
+  "Q094:short",
+  "Q095:short",
+  "Q107:short",
+  "Q149:hinglish+typo",
+  "Q183:followup+short",
+  "Q185:followup",
+  "Q186:hinglish+short",
+  "Q187:short",
+  "Q190:followup",
+  "Q193:followup+short",
+  "Q195:hinglish+short",
+  "Q197:typo"
+ ],
+ "route": [
+  "Q068:agent"
+ ]
+}

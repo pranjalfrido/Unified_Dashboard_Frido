@@ -127,3 +127,16 @@ export const wantsJourney = text => JOURNEY.test(String(text || '')) || JOURNEY.
 
 // "2" after a numbered options answer
 export const optionPick = text => { const m = /^\s*(?:option\s*)?([1-9])\s*[.)]?\s*$/i.exec(String(text || '')); return m ? Number(m[1]) : null; };
+
+// A short follow-up about the order / AWB just looked up ("where is it now?", "kahan hai?", "refund hua?", "track it") has no
+// id of its own: it is the same lookup with the earlier id (25 Dec 2026, question bank — it went to the agent, which has no
+// order data). Only the person's previous message is read, and only a short question with order words; anything else → null.
+const FOLLOW_ORDER = /\b(?:where|kaha+n?|kidhar|track|status|timeline|journey|scans?|details?|refund\w*|return\w*|rto|deliver\w*|dispatch\w*|shipped|awb|courier|ticket\w*|cancel\w*|reason|why|kyu|kyun|it|this|that|ye|yeh|uska|iska|order)\b/i;
+export function lookupFollowUp(text, priorUserText) {
+  const t = String(text || '').trim();
+  if (!t || !priorUserText || words(t.toLowerCase()) > 8 || detectLookup(t) || optionPick(t)) return null;
+  if (!FOLLOW_ORDER.test(t) && !FOLLOW_ORDER.test(normalizeText(t))) return null;
+  const prev = detectLookup(priorUserText);
+  if (!prev?.id || prev.type === 'sku_orders') return null;
+  return `${t.replace(/[?.!\s]+$/, '')} ${prev.id}`;
+}

@@ -14,6 +14,7 @@
 import { resolveDateRange, rangeLabel, previousPeriod } from './dateRange.js';
 import { normalizeText } from './normalize.js';
 import { METRICS, PNL_CHANNELS, periodType, sourcesFor } from './metricRegistry.js';
+import { fixTypo } from './questionNormalize.js';
 import { buildCatalog, matchProducts, tokens } from './productMatch.js';
 import { nowInstant } from './dates.js';
 
@@ -107,8 +108,29 @@ function findEntity(text, names) {
 // previous period (a month against the previous month, MTD against the same days, any range against the same length before), so
 // both sides come from the same page code and the answer states the change first (23 Dec 2026: "Why did D2C S&D % increase in
 // Nov" went to the agent with no comparison and quoted an Oct S&D % of 5.0% taken from another table).
-export const WHY_CHANGE = /\b(?:why|what (?:drove|caused|made|explains?)|reasons? (?:for|behind)|explain|how come|driver)\b[^?]*?\b(?:increas\w*|decreas\w*|rise|rising|rose|risen|fall\w*|fell|drop\w*|jump\w*|spik\w*|declin\w*|grow\w*|grew|(?:go|gone|went|going) (?:up|down)|chang\w*|mov\w*|improv\w*|worsen\w*|dip\w*|higher|lower|up|down)\b/i;
-function parseOne(text0, { now, names }) {
+export const WHY_CHANGE = /\b(?:why|what (?:drove|caused|made|explains?)|reasons? (?:for|behind)|explain|how come|driver)\b[^?]*?\b(?:increas\w*|decreas\w*|rise|rising|rose|risen|fall\w*|fell|drop\w*|jump\w*|spik\w*|declin\w*|grow\w*|grew|(?:go|gone|went|going) (?:up|down)|chang\w*|mov\w*|improv\w*|worsen\w*|dip\w*|higher|lower|up|down)\b|\b(?:up|down|increas\w*|decreas\w*|fell|drop\w*|rose|jump\w*)\s+why\b/i;
+// A typo in a metric or date word ("last mnth", "oders", "Novmber") lost the metric / period while the fast lane's own
+// normaliser fixed it (25 Dec 2026, paraphrase test). Same rule as lib/questionNormalize.js: a word within 1-2 edits of exactly
+// one lane word is replaced — but never a word of a catalogue name ("rest" in Car Neck Rest Pillow is not "best"), and the
+// fixed text is used only when it understands more than the original.
+function catalogWords(names) {
+  const set = new Set();
+  for (const p of names?.products || []) for (const w of `${p.sub || ''} ${p.category || ''}`.toLowerCase().split(/[^a-z]+/)) if (w) set.add(w);
+  return set;
+}
+const understood = p => (p.metrics.length ? 2 : 0) + (p.period ? 1 : 0) + (p.comparison ? 1 : 0) + (p.entity ? 1 : 0) + (p.channels.length ? 1 : 0);
+function parseOne(text0, opts) {
+  const a = parseOneRaw(text0, opts);
+  const keep = catalogWords(opts.names);
+  let changed = false;
+  const fixed = String(text0 || '').replace(/[A-Za-z][a-z]{3,}/g, w => { if (keep.has(w.toLowerCase())) return w; const f = fixTypo(w); if (f) { changed = true; return f; } return w; });
+  if (!changed) return a;
+  const b = parseOneRaw(fixed, opts);
+  // a fix never swaps a product / category already found for another one
+  if (a.entity && b.entity && ['product', 'category', 'sku'].includes(a.entity.level) && b.entity.name !== a.entity.name) return a;
+  return understood(b) > understood(a) ? b : a;
+}
+function parseOneRaw(text0, { now, names }) {
   // loose phrasing (Hinglish, short forms, typos) → the words below know (lib/normalize.js); unchanged text keeps its case
   const text = normalizeText(text0);
   const t = lower(text);
@@ -139,7 +161,8 @@ function parseOne(text0, { now, names }) {
   let channels = chans;
   if (sub?.[2] && !channels.includes(sub[2])) channels = [...channels, sub[2]];
   if (sub?.[0] === 'quick_commerce' && !channels.length) channels = ['blinkit', 'zepto', 'instamart'];
-  return { metrics: ids, entity, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
+  const wh = entity?.level === 'warehouse' ? null : WAREHOUSES.find(([, re]) => re.test(t));
+  return { metrics: ids, entity, location: entity?.level === 'warehouse' ? entity.name : wh ? wh[0] : null, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
 }
 
 // a breakdown alone ("product-wise", "by channel") is a short follow-up on the last question too (Batch B item 1)
@@ -160,7 +183,10 @@ function merge(prior, cur) {
   if (!prior) return cur;
   return {
     metrics: cur.metrics.length ? cur.metrics : prior.metrics,
-    entity: cur.entity || (cur.channels.length && prior.entity && ['courier', 'warehouse'].includes(prior.entity.level) ? null : prior.entity),
+    // "in BLR?" after a product stock question: the product stays, BLR is where (25 Dec 2026, paraphrase test)
+    entity: cur.entity?.level === 'warehouse' && prior.entity && ['product', 'category', 'sku'].includes(prior.entity.level) ? prior.entity
+      : cur.entity || (cur.channels.length && prior.entity && ['courier', 'warehouse'].includes(prior.entity.level) ? null : prior.entity),
+    location: cur.location || (cur.entity?.level === 'warehouse' ? cur.entity.name : (cur.entity && cur.entity.level !== 'warehouse' && !['product', 'category', 'sku'].includes(cur.entity.level) ? null : prior.location || null)),
     channel: cur.channels.length ? cur.channel : prior.channel,
     channels: cur.channels.length ? cur.channels : prior.channels,
     subChannel: cur.channels.length || cur.subChannel ? cur.subChannel : prior.subChannel,
@@ -219,7 +245,17 @@ export function parseIntent(text, { now = nowInstant(), history = [], names = nu
     out = { ...prior, whyChange: true, comparison: prior.comparison || (prev ? comparisonOf(p, prev, true) : null) };
     followUp = true;
   } else if (prior?.period && COMPARE_WITH.test(norm) && !cur.metrics.length) {
-    const target = resolveDateRange(COMPARE_WITH.exec(norm)[1], now);
+    // "compare with the week before / previous month / pichle wale" = the like-for-like previous period; a named month against
+    // a month-to-date is cut to the same days ("this month" vs "compare with last month" = 1–24 Nov, as "this month vs last
+    // month" gives) — 25 Dec 2026, paraphrase test
+    const said = COMPARE_WITH.exec(norm)[1];
+    const p0 = prior.period;
+    let target = /^(?:the\s+)?(?:(?:week|month|day|period)\s+before|previous(?:\s+(?:week|month|day|period))?|prior\s+(?:week|month|period)|pichl[ae](?:\s+wal[ae])?)$/i.test(said.trim()) && p0?.start ? previousPeriod(p0) : resolveDateRange(said, now);
+    if (target?.start && ['mtd', 'wtd'].includes(p0?.kind) && ['month', 'last_month', 'last_week', 'week'].includes(target.base_kind || target.kind)) {
+      const len = dayCount(p0.start, p0.end), e = new Date(`${target.start}T00:00:00Z`); e.setUTCDate(e.getUTCDate() + len - 1);
+      const cut = e.toISOString().slice(0, 10);
+      if (cut < target.end) target = { ...target, end: cut, kind: 'range', base_kind: 'range' };
+    }
     if (target && target.start && target.kind !== 'compare') {
       out = { ...merge(prior, { ...cur, period: null, comparison: null }), period: prior.period, comparison: comparisonOf(prior.period, { ...target, kind: target.base_kind || target.kind }) };
       followUp = true;
@@ -235,13 +271,26 @@ export function parseIntent(text, { now = nowInstant(), history = [], names = nu
 // Item B12 (24 Dec 2026): a short follow-up ("aur amazon pe?" after "kal ki sales") is understood here, but the fast lane only
 // read the raw words and sent it to the agent (10-20 s). For a simple follow-up — one metric, at most one channel, a known
 // period, no product / breakdown / comparison — this is the merged question in words the lane reads; null otherwise.
-const LANE_WORDS = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex gst', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'aov', asp: 'asp', total_ad_spend: 'total ad spend' };
+// 25 Dec 2026 (analyst framework D3, paraphrase test): every snapshot metric, not only sales totals — "and this month?" after
+// "Bluedart RTO % last month" / "D2C CAC last month" went to the agent while the full question took the lane. Logistics
+// metrics keep a named courier (the lane's courier scope); D2C-only metrics carry the D2C channel.
+const LANE_WORDS = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex gst', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'aov', asp: 'asp', total_ad_spend: 'total ad spend',
+  returns_pct: 'returns %', roas: 'roas', cac: 'cac', new_customers: 'new customers', repeat_rate: 'repeat rate', ltv_cac: 'ltv to cac', cir_pct: 'cir %',
+  rto_pct: 'rto %', delivered_pct: 'delivered %', ndr_pct: 'ndr %', fasr_pct: 'first attempt success rate', s2d_days: 's2d', shipments: 'shipments' };
+const LANE_LOGISTICS = new Set(['rto_pct', 'delivered_pct', 'ndr_pct', 'fasr_pct', 's2d_days', 'shipments']);
 export function laneQuestion(intent) {
-  if (!intent?.followUp || intent.whyChange || intent.comparison || intent.entity || intent.subChannel || intent.breakdown || intent.list || intent.goOn) return null;
+  if (!intent?.followUp || intent.whyChange || intent.comparison || intent.subChannel || intent.list || intent.goOn) return null;
+  if (intent.breakdown && !['channel', 'courier', 'platform'].includes(intent.breakdown)) return null;
   if (intent.metrics?.length !== 1 || (intent.channels?.length || 0) > 1) return null;
-  const w = LANE_WORDS[intent.metrics[0]], p = intent.period;
-  if (!w || !p?.start || !p.end || p.empty) return null;
-  return `${intent.channel ? `${CHANNEL_LABEL[intent.channel] || intent.channel} ` : ''}${w} from ${p.start} to ${p.end}`;
+  const m = intent.metrics[0], p = intent.period;
+  // "by platform" ad spend is the Ads page's total (the lane's total ad spend), not a P&L channel row
+  const w = m === 'ad_spend' && intent.breakdown === 'platform' ? LANE_WORDS.total_ad_spend : LANE_WORDS[m];
+  if (!w || !p?.start || !p.end || p.empty || p.kind === 'today') return null;   // today is live-only, never the files
+  const courier = intent.entity?.level === 'courier' && LANE_LOGISTICS.has(m) ? intent.entity.name : null;
+  const by = intent.breakdown && ['channel', 'courier', 'platform'].includes(intent.breakdown) ? ` by ${intent.breakdown}` : '';
+  if (intent.entity && !courier) return null;
+  if (LANE_LOGISTICS.has(m) && intent.channel) return null;   // logistics in the snapshot is forward / courier, not per channel
+  return `${courier ? `${courier} ` : intent.channel ? `${CHANNEL_LABEL[intent.channel] || intent.channel} ` : ''}${w}${by} from ${p.start} to ${p.end}`;
 }
 
 const fmtMetrics = ms => ms.map(m => METRICS[m]?.label || m).join(', ');

@@ -10,12 +10,14 @@
 import { TABS } from './pnlTool.js';
 import { valuesOf, periodName } from './pnlProduct.js';
 import { CHANNEL_LABEL } from './intent.js';
+import { normalizeText } from './normalize.js';
 import { PNL_CHANNELS } from './metricRegistry.js';
 import { istDates, istTime } from './dates.js';
 import { formatRupees, indianInt } from './format.js';
 import { LOSS_RE } from './lossList.js';
 
 const LIST_OF = /\b(?:products?|items?|sub-?categor(?:y|ies)|categor(?:y|ies))\b/i;
+const OTHER_LIST = /\b(?:states?|cities|city|couriers?|channels?|campaigns?|vendors?|pincodes?|customers?|warehouses?|zones?|platforms?|skus?)\b/i;
 const RANK = /\b(?:top|bottom|best|worst|highest|lowest|biggest|smallest|leading|most|least|rank(?:ed|ing)?|sorted by|order(?:ed)? by)\b/i;
 const NOT_HERE = /\b(?:why|grew|grow(?:th|ing)?|fell|fall(?:ing)?|declin\w*|drop(?:ped)?|rose|rising|movers?|change[sd]?|vs\.?|versus|compared?|trend|stock|inventory|doi|oos|out of stock|returns? reasons?|sku[- ]?wise|by sku|skus)\b/i;
 // metric words → field on the Financial View row (lib/pnlProduct.js valuesOf); first match wins, most specific first
@@ -28,7 +30,7 @@ export const TOP_METRICS = [
   ['gm', /\bgross margin\b|\bgm\b|\bgross profit\b/i, 'Gross margin', 'inr'],
   ['roas', /\broas\b/i, 'ROAS', 'x'],
   ['spend', /\b(?:ad spend|ads? spend|marketing spend|spend)\b/i, 'Ad spend', 'inr'],
-  ['returnPct', /\breturn(?:s)?\s*(?:%|rate|percent)/i, 'Returns %', 'pct'],
+  ['returnPct', /\breturn(?:s)?\s*(?:%|rate|percent)|\b(?:highest|most|lowest|least|worst)\s+returns?\b/i, 'Returns %', 'pct'],
   ['net', /\bnet (?:revenue|sales)\b/i, 'Net revenue', 'inr'],
   ['units', /\b(?:units?|quantity|qty|volume)\b/i, 'Units', 'count'],
   ['gross', /\b(?:gross (?:revenue|sales)|revenue|sales|selling|sellers?|gmv)\b/i, 'Gross revenue', 'inr'],
@@ -39,11 +41,15 @@ const MIN_NET = 1e5;
 
 // → null | { field, label, unit, dir, n, level, channel, defaultedChannel, defaultedMetric, inCategory }
 export function wantsTopList(intent, question) {
-  const q = String(question || '');
-  if (!RANK.test(q) || !LIST_OF.test(q) || NOT_HERE.test(q) || LOSS_RE.test(q)) return null;
+  // the person's words and the normalised ones (Hinglish "sabse zyada" = highest, "kaunse" = which) — 25 Dec 2026
+  const q0 = String(question || ''), qn = normalizeText(q0);
+  const q = qn === q0 ? q0 : `${q0} | ${qn}`;
+  // "top 5 amazon roas mtd": a top-N with no other list noun is a product list (25 Dec 2026, question bank)
+  const listOf = LIST_OF.test(q) || (/\b(?:top|bottom)\s+\d{1,3}\b/i.test(q) && !OTHER_LIST.test(q));
+  if (!RANK.test(q) || !listOf || NOT_HERE.test(q) || LOSS_RE.test(q)) return null;
   if (intent?.entity && ['product', 'sku'].includes(intent.entity.level) && !intent.entity.several) return null;
   if (intent?.subChannel || intent?.channels?.length > 1 || intent?.comparison) return null;
-  const hit = TOP_METRICS.find(([, re]) => re.test(q));
+  const hit = TOP_METRICS.find(([, re]) => re.test(q0)) || TOP_METRICS.find(([, re]) => re.test(qn));
   const [field, , label, unit] = hit || TOP_METRICS.find(m => m[0] === 'gross');
   // a sales list with no channel = every channel (the Sales page's product table): not a P&L tab, the agent answers
   if (!intent?.channel && SALES_FIELDS.has(field)) return null;

@@ -13,6 +13,8 @@ const HINGLISH = [
   [/\b(?:pichle|pichhle|pichla|pichhla|pichli|pichhli|last)\s+(?:mahine|mahina|mahiney|maheene)\b/g, 'last month'],
   [/\b(?:is|iss|ye|yeh|is wale)\s+(?:mahine|mahina|mahiney|maheene)\b/g, 'this month'],
   [/\b(?:pichle|pichhle|pichla|pichhla)\s+(?:hafte|hafta|week)\b/g, 'last week'],
+  [/\b(?:pichle|pichhle|pichla|pichhla|last)\s+(\d{1,3})\s+(?:din|dino|dinon|days)\b/g, 'last $1 days'],
+  [/\b(?:pichle|pichhle|pichla|pichhla)\s+(\d{1,2})\s+(?:mahine|mahino|mahinon|months)\b/g, 'last $1 months'],
   [/\b(?:is|iss|ye|yeh)\s+(?:hafte|hafta)\b/g, 'this week'],
   [/\b(?:pichle|pichhle|pichla|pichhla)\s+(?:saal|sal|varsh)\b/g, 'last year'],
   [/\bparso\b/g, 'day before yesterday'],
@@ -22,6 +24,9 @@ const HINGLISH = [
   [/\bky(?:u|un|on|o)\b/g, 'why'],
   [/\b(?:badha|badhi|badhe|badh gaya|badh gayi|bada)\b/g, 'increased'],
   [/\b(?:gira|giri|gire|ghata|ghati|kam hua|kam hui|kam ho gaya)\b/g, 'fell'],
+  [/\bsabse (?:zyada|jyada|jada|zada)\b/g, 'highest'],
+  [/\bsabse kam\b/g, 'lowest'],
+  [/\b(?:kaunse|kaun se|konse|kon se|kaunsa|kaun sa|konsa)\b/g, 'which'],
   [/\bstock hai\b/g, 'stock'],
   [/\b(?:batao|bataiye|bata do|dikhao|dikhado)\b/g, ''],
   [/\b(?:ka|ki|ke|mein|me|hai|tha|thi|kya|kaisa|kaisi)\b/g, ' '],
@@ -29,7 +34,19 @@ const HINGLISH = [
 const SHORT = [
   [/\bpcp\b/g, 'posture corrector pro'],
   [/\bdrr\b/g, 'daily run rate'],
-  [/\bcir\b(?!\s*%?\s*(?:rate|share))/g, 'cir'],
+  // WhatsApp shorthand (25 Dec 2026, question bank): yday, net rev, new cust, repeat %, ltv cac, be roas, "vs lm / lw"
+  [/\b(?:yday|ystd|ystrdy|yest)\b/g, 'yesterday'],
+  [/\bnet rev\b/g, 'net revenue'],
+  [/\bnew cust(?:s|omer)?\b/g, 'new customers'],
+  [/\brepeat ?%/g, 'repeat rate'],
+  [/\bltv ?(?:\/|:|to)? ?cac\b/g, 'ltv to cac'],
+  [/\bbe roas\b/g, 'breakeven roas'],
+  [/\b(vs\.?|versus) lm\b/g, '$1 last month'],
+  [/\b(vs\.?|versus) lw\b/g, '$1 last week'],
+  [/\blm\b/g, 'last month'],
+  [/\blw\b/g, 'last week'],
+  // bare "cir" right before a period word or at the end = CIR % ("d2c cir last month"); never inside a longer phrase
+  [/\bcir\b(?=\s*(?:\?|$)|\s+(?:last|this|mtd|wtd|ytd|yesterday|today|in|for|from|during|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b)/g, 'cir %'],
 ];
 const TYPO = [
   [/\binv[ei]n?tory\b|\binventroy\b|\binventry\b/g, 'inventory'],
@@ -40,6 +57,10 @@ const TYPO = [
   [/\bstok\b|\bstcok\b/g, 'stock'],
   [/\bwarehose\b|\bwarehoue\b/g, 'warehouse'],
   [/\byesterdy\b|\byestarday\b|\byesturday\b/g, 'yesterday'],
+  [/\boders\b|\bodrers\b|\borderes\b/g, 'orders'],
+  [/\buntis\b|\buints\b/g, 'units'],
+  [/\bkharcha\b|\bkharch\b/g, 'spend'],
+  [/\boder\b|\bodrer\b/g, 'order'],
   [/\bcompair\b|\bcomapre\b/g, 'compare'],
 ];
 // Frido glossary (knowledge/glossary.json, Batch B item 6): product nicknames, metric and channel synonyms → the words the
@@ -63,6 +84,8 @@ export function normalizeText(text) {
   // codes (SKUs like FR-PCP-01, AWBs, order ids with a digit and a hyphen) are never rewritten: masked, then put back
   const codes = [];
   out = out.replace(/\b(?=[A-Za-z0-9-]*\d)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+\b/g, c => `\u0000${codes.push(c) - 1}\u0000`);
+  // "X aur Y ka comparison" = X vs Y (25 Dec 2026)
+  if (/\b(?:comparison|compare|tulna|muqabla|muqabala)\b/i.test(out)) out = out.replace(/\s+aur\s+/gi, ' vs ').replace(/\s+(?:ka|ki|ke)\s+(?:comparison|tulna|muqabla|muqabala)\b/gi, '').replace(/\s+comparison\b/gi, '');
   for (const [re, to] of [...TYPO, ...SHORT, ...HINGLISH]) out = out.replace(new RegExp(re.source, 'gi'), to);
   // a glossary alias inside the full name already written ("… cervical pillow") is not expanded again
   for (const [re, to] of GLOSSARY) if (!out.toLowerCase().includes(to.toLowerCase())) out = out.replace(new RegExp(re.source, 'gi'), to);

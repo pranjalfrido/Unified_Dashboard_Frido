@@ -22,7 +22,9 @@ const SOURCE = { pnl: c => `P&L → ${CH[c.channel] || c.channel} tab (the page'
 const TOL = { pct: 0.05, x: 0.01, days: 0.05 };
 
 export function isWhy(question, intent) {
-  return !!(intent?.whyChange || WHY_CHANGE.test(String(question || '')) || /^\s*why\b/i.test(String(question || '')));
+  // "rto up why" / "cm2 kam kyu": a question that ends in why is a why too (25 Dec 2026, question bank)
+  const q = String(question || '');
+  return !!(intent?.whyChange || WHY_CHANGE.test(q) || /^\s*why\b/i.test(q) || /\b(?:up|down|increased?|fell|dropped|badha|gira)\s+(?:why|kyu|kyun|kyon)\b/i.test(q) || /\b(?:why|kyu|kyun|kyon)\s*\?*\s*$/i.test(q));
 }
 
 // → { text, meta } | null (not a why-question, or the sales path handles it)

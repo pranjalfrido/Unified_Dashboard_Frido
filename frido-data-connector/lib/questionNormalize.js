@@ -13,6 +13,17 @@
 const HINGLISH_PHRASES = [
   [/\b(?:pichle|pichhle|pichla|pichhla|picchle|last wale?) (?:hafte|hafta|haftey|week)\b/g, 'last week'],
   [/\b(?:is|iss|ye|yeh) (?:hafte|hafta|haftey)\b/g, 'this week'],
+  [/\b(?:pichle|pichhle|pichla|pichhla|picchle) (\d{1,3}) (?:din|dino|dinon)\b/g, 'last $1 days'],
+  [/\b(?:yday|ystd|ystrdy|yest)\b/g, 'yesterday'],
+  [/\bnet rev\b/g, 'net revenue'],
+  [/\bnew cust(?:s|omer)?\b/g, 'new customers'],
+  [/\brepeat ?%/g, 'repeat rate'],
+  [/\bltv ?(?:\/|:|to)? ?cac\b/g, 'ltv to cac'],
+  [/\bbe roas\b/g, 'breakeven roas'],
+  [/\bcir\b(?=\s*(?:\?|$)|\s+(?:last|this|mtd|wtd|ytd|yesterday|today|in|for|from|during|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b)/g, 'cir %'],
+  [/\buntis\b/g, 'units'],
+  [/\bcritical (?:ya|aur) low\b/g, 'critical and low'],
+  [/\b(?:kaunse|kaun se|konse|kon se|kaunsa|kaun sa|konsa)\b/g, 'which'],
   [/\b(?:pichle|pichhle|pichla|pichhla|picchle) (?:mahine|mahina|mahiney|month)\b/g, 'last month'],
   [/\b(?:is|iss|ye|yeh) (?:mahine|mahina|mahiney)\b/g, 'this month'],
   [/\b(?:pichle|pichhle) (?:saal|sal|varsh)\b/g, 'last year'],
@@ -62,9 +73,11 @@ function editDistance(a, b, max) {
   return prev[b.length];
 }
 
+// places and names that sit one edit from a lane word ("Pune" ~ june, "Noida" ~ nov…): never "corrected" (25 Dec 2026)
+const NEVER_FIX = new Set('pune mumbai delhi noida gurgaon gurugram kolkata chennai hyderabad bangalore bengaluru jaipur lucknow surat indore nagpur thane patna bhiwandi vadgaon rest best'.split(' '));
 export function fixTypo(word) {
   const w = word.toLowerCase();
-  if (w.length < 4 || VOCAB.has(w) || /\d/.test(w)) return null;
+  if (w.length < 4 || VOCAB.has(w) || NEVER_FIX.has(w) || /\d/.test(w)) return null;
   const max = w.length >= 7 ? 2 : 1;
   let best = null, bestD = max + 1, tie = false;
   for (const v of VOCAB) {
@@ -72,6 +85,8 @@ export function fixTypo(word) {
     const d = editDistance(w, v, max);
     if (d < bestD) { best = v; bestD = d; tie = false; } else if (d === bestD && d <= max) tie = true;
   }
+  // a short word keeps its first letter ("mnth" → month, but "pune" is not june)
+  if (best && w.length < 6 && best[0] !== w[0]) return null;
   return best && bestD <= max && !tie ? best : null;
 }
 

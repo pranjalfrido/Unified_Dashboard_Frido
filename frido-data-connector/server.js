@@ -10,7 +10,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { runBigQuery } from './lib/bigquery.js';
 import { runSupabase, queryRows, queryParams } from './lib/supabase.js';
 import { lookupAnswer } from './lib/lookup/index.js';
-import { detectLookup, optionPick } from './lib/lookup/detect.js';
+import { detectLookup, optionPick, lookupFollowUp } from './lib/lookup/detect.js';
 import { liveRunners as lookupRunners } from './lib/lookup/queries.js';
 import { startTailRefresh } from './lib/lookup/anchors.js';
 import { noteMissed } from './lib/missed.js';
@@ -737,12 +737,15 @@ async function handleChat(req, res, inject = null) {
     // Record lookups (lib/lookup, 24 Dec 2026): an order / AWB / customer / ticket / GRN / PO / invoice / CN id, or the last N orders
     // of a SKU, answered in code from fixed parameterised queries; access per area, PII masked, per-person rate limit. Logged as
     // type + found + ms only (never the id or the record). A lookup that fails answers so — it never falls to free-form SQL.
-    if (!flow && (optionPick(lastUserMsg) || detectLookup(lastUserMsg))) {
+    // "where is it now?" right after an order / AWB lookup: the same lookup with that id (lib/lookup/detect.js lookupFollowUp)
+    const prevUserMsg = (() => { const u = messages.slice(0, -1).filter(m => m?.role === 'user'); const m = u[u.length - 1]; return m ? String(m.content ?? m.text ?? '') : ''; })();
+    const lookupQ = !flow && !optionPick(lastUserMsg) && !detectLookup(lastUserMsg) ? lookupFollowUp(lastUserMsg, prevUserMsg) : null;
+    if (!flow && (optionPick(lastUserMsg) || detectLookup(lastUserMsg) || lookupQ)) {
       const lt0 = Date.now();
       let lk = null;
       const done = out.status('Looking up the record');
       const lkDeps = lookupRunners({ getBQ, queryParams });
-      try { lk = await withDeadline(lookupAnswer(lastUserMsg, { user, deps: lkDeps }), Math.max(3000, B.left() - 1000)); }
+      try { lk = await withDeadline(lookupAnswer(lookupQ || lastUserMsg, { user, deps: lkDeps }), Math.max(3000, B.left() - 1000)); }
       catch (e) { lk = { text: 'The lookup failed (the data source did not answer). Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: String(e?.code || e?.name || 'error').slice(0, 40) } }; }
       finally { done?.(); }
       if (lk === TIMED_OUT) lk = { text: 'The lookup took too long. Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: 'timeout' } };
