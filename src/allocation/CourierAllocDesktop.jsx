@@ -19,6 +19,9 @@ import {
   ALLOC_RULES, ruleStatus, sureClass, changeText, reverseChangeText, betterParts, watchText, ourTake, ruleCondition, ruleCopyText, clickpostRows,
   rtoRed, pickupRed, replaceRed, rateCause, contractTerms, overviewLines, overviewAlerts, pincodeLines, standardsLines, accountLines, CAUSE, SEV,
 } from './allocInsightRules.js'
+import { usePublishActions } from '../actions/useActions.js'
+import { takeActionFilters, subscribeActionNav } from '../actions/actionNav.js'
+import { buildAllocActions, allocFocus } from './allocActionRules.js'
 
 const TABS = [['overview', 'Overview'], ['rules', 'Rule proposals'], ['pincodes', 'Pincodes'], ['standards', 'Standards & cost']]
 const MIX_COL = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#8fb8a0', '#c4dccd', '#c4dccd']
@@ -208,6 +211,21 @@ export default function CourierAllocDesktop({ onStatus }) {
   const ov = useMemo(() => (d.ov && d.cost ? { ...d.ov, _tiers: d.cost.tiers?.contract_tiers } : d.ov), [d.ov, d.cost])
   const goTab = t => { setTab(t); setAcct(null); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
   const openAcct = code => { setAcct(code); setTab('account'); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
+  // Action list: published for the Actions panel only (nothing is drawn on this page)
+  const actions = useMemo(() => buildAllocActions(ov, d.meta, d.rf?.rules), [ov, d.meta, d.rf])
+  usePublishActions('courier-allocation', actions, d.meta ? `12 months to ${monYear(d.meta.window.last_month)}` : '')
+  // a panel button can ask for a tab / rule list / search
+  const [focus, setFocus] = useState(null)
+  useEffect(() => {
+    const take = () => {
+      const f = allocFocus(takeActionFilters('courier-allocation'))
+      if (!f) return
+      if (f.acct) { setAcct(f.acct); setTab('account') } else if (f.tab) { setTab(f.tab); setAcct(null) }
+      if (f.tab === 'rules') setFocus({ ...f, at: Date.now() })
+    }
+    take()
+    return subscribeActionNav(take)
+  }, [])
 
   if (err && !d.meta) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div style={{ padding: '16px var(--gut, 24px)' }}><SkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div></div>
   if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div style={{ padding: '16px var(--gut, 24px)' }}><SkeletonStack layout="alloc" label="Loading courier allocation" /></div></div>
@@ -278,7 +296,7 @@ export default function CourierAllocDesktop({ onStatus }) {
         <div className="fd-chips" ref={setChipSlot} />
         <div className="wrap">
           {tab === 'overview' && (dir === 'fwd' ? <Overview ov={ov} meta={meta} rf={d.rf} F={F} open={open} setOpen={setOpen} openAcct={openAcct} goTab={goTab} /> : <OverviewRev rr={d.rr} meta={meta} ov={ov} />)}
-          {tab === 'rules' && <Rules rf={d.rf} rr={d.rr} ov={ov} meta={meta} dir={dir} ruleOk={ruleOk} open={open} setOpen={setOpen} />}
+          {tab === 'rules' && <Rules key={focus?.at || 0} focus={focus} rf={d.rf} rr={d.rr} ov={ov} meta={meta} dir={dir} ruleOk={ruleOk} open={open} setOpen={setOpen} />}
           {tab === 'pincodes' && (dir === 'fwd' ? <Pincodes ps={d.ps} rf={d.rf} meta={meta} F={F} open={open} setOpen={setOpen} warehouses={warehouses} /> : <PincodesRev rr={d.rr} />)}
           {tab === 'standards' && (dir === 'fwd' ? <Standards st={d.st} cost={d.cost} ov={ov} meta={meta} F={F} open={open} setOpen={setOpen} /> : <StandardsRev rr={d.rr} meta={meta} />)}
           {tab === 'account' && <Account acc={d[`a:${acct}`]} acct={acct} ov={ov} meta={meta} rf={d.rf} />}
@@ -414,10 +432,10 @@ function OverviewRev({ rr, meta }) {
 }
 
 // ══ Rule proposals ══════════════════════════════════════════════════════════
-function Rules({ rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
-  const [list, setList] = useState('a')
+function Rules({ focus, rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
+  const [list, setList] = useState(focus?.list || 'a')
   const [group, setGroup] = useState('none')
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(focus?.q || '')
   const [exp, setExp] = useState(() => new Set())
   if (!rf) return <Wait keys={['rf']} what="Rule proposals">Loading rule proposals…</Wait>
   const toggle = id => setExp(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })

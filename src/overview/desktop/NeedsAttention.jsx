@@ -23,7 +23,7 @@ const EDGE = { bad: '#c0392b', warn: '#b7791f', good: '#1f8a4c' }
 
 // Three lines per card (title, one fact line, link), one row of up to 5 equal columns across the content width. A column is never narrower than 172 px: when the row
 // cannot hold every card, the rest sit behind a "+n more" chip that opens them (no second row until opened).
-export default function NeedsAttention({ cards, onOpen }) {
+export default function NeedsAttention({ cards, onOpen, matchOf, onFocus }) {
   const ref = useRef(null)
   const [w, setW] = useState(1200)
   const [open, setOpen] = useState(false)
@@ -47,11 +47,11 @@ export default function NeedsAttention({ cards, onOpen }) {
         {hidden > 0 && <button type="button" className="na-more" onClick={() => setOpen(true)} aria-haspopup="dialog">Show all {cards.length}</button>}
       </div>
       <div className="na-g" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {shown.map(c => { const t = compactCard(c); return (
-          <div key={c.id} className="na-c" style={{ '--e': EDGE[c.severity] }}>
+        {shown.map(c => { const t = compactCard(c); const hit = matchOf?.(c); const go = () => (hit && onFocus ? onFocus(hit) : onOpen(c.link.page)); return (
+          <div key={c.id} className="na-c" style={{ '--e': EDGE[c.severity], ...(hit ? { cursor: 'pointer' } : null) }} onClick={hit ? go : undefined}>
             <div className="na-t" title={t.fullTitle}>{t.title}</div>
             <div className="na-l" title={t.fullFact}>{t.fact}</div>
-            <button type="button" className="na-k" onClick={() => onOpen(c.link.page)}>{c.link.label} →</button>
+            <button type="button" className="na-k" onClick={e => { e.stopPropagation(); go() }}>{c.link.label} →</button>
           </div>
         ) })}
       </div>

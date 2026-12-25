@@ -21,6 +21,8 @@ import AccountView from './mobile/AccountM.jsx'
 import RuleSheet from './mobile/RuleSheet.jsx'
 import AllocList from './mobile/Lists.jsx'
 import { watchAccount, backFromAccount, afterListClosed } from './allocHistory.js'
+import { usePublishActions } from '../actions/useActions.js'
+import { buildAllocActions } from './allocActionRules.js'
 import { usePhoneHeaderExtras } from '../shell/phoneHeaderExtras.js'
 
 const VIEW_KEY = 'ca.mview'
@@ -88,6 +90,8 @@ export default function CourierAllocMobile() {
   }, [tab, acct, dir, d, get, tick, errs, fail])
 
   const meta = d.meta, ov = d.ov
+  const actions = useMemo(() => buildAllocActions(ov, meta, d.rf?.rules), [ov, meta, d.rf])
+  usePublishActions('courier-allocation', actions, meta ? `12 months to ${monYear(meta.window.last_month)}` : '')
   const toTop = () => scroller.current?.scrollTo?.({ top: 0 })
   const goTab = useCallback(t => { setTab(t); setAcct(null); toTop() }, [])
   const openAcct = useCallback(code => afterListClosed(() => { setAcct(code); toTop() }), [])

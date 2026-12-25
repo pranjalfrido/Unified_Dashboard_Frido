@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { C } from '../../utils.js'
 import { fmtNum, fmtInt, fmtDays } from '../theme.jsx'
 import { rsTotal } from '../../responsive/phoneMoney.js'
@@ -20,7 +20,11 @@ import { useOosData, stockedSkus, oosSummary } from '../oosData.js'
 import InventoryCostTable from '../InventoryCostTable.jsx'
 import WebsiteVsWarehouse from './WebsiteVsWarehouse.jsx'
 import { rtdCoverDays } from './healthParity.js'
+import { useWebsiteActions } from '../useWebsiteActions.js'
 import { statusFor } from '../../config/metricTargets.js'
+import { usePublishActions } from '../../actions/useActions.js'
+import { rankActions } from '../../actions/actionModel.js'
+import { buildHealthActions } from '../inventoryActionRules.js'
 
 // Inventory Health below 1024px (docs/responsive/INVENTORY_MOBILE_REDESIGN_PROMPT.md §2). Display
 // only: every value comes from InventoryHealthPage's own memos (Regular facilities - mobile is
@@ -129,6 +133,11 @@ export default function InventoryHealthMobile({ data, regular, locations, lastSa
   // Out-of-stock loss: loaded with the page (one shared request, see oosData.js), opened full screen.
   const oos = useOosData(!showDetailOnly)
   const [oosOpen, setOosOpen] = useState(false)
+  // Action lists (same rules as the desktop page, unfiltered feed): published for the Actions panel only, nothing is drawn here.
+  const oosRows = useMemo(() => (oos.data ? stockedSkus(oos.data) : null), [oos.data])
+  useWebsiteActions(webSkus, oosRows)
+  const actions = useMemo(() => rankActions(buildHealthActions({ skus: data.skus, locations: warehouseRows(locations), dead, oosRows })), [data.skus, locations, dead, oosRows])
+  usePublishActions('inventory-health', actions, '')
   return (
     <div className="inv-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
       {!showDetailOnly && <SummaryCard summary={data.summary} regular={regular} lastSalesDate={lastSalesDate} layout={layout} dead={dead} />}

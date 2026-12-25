@@ -19,6 +19,9 @@ import FilterPicker from '../responsive/FilterPicker.jsx'
 import FullScreenTable from '../responsive/FullScreenTable.jsx'
 import FullScreenList from '../responsive/FullScreenList.jsx'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
+import { usePublishActions } from '../actions/useActions.js'
+import { rankActions } from '../actions/actionModel.js'
+import { buildInwardActions } from './inventoryActionRules.js'
 import { CardState } from '../shell/Skeleton.jsx'
 import { SERIES } from '../shell/seriesPalette.js'
 import { istToday, agoText, ageDays, ACTIVE_DAYS } from './desktop/inward/inwardModel.js'
@@ -801,6 +804,8 @@ function InwardPageLegacy({ data, loading, error, status, invData, invLoading, f
   const k = data?.kpis
   const idx = useMemo(() => stockIndex(invData), [invData])
   const skuRows = useMemo(() => attachStock(data?.skus, idx), [data?.skus, idx])
+  const actions = useMemo(() => rankActions(buildInwardActions({ data })), [data]) // phone + non-v2 layouts; the v2 desktop page has its own copy
+  usePublishActions('inventory-inward', actions, meta ? fmtRange(meta.start, meta.end) : '')
   // Sub-category roll-up of skuRows: units/GRNs summed, stock/avg sale summed, DOI recomputed from
   // the summed stock ÷ summed avg sale (not an average of per-SKU DOIs — DOI isn't additive, but a
   // ratio of two summed, additive quantities is a meaningful "blended" DOI for the group).

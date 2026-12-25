@@ -16,6 +16,9 @@ import WatchlistCard from '../responsive/WatchlistCard.jsx'
 import MarginMatrix from '../responsive/MarginMatrix.jsx'
 import { QUADRANTS } from '../responsive/marginMatrixPoints.js'
 import BiggestFixes from '../responsive/BiggestFixes.jsx'
+import { usePublishActions } from '../actions/useActions.js'
+import { rankActions } from '../actions/actionModel.js'
+import { buildPnlActions } from './pnlActionRules.js'
 import FlagChips from '../responsive/FlagChips.jsx'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
 import { PNL_OTHERS_INFO, PNL_WATCHLIST_EXCLUDE, PNL_MATERIALITY } from '../config/metricTargets.js'
@@ -181,7 +184,7 @@ export default function PnLMobileView({
   showMarketing, spendAllocated, returnsNotCaptured, inProgress, actualNet, margin, fvRows, adSpendReal,
   onSimulate, simulateLabel, tools = [], onTool, storeRows, renderStoreTable, notAvailableNote,
   creditNotesStep = false, estimatedDays = 0, overall = null, cogsFailed = false,
-  offlinePnl = null, offlineSubRows = null,
+  offlinePnl = null, offlineSubRows = null, mobNotListed = null,
 }) {
   const bp = useBreakpoint()
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
@@ -306,6 +309,9 @@ export default function PnLMobileView({
   const rowByKey = useMemo(() => Object.fromEntries((fvRows || []).map(r => [`${r.cat}::${r.sc}`, r])), [fvRows])
   const flagsOf = key => margin?.flagsByKey?.[key] || []
   const openProduct = key => { setSheetKey(key) }
+  const actions = useMemo(() => rankActions(buildPnlActions({ tab, title, margin, fvRows: fvRows || [], kpi: kpiSummary, cogsFailed, startDate: start, endDate: end, inProgress: !!inProgress, returnsNotCaptured, canSimulate: !!onSimulate, simulateLabel: simulateLabel || 'Simulate', mobNotListed: mobNotListed?.items?.length || 0, spendAllocated: !!spendAllocated })),
+    [tab, title, margin, fvRows, kpiSummary, cogsFailed, start, end, inProgress, returnsNotCaptured, onSimulate, simulateLabel, mobNotListed, spendAllocated])
+  usePublishActions(`pnl:${tab}`, actions, period || '')
   const simulate = onSimulate ? key => { setSheetKey(null); setRuleList(null); setQuad(null); setFixesOpen(false); setCatOpen(null); onSimulate(key) } : null
   const rule = (ruleList === 'needs' && margin?.needsAction ? { id: 'needs', name: 'Needs action', items: margin.needsAction, red: false } : margin?.rules.find(r => r.id === ruleList)) || null
   const cm1Rule = margin?.rules.find(r => r.id === 'cm1') || null

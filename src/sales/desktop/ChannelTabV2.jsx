@@ -11,6 +11,8 @@ import WhereCard from './WhereCard.jsx'
 import ReturnsCard from './ReturnsCard.jsx'
 import OfflineBreakdownCard from './OfflineBreakdownCard.jsx'
 import DetailSection from './DetailSection.jsx'
+import SalesActions from '../SalesActions.jsx'
+import { useSalesActions } from '../useSalesActions.js'
 import { SV2_CSS, Delta } from './ui.jsx'
 import { pctChange } from '../../responsive/format.js'
 import { titleCase } from './overallV2Data.js'
@@ -94,6 +96,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   const estGap = c.estimate && estDays > 0 && view.totalRev - catSum > 1000 ? view.totalRev - catSum : 0
   const estFoot = estGap > 0 ? `Reported days only: ${fmt(view.totalRev - estGap)} of ${fmt(view.totalRev)} (the category, product and location tables leave out the ${fmt(estGap)} estimate)` : null
 
+  const actions = useSalesActions({ data, filters, prevState, id, offlineSub, amzView })
   if (c.pending) {
     return (
       <div className="sv2 page">
@@ -109,6 +112,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <style>{SV2_CSS}{CSS}</style>
       <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} nl={mobNL} />
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={scoped ? `Amazon ${amzView === 'vc' ? 'Vendor' : 'Seller'} Central · Gross revenue incl. GST` : `${c.name} · gross revenue incl. GST`} />
+      <SalesActions actions={actions} />
       {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
       <EntityTable emptyNote={ent.allUnmapped ? 'Store mapping not available yet: all EBO sales are untagged.' : ''} partialLabel="SC only" title={ent.title} rows={entRows} hasType={ent.hasType} returnLabel={ent.returnLabel} returnTip={ent.returnTip} netTip={id === 'amazon' && amzView === 'vc' ? '' : ent.netTip} netLabel={id === 'amazon' && amzView === 'vc' ? 'Ordered ex GST' : ''} recon={recon} status={retStatus} sub={id === 'ebo' ? 'stores come from the store master' : ''} />
       <MoversCard data={view} prevState={chPrev} />

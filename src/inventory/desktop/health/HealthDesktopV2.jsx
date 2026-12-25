@@ -10,7 +10,11 @@ import { chipsFor } from '../../../shell/filterKit.js'
 import { IV_STATUS, IV_STATUS_ORDER, statusColor, allocClass, fmtInt, fmtUnitsShort, fmtIstTime } from '../shared/ivFormat.js'
 import { healthLines, stockOutRows } from './healthInsights.js'
 import { useOosData, stockedSkus, oosSummary } from '../../oosData.js'
+import { useWebsiteActions } from '../../useWebsiteActions.js'
 import OosLossView from '../../OosLossView.jsx'
+import { usePublishActions } from '../../../actions/useActions.js'
+import { rankActions } from '../../../actions/actionModel.js'
+import { buildHealthActions } from '../../inventoryActionRules.js'
 
 // Inventory Health, new desktop layout. Every number comes from the same derived values the old page uses (passed in as `m` by
 // InventoryHealthPage.jsx): this file only lays them out. Nothing here fetches except the OOS file the OOS view already reads.
@@ -349,6 +353,10 @@ export default function HealthDesktopV2({ m }) {
     const has = (a, v) => !a?.length || a.includes(v)
     return m.rawSkus.filter(r => has(filters.category, r.category) && has(filters.subCategory, r.subCategory) && has(filters.productId, r.sku))
   }, [filters.stockStatus, filters.category, filters.subCategory, filters.productId, m.rawSkus, regularSkus])
+  useWebsiteActions(webSkus, oos.data ? oosRows : null)
+  // Action cards (Reorder, transfer, overstock ...): the unfiltered feed, so the list does not move with the page filters.
+  const actions = useMemo(() => rankActions(buildHealthActions({ skus: m.rawSkus || data.skus, locations: whLocations, dead: m.filteredDead, oosRows: oos.data ? oosRows : null })), [m.rawSkus, data.skus, whLocations, m.filteredDead, oos.data, oosRows])
+  usePublishActions('inventory-health', actions, asOf ? `snapshot ${fmtIstTime(asOf)}` : '')
   const lines = useMemo(() => healthLines({ locations: whLocations, skus: webSkus, dead: m.filteredDead, oosSummary: oosSum }), [whLocations, webSkus, m.filteredDead, oosSum])
   const snap = asOf ? fmtIstTime(asOf) : ''
   const ex = m.exportRows

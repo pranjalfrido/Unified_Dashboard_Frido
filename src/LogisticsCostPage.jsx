@@ -31,6 +31,8 @@ import { vehicleDisplayLabel, mergeOtherVehicles } from './logistics/costV2/vehi
 import { VehicleName, VehicleBars } from './logistics/costV2/VehicleBits.jsx'
 import { chartRowsTopN } from './shell/topNOther.js'
 import { lastFullMonth, isPartialMonth, fullMonthsOnly } from './logistics/costV2/costPartial.js'
+import { buildCostActions } from './logistics/costV2/costActionRules.js'
+import { usePublishActions } from './actions/useActions.js'
 import { partialMonthAreas } from './logistics/costV2/costHatch.js'
 import { FlatBar, CostHeadline, CostSay, CostCallout, CostPartnerTable, CostSkeleton, CostError, CostStrip } from './logistics/costV2/CostV2Bits.jsx'
 import { authFetch } from './authFetch.js'
@@ -4472,6 +4474,15 @@ export default function LogisticsCostPage({ externalFilters, setExternalFilters,
   const allDrilled = drill && drill.scope === scope && deskChips.some(c => c.key === drill.key) ? () => { setFilters(f => ({ ...f, [drill.key]: [] })); setDrill(null) } : null
   // refetching = a different server filter / scope than the one `agg` answers is loading; a plain reload keeps the numbers dimmed
   const refetching = loading && !!agg && aggKey !== filterKey
+  // Action cards (Logistics Cost): built from the aggregates already loaded; also published for the Overview "Top actions".
+  const costActions = useMemo(() => buildCostActions({
+    couriers: Object.entries(agg?.byCourier || {}).map(([courier, b]) => ({ courier, n: b.n, cost: b.cost, wt: b.wt, declWt: b.declWt, overN: b.overN, overKg: b.overKg })),
+    lfl: agg?.likeForLike, trendAll: agg?.trendAll, selMonth, laneVeh: b2bLaneVehRows, transRows: b2bTransRows, vehCarrier: b2bVehCarrierRows,
+    tplPartners: tpl?.partners, tplMonths: tpl?.totals?.months, health: agg?.health, b2bTotals: b2b?.totals,
+    lflMonths: (opts.months || []).length, spend: { b2c: (agg?.trendAll || []).reduce((t, r) => t + (Number(r.cost) || 0), 0) || agg?.cost, b2b: b2b?.totals?.cost }, monthsInView: filters.months?.length ? filters.months : (scopeMonths || []),
+  }), [agg, selMonth, b2bLaneVehRows, b2bTransRows, b2bVehCarrierRows, tpl, b2b, filters.months, scopeMonths, opts.months])
+  usePublishActions('logistics-cost', costActions.all, filters.months?.length ? filters.months.join(', ') : '')
+
   let content
   if (v2on && error) {
     content = <CostError message={error} onRetry={() => { setError(null); setReloadKey(k => k + 1) }} />

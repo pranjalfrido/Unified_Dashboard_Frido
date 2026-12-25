@@ -14,6 +14,8 @@ import { C as BASE_C, fmtN, exportCSV } from './utils.js'
 import { yesterdayStillLoading, latestIsToday, SUPPORT_LOAD_NOTE, orders7Of, per100, reasonLink, GRAINS, chLabel, trimPunct, dur, hrs, pctF, ratio, int, div, periodLabel, buildModel, avg, PCT_DEFAULT, fcr, sections, changeOf, ttrColumns, ttrRows, AGE_BUCKETS, pendencyRows, pendencyCsv, driverRows, detailedCsv, DOW, MAIN, shiftDay } from './customer/supportModel.js'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import { authFetch } from './authFetch.js'
+import { buildSupportActions } from './customer/supportActionRules.js'
+import { usePublishActions } from './actions/useActions.js'
 
 // New desktop layout (admin "Use new layout"): loaded on demand so the old layout's bundle is unchanged.
 import { SkeletonStack, MSkeletonStack } from './shell/Skeleton.jsx'
@@ -856,6 +858,9 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
   if (pendRule) publishNavStat('customer', { value: pendRule.valueText, label: pendRule.name.replace(/^Pending/, 'pending').replace('> 8 days', '9+ days') })
   const dayLoading = yesterdayStillLoading(grain, latest?.key) // C7
   const todayPartial = latestIsToday(grain, latest?.key) // Round 5 item 6 (desktop layout only)
+  // Action cards (docs/actions/CUSTOMER_SUPPORT_RULES.md): same data and model as the page; published for the Overview "Top actions".
+  const actions = useMemo(() => buildSupportActions({ data, model, latest, prev, grain, dayLoading: dayLoading || todayPartial, partialToday: todayPartial, orders7 }), [data, model, latest, prev, grain, dayLoading, todayPartial, orders7])
+  usePublishActions('customer-support', actions, data ? `${data.start} to ${data.end}` : '')
   const goRule = id => {
     const target = watch?.rules.find(r => r.id === id)?.target
     document.getElementById(`cs-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

@@ -1,0 +1,18 @@
+import { useMemo } from 'react'
+import { rankActions } from '../actions/actionModel.js'
+import { usePublishActions } from '../actions/useActions.js'
+import { buildAdsActions, adsActionInput } from './adsActionRules.js'
+
+const DAY = d => { const [, m, dd] = String(d).split('-').map(Number); return `${dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}` }
+
+// Ads actions: publisher only (draws nothing). `model` has the field names adsActionInput reads. The page rebuilds its model every render, so the list is
+// kept only while its content (ids, ₹, text) is unchanged.
+export default function AdsActions({ model }) {
+  const list = rankActions(buildAdsActions(adsActionInput(model)))
+  const sig = list.map(a => `${a.id}|${Math.round(a.impactInr || 0)}|${a.problem}`).join('\n')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `sig` is the content of `list`
+  const stable = useMemo(() => list, [sig])
+  const range = model.start && model.end ? `${DAY(model.start)} to ${DAY(model.end)}` : ''
+  usePublishActions('ads', stable, range)
+  return null
+}

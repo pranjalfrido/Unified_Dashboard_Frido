@@ -16,6 +16,9 @@ import { fmtUnits, fmtDayYear, fmtPct, addDays, SOURCE_COLORS } from './inwardUt
 import { useIncomingView } from './useIncomingView.js'
 import IncomingMobile from './mobile/IncomingMobile.jsx'
 import { GRAINS, bucketLabel, bookingTrend, facilityBars } from './incomingModel.js'
+import { usePublishActions } from '../actions/useActions.js'
+import { rankActions } from '../actions/actionModel.js'
+import { buildIncomingActions } from './inventoryActionRules.js'
 
 const M = C.m
 
@@ -94,7 +97,10 @@ function IncomingPageLegacy({ data, loading, error, invData, invLoading }) {
   const [facPeriod, setFacPeriod] = useState('90')
   const [vendor, setVendor] = useState(null)
 
-  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
+  const { today, labelOf, allLines, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
+  // Late POs: published for the Actions panel only (nothing is drawn on this page)
+  const actions = useMemo(() => rankActions(buildIncomingActions({ lines: allLines, vendorPerf: data?.vendorPerf })), [allLines, data?.vendorPerf])
+  usePublishActions('inventory-incoming', actions, today ? `open POs to ${fmtDayYear(today)}` : '')
 
 
   const trend = useMemo(() => bookingTrend(booked, grain, today), [booked, grain, today])

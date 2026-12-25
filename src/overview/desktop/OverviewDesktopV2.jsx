@@ -1,5 +1,11 @@
 import NeedsAttention from './NeedsAttention.jsx'
 import { buildAttention } from './attentionRules.js'
+import { channelReturnPcts } from './overviewDesktopData.js'
+import { attentionLogistics } from './logisticsData.js'
+import { usePublishOverviewActions } from './useTopActions.js'
+import { useActionsList } from '../../actions/useActionsList.js'
+import { actionForAttention } from '../../actions/panelModel.js'
+import { openActions } from '../../actions/actionsUi.js'
 import HeadlineCard from '../../sales/desktop/HeadlineCard.jsx'
 import { SV2_CSS } from '../../sales/desktop/ui.jsx'
 import { useSalesPrev } from './useSalesPrev.js'
@@ -12,8 +18,6 @@ import StateOfBusiness from './StateOfBusiness.jsx'
 import DataStatus from './DataStatus.jsx'
 import { todayIST } from './salesTrendData.js'
 import { dailyRows } from './salesTrendData.js'
-import { channelReturnPcts } from './overviewDesktopData.js'
-import { attentionLogistics } from './logisticsData.js'
 import { useForwardLogistics, useReverseLogistics } from './useForwardLogistics.js'
 import { getMaturityAdjustedRange } from '../../utils.js'
 
@@ -24,7 +28,7 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ sections, accessFailed, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, legacy }) {
+export default function OverviewDesktopV2({ sections, accessFailed, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, can, legacy }) {
   // Which sections this person may see (src/overview/sectionAccess.js). A section that is off is not fetched, drawn or counted in "Needs attention"; the rest closes up.
   const sec = sections || { sales: true, ads: canSeeAds, customers: true, inventory: true, logistics: true }
   // Delivery numbers everywhere on this page come from forward shipments in the matured window, like the Logistics page.
@@ -42,9 +46,14 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
       skuRows: data?.skuRows, days, partial: !!filters?.end && filters.end >= t,
     })
   })()
+  // The Actions panel (top bar button): this page's own live cards go in through the store, the hourly cache is added by the panel itself.
+  usePublishOverviewActions({ data, filters, invSnapshotData, fwd, sec, prevLoaders })
+  // A "Needs attention" card that has a matching action opens the panel on it; the others keep their link.
+  const panelList = useActionsList({ page: 'overview', can })
+  const matchOf = c => actionForAttention(c, panelList)
   return (
     <div style={{ width: '100%' }}>
-      <NeedsAttention cards={cards} onOpen={onOpenPage} />
+      <NeedsAttention cards={cards} onOpen={onOpenPage} matchOf={matchOf} onFocus={openActions} />
       {sec.sales && <div className="ovh">
         <style>{HERO_CSS}</style>
         <div className="sv2"><style>{SV2_CSS}</style><HeadlineCard data={data} filters={filters} prevState={prevState} showPace={false} onOpenSales={() => onOpenPage('sales')} /></div>

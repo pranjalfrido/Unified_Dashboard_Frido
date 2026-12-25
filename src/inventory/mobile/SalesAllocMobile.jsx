@@ -14,7 +14,10 @@ import { salesMatrixExport, salesTypeUnits } from './saMobileData.js'
 import ShipFromCard from './ShipFromCard.jsx'
 import { momentum3 } from '../desktop/sales/salesInsights.js'
 import { fmtUnitsShort } from '../desktop/shared/ivFormat.js'
-import { rangeLabel } from '../desktop/sales/salesModel.js'
+import { rangeLabel, healthIndex, buildFlow, flowSummary, flowLists, regionTable, biggestSwap } from '../desktop/sales/salesModel.js'
+import { usePublishActions } from '../../actions/useActions.js'
+import { rankActions } from '../../actions/actionModel.js'
+import { buildSalesAllocActions } from '../inventoryActionRules.js'
 
 // Sales & Allocation below 1024px (docs/responsive/INVENTORY_MOBILE_REDESIGN_PROMPT.md §3). Display
 // only: every value comes from SalesAllocationPage's own filteredData / memos (or the shared
@@ -102,6 +105,14 @@ export default function SalesAllocMobile({ fd, filters, dateFilters, revenueAvai
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   // Header "⋯": the desktop Export CSV buttons (Sales trend: the daily rows). Registered once; the
   // current values are read from a ref when an item is tapped (no parent re-render loop).
+  // Action cards: the same rules as the desktop page, on the same flow of orders (see ShipFromCard).
+  const actions = useMemo(() => {
+    const rows = fd?.filteredRows || fd?.rawRows || null
+    if (!rows?.length) return []
+    const flow = buildFlow(rows, healthIndex(invData))
+    return rankActions(buildSalesAllocActions({ fs: flowSummary(flow, 'qty'), lists: flowLists(flow, 'qty'), regions: regionTable(flow, 'qty'), swap: biggestSwap(flow, 'qty'), fillRate: fd.summary?.exactFillRate, riserSkus: fd.topMovers?.sku?.day2?.qty?.risers, healthSkus: invData?.skus }))
+  }, [fd, invData])
+  usePublishActions('inventory-sales', actions, rangeLabel(dateFilters?.start, dateFilters?.end))
   const cur = useRef(null)
   useEffect(() => { cur.current = { fd, movers, dateFilters, filters } })
   useEffect(() => {
