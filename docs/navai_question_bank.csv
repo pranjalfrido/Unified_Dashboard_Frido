@@ -984,16 +984,16 @@ Q197,logistics,ops,hinglish,7 din se zyada kaunse shipments atke hain?,,agent,st
 Q197,logistics,ops,short,stuck shipments 7d,,agent,stuck,ClickPost,list,new,no stuck-shipment list lane (the card flags one order at a time)
 Q197,logistics,ops,typo,Which shipmnts are stuck for more than 7 days?,,agent,stuck,ClickPost,list,new,no stuck-shipment list lane (the card flags one order at a time)
 Q197,logistics,ops,followup,and more than 7 days?,Which shipments are stuck for more than 10 days?,agent,stuck,ClickPost,list,new,no stuck-shipment list lane (the card flags one order at a time)
-Q198,logistics,ops,en,How is Bluedart doing this month?,,agent,courier,Logistics page,card,new,no courier entity card (RTO / delivered are separate numbers)
-Q198,logistics,ops,hinglish,is mahine Bluedart kaisa perform kar raha hai?,,agent,courier,Logistics page,card,new,no courier entity card (RTO / delivered are separate numbers)
-Q198,logistics,ops,short,bluedart mtd,,agent,courier,Logistics page,card,new,no courier entity card (RTO / delivered are separate numbers)
-Q198,logistics,ops,typo,How is Bluedart doing this mnth?,,agent,courier,Logistics page,card,new,no courier entity card (RTO / delivered are separate numbers)
-Q198,logistics,ops,followup,and Bluedart?,How is Delhivery doing this month?,agent,courier,Logistics page,card,new,no courier entity card (RTO / delivered are separate numbers)
-Q199,sales,founder,en,How is Amazon doing this month?,,agent,channel,Sales + P&L pages,card,new,no channel entity card (needs sales + P&L + ads together)
-Q199,sales,founder,hinglish,is mahine Amazon kaisa chal raha hai?,,agent,channel,Sales + P&L pages,card,new,no channel entity card (needs sales + P&L + ads together)
-Q199,sales,founder,short,amazon mtd,,agent,channel,Sales + P&L pages,card,new,no channel entity card (needs sales + P&L + ads together)
-Q199,sales,founder,typo,How is Amazon doing this mnth?,,agent,channel,Sales + P&L pages,card,new,no channel entity card (needs sales + P&L + ads together)
-Q199,sales,founder,followup,and Amazon?,How is D2C doing this month?,agent,channel,Sales + P&L pages,card,new,no channel entity card (needs sales + P&L + ads together)
+Q198,logistics,ops,en,How is Bluedart doing this month?,,entity_card,courier,Logistics page (snapshot),card,new,
+Q198,logistics,ops,hinglish,is mahine Bluedart kaisa perform kar raha hai?,,entity_card,courier,Logistics page (snapshot),card,new,
+Q198,logistics,ops,short,bluedart performance this month,,entity_card,courier,Logistics page (snapshot),card,new,
+Q198,logistics,ops,typo,How is Bluedart doing this mnth?,,entity_card,courier,Logistics page (snapshot),card,new,
+Q198,logistics,ops,followup,and Bluedart?,How is Delhivery doing this month?,entity_card,courier,Logistics page (snapshot),card,new,
+Q199,sales,founder,en,How is Amazon doing this month?,,entity_card,channel,Sales page (snapshot),card,new,channel card has sales totals only; P&L (CM2) and ads not yet in it
+Q199,sales,founder,hinglish,is mahine Amazon kaisa chal raha hai?,,entity_card,channel,Sales page (snapshot),card,new,channel card has sales totals only; P&L (CM2) and ads not yet in it
+Q199,sales,founder,short,amazon performance this month,,entity_card,channel,Sales page (snapshot),card,new,channel card has sales totals only; P&L (CM2) and ads not yet in it
+Q199,sales,founder,typo,How is Amazon doing this mnth?,,entity_card,channel,Sales page (snapshot),card,new,channel card has sales totals only; P&L (CM2) and ads not yet in it
+Q199,sales,founder,followup,and Amazon?,How is D2C doing this month?,entity_card,channel,Sales page (snapshot),card,new,channel card has sales totals only; P&L (CM2) and ads not yet in it
 Q200,marketing,founder,en,Show details of customer 98XXXX0047,,agent,customer,Shopify customers + orders,card,new,masked numbers cannot be looked up; full number needed
 Q200,marketing,founder,hinglish,customer 98XXXX0047 ki details,,agent,customer,Shopify customers + orders,card,new,masked numbers cannot be looked up; full number needed
 Q200,marketing,founder,short,customer 0047,,agent,customer,Shopify customers + orders,card,new,masked numbers cannot be looked up; full number needed

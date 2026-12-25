@@ -858,7 +858,7 @@ async function handleChat(req, res, inject = null) {
         const fastTiming = T.finish({ path: 'fast_lane', metric: fast.meta.metric, key: fast.meta.key, ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: fast.meta.metric, key: fast.meta.key, source: fast.meta.source, as_of: fast.meta.asOf, routed: !!fast.meta.routed?.ok });
         if (fastTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...fastTiming });
-        out.send(200, { text: fast.text, sql: null, model: fast.meta.routed?.ok ? HAIKU : null, tableKeys: [], fast: true, ...(fastTiming && body?.debugTiming === true ? { timing: fastTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        out.send(200, { text: fast.text, ...(fast.waText ? { waText: fast.waText } : {}), sql: null, model: fast.meta.routed?.ok ? HAIKU : null, tableKeys: [], fast: true, ...(fastTiming && body?.debugTiming === true ? { timing: fastTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
       if (fast?.declined) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: String(fast.declined).slice(0, 160), routed: fast.routed ? { ok: fast.routed.ok, reason: fast.routed.reason, canonical: fast.routed.canonical, ms: fast.routed.ms } : null });

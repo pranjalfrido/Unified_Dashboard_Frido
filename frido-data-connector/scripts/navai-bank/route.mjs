@@ -14,6 +14,7 @@ import { isWhy } from '../../lib/why/index.js';
 import { parseQuestion } from '../../lib/fastLane.js';
 import { isInventoryQuestion } from '../../lib/inventoryProducts.js';
 import { normalizeForLane } from '../../lib/questionNormalize.js';
+import { wantsEntityCard, cardFollowUp } from '../../lib/entityCard.js';
 
 // the product / category names the intent parser resolves against (same shape as scripts/test-intent.mjs, a wider set)
 export const NAMES = { products: [
@@ -68,6 +69,8 @@ export function routeOf(text, { prior = null, now = new Date(), names = NAMES } 
   const lane = wantsLane(intent, text);
   if (lane) return done(`pnl_lane:${lane.kind}`);
   if (isWhy(text, intent)) return done('why');
+  // the entity card runs first inside the fast lane (lib/fastPath.js)
+  { const cq = (prior && cardFollowUp(text, prior)) || text; const card = wantsEntityCard(cq); if (card) return { route: `entity_card:${card.kind}`, sig: `entity_card:${card.kind}|${card.id}|${per(parseIntent(cq, { now, names }).period) || 'mtd'}`, intent }; }
   if (!intent.subChannel) {
     const fq = laneParse(laneQuestion(intent) || text, now);
     if (fq && !fq.decline) return done(`fast:${fq.metric}:${fq.scope}${fq.breakdown ? `:${fq.breakdown}` : ''}`);

@@ -445,6 +445,11 @@ const EXPECT = {
   407: "null",   // CIR reason
   408: "null",   // marketplace: reason not shared
   409: "null",
+  410: "mtd 2026-12-01..2026-12-14",   // 25 Dec: entity cards
+  411: "mtd 2026-12-01..2026-12-14",
+  412: "mtd 2026-12-01..2026-12-14",   // (the card follow-up text names this month)
+  413: "null",   // order follow-up
+  414: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",   // like-for-like days
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

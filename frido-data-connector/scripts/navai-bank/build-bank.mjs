@@ -287,8 +287,8 @@ const OPEN = [
   ['support', 'ops', 'agent', 'qc', 'What did QC find on returned items last month?', 'pichle mahine returns ke QC mein kya mila?', 'return qc lm', 'none (no QC field since Jan 2025)', 'number', 'no QC data in any feed since Return Prime stopped (Jan 2025)'],
   ['support', 'ops', 'agent', 'return_reason', 'Top return reasons on Flipkart last month', 'pichle mahine Flipkart pe return ke top reasons', 'flipkart return reasons lm', 'none (Flipkart has no reason field)', 'list', 'Flipkart / Myntra / CRED / quick commerce share no return reason'],
   ['logistics', 'ops', 'agent', 'stuck', 'Which shipments are stuck for more than 7 days?', '7 din se zyada kaunse shipments atke hain?', 'stuck shipments 7d', 'ClickPost', 'list', 'no stuck-shipment list lane (the card flags one order at a time)'],
-  ['logistics', 'ops', 'agent', 'courier', 'How is Bluedart doing this month?', 'is mahine Bluedart kaisa perform kar raha hai?', 'bluedart mtd', 'Logistics page', 'card', 'no courier entity card (RTO / delivered are separate numbers)'],
-  ['sales', 'founder', 'agent', 'channel', 'How is Amazon doing this month?', 'is mahine Amazon kaisa chal raha hai?', 'amazon mtd', 'Sales + P&L pages', 'card', 'no channel entity card (needs sales + P&L + ads together)'],
+  ['logistics', 'ops', 'entity_card', 'courier', 'How is Bluedart doing this month?', 'is mahine Bluedart kaisa perform kar raha hai?', 'bluedart performance this month', 'Logistics page (snapshot)', 'card', ''],
+  ['sales', 'founder', 'entity_card', 'channel', 'How is Amazon doing this month?', 'is mahine Amazon kaisa chal raha hai?', 'amazon performance this month', 'Sales page (snapshot)', 'card', 'channel card has sales totals only; P&L (CM2) and ads not yet in it'],
   ['marketing', 'founder', 'agent', 'customer', 'Show details of customer 98XXXX0047', 'customer 98XXXX0047 ki details', 'customer 0047', 'Shopify customers + orders', 'card', 'masked numbers cannot be looked up; full number needed'],
 ];
 const OPEN_FU = {
@@ -383,7 +383,7 @@ export const BANK = rows;
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) {
-    let cur = ''; try { cur = readFileSync(BANK_PATH, 'utf8'); } catch { /* missing */ }
+    let cur = ''; try { cur = readFileSync(BANK_PATH, 'utf8').replace(/\r\n/g, '\n'); } catch { /* missing */ }
     if (cur !== CSV) { console.error('docs/navai_question_bank.csv is stale: run node scripts/navai-bank/build-bank.mjs'); process.exit(1); }
     console.log(`bank up to date: ${qn} questions, ${rows.length} rows`);
   } else {

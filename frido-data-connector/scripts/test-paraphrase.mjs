@@ -20,7 +20,7 @@ let n = 0; const fails = [];
 const ok = (c, m) => { if (c) n++; else fails.push(m); };
 
 // 1. the bank on disk is what the generator writes, and it has the shape the brief asked for
-ok(readFileSync(BANK_PATH, 'utf8') === CSV, 'docs/navai_question_bank.csv is stale: run node scripts/navai-bank/build-bank.mjs');
+ok(readFileSync(BANK_PATH, 'utf8').replace(/\r\n/g, '\n') === CSV, 'docs/navai_question_bank.csv is stale: run node scripts/navai-bank/build-bank.mjs');
 const qids = [...new Set(BANK.map(r => r.qid))];
 ok(qids.length >= 200, `≥200 questions (got ${qids.length})`);
 for (const q of qids) { const t = BANK.filter(r => r.qid === q).map(r => r.phrasing).sort().join(','); if (t !== 'en,followup,hinglish,short,typo') { ok(false, `${q}: 5 phrasings (got ${t})`); } }

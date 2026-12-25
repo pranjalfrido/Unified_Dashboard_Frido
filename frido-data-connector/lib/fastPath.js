@@ -3,6 +3,7 @@
 // NAVAI_SNAPSHOT_URL (optional, an alternative) reads a ready-made snapshot file instead. Checks the asking user's page
 // access for the metric, and answers a single simple metric question with no model call.
 // Optional NAVAI_ROUTER=haiku: one Haiku call to re-word a declined question (lib/router.js).
+import { entityCardAnswer, cardFollowUp } from './entityCard.js';
 import { fastAnswer, parseQuestion, metricDomain } from './fastLane.js';
 import { routeWithHaiku } from './router.js';
 import { checkEndpoint } from './pageAccess.js';
@@ -92,6 +93,16 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
         return { text: inv.text, meta: { metric: `inventory_${inv.kind}`, scope: 'product', key: inv.kind, source: 'inv-data-7d', asOf: snap.inventory.asOf, followUp: !!ask?.followUp } };
       }
       if (inv.product) { T?.set('fast_lane', `inventory: ${inv.reason}`); return { declined: `inventory: ${inv.reason}` }; }
+    }
+    // "How is Bluedart / Amazon doing?" — the entity card (lib/entityCard.js, analyst framework D1): attention, numbers with
+    // comparisons, likely reason, action, sources; its own WhatsApp form
+    const prevUser = (messages || []).filter(m => m?.role === 'user').slice(-2, -1).map(m => String(m.content ?? m.text ?? ''))[0] || '';
+    const card = entityCardAnswer(snap, cardFollowUp(text, prevUser) || text, { now });
+    if (card.ok) {
+      const [ep, args] = accessFor(card.metric);
+      if (!checkEndpoint(user, ep, args).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
+      T?.set('fast_lane', `answered: ${card.kind} card`);
+      return { text: card.text, waText: card.waText, meta: { metric: `${card.kind}_card`, scope: card.scope, range: card.range, key: `${card.kind}_card|${card.scope}`, source: card.entry?.source || null, asOf: card.entry?.asOf || null } };
     }
     let a = fastAnswer(snap, text, { now, compareGrid: currentGrid() });
     if (!a.ok && a.needsGrid) {
