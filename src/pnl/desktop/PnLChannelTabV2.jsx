@@ -11,7 +11,6 @@ import { useMarginRules } from '../../responsive/useMarginRules.js'
 import PnLHeadlineV2, { PnLBridgeV2 } from './PnLHeadlineV2.jsx'
 import { WatchlistV2, MatrixFixesV2 } from './PnLWatchV2.jsx'
 import ProductTableV2 from './PnLProductTableV2.jsx'
-import ActionList from '../../actions/ActionCard.jsx'
 import { usePublishActions } from '../../actions/useActions.js'
 import { buildPnlActions } from '../pnlActionRules.js'
 import { rankActions } from '../../actions/actionModel.js'
@@ -281,7 +280,6 @@ export default function PnLChannelTabV2(p) {
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} estDays={estimatedDays} />
       {offlineSubRows && <OfflineSubTable {...offlineSubRows} />}
-      {margin && !inProgress && <ActionList actions={actions} handlers={{ onSimulate: onSimulate ? (k => onSimulate(k)) : undefined }} title="What to do" sub={`${title} · ₹ impact is per month`} />}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
       <ProductTableV2 key={tab} m={m} rowsRef={productRowsRef} />

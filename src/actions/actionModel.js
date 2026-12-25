@@ -21,10 +21,10 @@ export const SEVERITY_RANK = { bad: 0, warn: 1, good: 2, data: 3 }
 
 export const isDataCheck = a => a?.severity === 'data'
 
-export const IMPACT_KINDS = ['loss', 'atRisk', 'held', 'value']
+export const IMPACT_KINDS = ['loss', 'atRisk', 'held', 'value', 'discount']
 export const IMPACT_PERS = ['day', 'week', 'month', 'once']
 // The words that sit next to the ₹ so "lost", "at risk" and "likely returns" are never confused.
-export const IMPACT_LABEL = { loss: 'lost', atRisk: 'at risk', held: 'likely returns', value: 'at risk a month' }
+export const IMPACT_LABEL = { loss: 'lost', atRisk: 'at risk', held: 'likely returns', value: 'at risk a month', discount: 'given as discount' }
 
 // Normalise one action. Returns null when it is not usable (no problem / no action text), so a rule can simply `return makeAction({...})`.
 export function makeAction(o) {

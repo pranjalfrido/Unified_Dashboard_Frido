@@ -16,7 +16,7 @@ export const stockOutRows = skus => {
   return { rows: (has ? base.filter(s => (s.d2cUnits365 || 0) >= STOCKOUT_MIN_D2C_UNITS) : base).sort((a, b) => (b.rtdInvt || 0) - (a.rtdInvt || 0)), filtered: has, before: base.length }
 }
 
-export function healthLines({ locations = [], skus = [], dead = [], oosRows = null, oosSummary = null, skip = null }) {
+export function healthLines({ locations = [], skus = [], dead = [], oosRows = null, oosSummary = null }) {
   const out = []
   // Warehouses in Excess and the highest cover.
   const shown = locations.filter(l => l.totalInvt > 0)
@@ -59,6 +59,5 @@ export function healthLines({ locations = [], skus = [], dead = [], oosRows = nu
   const critical = skus.filter(s => BAD.has(s.stockStatus))
   if (critical.length) spares.push({ id: 'sp-critical', key: 'sp-critical', tone: 'bad', w: 1, text: fill(SPARE_TEXT.critical, { n: fmtInt(critical.length) }) })
   const dd = makeDedupe()
-  const keep = l => !skip || !skip.has(l.id) // a sentence an action card now carries (same fact + the action) is dropped
-  return evenFill(dd(out.filter(keep)), dd(spares), R.maxLines)
+  return evenFill(dd(out), dd(spares), R.maxLines)
 }

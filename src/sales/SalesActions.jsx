@@ -1,7 +1,4 @@
-import ActionList from '../actions/ActionCard.jsx'
-
-// The Sales "What to do" list: below the headline card on desktop, below the trend card on the phone. Nothing is drawn when no rule fired.
-export default function SalesActions({ actions, phone, title = 'What to do', max = 4 }) {
-  if (!actions?.length) return null
-  return <ActionList actions={actions} title={title} max={max} phone={phone} />
+// The Sales action cards are no longer drawn in the page: the lists are published (useSalesActions / useReturnAnalysisActions) and shown in the actions panel.
+export default function SalesActions() {
+  return null
 }

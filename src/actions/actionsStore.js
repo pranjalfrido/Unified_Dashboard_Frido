@@ -5,8 +5,12 @@ const store = new Map()
 const subs = new Set()
 let version = 0
 
+// What a list says, ignoring object identity: a page that rebuilds the same list on every render must not wake every subscriber again.
+const sig = list => (list || []).map(a => `${a.id}|${a.problem}|${a.action}|${a.impactInr ?? ''}|${a.severity}`).join('\n')
 export function publishActions(pageKey, actions, meta = {}) {
-  store.set(pageKey, { actions: actions || [], at: Date.now(), ...meta })
+  const prev = store.get(pageKey)
+  if (prev && prev.range === (meta.range || '') && sig(prev.actions) === sig(actions)) return
+  store.set(pageKey, { actions: actions || [], at: Date.now(), range: meta.range || '', ...meta })
   version++
   subs.forEach(f => f())
 }

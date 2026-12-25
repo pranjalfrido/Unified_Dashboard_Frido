@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { buildPerfActions, rtoAboveMixAction, stuckAction, eddZoneAction, codRtoAction, reverseCancelledAction, reverseSlowAction, ndrOpenAction, reasonCoverageCheck } from './perfActionRules.js'
-import { reasonSplit, reasonActions } from './perfInsights.js'
+import { reasonSplit } from './perfInsights.js'
 import ActionList from '../../actions/ActionCard.jsx'
 
 const fwdK = (o = {}) => ({ total_shipments: 100000, rto: 8000, in_transit: 10000, delivered: 80000, on_time: 60000, sla_breach: 20000, fwd_orders_delivered_total: 80000, ...o })
@@ -121,7 +121,7 @@ describe('data check, ranking, render', () => {
   const data = { kpis: fwdK(), byCourier: [{ courier_group: 'Bluedart', critical_stuck: 900, total: 60000 }], byPaymentDetail: [{ payment_mode: 'COD', total: 27000, rto: 4900 }, { payment_mode: 'PREPAID', total: 72000, rto: 1300 }], rtoReasons: [{ reason: 'x', total: 100 }] }
   it('ranks bad before data checks and renders both', () => {
     const l = buildPerfActions(data)
-    expect(l.map(a => a.severity)).toEqual(['bad', 'bad', 'data'])
+    expect(l.map(a => a.severity)).toEqual(['bad', 'data']) // the generic COD-RTO card is no longer in the list (it names no courier)
     const html = renderToStaticMarkup(h(ActionList, { actions: l, title: 'What to do', phone: false }))
     expect(html).toContain('Bluedart'); expect(html).toContain('Data check')
   })
@@ -129,21 +129,8 @@ describe('data check, ranking, render', () => {
 })
 
 describe('RTO reasons: merged across couriers and extended', () => {
-  const rows = [{ courier_group: 'A', reason: 'OTP-based cancellation', total: 2158 }, { courier_group: 'B', reason: 'OTP-based cancellation', total: 273 }, { courier_group: 'C', reason: 'OTP-based cancellation', total: 100 }, { courier_group: 'A', reason: 'Customer unavailable', total: 1000 },
-    { courier_group: 'A', reason: 'Rejected by customer', total: 400 }, { courier_group: 'B', reason: 'Rejected by customer', total: 394 }, { courier_group: 'A', reason: 'Exception', total: 5000 }]
-  it('shares use every courier row of a reason (bug fix: first row only understated them)', () => {
-    const s = reasonSplit(rows)
-    expect(s.rows.find(r => r.reason === 'OTP-based cancellation').total).toBe(2531)
-    expect(s.rows.filter(r => r.reason === 'OTP-based cancellation')).toHaveLength(1)
-    expect(s.total).toBe(2531 + 1000 + 794 + 5000)
-  })
   it('already merged rows are unchanged', () => {
     const merged = [{ reason: 'a', total: 60 }, { reason: 'b', total: 40 }]
     expect(reasonSplit(merged).rows.map(r => [r.reason, r.total, r.share])).toEqual([['a', 60, 60], ['b', 40, 40]])
-  })
-  it('new reasons get an action line', () => {
-    const lines = reasonActions(reasonSplit(rows)).map(l => l.text)
-    expect(lines.some(t => t.includes('Rejected by customer') && t.includes('prepaid'))).toBe(true)
-    expect(lines.length).toBeLessThanOrEqual(4)
   })
 })

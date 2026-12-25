@@ -217,8 +217,8 @@ export function oosReorderFirst(rows) {
   const money = v => inrShort(v).replace(' ', '\u00a0')
   return makeAction({
     id: 'inv-oos-reorder', page: 'inventory', severity: 'bad', owner: 'Supply', perm: PERM.health, nav: navTo('health'),
-    problem: `${n0(list.length)} selling SKUs are out of stock: ${money(loss)} of sales lost so far and ${money(daily)} each day.`,
-    why: `The ${top.length} biggest SKUs carry ${pct0(topDaily / daily * 100)} of the daily loss; ${cat} is ${pct0(catV / topDaily * 100)} of those ${top.length}.`,
+    problem: `${n0(list.length)} selling SKUs are out of stock.`,
+    why: `${money(loss)} of sales lost so far and ${money(daily)} each day. The ${top.length} biggest SKUs carry ${pct0(topDaily / daily * 100)} of the daily loss; ${cat} is ${pct0(catV / topDaily * 100)} of those ${top.length}.`,
     action: `Reorder these first, in this order: ${nameList(top.map(r => `${lab(r)} (${money(r.dailyLoss)} a day)`), 3)}.`,
     impactInr: topDaily * WEEK, impactKind: 'loss', impactPer: 'week', // daily loss x 7: the stock-out keeps costing this each week
     button: exportButton('Export reorder-first list', () => top.map((r, i) => ({ Priority: i + 1, SKU: r.sku, Product: lab(r), Name: r.name || '', Category: r.category, 'Sub-category': r.subCategory, 'Days out of stock': r.daysOos, 'Avg daily sale': r.avgDailySale, ASP: r.asp, 'Loss per day': r.dailyLoss, 'Loss so far': r.lossToDate, 'Lead time (days)': r.leadTime ?? '', [`Suggested qty (${A.targetDays} days, before open POs / inbound)`]: Math.round((r.avgDailySale || 0) * A.targetDays) })), 'oos_reorder_first.csv'),
@@ -236,7 +236,7 @@ export function oosLongOut(rows) {
   const sorted = [...long].sort((a, b) => b.lossToDate - a.lossToDate)
   return makeAction({
     id: 'inv-oos-long', page: 'inventory', severity: 'warn', owner: 'Category', perm: PERM.health, nav: navTo('health'),
-    problem: `${n0(long.length)} SKUs have been out of stock for over ${OOS_RULES.longDays} days and carry ${pct0(loss / total * 100)} (${inrShort(loss)}) of the loss.`,
+    problem: `${n0(long.length)} SKUs have been out of stock for over ${OOS_RULES.longDays} days and carry ${pct0(loss / total * 100)} of the loss.`,
     why: noLead ? `${noLead} of them have no lead time in the item master, so no restock date is planned.` : `They have been out ${n0(sum(long, r => r.daysOos) / long.length)} days on average.`,
     action: `Decide for each: reorder or discontinue, and ask the supplier for a date. Biggest loss: ${nameList(sorted.map(r => `${lab(r)} (out ${r.daysOos} days, ${inrShort(r.lossToDate)})`), 3)}.`,
     impactInr: daily * WEEK, impactKind: 'loss', impactPer: 'week',
@@ -261,7 +261,7 @@ export function oosButStock(oosRows, skus) {
   const ready = rows.filter(x => (x.s.rtdInvt || 0) > 0)
   return makeAction({
     id: 'inv-oos-has-stock', page: 'inventory', severity: 'bad', owner: 'Ops', perm: PERM.health, nav: navTo('health'),
-    problem: `${n0(rows.length)} SKUs on the out-of-stock list still show ${n0(units)} units in the stock feed, costing ${inrShort(daily)} a day.`,
+    problem: `${n0(rows.length)} SKUs on the out-of-stock list still show ${n0(units)} units in the stock feed.`,
     why: `${ready.length} have ready-to-ship stock somewhere (${n0(sum(ready, x => x.s.rtdInvt))} units), so it is a transfer or a release, not a reorder.`,
     action: `Release or transfer the stock to a live warehouse: ${nameList(rows.map(x => `${lab({ ...x.s, ...x.r })} (${n0(x.s.totalInvt)} units at ${x.where?.location || '?'})`), 3)}. If the stock is not real, correct the feed.`,
     impactInr: daily * WEEK, impactKind: 'loss', impactPer: 'week',
@@ -294,7 +294,6 @@ export function buildHealthActions({ skus, locations, dead, oosRows } = {}) {
     leadLongerThanCover(skus, { skip: named, asp }),
     transferBeforeBuy(skus, { skip: named, asp }),
     rawNotReady(skus, { asp }),
-    allocationOffBand(locations),
     overstock(skus, locations, { deadSkus }),
     deadStock(dead),
   ].filter(Boolean)

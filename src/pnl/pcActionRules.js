@@ -43,7 +43,7 @@ export function buildProductCostActions(facts) {
   }
   const fx = facts.fx
   if (fx && fx.impact > 0 && fx.impact >= C.fxMinInr) {
-    push({ id: `pc-${source}-fx`, severity: 'warn', problem: `Exchange rate ${fx.roe?.toFixed(2)} vs ${fx.prevRoe?.toFixed(2)} the month before added ${inrShort(fx.impact)} to import cost (${facts.endM})`,
+    push({ id: `pc-${source}-fx`, severity: 'warn', problem: `Exchange rate ${fx.roe?.toFixed(2)} vs ${fx.prevRoe?.toFixed(2)} the month before pushed up import cost (${facts.endM})`,
       why: `On $${Math.round(fx.usd || 0).toLocaleString('en-IN')} of goods.`, action: 'Review hedging and the timing of the next import purchase orders.', owner: 'Finance', impactInr: fx.impact })
   }
 

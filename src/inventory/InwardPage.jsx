@@ -19,7 +19,6 @@ import FilterPicker from '../responsive/FilterPicker.jsx'
 import FullScreenTable from '../responsive/FullScreenTable.jsx'
 import FullScreenList from '../responsive/FullScreenList.jsx'
 import MasterTrendCard from '../responsive/MasterTrendCard.jsx'
-import ActionList from '../actions/ActionCard.jsx'
 import { usePublishActions } from '../actions/useActions.js'
 import { rankActions } from '../actions/actionModel.js'
 import { buildInwardActions } from './inventoryActionRules.js'
@@ -1019,8 +1018,6 @@ function InwardPageLegacy({ data, loading, error, status, invData, invLoading, f
           </div>
         </div>
       )}
-
-      {!loadingFirst && actions.length > 0 && <div className="inw-ac"><style>{'.inw-ac .ac-list{margin:0}'}</style><ActionList actions={actions} title="What to do" phone={isPhone || undefined} /></div>}
 
       {/* 2. Trend (desktop/laptop only — phone's trend is inside the master card above) + 3. Source mix */}
       {loadingFirst ? skel(isPhone ? 220 : 340) : data && (

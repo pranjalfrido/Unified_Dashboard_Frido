@@ -5,7 +5,6 @@
 import { ACTION_CUSTOMER as A, ACTION_RULES } from '../config/metricTargets.js'
 import { makeAction, dataCheck, segmentAtRiskMonthly, rankActions, exportButton, linkButton, inrShort, nameList } from '../actions/actionModel.js'
 import { fmtN, fmtUnit } from '../utils.js'
-import { ltvCacOnMargin, paybackMargin } from './customerDerive.js'
 import { buildSeries, dayStatus, chg, dayLabel, monthLabel, rangeLabel, prevPeriod } from './intel/intelModel.js'
 import { latestCohortM1 } from './customerRules.js'
 
@@ -27,44 +26,6 @@ export function customerActionCtx(data, start, end, today) {
 }
 
 const completeDays = ctx => buildSeries(ctx.data, 'daily', ctx.partial).filter(r => !r.partial)
-
-// Overview O1: LTV:CAC on margin under the bar. ₹ = the spend in scope that does not earn its keep on margin (estimate: margin is the fixed 35 %).
-function ltvCacCard(ctx) {
-  const { k } = ctx
-  const lm = ltvCacOnMargin(k)
-  if (lm == null || !(k.ltvCac > 0) || lm >= A.ltvCacMarginMin || !(k.totalCustomers >= 100)) return null
-  const m = Math.round(paybackMargin().margin * 100)
-  const meta = k.totalSpend > 0 ? k.metaSpend / k.totalSpend * 100 : 0
-  const impact = k.totalSpend > 0 ? perMonth(ctx, k.totalSpend * (1 - lm / A.ltvCacMarginMin)) : null
-  if (!minImpact(impact)) return null
-  return mk('overview', 'ltvcac', {
-    severity: 'warn', owner: 'Marketing',
-    problem: `Each new customer earns back only ${lm.toFixed(2)}x its acquisition cost on margin (bar ${A.ltvCacMarginMin}x), against ${k.ltvCac.toFixed(2)}x on revenue.`,
-    why: `Estimate: 12-month revenue per customer (${fmtUnit(k.ltv12)}) at a fixed ${m}% margin, not the P&L margin, against a CAC of ${fmtUnit(k.cac)}${meta >= 50 ? `; ${meta.toFixed(0)}% of the ${Cr(k.totalSpend)} spend is Meta` : ''}.`,
-    action: `Cut CAC (now ${fmtUnit(k.cac)}) or lift AOV and repeat before scaling spend further.`,
-    impactInr: impact, impactKind: 'atRisk', impactPer: 'month', button: linkButton('Open Ads', { page: 'ads' }),
-  })
-}
-
-// Overview O2: spend and acquisition both stepped down inside the range. Honours the 14-complete-day guard (silent below it).
-function stepDownCard(ctx) {
-  const days = completeDays(ctx), w = A.stepWindow
-  if (days.length < A.stepMinDays) return null
-  const first = days.slice(0, w), last = days.slice(-w)
-  const sum = (rows, f) => rows.reduce((s, r) => s + (r[f] || 0), 0) / rows.length
-  const s0 = sum(first, 'spend'), s1 = sum(last, 'spend'), n0 = sum(first, 'newC'), n1 = sum(last, 'newC')
-  const sc = chg(s1, s0), nc = chg(n1, n0)
-  if (sc == null || nc == null || sc > -A.stepPct || nc > -A.stepPct) return null
-  // ₹ = first orders lost a month at the new daily rate: (new customers a day before - now) x AOV x 30. Estimate.
-  const stepLoss = (n0 - n1) * (ctx.k.aov || 0) * 30
-  return mk('overview', 'stepdown', {
-    severity: 'warn', owner: 'Marketing',
-    problem: `Ad spend fell ${Math.abs(sc).toFixed(0)}% inside the range (${inrShort(s0)} to ${inrShort(s1)} a day from ${dayLabel(last[0].key)}) and new customers fell ${Math.abs(nc).toFixed(0)}% with it (${fmtN(Math.round(n0))} to ${fmtN(Math.round(n1))} a day).`,
-    why: `Acquisition followed spend: CAC went ${fmtUnit(s0 / n0)} to ${fmtUnit(s1 / n1)} a customer, so the drop is budget, not efficiency.`,
-    action: `Confirm the cut was planned (post-sale); if not, restore the daily budget from ${dayLabel(last[0].key)}.`,
-    impactInr: minImpact(stepLoss) && stepLoss > 0 ? stepLoss : null, impactKind: 'loss', impactPer: 'month', button: linkButton('Open Ads', { page: 'ads' }),
-  })
-}
 
 // Acquisition A1: CAC up while ROAS down (the watchlist rule, as an action).
 function cacUpCard(ctx) {
@@ -147,7 +108,7 @@ function cannotLoseCard(ctx) {
   if (!r || !(r.customers >= A.cannotLoseMinCustomers)) return null
   return mk('rfm', 'cannotlose', {
     severity: 'bad', owner: 'Marketing',
-    problem: `${fmtN(r.customers)} former best customers have gone quiet: they hold ${Cr(r.totalRevenue || 0)} of 12-month revenue (${fmtUnit(r.avgRevenue || 0)} each, ${r.avgFrequency ?? '-'} orders, last order ${Math.round(r.avgRecency || 0)} days ago on average).`,
+    problem: `${fmtN(r.customers)} former best customers have gone quiet: ${fmtUnit(r.avgRevenue || 0)} each, ${r.avgFrequency ?? '-'} orders, last order ${Math.round(r.avgRecency || 0)} days ago on average.`,
     why: `The ₹ shown is ${Math.round(ACTION_RULES.segmentChurnShare * 100)}% of the group's monthly revenue (${Cr(r.totalRevenue || 0)} over 12 months), not a recovery forecast. Counts are customers with an order in the last 12 months.`,
     action: 'Run a personal win-back (call or WhatsApp from the team) for this group before any discount mailer.',
     impactInr: segmentAtRiskMonthly(r.totalRevenue || 0), impactKind: 'value',
@@ -181,7 +142,7 @@ function othersCheck(ctx) {
   const tot = rfm.reduce((s, r) => s + (r.totalRevenue || 0), 0)
   if (!o || !(tot > 0) || (o.totalRevenue || 0) / tot * 100 < A.othersMinSharePct) return null
   return dc('rfm', 'others', {
-    problem: `${fmtN(o.customers)} customers sit in an undefined RFM bucket ("Others") holding ${Cr(o.totalRevenue || 0)}, ${((o.totalRevenue || 0) / tot * 100).toFixed(1)}% of 12-month revenue.`,
+    problem: `${fmtN(o.customers)} customers sit in an undefined RFM bucket ("Others") holding ${((o.totalRevenue || 0) / tot * 100).toFixed(1)}% of 12-month revenue.`,
     why: 'Their recency and frequency fall outside the segment rules, so no action above covers them.',
     action: '',
   })
@@ -218,8 +179,8 @@ function deepDiscountCard(ctx) {
     problem: `${nameList(deep.map(r => r.category), 3)} sell on discount: ${deep.map(r => `${r.category} ${r.discountedOrderPct}% of orders at ${r.avgDiscPct}% off`).join(', ')}.`,
     why: `Estimate: about ${inrShort(impact)} a month of discount given on these orders (period total scaled to 30 days) (orders x discounted share x AOV x average discount).${bestRest && bestRest.repeatOrderPct != null ? ` Their repeat order share (${deep.map(r => `${r.repeatOrderPct}%`).join(' / ')}) is not above ${bestRest.category} at ${bestRest.repeatOrderPct}% on ${bestRest.avgDiscPct}% off.` : ''}`,
     action: `Cap the discount depth on ${nameList(deep.map(r => r.category), 3)}, starting with the deepest (${deep[0].category}, ${deep[0].avgDiscPct}% off).`,
-    impactInr: impact, impactKind: 'loss', impactPer: 'month',
-    button: exportButton('Export category discounts', (ctx.data.categoryDiscountAnalysis || []).map(r => ({ Category: r.category, Orders: r.totalOrders, 'Discounted orders %': r.discountedOrderPct, 'Avg discount %': r.avgDiscPct, AOV: r.aov, 'Repeat order %': r.repeatOrderPct })), 'customer_category_discounts.csv'),
+    impactInr: impact, impactKind: 'discount', impactPer: 'month', // the discount GIVEN on those orders, not a loss
+    button: linkButton('Open Spend & discounts', { page: 'customer' }, { tab: 'spend' }),
   })
 }
 
@@ -235,7 +196,7 @@ function partialCheck(ctx) {
 
 export function buildCustomerActions(ctx) {
   if (!ctx?.data) return []
-  const fns = [ltvCacCard, stepDownCard, cacUpCard, costlyDaysCard, m1Card, dueCard, cannotLoseCard, migrationCard, othersCheck, discountGapCard, deepDiscountCard, partialCheck]
+  const fns = [cacUpCard, costlyDaysCard, m1Card, dueCard, cannotLoseCard, migrationCard, othersCheck, discountGapCard, deepDiscountCard, partialCheck]
   return rankActions(fns.map(f => { try { return f(ctx) } catch { return null } }).filter(Boolean))
 }
 

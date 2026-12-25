@@ -27,12 +27,13 @@ export const loadActionsSummary = () => {
 }
 export const resetActionsSummary = () => { _req = null }
 
-export function useActionsSummary() {
+export function useActionsSummary(enabled = true) {
   const [s, setS] = useState(null)
   useEffect(() => {
+    if (!enabled) return undefined
     let live = true
     loadActionsSummary().then(j => { if (live && j) setS(j) })
     return () => { live = false }
-  }, [])
+  }, [enabled])
   return s
 }

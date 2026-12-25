@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { buildAdsActions, adsActionInput, saleOverlap, prevWindow } from './adsActionRules.js'
 import { computeAdsRules } from './adsData.js'
 import { rankActions } from '../actions/actionModel.js'
-import AdsActions from './AdsActions.jsx'
 
 const fmt = v => `₹${Math.round(v)}`
 const row = (sub, spend, revenue, cat = 'Cat') => ({ category: cat, subCategory: sub, spend, revenue, roas: spend > 0 ? revenue / spend : 0 })
@@ -126,9 +123,3 @@ describe('data check and ranking', () => {
   })
 })
 
-describe('render', () => {
-  it('draws the card list', () => {
-    const html = renderToStaticMarkup(createElement(AdsActions, { model: { tab: null, start: '2026-12-01', end: '2026-12-11', watch: computeAdsRules({ rows: [row('A', 400000, 2000000)], beRoasByProd: { A: 6 }, fmt }), productRows: [row('A', 400000, 2000000)], beByProd: { A: 6 } } }))
-    expect(html).toContain('What to do'); expect(html).toContain('Lower bids or pause ads on A')
-  })
-})

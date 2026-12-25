@@ -1,16 +1,13 @@
 // Courier allocation phone view: Overview (forward and return pickups).
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import { pct, pct0, days } from '../allocData.js'
 import { overviewLines } from '../allocInsightRules.js'
-import ActionList from '../../actions/ActionCard.jsx'
-import { standsWithoutActions, allocFocus } from '../allocActionRules.js'
-import { navigateAction } from '../../actions/actionNav.js'
 import {
-  overviewHead, weekRows, weekTotals, ruleTitle, ruleFromTo, ruleEffect, sureToneOf, fmtCount, fmtRsSigned, fmtSigned, phoneText, winLabel, accountRows, ALERT_LABEL, monthBars,
+  overviewHead, weekRows, weekTotals, ruleTitle, ruleFromTo, ruleEffect, sureToneOf, fmtCount, fmtRsSigned, fmtSigned, phoneText, winLabel, accountRows, ALERT_LABEL, monthBars, alertRows,
 } from '../allocMobileModel.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
-import { Slot, Row, Pill, MonthBars, SplitBar, Note, CardCount, Empty } from './Parts.jsx'
+import { Slot, Row, Pill, ChipsRow, MonthBars, SplitBar, Note, CardCount, Empty } from './Parts.jsx'
 import { M, useAlloc } from './ctx.js'
 
 const SEV_TONE = { r: 'bad', w: 'watch', n: 'neutral' }
@@ -44,8 +41,8 @@ export function OverviewFwd() {
 }
 
 function Stands() {
-  const { ov, meta, actions } = useAlloc()
-  const lines = useMemo(() => standsWithoutActions(overviewLines(ov, meta), actions), [ov, meta, actions])
+  const { ov, meta } = useAlloc()
+  const lines = useMemo(() => overviewLines(ov, meta), [ov, meta])
   if (!lines.length) return null
   return (
     <Card title="What stands out" right={<CardCount>{winLabel(meta)} {meta.window.end.slice(0, 4)}</CardCount>}>
@@ -82,17 +79,19 @@ function WeekCard() {
 }
 
 function AlertsCard() {
-  const { errs, retry, rf, actions, goTab, openAcct } = useAlloc()
-  const onNav = (nav, f) => {
-    if (nav?.page && nav.page !== 'courier-allocation') { navigateAction(nav, f); return }
-    const x = allocFocus(f)
-    if (x?.acct) openAcct(x.acct); else if (x?.tab) goTab(x.tab)
-  }
+  const { ov, meta, rf, errs, retry, openList } = useAlloc()
+  const alerts = useMemo(() => alertRows(ov, meta, rf), [ov, meta, rf])
+  const [sev, setSev] = useState('all')
+  const cnt = s => alerts.filter(a => a.sev === s).length
+  const shown = alerts.filter(a => sev === 'all' || a.sev === sev)
   return (
-    <>
+    <Card title="Alerts" right={<CardCount>{alerts.length} open</CardCount>}>
+      <ChipsRow label="Severity" value={sev} onChange={setSev} options={[{ id: 'all', label: 'All', n: alerts.length }, { id: 'r', label: ALERT_LABEL.r, n: cnt('r') }, { id: 'w', label: ALERT_LABEL.w, n: cnt('w') }, { id: 'n', label: ALERT_LABEL.n, n: cnt('n') }]} />
       {errs.rf && !rf && <Note style={{ marginTop: 0, marginBottom: 6 }}>Alerts based on the rule proposals could not load. <button type="button" onClick={() => retry(['rf'])} style={{ border: 'none', background: 'none', padding: 0, color: M.green, fontWeight: 700, fontSize: 12, textDecoration: 'underline', fontFamily: 'var(--font)', cursor: 'pointer' }}>Try again</button></Note>}
-      <ActionList actions={actions} phone title="What to do" handlers={{ onNav }} />
-    </>
+      {shown.slice(0, 3).map((a, i, arr) => <AlertRow key={a.key} a={a} last={i === arr.length - 1} />)}
+      {!shown.length && <Empty>No alerts in this group.</Empty>}
+      {shown.length > 3 && <ShowAllButton onClick={() => openList('alerts', sev)}>Show all {shown.length} →</ShowAllButton>}
+    </Card>
   )
 }
 export function AlertRow({ a, last }) {

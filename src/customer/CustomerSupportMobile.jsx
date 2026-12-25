@@ -23,7 +23,6 @@ import {
 import { yesterdayStillLoading, SUPPORT_LOAD_NOTE } from './supportModel.js'
 import { CardState, MReloadVeil } from '../shell/Skeleton.jsx'
 import { daysOfPeriod, istYesterdayKey } from './supportParity.js'
-import ActionList from '../actions/ActionCard.jsx'
 
 // Customer Support below 1024px (CUSTOMER_MASTER_PLAN.md Part B §B4 / B4a / B4b, mockups/customer_mockup.html).
 // Display only. Everything is read from the laptop's own model (supportModel.js): the Detailed KPI sheets
@@ -126,7 +125,6 @@ export default function CustomerSupportMobile(p) {
         <MasterTrendCard metrics={metrics} rawRows={rows} groupTrend={r => r} start={rows[0]?.date} end={rows.at(-1)?.date} granularity={gran} layout={layout}
           note={grain === 'day' ? `Change vs the same weekday last week (${prevLbl || '—'})` : `Change vs the previous ${grain}; the latest ${grain} may be partial`} />
       </div>
-      {p.actions?.length > 0 && <div style={dim}><ActionList actions={p.actions} phone title="What to do" className="cs-ac mc" /><style>{".ac-list.mc{margin:0}"}</style></div>}
       {watch && <div style={dim}><WatchlistCard result={watch} channel="Support" variant="mobile" title="Support watchlist" onOpenRule={id => go(watch.rules.find(r => r.id === id)?.target)} /></div>}
 
       <section id="csm-volume" style={{ display: 'flex', flexDirection: 'column', gap: 12, ...dim }}>

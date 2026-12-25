@@ -136,7 +136,7 @@ export default function CourierAllocMobile() {
   const acc = acct ? { row: (ov.account_health || []).find(a => a.account_code === acct) } : null
   const accData = acct ? d[`a:${acct}`] : null
   const ctx = {
-    d, errs, retry, ov, meta, F, rf: d.rf, actions, warehouses, layout,
+    d, errs, retry, ov, meta, F, rf: d.rf, warehouses, layout,
     openRule: r => setRule(r), openRevRule: r => setRevRule(r), openAcct, openContract: c => setContract(c), openList, goTab,
   }
 

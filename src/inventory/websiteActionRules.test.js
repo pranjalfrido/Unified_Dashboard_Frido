@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createElement as h } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { buildWebsiteActions, websiteLists } from './websiteActionRules.js'
-import WebsiteActions from './WebsiteActions.jsx'
 
 const s = (sku, o = {}) => ({ sku, subCategory: 'Sub', stockStatus: 'Sufficient', websiteStatus: 'Stock Out', rtdInvt: 300, totalInvt: 300, avgSale: 5, d2cUnits365: 10, ...o })
 const ids = a => a.map(x => x.id)
@@ -35,12 +32,6 @@ describe('website vs warehouse actions', () => {
     expect(buildWebsiteActions({ skus: [s('A'), s('B')] }).some(x => x.id === 'website-d2c-missing')).toBe(false)
   })
   it('nothing for an empty feed', () => { expect(buildWebsiteActions({ skus: [] })).toEqual([]); expect(ids(buildWebsiteActions({ skus: [s('A', { websiteStatus: 'Live' })] }))).toEqual([]) })
-  it('renders on desktop and phone', () => {
-    const a = buildWebsiteActions({ skus: [s('A')] })
-    expect(renderToStaticMarkup(h(WebsiteActions, { actions: a }))).toMatch(/Website vs warehouse: what to do/)
-    expect(renderToStaticMarkup(h(WebsiteActions, { actions: a, phone: true }))).toMatch(/class="ac ph /)
-    expect(renderToStaticMarkup(h(WebsiteActions, { actions: [] }))).toBe('')
-  })
 })
 
 describe('round 3: website ₹ basis', () => {

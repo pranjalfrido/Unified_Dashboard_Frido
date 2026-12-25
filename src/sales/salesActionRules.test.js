@@ -1,9 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { createElement as h } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { buildSalesActions, buildReturnAnalysisActions, saleGuard, reasonAction, paceAction, skuChanges, daysIn } from './salesActionRules.js'
 import { rankActions } from '../actions/actionModel.js'
-import SalesActions from './SalesActions.jsx'
 
 const range = { start: '2026-12-01', end: '2026-12-11' }
 const normalPrev = { start: '2026-11-11', end: '2026-11-21' } // overlaps only 2 days of the Black Friday window
@@ -187,13 +184,6 @@ describe('ranking and render', () => {
   it('bad before warn before data checks', () => {
     const l = rankActions(build([ch({ cur: { rev: 8e6, orders: 6400 }, ret: { value: 24, limit: 20 }, subCatMap: {}, daily: [{ date: '2026-12-09', orders: 40, rev: 1 }, { date: '2026-12-11', orders: 0, rev: 0 }] })]))
     expect(l.map(a => a.severity)).toEqual([...l.map(a => a.severity)].sort((a, b) => ['bad', 'warn', 'good', 'data'].indexOf(a) - ['bad', 'warn', 'good', 'data'].indexOf(b)))
-  })
-  it('renders the list on desktop and phone, and nothing when empty', () => {
-    const l = build([ch({ cur: { rev: 8e6, orders: 6400 } })])
-    expect(renderToStaticMarkup(h(SalesActions, { actions: l }))).toMatch(/Amazon gross -20\.0%/)
-    const ph = renderToStaticMarkup(h(SalesActions, { actions: l, phone: true }))
-    expect(ph).toMatch(/class="ac ph /)
-    expect(renderToStaticMarkup(h(SalesActions, { actions: [] }))).toBe('')
   })
 })
 

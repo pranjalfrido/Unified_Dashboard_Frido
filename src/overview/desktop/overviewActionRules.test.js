@@ -13,21 +13,19 @@ describe('Overview stock card', () => {
     expect(a.action).toContain('before open POs / inbound')
     expect(a.impactInr).toBe(40 * 500 * 7) // avg sale x own ASP (rev / units) x 7
   })
-  it('no ₹ when no ASP is computable', () => {
-    const [a] = attentionToActions([{ id: 'stock', title: 't', severity: 'bad', impact: null, lines: [] }], { inv, skuRows: [] })
-    expect(a.impactInr == null).toBe(true)
+  it('no SKU to name (no sales rows) = no card: an action without a named product is not shown', () => {
+    expect(attentionToActions([{ id: 'stock', title: 't', severity: 'bad', impact: null, lines: [] }], { inv, skuRows: [] })).toEqual([])
   })
 })
 
 describe('Overview ₹ basis', () => {
   const inv = { skus: [{ sku: 'S1', stockStatus: 'Critical', avgSale: 10 }] }
-  it('drop and returns = loss per week (range total / days x 7); stock = atRisk per week; growth keeps its ₹ as upside', () => {
+  it('stock = atRisk per week; growth keeps its ₹ as upside; generic drop / returns cards are not built', () => {
     const cards = [{ id: 'drop-amazon', severity: 'bad', impact: 700000, title: 'd' }, { id: 'returns', severity: 'bad', impact: 1400000, title: 'r', lines: [] }, { id: 'stock', severity: 'bad', impact: 1, title: 's' }, { id: 'grow-ebo', severity: 'good', impact: 5, title: 'g' }]
     const a = Object.fromEntries(attentionToActions(cards, { inv, skuRows: [{ sku: 'S1', rev: 1000, units: 10 }], days: 7 }).map(x => [x.id, x]))
-    expect(a['ov-drop-amazon']).toMatchObject({ impactInr: 700000, impactKind: 'loss', impactPer: 'week' })
-    expect(a['ov-returns']).toMatchObject({ impactInr: 1400000, impactKind: 'loss', impactPer: 'week' })
+    expect(a['ov-drop-amazon']).toBeUndefined() // generic "channel down" / "returns" cards name no SKU: the Sales rules give the named ones
+    expect(a['ov-returns']).toBeUndefined()
     expect(a['ov-stock']).toMatchObject({ impactKind: 'atRisk', impactPer: 'week' })
     expect(a['ov-grow-ebo'].impactInr).toBeGreaterThan(0); expect(a['ov-grow-ebo'].severity).toBe('good')
-    expect(attentionToActions([cards[0]], {})[0]).toMatchObject({ impactKind: 'loss', impactPer: 'once' })
   })
 })

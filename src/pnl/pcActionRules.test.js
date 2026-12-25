@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { buildProductCostActions } from './pcActionRules.js'
-import PcActions from './pcActions.jsx'
 
 const facts = (o = {}) => ({ source: 'overall', endM: 'Nov 2026', rangeL: 'Jun – Nov 2026', endPartial: false, weak: [], up: null, vend: { saving: 0, list: [] }, noBom: null, gap: null, cards: [], ...o })
 const weakRows = [{ k: 'FR-A', pct: 62, rev60: 4000000 }, { k: 'FR-B', pct: 55, rev60: 2000000 }, { k: 'FR-C', pct: 51, rev60: 900000 }]
@@ -48,11 +45,5 @@ describe('product cost actions', () => {
     const a = buildProductCostActions(facts({ source: 'import', pend: { count: 5, goods: 2500000 }, flag: { count: 2, pct: 20 }, cards: [{ key: 'unallocated', count: 4, value: 300000 }, { key: 'zeroDuty', count: 3, value: 1 }], noBom: { sub: 'Mat', revenue60: 900000 }, gap: { k: 'GP1', varPct: -18 } }))
     expect(a).toHaveLength(1); expect(a[0].severity).toBe('data'); expect(a[0].owner).toBe('Data'); expect(a[0].impactInr).toBe(null)
     expect(a[0].why).toMatch(/5 import shipments/); expect(a[0].why).toMatch(/GP1/)
-  })
-  it('renders on desktop and phone, falls back when nothing fires', () => {
-    const f = facts({ weak: weakRows })
-    expect(renderToStaticMarkup(createElement(PcActions, { facts: f }))).toContain('data-testid="action-card"')
-    expect(renderToStaticMarkup(createElement(PcActions, { facts: f, phone: true }))).toContain('ac ph')
-    expect(renderToStaticMarkup(createElement(PcActions, { facts: facts(), fallback: () => createElement('i', null, 'old card') }))).toContain('old card')
   })
 })

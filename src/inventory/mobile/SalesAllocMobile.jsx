@@ -15,7 +15,6 @@ import ShipFromCard from './ShipFromCard.jsx'
 import { momentum3 } from '../desktop/sales/salesInsights.js'
 import { fmtUnitsShort } from '../desktop/shared/ivFormat.js'
 import { rangeLabel, healthIndex, buildFlow, flowSummary, flowLists, regionTable, biggestSwap } from '../desktop/sales/salesModel.js'
-import ActionList from '../../actions/ActionCard.jsx'
 import { usePublishActions } from '../../actions/useActions.js'
 import { rankActions } from '../../actions/actionModel.js'
 import { buildSalesAllocActions } from '../inventoryActionRules.js'
@@ -127,7 +126,6 @@ export default function SalesAllocMobile({ fd, filters, dateFilters, revenueAvai
   return (
     <div className="inv-mobile sa-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, flex: 1, background: M.bg, color: M.ink, padding: '12px max(12px, var(--safe-right)) 24px max(12px, var(--safe-left))' }}>
       <MasterCard fd={fd} revenueAvailable={revenueAvailable} dateFilters={dateFilters} layout={layout} />
-      <ActionList actions={actions} title="What to do" phone />
       <ShipFromCard fd={fd} invData={invData} rangeText={rangeLabel(dateFilters?.start, dateFilters?.end)} revenueAvailable={revenueAvailable} />
       <PairsCard rows={locationRows} />
       <ContributionCard channels={channels} categories={categories} revenueAvailable={revenueAvailable} />

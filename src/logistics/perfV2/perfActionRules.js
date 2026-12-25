@@ -195,7 +195,7 @@ export function reasonCoverageCheck(data) {
 
 export function buildPerfActions(data, range) {
   if (!data?.kpis?.total_shipments) return []
-  const list = [rtoAboveMixAction, stuckAction, eddZoneAction, codRtoAction, reverseCancelledAction, reverseSlowAction, ndrOpenAction, reasonCoverageCheck].map(f => f(data, range)).filter(Boolean)
+  const list = [rtoAboveMixAction, stuckAction, eddZoneAction, reverseCancelledAction, reverseSlowAction, ndrOpenAction, reasonCoverageCheck].map(f => f(data, range)).filter(Boolean)
   return rankActions(list)
 }
 export { inrShort }

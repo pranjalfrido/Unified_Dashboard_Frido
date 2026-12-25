@@ -75,14 +75,14 @@ export function buildAdsActions(m) {
   const lossItems = (rules.loss?.items || []).filter(x => x.impact < 0)
   if (lossItems.length) {
     const sorted = [...lossItems].sort((p, q) => p.impact - q.impact)
-    const total = -sorted.reduce((s, x) => s + x.impact, 0), spend = sorted.reduce((s, x) => s + (x.row.spend || 0), 0)
+    const total = -sorted.reduce((s, x) => s + x.impact, 0)
     const weekly = wk(total, days)
     const top = sorted[0], be = m.beByProd?.[top.row.subCategory]
     const cut3 = sorted.slice(0, 3).reduce((s, x) => s - x.impact, 0)
     if (weekly >= ACTION_RULES.minImpactInr) {
       out.push(makeAction({
         ...b, id: `ads-loss-products-${scopeTag}`, severity: 'bad',
-        problem: `${lbl(m, `${sorted.length} product${sorted.length === 1 ? '' : 's'} spend more on ads than they earn`)}: ${inrShort(total)} lost after ads on ${inrShort(spend)} spend (${rangeTxt})`,
+        problem: `${lbl(m, `${sorted.length} product${sorted.length === 1 ? '' : 's'} spend more on ads than they earn`)} (${rangeTxt})`,
         why: `${top.row.subCategory} is the biggest: ${x2(top.row.roas)} against a ${be != null && Number.isFinite(be) ? x2(be) : 'CM1 ≤ 0'} breakeven on ${inrShort(top.row.spend)} spend; the top 3 hold ${Math.round(cut3 / total * 100)}% of the loss.`,
         action: `Lower bids or pause ads on ${nameList(sorted.map(x => x.row.subCategory), N)} until ROAS clears breakeven.`,
         impactInr: weekly, impactKind: 'loss', impactPer: 'week',
@@ -98,10 +98,10 @@ export function buildAdsActions(m) {
     const all = [...prodItems, ...units].map(x => ({ ...x, weekly: wk(x.spend, days) })).sort((p, q) => q.spend - p.spend)
     const kept = keep(all)
     if (kept.length) {
-      const total = kept.reduce((s, x) => s + x.spend, 0), weekly = kept.reduce((s, x) => s + x.weekly, 0)
+      const weekly = kept.reduce((s, x) => s + x.weekly, 0)
       out.push(makeAction({
         ...b, id: `ads-no-sales-${scopeTag}`, severity: 'bad',
-        problem: `${lbl(m, `${kept.length} ${pl(kept.length, 'line', 'lines')} ${pl(kept.length, 'spent', 'spent')} ${inrShort(total)} and returned no sales`)} (${rangeTxt})`,
+        problem: `${lbl(m, `${kept.length} ${pl(kept.length, 'line', 'lines')} ${pl(kept.length, 'spent', 'spent')} ad money and returned no sales`)} (${rangeTxt})`,
         why: `${kept[0].name} is the biggest: ${inrShort(kept[0].spend)} spent for zero revenue${kept[0].platform ? ` on ${kept[0].platform}` : ''}. Meta and Google are not checked (they report no revenue).`,
         action: `Pause ${nameList(kept.map(x => x.name), N)}; turn ${pl(kept.length, 'it', 'them')} back on only with a fixed test budget.`,
         impactInr: weekly, impactKind: 'loss', impactPer: 'week',
@@ -118,11 +118,11 @@ export function buildAdsActions(m) {
     }).filter(Boolean).sort((p, q) => q.loss - p.loss)
     const kept = keep(below)
     if (kept.length) {
-      const loss = kept.reduce((s, x) => s + x.loss, 0), weekly = kept.reduce((s, x) => s + x.weekly, 0), top = kept[0]
+      const weekly = kept.reduce((s, x) => s + x.weekly, 0), top = kept[0]
       const unit = top.adType ? 'ad type' : 'campaign'
       out.push(makeAction({
         ...b, id: `ads-campaigns-below-be-${scopeTag}`, severity: 'warn',
-        problem: `${lbl(m, `${kept.length} ${unit}${kept.length === 1 ? '' : 's'} ${pl(kept.length, 'runs', 'run')} below breakeven ROAS`)}: ${inrShort(loss)} spent above what the margin covers (${rangeTxt})`,
+        problem: `${lbl(m, `${kept.length} ${unit}${kept.length === 1 ? '' : 's'} ${pl(kept.length, 'runs', 'run')} below breakeven ROAS`)} (${rangeTxt})`,
         why: `${top.name} returns ${x2(top.roas)} against a ${x2(top.be)} breakeven on ${inrShort(top.spend)} spend. ROAS is the platform's own attributed revenue ÷ spend, so it reads low next to the page's total-sales ROAS.`,
         action: `Cut budget or pause ${nameList(kept.map(x => x.name), N)}, and keep ${pl(kept.length, 'it', 'the ones')} only if ${pl(kept.length, 'it sells', 'they sell')} at the margin.`,
         impactInr: weekly, impactKind: 'loss', impactPer: 'week',
@@ -141,10 +141,10 @@ export function buildAdsActions(m) {
     }).filter(Boolean).sort((p, q) => q.extra - p.extra)
     const kept = keep(rows)
     if (kept.length) {
-      const extra = kept.reduce((s, x) => s + x.extra, 0), weekly = kept.reduce((s, x) => s + x.weekly, 0), top = kept[0]
+      const weekly = kept.reduce((s, x) => s + x.weekly, 0), top = kept[0]
       out.push(makeAction({
         ...b, id: `ads-spend-up-roas-down-${scopeTag}`, severity: sale ? 'warn' : 'bad',
-        problem: `${lbl(m, `${kept.length} product${kept.length === 1 ? '' : 's'} got more ad spend and a lower ROAS`)}: ${inrShort(extra)} more than ${prevLab}`,
+        problem: `${lbl(m, `${kept.length} product${kept.length === 1 ? '' : 's'} got more ad spend and a lower ROAS`)} than ${prevLab}`,
         why: `${top.row.subCategory}: spend ▲${Math.round(top.spendUp)}%, ROAS ${x2(top.roasPrev)} → ${x2(top.roasNow)} (▼${Math.abs(Math.round(top.roasDown))}%).${sale ? ` ${prevLab} was ${sale.name}, so part of the ROAS drop is the sale, not the ads.` : ''}`,
         action: sale ? `Hold ${nameList(kept.map(x => x.row.subCategory), N)} at today's budget and re-check after a normal week before adding more.` : `Return budget on ${nameList(kept.map(x => x.row.subCategory), N)} to last period's level.`,
         impactInr: weekly, impactKind: 'atRisk', impactPer: 'week',
@@ -217,7 +217,7 @@ export function buildAdsActions(m) {
     const share = m.unattributed / m.totalSpend
     out.push(dataCheck({
       ...b, id: `ads-unattributed-${scopeTag}`,
-      problem: `${(share * 100).toFixed(1)}% of ad spend (${inrShort(m.unattributed)}) is not linked to a product, above the ${Math.round(ADS_RULES.unattributedShare * 100)}% bar`,
+      problem: `${(share * 100).toFixed(1)}% of ad spend is not linked to a product, above the ${Math.round(ADS_RULES.unattributedShare * 100)}% bar`,
       why: un.length ? `Largest unlinked campaigns: ${nameList(un.slice(0, N).map(c => `${c.campaign} (${inrShort(c.spend)})`), N)}. No ₹ a week: it is unmapped spend, not a loss. Category and product ROAS ignore this spend.` : 'Category and product ROAS ignore this spend; the unlinked campaigns are in the Campaigns table.',
       action: 'Map these campaigns to products in the campaign master.',
       button: un.length ? exportButton('Export unlinked campaigns', () => un.map(c => ({ Platform: c.platform, 'Ad type': c.adType, Campaign: c.campaign, Spend: Math.round(c.spend) })), `${A.exportName}_unlinked_campaigns_${scopeTag}.csv`) : null,

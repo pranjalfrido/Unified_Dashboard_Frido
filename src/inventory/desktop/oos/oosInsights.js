@@ -2,7 +2,7 @@
 import { OOS_RULES as R, OOS_TEXT as T, INV_COMMON, SPARE_TEXT, makeDedupe, fill, evenFill } from '../../inventoryInsightRules.js'
 import { fmtInt, fmtRupee, fmtDay } from '../shared/ivFormat.js'
 
-export function oosLines({ rows, byCat, asOf, skip = null }) {
+export function oosLines({ rows, byCat, asOf }) {
   const out = []
   const total = rows.reduce((s, r) => s + (r.lossToDate || 0), 0)
   const daily = rows.reduce((s, r) => s + (r.dailyLoss || 0), 0)
@@ -33,6 +33,5 @@ export function oosLines({ rows, byCat, asOf, skip = null }) {
   const dayed = rows.filter(r => r.daysOos != null)
   if (dayed.length) spares.push({ id: 'sp-days', key: 'sp-days', tone: 'watch', w: 1, text: fill(SPARE_TEXT.avgDays, { n: fmtInt(rows.length), days: fmtInt(dayed.reduce((s, r) => s + r.daysOos, 0) / dayed.length) }) })
   const dd = makeDedupe()
-  const keep = l => !skip || !skip.has(l.id) // a line an action card now carries is dropped
-  return evenFill(dd(out.filter(keep)), dd(spares), R.maxLines)
+  return evenFill(dd(out), dd(spares), R.maxLines)
 }

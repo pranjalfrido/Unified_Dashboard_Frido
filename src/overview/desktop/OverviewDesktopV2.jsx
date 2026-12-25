@@ -1,5 +1,11 @@
-import TopActions from './TopActions.jsx'
-import { useTopActions } from './useTopActions.js'
+import NeedsAttention from './NeedsAttention.jsx'
+import { buildAttention } from './attentionRules.js'
+import { channelReturnPcts } from './overviewDesktopData.js'
+import { attentionLogistics } from './logisticsData.js'
+import { usePublishOverviewActions } from './useTopActions.js'
+import { useActionsList } from '../../actions/useActionsList.js'
+import { actionForAttention } from '../../actions/panelModel.js'
+import { openActions } from '../../actions/actionsUi.js'
 import HeadlineCard from '../../sales/desktop/HeadlineCard.jsx'
 import { SV2_CSS } from '../../sales/desktop/ui.jsx'
 import { useSalesPrev } from './useSalesPrev.js'
@@ -30,11 +36,24 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
   const fwd = useForwardLogistics(lrange, sec.logistics)
   const rev = useReverseLogistics(lrange, sec.logistics)
   const prevState = useSalesPrev(data, filters, prevLoaders) // same request the old trend card and the right column already share
-  // Top actions: this page's own cards (with Why / Action / Owner) plus the cross-page cards of public/actions-summary.json (built hourly from the cache), access-filtered, best 5
-  const actions = useTopActions({ data, filters, invSnapshotData, fwd, sec, can, prevState })
+  const cards = (() => {
+    const days = filters?.start && filters?.end ? Math.round((Date.parse(filters.end) - Date.parse(filters.start)) / 86400000) + 1 : 1
+    const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    return buildAttention({
+      chMap: data?.chMap, prevChMap: data?.prevChMap, chReturn: channelReturnPcts(data),
+      logistics: sec.logistics ? attentionLogistics(fwd) : null,
+      inv: sec.inventory && invSnapshotData ? { loaded: true, criticalLowCount: invSnapshotData.summary?.criticalLowCount || 0, skus: invSnapshotData.skus } : null,
+      skuRows: data?.skuRows, days, partial: !!filters?.end && filters.end >= t,
+    })
+  })()
+  // The Actions panel (top bar button): this page's own live cards go in through the store, the hourly cache is added by the panel itself.
+  usePublishOverviewActions({ data, filters, invSnapshotData, fwd, sec, prevState })
+  // A "Needs attention" card that has a matching action opens the panel on it; the others keep their link.
+  const panelList = useActionsList({ page: 'overview', can })
+  const matchOf = c => actionForAttention(c, panelList)
   return (
     <div style={{ width: '100%' }}>
-      <TopActions actions={actions} />
+      <NeedsAttention cards={cards} onOpen={onOpenPage} matchOf={matchOf} onFocus={openActions} />
       {sec.sales && <div className="ovh">
         <style>{HERO_CSS}</style>
         <div className="sv2"><style>{SV2_CSS}</style><HeadlineCard data={data} filters={filters} prevState={prevState} showPace={false} onOpenSales={() => onOpenPage('sales')} /></div>

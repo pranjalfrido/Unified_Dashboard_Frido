@@ -175,7 +175,6 @@ export const IV_CSS = `
 @media (min-width:1024px){.iv-headcard .iv-split{gap:4px}.iv-headcard .iv-split .r{line-height:1.2}.iv-headcard .iv-kpi{gap:2px}.iv-headcard .iv-kv{line-height:1.15}.iv-headcard .iv-kl{line-height:1.2}.iv-headcard .iv-gdiv{margin:12px 0 8px}}
 /* laptop fix c: Inward and Sales headline cards fit 560 px at 1366 (chart 200 px, tighter tiles) */
 @media (min-width:1024px){.iv-card.iv-compact{padding:16px 20px}.iv-compact .iv-split{padding:10px 14px;gap:2px}.iv-compact .iv-big{margin:2px 0 0}.iv-compact .iv-spk{margin:4px 0 2px;min-height:36px}.iv-compact .iv-spk svg{height:36px}.iv-compact .iv-kpi{padding:0 16px;gap:1px}.iv-compact .iv-krow{margin-top:4px!important}.iv-compact .iv-chartbar{margin:4px 0 0}.iv-compact .iv-split{padding:8px 14px;gap:0}.iv-compact .iv-leg{margin:0}}
-.iv-wrap .ac-list{margin:0}
 /* preview round A2: headline cards <= 500 px at 1366 (chart 160 px below 1440) */
 @media (min-width:1024px) and (max-width:1439px){.iv-headcard .iv-chart{height:160px!important}}
 `

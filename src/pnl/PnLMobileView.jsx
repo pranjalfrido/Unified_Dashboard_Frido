@@ -16,7 +16,6 @@ import WatchlistCard from '../responsive/WatchlistCard.jsx'
 import MarginMatrix from '../responsive/MarginMatrix.jsx'
 import { QUADRANTS } from '../responsive/marginMatrixPoints.js'
 import BiggestFixes from '../responsive/BiggestFixes.jsx'
-import ActionList from '../actions/ActionCard.jsx'
 import { usePublishActions } from '../actions/useActions.js'
 import { rankActions } from '../actions/actionModel.js'
 import { buildPnlActions } from './pnlActionRules.js'
@@ -489,8 +488,6 @@ export default function PnLMobileView({
       })()}
 
       {roomCard && <RoomCard view={{ ...roomCard, note: roomNote ? `${roomCard.note} ${roomNote}` : roomCard.note }} />}
-
-      {margin && !inProgress && <ActionList actions={actions} phone handlers={{ onSimulate: simulate || undefined }} title="What to do" sub="₹ impact is per month" />}
 
       {margin && (
         <WatchlistCard result={margin} channel={title} variant="mobile" onOpenRule={setRuleList}

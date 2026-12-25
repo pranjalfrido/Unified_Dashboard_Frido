@@ -100,7 +100,7 @@ export default function ImportView({ range, onEnd, tab, onSub, counts, onInfo, v
           <DLegend items={[['Goods', sc(0, TK.green)], ['Duty', sc(1, TK.green2)], ['Freight', sc(2, TK.green3)], ['CHA', sc(3, TK.green4)], ...(fRows ? [] : [['Goods not mapped to a SKU', TK.beige]])]} />
           <StackBars rows={landedRows} />
         </DCard>
-        <PcActions facts={sm.facts} att={att} fallback={() => <AttentionCard items={att} note={`${endM} · click for the list`} />} />
+        <><PcActions facts={sm.facts} /><AttentionCard items={att} note={`${endM} · click for the list`} /></>
       </DRow>
       <SkuTable id="pc-skus" source="import" rows={monthRows} skus={skus} srcRange={d.srcRange} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
         chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: { ...r, fc: (r.frt || 0) + (r.cha || 0) } })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}

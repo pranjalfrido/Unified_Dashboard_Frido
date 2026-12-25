@@ -50,7 +50,7 @@ import { publishPhoneHeaderExtras } from './shell/phoneHeaderExtras.js'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
 import { supabase } from './supabase.js'
 import { overviewSectionsFor, OVERVIEW_ALL_SECTIONS } from './overview/sectionAccess.js'
-import { registerActionRouter } from './actions/actionNav.js'
+import { registerActionRouter, takeActionFilters, subscribeActionNav } from './actions/actionNav.js'
 import { hasPermission, normalizeTabs, productCostSources, PC_KEYS } from './permissionTree.js'
 import { wantsSalesData, wantsAlerts, isRefused } from './fetchGate.js'
 import PnLPage from './pnl/PnLPage.jsx'
@@ -95,7 +95,6 @@ import { PerfHeadV2, PerfStripV2 } from './logistics/perfV2/PerfHeadV2.jsx'
 import { Callout, Bullets, TatSectionV2, WeightSectionV2, AgeingSectionV2, ReasonsSectionV2, NdrSectionV2 } from './logistics/perfV2/PerfSectionsV2.jsx'
 import { headlineBullets, courierCallouts } from './logistics/perfV2/perfInsights.js'
 import { buildPerfActions } from './logistics/perfV2/perfActionRules.js'
-import ActionList from './actions/ActionCard.jsx'
 import { usePublishActions } from './actions/useActions.js'
 import { PERF_SHORT } from './logistics/perfV2/perfShort.js'
 import { rangeShort } from './logistics/perfV2/perfFmt.js'
@@ -133,8 +132,8 @@ import SectionHeading from './shell/SectionHeading.jsx'
 import { plainTitle } from './shell/plainTitle.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, NEW_LAYOUT_DEFAULT } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
-import TopActions from './overview/desktop/TopActions.jsx'
-import { useTopActions } from './overview/desktop/useTopActions.js'
+import { usePublishOverviewActions } from './overview/desktop/useTopActions.js'
+import { ActionsPanelHost, ActionsButton, ActionsChip } from './actions/ActionsPanel.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
 import { useSalesActions, SalesActionsProvider } from './sales/useSalesActions.js'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
@@ -1246,7 +1245,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         {!data && !(error && !rawData && !staleData) && <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading logistics" /></div>}
         {error && !rawData && !staleData && <div style={{ padding: 12 }}><MSkeletonStack error={error} retry={fetchLogistics} /></div>}
         {data && (
-          <PerfMobile actions={perfActions} data={data} prevData={prevData} breakdownSrc={breakdownSrc} filters={filters} lFilters={lFilters}
+          <PerfMobile data={data} prevData={prevData} breakdownSrc={breakdownSrc} filters={filters} lFilters={lFilters}
             sc={{ cSelected, setCSelected, cPrimary, setCPrimary, cView, cDrill, cTier, setCTier, cPayment, setCPayment }}
             rtoAgeingBase={rtoAgeingBase} setRtoAgeingBase={setRtoAgeingBase} ndrPayFilter={ndrPayFilter} setNdrPayFilter={setNdrPayFilter} />
         )}
@@ -1377,7 +1376,6 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         )}
 
         {v2on && stands.length > 0 && <div className="xg-stcard"><h3>What stands out<span>{rangeShort(filters.start, filters.end)} vs the previous period</span></h3><Bullets items={stands} title="Highlights" /></div>}
-        {v2on && perfActions.length > 0 && <ActionList actions={perfActions} title="What to do" className="ac-desk" />}
         {/* ── Monthly Trend + Courier TAT ── */}
         {!v2on && <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />}
         <div style={{ display: v2on || secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
@@ -5378,11 +5376,14 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
     // Admins: "Live users (N)" is the last ⋯ item on every page (not in the green header itself).
     const liveItem = isAdmin ? { id: 'live-users', label: liveCount == null ? 'Live users' : `Live users (${liveCount})`, onSelect: () => setTimeout(() => setLiveOpen(true), 350) } : null
     const H = props => (
-      <div className="topnav m-header" data-page={page}>
-        <MobilePageHeader notifications={notifications} {...props} menu={liveItem ? { title: 'More', ...props.menu, items: [...(props.menu?.items || []), liveItem] } : props.menu} />
-        <AlertsSheet open={alertsOpen} onClose={() => setAlertsOpen(false)} alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
-        <LiveSheet isAdmin={isAdmin} open={liveOpen} onClose={() => setLiveOpen(false)} />
-      </div>
+      <>
+        <div className="topnav m-header" data-page={page}>
+          <MobilePageHeader notifications={notifications} {...props} menu={liveItem ? { title: 'More', ...props.menu, items: [...(props.menu?.items || []), liveItem] } : props.menu} />
+          <AlertsSheet open={alertsOpen} onClose={() => setAlertsOpen(false)} alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
+          <LiveSheet isAdmin={isAdmin} open={liveOpen} onClose={() => setLiveOpen(false)} />
+        </div>
+        <ActionsChip />
+      </>
     )
     if (page === 'inventory') {
       // INVENTORY_MOBILE_REDESIGN_PROMPT.md §1: sub-tabs in the header, no date picker on Health (a
@@ -5773,6 +5774,8 @@ function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav
   const fbk = useFeedback()
   useEffect(() => { if (!open) return; const t = setTimeout(fbk.ackNotices, 1500); return () => { clearTimeout(t); fbk.clearAcked() } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps -- acknowledge once per opening
   return (
+    <>
+    <ActionsButton />
     <div style={{ position: 'relative', flexShrink: 0 }}>
       <button
         ref={btnRef}
@@ -5815,6 +5818,7 @@ function AlertsBell({ alerts, targets = [], targetsAt, computedAt, userId, onNav
         </div>
       )}
     </div>
+    </>
   )
 }
 
@@ -6431,7 +6435,7 @@ function OverviewPage({ can, sections, accessFailed, hideSalesTrend = false, hid
   const ovLRange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
   const fwdM = useForwardLogistics(ovLRange, ovMobile && !!sec.logistics)
   const revM = useReverseLogistics(ovLRange, ovMobile && !!sec.logistics)
-  const topActionsM = useTopActions({ data, filters, invSnapshotData, fwd: fwdM, sec, can, prevState: salesPrevD }) // phone Top actions (same list as the desktop)
+  usePublishOverviewActions({ data, filters, invSnapshotData, fwd: fwdM, sec, prevState: salesPrevD, enabled: !hideSalesTrend }) // the Actions panel's Overview list (the V2 desktop page publishes its own)
 
   // Channel Scorecard, mobile: the desktop cards' own per-channel figures, pre-formatted.
   const scorecardChannels = sortedCh.map(([ch, v]) => {
@@ -6509,7 +6513,6 @@ function OverviewPage({ can, sections, accessFailed, hideSalesTrend = false, hid
     // Plain section labels (not collapsible): every section is always shown.
     return (
       <div className="ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 24 }}>
-        <TopActions actions={topActionsM} phone />
         {sec.sales && <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
           layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} fillLast
           note={ovHm?.partial ? <InfoStrip text={`Today is partial: ▲/▼ compare ${ovHm.k} complete day${ovHm.k === 1 ? '' : 's'} with the first ${ovHm.k} of the previous period, and today is left out of the pace.`} /> : null} />}
@@ -21586,6 +21589,12 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   useEffect(() => { registerActionRouter(goTo) }) // action-card buttons (src/actions) open pages through the same router
 
   const { page, sub: urlSub, sub2: urlSub2 } = parseUrl(location.pathname)
+  // An action's button can ask the Customer page for a tab (e.g. Spend & discounts): picked up when the page opens or, if it is already open, at once.
+  useEffect(() => {
+    const pick = () => { const f = takeActionFilters('customer'); if (f?.tab) setCustomerTab(f.tab) }
+    pick()
+    return subscribeActionNav(pick)
+  }, [page]) // eslint-disable-line react-hooks/exhaustive-deps -- setCustomerTab is a state setter
   const invTab = page === 'inventory' ? (urlSub || 'health') : 'health'
   const setInvTab = (tab) => goTo('inventory', tab)
   const defaultSalesTab = (() => {
@@ -22820,6 +22829,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     defaults: { sales: defaultSalesTab, pnl: defaultPnlTab, ads: defaultAdsPlatform },
     badges: { inventory: (invSnapshotData?.summary?.criticalLowCount || 0) > 0 ? { text: String(invSnapshotData.summary.criticalLowCount) } : null },
   })
+  const actionsCan = useMemo(() => (k => !!profile?.is_admin || hasPermission(allowedTabs, k)), [profile?.is_admin, allowedTabs]) // Actions panel: only the cards this person's access keys allow
   const pcHeaderV2 = newShell && page === 'pnl' && pnlActiveTab === 'product-cost'
   const costHeaderV2 = newShell && (page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received')
   const custHeaderV2 = newShell && (page === 'customer' || page === 'customer-support' || page === 'agent-activity')
@@ -22831,6 +22841,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   return (
     <div className={newShell ? 'app-shell nl' : 'app-shell'}>
       {newShell && <TableExportAuto root=".app-shell" skip={['/overview']} />}
+      <ActionsPanelHost page={page} can={actionsCan} phone={!bpShell.isDesktop} />
       {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">

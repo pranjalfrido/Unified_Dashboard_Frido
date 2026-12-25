@@ -3,15 +3,12 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   reorderTopSellers, transferBeforeBuy, overstock, deadStock, allocationOffBand, rawNotReady, leadLongerThanCover,
-  oosReorderFirst, oosLongOut, oosButStock, oosDataCheck, buildHealthActions, buildOosActions, coveredLines, HEALTH_LINE_COVERED, OOS_LINE_COVERED,
-  vendorRejection, overInwarded, unmappedVendors, buildInwardActions, buildIncomingActions, buildSalesAllocActions, salesCovered, INWARD_LINE_COVERED,
+  oosReorderFirst, oosLongOut, oosButStock, oosDataCheck, buildHealthActions, buildOosActions,
+  vendorRejection, overInwarded, unmappedVendors, buildInwardActions, buildIncomingActions, buildSalesAllocActions, salesCovered,
   aspMapOf,
 } from './inventoryActionRules.js'
 import { rankActions, isDataCheck } from '../actions/actionModel.js'
 import ActionList from '../actions/ActionCard.jsx'
-import { healthLines } from './desktop/health/healthInsights.js'
-import { oosLines } from './desktop/oos/oosInsights.js'
-import { inwardInsights } from './desktop/inward/inwardInsights.js'
 import { ACTION_INVENTORY as A } from '../config/metricTargets.js'
 
 const loc = (location, totalInvt, avgSale, stockStatus, extra = {}) => ({ location, totalInvt, avgSale, stockStatus, doi: avgSale ? Math.floor(totalInvt / avgSale) : null, rtdInvt: extra.rtdInvt ?? totalInvt, ...extra })
@@ -167,14 +164,6 @@ describe('Inward', () => {
     expect(buildInwardActions({ data }).some(isDataCheck)).toBe(true)
     expect(buildInwardActions({ data: {} })).toEqual([])
   })
-  it('the old rejection / unmapped sentences go when their card shows (same numbers elsewhere untouched)', () => {
-    const data = { kpis: { cur: { units: 238454, ratio: 0.99, rejected: 600, rejectionPct: 3.5 }, prev: { units: 389000 } }, vendors: v30, skus: [], sourceMix: [{ sourceType: 'Domestic', units: 150000, grns: 100 }, { sourceType: 'Unmapped', units: 18957, grns: 10 }] }
-    const acts = buildInwardActions({ data })
-    const skip = coveredLines(acts, INWARD_LINE_COVERED)
-    expect(inwardInsights(data).some(l => l.id === 'rejection')).toBe(true)
-    expect(inwardInsights(data, skip).some(l => l.id === 'rejection' || l.id === 'unmapped')).toBe(false)
-    expect(inwardInsights(data, skip).length % 2).toBe(0)
-  })
 })
 
 describe('Incoming (expected dates)', () => {
@@ -218,26 +207,6 @@ describe('ranking, line replacement, render', () => {
   it('ranks bad before warn and ₹ inside a severity; data checks last', () => {
     const acts = rankActions(buildOosActions({ rows: [{ sku: 'ZZ', name: null, category: 'Uncategorized', dailyLoss: 90000, lossToDate: 1e6, daysOos: 40 }] }))
     expect(acts.map(a => a.id)).toEqual(['inv-oos-reorder', 'inv-oos-data'])
-  })
-  it('Health: a sentence is dropped only when its card shows; counts stay even; numbers elsewhere untouched', () => {
-    const locations = [loc('PNQ', 505748, 2790, 'Excess', { allocationPct: 121 }), loc('GGN', 400000, 2731, 'Excess', { allocationPct: 168 }), loc('KOL', 20000, 900, 'Excess', { allocationPct: 85 })]
-    const skus = [sku('X1', { stockStatus: 'Excess', totalInvt: 15000, doi: 50 })]
-    const oosSummary = { skus: 107, loss: 9990000, daily: 520000 }
-    const acts = buildHealthActions({ skus, locations, dead: [], oosRows: [{ sku: 'q', category: 'c', dailyLoss: 90000, lossToDate: 1e6, daysOos: 5 }] })
-    const covered = coveredLines(acts, HEALTH_LINE_COVERED)
-    expect(covered.has('alloc')).toBe(true); expect(covered.has('excess')).toBe(true); expect(covered.has('oos')).toBe(true)
-    const before = healthLines({ locations, skus, dead: [], oosSummary }), after = healthLines({ locations, skus, dead: [], oosSummary, skip: covered })
-    expect(before.some(l => l.id === 'alloc')).toBe(true); expect(after.some(l => ['alloc', 'excess', 'oos'].includes(l.id))).toBe(false)
-    expect(after.length % 2).toBe(0)
-    // nothing covered -> the page is unchanged
-    expect(healthLines({ locations, skus, dead: [], oosSummary, skip: new Set() }).map(l => l.text)).toEqual(before.map(l => l.text))
-  })
-  it('OOS tab: per-day and long lines go when their cards show', () => {
-    const rows = Array.from({ length: 6 }, (_, i) => ({ sku: `S${i}`, category: 'Ergo', subCategory: 'x', daysOos: 40, dailyLoss: 20000, lossToDate: 800000, name: 'n' }))
-    const acts = buildOosActions({ rows })
-    const skip = coveredLines(acts, OOS_LINE_COVERED)
-    expect(oosLines({ rows, byCat: [['Ergo', 4800000]] }).some(l => l.id === 'perday')).toBe(true)
-    expect(oosLines({ rows, byCat: [['Ergo', 4800000]], skip }).some(l => l.id === 'perday' || l.id === 'long')).toBe(false)
   })
   it('renders desktop and phone cards with the problem, the action and the button', () => {
     const acts = buildHealthActions({ skus: [sku('A', { avgSale: 373, stockStatus: 'Critical', inventoryShort: 4303 })], locations: [], dead: [], oosRows: null })

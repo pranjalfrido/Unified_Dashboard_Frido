@@ -18,14 +18,14 @@ const days = n => Array.from({ length: n }, (_, i) => `2026-11-${String(i + 1).p
 describe('customer actions on the cached 1-11 Dec data', () => {
   const list = buildCustomerActions(ctxOf(real))
   it('fires the rules the audit expected', () => {
-    for (const id of ['overview:ltvcac', 'purchase:due', 'rfm:cannotlose', 'rfm:migration', 'spend:deep']) expect(ids(list)).toContain(`customer:${id}`)
+    for (const id of ['purchase:due', 'rfm:cannotlose', 'rfm:migration', 'spend:deep']) expect(ids(list)).toContain(`customer:${id}`)
   })
   it('migration carries a revenue-at-risk figure (customers slid x avg revenue of the segment left)', () => {
     const m = list.find(x => x.id === 'customer:rfm:migration')
     expect(m.impactInr == null || m.impactInr > 0).toBe(true)
   })
   it('every card with a rupee figure has an explicit valid kind and period', () => {
-    const KINDS = { 'overview:ltvcac': ['atRisk', 'month'], 'overview:stepdown': ['loss', 'month'], 'trends:cacup': ['loss', 'month'], 'trends:costly': ['loss', 'month'], 'cohort:m1': ['atRisk', 'once'], 'purchase:due': ['atRisk', 'once'], 'rfm:cannotlose': ['value', 'month'], 'rfm:migration': ['value', 'month'], 'spend:deep': ['loss', 'month'] }
+    const KINDS = { 'trends:cacup': ['loss', 'month'], 'trends:costly': ['loss', 'month'], 'cohort:m1': ['atRisk', 'once'], 'purchase:due': ['atRisk', 'once'], 'rfm:cannotlose': ['value', 'month'], 'rfm:migration': ['value', 'month'], 'spend:deep': ['discount', 'month'] }
     const withInr = list.filter(a => a.impactInr != null)
     expect(withInr.length).toBeGreaterThan(0)
     for (const a of withInr) { const want = KINDS[a.id.replace('customer:', '')]; expect(want, a.id).toBeTruthy(); expect([a.impactKind, a.impactPer]).toEqual(want) }
@@ -101,16 +101,10 @@ describe('rules that need the right data', () => {
     by.find(r => r.type === 'Discounted').repeatRate = 30 + A.discountGapPts
     expect(ids(buildCustomerActions(ctxOf(d)))).not.toContain('customer:spend:gap')
   })
-  it('O2 fires on 14+ complete days with spend and new customers both down 25%+', () => {
+  it('the ad-spend step-down card is not built (a budget cut is not a loss; the panel shows named actions only)', () => {
     const ds = days(16)
-    const d = { kpis: real.kpis, prevKpis: real.prevKpis, daily: ds.map((k, i) => ({ date: k, totalOrders: 100, grossSales: 1e5, newCustomers: i < 8 ? 100 : 40, repeatCustomers: 10 })), dailySpend: ds.map((k, i) => ({ date: k, totalSpend: i < 8 ? 1e5 : 4e4 })) }
-    const c = customerActionCtx(d, '2026-11-01', '2026-11-16', '2026-12-12')
-    const a = buildCustomerActions(c).find(x => x.id === 'customer:overview:stepdown')
-    expect(a).toBeTruthy(); expect(a.problem).toMatch(/fell 6\d%/)
-    expect(a.impactInr).toBeGreaterThan(0) // first orders lost a month x AOV
-    // 13 days: the 14-day guard keeps it silent
-    const short = { ...d, daily: d.daily.slice(0, 13), dailySpend: d.dailySpend.slice(0, 13) }
-    expect(ids(buildCustomerActions(customerActionCtx(short, '2026-11-01', '2026-11-13', '2026-12-12')))).not.toContain('customer:overview:stepdown')
+    const d = { kpis: real.kpis, prevKpis: real.prevKpis, daily: ds.map((k, i) => ({ date: k, totalOrders: 100, grossSales: 1e5, newCustomers: i < 8 ? 100 : 40, repeatCustomers: 10 })), dailySpend: ds.map((k, i) => ({ date: k, spend: i < 8 ? 1e5 : 4e4 })) }
+    expect(ids(buildCustomerActions(customerActionCtx(d, '2026-11-01', '2026-11-16', '2026-12-12')))).not.toContain('customer:overview:stepdown')
   })
   it('A2 names the costly days and skips when only one day is costly', () => {
     const ds = days(10)

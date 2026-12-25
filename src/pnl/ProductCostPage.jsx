@@ -149,7 +149,7 @@ function CostView({ source, range, onEnd, tab, onSub, counts, onInfo, v2 = false
             <StackBars rows={compRows} pct />
           </>}
         </DCard>
-        <PcActions facts={sm.facts} att={att} fallback={() => <AttentionCard items={att} note={`${endM} · click to filter the SKU table`} />} />
+        <><PcActions facts={sm.facts} /><AttentionCard items={att} note={`${endM} · click to filter the SKU table`} /></>
       </DRow>
       <SkuTable id="pc-skus" source={source} rows={monthRows} skus={skus} srcRange={d.srcRange} month={month} monthOptions={p.monthOptions} setMonth={p.setMonth} monthLoading={p.monthLoading} partial={cov(month).partial}
         chip={p.chip} setChip={p.setChip} onRow={r => p.setDrawer({ type: 'sku', row: r })} pickedKey={p.drawer?.type === 'sku' ? p.drawer.row.k : null}

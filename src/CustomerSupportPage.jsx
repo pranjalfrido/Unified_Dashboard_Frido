@@ -904,7 +904,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
     if (!data || !latest) return <div style={{ padding: 12 }}><MSkeletonStack kind="dash" label="Loading support data" /></div>
     return (
       <div style={{ padding: '12px 12px 0' }}>
-        <CustomerSupportMobile actions={actions} data={data} grain={grain} setGrain={setGrain} latest={latest} prev={prev} trendModel={trendModel} watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading}
+        <CustomerSupportMobile data={data} grain={grain} setGrain={setGrain} latest={latest} prev={prev} trendModel={trendModel} watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading}
           dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} onRetryDetail={() => setDRetry(n => n + 1)} />
       </div>
     )
@@ -918,7 +918,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
     ] : []
     return (
       <Suspense fallback={<SkeletonStack layout="support" label="Loading support data" />}>
-        <SupportDesktopV2 actions={actions} data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading || todayPartial} partialToday={todayPartial}
+        <SupportDesktopV2 data={data} model={model} latest={latest} prev={prev} back={back} grain={grain} setGrain={setGrain} trendModel={trendModel} dayLoading={dayLoading || todayPartial} partialToday={todayPartial}
           watch={watch} orders7={orders7} onNavigate={onNavigate} loading={loading} error={error} onRetry={() => setRetry(n => n + 1)} Tables={Tables} exportItems={exportItems} runExport={runExport}
           dData={dData} dModel={dModel} dGrain={dGrain} setDGrain={setDGrain} dHidden={dHidden} dBack={dBack} secs={secs} dLoading={dLoading} dError={dError} gd={gd} />
       </Suspense>
