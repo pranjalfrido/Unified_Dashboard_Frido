@@ -5043,7 +5043,7 @@ var require_xlsx_min = __commonJS({
       function nt() {
         return xe.utils.cfb_new();
       }
-      function st(e2, t2) {
+      function st2(e2, t2) {
         switch (t2.type) {
           case "base64":
             return xe.read(e2, { type: "base64" });
@@ -11988,7 +11988,7 @@ var require_xlsx_min = __commonJS({
           var n3, s2 = e2.slice(e2.l);
           e2.l = a2;
           try {
-            n3 = st(s2, { type: "array" });
+            n3 = st2(s2, { type: "array" });
           } catch (e3) {
             return;
           }
@@ -13804,7 +13804,7 @@ var require_xlsx_min = __commonJS({
             if (65 === a2[1] && 66 === a2[2] && 76 === a2[3]) return Ps.to_workbook(c2, r2);
             break;
           case 80:
-            return 75 === a2[1] && a2[2] < 9 && a2[3] < 9 ? (s2 = o2 = c2, (n3 = (n3 = r2) || {}).type || (n3.type = se && Buffer.isBuffer(o2) ? "buffer" : "base64"), zh(st(s2, n3), n3)) : Yh(e2, c2, r2, l2);
+            return 75 === a2[1] && a2[2] < 9 && a2[3] < 9 ? (s2 = o2 = c2, (n3 = (n3 = r2) || {}).type || (n3.type = se && Buffer.isBuffer(o2) ? "buffer" : "base64"), zh(st2(s2, n3), n3)) : Yh(e2, c2, r2, l2);
           case 239:
             return 60 === a2[3] ? wf(c2, r2) : Yh(e2, c2, r2, l2);
           case 255:
@@ -19978,7 +19978,7 @@ var require_with_selector_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
-    var useSyncExternalStore4 = shim.useSyncExternalStore;
+    var useSyncExternalStore5 = shim.useSyncExternalStore;
     var useRef26 = React.useRef;
     var useEffect30 = React.useEffect;
     var useMemo18 = React.useMemo;
@@ -20023,7 +20023,7 @@ var require_with_selector_production = __commonJS({
         },
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
-      var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+      var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
       useEffect30(
         function() {
           inst.hasValue = true;
@@ -20047,7 +20047,7 @@ var require_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore4 = shim.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore5 = shim.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
         var instRef = useRef26(null);
         if (null === instRef.current) {
@@ -20089,7 +20089,7 @@ var require_with_selector_development = __commonJS({
           },
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
-        var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+        var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
         useEffect30(
           function() {
             inst.hasValue = true;
@@ -28606,7 +28606,7 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
-    var useSyncExternalStore4 = React.useSyncExternalStore;
+    var useSyncExternalStore5 = React.useSyncExternalStore;
     var useRef26 = React.useRef;
     var useEffect30 = React.useEffect;
     var useMemo18 = React.useMemo;
@@ -28651,7 +28651,7 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
         },
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
-      var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+      var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
       useEffect30(
         function() {
           inst.hasValue = true;
@@ -28675,7 +28675,7 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore4 = React.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore5 = React.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
         var instRef = useRef26(null);
         if (null === instRef.current) {
@@ -28717,7 +28717,7 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
           },
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
-        var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+        var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
         useEffect30(
           function() {
             inst.hasValue = true;
@@ -28891,7 +28891,7 @@ var require_react_redux_production_min = __commonJS({
     function nt(e, t, o) {
       return { ...o, ...e, ...t };
     }
-    function st(e) {
+    function st2(e) {
       return function(o, { displayName: n2, areMergedPropsEqual: r }) {
         let s = false, i;
         return function(a, c, l) {
@@ -28901,7 +28901,7 @@ var require_react_redux_production_min = __commonJS({
       };
     }
     function xe(e) {
-      return e ? typeof e == "function" ? st(e) : F(e, "mergeProps") : () => nt;
+      return e ? typeof e == "function" ? st2(e) : F(e, "mergeProps") : () => nt;
     }
     function B(e) {
       e();
@@ -124701,9 +124701,9 @@ function idbStore() {
     const db = await open();
     return new Promise((resolve, reject) => {
       const t = db.transaction(FILES, mode);
-      const st = t.objectStore(FILES);
+      const st2 = t.objectStore(FILES);
       let out;
-      Promise.resolve(fn(st)).then((v) => {
+      Promise.resolve(fn(st2)).then((v) => {
         out = v;
       }, reject);
       t.oncomplete = () => resolve(out);
@@ -124716,13 +124716,13 @@ function idbStore() {
     r.onerror = () => rej(r.error);
   });
   return {
-    get: (key) => tx("readonly", (st) => req(st.get(key))),
-    put: (rec) => tx("readwrite", (st) => req(st.put(rec))),
-    del: (key) => tx("readwrite", (st) => req(st.delete(key))),
-    clear: () => tx("readwrite", (st) => req(st.clear())),
+    get: (key) => tx("readonly", (st2) => req(st2.get(key))),
+    put: (rec) => tx("readwrite", (st2) => req(st2.put(rec))),
+    del: (key) => tx("readwrite", (st2) => req(st2.delete(key))),
+    clear: () => tx("readwrite", (st2) => req(st2.clear())),
     // Size listing without loading the big text of every file: a cursor still materialises records, so each record
     // keeps its metadata in a small sibling key (key + '#meta').
-    keys: () => tx("readonly", (st) => req(st.getAllKeys()))
+    keys: () => tx("readonly", (st2) => req(st2.getAllKeys()))
   };
 }
 async function clearDataCache() {
@@ -124912,6 +124912,13 @@ var ACTION_PNL = {
   // products named in a sentence
   maxExportRows: 200
 };
+
+// .pnl-src/src/permissionTree.js
+init_define_import_meta_env();
+var PC_SOURCES = ["overall", "domestic", "import", "inhouse", "packaging"];
+var PC_KEYS = PC_SOURCES.map((s) => `pnl:product-cost:${s}`);
+var PC_LEGACY_SOURCES = ["overall", "domestic", "import", "inhouse"];
+var PC_LEGACY_KEYS = PC_LEGACY_SOURCES.map((s) => `pnl:product-cost:${s}`);
 
 // .pnl-src/src/utils.js
 var tok = (name, fallback) => cssVar(name, fallback);
@@ -128153,6 +128160,27 @@ import { createPortal as createPortal5 } from "react-dom";
 
 // .pnl-src/src/responsive/MobilePageHeader.jsx
 init_define_import_meta_env();
+
+// .pnl-src/src/actions/actionsUi.js
+init_define_import_meta_env();
+import { useSyncExternalStore as useSyncExternalStore2 } from "react";
+var st = { open: false, n: 0, serious: false, focus: null };
+var subs = /* @__PURE__ */ new Set();
+var getActionsUi = () => st;
+function setActionsUi(patch) {
+  const next = { ...st, ...patch };
+  if (Object.keys(patch).every((k) => next[k] === st[k])) return;
+  st = next;
+  subs.forEach((f) => f());
+}
+var openActions = (focus) => setActionsUi({ open: true, focus: focus || null });
+var subscribeActionsUi = (f) => {
+  subs.add(f);
+  return () => subs.delete(f);
+};
+var useActionsUi = () => useSyncExternalStore2(subscribeActionsUi, getActionsUi);
+
+// .pnl-src/src/responsive/MobilePageHeader.jsx
 import { useEffect as useEffect11, useRef as useRef12, useState as useState14 } from "react";
 import { createPortal as createPortal4 } from "react-dom";
 
@@ -128280,7 +128308,7 @@ function ActionMenu({ items, title = "Actions", tone = "dark", label = "More act
       note && /* @__PURE__ */ jsx22("div", { style: { fontSize: 13, color: M8.muted, padding: "2px 0 10px" }, children: note }),
       groups.map((g) => /* @__PURE__ */ jsxs19("div", { children: [
         g && /* @__PURE__ */ jsx22("div", { style: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".04em", color: M8.muted, padding: "10px 0 4px" }, children: g }),
-        items.filter((i) => (i.group || "") === g).map((i) => /* @__PURE__ */ jsx22(
+        items.filter((i) => (i.group || "") === g).map((i) => /* @__PURE__ */ jsxs19(
           "button",
           {
             type: "button",
@@ -128304,7 +128332,10 @@ function ActionMenu({ items, title = "Actions", tone = "dark", label = "More act
               textAlign: "left",
               cursor: "pointer"
             },
-            children: i.label
+            children: [
+              i.label,
+              i.dot && /* @__PURE__ */ jsx22("span", { "aria-label": "serious", style: { width: 8, height: 8, borderRadius: "50%", background: "#c0392b", marginLeft: 8, flex: "none" } })
+            ]
           },
           i.id
         ))
@@ -128353,13 +128384,15 @@ function MobilePageHeader({ onBack, backLabel, lead, tag, title, sub, caption, s
   }, [activeSub2]);
   const hasStrip = !!strip?.items?.length;
   const n2 = notifications?.count || 0;
+  const act = useActionsUi();
   const fbk = useFeedback();
   const items = [
+    ...act.n > 0 ? [{ id: "actions", label: `\u26A1 Actions (${act.n})`, dot: act.serious, onSelect: () => setTimeout(() => openActions(), 350) }] : [],
     ...notifications ? [{ id: "notifications", label: `Notifications (${n2})`, onSelect: notifications.onOpen }] : [],
     ...menu?.items || [],
     { id: "send-feedback", label: "Send feedback", onSelect: () => setTimeout(() => fbk.open(), 350), group: menu?.items?.length ? "Help" : "" }
   ];
-  const more = items.length || menu?.note ? /* @__PURE__ */ jsx23(ActionMenu, { items, title: menu?.title || "More", note: menu?.note, dot: n2 > 0, label: n2 > 0 ? `More, ${n2} notifications` : "More actions" }) : null;
+  const more = items.length || menu?.note ? /* @__PURE__ */ jsx23(ActionMenu, { items, title: menu?.title || "More", note: menu?.note, dot: n2 > 0 || act.n > 0 && act.serious, label: n2 > 0 ? `More, ${n2} notifications` : act.n > 0 && act.serious ? "More, serious actions" : "More actions" }) : null;
   const context = sub || caption;
   return /* @__PURE__ */ jsxs20("div", { className: "mph", children: [
     /* @__PURE__ */ jsxs20("div", { className: "mph-bar", children: [
@@ -128793,12 +128826,12 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
 
 // .pnl-src/src/actions/useActions.js
 init_define_import_meta_env();
-import { useEffect as useEffect13, useMemo as useMemo7, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { useEffect as useEffect13, useMemo as useMemo7, useSyncExternalStore as useSyncExternalStore3 } from "react";
 
 // .pnl-src/src/actions/actionsStore.js
 init_define_import_meta_env();
 var store = /* @__PURE__ */ new Map();
-var subs = /* @__PURE__ */ new Set();
+var subs2 = /* @__PURE__ */ new Set();
 var version = 0;
 var sig = (list) => (list || []).map((a) => `${a.id}|${a.problem}|${a.action}|${a.impactInr ?? ""}|${a.severity}`).join("\n");
 function publishActions(pageKey, actions, meta = {}) {
@@ -128806,12 +128839,12 @@ function publishActions(pageKey, actions, meta = {}) {
   if (prev && prev.range === (meta.range || "") && sig(prev.actions) === sig(actions)) return;
   store.set(pageKey, { actions: actions || [], at: Date.now(), range: meta.range || "", ...meta });
   version++;
-  subs.forEach((f) => f());
+  subs2.forEach((f) => f());
 }
 function clearActions(pageKey) {
   if (store.delete(pageKey)) {
     version++;
-    subs.forEach((f) => f());
+    subs2.forEach((f) => f());
   }
 }
 
@@ -133537,13 +133570,13 @@ function ToolResultBar({ children, tone }) {
 
 // .pnl-src/src/pnl/pnlToolStore.js
 init_define_import_meta_env();
-import { useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { useSyncExternalStore as useSyncExternalStore4 } from "react";
 var state = { tool: null, reset: null, toast: null };
-var subs2 = /* @__PURE__ */ new Set();
-var emit = () => subs2.forEach((f) => f());
+var subs3 = /* @__PURE__ */ new Set();
+var emit = () => subs3.forEach((f) => f());
 var subscribe2 = (cb) => {
-  subs2.add(cb);
-  return () => subs2.delete(cb);
+  subs3.add(cb);
+  return () => subs3.delete(cb);
 };
 function setPnlTool(tool) {
   state = { ...state, tool, ...tool ? {} : { reset: null, toast: null } };
@@ -133558,7 +133591,7 @@ function clearPnlToast() {
   emit();
 }
 function usePnlTool() {
-  return useSyncExternalStore3(subscribe2, () => state);
+  return useSyncExternalStore4(subscribe2, () => state);
 }
 
 // .pnl-src/src/pnl/PriceSimulator.jsx
@@ -137610,10 +137643,10 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
         let logistics = 0;
         const fulfilment = rate ? rate.fulfilment * lineCount : 0;
         if (rate) {
-          const st = (orderStatus || "").toLowerCase();
-          if (st === "cancelled") logistics = 0;
-          else if (st === "rto") logistics = (rate.forward + rate.rto) * lineCount;
-          else if (st === "cir" || st === "exchange" || st === "return") logistics = (rate.forward + rate.reverse) * lineCount;
+          const st2 = (orderStatus || "").toLowerCase();
+          if (st2 === "cancelled") logistics = 0;
+          else if (st2 === "rto") logistics = (rate.forward + rate.rto) * lineCount;
+          else if (st2 === "cir" || st2 === "exchange" || st2 === "return") logistics = (rate.forward + rate.reverse) * lineCount;
           else logistics = rate.forward * lineCount;
         }
         const paymentGw = grossIncGst * 0.011;
@@ -137645,8 +137678,8 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
         const { storeName, sku, orderStatus, totalQty } = row;
         if (!storeName || !sku) return;
         const key = `${storeName}::${sku}`;
-        const st = (orderStatus || "").toLowerCase();
-        const isReturnLike = st === "cancelled" || st === "rto" || st === "cir" || st === "exchange" || st === "return";
+        const st2 = (orderStatus || "").toLowerCase();
+        const isReturnLike = st2 === "cancelled" || st2 === "rto" || st2 === "cir" || st2 === "exchange" || st2 === "return";
         netUnitsByStoreSku[key] = (netUnitsByStoreSku[key] || 0) + (isReturnLike ? 0 : totalQty);
       });
       Object.entries(netUnitsByStoreSku).forEach(([key, netUnits]) => {
