@@ -18,7 +18,9 @@ const TTL_MS = 30 * 60 * 1000;
 export const BQ_TTL_MS = 60 * 60 * 1000;
 const ttlFor = endpoint => (endpoint === 'bq' ? BQ_TTL_MS : TTL_MS);
 const MAX_ENTRIES = 12;
-const CACHE_BYTES = (Number(process.env.NAVAI_CACHE_MB) || 300) * 1048576; // JSON text size of all cached payloads
+// JSON text size of all cached payloads. 25 Dec: 300 → 120 MB — parsed objects take several times their text size, and the
+// container's Node heap is ~1 GB (00170-fed: "JavaScript heap out of memory" after a long scorecard run)
+const CACHE_BYTES = (Number(process.env.NAVAI_CACHE_MB) || 120) * 1048576;
 const cache = new Map(); // key -> { at, data, bytes }
 const inflight = new Map(); // key -> promise
 let cacheBytes = 0;

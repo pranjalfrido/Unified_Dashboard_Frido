@@ -11,6 +11,16 @@ import { dashAuth } from './dashboardApi.js';
 const DASH = process.env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
 const CACHE_MS = 30 * 60 * 1000;
 const payloadCache = new Map();
+// 25 Dec (canary 00170-fed ran out of heap twice after ~800 scorecard turns): every new date range added a parsed /api/bq
+// payload here that was never removed. Now: expired entries are dropped and at most PAYLOAD_MAX ranges are kept (LRU).
+export const PAYLOAD_MAX = Number(process.env.NAVAI_PNL_PAYLOADS) || 6;
+export function rememberPayload(key, data, now = Date.now()) {
+  for (const [k, v] of payloadCache) if (now - v.at >= CACHE_MS) payloadCache.delete(k);
+  payloadCache.delete(key);
+  payloadCache.set(key, { at: now, data });
+  while (payloadCache.size > PAYLOAD_MAX) payloadCache.delete(payloadCache.keys().next().value);
+}
+export const _payloadCacheKeys = () => [...payloadCache.keys()];
 let PnLPage = null;
 let domReady = false;
 
@@ -88,7 +98,7 @@ async function loadPayload(start, end) {
   const r = await fetch(`${DASH}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...dashAuth() }, body: JSON.stringify({ start, end }), signal: AbortSignal.timeout(170000) });
   if (!r.ok) throw new Error(`dashboard /api/bq returned ${r.status}`);
   const data = splitLegacyIntl(await r.json());
-  payloadCache.set(key, { at: Date.now(), data });
+  rememberPayload(key, data);
   return data;
 }
 

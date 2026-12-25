@@ -40,14 +40,14 @@ const [p1, p2, p3] = await Promise.all([fetchEndpoint('bq', nov), fetchEndpoint(
 check('3 identical requests at once → one download', calls === 1 && [p1, p2, p3].filter(x => x.shared).length === 2, `calls ${calls}`);
 delay = 0;
 
-// Size bound: 300 MB default; with 120 MB payloads only 2 fit, the oldest goes first; a hit refreshes an entry's place.
-_clearCacheForTest(); calls = 0; size = 120 * 1048576;
+// Size bound: 120 MB default (was 300 until 25 Dec); with 48 MB payloads only 2 fit, the oldest goes first; a hit refreshes an entry's place.
+_clearCacheForTest(); calls = 0; size = 48 * 1048576;
 await fetchEndpoint('bq', { start: '2026-10-01', end: '2026-10-31' });   // A
 await fetchEndpoint('bq', nov);                                         // B
 await fetchEndpoint('bq', { start: '2026-10-01', end: '2026-10-31' });   // hit A → A newest
 await fetchEndpoint('bq', { start: '2026-12-01', end: '2026-12-20' });   // C → evicts B (oldest), keeps A
 const st = _cacheStats();
-check('size bound: within 300 MB, least recently used evicted', st.bytes <= 300 * 1048576 && st.entries === 2 && st.keys.some(k => k.includes('2026-10-01')) && !st.keys.some(k => k.includes('2026-11-01')), JSON.stringify(st.keys));
+check('size bound: within 120 MB, least recently used evicted', st.bytes <= 120 * 1048576 && st.entries === 2 && st.keys.some(k => k.includes('2026-10-01')) && !st.keys.some(k => k.includes('2026-11-01')), JSON.stringify(st.keys));
 size = 1000; _clearCacheForTest();
 
 console.log(bad ? `\n${bad} problem(s)` : '\nAll checks passed');
