@@ -10,6 +10,8 @@
     "sync-knowledge": "node scripts/sync-knowledge.mjs",
     "vendor:pnl": "git fetch origin main && node scripts/build-pnl-bundle.mjs origin/main",
     "test:pnl-drift": "node scripts/test-pnl-vendor-drift.mjs",
+    "vendor:pc": "git fetch origin main && node scripts/build-pc-bundle.mjs origin/main",
+    "test:pc-drift": "node scripts/test-pc-vendor-drift.mjs",
     "test:why": "node scripts/test-why-engine.mjs && node scripts/test-why-golden.mjs",
     "why:golden": "node scripts/why-golden.mjs build",
     "why:coverage": "node scripts/why-coverage.mjs"

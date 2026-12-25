@@ -2,8 +2,9 @@
 // the identical answer. Rules checked here, offline (saved P&L files + the saved COGS rate file, no BigQuery):
 //   1. COGS / SnD / ad spend / returns: the ₹ amount and ₹ per unit lead the headline, the % comes second; never a % alone.
 //      Values = the P&L page's own row / Total-row / KPI numbers.
-//   2. "actual / exact / real / landed / unit / purchase cost, cost price, product cost, COGS per unit" = cost per unit from the
-//      COGS rate card per SKU (lib/unitCost.js): per product + SKU, the month used, actual vs carried forward, family average.
+//   2. "actual / exact / real / unit cost, cost price, product cost, COGS per unit" = cost per unit from the
+//      COGS rate card per SKU (25 Dec 2026: "landed / purchase / buying" cost and vendor words moved to lib/purchaseCost.js —
+//      what each vendor charged, P&L → Product Cost Analysis; checked in scripts/test-purchase-cost.mjs) (lib/unitCost.js): per product + SKU, the month used, actual vs carried forward, family average.
 //      Product Cost permission, same rule as the dashboard.
 //   3. "X" and "actual X" give different answers.
 //   4. A family ("slippers") accounts for every matching product: listed, or named with the reason it is not.
@@ -134,9 +135,9 @@ const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
 // 2a. five products: average = simple mean of the SKU rates for the month; month used + actual / carried forward; SKU table
 for (const [q, sub, month, basis] of [
   ['actual cost of posture corrector pro', 'Orthotics Posture Corrector Pro', 'Dec 2026', 'carried forward from Nov 2026'],
-  ['landed cost of dual gel pro insoles', 'Dual Gel Pro Insoles', 'Dec 2026', 'carried forward from Nov 2026'],
+  ['exact cost of dual gel pro insoles', 'Dual Gel Pro Insoles', 'Dec 2026', 'carried forward from Nov 2026'],
   ['unit cost of ultimate car wedge seat cushion in nov', 'Ultimate Car Wedge Seat Cushion', 'Nov 2026', 'actual (Nov 2026 sheet)'],
-  ['purchase price of electric heating pad', 'Electric Heating Pad', 'Dec 2026', 'actual (Oct 2026 sheet)'],
+  ['product cost of electric heating pad', 'Electric Heating Pad', 'Dec 2026', 'actual (Oct 2026 sheet)'],
   ['cost price of cloud comfort arch support slippers oct 2026', 'Cloud Comfort Arch Support Slippers', 'Oct 2026', 'actual (Oct 2026 sheet)'],
 ]) {
   const r = await uc(q);
@@ -186,7 +187,7 @@ for (const [q, sub, month, basis] of [
   ok(r.denied && !/₹\d/.test(r.text), `2d denied answer carries no number: ${JSON.stringify(r)}`);
 }
 // 3. "X" and "actual X" (and the other cost words) are different questions with different answers
-for (const [a, b] of [['Cogs of slippers', 'Actual cogs of slipper'], ['COGS of posture corrector pro last month', 'landed cost of posture corrector pro'],
+for (const [a, b] of [['Cogs of slippers', 'Actual cogs of slipper'], ['COGS of posture corrector pro last month', 'unit cost of posture corrector pro'],
   ['cogs of dual gel pro insoles last month', 'cogs per unit of dual gel pro insoles'], ['cogs of slippers last month', 'real cost of slippers'], ['COGS of posture corrector pro', 'exact cogs of posture corrector pro']]) {
   const ia = P(a), ib = UP(b);
   ok(ia.metrics.includes('cogs') && !wantsUnitCost(ia) && wantsLane(ia, a), `3 "${a}" is the P&L COGS question (${JSON.stringify(ia.metrics)})`);
@@ -195,9 +196,14 @@ for (const [a, b] of [['Cogs of slippers', 'Actual cogs of slipper'], ['COGS of 
   ok(ra?.text && rb?.text && head(ra.text) !== head(rb.text) && /^\*\*COGS ₹/.test(head(ra.text)) && /cost/i.test(head(rb.text)), `3 different answers: "${head(ra?.text)}" vs "${head(rb?.text)}"`);
 }
 // 3b. the words of every phrasing reach unit_cost, and never become a product name
-for (const q of ['actual cost of slippers', 'landed cost of pcp', 'purchase price of slippers', 'product cost of slippers', 'slippers per unit cost', 'buying cost of dual gel pro insoles', 'cost per unit dual gel pro insoles']) {
+for (const q of ['actual cost of slippers', 'unit cost of pcp', 'cost price of slippers', 'product cost of slippers', 'slippers per unit cost', 'sku cost of dual gel pro insoles', 'cost per unit dual gel pro insoles']) {
   const i = UP(q);
   ok(i.metrics.includes('unit_cost') && i.entity?.level === 'product' && !i.entity.names.some(x => /landed|purchase|buying|cost/i.test(x)), `3b ${q} → ${JSON.stringify(i.metrics)} ${JSON.stringify(i.entity?.names?.slice(0, 3))}`);
+}
+// 3b'. 25 Dec 2026: purchase / buying / landed wording is the vendor purchase cost (lib/purchaseCost.js), not the rate card
+for (const q of ['landed cost of pcp', 'purchase price of slippers', 'buying cost of dual gel pro insoles']) {
+  const i = UP(q);
+  ok(i.metrics.includes('purchase_cost') && !wantsUnitCost(i) && i.entity?.level === 'product', `3b' ${q} → purchase cost ${JSON.stringify(i.metrics)}`);
 }
 // 3c. follow-up: "Cogs of slippers last month" → "and the actual cost?" keeps the product, asks the per-unit question
 {
@@ -205,9 +211,9 @@ for (const q of ['actual cost of slippers', 'landed cost of pcp', 'purchase pric
   const i = UP('and the actual cost?', h);
   ok(wantsUnitCost(i) && /slipper/i.test(i.entity?.names?.join(' ')), `3c follow-up keeps slippers: ${JSON.stringify(i.metrics)} ${JSON.stringify(i.entity?.names)}`);
 }
-// 2e. a category ("buying cost of insoles"): every Insoles product with its average, Total = mean of all its SKUs
+// 2e. a category ("unit cost of insoles"): every Insoles product with its average, Total = mean of all its SKUs
 {
-  const r = await uc('buying cost of insoles');
+  const r = await uc('unit cost of insoles');
   const subs = [...new Set(Object.values(rates).filter(v => v.category === 'Insoles' && v.cogs != null).map(v => v.subCategory))];
   const all = Object.values(rates).filter(v => v.category === 'Insoles' && v.cogs != null);
   ok(r?.text && head(r.text).startsWith(`**Average cost per unit ${PU(mean(all.map(v => v.cogs)))}** · Insoles (category): ${subs.length} products`), `2e category: ${head(r?.text)}`);

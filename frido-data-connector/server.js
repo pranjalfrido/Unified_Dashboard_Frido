@@ -21,7 +21,8 @@ import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
-import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost } from './lib/pageAccess.js';
+import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost } from './lib/pageAccess.js';
+import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
 import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
@@ -774,7 +775,29 @@ async function handleChat(req, res, inject = null) {
       // the COGS basis sentence of a full P&L card ("Nov 2026 uses its own per-SKU cost (actual)"), memoised 1 h in pnlTool
       cogsNote: async (start, end) => { const l = await withDeadline(cogsMonths(start, end), 4000); return Array.isArray(l) && l.length ? cogsSentence(l.join('; ')) : null; },
     };
-    // Cost per unit ("actual cost of slippers", "landed cost of PCP"): the COGS rate card per SKU, Product Cost permission
+    // Purchase cost by vendor × month ("purchase cost of travel neck pillow through different vendors in last 3 months", "who supplies
+    // slippers", "landed cost of PCP"): P&L → Product Cost Analysis's purchase register run through the page's own calc
+    // (lib/purchaseCost.js, vendor/pc). Read-only: Supabase ledgers + the BigQuery Tally-name mapping, cached 30 min.
+    if (intent && !flow && wantsPurchaseCost(intent)) {
+      let pcA = null;
+      const pcDeps = {
+        access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPurchaseCost(user); },
+        catalog: () => loadCatalog().catch(() => null),
+        load: () => loadPurchaseData({ pg: sql => queryParams(sql, []), bq: async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 15000 }))[0], bundle: () => import('./vendor/pc/pc-bundle.mjs') }),
+        today: istDates().today,
+      };
+      const done = out.status('Reading the purchase register');
+      try { pcA = await withDeadline(purchaseCostAnswer(intent, lastUserMsg, pcDeps), B.left() - 1500); } catch (e) { T.set('purchase_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
+      if (pcA === TIMED_OUT) pcA = null;
+      if (pcA?.text) {
+        const pcTiming = T.finish({ path: 'purchase_cost', kind: pcA.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_purchase_cost', allowed: !pcA.denied, kind: pcA.meta?.kind || null, intent: intentLog(intent) });
+        if (pcTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...pcTiming });
+        out.send(200, { text: pcA.text, sql: null, model: null, tableKeys: pcA.tableKeys || [], fast: true, ...(pcTiming && body?.debugTiming === true ? { timing: pcTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Cost per unit ("actual cost of slippers", "unit cost FR-OPC-L1"): the COGS rate card per SKU, Product Cost permission
     // (lib/unitCost.js). Answered in code; anything it cannot answer goes on to the agent unchanged.
     if (intent && !flow && wantsUnitCost(intent)) {
       let uc = null;

@@ -32,7 +32,11 @@ export const METRICS = {
   cogs: { label: 'COGS', unit: 'inr', family: 'pnl', words: String.raw`cogs|cost of goods(?: sold)?` },
   // per-unit purchase cost of a product / SKU (23 Dec 2026: "actual cogs of slipper" answered the same COGS % as "cogs of slipper").
   // The COGS rate card the P&L uses (product_cogs_monthly via /api/cogs-monthly), per SKU and month, actual or carried forward.
-  unit_cost: { label: 'Cost per unit', unit: 'inr', family: 'cost', words: String.raw`(?:actual|exact|real|true|landed|purchase|purchasing|buying|unit|per[- ]unit|product|sku|item) (?:cost|cogs)s?|(?:purchase|buying|cost|landed) price|(?:cost|cogs) per (?:unit|piece|pc)|per (?:unit|piece) (?:cost|cogs)|unit[- ]wise cost|landed` },
+  // 25 Dec 2026: purchase / buying / landed / vendor words moved to purchase_cost (what we paid each vendor, Cost Analysis).
+  unit_cost: { label: 'Cost per unit', unit: 'inr', family: 'cost', words: String.raw`(?:actual|exact|real|true|unit|per[- ]unit|product|sku|item) (?:cost|cogs)s?|cost price|(?:cost|cogs) per (?:unit|piece|pc)|per (?:unit|piece) (?:cost|cogs)|unit[- ]wise cost|cogs rate(?: card)?` },
+  // purchase cost by vendor and month (25 Dec 2026, live miss "Purchase cost of travel neck pillow through different vendors"):
+  // P&L → Product Cost Analysis's Tally purchase register (lib/purchaseCost.js). Longest match wins over unit_cost / inward.
+  purchase_cost: { label: 'Purchase cost', unit: 'inr', family: 'cost', words: String.raw`(?:purchase|purchasing|buying|procurement|landed|import) (?:cost|rate|price|value)s?(?: per (?:unit|piece|pc))?|purchased? (?:at|from|for)|bought (?:at|from|for)|(?:vendor|supplier)s?(?! central)(?:[- ]?wise)?(?: (?:rate|price|cost|purchase)s?)?|suppl(?:y|ies|ied) by|who suppl(?:y|ies)|(?:po|grn) (?:rate|price|cost|value)s?|purchase (?:register|ledger|history)|landed` },
   snd: { label: 'SnD', unit: 'inr', family: 'pnl', words: String.raw`snd|s ?& ?d|selling (?:and|&) distribution|logistics cost` },
   returns_pct: { label: 'Returns %', unit: 'pct', family: 'sales', words: String.raw`returns? ?%|returns? rate|return percentage|returns?(?! on ad)` },
   // sales
@@ -149,6 +153,8 @@ export const REGISTRY = [
   ]),
   R('inward', 'product', ['closed_month', 'mtd', 'range'], 'inward', 'Inventory → Inward', 'GRN units, finished goods', 'code:product_metric'),
   // ── product cost per unit (P&L → Product Cost; the COGS rate card, permission pnl:product-cost:*) ──
+  // ── purchase cost by vendor × month (P&L → Product Cost Analysis: Tally purchase register, the page's own calc; pnl:product-cost:<source>) ──
+  ...['product', 'category', 'sku', 'company'].map(l => R('purchase_cost', l, ['closed_month', 'mtd', 'range'], 'pc.purchase', 'P&L → Product Cost Analysis (purchase register)', 'Σ purchase value excl. GST (import: landed = goods + duty + freight + CHA) ÷ Σ qty, per product × vendor × month; Purchase vouchers only, debit-note re-bookings / stockist buy-backs / samples excluded (the page\'s computeDomestic / computeImport)', 'code:purchase_cost')),
   ...['product', 'category', 'sku'].map(l => R('unit_cost', l, ['closed_month', 'mtd'], 'cogs.rates', 'P&L → Product Cost (COGS rate card)', 'product_cogs_monthly per SKU for the month (actual, else carried forward); product = simple average of its SKUs', 'code:unit_cost')),
 ];
 

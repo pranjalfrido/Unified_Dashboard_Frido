@@ -94,6 +94,23 @@ export function checkProductCost(user) {
   return { ...refuse('P&L → Product Cost Analysis (per-unit cost)'), text: `You don't have access to P&L → Product Cost Analysis on the dashboard, so NavAI can't show per-unit cost. Ask your admin for access.${pnl ? ' You can still ask for COGS by product and month, e.g. "COGS of slippers last month" (the P&L view: COGS amount, per unit and % of net revenue).' : ''}` };
 }
 
+// Purchase cost by vendor (lib/purchaseCost.js, 25 Dec 2026): P&L → Product Cost Analysis, the dashboard's rule per source
+// (src/permissionTree.js productCostSources): admins every source; anyone else only the sources granted —
+// 'pnl:product-cost:<source>', the old single 'pnl:product-cost' = overall + domestic + import + inhouse. Domestic purchase
+// lines need Domestic or Overall, import lines Import or Overall (Overall blends both). → { ok, domestic, import, text }
+export function checkPurchaseCost(user) {
+  if (!hasAccess(user)) return { ok: true, domestic: true, import: true };
+  const hid = checkHidden(user, 'pnl:product-cost', 'product-cost');
+  if (!hid.ok) return hid;
+  const acc = user.access;
+  if (acc.isAdmin) return { ok: true, domestic: true, import: true };
+  const t = new Set(acc.tabs.includes(PRODUCT_COST) ? [...acc.tabs, ...['overall', 'domestic', 'import', 'inhouse'].map(s => `${PRODUCT_COST}:${s}`)] : acc.tabs);
+  const src = s => t.has(`${PRODUCT_COST}:${s}`);
+  const domestic = src('domestic') || src('overall'), imp = src('import') || src('overall');
+  if (domestic || imp) return { ok: true, domestic, import: imp };
+  return { ...refuse('P&L → Product Cost Analysis (purchase cost)'), text: "You don't have access to P&L → Product Cost Analysis (Domestic, Import or Overall) on the dashboard, so NavAI can't show purchase costs by vendor. Ask your admin for access." };
+}
+
 // Record lookups (lib/lookup, 24 Dec 2026): a lookup is allowed only where the person's dashboard pages cover that area.
 //   order / invoice  admins, Customer Support, Logistics, or the Sales tab of the order's channel (sales:all = every channel)
 //   awb              admins, Logistics, Customer Support        · freight on it: Logistics → Cost      · CN: Logistics CN / Cost

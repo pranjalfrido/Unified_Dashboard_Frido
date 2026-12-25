@@ -14,7 +14,7 @@ const KEYWORDS = {
   inventory: /inventor|liquidat|slow.?moving|high.?doi|push for sale|excess|cover days|days of cover|stock|doi\b|warehouse|facility|inward|grn\b|dead|excess|critical|cogs|value at cost|units|allocation|transfer|dark store|dc\b|fulfil/i,
   oos: /\boos\b|out.of.stock|stock.?out|avg.?daily|average daily|daily sale|run.?rate|loss of sales|days out/i,
   plan: /\bplan|reorder|replenish|how much to (order|transfer)|forecast|days of cover|cover for/i,
-  pnl: /p&l|pnl|profit|margin|cm1|cm2|snd\b|s&d|marketing|roas|\bads?\b|ad spend|spend|cac\b|customers?\b|ltv|retention|repeat|support|ticket|breakeven|cogs|\bctr\b|\bcpc\b|\bcpm\b|\bcpo\b|acos|tacos|impression|clicks?\b|cost per (order|click)|campaign|pacing|landed|duty|import|packaging|\bbom\b|product cost|frt\b|\bart\b|ttr\b|aov|cohort/i,
+  pnl: /p&l|pnl|profit|margin|cm1|cm2|snd\b|s&d|marketing|roas|\bads?\b|ad spend|spend|cac\b|customers?\b|ltv|retention|repeat|support|ticket|breakeven|cogs|\bctr\b|\bcpc\b|\bcpm\b|\bcpo\b|acos|tacos|impression|clicks?\b|cost per (order|click)|campaign|pacing|landed|duty|import|packaging|\bbom\b|product cost|purchase|vendors?\b|suppl(?:y|ier|iers|ies)\b|frt\b|\bart\b|ttr\b|aov|cohort/i,
 };
 
 // CLAUDE.md section titles -> the topics that need them. A title that matches nothing here is ALWAYS sent.
@@ -43,6 +43,7 @@ const MAP_RULES = [
   [/^## Group 3[bcd]? /, ['inventory', 'oos', 'plan']],
   [/^## Group 4 /, ['sales', 'returns']],
   [/^## Group 5 /, ['pnl']],
+  [/^## Group 5b /, ['pnl']],   // purchase cost by vendor (25 Dec 2026)
 ];
 
 const split = md => String(md || '').split(/\n(?=## )/);

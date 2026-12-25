@@ -121,7 +121,8 @@ export async function unitCostAnswer(intent, question, deps) {
   const without = products.filter(p => !p.costed.length);
   const allCosted = withCost.flatMap(p => p.costed);
   const what = entity.level === 'sku' ? entity.name : entity.level === 'category' ? `${entity.name} (category)` : entity.several ? `"${entity.text || entity.name}"` : entity.name;
-  const src = `Source: P&L → Product Cost · COGS rate card used by the P&L (product_cogs_monthly), per SKU for ${monthName(target)}.`;
+  // 25 Dec 2026: "cost per unit" can mean the COGS rate or the price paid — say which one this is, in one line
+  const src = `Source: P&L → Product Cost · COGS rate card used by the P&L (product_cogs_monthly), per SKU for ${monthName(target)}. This is COGS per unit (purchase rate + packaging + direct expenses); for what each vendor charged, ask "purchase cost of <product> by vendor".`;
   if (!allCosted.length) {
     const text = [`**No cost per unit for ${what} in ${monthName(target)}** — the COGS rate card has no rate for ${scope.reduce((a, p) => a + p.skus.length, 0) ? 'any of its SKUs' : 'it (no SKU in the SKU master)'} up to that month.`,
       ...notes, without.length > 1 ? `Products checked: ${without.map(p => p.sub).join(', ')}.` : '', '', 'Add the SKUs to the COGS sheet (P&L → Product Cost) to get a rate.', '', src].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');

@@ -1,0 +1,54 @@
+{
+ "ref": "origin/main",
+ "commit": "ec9a81fbece1587484c27e95c2f3d22dc2103955",
+ "inputs": [
+  {
+   "path": "api/_bq.js",
+   "blob": "02e0321b5245edd223cc3a9a22757fedb0fef2d2"
+  },
+  {
+   "path": "api/_importCostCalc.js",
+   "blob": "264265210e42d37300bd723eb2a2f4ad1f6cee85"
+  },
+  {
+   "path": "api/_packagingTab.js",
+   "blob": "1ed0a0a019457bc574102810b5492c9878175654"
+  },
+  {
+   "path": "api/_pcReview.js",
+   "blob": "c97540899f6ffc6e281ea5de963f107a761ec61c"
+  },
+  {
+   "path": "api/_permissionMap.js",
+   "blob": "7018c7482f668fdd7a10e5670c4effde31295c8a"
+  },
+  {
+   "path": "api/_productCostCalc.js",
+   "blob": "c365e0a91239df1dfea2bfa12bfbb4b8f4982796"
+  },
+  {
+   "path": "api/product-cost.js",
+   "blob": "907f2e185bd15c1f567bbe4b8dcc33af937b6262"
+  },
+  {
+   "path": "src/config/cogsBands.js",
+   "blob": "37c072729590c8335ab15413fc647e12d021e806"
+  },
+  {
+   "path": "src/config/importCost.js",
+   "blob": "3d33f06602747d43d59988ccba679fb26444a991"
+  },
+  {
+   "path": "src/config/packagingVendorAliases.js",
+   "blob": "82827e00dc05933aaab27d4e5443cd033f1bfe75"
+  },
+  {
+   "path": "src/config/productCostVendors.js",
+   "blob": "22676761ce416b32768a8d4fb1a13b687ea935f7"
+  },
+  {
+   "path": "src/pnl/productCostViews.js",
+   "blob": "0614c7996eb25f535a32afa8bd253a1ca8aff59f"
+  }
+ ]
+}

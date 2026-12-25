@@ -435,6 +435,9 @@ const EXPECT = {
   397: "null",   // 25 Dec: order lookup miss (DATE params) — ids are never dates
   398: "null",   // 25 Dec: too-new order → not synced yet
   399: "null",   // 25 Dec: old order → all-time step
+  400: "last_n_months 2026-09-01..2026-11-30",   // 25 Dec: purchase cost (lib/purchaseCost.js reads it as Oct–Dec MTD)
+  401: "last_n_months 2026-09-01..2026-11-30",
+  402: "null",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

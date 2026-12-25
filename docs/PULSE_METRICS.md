@@ -178,7 +178,8 @@ Match the user's word here first (case and punctuation ignored: "fasr%", "FASR",
 | Escalation rate | | escalations ÷ interactions | `tickets` |
 | SLA attainment (support) | Reply within SLA | Chat < 20 s / 40 s, Email and Social < 10 min / 15 min, ÷ tickets with an agent reply | `sla_*` |
 
-### P&L → Product Cost Analysis (no NavAI read path today: explain the term, then say the numbers are only on the page)
+### P&L → Product Cost Analysis (NavAI reads purchase cost by vendor × month since 25 Dec 2026 — ENDPOINT_MAP Group 5b; the built-up COGS / unit and the % lines below are still page-only)
+| Purchase cost / rate (by vendor) | Purchase rate | Σ purchase value excl. GST ÷ Σ qty per product × vendor × month (Tally purchase register, invoice date); import = landed (goods + duty + freight + CHA); Purchase vouchers only, debit-note re-bookings / stockist buy-backs / samples excluded. Not the P&L COGS rate card |
 | Term | Full name | Definition |
 |---|---|---|
 | COGS / unit (Product Cost) | Built-up COGS | (goods rate + packaging) × (1 + direct-expense band %) + duty + freight + CHA; a preview, the P&L still uses `product_cogs_monthly` |
