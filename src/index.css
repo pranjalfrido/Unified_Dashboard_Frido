@@ -2096,3 +2096,9 @@ span.pm-act{ cursor:default; color:#1f8a4c }
 :where(table[data-stk]) :where(thead th:first-child:not([colspan])){z-index:5}
 :where(table[data-stk]) :where(tfoot td, tfoot th, tr.sum td){position:sticky;bottom:0;z-index:3;background-color:var(--stk-bg,#fff)}
 :where(table[data-stk]) :where(tfoot td:first-child:not([colspan]), tr.sum td:first-child:not([colspan])){z-index:5}
+
+/* NavAI answer 👍 / 👎 (src/ask/AnswerRating.jsx) */
+.af-rating { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.af-rating .af-action-btn { padding: 3px 7px; }
+.af-rating-done, .af-rating-err { font-size: 12px; color: #6b7280; }
+.af-rating-err { color: #b91c1c; }

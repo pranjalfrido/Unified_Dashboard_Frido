@@ -11,6 +11,7 @@ import { runBigQuery } from './lib/bigquery.js';
 import { runSupabase, queryRows, queryParams } from './lib/supabase.js';
 import { lookupAnswer } from './lib/lookup/index.js';
 import { detectLookup, optionPick, lookupFollowUp } from './lib/lookup/detect.js';
+import { feedbackEntry } from './lib/feedback.js';
 import { liveRunners as lookupRunners } from './lib/lookup/queries.js';
 import { startTailRefresh } from './lib/lookup/anchors.js';
 import { noteMissed } from './lib/missed.js';
@@ -563,6 +564,11 @@ const httpServer = http.createServer(async (req, res) => {
     await handleChat(req, res);
     return;
   }
+  // 👍 / 👎 on an answer from the dashboard Ask page (api/pulse.js action "feedback"): /chat's auth; one scrubbed log line
+  if (req.method === 'POST' && req.url === '/feedback') {
+    await handleFeedback(req, res);
+    return;
+  }
 
   // WhatsApp (lib/whatsapp.js): Meta webhook verify + messages; answers go through handleChat below, unchanged.
   if (req.url === '/whatsapp/webhook' || req.url.startsWith('/whatsapp/webhook?')) {
@@ -623,6 +629,19 @@ async function whatsappPreview(req, res) {
   if (!body || typeof body !== 'object') return json(400, { error: 'body must be JSON { phone, text }' });
   try { const r = await whatsapp.preview({ phone: body.phone, text: body.text }); return json(r.ok ? 200 : 400, { ...r, auth: auth.via }); }
   catch (e) { return json(500, { error: String(e?.message || e).slice(0, 200) }); }
+}
+
+// POST /feedback { rating: 'up' | 'down', question, answer, note?, path?, ms? } (lib/feedback.js). Same auth as /chat (the
+// dashboard proxy's key + the person's access); logs target "navai_feedback" with the question and answer scrubbed of PII.
+export async function handleFeedback(req, res, validate = validateRequest) {
+  const json = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  const auth = await validate(req).catch(() => ({ ok: false, status: 500, message: 'Auth check failed.' }));
+  if (!auth.ok) return json(auth.status || 401, { error: auth.message || 'unauthorised' });
+  const body = await getBody(req);
+  const entry = feedbackEntry({ rating: body?.rating, question: body?.question, answer: body?.answer, note: body?.note || null, channel: 'dashboard', role: auth.user?.role || (['admin', 'user'].includes(body?.role) ? body.role : null), path: typeof body?.path === 'string' ? body.path.slice(0, 40) : null, ms: Number(body?.ms) });
+  if (!entry || !String(body?.question || '').trim()) return json(400, { error: 'rating (up / down) and question required' });
+  log(entry);
+  return json(200, { ok: true });
 }
 
 // POST /chat. `inject` = { user, body } from an in-process caller (WhatsApp, lib/whatsapp.js): the caller has already

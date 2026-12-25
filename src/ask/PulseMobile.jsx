@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import FollowUpChips from './FollowUpChips.jsx'
+import AnswerRating from './AnswerRating.jsx'
 import { createPortal } from 'react-dom'
 import { ClockCounterClockwise, ArrowUp, CaretRight, MagnifyingGlass, Plus, Code, CheckCircle, ThumbsDown } from '@phosphor-icons/react'
 import NavAIIcon from './NavAIIcon.jsx'
@@ -88,6 +89,7 @@ function Answer({ msg, question, isAdmin, onFollowUp, sending }) {
         </div>
       )}
       <FollowUpChips items={msg.followUps} onPick={onFollowUp} disabled={sending} className="pm-followups" />
+      {msg.text && <AnswerRating question={question} answer={msg.text} path="ask-mobile" className="pm-rating" />}
       {msg.assumptions && <div className="af-assumptions">Assumptions: {msg.assumptions}</div>}
       {(msg.matchesDashboard || showSql) && (
         <div className="pm-acts">

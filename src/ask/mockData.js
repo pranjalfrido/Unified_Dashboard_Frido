@@ -109,3 +109,18 @@ export async function readStream(res, onStatus, hasFiles = false) {
   if (!answer) throw new Error(sendFailureMessage(502, '', hasFiles));
   return answer;
 }
+
+// 👍 / 👎 on one answer → api/pulse.js (action 'feedback') → the connector's /feedback log. Resolves true when saved.
+export async function sendRating({ rating, question, answer, callerToken, path = 'ask', fetchImpl = fetch }) {
+  if (!callerToken || (rating !== 'up' && rating !== 'down') || !String(question || '').trim()) return false;
+  try {
+    const res = await fetchImpl('/api/pulse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'feedback', callerToken, rating, question: String(question).slice(0, 500), answer: String(answer || '').slice(0, 4000), path }),
+    });
+    return !!res.ok;
+  } catch {
+    return false;
+  }
+}

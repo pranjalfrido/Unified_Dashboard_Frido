@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import AnswerRating from './AnswerRating.jsx';
 import FollowUpChips from './FollowUpChips.jsx';
 import { CheckCircle, Code } from '@phosphor-icons/react';
 import NavAIIcon from './NavAIIcon.jsx';
@@ -74,6 +75,7 @@ function AssistantMessage({ msg, question, isAdmin, onFollowUp }) {
             <AssistantTable table={msg.table} />
             <AnswerFiles files={msg.files} />
             <FollowUpChips items={msg.followUps} onPick={onFollowUp} />
+            {reportable && <AnswerRating question={question} answer={msg.text} path="ask" />}
             {msg.assumptions && (
               <div className="af-assumptions">Assumptions: {msg.assumptions}</div>
             )}

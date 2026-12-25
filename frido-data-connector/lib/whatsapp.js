@@ -11,6 +11,7 @@
 // WA_VERIFY_TOKEN, WA_PHONE_NUMBER_ID. Optional: WA_GRAPH_VERSION (default v21.0), WA_RATE_PER_HOUR (30),
 // WA_CHECKING_MS (1200: "⏳ Checking…" goes out when the answer is not ready by then), NAVIGATOR_URL (deep links).
 // Logs: masked number, question, timing, lane, status — never the answer text or any token.
+import { ratingOf, feedbackEntry } from './feedback.js';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
@@ -19,6 +20,7 @@ import { nextLine, pickFollowUp } from './conversation.js';
 
 export const CHECKING = '⏳ Checking…';
 export const NON_TEXT = 'Please send your question as text.';
+export const FEEDBACK_DOWN = 'Thanks — this answer is flagged for review.';
 export const FAILED = "NavAI couldn't answer that right now. Please try again in a minute.";
 export const LOOKUP_DOWN = "NavAI can't check your access right now. Please try again in a few minutes.";
 export const RESET_DONE = 'Started a new chat. Ask your question.';
@@ -65,6 +67,7 @@ export function inboundMessages(payload, phoneNumberId) {
       let text = null, kind = m.type;
       if (m.type === 'text') text = m.text?.body ?? null;
       else if (m.type === 'interactive') { const id = m.interactive?.list_reply?.id || m.interactive?.button_reply?.id; if (String(id || '').startsWith(FU_PREFIX)) { out.push({ id: m.id, from: m.from, ts: Number(m.timestamp) * 1000 || null, text: String(id).slice(FU_PREFIX.length, 2000), kind: 'followup' }); continue; } text = QUICK[id]?.question || m.interactive?.list_reply?.title || m.interactive?.button_reply?.title || null; kind = QUICK[id] ? `quick:${id}` : 'interactive'; }
+      else if (m.type === 'reaction') { out.push({ id: m.id, from: m.from, ts: Number(m.timestamp) * 1000 || null, text: null, kind: 'reaction', reaction: { to: m.reaction?.message_id || null, emoji: m.reaction?.emoji || '' } }); continue; }
       else if (m.type === 'button') { const p = m.button?.payload; text = QUICK[p]?.question || m.button?.text || null; kind = QUICK[p] ? `quick:${p}` : 'button'; }
       out.push({ id: m.id, from: m.from, ts: Number(m.timestamp) * 1000 || null, text: text == null ? null : String(text).slice(0, 2000), kind });
     }
@@ -84,7 +87,8 @@ export function metaClient({ env = process.env, fetchImpl = globalThis.fetch } =
         body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, ...message }),
         signal: AbortSignal.timeout(15000),
       });
-      if (r.ok) return { ok: true, status: r.status };
+      // the sent message's id (wamid): a reaction to it later names it (analyst framework D5, feedback)
+      if (r.ok) { let id = null; try { id = (await r.json())?.messages?.[0]?.id ?? null; } catch { /* no body */ } return { ok: true, status: r.status, ...(id ? { id } : {}) }; }
       let code = null; try { code = (await r.json())?.error?.code ?? null; } catch { /* body not needed */ }
       return { ok: false, status: r.status, code };
     } catch (e) { return { ok: false, status: 0, error: String(e?.name || 'error') }; }
@@ -117,6 +121,7 @@ export function createWhatsApp(deps = {}) {
   const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
   const waNext = env.NAVAI_WA_NEXT === '1';
   const lastAns = new Map();   // number → { markdown, rest, link, q } of its last answer (for more / full / excel)
+  const sentAns = new Map();   // sent message id (wamid) → { q, markdown, lane, ms }: what a 👍 / 👎 reaction refers to
 
   // m has already passed triage (below): known number, enabled user with NavAI access → who.
   async function handleOne(m, e164, who) {
@@ -124,6 +129,17 @@ export function createWhatsApp(deps = {}) {
     const masked = maskPhone(e164 || m.from);
     const L = extra => log({ user: extra.email || 'whatsapp', role: 'whatsapp', target: 'whatsapp', allowed: !!extra.allowed, phone: masked, kind: m.kind, ms: now() - t0, ...extra });
     const email = who.user.email;
+    // 👍 / 👎 reaction on an answer → one navai_feedback line (lib/feedback.js); 👎 gets a one-line acknowledgement, 👍 nothing.
+    // The answer = the one the reaction names (its wamid), else the number's last answer.
+    if (m.kind === 'reaction') {
+      const rating = ratingOf(m.reaction?.emoji);
+      if (!rating) return L({ email, allowed: true, status: 'reaction_ignored' });
+      const ans = (m.reaction?.to && sentAns.get(m.reaction.to)) || lastAns.get(e164) || null;
+      const entry = feedbackEntry({ rating, question: ans?.q || '', answer: ans?.markdown || '', channel: 'whatsapp', role: who.user?.role || null, path: ans?.lane || null, ms: ans?.ms });
+      if (entry && ans) log(entry);
+      if (rating === 'down') await meta.text(m.from, FEEDBACK_DOWN);
+      return L({ email, allowed: true, status: ans ? `feedback_${rating}` : 'feedback_no_answer' });
+    }
     if (m.text == null || !String(m.text).trim()) { await meta.text(m.from, NON_TEXT); return L({ email, allowed: true, status: 'non_text' }); }
     let q = String(m.text).trim();
     if (RESET.test(q)) { store.reset(e164); await meta.text(m.from, RESET_DONE); return L({ email, allowed: true, status: 'reset' }); }
@@ -163,6 +179,8 @@ export function createWhatsApp(deps = {}) {
     lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q, followUps: fus });
     if (lastAns.size > 2000) lastAns.delete(lastAns.keys().next().value);
     const sent = await meta.text(m.from, fus.length ? `${wa.text}\n\n${nextLine(fus)}` : wa.text);
+    if (sent?.id) { sentAns.set(sent.id, { q, markdown: r.text, lane, ms: now() - t0 }); if (sentAns.size > 4000) sentAns.delete(sentAns.keys().next().value); }
+    { const la = lastAns.get(e164); if (la) { la.lane = lane; la.ms = now() - t0; } }
     store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });
     return L({ email, allowed: true, status: sent.ok ? 'answered' : 'send_failed', send_status: sent.ok ? undefined : sent.status, lane, next: fus.length || undefined, question: q.slice(0, 300), checking: checkingSent, chars: wa.text.length, table: wa.hadTable });
   }
