@@ -313,24 +313,24 @@ export function detectAlerts(data) {
   const fh = new Set(matDates.slice(0, mid)), lh = new Set(matDates.slice(mid))
   const fr = orders.filter(o => fh.has(o.date)).reduce((s, o) => s + o.rev, 0)
   const lr = orders.filter(o => lh.has(o.date)).reduce((s, o) => s + o.rev, 0)
-  if (fr > 0 && (lr - fr) / fr * 100 < -10) alerts.push({ type: 'red', title: `Revenue declining ${Math.abs(((lr - fr) / fr) * 100).toFixed(1)}%`, body: `First half ${fmt(fr)} vs last half ${fmt(lr)} ${matRange?.label || ''}.` })
+  if (fr > 0 && (lr - fr) / fr * 100 < -10) alerts.push({ type: 'red', title: `Revenue declining ${Math.abs(((lr - fr) / fr) * 100).toFixed(1)}%`, body: `First half ${fmt(fr)} vs last half ${fmt(lr)} ${matRange?.label || ''}.`, key: 'revDeclining', requiredPermission: 'sales:all', nav: { page: 'sales' } })
   const blRows = rows.filter(r => r.Channel === 'Blinkit' && parseFloat(r.SellingPrice_Exc_GST || 0) > 0)
   if (blRows.length) {
     const blInc = blRows.reduce((s, r) => s + parseFloat(r.SellingPrice_Inc_GST || 0), 0)
     const blExc = blRows.reduce((s, r) => s + parseFloat(r.SellingPrice_Exc_GST || 0), 0)
-    if (blExc > 0 && (blInc - blExc) / blExc * 100 > 50) alerts.push({ type: 'red', title: 'Blinkit GST pipeline broken', body: `Implied GST = ${((blInc - blExc) / blExc * 100).toFixed(0)}%.` })
+    if (blExc > 0 && (blInc - blExc) / blExc * 100 > 50) alerts.push({ type: 'red', title: 'Blinkit GST pipeline broken', body: `Implied GST = ${((blInc - blExc) / blExc * 100).toFixed(0)}%.`, key: 'blinkitGst', requiredPermission: 'sales:blinkit', nav: { page: 'sales', sub: 'blinkit' } })
   }
   const matDateSet = new Set(matDates)
   const shopO = orders.filter(o => o.channel === 'Shopify' && (!matRange || matDateSet.has(o.date)))
   const cirRate = shopO.length ? shopO.filter(o => o.isCIR).length / shopO.length * 100 : 0
-  if (cirRate > 10) alerts.push({ type: 'amber', title: `CIR returns ${cirRate.toFixed(1)}% (Shopify)`, body: `Review sizing and product quality ${matRange?.label || ''}.` })
+  if (cirRate > 10) alerts.push({ type: 'amber', title: `CIR returns ${cirRate.toFixed(1)}% (Shopify)`, body: `Review sizing and product quality ${matRange?.label || ''}.`, key: 'cirShopify', requiredPermission: 'sales:shopify', nav: { page: 'sales', sub: 'shopify' } })
   const repeatRate = nCusts ? repeatCusts / nCusts * 100 : 0
-  if (repeatRate < 10 && nCusts > 0) alerts.push({ type: 'amber', title: `Repeat rate only ${repeatRate.toFixed(1)}%`, body: 'Launch CRM and loyalty programme.' })
+  if (repeatRate < 10 && nCusts > 0) alerts.push({ type: 'amber', title: `Repeat rate only ${repeatRate.toFixed(1)}%`, body: 'Launch CRM and loyalty programme.', key: 'repeatLow', requiredPermission: 'customer', nav: { page: 'customer' } })
   const qcChannels = ['Blinkit', 'Instamart', 'Zepto']
   const qcRev = qcChannels.reduce((s, c) => s + (chMap[c]?.rev || 0), 0)
   const qcOrds = qcChannels.reduce((s, c) => s + (chMap[c]?.orders || 0), 0)
   const qcAOV = qcOrds ? qcRev / qcOrds : 0
-  if (qcAOV > 3000) alerts.push({ type: 'green', title: `Q-commerce AOV ${fmt(qcAOV)} — scale up`, body: 'Expand SKU catalogue across all 3 platforms.' })
+  if (qcAOV > 3000) alerts.push({ type: 'green', title: `Q-commerce AOV ${fmt(qcAOV)} — scale up`, body: 'Expand SKU catalogue across all 3 platforms.', key: 'qcAov', requiredPermission: 'sales:all', nav: { page: 'sales' } })
   return alerts
 }
 

@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { makeAction, dataCheck, rankActions, visibleActions, topActions, inrShort, nameList, exportButton, linkButton } from './actionModel.js'
+import { makeAction, makeCan, dataCheck, rankActions, visibleActions, topActions, inrShort, nameList, exportButton, linkButton } from './actionModel.js'
 import ActionList, { ActionCard } from './ActionCard.jsx'
 import { canRun } from './actionRun.js'
 
+const ADMIN = makeCan({ isAdmin: true })
 const A = (o = {}) => makeAction({ id: 'x', problem: 'P', action: 'Do it', owner: 'Supply', severity: 'warn', ...o })
 
 describe('makeAction', () => {
@@ -27,9 +28,11 @@ describe('ranking and access', () => {
   })
   it('Top actions: top n, never a data check, only what the user may see', () => {
     const l = [A({ id: 'a', severity: 'bad', impactInr: 3, perm: 'sales:amazon' }), A({ id: 'b', severity: 'bad', impactInr: 2, perm: 'ads' }), dataCheck({ id: 'd', problem: 'p' }), A({ id: 'c', severity: 'warn' })]
-    expect(topActions(l, 5, k => k === 'ads').map(a => a.id)).toEqual(['b', 'c'])
-    expect(topActions(l, 1, () => true).map(a => a.id)).toEqual(['a'])
-    expect(visibleActions(l, k => k === 'sales:amazon').map(a => a.id)).toEqual(['a', 'd', 'c'])
+    // 'c' and the data check carry no key: admins only
+    expect(topActions(l, 5, makeCan({ tabs: ['ads'] })).map(a => a.id)).toEqual(['b'])
+    expect(topActions(l, 1, makeCan({ isAdmin: true })).map(a => a.id)).toEqual(['a'])
+    expect(visibleActions(l, makeCan({ tabs: ['sales:amazon'] })).map(a => a.id)).toEqual(['a'])
+    expect(visibleActions(l, makeCan({ isAdmin: true })).map(a => a.id)).toEqual(['a', 'b', 'd', 'c'])
   })
 })
 
@@ -78,8 +81,8 @@ describe('Top actions cap per owner + sku label', () => {
   const mk = (id, owner, impactInr, severity = 'bad') => makeAction({ id, owner, impactInr, severity, problem: id, action: 'x' })
   it('at most 2 per owner, next best from another team takes the slot', () => {
     const l = [mk('a', 'Supply', 9e6), mk('b', 'Supply', 8e6), mk('c', 'Supply', 7e6), mk('d', 'Sales', 1e6, 'warn'), mk('e', 'Logistics', 5e5, 'warn')]
-    expect(topActions(l, 4, null, 2).map(a => a.id)).toEqual(['a', 'b', 'd', 'e'])
-    expect(topActions(l, 3).map(a => a.id)).toEqual(['a', 'b', 'c'])
+    expect(topActions(l, 4, ADMIN, 2).map(a => a.id)).toEqual(['a', 'b', 'd', 'e'])
+    expect(topActions(l, 3, ADMIN).map(a => a.id)).toEqual(['a', 'b', 'c'])
   })
   it('skuLabel: product name + code, shortened, code only when no name', () => {
     expect(skuLabel('FR-TNP-SB1', 'Heel Protector')).toBe('Heel Protector · FR-TNP-SB1')

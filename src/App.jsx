@@ -133,10 +133,12 @@ import { plainTitle } from './shell/plainTitle.js'
 import { useSidebarPrefs, useSidebarShortcut, useNewLayout, NEW_LAYOUT_DEFAULT } from './shell/layoutPrefs.js'
 import OverviewDesktopV2 from './overview/desktop/OverviewDesktopV2.jsx'
 import { usePublishOverviewActions } from './overview/desktop/useTopActions.js'
-import { ActionsPanelHost, ActionsButton, ActionsChip } from './actions/ActionsPanel.jsx'
+import { ActionsPanelHost, ActionsButton } from './actions/ActionsPanel.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
 import { useSalesActions, SalesActionsProvider } from './sales/useSalesActions.js'
 import { mergePrevDetail } from './sales/prevMerge.js'
+import { makeCan } from './actions/actionModel.js'
+import { filterAlertsByAccess } from './alerts/alertAccess.js'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
 import { resolvedAggOf, resolvedAggWhere, resolvedBySkuOf } from '../api/_resolvedAgg.js'
 import { DetailGate } from './DetailGate.jsx'
@@ -5383,7 +5385,6 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
           <AlertsSheet open={alertsOpen} onClose={() => setAlertsOpen(false)} alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
           <LiveSheet isAdmin={isAdmin} open={liveOpen} onClose={() => setLiveOpen(false)} />
         </div>
-        <ActionsChip />
       </>
     )
     if (page === 'inventory') {
@@ -22720,17 +22721,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Alerts Phase 2: per-channel atoms are filtered to what this user may see BEFORE they are grouped
   // (src/alerts/phase2Rules.js), so "Return % high: Amazon, Flipkart" never names a channel they can't open.
   // Spikes join the bell list; fixed-target misses go to the bell's separate "Targets missed" section.
-  const phase2 = useMemo(() => computePhase2Alerts(getAlertsPhase2(), { can: k => hasPermission(allowedTabs, k), isAdmin: !!profile?.is_admin }), [allowedTabs, profile, _alertsTick])
+  const phase2 = useMemo(() => computePhase2Alerts(getAlertsPhase2(), { can: makeCan({ isAdmin: !!profile?.is_admin, tabs: allowedTabs }), isAdmin: !!profile?.is_admin }), [allowedTabs, profile, _alertsTick])
   const targetAlerts = phase2.targets
   const targetsAt = getAlertsPhase2()?.targetsComputedAt || null
   const combinedAlerts = useMemo(() => {
-    return [...rawCombinedAlerts.filter(a => {
-      const req = a.requiredPermission
-      if (!req) return true
-      if (req === 'admin') return !!profile?.is_admin
-      if (Array.isArray(req)) return req.some(k => hasPermission(allowedTabs, k))
-      return hasPermission(allowedTabs, req)
-    }), ...phase2.spikes]
+    return [...filterAlertsByAccess(rawCombinedAlerts, { isAdmin: !!profile?.is_admin, tabs: allowedTabs }), ...phase2.spikes]
   }, [rawCombinedAlerts, allowedTabs, profile, phase2])
 
   // Feedback: what the person is looking at (read when the form opens) and how an admin re-opens it.
@@ -22828,7 +22823,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
     defaults: { sales: defaultSalesTab, pnl: defaultPnlTab, ads: defaultAdsPlatform },
     badges: { inventory: (invSnapshotData?.summary?.criticalLowCount || 0) > 0 ? { text: String(invSnapshotData.summary.criticalLowCount) } : null },
   })
-  const actionsCan = useMemo(() => (k => !!profile?.is_admin || hasPermission(allowedTabs, k)), [profile?.is_admin, allowedTabs]) // Actions panel: only the cards this person's access keys allow
+  const actionsCan = useMemo(() => makeCan({ isAdmin: !!profile?.is_admin, tabs: allowedTabs }), [profile?.is_admin, allowedTabs]) // Actions panel: only the cards this person's access keys allow; permissions not known yet = nothing
   const pcHeaderV2 = newShell && page === 'pnl' && pnlActiveTab === 'product-cost'
   const costHeaderV2 = newShell && (page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received')
   const custHeaderV2 = newShell && (page === 'customer' || page === 'customer-support' || page === 'agent-activity')
@@ -22929,7 +22924,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'overview' && data && (!allowedTabs || allowedTabs.includes('overview')) && (
             <div className="page-scroll">
               {newShell
-                ? <OverviewDesktopV2 can={k => !!profile?.is_admin || hasPermission(allowedTabs, k)} sections={ovSections} accessFailed={ovAccessFailed} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
+                ? <OverviewDesktopV2 can={actionsCan} sections={ovSections} accessFailed={ovAccessFailed} data={data} filters={filters} logisticsData={logisticsData} invSnapshotData={invSnapshotData} prevLoaders={prevLoaders} logos={CHANNEL_LOGOS} onOpenPage={setPage} customerData={overviewCustData} customerError={tileError(overviewCustData, overviewCustError)} onRetryCustomer={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} canSeeAds={ovSections.ads} renderMap={(stateMap, totalRev, cityRows) => <IndiaChoropleth stateMap={stateMap} totalRev={totalRev} cityRows={cityRows} desktop />}
                     legacy={<OverviewPage sections={ovSections} accessFailed={ovAccessFailed} hideSalesTrend hideChannels hideProductsStates hideCustomers hideLogistics hideInventory data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} />} />
                 : <OverviewPage can={k => !!profile?.is_admin || hasPermission(allowedTabs, k)} sections={ovSections} accessFailed={ovAccessFailed} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>

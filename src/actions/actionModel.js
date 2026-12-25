@@ -74,13 +74,22 @@ export function rankActions(list) {
     SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || monthlyImpact(b) - monthlyImpact(a) || (a.id < b.id ? -1 : 1))
 }
 
-// Keep what the person may see. `can(key)` is hasPermission(allowedTabs, key) (admins: always true). A card with no perm is visible to everyone.
+// The access check for cards. `tabs` = the person's stored permission keys (an array); anything else (null = not known yet, undefined) grants nothing.
+// Admins pass every key AND may see a card that carries no key. One function for the browser panel, the Needs attention match and /api/actions-summary.
+export function makeCan({ isAdmin = false, tabs = null } = {}) {
+  const can = k => !!isAdmin || (Array.isArray(tabs) && tabs.includes(k))
+  can.admin = !!isAdmin
+  return can
+}
+
+// Keep what the person may see. `can` comes from makeCan. FAIL CLOSED: no `can` = nothing; a card with no permission key = admins only (never "everyone").
 export function visibleActions(list, can) {
-  if (!can) return list || []
+  if (typeof can !== 'function') return []
   return (list || []).filter(a => {
-    const req = a.perm
-    if (req == null || (Array.isArray(req) && !req.length)) return true
-    return Array.isArray(req) ? req.some(k => can(k)) : can(req)
+    const req = a?.perm
+    const keys = (Array.isArray(req) ? req : [req]).filter(Boolean)
+    if (!keys.length) return can.admin === true
+    return keys.some(k => can(k))
   })
 }
 
