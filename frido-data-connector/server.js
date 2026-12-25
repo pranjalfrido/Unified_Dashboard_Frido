@@ -26,7 +26,7 @@ import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSq
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
-import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
+import { checkBudget, trackUsage, sendLimitEmail, getStats, collectUsage } from './lib/costTracker.js';
 import { formatTsv, unformattedNumbers, cogsSentence, canonicalRupees } from './lib/format.js';
 import { runOosPage } from './lib/oosPage.js';
 import { runPnlTool, TABS as PNL_TAB, getPnlSummary, cogsMonths } from './lib/pnlTool.js';
@@ -71,6 +71,7 @@ import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql, typedParams } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
+import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
@@ -591,11 +592,12 @@ const httpServer = http.createServer(async (req, res) => {
 export const httpServerForTests = () => httpServer;
 export async function chatInProcess({ user, access, messages, recentFollowUps = [] }) {
   const cap = captureRes();
-  await handleChat(null, cap.res, { user, body: { messages, access, recentFollowUps } });
-  if (!cap.res.writableEnded) return { error: 'no_reply' };
+  // usage = the model tokens / USD this answer cost (lib/costTracker.js collectUsage): shown by /whatsapp/preview only
+  const { usage } = await collectUsage(() => handleChat(null, cap.res, { user, body: { messages, access, recentFollowUps } }));
+  if (!cap.res.writableEnded) return { error: 'no_reply', usage };
   const { status, json } = cap.result();
-  if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}` };
-  return { text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
+  if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}`, usage };
+  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
 }
 const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
@@ -868,7 +870,10 @@ async function handleChat(req, res, inject = null) {
     if (!flow && !intent?.subChannel) {
       // a simple follow-up ("aur amazon pe?") goes to the lane as the merged question (lib/intent.js laneQuestion, item B12)
       const laneQ = laneQuestion(intent);
-      const fast = await tryFastLane({ text: laneQ || lastUserMsg, messages: laneQ ? [{ role: 'user', content: laneQ }] : messages, user, attachments: lastAttached, anthropic, T, noRouter: !!intent?.entity && ['product', 'category', 'sku'].includes(intent.entity.level) });
+      // a follow-up naming its own metric that the merged question lost ("and DRR?" → revenue): no lane, the agent answers
+      const clash = laneQ ? followUpMetricClash(lastUserMsg, laneQ) : null;
+      if (clash) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: `follow-up metric ${clash.asked} ≠ merged ${clash.merged}` });
+      const fast = clash ? null : await tryFastLane({ text: laneQ || lastUserMsg, messages: laneQ ? [{ role: 'user', content: laneQ }] : messages, user, attachments: lastAttached, anthropic, T, noRouter: !!intent?.entity && ['product', 'category', 'sku'].includes(intent.entity.level) });
       const ru = fast?.routed?.usage;
       if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
       if (fast?.text) {

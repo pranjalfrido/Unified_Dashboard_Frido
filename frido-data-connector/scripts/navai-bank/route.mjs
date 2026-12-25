@@ -11,7 +11,7 @@ import { wantsLossList } from '../../lib/lossList.js';
 import { wantsTopList } from '../../lib/topList.js';
 import { wantsLane } from '../../lib/pnlLane.js';
 import { isWhy } from '../../lib/why/index.js';
-import { parseQuestion } from '../../lib/fastLane.js';
+import { parseQuestion, followUpMetricClash } from '../../lib/fastLane.js';
 import { isInventoryQuestion } from '../../lib/inventoryProducts.js';
 import { normalizeForLane } from '../../lib/questionNormalize.js';
 import { wantsEntityCard, cardFollowUp } from '../../lib/entityCard.js';
@@ -72,7 +72,8 @@ export function routeOf(text, { prior = null, now = new Date(), names = NAMES } 
   // the entity card runs first inside the fast lane (lib/fastPath.js)
   { const cq = (prior && cardFollowUp(text, prior)) || text; const card = wantsEntityCard(cq); if (card) return { route: `entity_card:${card.kind}`, sig: `entity_card:${card.kind}|${card.id}|${per(parseIntent(cq, { now, names }).period) || 'mtd'}`, intent }; }
   if (!intent.subChannel) {
-    const fq = laneParse(laneQuestion(intent) || text, now);
+    const lq = laneQuestion(intent);
+    const fq = lq && followUpMetricClash(text, lq) ? null : laneParse(lq || text, now);
     if (fq && !fq.decline) return done(`fast:${fq.metric}:${fq.scope}${fq.breakdown ? `:${fq.breakdown}` : ''}`);
   }
   if (isInventoryQuestion(text) || (intent.metrics || []).some(m => ['stock', 'doi'].includes(m))) return done('inventory');

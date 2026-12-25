@@ -29,7 +29,7 @@ Branch `navai/merge-main` (local, not pushed). Commits: D2/D3 `0dd00e570`, D1 `c
 |---|---|---|---|
 | 1 | Short "delivered last month" / "bluedart delivered mtd" (no "%") falls to the agent | Q093, Q094, Q095, Q107 | parser |
 | 2 | Short "d2c returns last month" (count or %?) falls to the agent | Q028 | parser |
-| 3 | Follow-up "and DRR?" answers gross revenue instead of DRR | Q183 | parser (wrong number risk) |
+| 3 | ~~Follow-up "and DRR?" answers gross revenue instead of DRR~~ — FIXED 26 Dec (DRR in the registry + clash guard, `scripts/test-followup-metric.mjs`) | Q183 | parser (wrong number risk) |
 | 4 | Sub-channel totals (MyFrido, Amazon VC…) have no code lane; the agent reads the Sales page | Q033, Q034, Q038, Q041, Q042 | lane |
 | 5 | Meta / Google ad spend: no per-platform metric in the registry | Q186, Q187 | metric |
 | 6 | Amazon channel card has sales only, no CM2 or ads | Q199 | card |
@@ -62,7 +62,7 @@ Branch `navai/merge-main` (local, not pushed). Commits: D2/D3 `0dd00e570`, D1 `c
 
 - Secrets: `CONNECTOR_API_KEY` (admin key for `/whatsapp/preview`), `NAVAI_SCORECARD_PHONE` (an admin's number for the preview).
 - Step: `node frido-data-connector/scripts/navai-scorecard.mjs <live url> --phone $NAVAI_SCORECARD_PHONE --phrasings en --out logs`, then upload `logs/navai-scorecard-*.json` as an artifact. Fail the job only when `newFailures > 0`.
-- Cost: the full bank is about 600–750 turns a night (most go to the code lanes, which cost no model tokens; the agent ones do). Start with `--phrasings en` (200 turns), and run all phrasings weekly.
+- Modes (26 Dec): `--mode nightly` = every code-lane turn + 30 sampled agent questions (≈ 810 turns, estimate ≈ ₹350 with default per-turn figures); `--mode weekly` = the full bank (1,000 turns, ≈ ₹2,600). The script prints the ₹ estimate before any call (`--max-inr N` stops it) and the real tokens / ₹ after (from each preview reply's `usage`). Once a run has usage, the next estimate uses its measured averages.
 
 Cloud Scheduler + a Cloud Run job also works. It keeps the key in Secret Manager but needs a new job image, so it's more setup for the same result.
 

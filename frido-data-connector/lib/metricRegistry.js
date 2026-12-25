@@ -46,6 +46,9 @@ export const METRICS = {
   units: { label: 'Units', unit: 'count', family: 'sales', words: String.raw`units?(?: sold)?|quantity sold|qty sold` },
   orders: { label: 'Orders', unit: 'count', family: 'sales', words: String.raw`orders|order count|number of orders` },
   asp: { label: 'ASP', unit: 'inr', family: 'sales', words: String.raw`asp|average selling price` },
+  // DRR = ₹ and units per calendar day over the range (fast lane drrAnswer, lib/salesTotals.js). In the registry so a
+  // follow-up "and DRR?" switches the metric instead of keeping the previous one (26 Dec 2026, wrong-number fix).
+  drr: { label: 'DRR', unit: 'inr', family: 'sales', words: String.raw`drr|daily run[- ]?rate|run[- ]?rate|(?:average|avg) daily (?:sales|revenue|units)|(?:sales|revenue) per day` },
   aov: { label: 'AOV', unit: 'inr', family: 'sales', words: String.raw`aov|average order value` },
   // customers (D2C, Customers page)
   cac: { label: 'CAC', unit: 'inr', family: 'customers', words: String.raw`cac|customer acquisition cost` },
@@ -90,7 +93,7 @@ const R = (metric, level, periods, source, page, formula, path) => ({ metric, le
 //   logistics.api     /api/logistics {start,end} (Logistics > Performance), for ranges the snapshot does not hold
 export const REGISTRY = [
   // ── sales, company + channel ──
-  ...['gross_revenue', 'gross_revenue_ex_gst', 'net_revenue', 'orders', 'units', 'aov', 'asp'].flatMap(m => [
+  ...['gross_revenue', 'gross_revenue_ex_gst', 'net_revenue', 'orders', 'units', 'aov', 'asp', 'drr'].flatMap(m => [
     R(m, 'company', SNAP_P, 'snapshot:pnl-data', 'Overview / Sales', 'the Sales page KPI for all channels', 'fast'),
     // the snapshot holds ASP for all channels and D2C only: another channel's ASP is read live (bq.sales)
     R(m, 'channel', SNAP_P, 'snapshot:pnl-data', 'Sales → channel tab', m === 'asp' ? 'the Sales page KPI (D2C; other channels live)' : 'the Sales page KPI for the channel', 'fast'),

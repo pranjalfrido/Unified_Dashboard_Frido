@@ -39,6 +39,7 @@ const reply = sent.at(-1) || '';
 ok(/^\*You don't have access to Inventory Health → Inventory cost detail on the dashboard, so NavAI can't answer from it/.test(reply), `the real pipeline's own refusal reached WhatsApp, bold headline (${reply.slice(0, 120)})`);
 // the same person and question through chatInProcess directly = the same text the dashboard would get
 const direct = await chatInProcess({ user: { email: 'b.user@myfrido.com', role: 'analyst', name: 'B' }, access: { isAdmin: false, tabs: ['ask', 'inventory'] }, messages: [{ role: 'user', content: 'What is our inventory value?' }] });
+ok(direct.usage && Number.isFinite(direct.usage.usd) && direct.usage.calls === 0, `chatInProcess returns usage (no model call here: ${JSON.stringify(direct.usage)})`);
 ok(direct.text && reply.replace(/^\*|\*$/g, '') === direct.text.replace(/\.$/, '').replace(/\*\*/g, ''), 'WhatsApp text = the dashboard answer, only re-laid out');
 // POST /whatsapp/preview over real HTTP: only with x-navai-secret; the Meta signature does not open it
 {

@@ -14,6 +14,11 @@
 //        [--out logs] [--files ../public | --rev origin/main] [--limit 50] [--area sales] [--qid Q001,Q002]
 //        [--phrasings all|en|lanes]   lanes (default): all 5 phrasings for code-lane questions, en + short for agent ones
 //        [--slow-ms 20000] [--dry-run] (list what would be asked, no calls)
+//        [--mode nightly|weekly]  nightly = every code-lane question (all phrasings) + 30 sampled agent questions (en, the
+//                                 sample changes each day); weekly = the full bank. Overrides --phrasings.
+//        [--sample 30] [--max-inr N] (stop before running when the estimate is above N) [--inr-per-usd 88]
+// Cost: an estimate in ₹ is printed before any call (per-turn averages from the last scorecard JSON in <out> that has
+// usage, else defaults); after the run the real tokens / ₹ come from each preview reply's `usage` (lib/costTracker.js).
 // Auth: as scripts/navai-wa-preview: x-api-key = CONNECTOR_API_KEY as an admin (body access.isAdmin), else
 // x-navai-secret = NAVAI_API_SECRET. The phone's own Navigator access applies to the answers.
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, readdirSync, existsSync } from 'fs';
@@ -103,6 +108,41 @@ export function pickTurns(bank, { phrasings = 'lanes', limit = 0, area = null, q
   if (limit) { const keep = new Set([...new Set(rows.map(r => r.qid))].slice(0, limit)); rows = rows.filter(r => keep.has(r.qid)); }
   return rows;
 }
+// ── modes + cost (26 Dec 2026) ──
+export const DEFAULT_COST_USD = { lane: 0.0003, agent: 0.12 };   // per turn; replaced by measured averages once a run has usage
+export const INR_PER_USD = 88;
+const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const isLaneRow = r => LANE_ROUTES.has(r.expected_route);
+// nightly: every code-lane turn + `sample` agent questions (en phrasing), picked by a hash of qid + day (stable within a day)
+export function pickMode(bank, { mode = 'nightly', sample = 30, day = new Date().toISOString().slice(0, 10) } = {}) {
+  if (mode === 'weekly') return bank.slice();
+  if (mode !== 'nightly') throw new Error(`unknown mode ${mode}`);
+  const lanes = bank.filter(isLaneRow);
+  const agentQ = [...new Set(bank.filter(r => !isLaneRow(r)).map(r => r.qid))].sort((a, b) => hash(a + day) - hash(b + day)).slice(0, sample);
+  const keep = new Set(agentQ);
+  return [...lanes, ...bank.filter(r => !isLaneRow(r) && r.phrasing === 'en' && keep.has(r.qid))];
+}
+// estimate: each turn asks its prior (if any) and itself; a prior is costed as a lane turn when it routes to code
+export function estimateCost(turns, { perTurn = DEFAULT_COST_USD, inrPerUsd = INR_PER_USD, priorIsLane = () => true } = {}) {
+  let lane = 0, agent = 0;
+  for (const t of turns) { if (isLaneRow(t)) lane++; else agent++; if (t.prior) { if (priorIsLane(t.prior)) lane++; else agent++; } }
+  const usd = lane * perTurn.lane + agent * perTurn.agent;
+  return { laneAsks: lane, agentAsks: agent, usd: Math.round(usd * 100) / 100, inr: Math.round(usd * inrPerUsd) };
+}
+// measured per-turn averages from a previous run's results (turns with usage), split by the lane that answered
+export function perTurnFrom(results) {
+  const by = { lane: [], agent: [] };
+  for (const r of results || []) if (r.usage && Number.isFinite(r.usage.usd)) (r.lane === 'lane' ? by.lane : by.agent).push(r.usage.usd);
+  const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+  return { lane: by.lane.length >= 5 ? avg(by.lane) : DEFAULT_COST_USD.lane, agent: by.agent.length >= 5 ? avg(by.agent) : DEFAULT_COST_USD.agent, measured: by.lane.length >= 5 || by.agent.length >= 5 };
+}
+export function actualCost(usages, inrPerUsd = INR_PER_USD) {
+  const s = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, usd: 0, calls: 0, withUsage: 0 };
+  for (const u of usages) { if (!u) continue; s.withUsage++; for (const k of ['input', 'output', 'cacheRead', 'cacheWrite', 'usd', 'calls']) s[k] += Number(u[k]) || 0; }
+  s.usd = Math.round(s.usd * 100) / 100; s.inr = Math.round(s.usd * inrPerUsd);
+  return s;
+}
+
 export const summaryLine = (s, when, host) => `${when} ${host} questions ${s.questionPass}/${s.questions} (${s.questionPassPct}%) · turns ${s.turnPassPct}% · new failures ${s.newFailures.length ? s.newFailures.join(',') : 'none'} · fixed ${s.fixed.length} · slow ${s.slow.length} · by check ${JSON.stringify(s.failuresByCheck)}`;
 
 // ── CLI ──
@@ -117,9 +157,20 @@ async function main() {
   const outDir = path.resolve(arg('out', path.join(HERE, '..', 'logs')));
   const slowMs = Number(arg('slow-ms', SLOW_MS));
   const bank = parseCsv(readFileSync(path.join(HERE, '..', '..', 'docs', 'navai_question_bank.csv'), 'utf8'));
-  const turns = pickTurns(bank, { phrasings: arg('phrasings', 'lanes'), limit: Number(arg('limit', 0)), area: arg('area'), qids: arg('qid') ? arg('qid').split(',') : null });
-  console.log(`scorecard: ${new Set(turns.map(t => t.qid)).size} questions, ${turns.length} turns → ${new URL(base).host}${dry ? ' (dry run)' : ''}`);
+  const mode = arg('mode');
+  const inrPerUsd = Number(arg('inr-per-usd', INR_PER_USD)) || INR_PER_USD;
+  let turns = mode ? pickMode(bank, { mode, sample: Number(arg('sample', 30)) || 30 }) : pickTurns(bank, { phrasings: arg('phrasings', 'lanes') });
+  turns = pickTurns(turns, { phrasings: 'all', limit: Number(arg('limit', 0)), area: arg('area'), qids: arg('qid') ? arg('qid').split(',') : null });
+  // cost estimate before any call
+  const { routeOf: routeOfEst } = await import('./navai-bank/route.mjs');
+  const prevWithUsage = existsSync(outDir) ? readdirSync(outDir).filter(f => /^navai-scorecard-.*\.json$/.test(f)).sort().reverse()
+    .map(f => { try { return JSON.parse(readFileSync(path.join(outDir, f), 'utf8')); } catch { return null; } }).find(j => j?.results?.some(r => r.usage)) : null;
+  const perTurn = perTurnFrom(prevWithUsage?.results);
+  const est = estimateCost(turns, { perTurn, inrPerUsd, priorIsLane: p => routeOfEst(p, { now: new Date() }).route !== 'agent' });
+  console.log(`scorecard${mode ? ` (${mode})` : ''}: ${new Set(turns.map(t => t.qid)).size} questions, ${turns.length} turns → ${new URL(base).host}${dry ? ' (dry run)' : ''}`);
+  console.log(`estimated cost: ₹${est.inr} (~$${est.usd}) = ${est.laneAsks} code-lane asks × $${perTurn.lane.toFixed(4)} + ${est.agentAsks} agent asks × $${perTurn.agent.toFixed(3)} (${perTurn.measured ? 'measured on the last run' : 'default per-turn figures'}; ₹${inrPerUsd}/$)`);
   if (dry) { for (const t of turns) console.log(`  ${t.qid} ${t.phrasing.padEnd(9)} ${t.prior ? `[after "${t.prior}"] ` : ''}${t.question}`); return; }
+  if (arg('max-inr') && est.inr > Number(arg('max-inr'))) { console.error(`estimate ₹${est.inr} is above --max-inr ${arg('max-inr')}: not run`); process.exit(2); }
 
   // the numbers the dashboard files give (snapshot-answerable questions only)
   const { buildSnapshot } = await import('../lib/snapshot.js');
@@ -144,26 +195,31 @@ async function main() {
       return { http: res.status, ...j, ms: Number.isFinite(j.ms) ? j.ms : Date.now() - t0 };
     } catch (e) { return { http: 0, status: 'error', error: String(e.message).slice(0, 80), ms: Date.now() - t0 }; }
   };
+  const usages = [];
   { const r = await ask('reset'); if (r.http === 401 || r.http === 403) { console.error(`preview refused: HTTP ${r.http}`); process.exit(1); } }
   const results = [];
   const fileNums = new Map();
   for (const row of turns) {
     if (!fileNums.has(row.qid)) fileNums.set(row.qid, fileNumFor(bank.find(b => b.qid === row.qid && b.phrasing === 'en')));
     await ask('reset');
-    if (row.prior) await ask(row.prior);
+    if (row.prior) { const pr = await ask(row.prior); usages.push(pr.usage || null); }
     const r = await ask(row.question);
+    usages.push(r.usage || null);
     const g = gradeTurn(row, r, { fileNum: fileNums.get(row.qid), slowMs });
-    results.push({ qid: row.qid, area: row.area, phrasing: row.phrasing, q: row.question, prior: row.prior || null, expected_route: row.expected_route, status: r.status || null, lane: r.lane || null, ms: r.ms, head: g.head, fileNum: fileNums.get(row.qid) || null, checks: g.checks, failed: g.failed, messages: (r.messages || []).map(m => m.text) });
+    results.push({ qid: row.qid, area: row.area, phrasing: row.phrasing, q: row.question, prior: row.prior || null, expected_route: row.expected_route, status: r.status || null, lane: r.lane || null, ms: r.ms, head: g.head, fileNum: fileNums.get(row.qid) || null, checks: g.checks, failed: g.failed, usage: r.usage || null, messages: (r.messages || []).map(m => m.text) });
     console.log(`  ${row.qid} ${row.phrasing.padEnd(9)} ${(r.ms / 1000).toFixed(1).padStart(5)} s ${String(r.lane || r.status).padEnd(6)} ${g.failed.length ? `FAIL ${g.failed.join(',')}` : 'ok'}`);
   }
   mkdirSync(outDir, { recursive: true });
   const prevFile = existsSync(outDir) ? readdirSync(outDir).filter(f => /^navai-scorecard-\d{4}-\d\d-\d\dT[\d-]+\.json$/.test(f)).sort().pop() : null;
   const prev = prevFile ? JSON.parse(readFileSync(path.join(outDir, prevFile), 'utf8')).summary : null;
   const summary = summarize(results, prev, slowMs);
+  summary.mode = mode || null;
+  summary.cost = { estimate: est, actual: actualCost(usages, inrPerUsd) };
   const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
   const host = new URL(base).host;
   writeFileSync(path.join(outDir, `navai-scorecard-${stamp}.json`), JSON.stringify({ startedAt: now.toISOString(), host, summary, results }, null, 1));
-  const line = summaryLine(summary, stamp, host);
+  const c = summary.cost.actual;
+  const line = `${summaryLine(summary, stamp, host)} · cost ₹${c.inr} ($${c.usd}; ${c.input + c.cacheRead + c.cacheWrite} in / ${c.output} out tokens, ${c.calls} model calls; estimate ₹${est.inr})${c.withUsage < usages.length ? ` · ${usages.length - c.withUsage} asks without usage (old connector?)` : ''}`;
   appendFileSync(path.join(outDir, 'navai-scorecard.log'), line + '\n');
   console.log(`\n${line}`);
   if (summary.slow.length) console.log(`slowest: ${summary.slow.slice(0, 5).map(s => `${s.qid}/${s.phrasing} ${s.s}s`).join(', ')}`);

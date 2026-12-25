@@ -1,4 +1,15 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { sendAlertEmail } from './mailer.js';
+
+// Per-request usage (26 Dec 2026, scorecard cost): collectUsage(fn) runs fn and adds up every trackUsage call made inside it
+// (any await depth) → { result, usage: { input, output, cacheRead, cacheWrite, usd, calls } }. Billing state is unchanged.
+const usageStore = new AsyncLocalStorage();
+export async function collectUsage(fn) {
+  const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, usd: 0, calls: 0 };
+  const result = await usageStore.run(usage, fn);
+  usage.usd = Math.round(usage.usd * 1e6) / 1e6;
+  return { result, usage };
+}
 
 // Pricing per million tokens (USD)
 // cacheRead: per-MTok price of a cache read when it is not 0.1x input. Opus 4.7 was listed at 15/75 until 20 Dec 2026
@@ -52,6 +63,8 @@ export async function trackUsage({ model, inputTokens, outputTokens, cacheRead =
   resetIfNewMonth();
 
   const cost = calcCost(model, inputTokens, outputTokens, cacheRead, cacheWrite, cacheWrite1h);
+  const acc = usageStore.getStore();
+  if (acc) { acc.input += inputTokens || 0; acc.output += outputTokens || 0; acc.cacheRead += cacheRead || 0; acc.cacheWrite += cacheWrite || 0; acc.usd += cost; acc.calls += 1; }
   state.totalCost += cost;
   state.queryCount += 1;
 

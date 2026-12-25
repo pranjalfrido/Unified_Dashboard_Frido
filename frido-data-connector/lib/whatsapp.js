@@ -287,7 +287,8 @@ export function createWhatsApp(deps = {}) {
     const hook = cur.logs.find(l => l.target === 'wa_webhook') || {};
     const last = cur.logs.filter(l => l.target === 'whatsapp').at(-1) || {};
     return { ok: true, status: last.status || hook.status || null, reason: hook.reason || null, lane: last.lane || null, ms: now() - t0,
-      messages: cur.sent.map(x => ({ type: x.type, text: x.text, chars: x.text.length })), answer: cur.answer?.text ?? null };
+      messages: cur.sent.map(x => ({ type: x.type, text: x.text, chars: x.text.length })), answer: cur.answer?.text ?? null,
+      ...(cur.answer?.usage ? { usage: cur.answer.usage } : {}) };
   }
 
   return { handle, processPayload, store, preview };

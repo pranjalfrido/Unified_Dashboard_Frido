@@ -100,6 +100,23 @@ function takeBreakdown(rest) {
 
 const norm = s => ' ' + String(s || '').toLowerCase().replace(/[’']/g, "'").replace(/'s\b/g, '').replace(/[–—]/g, '-').replace(/[?!.]+(\s|$)/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
 
+// The one lane metric a text names (longest phrase wins), or null. Used to check a merged follow-up.
+export function laneMetricOf(text) {
+  const t = norm(normalizeForLane(String(text || '')).text);
+  let best = null;
+  for (const [id, re] of P) { const m = re.exec(t); if (m && (!best || m[0].length > best.n)) best = { id, n: m[0].length }; }
+  return best?.id || null;
+}
+// A follow-up that names its own metric ("and DRR?") must be answered for THAT metric. When the merged lane question
+// (lib/intent.js laneQuestion) carries a different one, the lane must not answer: it would repeat the previous metric
+// under the new question (26 Dec 2026, wrong-number fix). → { asked, merged } or null.
+export function followUpMetricClash(followUpText, mergedQ) {
+  const asked = laneMetricOf(followUpText);
+  if (!asked || !mergedQ) return null;
+  const merged = laneMetricOf(mergedQ);
+  return asked !== merged ? { asked, merged } : null;
+}
+
 export function parseQuestion(text, now) {
   const t = norm(text);
   if (t.trim().length > 160) return { decline: 'long question' };

@@ -274,7 +274,7 @@ export function parseIntent(text, { now = nowInstant(), history = [], names = nu
 // 25 Dec 2026 (analyst framework D3, paraphrase test): every snapshot metric, not only sales totals — "and this month?" after
 // "Bluedart RTO % last month" / "D2C CAC last month" went to the agent while the full question took the lane. Logistics
 // metrics keep a named courier (the lane's courier scope); D2C-only metrics carry the D2C channel.
-const LANE_WORDS = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex gst', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'aov', asp: 'asp', total_ad_spend: 'total ad spend',
+const LANE_WORDS = { gross_revenue: 'gross revenue', gross_revenue_ex_gst: 'gross revenue ex gst', net_revenue: 'net revenue', orders: 'orders', units: 'units', aov: 'aov', asp: 'asp', drr: 'drr', total_ad_spend: 'total ad spend',
   returns_pct: 'returns %', roas: 'roas', cac: 'cac', new_customers: 'new customers', repeat_rate: 'repeat rate', ltv_cac: 'ltv to cac', cir_pct: 'cir %',
   rto_pct: 'rto %', delivered_pct: 'delivered %', ndr_pct: 'ndr %', fasr_pct: 'first attempt success rate', s2d_days: 's2d', shipments: 'shipments' };
 const LANE_LOGISTICS = new Set(['rto_pct', 'delivered_pct', 'ndr_pct', 'fasr_pct', 's2d_days', 'shipments']);

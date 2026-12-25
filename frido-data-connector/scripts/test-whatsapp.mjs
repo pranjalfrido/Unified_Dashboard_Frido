@@ -267,7 +267,7 @@ async function post(wa, payload, { signature } = {}) {
   await cap.finished;
   ok(cap.result().json.text === 'hi' && cap.result().status === 200, 'captureRes collects the /chat JSON reply');
   const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-  ok(/await handleChat\(null, cap\.res, \{ user, body: \{ messages, access(?:, recentFollowUps)? \} \}\)/.test(server) && /answer: chatInProcess/.test(server) && /if \(req\.method === 'POST' && req\.url === '\/chat'\) \{\s*await handleChat\(req, res\);/.test(server), 'WhatsApp and /chat run the same handleChat');
+  ok(/(?:await |collectUsage\(\(\) => )handleChat\(null, cap\.res, \{ user, body: \{ messages, access(?:, recentFollowUps)? \} \}\)/.test(server) && /answer: chatInProcess/.test(server) && /if \(req\.method === 'POST' && req\.url === '\/chat'\) \{\s*await handleChat\(req, res\);/.test(server), 'WhatsApp and /chat run the same handleChat');
   ok(/const authResult = inject \? \{ ok: true, user: inject\.user \}/.test(server) && /const user = \{ \.\.\.authResult\.user, access: normaliseAccess\(body\?\.access\) \}/.test(server), 'injected user + access go through the same normaliseAccess / page checks');
 }
 
@@ -366,6 +366,9 @@ async function post(wa, payload, { signature } = {}) {
   ok(p2.ok && h.asked.at(-1).messages.length === 3 && h.asked.at(-1).messages[0].content === 'Gross revenue yesterday', 'preview keeps its own history per number (follow-ups)');
   await post(h.wa, textMsg(ALLOWED, 'Gross revenue yesterday'));
   ok(h.asked.at(-1).messages.length === 1, 'real chat history untouched by preview');
+  { const hu = harness({ answerImpl: () => ({ text: '**x**', usage: { input: 10, output: 2, cacheRead: 0, cacheWrite: 0, usd: 0.01, calls: 1 } }) });
+    const pv = await hu.wa.preview({ phone: '919800000001', text: 'Gross revenue yesterday' });
+    ok(pv.usage?.calls === 1 && pv.usage.usd === 0.01, 'preview passes the answer usage through (scorecard cost)'); }
   const pu = await h.wa.preview({ phone: UNKNOWN, text: 'Gross revenue yesterday' });
   ok(pu.ok && pu.status === 'unknown_number' && pu.messages[0].text === NOT_AUTHORISED, 'preview of an unknown number shows the refusal');
   ok((await h.wa.preview({ phone: 'abc', text: 'x' })).error === 'bad_phone', 'preview: bad phone');

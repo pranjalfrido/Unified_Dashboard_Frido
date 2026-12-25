@@ -1,6 +1,7 @@
 // scripts/navai-scorecard.mjs (analyst framework D4, 25 Dec 2026): the grading helpers, offline with fixture answers.
 import { readFileSync } from 'fs';
-import { headlineNumber, sameNumber, gradeTurn, consistency, summarize, pickTurns, parseCsv, summaryLine } from './navai-scorecard.mjs';
+import { headlineNumber, sameNumber, gradeTurn, consistency, summarize, pickTurns, parseCsv, summaryLine, pickMode, estimateCost, perTurnFrom, actualCost, isLaneRow, DEFAULT_COST_USD } from './navai-scorecard.mjs';
+import { collectUsage, trackUsage, calcCost } from '../lib/costTracker.js';
 import { CSV } from './navai-bank/build-bank.mjs';
 
 let n = 0; const fails = [];
@@ -53,6 +54,49 @@ const agentQ = bank.find(r => r.expected_route === 'agent').qid;
 ok(lanes.filter(r => r.qid === agentQ).map(r => r.phrasing).sort().join() === 'en,short' && lanes.filter(r => r.qid === 'Q001').length === 5, 'lanes mode: 5 phrasings for code lanes, en + short for agent questions');
 ok(new Set(pickTurns(bank, { limit: 3 }).map(r => r.qid)).size === 3 && pickTurns(bank, { phrasings: 'en' }).length === 200, 'limit / en-only');
 ok(readFileSync(new URL('./navai-scorecard.mjs', import.meta.url), 'utf8').includes("'x-api-key': key") && !/console\.log\([^)]*key\b/.test(readFileSync(new URL('./navai-scorecard.mjs', import.meta.url), 'utf8')), 'the key is sent, never printed');
+
+// modes (26 Dec 2026): nightly = every code-lane turn + 30 sampled agent questions (en); weekly = the full bank
+{
+  const night = pickMode(bank, { mode: 'nightly', day: '2026-12-26' });
+  const laneRows = bank.filter(isLaneRow);
+  const agentRows = night.filter(r => !isLaneRow(r));
+  ok(laneRows.every(r => night.includes(r)), 'nightly: every code-lane turn');
+  ok(agentRows.length === 30 && new Set(agentRows.map(r => r.qid)).size === 30 && agentRows.every(r => r.phrasing === 'en'), `nightly: 30 agent questions, en only (${agentRows.length})`);
+  const again = pickMode(bank, { mode: 'nightly', day: '2026-12-26' }).filter(r => !isLaneRow(r)).map(r => r.qid).join();
+  const other = pickMode(bank, { mode: 'nightly', day: '2026-12-27' }).filter(r => !isLaneRow(r)).map(r => r.qid).join();
+  ok(again === agentRows.map(r => r.qid).join() && other !== again, 'nightly sample: stable within a day, changes the next day');
+  ok(pickMode(bank, { mode: 'nightly', sample: 5, day: 'x' }).filter(r => !isLaneRow(r)).length === 5, '--sample');
+  ok(pickMode(bank, { mode: 'weekly' }).length === 1000, 'weekly: the full bank');
+  let threw = false; try { pickMode(bank, { mode: 'hourly' }); } catch { threw = true; }
+  ok(threw, 'unknown mode throws');
+}
+// cost estimate + actual
+{
+  const turns = [{ expected_route: 'fast' }, { expected_route: 'agent' }, { expected_route: 'fast', prior: 'x' }, { expected_route: 'agent', prior: 'y' }];
+  const e = estimateCost(turns, { perTurn: { lane: 0.001, agent: 0.1 }, inrPerUsd: 100, priorIsLane: p => p === 'x' });
+  ok(e.laneAsks === 3 && e.agentAsks === 3 && e.usd === 0.3 && e.inr === 30, `estimate counts priors (${JSON.stringify(e)})`);
+  const d = perTurnFrom([]);
+  ok(d.lane === DEFAULT_COST_USD.lane && d.agent === DEFAULT_COST_USD.agent && !d.measured, 'no usage → default per-turn figures');
+  const m = perTurnFrom(Array.from({ length: 6 }, (_, i) => ({ lane: 'agent', usage: { usd: 0.05 + i * 0.01 } })));
+  ok(Math.abs(m.agent - 0.075) < 1e-9 && m.lane === DEFAULT_COST_USD.lane && m.measured, 'measured agent average');
+  const a = actualCost([{ input: 100, output: 10, cacheRead: 1000, cacheWrite: 0, usd: 0.5, calls: 2 }, null, { input: 1, output: 1, cacheRead: 0, cacheWrite: 5, usd: 0.25, calls: 1 }], 88);
+  ok(a.input === 101 && a.output === 11 && a.calls === 3 && a.usd === 0.75 && a.inr === 66 && a.withUsage === 2, `actual cost sums usage (${JSON.stringify(a)})`);
+}
+// per-request usage collector (lib/costTracker.js)
+{
+  const { result, usage } = await collectUsage(async () => {
+    await trackUsage({ model: 'claude-sonnet-4-6', inputTokens: 1000, outputTokens: 100 });
+    await new Promise(r => setTimeout(r, 5));
+    await trackUsage({ model: 'claude-haiku-5-5', inputTokens: 500, outputTokens: 50, cacheRead: 200 });
+    return 'done';
+  });
+  const want = calcCost('claude-sonnet-4-6', 1000, 100) + calcCost('claude-haiku-5-5', 500, 50, 200);
+  ok(result === 'done' && usage.input === 1500 && usage.output === 150 && usage.cacheRead === 200 && usage.calls === 2 && Math.abs(usage.usd - want) < 1e-6, `collectUsage adds up calls across awaits (${JSON.stringify(usage)})`);
+  const [x, y] = await Promise.all([collectUsage(() => trackUsage({ model: 'claude-sonnet-4-6', inputTokens: 10, outputTokens: 0 })), collectUsage(() => trackUsage({ model: 'claude-sonnet-4-6', inputTokens: 20, outputTokens: 0 }))]);
+  ok(x.usage.input === 10 && y.usage.input === 20, 'parallel requests keep their own usage');
+  await trackUsage({ model: 'claude-sonnet-4-6', inputTokens: 1, outputTokens: 0 });   // outside: no collector, no error
+  ok(true, 'trackUsage outside a collector still works');
+}
 
 if (fails.length) { console.error(`\n${fails.length} FAILED:\n - ${fails.join('\n - ')}`); process.exit(1); }
 console.log(`test-scorecard: ${n} checks passed`);
