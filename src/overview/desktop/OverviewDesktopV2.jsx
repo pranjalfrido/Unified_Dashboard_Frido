@@ -1,5 +1,5 @@
-import NeedsAttention from './NeedsAttention.jsx'
-import { buildAttention } from './attentionRules.js'
+import TopActions from './TopActions.jsx'
+import { useTopActions } from './useTopActions.js'
 import HeadlineCard from '../../sales/desktop/HeadlineCard.jsx'
 import { SV2_CSS } from '../../sales/desktop/ui.jsx'
 import { useSalesPrev } from './useSalesPrev.js'
@@ -12,8 +12,6 @@ import StateOfBusiness from './StateOfBusiness.jsx'
 import DataStatus from './DataStatus.jsx'
 import { todayIST } from './salesTrendData.js'
 import { dailyRows } from './salesTrendData.js'
-import { channelReturnPcts } from './overviewDesktopData.js'
-import { attentionLogistics } from './logisticsData.js'
 import { useForwardLogistics, useReverseLogistics } from './useForwardLogistics.js'
 import { getMaturityAdjustedRange } from '../../utils.js'
 
@@ -24,7 +22,7 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ sections, accessFailed, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, legacy }) {
+export default function OverviewDesktopV2({ sections, accessFailed, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, can, legacy }) {
   // Which sections this person may see (src/overview/sectionAccess.js). A section that is off is not fetched, drawn or counted in "Needs attention"; the rest closes up.
   const sec = sections || { sales: true, ads: canSeeAds, customers: true, inventory: true, logistics: true }
   // Delivery numbers everywhere on this page come from forward shipments in the matured window, like the Logistics page.
@@ -32,19 +30,11 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
   const fwd = useForwardLogistics(lrange, sec.logistics)
   const rev = useReverseLogistics(lrange, sec.logistics)
   const prevState = useSalesPrev(data, filters, prevLoaders) // same request the old trend card and the right column already share
-  const cards = (() => {
-    const days = filters?.start && filters?.end ? Math.round((Date.parse(filters.end) - Date.parse(filters.start)) / 86400000) + 1 : 1
-    const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-    return buildAttention({
-      chMap: data?.chMap, prevChMap: data?.prevChMap, chReturn: channelReturnPcts(data),
-      logistics: sec.logistics ? attentionLogistics(fwd) : null,
-      inv: sec.inventory && invSnapshotData ? { loaded: true, criticalLowCount: invSnapshotData.summary?.criticalLowCount || 0, skus: invSnapshotData.skus } : null,
-      skuRows: data?.skuRows, days, partial: !!filters?.end && filters.end >= t,
-    })
-  })()
+  // Top actions: this page's own cards (with Why / Action / Owner) plus the cross-page cards of public/actions-summary.json (built hourly from the cache), access-filtered, best 5
+  const actions = useTopActions({ data, filters, invSnapshotData, fwd, sec, can, prevState })
   return (
     <div style={{ width: '100%' }}>
-      <NeedsAttention cards={cards} onOpen={onOpenPage} />
+      <TopActions actions={actions} />
       {sec.sales && <div className="ovh">
         <style>{HERO_CSS}</style>
         <div className="sv2"><style>{SV2_CSS}</style><HeadlineCard data={data} filters={filters} prevState={prevState} showPace={false} onOpenSales={() => onOpenPage('sales')} /></div>

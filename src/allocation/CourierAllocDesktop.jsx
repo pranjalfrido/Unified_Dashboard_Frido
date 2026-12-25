@@ -17,8 +17,12 @@ import {
 } from './allocData.js'
 import {
   ALLOC_RULES, ruleStatus, sureClass, changeText, reverseChangeText, betterParts, watchText, ourTake, ruleCondition, ruleCopyText, clickpostRows,
-  rtoRed, pickupRed, replaceRed, rateCause, contractTerms, overviewLines, overviewAlerts, pincodeLines, standardsLines, accountLines, CAUSE, SEV,
+  rtoRed, pickupRed, replaceRed, rateCause, contractTerms, overviewLines, pincodeLines, standardsLines, accountLines, CAUSE,
 } from './allocInsightRules.js'
+import ActionList from '../actions/ActionCard.jsx'
+import { usePublishActions } from '../actions/useActions.js'
+import { takeActionFilters, subscribeActionNav, navigateAction } from '../actions/actionNav.js'
+import { buildAllocActions, standsWithoutActions, allocFocus } from './allocActionRules.js'
 
 const TABS = [['overview', 'Overview'], ['rules', 'Rule proposals'], ['pincodes', 'Pincodes'], ['standards', 'Standards & cost']]
 const MIX_COL = ['#1f5a3d', '#2f7a55', '#5e9a78', '#8fb8a0', '#8fb8a0', '#c4dccd', '#c4dccd']
@@ -208,6 +212,21 @@ export default function CourierAllocDesktop({ onStatus }) {
   const ov = useMemo(() => (d.ov && d.cost ? { ...d.ov, _tiers: d.cost.tiers?.contract_tiers } : d.ov), [d.ov, d.cost])
   const goTab = t => { setTab(t); setAcct(null); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
   const openAcct = code => { setAcct(code); setTab('account'); setOpen(null); root.current?.closest('.ca-scroll')?.scrollTo?.({ top: 0 }) }
+  // action cards: one per existing alert (same sentences), published to the Overview "Top actions"
+  const actions = useMemo(() => buildAllocActions(ov, d.meta, d.rf?.rules), [ov, d.meta, d.rf])
+  usePublishActions('courier-allocation', actions, d.meta ? `12 months to ${monYear(d.meta.window.last_month)}` : '')
+  // a card button from another page (or this one) can ask for a tab / rule list / search
+  const [focus, setFocus] = useState(null)
+  useEffect(() => {
+    const take = () => {
+      const f = allocFocus(takeActionFilters('courier-allocation'))
+      if (!f) return
+      if (f.acct) { setAcct(f.acct); setTab('account') } else if (f.tab) { setTab(f.tab); setAcct(null) }
+      if (f.tab === 'rules') setFocus({ ...f, at: Date.now() })
+    }
+    take()
+    return subscribeActionNav(take)
+  }, [])
 
   if (err && !d.meta) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div style={{ padding: '16px var(--gut, 24px)' }}><SkeletonStack error={err} retry={() => { setErr(null); setTick(t => t + 1) }} /></div></div>
   if (!d.meta || !d.ov) return <div className="ca-root" ref={root}><style>{CA_CSS}</style><div style={{ padding: '16px var(--gut, 24px)' }}><SkeletonStack layout="alloc" label="Loading courier allocation" /></div></div>
@@ -277,8 +296,8 @@ export default function CourierAllocDesktop({ onStatus }) {
         </div>
         <div className="fd-chips" ref={setChipSlot} />
         <div className="wrap">
-          {tab === 'overview' && (dir === 'fwd' ? <Overview ov={ov} meta={meta} rf={d.rf} F={F} open={open} setOpen={setOpen} openAcct={openAcct} goTab={goTab} /> : <OverviewRev rr={d.rr} meta={meta} ov={ov} />)}
-          {tab === 'rules' && <Rules rf={d.rf} rr={d.rr} ov={ov} meta={meta} dir={dir} ruleOk={ruleOk} open={open} setOpen={setOpen} />}
+          {tab === 'overview' && (dir === 'fwd' ? <Overview ov={ov} meta={meta} rf={d.rf} actions={actions} onFocus={setFocus} F={F} open={open} setOpen={setOpen} openAcct={openAcct} goTab={goTab} /> : <OverviewRev rr={d.rr} meta={meta} ov={ov} />)}
+          {tab === 'rules' && <Rules key={focus?.at || 0} focus={focus} rf={d.rf} rr={d.rr} ov={ov} meta={meta} dir={dir} ruleOk={ruleOk} open={open} setOpen={setOpen} />}
           {tab === 'pincodes' && (dir === 'fwd' ? <Pincodes ps={d.ps} rf={d.rf} meta={meta} F={F} open={open} setOpen={setOpen} warehouses={warehouses} /> : <PincodesRev rr={d.rr} />)}
           {tab === 'standards' && (dir === 'fwd' ? <Standards st={d.st} cost={d.cost} ov={ov} meta={meta} F={F} open={open} setOpen={setOpen} /> : <StandardsRev rr={d.rr} meta={meta} />)}
           {tab === 'account' && <Account acc={d[`a:${acct}`]} acct={acct} ov={ov} meta={meta} rf={d.rf} />}
@@ -291,10 +310,9 @@ export default function CourierAllocDesktop({ onStatus }) {
 }
 
 // ══ Overview ════════════════════════════════════════════════════════════════
-function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
+function Overview({ ov, meta, rf, actions, onFocus, F, open, setOpen, openAcct, goTab }) {
   const { errs: fileErrs, retry: retryFile } = useContext(ErrCtx)
   const [pay, setPay] = useState('COD')
-  const [sev, setSev] = useState('all')
   const h = ov.headline, k = ov.kpi
   const mix = h.mix || []
   const top = mix.slice(0, 5), rest = mix.slice(5), other = rest.reduce((t, m) => t + m.share, 0)
@@ -304,9 +322,7 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
   const segs = [...top.map((m, i) => ({ name: m.name, share: m.share, c: MIX_COL[i] })), ...(other > 0 ? [{ name: `Others (${restN})`, share: other, c: MIX_COL[6] }] : [])]
   const win = meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')
   const lines = useMemo(() => overviewLines(ov, meta), [ov, meta])
-  const alerts = useMemo(() => overviewAlerts(ov, meta, rf?.rules), [ov, meta, rf])
-  const cnt = s => alerts.filter(a => a.sev === s).length
-  const shown = alerts.filter(a => sev === 'all' || a.sev === sev)
+  const standLines = useMemo(() => standsWithoutActions(lines, actions), [lines, actions])
   const wk = (ov.week12 || []).filter(r => (!F.wh || r.warehouse === F.wh) && (!F.acct || r.new_account === F.acct || r.from_account === F.acct) && (!F.sure || r.sure === F.sure) && (!F.zone || String(r.zones || '').includes(F.zone)) && (!F.band || bandOfRule(r) === F.band))
   const w12 = (ov.lead || []).find(l => l.key === 'week12')
   const filtered = wk.length !== (ov.week12 || []).length
@@ -338,7 +354,7 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
         <K l="Proposals" tip="Published weekly (Monday). Phase 1 = accounts that already pick up at that warehouse" v={`${k.phase1_rules} rules`} f={`Phase 1 · week 1: ${k.week1_rules} rules`} />
       </div>
     </div>
-    <Stands lines={lines} sub={`${meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')} ${meta.window.end.slice(0, 4)} · 12-month rates`} onLink={() => goTab('rules')} />
+    <Stands lines={standLines} sub={`${meta.window.today.map(monShort).join('–').replace(/–.*–/, '–')} ${meta.window.end.slice(0, 4)} · 12-month rates`} onLink={() => goTab('rules')} />
     <Card title="What to change this week" sub={`the first ${(ov.week12 || []).length} changes · effects are per month`}
       tip="These are the courier changes we recommend making in ClickPost now. Each row says where (warehouse and destination), which parcels (weight) and which courier should come first. Parcels a day = how many parcels a day would move to the new courier. Better = the effect each month, from our 12 months of ClickPost data. Do the rows marked Do this week first; Ask … first means the courier must confirm pickup capacity before the change."
       ctl={<Pop id="wexp" open={open} setOpen={setOpen} icon="down" label="Export" title="Export">
@@ -378,11 +394,9 @@ function Overview({ ov, meta, rf, F, open, setOpen, openAcct, goTab }) {
         ))}
       </Table>
     </Card>
-    <Card title="Alerts" sub={`${alerts.length} open · most urgent first · each with the next step`}
-      ctl={<FilterPills value={sev} onChange={setSev} label="Severity" options={[['all', `All ${alerts.length}`], ['r', `Critical ${cnt('r')}`], ['w', `Watch ${cnt('w')}`], ['n', `Info ${cnt('n')}`]]} />}>
-      {fileErrs.rf && !rf && <div className="ca-stale" role="alert" style={{ marginBottom: 10 }}>Alerts based on the rule proposals could not load ({fileErrs.rf}). <a className="lk" role="button" tabIndex={0} onClick={() => retryFile(['rf'])}>Try again</a></div>}
-      <div className="ca-als">{shown.map(a => <div className="ca-al" key={a.key}><span className={`ca-b ${a.sev}`}>{SEV[a.sev]}</span><span className="ca-at">{a.text}</span><span className="ca-aa">{a.act}</span></div>)}</div>
-    </Card>
+    {fileErrs.rf && !rf && <div className="ca-stale" role="alert" style={{ marginBottom: 10 }}>Actions based on the rule proposals could not load ({fileErrs.rf}). <a className="lk" role="button" tabIndex={0} onClick={() => retryFile(['rf'])}>Try again</a></div>}
+    <ActionList actions={actions} title="What to do" sub={`${actions.filter(a => a.severity !== 'data').length} actions · most urgent first · same alerts as before, with why, owner and next step`}
+      handlers={{ onNav: (nav, f) => { if (nav?.page === 'courier-allocation' || !nav?.page) { const x = allocFocus(f); if (x?.acct) openAcct(x.acct); else if (x?.tab) { goTab(x.tab); if (x.tab === 'rules') onFocus({ ...x, at: Date.now() }) } } else navigateAction(nav, f) } }} />
   </>
 }
 const K = ({ l, tip, v, f }) => <div className="k9 nc"><span className="k9l">{l}<Tip t={tip} /></span><span className="k9v"><b>{v}</b></span><span className="k9f"><em>{f}</em></span></div>
@@ -414,10 +428,10 @@ function OverviewRev({ rr, meta }) {
 }
 
 // ══ Rule proposals ══════════════════════════════════════════════════════════
-function Rules({ rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
-  const [list, setList] = useState('a')
+function Rules({ focus, rf, rr, ov, meta, dir, ruleOk, open, setOpen }) {
+  const [list, setList] = useState(focus?.list || 'a')
   const [group, setGroup] = useState('none')
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(focus?.q || '')
   const [exp, setExp] = useState(() => new Set())
   if (!rf) return <Wait keys={['rf']} what="Rule proposals">Loading rule proposals…</Wait>
   const toggle = id => setExp(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })

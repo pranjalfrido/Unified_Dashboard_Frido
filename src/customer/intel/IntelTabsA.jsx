@@ -5,6 +5,7 @@ import { ltvCacOnMargin, paybackMonthsOf, paybackMargin } from '../customerDeriv
 import { Card, Delta, Seg, GranSeg, Spark, Tile, Group, SplitBox, Stands, Legend, XChart, WatchTile, Info, G, Rich, Chips } from './intelKit.jsx'
 import { buildSeries, bucketKey, autoGran, axisInr, axisNum, rangeLabel, dayLabel, monthLabel, cohortModel, chg } from './intelModel.js'
 import { INTEL_RULES } from '../customerInsightRules.js'
+import IntelActions from './IntelActions.jsx'
 import { insightsFor, ledgerNotes } from './intelInsights.js'
 const R_ACQ = INTEL_RULES.acquisition
 
@@ -109,6 +110,7 @@ export function Overview({ ctx, go }) {
         {mode === 'eff' && <><Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'ROAS', color: G.l2, type: 'line' }]} /><XChart data={series} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'roas', name: 'ROAS', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={v => `${v}x`} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} /></>}
       </Hero>
       <Stands lines={stands} sub={`${cl} vs ${pl}`} />
+      <IntelActions ctx={ctx} tab="overview" />
       <Watchlist result={watch} go={go} />
       <div className="xu-g2">
         <Ledger title="Ad spend and acquisition" note={notes.spend} prevLabel={pl} curLabel={cl} rows={[
@@ -209,6 +211,7 @@ export function Acquisition({ ctx }) {
           : <><Legend items={[{ name: 'CAC', color: G.g, type: 'line' }, { name: 'ROAS', color: G.l2, type: 'line' }]} /><XChart data={series} lines={[{ key: 'cac', name: 'CAC', color: G.g }, { key: 'roas', name: 'ROAS', color: G.l2, axis: 'r' }]} leftFmt={axisInr} rightFmt={v => `${v}x`} tipFmt={(v, n) => [n === 'ROAS' ? `${v}x` : fmt(v), n]} /></>}
       </Hero>
       <Stands lines={stands} sub={`${cl} vs ${pl}`} />
+      <IntelActions ctx={ctx} tab="trends" />
       <div className="xu-g2">
         <Card title="New vs returning" sub="customers, orders or sales over time" ctl={<><Seg value={nrMetric} onChange={setNrMetric} options={[['customers', 'Customers'], ['orders', 'Orders'], ['sales', 'Sales']]} /><GranSeg value={gran} onChange={g => setGs({ rk, g })} /></>}>
           <Chips items={k.totalCustomers > 0 ? [{ label: 'New share', tone: 'good', text: `${(acq * 100).toFixed(1)}% of customers` }, p.returningCustomers > 0 ? { label: 'Returning', tone: 'watch', text: `${fmtN(k.returningCustomers)}, ${k.returningCustomers >= p.returningCustomers ? '▲' : '▼'}${Math.abs(chg(k.returningCustomers, p.returningCustomers) || 0).toFixed(1)}%` } : null] : []} />
@@ -270,6 +273,7 @@ export function Retention({ ctx }) {
           <Tile label="Drops below 2%" info="First month at which the blended retention curve falls under 2%." value={below2 ? below2.m : '—'} sub={below2 ? `${below2.pct.toFixed(1)}% retained` : 'stays above 2%'} />
         </Group>} />
       <Stands lines={stands} sub={`cohorts to ${asOf}`} />
+      <IntelActions ctx={ctx} tab="cohort" />
       <Card title="Blended retention curve" sub="all cohorts, weighted by size · M0 left out" info="Out of all cohorts combined, what % of customers came back in each month after their first purchase?" ctl={<Seg value={mode} onChange={setMode} options={[['customer', 'Customers'], ['sales', 'Sales']]} />}>
         <XChart data={cm.curve.map(c => ({ ...c, label: c.m }))} bars={[{ key: 'pct', name: 'Avg retention %', color: G.g, max: 22 }]} leftFmt={v => `${v}%`} tipFmt={(v, n) => [`${(+v).toFixed(1)}%`, n]} values={false} height={230} />
       </Card>

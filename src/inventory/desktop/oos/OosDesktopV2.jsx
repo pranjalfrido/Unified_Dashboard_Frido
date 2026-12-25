@@ -6,6 +6,9 @@ import { chipsFor } from '../../../shell/filterKit.js'
 import { fmtInt, fmtRupee, fmtDay, statusColor } from '../shared/ivFormat.js'
 import { oosLines } from './oosInsights.js'
 import { AGE_BUCKETS } from '../../oosData.js'
+import ActionList from '../../../actions/ActionCard.jsx'
+import { rankActions } from '../../../actions/actionModel.js'
+import { buildOosActions, coveredLines, OOS_LINE_COVERED } from '../../inventoryActionRules.js'
 
 // Out-of-stock loss, new desktop layout. The rows, filters and totals are computed by OosLossView.jsx / oosData.js (unchanged); this lays them out.
 const AGE_COLORS = ['#c4dccd', '#8fb8a0', '#5e9a78', '#c9826f', '#b5483b'] // the two oldest buckets are muted red
@@ -27,7 +30,9 @@ export default function OosDesktopV2({ o }) {
   const oldest = [...byAge].reverse().find(b => b.skus > 0)
   const ageChips = kpi.loss > 0 && topAge ? [{ label: 'Most', tone: 'bad', text: `${topAge.k} out ${fmtRupee(topAge.loss)} · ${pctOf(topAge.loss)} of the loss` }, oldest && { label: 'Oldest', tone: 'watch', text: `${oldest.k} · ${fmtInt(oldest.skus)} SKU${oldest.skus === 1 ? '' : 's'} · ${fmtRupee(oldest.loss)}` }] : []
   const ageData = byAge.map(b => ({ label: b.k, loss: b.loss }))
-  const lines = useMemo(() => oosLines({ rows, byCat, asOf: data?.asOf }), [rows, byCat, data?.asOf])
+  // The rows shown (filters applied): the card's reorder-first list and its ₹ follow the selection. Published to Overview from Health, not from here.
+  const actions = useMemo(() => rankActions(buildOosActions({ rows })), [rows])
+  const lines = useMemo(() => oosLines({ rows, byCat, asOf: data?.asOf, skip: coveredLines(actions, OOS_LINE_COVERED) }), [rows, byCat, data?.asOf, actions])
   return (
     <>
       <TabControls active={active}>
@@ -62,6 +67,7 @@ export default function OosDesktopV2({ o }) {
         </Group>
       </Card>
 
+      <ActionList actions={actions} title="What to do" />
       <Stands lines={lines} />
 
       <div className="iv-g2">
