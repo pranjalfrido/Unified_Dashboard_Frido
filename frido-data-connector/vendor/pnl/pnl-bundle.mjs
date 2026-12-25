@@ -3483,7 +3483,7 @@ var require_xlsx_min = __commonJS({
         var t2, r2, a2, n3 = Math.floor(Math.log(Math.abs(e2)) * Math.LOG10E), s2 = -4 <= n3 && n3 <= -1 ? e2.toPrecision(10 + n3) : Math.abs(n3) <= 9 ? (r2 = (t2 = e2) < 0 ? 12 : 11, (a2 = F(t2.toFixed(12))).length <= r2 || (a2 = t2.toPrecision(10)).length <= r2 ? a2 : t2.toExponential(5)) : 10 === n3 ? e2.toFixed(10).substr(0, 12) : (s2 = F((e2 = e2).toFixed(11))).length > (e2 < 0 ? 12 : 11) || "0" === s2 || "-0" === s2 ? e2.toPrecision(6) : s2;
         return F(-1 == (s2 = s2.toUpperCase()).indexOf("E") ? s2 : s2.replace(/(?:\.0*|(\.\d*[1-9])0+)[Ee]/, "$1E").replace(/(E[+-])(\d)$/, "$10$2"));
       }
-      function P(e2, t2) {
+      function P2(e2, t2) {
         switch (typeof e2) {
           case "string":
             return e2;
@@ -4011,7 +4011,7 @@ var require_xlsx_min = __commonJS({
             w2 += o2[l2].v, l2 = v2 - 1;
             break;
           case "G":
-            o2[l2].t = "t", o2[l2].v = P(t2, r2);
+            o2[l2].t = "t", o2[l2].v = P2(t2, r2);
         }
         var T2, E2, k2 = "";
         if (0 < w2.length) {
@@ -4110,9 +4110,9 @@ var require_xlsx_min = __commonJS({
           case "number":
             null == (a2 = null == (a2 = 14 == e2 && r2.dateNF ? r2.dateNF : (null != r2.table ? r2.table : me)[e2]) ? r2.table && r2.table[b[e2]] || me[b[e2]] : a2) && (a2 = k[e2] || "General");
         }
-        if (A(a2, 0)) return P(t2, r2);
+        if (A(a2, 0)) return P2(t2, r2);
         var n3 = be(a2, t2 = t2 instanceof Date ? N(t2, r2.date1904) : t2);
-        if (A(n3[1])) return P(t2, r2);
+        if (A(n3[1])) return P2(t2, r2);
         if (true === t2) t2 = "TRUE";
         else if (false === t2) t2 = "FALSE";
         else if ("" === t2 || null == t2) return "";
@@ -4542,7 +4542,7 @@ var require_xlsx_min = __commonJS({
           var a3 = 7 & t3, n4 = t3 >>> 3, s3 = (1 << r3) - 1, t3 = e3[n4] >>> a3;
           return r3 < 8 - a3 ? t3 & s3 : (t3 |= e3[1 + n4] << 8 - a3, r3 < 16 - a3 ? t3 & s3 : (t3 |= e3[2 + n4] << 16 - a3, r3 < 24 - a3 ? t3 & s3 : (t3 |= e3[3 + n4] << 24 - a3) & s3));
         }
-        function P2(e3, t3, r3) {
+        function P3(e3, t3, r3) {
           var a3 = 7 & t3, n4 = t3 >>> 3;
           return a3 <= 5 ? e3[n4] |= (7 & r3) << a3 : (e3[n4] |= r3 << a3 & 255, e3[1 + n4] = (7 & r3) >> 8 - a3), t3 + 3;
         }
@@ -4616,10 +4616,10 @@ var require_xlsx_min = __commonJS({
               for (var r3 = 0, a3 = 0, n4 = R2 ? new Uint16Array(32768) : []; a3 < e5.length; ) {
                 var s3 = Math.min(65535, e5.length - a3);
                 if (s3 < 10) {
-                  for (7 & (r3 = P2(t5, r3, +!(a3 + s3 != e5.length))) && (r3 += 8 - (7 & r3)), t5.l = r3 / 8 | 0, t5.write_shift(2, s3), t5.write_shift(2, 65535 & ~s3); 0 < s3--; ) t5[t5.l++] = e5[a3++];
+                  for (7 & (r3 = P3(t5, r3, +!(a3 + s3 != e5.length))) && (r3 += 8 - (7 & r3)), t5.l = r3 / 8 | 0, t5.write_shift(2, s3), t5.write_shift(2, 65535 & ~s3); 0 < s3--; ) t5[t5.l++] = e5[a3++];
                   r3 = 8 * t5.l;
                 } else {
-                  r3 = P2(t5, r3, +!(a3 + s3 != e5.length) + 2);
+                  r3 = P3(t5, r3, +!(a3 + s3 != e5.length) + 2);
                   for (var i3 = 0; 0 < s3--; ) {
                     var o3 = e5[a3], i3 = 32767 & (i3 << 5 ^ o3), c3 = -1, l3 = 0;
                     if ((c3 = n4[i3]) && (a3 < (c3 |= -32768 & a3) && (c3 -= 32768), c3 < a3)) for (; e5[c3 + l3] == e5[a3 + l3] && l3 < 250; ) ++l3;
@@ -8439,7 +8439,7 @@ var require_xlsx_min = __commonJS({
       function dc(e2) {
         e2.l += 1;
       }
-      function pc2(e2, t2) {
+      function pc3(e2, t2) {
         t2 = e2.read_shift(1 == t2 ? 1 : 2);
         return [16383 & t2, t2 >> 14 & 1, t2 >> 15 & 1];
       }
@@ -8449,16 +8449,16 @@ var require_xlsx_min = __commonJS({
           if (2 <= r2.biff && r2.biff <= 5) return gc(e2);
           12 == r2.biff && (a2 = 4);
         }
-        var n3 = e2.read_shift(a2), r2 = e2.read_shift(a2), a2 = pc2(e2, 2), e2 = pc2(e2, 2);
+        var n3 = e2.read_shift(a2), r2 = e2.read_shift(a2), a2 = pc3(e2, 2), e2 = pc3(e2, 2);
         return { s: { r: n3, c: a2[0], cRel: a2[1], rRel: a2[2] }, e: { r: r2, c: e2[0], cRel: e2[1], rRel: e2[2] } };
       }
       function gc(e2) {
-        var t2 = pc2(e2, 2), r2 = pc2(e2, 2), a2 = e2.read_shift(1), e2 = e2.read_shift(1);
+        var t2 = pc3(e2, 2), r2 = pc3(e2, 2), a2 = e2.read_shift(1), e2 = e2.read_shift(1);
         return { s: { r: t2[0], c: a2, cRel: t2[1], rRel: t2[2] }, e: { r: r2[0], c: e2, cRel: r2[1], rRel: r2[2] } };
       }
       function bc(e2, t2, r2) {
-        if (r2 && 2 <= r2.biff && r2.biff <= 5) return n3 = pc2(a2 = e2, 2), a2 = a2.read_shift(1), { r: n3[0], c: a2, cRel: n3[1], rRel: n3[2] };
-        var a2, n3, r2 = e2.read_shift(r2 && 12 == r2.biff ? 4 : 2), e2 = pc2(e2, 2);
+        if (r2 && 2 <= r2.biff && r2.biff <= 5) return n3 = pc3(a2 = e2, 2), a2 = a2.read_shift(1), { r: n3[0], c: a2, cRel: n3[1], rRel: n3[2] };
+        var a2, n3, r2 = e2.read_shift(r2 && 12 == r2.biff ? 4 : 2), e2 = pc3(e2, 2);
         return { r: r2, c: e2[0], cRel: e2[1], rRel: e2[2] };
       }
       function vc(e2, t2, r2) {
@@ -8595,7 +8595,7 @@ var require_xlsx_min = __commonJS({
       } }, 45: { n: "PtgAreaN", f: function(e2, t2, r2) {
         return [(96 & e2[e2.l++]) >> 5, (function(e3, t3) {
           if (t3.biff < 8) return gc(e3);
-          var r3 = e3.read_shift(12 == t3.biff ? 4 : 2), a2 = e3.read_shift(12 == t3.biff ? 4 : 2), t3 = pc2(e3, 2), e3 = pc2(e3, 2);
+          var r3 = e3.read_shift(12 == t3.biff ? 4 : 2), a2 = e3.read_shift(12 == t3.biff ? 4 : 2), t3 = pc3(e3, 2), e3 = pc3(e3, 2);
           return { s: { r: r3, c: t3[0], cRel: t3[1], rRel: t3[2] }, e: { r: a2, c: e3[0], cRel: e3[1], rRel: e3[2] } };
         })(e2, r2)];
       } }, 46: { n: "PtgMemAreaN", f: function(e2) {
@@ -9067,7 +9067,7 @@ var require_xlsx_min = __commonJS({
               e2.w = (0 | i2) === i2 ? i2.toString(10) : D(i2);
             } else {
               if (void 0 === e2.v) return;
-              e2.w = P(e2.v, Kc);
+              e2.w = P2(e2.v, Kc);
             }
             else "d" === e2.t ? e2.w = ve(t2, De(e2.v), Kc) : e2.w = ve(t2, e2.v, Kc);
           } catch (e3) {
@@ -9136,7 +9136,7 @@ var require_xlsx_min = __commonJS({
         for (var i2, o2, c2, l2, f2, h2, u2 = 0, d2 = "", p2 = [], m2 = [], g2 = 0, b2 = 0, v2 = "", w2 = 0, T2 = 0, E2 = 0, k2 = 0, y2 = Array.isArray(s2.CellXf), S2 = [], _2 = [], x2 = Array.isArray(t2), A2 = [], C3 = {}, R2 = false, O3 = !!r2.sheetStubs, I2 = e2.split(vl), N2 = 0, F2 = I2.length; N2 != F2; ++N2) {
           var D2 = (d2 = I2[N2].trim()).length;
           if (0 !== D2) {
-            var P2 = 0;
+            var P3 = 0;
             e: for (u2 = 0; u2 < D2; ++u2) switch (d2[u2]) {
               case ">":
                 if ("/" != d2[u2 - 1]) {
@@ -9144,15 +9144,15 @@ var require_xlsx_min = __commonJS({
                   break e;
                 }
                 if (r2 && r2.cellStyles) {
-                  if (w2 = null != (c2 = dt(d2.slice(P2, u2), true)).r ? parseInt(c2.r, 10) : w2 + 1, T2 = -1, r2.sheetRows && r2.sheetRows < w2) continue;
+                  if (w2 = null != (c2 = dt(d2.slice(P3, u2), true)).r ? parseInt(c2.r, 10) : w2 + 1, T2 = -1, r2.sheetRows && r2.sheetRows < w2) continue;
                   R2 = !(C3 = {}), c2.ht && (R2 = true, C3.hpt = parseFloat(c2.ht), C3.hpx = po(C3.hpt)), "1" == c2.hidden && (R2 = true, C3.hidden = true), null != c2.outlineLevel && (R2 = true, C3.level = +c2.outlineLevel), R2 && (A2[w2 - 1] = C3);
                 }
                 break;
               case "<":
-                P2 = u2;
+                P3 = u2;
             }
-            if (u2 <= P2) break;
-            if (w2 = null != (c2 = dt(d2.slice(P2, u2), true)).r ? parseInt(c2.r, 10) : w2 + 1, T2 = -1, !(r2.sheetRows && r2.sheetRows < w2)) {
+            if (u2 <= P3) break;
+            if (w2 = null != (c2 = dt(d2.slice(P3, u2), true)).r ? parseInt(c2.r, 10) : w2 + 1, T2 = -1, !(r2.sheetRows && r2.sheetRows < w2)) {
               a2.s.r > w2 - 1 && (a2.s.r = w2 - 1), a2.e.r < w2 - 1 && (a2.e.r = w2 - 1), r2 && r2.cellStyles && (R2 = !(C3 = {}), c2.ht && (R2 = true, C3.hpt = parseFloat(c2.ht), C3.hpx = po(C3.hpt)), "1" == c2.hidden && (R2 = true, C3.hidden = true), null != c2.outlineLevel && (R2 = true, C3.level = +c2.outlineLevel), R2 && (A2[w2 - 1] = C3)), p2 = d2.slice(u2).split(bl);
               for (var L2, M9 = 0; M9 != p2.length && "<" == p2[M9].trim().charAt(0); ++M9) ;
               for (p2 = p2.slice(M9), u2 = 0; u2 != p2.length; ++u2) if (0 !== (d2 = p2[u2].trim()).length) {
@@ -9853,7 +9853,7 @@ var require_xlsx_min = __commonJS({
           if (I2.sharedf = O3, I2.arrayf = R2, I2.SheetNames = o3.SheetNames || o3.Sheets.map(function(e4) {
             return e4.name;
           }), !f2.supbooks && (f2.supbooks = I2, o3.Names)) for (var r3 = 0; r3 < o3.Names.length; ++r3) I2[0][r3 + 1] = o3.Names[r3];
-          var N2, F2 = [], D2 = [], P2 = false;
+          var N2, F2 = [], D2 = [], P3 = false;
           return Df[16] = { n: "BrtShortReal", f: Rl }, Mr(e3, function(e4, t4, r4) {
             if (!_2) switch (r4) {
               case 148:
@@ -9932,7 +9932,7 @@ var require_xlsx_min = __commonJS({
                 break;
               case 60:
                 if (!f2.cellStyles) break;
-                for (; e4.e >= e4.s; ) F2[e4.e--] = { width: e4.w / 256, hidden: !!(1 & e4.flags), level: e4.level }, P2 || (P2 = true, lo(e4.w / 256)), fo(F2[e4.e + 1]);
+                for (; e4.e >= e4.s; ) F2[e4.e--] = { width: e4.w / 256, hidden: !!(1 & e4.flags), level: e4.level }, P3 || (P3 = true, lo(e4.w / 256)), fo(F2[e4.e + 1]);
                 break;
               case 161:
                 E2["!autofilter"] = { ref: qr(e4) };
@@ -10366,7 +10366,7 @@ var require_xlsx_min = __commonJS({
       function bf(e2, t2, r2) {
         if ("z" !== e2.t) {
           if (!r2 || false !== r2.cellText) try {
-            "e" === e2.t ? e2.w = e2.w || Wa[e2.v] : "General" === t2 ? "n" === e2.t ? (0 | e2.v) === e2.v ? e2.w = e2.v.toString(10) : e2.w = D(e2.v) : e2.w = P(e2.v) : e2.w = (a2 = t2 || "General", n3 = e2.v, "General" === (a2 = df[a2] || wt(a2)) ? P(n3) : ve(a2, n3));
+            "e" === e2.t ? e2.w = e2.w || Wa[e2.v] : "General" === t2 ? "n" === e2.t ? (0 | e2.v) === e2.v ? e2.w = e2.v.toString(10) : e2.w = D(e2.v) : e2.w = P2(e2.v) : e2.w = (a2 = t2 || "General", n3 = e2.v, "General" === (a2 = df[a2] || wt(a2)) ? P2(n3) : ve(a2, n3));
           } catch (e3) {
             if (r2.WTF) throw e3;
           }
@@ -10401,7 +10401,7 @@ var require_xlsx_min = __commonJS({
         df = { "General Number": "General", "General Date": me[22], "Long Date": "dddd, mmmm dd, yyyy", "Medium Date": me[15], "Short Date": me[14], "Long Time": me[19], "Medium Time": me[18], "Short Time": me[20], Currency: '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)', Fixed: me[2], Standard: me[4], Percent: me[10], Scientific: me[11], "Yes/No": '"Yes";"Yes";"No";@', "True/False": '"True";"True";"False";@', "On/Off": '"Yes";"Yes";"No";@' };
         var c2, l2 = [];
         null != oe && null == r2.dense && (r2.dense = oe);
-        var f2, h2 = {}, u2 = [], d2 = r2.dense ? [] : {}, p2 = "", m2 = {}, g2 = {}, b2 = gf('<Data ss:Type="String">'), v2 = 0, w2 = 0, T2 = 0, E2 = { s: { r: 2e6, c: 2e6 }, e: { r: 0, c: 0 } }, k2 = {}, y2 = {}, S2 = "", _2 = 0, x2 = [], A2 = {}, C3 = {}, R2 = 0, O3 = [], I2 = [], N2 = {}, F2 = [], D2 = false, P2 = [], L2 = [], M9 = {}, U2 = 0, B2 = 0, W2 = { Sheets: [], WBProps: { date1904: false } }, H2 = {};
+        var f2, h2 = {}, u2 = [], d2 = r2.dense ? [] : {}, p2 = "", m2 = {}, g2 = {}, b2 = gf('<Data ss:Type="String">'), v2 = 0, w2 = 0, T2 = 0, E2 = { s: { r: 2e6, c: 2e6 }, e: { r: 0, c: 0 } }, k2 = {}, y2 = {}, S2 = "", _2 = 0, x2 = [], A2 = {}, C3 = {}, R2 = 0, O3 = [], I2 = [], N2 = {}, F2 = [], D2 = false, P3 = [], L2 = [], M9 = {}, U2 = 0, B2 = 0, W2 = { Sheets: [], WBProps: { date1904: false } }, H2 = {};
         qt.lastIndex = 0, n3 = n3.replace(/<!--([\s\S]*?)-->/gm, "");
         for (var z2, V2, G3, j2, $2 = ""; a2 = qt.exec(n3); ) switch (a2[3] = ($2 = a2[3]).toLowerCase()) {
           case "data":
@@ -10442,7 +10442,7 @@ var require_xlsx_min = __commonJS({
               l3.cellStyles && (d3.forEach(function(e4) {
                 !u3.patternType && e4.patternType && (u3.patternType = e4.patternType);
               }), a3.s = u3), void 0 !== a3.StyleID && (a3.ixfe = a3.StyleID);
-            })(n3.slice(v2, a2.index), S2, b2, "comment" == l2[l2.length - 1][0] ? N2 : m2, { c: w2, r: T2 }, k2, F2[w2], g2, P2, r2) : (S2 = "", b2 = gf(a2[0]), v2 = a2.index + a2[0].length);
+            })(n3.slice(v2, a2.index), S2, b2, "comment" == l2[l2.length - 1][0] ? N2 : m2, { c: w2, r: T2 }, k2, F2[w2], g2, P3, r2) : (S2 = "", b2 = gf(a2[0]), v2 = a2.index + a2[0].length);
             break;
           case "cell":
             if ("/" === a2[1]) if (0 < I2.length && (m2.c = I2), (!r2.sheetRows || r2.sheetRows > T2) && void 0 !== m2.v && (r2.dense ? (d2[T2] || (d2[T2] = []), d2[T2][w2] = m2) : d2[Xr(w2) + jr(T2)] = m2), m2.HRef && (m2.l = { Target: wt(m2.HRef) }, m2.HRefScreenTip && (m2.l.Tooltip = m2.HRefScreenTip), delete m2.HRef, delete m2.HRefScreenTip), (m2.MergeAcross || m2.MergeDown) && (U2 = w2 + (0 | parseInt(m2.MergeAcross, 10)), B2 = T2 + (0 | parseInt(m2.MergeDown, 10)), x2.push({ s: { c: w2, r: T2 }, e: { c: U2, r: B2 } })), r2.sheetStubs) if (m2.MergeAcross || m2.MergeDown) {
@@ -10465,7 +10465,7 @@ var require_xlsx_min = __commonJS({
             if ("/" === a2[1]) {
               if ((c2 = l2.pop())[0] !== a2[3]) throw new Error("Bad state: " + c2.join("|"));
               u2.push(p2), E2.s.r <= E2.e.r && E2.s.c <= E2.e.c && (d2["!ref"] = qr(E2), r2.sheetRows && r2.sheetRows <= E2.e.r && (d2["!fullref"] = d2["!ref"], E2.e.r = r2.sheetRows - 1, d2["!ref"] = qr(E2))), x2.length && (d2["!merges"] = x2), 0 < F2.length && (d2["!cols"] = F2), 0 < L2.length && (d2["!rows"] = L2), h2[p2] = d2;
-            } else E2 = { s: { r: 2e6, c: 2e6 }, e: { r: 0, c: 0 } }, T2 = w2 = 0, l2.push([a2[3], false]), c2 = gf(a2[0]), p2 = wt(c2.Name), d2 = r2.dense ? [] : {}, x2 = [], P2 = [], L2 = [], H2 = { name: p2, Hidden: 0 }, W2.Sheets.push(H2);
+            } else E2 = { s: { r: 2e6, c: 2e6 }, e: { r: 0, c: 0 } }, T2 = w2 = 0, l2.push([a2[3], false]), c2 = gf(a2[0]), p2 = wt(c2.Name), d2 = r2.dense ? [] : {}, x2 = [], P3 = [], L2 = [], H2 = { name: p2, Hidden: 0 }, W2.Sheets.push(H2);
             break;
           case "table":
             if ("/" === a2[1]) {
@@ -11211,7 +11211,7 @@ var require_xlsx_min = __commonJS({
             if (t2.WTF) throw e3;
           }
           if (!t2 || false !== t2.cellText) try {
-            "e" === e2.t ? e2.w = e2.w || Wa[e2.v] : 0 === n3 || "General" == n3 ? "n" === e2.t ? (0 | e2.v) === e2.v ? e2.w = e2.v.toString(10) : e2.w = D(e2.v) : e2.w = P(e2.v) : e2.w = ve(n3, e2.v, { date1904: !!r2, dateNF: t2 && t2.dateNF });
+            "e" === e2.t ? e2.w = e2.w || Wa[e2.v] : 0 === n3 || "General" == n3 ? "n" === e2.t ? (0 | e2.v) === e2.v ? e2.w = e2.v.toString(10) : e2.w = D(e2.v) : e2.w = P2(e2.v) : e2.w = ve(n3, e2.v, { date1904: !!r2, dateNF: t2 && t2.dateNF });
           } catch (e3) {
             if (t2.WTF) throw e3;
           }
@@ -11243,7 +11243,7 @@ var require_xlsx_min = __commonJS({
         t2.password && (_2.password = t2.password);
         var x2 = [], A2 = [], C3 = [], R2 = [], O3 = false, I2 = [];
         I2.SheetNames = _2.snames, I2.sharedf = _2.sharedf, I2.arrayf = _2.arrayf, I2.names = [], I2.XTI = [];
-        var N2, F2 = 0, D2 = 0, P2 = 0, L2 = [], M9 = [];
+        var N2, F2 = 0, D2 = 0, P3 = 0, L2 = [], M9 = [];
         _2.codepage = 1200, ie(1200);
         for (var U2 = false; e2.l < e2.length - 1; ) {
           var B2 = e2.l, W2 = e2.read_shift(2);
@@ -11398,19 +11398,19 @@ var require_xlsx_min = __commonJS({
               case 515:
               case 3:
               case 2:
-                "chart" == h2["!type"] && (t2.dense ? (h2[X2.r] || [])[X2.c] : h2[Kr({ c: X2.c, r: X2.r })]) && ++X2.c, Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe] || {}, v: X2.val, t: "n" }, 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
+                "chart" == h2["!type"] && (t2.dense ? (h2[X2.r] || [])[X2.c] : h2[Kr({ c: X2.c, r: X2.r })]) && ++X2.c, Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe] || {}, v: X2.val, t: "n" }, 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
                 break;
               case 5:
               case 517:
-                Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe], v: X2.val, t: X2.t }, 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
+                Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe], v: X2.val, t: X2.t }, 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
                 break;
               case 638:
-                Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe], v: X2.rknum, t: "n" }, 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
+                Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe], v: X2.rknum, t: "n" }, 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
                 break;
               case 189:
                 for (var J2 = X2.c; J2 <= X2.C; ++J2) {
                   var q2 = X2.rkrec[J2 - X2.c][0], Z2 = { ixfe: q2, XF: E2[q2], v: X2.rkrec[J2 - X2.c][1], t: "n" };
-                  0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: J2, r: X2.r }, Z2, t2);
+                  0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: J2, r: X2.r }, Z2, t2);
                 }
                 break;
               case 6:
@@ -11420,12 +11420,12 @@ var require_xlsx_min = __commonJS({
                   p2 = X2;
                   break;
                 }
-                (Z2 = Rf(X2.val, X2.cell.ixfe, X2.tt)).XF = E2[Z2.ixfe], t2.cellFormula && (!((Q2 = X2.formula) && Q2[0] && Q2[0][0] && "PtgExp" == Q2[0][0][0]) || w2[$2 = Kr({ r: G3 = Q2[0][0][1][0], c: j2 = Q2[0][0][1][1] })] ? Z2.f = "" + Pc(X2.formula, 0, X2.cell, I2, _2) : Z2.F = ((t2.dense ? (h2[G3] || [])[j2] : h2[$2]) || {}).F), 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3(X2.cell, Z2, t2), p2 = X2;
+                (Z2 = Rf(X2.val, X2.cell.ixfe, X2.tt)).XF = E2[Z2.ixfe], t2.cellFormula && (!((Q2 = X2.formula) && Q2[0] && Q2[0][0] && "PtgExp" == Q2[0][0][0]) || w2[$2 = Kr({ r: G3 = Q2[0][0][1][0], c: j2 = Q2[0][0][1][1] })] ? Z2.f = "" + Pc(X2.formula, 0, X2.cell, I2, _2) : Z2.F = ((t2.dense ? (h2[G3] || [])[j2] : h2[$2]) || {}).F), 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3(X2.cell, Z2, t2), p2 = X2;
                 break;
               case 7:
               case 519:
                 if (!p2) throw new Error("String record expects Formula");
-                (Z2 = Rf(p2.val = X2, p2.cell.ixfe, "s")).XF = E2[Z2.ixfe], t2.cellFormula && (Z2.f = "" + Pc(p2.formula, 0, p2.cell, I2, _2)), 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3(p2.cell, Z2, t2), p2 = null;
+                (Z2 = Rf(p2.val = X2, p2.cell.ixfe, "s")).XF = E2[Z2.ixfe], t2.cellFormula && (Z2.f = "" + Pc(p2.formula, 0, p2.cell, I2, _2)), 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3(p2.cell, Z2, t2), p2 = null;
                 break;
               case 33:
               case 545:
@@ -11445,21 +11445,21 @@ var require_xlsx_min = __commonJS({
                 }
                 break;
               case 253:
-                Z2 = Rf(m2[X2.isst].t, X2.ixfe, "s"), m2[X2.isst].h && (Z2.h = m2[X2.isst].h), Z2.XF = E2[Z2.ixfe], 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
+                Z2 = Rf(m2[X2.isst].t, X2.ixfe, "s"), m2[X2.isst].h && (Z2.h = m2[X2.isst].h), Z2.XF = E2[Z2.ixfe], 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
                 break;
               case 513:
-                t2.sheetStubs && (Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe], t: "z" }, 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2));
+                t2.sheetStubs && (Z2 = { ixfe: X2.ixfe, XF: E2[X2.ixfe], t: "z" }, 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2));
                 break;
               case 190:
                 if (t2.sheetStubs) for (var te2 = X2.c; te2 <= X2.C; ++te2) {
                   var re2 = X2.ixfe[te2 - X2.c];
-                  Z2 = { ixfe: re2, XF: E2[re2], t: "z" }, 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: te2, r: X2.r }, Z2, t2);
+                  Z2 = { ixfe: re2, XF: E2[re2], t: "z" }, 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: te2, r: X2.r }, Z2, t2);
                 }
                 break;
               case 214:
               case 516:
               case 4:
-                (Z2 = Rf(X2.val, X2.ixfe, "s")).XF = E2[Z2.ixfe], 0 < P2 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
+                (Z2 = Rf(X2.val, X2.ixfe, "s")).XF = E2[Z2.ixfe], 0 < P3 && (Z2.z = L2[Z2.ixfe >> 8 & 63]), Cf(Z2, t2, r2.opts.Date1904), n3({ c: X2.c, r: X2.r }, Z2, t2);
                 break;
               case 0:
               case 512:
@@ -11470,15 +11470,15 @@ var require_xlsx_min = __commonJS({
                 break;
               case 1054:
                 if (4 == _2.biff) {
-                  L2[P2++] = X2[1];
-                  for (var ae2 = 0; ae2 < P2 + 163 && me[ae2] != X2[1]; ++ae2) ;
-                  163 <= ae2 && we(X2[1], P2 + 163);
+                  L2[P3++] = X2[1];
+                  for (var ae2 = 0; ae2 < P3 + 163 && me[ae2] != X2[1]; ++ae2) ;
+                  163 <= ae2 && we(X2[1], P3 + 163);
                 } else we(X2[1], X2[0]);
                 break;
               case 30:
-                L2[P2++] = X2;
-                for (var ne2 = 0; ne2 < P2 + 163 && me[ne2] != X2; ++ne2) ;
-                163 <= ne2 && we(X2, P2 + 163);
+                L2[P3++] = X2;
+                for (var ne2 = 0; ne2 < P3 + 163 && me[ne2] != X2; ++ne2) ;
+                163 <= ne2 && we(X2, P3 + 163);
                 break;
               case 229:
                 x2 = x2.concat(X2);
@@ -12308,7 +12308,7 @@ var require_xlsx_min = __commonJS({
       function nh(e2, t2) {
         var r2 = t2 || {};
         null != oe && null == r2.dense && (r2.dense = oe);
-        var a2, n3, s2, i2, o2, c2 = Jt(e2), l2 = [], f2 = { name: "" }, h2 = "", u2 = 0, d2 = {}, p2 = [], m2 = r2.dense ? [] : {}, g2 = { value: "" }, b2 = "", v2 = 0, w2 = [], T2 = -1, E2 = -1, k2 = { s: { r: 1e6, c: 1e7 }, e: { r: 0, c: 0 } }, y2 = 0, S2 = {}, _2 = [], x2 = {}, A2 = [], C3 = 1, R2 = 1, O3 = [], I2 = { Names: [] }, N2 = {}, F2 = ["", ""], D2 = [], P2 = {}, L2 = "", M9 = 0, U2 = false, B2 = false, W2 = 0;
+        var a2, n3, s2, i2, o2, c2 = Jt(e2), l2 = [], f2 = { name: "" }, h2 = "", u2 = 0, d2 = {}, p2 = [], m2 = r2.dense ? [] : {}, g2 = { value: "" }, b2 = "", v2 = 0, w2 = [], T2 = -1, E2 = -1, k2 = { s: { r: 1e6, c: 1e7 }, e: { r: 0, c: 0 } }, y2 = 0, S2 = {}, _2 = [], x2 = {}, A2 = [], C3 = 1, R2 = 1, O3 = [], I2 = { Names: [] }, N2 = {}, F2 = ["", ""], D2 = [], P3 = {}, L2 = "", M9 = 0, U2 = false, B2 = false, W2 = 0;
         for (qt.lastIndex = 0, c2 = c2.replace(/<!--([\s\S]*?)-->/gm, "").replace(/<!DOCTYPE[^\[]*\[[^\]]*\]>/gm, ""); i2 = qt.exec(c2); ) switch (i2[3] = i2[3].replace(/_.*$/, "")) {
           case "table":
           case "\u5DE5\u4F5C\u8868":
@@ -12335,7 +12335,7 @@ var require_xlsx_min = __commonJS({
             else if ("/" !== i2[1]) {
               b2 = "", v2 = 0, w2 = [], R2 = 1;
               var H2 = C3 ? T2 + C3 - 1 : T2;
-              if (++E2 > k2.e.c && (k2.e.c = E2), E2 < k2.s.c && (k2.s.c = E2), T2 < k2.s.r && (k2.s.r = T2), H2 > k2.e.r && (k2.e.r = H2), D2 = [], P2 = {}, o2 = { t: (g2 = dt(i2[0], false))["\u6570\u636E\u7C7B\u578B"] || g2["value-type"], v: null }, r2.cellFormula) if (g2.formula && (g2.formula = wt(g2.formula)), g2["number-matrix-columns-spanned"] && g2["number-matrix-rows-spanned"] && (x2 = { s: { r: T2, c: E2 }, e: { r: T2 + (parseInt(g2["number-matrix-rows-spanned"], 10) || 0) - 1, c: E2 + (parseInt(g2["number-matrix-columns-spanned"], 10) || 0) - 1 } }, o2.F = qr(x2), O3.push([x2, o2.F])), g2.formula) o2.f = $c(g2.formula);
+              if (++E2 > k2.e.c && (k2.e.c = E2), E2 < k2.s.c && (k2.s.c = E2), T2 < k2.s.r && (k2.s.r = T2), H2 > k2.e.r && (k2.e.r = H2), D2 = [], P3 = {}, o2 = { t: (g2 = dt(i2[0], false))["\u6570\u636E\u7C7B\u578B"] || g2["value-type"], v: null }, r2.cellFormula) if (g2.formula && (g2.formula = wt(g2.formula)), g2["number-matrix-columns-spanned"] && g2["number-matrix-rows-spanned"] && (x2 = { s: { r: T2, c: E2 }, e: { r: T2 + (parseInt(g2["number-matrix-rows-spanned"], 10) || 0) - 1, c: E2 + (parseInt(g2["number-matrix-columns-spanned"], 10) || 0) - 1 } }, o2.F = qr(x2), O3.push([x2, o2.F])), g2.formula) o2.f = $c(g2.formula);
               else for (W2 = 0; W2 < O3.length; ++W2) T2 >= O3[W2][0].s.r && T2 <= O3[W2][0].e.r && E2 >= O3[W2][0].s.c && E2 <= O3[W2][0].e.c && (o2.F = O3[W2][1]);
               switch ((g2["number-columns-spanned"] || g2["number-rows-spanned"]) && (x2 = { s: { r: T2, c: E2 }, e: { r: T2 + (parseInt(g2["number-rows-spanned"], 10) || 0) - 1, c: E2 + (parseInt(g2["number-columns-spanned"], 10) || 0) - 1 } }, _2.push(x2)), g2["number-columns-repeated"] && (R2 = parseInt(g2["number-columns-repeated"], 10)), o2.t) {
                 case "boolean":
@@ -12403,7 +12403,7 @@ var require_xlsx_min = __commonJS({
           case "annotation":
             if ("/" === i2[1]) {
               if ((a2 = l2.pop())[0] !== i2[3]) throw "Bad state: " + a2;
-              P2.t = b2, w2.length && (P2.R = w2), P2.a = L2, D2.push(P2);
+              P3.t = b2, w2.length && (P3.R = w2), P3.a = L2, D2.push(P3);
             } else "/" !== i2[0].charAt(i2[0].length - 2) && l2.push([i2[3], false]);
             b2 = L2 = "", v2 = M9 = 0, w2 = [];
             break;
@@ -15073,27 +15073,27 @@ var require_path = __commonJS({
       lineTo: function(x, y) {
         this._ += "L" + (this._x1 = +x) + "," + (this._y1 = +y);
       },
-      quadraticCurveTo: function(x1, y1, x, y) {
-        this._ += "Q" + +x1 + "," + +y1 + "," + (this._x1 = +x) + "," + (this._y1 = +y);
+      quadraticCurveTo: function(x12, y1, x, y) {
+        this._ += "Q" + +x12 + "," + +y1 + "," + (this._x1 = +x) + "," + (this._y1 = +y);
       },
-      bezierCurveTo: function(x1, y1, x2, y2, x, y) {
-        this._ += "C" + +x1 + "," + +y1 + "," + +x2 + "," + +y2 + "," + (this._x1 = +x) + "," + (this._y1 = +y);
+      bezierCurveTo: function(x12, y1, x2, y2, x, y) {
+        this._ += "C" + +x12 + "," + +y1 + "," + +x2 + "," + +y2 + "," + (this._x1 = +x) + "," + (this._y1 = +y);
       },
-      arcTo: function(x1, y1, x2, y2, r) {
-        x1 = +x1, y1 = +y1, x2 = +x2, y2 = +y2, r = +r;
-        var x0 = this._x1, y0 = this._y1, x21 = x2 - x1, y21 = y2 - y1, x01 = x0 - x1, y01 = y0 - y1, l01_2 = x01 * x01 + y01 * y01;
+      arcTo: function(x12, y1, x2, y2, r) {
+        x12 = +x12, y1 = +y1, x2 = +x2, y2 = +y2, r = +r;
+        var x0 = this._x1, y0 = this._y1, x21 = x2 - x12, y21 = y2 - y1, x01 = x0 - x12, y01 = y0 - y1, l01_2 = x01 * x01 + y01 * y01;
         if (r < 0) throw new Error("negative radius: " + r);
         if (this._x1 === null) {
-          this._ += "M" + (this._x1 = x1) + "," + (this._y1 = y1);
+          this._ += "M" + (this._x1 = x12) + "," + (this._y1 = y1);
         } else if (!(l01_2 > epsilon)) ;
         else if (!(Math.abs(y01 * x21 - y21 * x01) > epsilon) || !r) {
-          this._ += "L" + (this._x1 = x1) + "," + (this._y1 = y1);
+          this._ += "L" + (this._x1 = x12) + "," + (this._y1 = y1);
         } else {
           var x20 = x2 - x0, y20 = y2 - y0, l21_2 = x21 * x21 + y21 * y21, l20_2 = x20 * x20 + y20 * y20, l21 = Math.sqrt(l21_2), l01 = Math.sqrt(l01_2), l = r * Math.tan((pi - Math.acos((l21_2 + l01_2 - l20_2) / (2 * l21 * l01))) / 2), t01 = l / l01, t21 = l / l21;
           if (Math.abs(t01 - 1) > epsilon) {
-            this._ += "L" + (x1 + t01 * x01) + "," + (y1 + t01 * y01);
+            this._ += "L" + (x12 + t01 * x01) + "," + (y1 + t01 * y01);
           }
-          this._ += "A" + r + "," + r + ",0,0," + +(y01 * x20 > x01 * y20) + "," + (this._x1 = x1 + t21 * x21) + "," + (this._y1 = y1 + t21 * y21);
+          this._ += "A" + r + "," + r + ",0,0," + +(y01 * x20 > x01 * y20) + "," + (this._x1 = x12 + t21 * x21) + "," + (this._y1 = y1 + t21 * y21);
         }
       },
       arc: function(x, y, r, a0, a1, ccw) {
@@ -15224,14 +15224,14 @@ var require_arc = __commonJS({
     function arcPadAngle(d) {
       return d && d.padAngle;
     }
-    function intersect(x0, y0, x1, y1, x2, y2, x3, y3) {
-      var x10 = x1 - x0, y10 = y1 - y0, x32 = x3 - x2, y32 = y3 - y2, t = y32 * x10 - x32 * y10;
+    function intersect(x0, y0, x12, y1, x2, y2, x3, y3) {
+      var x10 = x12 - x0, y10 = y1 - y0, x32 = x3 - x2, y32 = y3 - y2, t = y32 * x10 - x32 * y10;
       if (t * t < _math.epsilon) return;
       t = (x32 * (y0 - y2) - y32 * (x0 - x2)) / t;
       return [x0 + t * x10, y0 + t * y10];
     }
-    function cornerTangents(x0, y0, x1, y1, r1, rc, cw) {
-      var x01 = x0 - x1, y01 = y0 - y1, lo = (cw ? rc : -rc) / (0, _math.sqrt)(x01 * x01 + y01 * y01), ox = lo * y01, oy = -lo * x01, x11 = x0 + ox, y11 = y0 + oy, x10 = x1 + ox, y10 = y1 + oy, x00 = (x11 + x10) / 2, y00 = (y11 + y10) / 2, dx = x10 - x11, dy = y10 - y11, d2 = dx * dx + dy * dy, r = r1 - rc, D = x11 * y10 - x10 * y11, d = (dy < 0 ? -1 : 1) * (0, _math.sqrt)((0, _math.max)(0, r * r * d2 - D * D)), cx0 = (D * dy - dx * d) / d2, cy0 = (-D * dx - dy * d) / d2, cx1 = (D * dy + dx * d) / d2, cy1 = (-D * dx + dy * d) / d2, dx0 = cx0 - x00, dy0 = cy0 - y00, dx1 = cx1 - x00, dy1 = cy1 - y00;
+    function cornerTangents(x0, y0, x12, y1, r1, rc, cw) {
+      var x01 = x0 - x12, y01 = y0 - y1, lo = (cw ? rc : -rc) / (0, _math.sqrt)(x01 * x01 + y01 * y01), ox = lo * y01, oy = -lo * x01, x11 = x0 + ox, y11 = y0 + oy, x10 = x12 + ox, y10 = y1 + oy, x00 = (x11 + x10) / 2, y00 = (y11 + y10) / 2, dx = x10 - x11, dy = y10 - y11, d2 = dx * dx + dy * dy, r = r1 - rc, D = x11 * y10 - x10 * y11, d = (dy < 0 ? -1 : 1) * (0, _math.sqrt)((0, _math.max)(0, r * r * d2 - D * D)), cx0 = (D * dy - dx * d) / d2, cy0 = (-D * dx - dy * d) / d2, cx1 = (D * dy + dx * d) / d2, cy1 = (-D * dx + dy * d) / d2, dx0 = cx0 - x00, dy0 = cy0 - y00, dx1 = cx1 - x00, dy1 = cy1 - y00;
       if (dx0 * dx0 + dy0 * dy0 > dx1 * dx1 + dy1 * dy1) cx0 = cx1, cy0 = cy1;
       return {
         cx: cx0,
@@ -15491,7 +15491,7 @@ var require_area = __commonJS({
       return obj && obj.__esModule ? obj : { default: obj };
     }
     function _default(x0, y0, y1) {
-      var x1 = null, defined = (0, _constant.default)(true), context = null, curve = _linear.default, output = null;
+      var x12 = null, defined = (0, _constant.default)(true), context = null, curve = _linear.default, output = null;
       x0 = typeof x0 === "function" ? x0 : x0 === void 0 ? _point.x : (0, _constant.default)(+x0);
       y0 = typeof y0 === "function" ? y0 : y0 === void 0 ? (0, _constant.default)(0) : (0, _constant.default)(+y0);
       y1 = typeof y1 === "function" ? y1 : y1 === void 0 ? _point.y : (0, _constant.default)(+y1);
@@ -15516,7 +15516,7 @@ var require_area = __commonJS({
           }
           if (defined0) {
             x0z[i] = +x0(d, i, data), y0z[i] = +y0(d, i, data);
-            output.point(x1 ? +x1(d, i, data) : x0z[i], y1 ? +y1(d, i, data) : y0z[i]);
+            output.point(x12 ? +x12(d, i, data) : x0z[i], y1 ? +y1(d, i, data) : y0z[i]);
           }
         }
         if (buffer) return output = null, buffer + "" || null;
@@ -15525,13 +15525,13 @@ var require_area = __commonJS({
         return (0, _line.default)().defined(defined).curve(curve).context(context);
       }
       area.x = function(_) {
-        return arguments.length ? (x0 = typeof _ === "function" ? _ : (0, _constant.default)(+_), x1 = null, area) : x0;
+        return arguments.length ? (x0 = typeof _ === "function" ? _ : (0, _constant.default)(+_), x12 = null, area) : x0;
       };
       area.x0 = function(_) {
         return arguments.length ? (x0 = typeof _ === "function" ? _ : (0, _constant.default)(+_), area) : x0;
       };
       area.x1 = function(_) {
-        return arguments.length ? (x1 = _ == null ? null : typeof _ === "function" ? _ : (0, _constant.default)(+_), area) : x1;
+        return arguments.length ? (x12 = _ == null ? null : typeof _ === "function" ? _ : (0, _constant.default)(+_), area) : x12;
       };
       area.y = function(_) {
         return arguments.length ? (y0 = typeof _ === "function" ? _ : (0, _constant.default)(+_), y1 = null, area) : y0;
@@ -15549,7 +15549,7 @@ var require_area = __commonJS({
         return arealine().x(x0).y(y1);
       };
       area.lineX1 = function() {
-        return arealine().x(x1).y(y0);
+        return arealine().x(x12).y(y0);
       };
       area.defined = function(_) {
         return arguments.length ? (defined = typeof _ === "function" ? _ : (0, _constant.default)(!!_), area) : defined;
@@ -15791,7 +15791,7 @@ var require_areaRadial = __commonJS({
       return n2.default = e, t && t.set(e, n2), n2;
     }
     function _default() {
-      var a = (0, _area.default)().curve(_radial.curveRadialLinear), c = a.curve, x0 = a.lineX0, x1 = a.lineX1, y0 = a.lineY0, y1 = a.lineY1;
+      var a = (0, _area.default)().curve(_radial.curveRadialLinear), c = a.curve, x0 = a.lineX0, x12 = a.lineX1, y0 = a.lineY0, y1 = a.lineY1;
       a.angle = a.x, delete a.x;
       a.startAngle = a.x0, delete a.x0;
       a.endAngle = a.x1, delete a.x1;
@@ -15802,7 +15802,7 @@ var require_areaRadial = __commonJS({
         return (0, _lineRadial.lineRadial)(x0());
       }, delete a.lineX0;
       a.lineEndAngle = function() {
-        return (0, _lineRadial.lineRadial)(x1());
+        return (0, _lineRadial.lineRadial)(x12());
       }, delete a.lineX1;
       a.lineInnerRadius = function() {
         return (0, _lineRadial.lineRadial)(y0());
@@ -16291,16 +16291,16 @@ var require_wye = __commonJS({
       draw(context, size) {
         const r = (0, _math.sqrt)(size / a);
         const x0 = r / 2, y0 = r * k;
-        const x1 = x0, y1 = r * k + r;
-        const x2 = -x1, y2 = y1;
+        const x12 = x0, y1 = r * k + r;
+        const x2 = -x12, y2 = y1;
         context.moveTo(x0, y0);
-        context.lineTo(x1, y1);
+        context.lineTo(x12, y1);
         context.lineTo(x2, y2);
         context.lineTo(c * x0 - s * y0, s * x0 + c * y0);
-        context.lineTo(c * x1 - s * y1, s * x1 + c * y1);
+        context.lineTo(c * x12 - s * y1, s * x12 + c * y1);
         context.lineTo(c * x2 - s * y2, s * x2 + c * y2);
         context.lineTo(c * x0 + s * y0, c * y0 - s * x0);
-        context.lineTo(c * x1 + s * y1, c * y1 - s * x1);
+        context.lineTo(c * x12 + s * y1, c * y1 - s * x12);
         context.lineTo(c * x2 + s * y2, c * y2 - s * x2);
         context.closePath();
       }
@@ -16884,10 +16884,10 @@ var require_catmullRom = __commonJS({
     var _math = require_math();
     var _cardinal = require_cardinal();
     function point(that, x, y) {
-      var x1 = that._x1, y1 = that._y1, x2 = that._x2, y2 = that._y2;
+      var x12 = that._x1, y1 = that._y1, x2 = that._x2, y2 = that._y2;
       if (that._l01_a > _math.epsilon) {
         var a = 2 * that._l01_2a + 3 * that._l01_a * that._l12_a + that._l12_2a, n2 = 3 * that._l01_a * (that._l01_a + that._l12_a);
-        x1 = (x1 * a - that._x0 * that._l12_2a + that._x2 * that._l01_2a) / n2;
+        x12 = (x12 * a - that._x0 * that._l12_2a + that._x2 * that._l01_2a) / n2;
         y1 = (y1 * a - that._y0 * that._l12_2a + that._y2 * that._l01_2a) / n2;
       }
       if (that._l23_a > _math.epsilon) {
@@ -16895,7 +16895,7 @@ var require_catmullRom = __commonJS({
         x2 = (x2 * b + that._x1 * that._l23_2a - x * that._l12_2a) / m;
         y2 = (y2 * b + that._y1 * that._l23_2a - y * that._l12_2a) / m;
       }
-      that._context.bezierCurveTo(x1, y1, x2, y2, that._x2, that._y2);
+      that._context.bezierCurveTo(x12, y1, x2, y2, that._x2, that._y2);
     }
     function CatmullRom(context, alpha) {
       this._context = context;
@@ -17181,8 +17181,8 @@ var require_monotone = __commonJS({
       return h ? (3 * (that._y1 - that._y0) / h - t) / 2 : t;
     }
     function point(that, t0, t1) {
-      var x0 = that._x0, y0 = that._y0, x1 = that._x1, y1 = that._y1, dx = (x1 - x0) / 3;
-      that._context.bezierCurveTo(x0 + dx, y0 + dx * t0, x1 - dx, y1 - dx * t1, x1, y1);
+      var x0 = that._x0, y0 = that._y0, x12 = that._x1, y1 = that._y1, dx = (x12 - x0) / 3;
+      that._context.bezierCurveTo(x0 + dx, y0 + dx * t0, x12 - dx, y1 - dx * t1, x12, y1);
     }
     function MonotoneX(context) {
       this._context = context;
@@ -17254,8 +17254,8 @@ var require_monotone = __commonJS({
       lineTo: function(x, y) {
         this._context.lineTo(y, x);
       },
-      bezierCurveTo: function(x1, y1, x2, y2, x, y) {
-        this._context.bezierCurveTo(y1, x1, y2, x2, y, x);
+      bezierCurveTo: function(x12, y1, x2, y2, x, y) {
+        this._context.bezierCurveTo(y1, x12, y2, x2, y, x);
       }
     };
     function monotoneX(context) {
@@ -17376,9 +17376,9 @@ var require_step = __commonJS({
               this._context.lineTo(this._x, y);
               this._context.lineTo(x, y);
             } else {
-              var x1 = this._x * (1 - this._t) + x * this._t;
-              this._context.lineTo(x1, this._y);
-              this._context.lineTo(x1, y);
+              var x12 = this._x * (1 - this._t) + x * this._t;
+              this._context.lineTo(x12, this._y);
+              this._context.lineTo(x12, y);
             }
             break;
           }
@@ -19846,7 +19846,7 @@ var require_use_sync_external_store_shim_production = __commonJS({
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
     var useState37 = React.useState;
-    var useEffect29 = React.useEffect;
+    var useEffect30 = React.useEffect;
     var useLayoutEffect3 = React.useLayoutEffect;
     var useDebugValue = React.useDebugValue;
     function useSyncExternalStore$2(subscribe3, getSnapshot2) {
@@ -19859,7 +19859,7 @@ var require_use_sync_external_store_shim_production = __commonJS({
         },
         [subscribe3, value, getSnapshot2]
       );
-      useEffect29(
+      useEffect30(
         function() {
           checkIfSnapshotChanged(inst) && forceUpdate({ inst });
           return subscribe3(function() {
@@ -19921,7 +19921,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
           },
           [subscribe3, value, getSnapshot2]
         );
-        useEffect29(
+        useEffect30(
           function() {
             checkIfSnapshotChanged(inst) && forceUpdate({ inst });
             return subscribe3(function() {
@@ -19947,7 +19947,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
         return getSnapshot2();
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useState37 = React.useState, useEffect29 = React.useEffect, useLayoutEffect3 = React.useLayoutEffect, useDebugValue = React.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useState37 = React.useState, useEffect30 = React.useEffect, useLayoutEffect3 = React.useLayoutEffect, useDebugValue = React.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
       exports.useSyncExternalStore = void 0 !== React.useSyncExternalStore ? React.useSyncExternalStore : shim;
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
     })();
@@ -19978,10 +19978,10 @@ var require_with_selector_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
-    var useSyncExternalStore3 = shim.useSyncExternalStore;
+    var useSyncExternalStore4 = shim.useSyncExternalStore;
     var useRef26 = React.useRef;
-    var useEffect29 = React.useEffect;
-    var useMemo17 = React.useMemo;
+    var useEffect30 = React.useEffect;
+    var useMemo18 = React.useMemo;
     var useDebugValue = React.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
       var instRef = useRef26(null);
@@ -19989,7 +19989,7 @@ var require_with_selector_production = __commonJS({
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
       } else inst = instRef.current;
-      instRef = useMemo17(
+      instRef = useMemo18(
         function() {
           function memoizedSelector(nextSnapshot) {
             if (!hasMemo) {
@@ -20023,8 +20023,8 @@ var require_with_selector_production = __commonJS({
         },
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
-      var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-      useEffect29(
+      var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+      useEffect30(
         function() {
           inst.hasValue = true;
           inst.value = value;
@@ -20047,14 +20047,14 @@ var require_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore3 = shim.useSyncExternalStore, useRef26 = React.useRef, useEffect29 = React.useEffect, useMemo17 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore4 = shim.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
         var instRef = useRef26(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
         } else inst = instRef.current;
-        instRef = useMemo17(
+        instRef = useMemo18(
           function() {
             function memoizedSelector(nextSnapshot) {
               if (!hasMemo) {
@@ -20089,8 +20089,8 @@ var require_with_selector_development = __commonJS({
           },
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
-        var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-        useEffect29(
+        var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+        useEffect30(
           function() {
             inst.hasValue = true;
             inst.value = value;
@@ -21380,14 +21380,14 @@ function createStore(reducer, preloadedState, enhancer) {
   dispatch({
     type: actionTypes_default.INIT
   });
-  const store2 = {
+  const store3 = {
     dispatch,
     subscribe: subscribe3,
     getState,
     replaceReducer,
     [symbol_observable_default]: observable
   };
-  return store2;
+  return store3;
 }
 function legacy_createStore(reducer, preloadedState, enhancer) {
   return createStore(reducer, preloadedState, enhancer);
@@ -21521,18 +21521,18 @@ function compose(...funcs) {
 }
 function applyMiddleware(...middlewares) {
   return (createStore2) => (reducer, preloadedState) => {
-    const store2 = createStore2(reducer, preloadedState);
+    const store3 = createStore2(reducer, preloadedState);
     let dispatch = () => {
       throw new Error(process.env.NODE_ENV === "production" ? formatProdErrorMessage(15) : "Dispatching while constructing your middleware is not allowed. Other middleware would not be applied to this dispatch.");
     };
     const middlewareAPI = {
-      getState: store2.getState,
+      getState: store3.getState,
       dispatch: (action, ...args) => dispatch(action, ...args)
     };
     const chain = middlewares.map((middleware) => middleware(middlewareAPI));
-    dispatch = compose(...chain)(store2.dispatch);
+    dispatch = compose(...chain)(store3.dispatch);
     return {
-      ...store2,
+      ...store3,
       dispatch
     };
   };
@@ -24369,7 +24369,7 @@ var init_redux_toolkit_modern = __esm({
     autoBatchEnhancer = (options = {
       type: "raf"
     }) => (next) => (...args) => {
-      const store2 = next(...args);
+      const store3 = next(...args);
       let notifying = true;
       let shouldNotifyAtEndOfTick = false;
       let notificationQueued = false;
@@ -24385,12 +24385,12 @@ var init_redux_toolkit_modern = __esm({
           listeners2.forEach((l) => l());
         }
       };
-      return Object.assign({}, store2, {
+      return Object.assign({}, store3, {
         // Override the base `store.subscribe` method to keep original listeners
         // from running if we're delaying notifications
         subscribe(listener2) {
           const wrappedListener = () => notifying && listener2();
-          const unsubscribe = store2.subscribe(wrappedListener);
+          const unsubscribe = store3.subscribe(wrappedListener);
           listeners2.add(listener2);
           return () => {
             unsubscribe();
@@ -24409,7 +24409,7 @@ var init_redux_toolkit_modern = __esm({
                 queueCallback(notifyListeners);
               }
             }
-            return store2.dispatch(action);
+            return store3.dispatch(action);
           } finally {
             notifying = true;
           }
@@ -26965,9 +26965,9 @@ var require_immer_cjs_production = __commonJS({
         }
       }
       function c(f, S, m, x) {
-        let { t: A, r: P } = f, b = f.e;
+        let { t: A, r: P2 } = f, b = f.e;
         b.length < A.length && ([A, b] = [b, A], [m, x] = [x, m]);
-        for (let l = 0; l < A.length; l++) if (P[l] && b[l] !== A[l]) {
+        for (let l = 0; l < A.length; l++) if (P2[l] && b[l] !== A[l]) {
           let d = S.concat([l]);
           m.push({ op: t, path: d, value: p(b[l]) }), x.push({ op: t, path: d, value: p(A[l]) });
         }
@@ -26981,23 +26981,23 @@ var require_immer_cjs_production = __commonJS({
         }
       }
       function y(f, S, m, x) {
-        let { t: A, e: P } = f;
+        let { t: A, e: P2 } = f;
         _(f.r, (b, l) => {
-          let d = Q(A, b), B = Q(P, b), F = l ? R(A, b) ? t : r : n2;
+          let d = Q(A, b), B = Q(P2, b), F = l ? R(A, b) ? t : r : n2;
           if (d === B && F === t) return;
           let O2 = S.concat(b);
           m.push(F === n2 ? { op: F, path: O2 } : { op: F, path: O2, value: B }), x.push(F === r ? { op: n2, path: O2 } : F === n2 ? { op: r, path: O2, value: p(d) } : { op: t, path: O2, value: p(d) });
         });
       }
       function s(f, S, m, x) {
-        let { t: A, e: P } = f, b = 0;
+        let { t: A, e: P2 } = f, b = 0;
         A.forEach((l) => {
-          if (!P.has(l)) {
+          if (!P2.has(l)) {
             let d = S.concat([b]);
             m.push({ op: n2, path: d, value: l }), x.unshift({ op: r, path: d, value: l });
           }
           b++;
-        }), b = 0, P.forEach((l) => {
+        }), b = 0, P2.forEach((l) => {
           if (!A.has(l)) {
             let d = S.concat([b]);
             m.push({ op: r, path: d, value: l }), x.unshift({ op: n2, path: d, value: l });
@@ -27010,43 +27010,43 @@ var require_immer_cjs_production = __commonJS({
       }
       function a(f, S) {
         return S.forEach((m) => {
-          let { path: x, op: A } = m, P = f;
+          let { path: x, op: A } = m, P2 = f;
           for (let B = 0; B < x.length - 1; B++) {
-            let F = v(P), O2 = x[B];
-            typeof O2 != "string" && typeof O2 != "number" && (O2 = "" + O2), (F === 0 || F === 1) && (O2 === "__proto__" || O2 === "constructor") && h(16 + 3), typeof P == "function" && O2 === "prototype" && h(16 + 3), P = Q(P, O2), typeof P != "object" && h(16 + 2, x.join("/"));
+            let F = v(P2), O2 = x[B];
+            typeof O2 != "string" && typeof O2 != "number" && (O2 = "" + O2), (F === 0 || F === 1) && (O2 === "__proto__" || O2 === "constructor") && h(16 + 3), typeof P2 == "function" && O2 === "prototype" && h(16 + 3), P2 = Q(P2, O2), typeof P2 != "object" && h(16 + 2, x.join("/"));
           }
-          let b = v(P), l = i(m.value), d = x[x.length - 1];
+          let b = v(P2), l = i(m.value), d = x[x.length - 1];
           switch (A) {
             case t:
               switch (b) {
                 case 2:
-                  return P.set(d, l);
+                  return P2.set(d, l);
                 case 3:
                   h(16);
                 default:
-                  return P[d] = l;
+                  return P2[d] = l;
               }
             case r:
               switch (b) {
                 case 1:
-                  return d === "-" ? P.push(l) : P.splice(d, 0, l);
+                  return d === "-" ? P2.push(l) : P2.splice(d, 0, l);
                 case 2:
-                  return P.set(d, l);
+                  return P2.set(d, l);
                 case 3:
-                  return P.add(l);
+                  return P2.add(l);
                 default:
-                  return P[d] = l;
+                  return P2[d] = l;
               }
             case n2:
               switch (b) {
                 case 1:
-                  return P.splice(d, 1);
+                  return P2.splice(d, 1);
                 case 2:
-                  return P.delete(d);
+                  return P2.delete(d);
                 case 3:
-                  return P.delete(m.value);
+                  return P2.delete(m.value);
                 default:
-                  return delete P[d];
+                  return delete P2[d];
               }
             default:
               h(16 + 1, A);
@@ -28606,10 +28606,10 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
-    var useSyncExternalStore3 = React.useSyncExternalStore;
+    var useSyncExternalStore4 = React.useSyncExternalStore;
     var useRef26 = React.useRef;
-    var useEffect29 = React.useEffect;
-    var useMemo17 = React.useMemo;
+    var useEffect30 = React.useEffect;
+    var useMemo18 = React.useMemo;
     var useDebugValue = React.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
       var instRef = useRef26(null);
@@ -28617,7 +28617,7 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
       } else inst = instRef.current;
-      instRef = useMemo17(
+      instRef = useMemo18(
         function() {
           function memoizedSelector(nextSnapshot) {
             if (!hasMemo) {
@@ -28651,8 +28651,8 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
         },
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
-      var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-      useEffect29(
+      var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+      useEffect30(
         function() {
           inst.hasValue = true;
           inst.value = value;
@@ -28675,14 +28675,14 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore3 = React.useSyncExternalStore, useRef26 = React.useRef, useEffect29 = React.useEffect, useMemo17 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore4 = React.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
         var instRef = useRef26(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
         } else inst = instRef.current;
-        instRef = useMemo17(
+        instRef = useMemo18(
           function() {
             function memoizedSelector(nextSnapshot) {
               if (!hasMemo) {
@@ -28717,8 +28717,8 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
           },
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
-        var value = useSyncExternalStore3(subscribe3, instRef[0], instRef[1]);
-        useEffect29(
+        var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
+        useEffect30(
           function() {
             inst.hasValue = true;
             inst.value = value;
@@ -28819,19 +28819,19 @@ var require_react_redux_production_min = __commonJS({
       return ot(e) === re;
     }
     function rt(e, t, o, n2, { areStatesEqual: r, areOwnPropsEqual: s, areStatePropsEqual: i }) {
-      let u = false, a, c, l, P, d;
+      let u = false, a, c, l, P2, d;
       function x(S, y) {
-        return a = S, c = y, l = e(a, c), P = t(n2, c), d = o(l, P, c), u = true, d;
+        return a = S, c = y, l = e(a, c), P2 = t(n2, c), d = o(l, P2, c), u = true, d;
       }
       function m() {
-        return l = e(a, c), t.dependsOnOwnProps && (P = t(n2, c)), d = o(l, P, c), d;
+        return l = e(a, c), t.dependsOnOwnProps && (P2 = t(n2, c)), d = o(l, P2, c), d;
       }
       function M8() {
-        return e.dependsOnOwnProps && (l = e(a, c)), t.dependsOnOwnProps && (P = t(n2, c)), d = o(l, P, c), d;
+        return e.dependsOnOwnProps && (l = e(a, c)), t.dependsOnOwnProps && (P2 = t(n2, c)), d = o(l, P2, c), d;
       }
       function T() {
         let S = e(a, c), y = !i(S, l);
-        return l = S, y && (d = o(l, P, c)), d;
+        return l = S, y && (d = o(l, P2, c)), d;
       }
       function w(S, y) {
         let C2 = !s(y, c), v = !r(S, a, y, c);
@@ -28895,8 +28895,8 @@ var require_react_redux_production_min = __commonJS({
       return function(o, { displayName: n2, areMergedPropsEqual: r }) {
         let s = false, i;
         return function(a, c, l) {
-          let P = e(a, c, l);
-          return s ? r(P, i) || (i = P) : (s = true, i = P), i;
+          let P2 = e(a, c, l);
+          return s ? r(P2, i) || (i = P2) : (s = true, i = P2), i;
         };
       };
     }
@@ -28934,7 +28934,7 @@ var require_react_redux_production_min = __commonJS({
         l();
         let T = n2.subscribe(M8), w = false;
         return () => {
-          w || (w = true, T(), P());
+          w || (w = true, T(), P2());
         };
       }
       function u() {
@@ -28949,14 +28949,14 @@ var require_react_redux_production_min = __commonJS({
       function l() {
         r++, o || (o = t ? t.addNestedSub(a) : e.subscribe(a), n2 = pt());
       }
-      function P() {
+      function P2() {
         r--, o && r === 0 && (o(), o = void 0, n2.clear(), n2 = Ce);
       }
       function d() {
         s || (s = true, l());
       }
       function x() {
-        s && (s = false, P());
+        s && (s = false, P2());
       }
       let m = { addNestedSub: i, notifyNestedSubs: u, handleChangeWrapper: a, isSubscribed: c, trySubscribe: d, tryUnsubscribe: x, getListeners: () => n2 };
       return m;
@@ -29032,8 +29032,8 @@ var require_react_redux_production_min = __commonJS({
     function gt(e, t, o, n2, r, s, i, u, a, c, l) {
       if (!e) return () => {
       };
-      let P = false, d = null, x = () => {
-        if (P || !u.current) return;
+      let P2 = false, d = null, x = () => {
+        if (P2 || !u.current) return;
         let M8 = t.getState(), T, w;
         try {
           T = n2(M8, r.current);
@@ -29043,16 +29043,16 @@ var require_react_redux_production_min = __commonJS({
         w || (d = null), T === s.current ? i.current || c() : (s.current = T, a.current = T, i.current = true, l());
       };
       return o.onStateChange = x, o.trySubscribe(), x(), () => {
-        if (P = true, o.tryUnsubscribe(), o.onStateChange = null, d) throw d;
+        if (P2 = true, o.tryUnsubscribe(), o.onStateChange = null, d) throw d;
       };
     }
     function Mt(e, t) {
       return e === t;
     }
     function Re(e, t, o, { pure: n2, areStatesEqual: r = Mt, areOwnPropsEqual: s = R, areStatePropsEqual: i = R, areMergedPropsEqual: u = R, forwardRef: a = false, context: c = f } = {}) {
-      let l = c, P = we(e), d = he(t), x = xe(o), m = !!e;
+      let l = c, P2 = we(e), d = he(t), x = xe(o), m = !!e;
       return (T) => {
-        let w = T.displayName || T.name || "Component", S = `Connect(${w})`, y = { shouldHandleStateChanges: m, displayName: S, wrappedComponentName: w, WrappedComponent: T, initMapStateToProps: P, initMapDispatchToProps: d, initMergeProps: x, areStatesEqual: r, areStatePropsEqual: i, areOwnPropsEqual: s, areMergedPropsEqual: u };
+        let w = T.displayName || T.name || "Component", S = `Connect(${w})`, y = { shouldHandleStateChanges: m, displayName: S, wrappedComponentName: w, WrappedComponent: T, initMapStateToProps: P2, initMapDispatchToProps: d, initMergeProps: x, areStatesEqual: r, areStatePropsEqual: i, areOwnPropsEqual: s, areMergedPropsEqual: u };
         function C2(O2) {
           let [E, J, b] = p.useMemo(() => {
             let { reactReduxForwardedRef: h, ...k } = O2;
@@ -29135,9 +29135,9 @@ ${te.current.stack}
     var Et = (e, t) => e === t;
     function ae(e = f) {
       let t = e === f ? K : L(e), o = (n2, r = {}) => {
-        let { equalityFn: s = Et } = typeof r == "function" ? { equalityFn: r } : r, i = t(), { store: u, subscription: a, getServerState: c } = i, l = p.useRef(true), P = p.useCallback({ [n2.name](x) {
+        let { equalityFn: s = Et } = typeof r == "function" ? { equalityFn: r } : r, i = t(), { store: u, subscription: a, getServerState: c } = i, l = p.useRef(true), P2 = p.useCallback({ [n2.name](x) {
           return n2(x);
-        } }[n2.name], [n2]), d = (0, ve.useSyncExternalStoreWithSelector)(a.addNestedSub, u.getState, c || u.getState, P, s);
+        } }[n2.name], [n2]), d = (0, ve.useSyncExternalStoreWithSelector)(a.addNestedSub, u.getState, c || u.getState, P2, s);
         return p.useDebugValue(d), d;
       };
       return Object.assign(o, { withTypes: () => o }), o;
@@ -29535,7 +29535,7 @@ var require_react_redux_development = __commonJS({
       },
       get: () => []
     };
-    function createSubscription(store2, parentSub) {
+    function createSubscription(store3, parentSub) {
       let unsubscribe;
       let listeners2 = nullListeners;
       let subscriptionsAmount = 0;
@@ -29566,7 +29566,7 @@ var require_react_redux_development = __commonJS({
       function trySubscribe() {
         subscriptionsAmount++;
         if (!unsubscribe) {
-          unsubscribe = parentSub ? parentSub.addNestedSub(handleChangeWrapper) : store2.subscribe(handleChangeWrapper);
+          unsubscribe = parentSub ? parentSub.addNestedSub(handleChangeWrapper) : store3.subscribe(handleChangeWrapper);
           listeners2 = createListenerCollection();
         }
       }
@@ -29750,7 +29750,7 @@ var require_react_redux_development = __commonJS({
         notifyNestedSubs();
       }
     }
-    function subscribeUpdates(shouldHandleStateChanges, store2, subscription, childPropsSelector, lastWrapperProps, lastChildProps, renderIsScheduled, isMounted, childPropsFromStoreUpdate, notifyNestedSubs, additionalSubscribeListener) {
+    function subscribeUpdates(shouldHandleStateChanges, store3, subscription, childPropsSelector, lastWrapperProps, lastChildProps, renderIsScheduled, isMounted, childPropsFromStoreUpdate, notifyNestedSubs, additionalSubscribeListener) {
       if (!shouldHandleStateChanges) return () => {
       };
       let didUnsubscribe = false;
@@ -29759,7 +29759,7 @@ var require_react_redux_development = __commonJS({
         if (didUnsubscribe || !isMounted.current) {
           return;
         }
-        const latestStoreState = store2.getState();
+        const latestStoreState = store3.getState();
         let newChildProps, error;
         try {
           newChildProps = childPropsSelector(
@@ -29884,20 +29884,20 @@ var require_react_redux_development = __commonJS({
               `Could not find "store" in the context of "${displayName2}". Either wrap the root component in a <Provider>, or pass a custom React context provider to <Provider> and the corresponding React context consumer to ${displayName2} in connect options.`
             );
           }
-          const store2 = didStoreComeFromProps ? props.store : contextValue.store;
-          const getServerState = didStoreComeFromContext ? contextValue.getServerState : store2.getState;
+          const store3 = didStoreComeFromProps ? props.store : contextValue.store;
+          const getServerState = didStoreComeFromContext ? contextValue.getServerState : store3.getState;
           const childPropsSelector = React.useMemo(() => {
-            return finalPropsSelectorFactory(store2.dispatch, selectorFactoryOptions);
-          }, [store2]);
+            return finalPropsSelectorFactory(store3.dispatch, selectorFactoryOptions);
+          }, [store3]);
           const [subscription, notifyNestedSubs] = React.useMemo(() => {
             if (!shouldHandleStateChanges) return NO_SUBSCRIPTION_ARRAY;
             const subscription2 = createSubscription(
-              store2,
+              store3,
               didStoreComeFromProps ? void 0 : contextValue.subscription
             );
             const notifyNestedSubs2 = subscription2.notifyNestedSubs.bind(subscription2);
             return [subscription2, notifyNestedSubs2];
-          }, [store2, didStoreComeFromProps, contextValue]);
+          }, [store3, didStoreComeFromProps, contextValue]);
           const overriddenContextValue = React.useMemo(() => {
             if (didStoreComeFromProps) {
               return contextValue;
@@ -29926,10 +29926,10 @@ var require_react_redux_development = __commonJS({
               if (childPropsFromStoreUpdate.current && wrapperProps === lastWrapperProps.current) {
                 return childPropsFromStoreUpdate.current;
               }
-              return childPropsSelector(store2.getState(), wrapperProps);
+              return childPropsSelector(store3.getState(), wrapperProps);
             };
             return selector;
-          }, [store2, wrapperProps]);
+          }, [store3, wrapperProps]);
           const subscribeForReact = React.useMemo(() => {
             const subscribe3 = (reactListener) => {
               if (!subscription) {
@@ -29938,7 +29938,7 @@ var require_react_redux_development = __commonJS({
               }
               return subscribeUpdates(
                 shouldHandleStateChanges,
-                store2,
+                store3,
                 subscription,
                 // @ts-ignore
                 childPropsSelector,
@@ -30029,11 +30029,11 @@ ${latestSubscriptionCallbackError.current.stack}
     var connect2 = _connect;
     var legacy_connect2 = _connect;
     function Provider2(providerProps) {
-      const { children, context, serverState, store: store2 } = providerProps;
+      const { children, context, serverState, store: store3 } = providerProps;
       const contextValue = React.useMemo(() => {
-        const subscription = createSubscription(store2);
+        const subscription = createSubscription(store3);
         const baseContextValue = {
-          store: store2,
+          store: store3,
           subscription,
           getServerState: serverState ? () => serverState : void 0
         };
@@ -30046,13 +30046,13 @@ ${latestSubscriptionCallbackError.current.stack}
             identityFunctionCheck
           });
         }
-      }, [store2, serverState]);
-      const previousState = React.useMemo(() => store2.getState(), [store2]);
+      }, [store3, serverState]);
+      const previousState = React.useMemo(() => store3.getState(), [store3]);
       useIsomorphicLayoutEffect(() => {
         const { subscription } = contextValue;
         subscription.onStateChange = subscription.notifyNestedSubs;
         subscription.trySubscribe();
-        if (previousState !== store2.getState()) {
+        if (previousState !== store3.getState()) {
           subscription.notifyNestedSubs();
         }
         return () => {
@@ -30082,8 +30082,8 @@ ${latestSubscriptionCallbackError.current.stack}
         createReduxContextHook(context)
       );
       const useStore22 = () => {
-        const { store: store2 } = useReduxContext2();
-        return store2;
+        const { store: store3 } = useReduxContext2();
+        return store3;
       };
       Object.assign(useStore22, {
         withTypes: () => useStore22
@@ -30094,8 +30094,8 @@ ${latestSubscriptionCallbackError.current.stack}
     function createDispatchHook2(context = ReactReduxContext2) {
       const useStore22 = context === ReactReduxContext2 ? useStore2 : createStoreHook2(context);
       const useDispatch22 = () => {
-        const store2 = useStore22();
-        return store2.dispatch;
+        const store3 = useStore22();
+        return store3.dispatch;
       };
       Object.assign(useDispatch22, {
         withTypes: () => useDispatch22
@@ -30123,7 +30123,7 @@ ${latestSubscriptionCallbackError.current.stack}
           }
         }
         const reduxContext = useReduxContext2();
-        const { store: store2, subscription, getServerState } = reduxContext;
+        const { store: store3, subscription, getServerState } = reduxContext;
         const firstRun = React.useRef(true);
         const wrappedSelector = React.useCallback(
           {
@@ -30185,8 +30185,8 @@ ${latestSubscriptionCallbackError.current.stack}
         );
         const selectedState = (0, import_with_selector.useSyncExternalStoreWithSelector)(
           subscription.addNestedSub,
-          store2.getState,
-          getServerState || store2.getState,
+          store3.getState,
+          getServerState || store3.getState,
           wrappedSelector,
           equalityFn
         );
@@ -31707,10 +31707,10 @@ var require_easing = __commonJS({
       }
       return [0, 0, 1, 1];
     };
-    var createBezierEasing = (x1, y1, x2, y2) => {
-      var curveX = cubicBezier(x1, x2);
+    var createBezierEasing = (x12, y1, x2, y2) => {
+      var curveX = cubicBezier(x12, x2);
       var curveY = cubicBezier(y1, y2);
-      var derCurveX = derivativeCubicBezier(x1, x2);
+      var derCurveX = derivativeCubicBezier(x12, x2);
       var rangeValue = (value) => {
         if (value > 1) {
           return 1;
@@ -32382,14 +32382,14 @@ var require_PolarUtils = __commonJS({
     };
     var distanceBetweenPoints = (point, anotherPoint) => {
       var {
-        x: x1,
+        x: x12,
         y: y1
       } = point;
       var {
         x: x2,
         y: y2
       } = anotherPoint;
-      return Math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2);
+      return Math.sqrt((x12 - x2) ** 2 + (y1 - y2) ** 2);
     };
     var getAngleOfPoint = (_ref, _ref2) => {
       var {
@@ -33151,13 +33151,13 @@ var require_decimal = __commonJS({
         // The natural logarithm of 10.
         // 115 digits
         LN10: "2.302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286"
-      }, external = true, decimalError = "[DecimalError] ", invalidArgument = decimalError + "Invalid argument: ", exponentOutOfRange = decimalError + "Exponent out of range: ", mathfloor = Math.floor, mathpow = Math.pow, isDecimal = /^(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i, ONE, BASE = 1e7, LOG_BASE = 7, MAX_SAFE_INTEGER = 9007199254740991, MAX_E = mathfloor(MAX_SAFE_INTEGER / LOG_BASE), P = {};
-      P.absoluteValue = P.abs = function() {
+      }, external = true, decimalError = "[DecimalError] ", invalidArgument = decimalError + "Invalid argument: ", exponentOutOfRange = decimalError + "Exponent out of range: ", mathfloor = Math.floor, mathpow = Math.pow, isDecimal = /^(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i, ONE, BASE = 1e7, LOG_BASE = 7, MAX_SAFE_INTEGER = 9007199254740991, MAX_E = mathfloor(MAX_SAFE_INTEGER / LOG_BASE), P2 = {};
+      P2.absoluteValue = P2.abs = function() {
         var x = new this.constructor(this);
         if (x.s) x.s = 1;
         return x;
       };
-      P.comparedTo = P.cmp = function(y) {
+      P2.comparedTo = P2.cmp = function(y) {
         var i, j, xdL, ydL, x = this;
         y = new x.constructor(y);
         if (x.s !== y.s) return x.s || -y.s;
@@ -33169,50 +33169,50 @@ var require_decimal = __commonJS({
         }
         return xdL === ydL ? 0 : xdL > ydL ^ x.s < 0 ? 1 : -1;
       };
-      P.decimalPlaces = P.dp = function() {
+      P2.decimalPlaces = P2.dp = function() {
         var x = this, w = x.d.length - 1, dp = (w - x.e) * LOG_BASE;
         w = x.d[w];
         if (w) for (; w % 10 == 0; w /= 10) dp--;
         return dp < 0 ? 0 : dp;
       };
-      P.dividedBy = P.div = function(y) {
+      P2.dividedBy = P2.div = function(y) {
         return divide(this, new this.constructor(y));
       };
-      P.dividedToIntegerBy = P.idiv = function(y) {
+      P2.dividedToIntegerBy = P2.idiv = function(y) {
         var x = this, Ctor = x.constructor;
         return round(divide(x, new Ctor(y), 0, 1), Ctor.precision);
       };
-      P.equals = P.eq = function(y) {
+      P2.equals = P2.eq = function(y) {
         return !this.cmp(y);
       };
-      P.exponent = function() {
+      P2.exponent = function() {
         return getBase10Exponent(this);
       };
-      P.greaterThan = P.gt = function(y) {
+      P2.greaterThan = P2.gt = function(y) {
         return this.cmp(y) > 0;
       };
-      P.greaterThanOrEqualTo = P.gte = function(y) {
+      P2.greaterThanOrEqualTo = P2.gte = function(y) {
         return this.cmp(y) >= 0;
       };
-      P.isInteger = P.isint = function() {
+      P2.isInteger = P2.isint = function() {
         return this.e > this.d.length - 2;
       };
-      P.isNegative = P.isneg = function() {
+      P2.isNegative = P2.isneg = function() {
         return this.s < 0;
       };
-      P.isPositive = P.ispos = function() {
+      P2.isPositive = P2.ispos = function() {
         return this.s > 0;
       };
-      P.isZero = function() {
+      P2.isZero = function() {
         return this.s === 0;
       };
-      P.lessThan = P.lt = function(y) {
+      P2.lessThan = P2.lt = function(y) {
         return this.cmp(y) < 0;
       };
-      P.lessThanOrEqualTo = P.lte = function(y) {
+      P2.lessThanOrEqualTo = P2.lte = function(y) {
         return this.cmp(y) < 1;
       };
-      P.logarithm = P.log = function(base) {
+      P2.logarithm = P2.log = function(base) {
         var r, x = this, Ctor = x.constructor, pr = Ctor.precision, wpr = pr + 5;
         if (base === void 0) {
           base = new Ctor(10);
@@ -33227,12 +33227,12 @@ var require_decimal = __commonJS({
         external = true;
         return round(r, pr);
       };
-      P.minus = P.sub = function(y) {
+      P2.minus = P2.sub = function(y) {
         var x = this;
         y = new x.constructor(y);
         return x.s == y.s ? subtract(x, y) : add(x, (y.s = -y.s, y));
       };
-      P.modulo = P.mod = function(y) {
+      P2.modulo = P2.mod = function(y) {
         var q, x = this, Ctor = x.constructor, pr = Ctor.precision;
         y = new Ctor(y);
         if (!y.s) throw Error(decimalError + "NaN");
@@ -33242,23 +33242,23 @@ var require_decimal = __commonJS({
         external = true;
         return x.minus(q);
       };
-      P.naturalExponential = P.exp = function() {
+      P2.naturalExponential = P2.exp = function() {
         return exp(this);
       };
-      P.naturalLogarithm = P.ln = function() {
+      P2.naturalLogarithm = P2.ln = function() {
         return ln(this);
       };
-      P.negated = P.neg = function() {
+      P2.negated = P2.neg = function() {
         var x = new this.constructor(this);
         x.s = -x.s || 0;
         return x;
       };
-      P.plus = P.add = function(y) {
+      P2.plus = P2.add = function(y) {
         var x = this;
         y = new x.constructor(y);
         return x.s == y.s ? add(x, y) : subtract(x, (y.s = -y.s, y));
       };
-      P.precision = P.sd = function(z) {
+      P2.precision = P2.sd = function(z) {
         var e, sd, w, x = this;
         if (z !== void 0 && z !== !!z && z !== 1 && z !== 0) throw Error(invalidArgument + z);
         e = getBase10Exponent(x) + 1;
@@ -33271,7 +33271,7 @@ var require_decimal = __commonJS({
         }
         return z && e > sd ? e : sd;
       };
-      P.squareRoot = P.sqrt = function() {
+      P2.squareRoot = P2.sqrt = function() {
         var e, n2, pr, r, s, t, wpr, x = this, Ctor = x.constructor;
         if (x.s < 1) {
           if (!x.s) return new Ctor(0);
@@ -33317,7 +33317,7 @@ var require_decimal = __commonJS({
         external = true;
         return round(r, pr);
       };
-      P.times = P.mul = function(y) {
+      P2.times = P2.mul = function(y) {
         var carry, e, i, k, r, rL, t, xdL, ydL, x = this, Ctor = x.constructor, xd = x.d, yd = (y = new Ctor(y)).d;
         if (!x.s || !y.s) return new Ctor(0);
         y.s *= x.s;
@@ -33351,7 +33351,7 @@ var require_decimal = __commonJS({
         y.e = e;
         return external ? round(y, Ctor.precision) : y;
       };
-      P.toDecimalPlaces = P.todp = function(dp, rm) {
+      P2.toDecimalPlaces = P2.todp = function(dp, rm) {
         var x = this, Ctor = x.constructor;
         x = new Ctor(x);
         if (dp === void 0) return x;
@@ -33360,7 +33360,7 @@ var require_decimal = __commonJS({
         else checkInt32(rm, 0, 8);
         return round(x, dp + getBase10Exponent(x) + 1, rm);
       };
-      P.toExponential = function(dp, rm) {
+      P2.toExponential = function(dp, rm) {
         var str, x = this, Ctor = x.constructor;
         if (dp === void 0) {
           str = toString(x, true);
@@ -33373,7 +33373,7 @@ var require_decimal = __commonJS({
         }
         return str;
       };
-      P.toFixed = function(dp, rm) {
+      P2.toFixed = function(dp, rm) {
         var str, y, x = this, Ctor = x.constructor;
         if (dp === void 0) return toString(x);
         checkInt32(dp, 0, MAX_DIGITS);
@@ -33383,14 +33383,14 @@ var require_decimal = __commonJS({
         str = toString(y.abs(), false, dp + getBase10Exponent(y) + 1);
         return x.isneg() && !x.isZero() ? "-" + str : str;
       };
-      P.toInteger = P.toint = function() {
+      P2.toInteger = P2.toint = function() {
         var x = this, Ctor = x.constructor;
         return round(new Ctor(x), getBase10Exponent(x) + 1, Ctor.rounding);
       };
-      P.toNumber = function() {
+      P2.toNumber = function() {
         return +this;
       };
-      P.toPower = P.pow = function(y) {
+      P2.toPower = P2.pow = function(y) {
         var e, k, pr, r, sign2, yIsInt, x = this, Ctor = x.constructor, guard = 12, yn = +(y = new Ctor(y));
         if (!y.s) return new Ctor(ONE);
         x = new Ctor(x);
@@ -33433,7 +33433,7 @@ var require_decimal = __commonJS({
         r.s = sign2;
         return r;
       };
-      P.toPrecision = function(sd, rm) {
+      P2.toPrecision = function(sd, rm) {
         var e, str, x = this, Ctor = x.constructor;
         if (sd === void 0) {
           e = getBase10Exponent(x);
@@ -33448,7 +33448,7 @@ var require_decimal = __commonJS({
         }
         return str;
       };
-      P.toSignificantDigits = P.tosd = function(sd, rm) {
+      P2.toSignificantDigits = P2.tosd = function(sd, rm) {
         var x = this, Ctor = x.constructor;
         if (sd === void 0) {
           sd = Ctor.precision;
@@ -33460,7 +33460,7 @@ var require_decimal = __commonJS({
         }
         return round(new Ctor(x), sd, rm);
       };
-      P.toString = P.valueOf = P.val = P.toJSON = function() {
+      P2.toString = P2.valueOf = P2.val = P2.toJSON = function() {
         var x = this, e = getBase10Exponent(x), Ctor = x.constructor;
         return toString(x, e <= Ctor.toExpNeg || e >= Ctor.toExpPos);
       };
@@ -34027,7 +34027,7 @@ var require_decimal = __commonJS({
           if (isDecimal.test(value)) parseDecimal(x, value);
           else throw Error(invalidArgument + value);
         }
-        Decimal2.prototype = P;
+        Decimal2.prototype = P2;
         Decimal2.ROUND_UP = 0;
         Decimal2.ROUND_DOWN = 1;
         Decimal2.ROUND_CEIL = 2;
@@ -35915,20 +35915,20 @@ var require_bin = __commonJS({
         for (i = 0; i < n2; ++i) {
           values[i] = value(data[i], i, data);
         }
-        var xz = domain(values), x0 = xz[0], x1 = xz[1], tz = threshold(values, x0, x1);
+        var xz = domain(values), x0 = xz[0], x12 = xz[1], tz = threshold(values, x0, x12);
         if (!Array.isArray(tz)) {
-          const max = x1, tn = +tz;
-          if (domain === _extent.default) [x0, x1] = (0, _nice.default)(x0, x1, tn);
-          tz = (0, _ticks.default)(x0, x1, tn);
-          if (tz[0] <= x0) step = (0, _ticks.tickIncrement)(x0, x1, tn);
-          if (tz[tz.length - 1] >= x1) {
-            if (max >= x1 && domain === _extent.default) {
-              const step2 = (0, _ticks.tickIncrement)(x0, x1, tn);
+          const max = x12, tn = +tz;
+          if (domain === _extent.default) [x0, x12] = (0, _nice.default)(x0, x12, tn);
+          tz = (0, _ticks.default)(x0, x12, tn);
+          if (tz[0] <= x0) step = (0, _ticks.tickIncrement)(x0, x12, tn);
+          if (tz[tz.length - 1] >= x12) {
+            if (max >= x12 && domain === _extent.default) {
+              const step2 = (0, _ticks.tickIncrement)(x0, x12, tn);
               if (isFinite(step2)) {
                 if (step2 > 0) {
-                  x1 = (Math.floor(x1 / step2) + 1) * step2;
+                  x12 = (Math.floor(x12 / step2) + 1) * step2;
                 } else if (step2 < 0) {
-                  x1 = (Math.ceil(x1 * -step2) + 1) / -step2;
+                  x12 = (Math.ceil(x12 * -step2) + 1) / -step2;
                 }
               }
             } else {
@@ -35938,23 +35938,23 @@ var require_bin = __commonJS({
         }
         var m = tz.length;
         while (tz[0] <= x0) tz.shift(), --m;
-        while (tz[m - 1] > x1) tz.pop(), --m;
+        while (tz[m - 1] > x12) tz.pop(), --m;
         var bins = new Array(m + 1), bin2;
         for (i = 0; i <= m; ++i) {
           bin2 = bins[i] = [];
           bin2.x0 = i > 0 ? tz[i - 1] : x0;
-          bin2.x1 = i < m ? tz[i] : x1;
+          bin2.x1 = i < m ? tz[i] : x12;
         }
         if (isFinite(step)) {
           if (step > 0) {
             for (i = 0; i < n2; ++i) {
-              if ((x = values[i]) != null && x0 <= x && x <= x1) {
+              if ((x = values[i]) != null && x0 <= x && x <= x12) {
                 bins[Math.min(m, Math.floor((x - x0) / step))].push(data[i]);
               }
             }
           } else if (step < 0) {
             for (i = 0; i < n2; ++i) {
-              if ((x = values[i]) != null && x0 <= x && x <= x1) {
+              if ((x = values[i]) != null && x0 <= x && x <= x12) {
                 const j = Math.floor((x0 - x) * step);
                 bins[Math.min(m, j + (tz[j] <= x))].push(data[i]);
               }
@@ -35962,7 +35962,7 @@ var require_bin = __commonJS({
           }
         } else {
           for (i = 0; i < n2; ++i) {
-            if ((x = values[i]) != null && x0 <= x && x <= x1) {
+            if ((x = values[i]) != null && x0 <= x && x <= x12) {
               bins[(0, _bisect.default)(tz, x, 0, m)].push(data[i]);
             }
           }
@@ -40348,13 +40348,13 @@ var require_nice2 = __commonJS({
     exports.default = nice;
     function nice(domain, interval) {
       domain = domain.slice();
-      var i0 = 0, i1 = domain.length - 1, x0 = domain[i0], x1 = domain[i1], t;
-      if (x1 < x0) {
+      var i0 = 0, i1 = domain.length - 1, x0 = domain[i0], x12 = domain[i1], t;
+      if (x12 < x0) {
         t = i0, i0 = i1, i1 = t;
-        t = x0, x0 = x1, x1 = t;
+        t = x0, x0 = x12, x12 = t;
       }
       domain[i0] = interval.floor(x0);
-      domain[i1] = interval.ceil(x1);
+      domain[i1] = interval.ceil(x12);
       return domain;
     }
   }
@@ -40702,25 +40702,25 @@ var require_quantize2 = __commonJS({
     var _linear = require_linear2();
     var _init = require_init();
     function quantize() {
-      var x0 = 0, x1 = 1, n2 = 1, domain = [0.5], range = [0, 1], unknown;
+      var x0 = 0, x12 = 1, n2 = 1, domain = [0.5], range = [0, 1], unknown;
       function scale(x) {
         return x != null && x <= x ? range[(0, _index.bisect)(domain, x, 0, n2)] : unknown;
       }
       function rescale() {
         var i = -1;
         domain = new Array(n2);
-        while (++i < n2) domain[i] = ((i + 1) * x1 - (i - n2) * x0) / (n2 + 1);
+        while (++i < n2) domain[i] = ((i + 1) * x12 - (i - n2) * x0) / (n2 + 1);
         return scale;
       }
       scale.domain = function(_) {
-        return arguments.length ? ([x0, x1] = _, x0 = +x0, x1 = +x1, rescale()) : [x0, x1];
+        return arguments.length ? ([x0, x12] = _, x0 = +x0, x12 = +x12, rescale()) : [x0, x12];
       };
       scale.range = function(_) {
         return arguments.length ? (n2 = (range = Array.from(_)).length - 1, rescale()) : range.slice();
       };
       scale.invertExtent = function(y) {
         var i = range.indexOf(y);
-        return i < 0 ? [NaN, NaN] : i < 1 ? [x0, domain[0]] : i >= n2 ? [domain[n2 - 1], x1] : [domain[i - 1], domain[i]];
+        return i < 0 ? [NaN, NaN] : i < 1 ? [x0, domain[0]] : i >= n2 ? [domain[n2 - 1], x12] : [domain[i - 1], domain[i]];
       };
       scale.unknown = function(_) {
         return arguments.length ? (unknown = _, scale) : scale;
@@ -40729,7 +40729,7 @@ var require_quantize2 = __commonJS({
         return domain.slice();
       };
       scale.copy = function() {
-        return quantize().domain([x0, x1]).range(range).unknown(unknown);
+        return quantize().domain([x0, x12]).range(range).unknown(unknown);
       };
       return _init.initRange.apply((0, _linear.linearish)(scale), arguments);
     }
@@ -42644,12 +42644,12 @@ var require_sequential = __commonJS({
     var _symlog = require_symlog();
     var _pow = require_pow();
     function transformer() {
-      var x0 = 0, x1 = 1, t0, t1, k10, transform, interpolator = _continuous.identity, clamp = false, unknown;
+      var x0 = 0, x12 = 1, t0, t1, k10, transform, interpolator = _continuous.identity, clamp = false, unknown;
       function scale(x) {
         return x == null || isNaN(x = +x) ? unknown : interpolator(k10 === 0 ? 0.5 : (x = (transform(x) - t0) * k10, clamp ? Math.max(0, Math.min(1, x)) : x));
       }
       scale.domain = function(_) {
-        return arguments.length ? ([x0, x1] = _, t0 = transform(x0 = +x0), t1 = transform(x1 = +x1), k10 = t0 === t1 ? 0 : 1 / (t1 - t0), scale) : [x0, x1];
+        return arguments.length ? ([x0, x12] = _, t0 = transform(x0 = +x0), t1 = transform(x12 = +x12), k10 = t0 === t1 ? 0 : 1 / (t1 - t0), scale) : [x0, x12];
       };
       scale.clamp = function(_) {
         return arguments.length ? (clamp = !!_, scale) : clamp;
@@ -42669,7 +42669,7 @@ var require_sequential = __commonJS({
         return arguments.length ? (unknown = _, scale) : unknown;
       };
       return function(t) {
-        transform = t, t0 = t(x0), t1 = t(x1), k10 = t0 === t1 ? 0 : 1 / (t1 - t0);
+        transform = t, t0 = t(x0), t1 = t(x12), k10 = t0 === t1 ? 0 : 1 / (t1 - t0);
         return scale;
       };
     }
@@ -42775,12 +42775,12 @@ var require_diverging2 = __commonJS({
     var _symlog = require_symlog();
     var _pow = require_pow();
     function transformer() {
-      var x0 = 0, x1 = 0.5, x2 = 1, s = 1, t0, t1, t2, k10, k21, interpolator = _continuous.identity, transform, clamp = false, unknown;
+      var x0 = 0, x12 = 0.5, x2 = 1, s = 1, t0, t1, t2, k10, k21, interpolator = _continuous.identity, transform, clamp = false, unknown;
       function scale(x) {
         return isNaN(x = +x) ? unknown : (x = 0.5 + ((x = +transform(x)) - t1) * (s * x < s * t1 ? k10 : k21), interpolator(clamp ? Math.max(0, Math.min(1, x)) : x));
       }
       scale.domain = function(_) {
-        return arguments.length ? ([x0, x1, x2] = _, t0 = transform(x0 = +x0), t1 = transform(x1 = +x1), t2 = transform(x2 = +x2), k10 = t0 === t1 ? 0 : 0.5 / (t1 - t0), k21 = t1 === t2 ? 0 : 0.5 / (t2 - t1), s = t1 < t0 ? -1 : 1, scale) : [x0, x1, x2];
+        return arguments.length ? ([x0, x12, x2] = _, t0 = transform(x0 = +x0), t1 = transform(x12 = +x12), t2 = transform(x2 = +x2), k10 = t0 === t1 ? 0 : 0.5 / (t1 - t0), k21 = t1 === t2 ? 0 : 0.5 / (t2 - t1), s = t1 < t0 ? -1 : 1, scale) : [x0, x12, x2];
       };
       scale.clamp = function(_) {
         return arguments.length ? (clamp = !!_, scale) : clamp;
@@ -42800,7 +42800,7 @@ var require_diverging2 = __commonJS({
         return arguments.length ? (unknown = _, scale) : unknown;
       };
       return function(t) {
-        transform = t, t0 = t(x0), t1 = t(x1), t2 = t(x2), k10 = t0 === t1 ? 0 : 0.5 / (t1 - t0), k21 = t1 === t2 ? 0 : 0.5 / (t2 - t1), s = t1 < t0 ? -1 : 1;
+        transform = t, t0 = t(x0), t1 = t(x12), t2 = t(x2), k10 = t0 === t1 ? 0 : 0.5 / (t1 - t0), k21 = t1 === t2 ? 0 : 0.5 / (t2 - t1), s = t1 < t0 ? -1 : 1;
         return scale;
       };
     }
@@ -55720,7 +55720,7 @@ var require_CartesianUtils = __commonJS({
     exports.rectWithPoints = exports.rectWithCoords = void 0;
     var rectWithPoints = (_ref, _ref2) => {
       var {
-        x: x1,
+        x: x12,
         y: y1
       } = _ref;
       var {
@@ -55728,22 +55728,22 @@ var require_CartesianUtils = __commonJS({
         y: y2
       } = _ref2;
       return {
-        x: Math.min(x1, x2),
+        x: Math.min(x12, x2),
         y: Math.min(y1, y2),
-        width: Math.abs(x2 - x1),
+        width: Math.abs(x2 - x12),
         height: Math.abs(y2 - y1)
       };
     };
     exports.rectWithPoints = rectWithPoints;
     var rectWithCoords = (_ref3) => {
       var {
-        x1,
+        x1: x12,
         y1,
         x2,
         y2
       } = _ref3;
       return rectWithPoints({
-        x: x1,
+        x: x12,
         y: y1
       }, {
         x: x2,
@@ -56201,7 +56201,7 @@ var require_ReferenceLine = __commonJS({
         return null;
       }
       var {
-        x: x1,
+        x: x12,
         y: y1
       } = point1;
       var {
@@ -56212,13 +56212,13 @@ var require_ReferenceLine = __commonJS({
       var lineProps = _objectSpread(_objectSpread({
         clipPath
       }, (0, _svgPropertiesAndEvents.svgPropertiesAndEvents)(props)), {}, {
-        x1,
+        x1: x12,
         y1,
         x2,
         y2
       });
       var rect = (0, _CartesianUtils.rectWithCoords)({
-        x1,
+        x1: x12,
         y1,
         x2,
         y2
@@ -56625,7 +56625,7 @@ var require_ReferenceArea = __commonJS({
     }
     function ReferenceAreaImpl(props) {
       var {
-        x1,
+        x1: x12,
         x2,
         y1,
         y2,
@@ -56641,7 +56641,7 @@ var require_ReferenceArea = __commonJS({
       if (xAxisScale == null || yAxisScale == null) {
         return null;
       }
-      var hasX1 = (0, _DataUtils.isNumOrStr)(x1);
+      var hasX1 = (0, _DataUtils.isNumOrStr)(x12);
       var hasX2 = (0, _DataUtils.isNumOrStr)(x2);
       var hasY1 = (0, _DataUtils.isNumOrStr)(y1);
       var hasY2 = (0, _DataUtils.isNumOrStr)(y2);
@@ -57371,13 +57371,13 @@ var require_CartesianAxis = __commonJS({
       }));
     }
     function getTickLineCoord(data, x, y, width, height, orientation, tickSize, mirror, tickMargin) {
-      var x1, x2, y1, y2, tx, ty;
+      var x12, x2, y1, y2, tx, ty;
       var sign2 = mirror ? -1 : 1;
       var finalTickSize = data.tickSize || tickSize;
       var tickCoord = (0, _DataUtils.isNumber)(data.tickCoord) ? data.tickCoord : data.coordinate;
       switch (orientation) {
         case "top":
-          x1 = x2 = data.coordinate;
+          x12 = x2 = data.coordinate;
           y2 = y + +!mirror * height;
           y1 = y2 - sign2 * finalTickSize;
           ty = y1 - sign2 * tickMargin;
@@ -57386,19 +57386,19 @@ var require_CartesianAxis = __commonJS({
         case "left":
           y1 = y2 = data.coordinate;
           x2 = x + +!mirror * width;
-          x1 = x2 - sign2 * finalTickSize;
-          tx = x1 - sign2 * tickMargin;
+          x12 = x2 - sign2 * finalTickSize;
+          tx = x12 - sign2 * tickMargin;
           ty = tickCoord;
           break;
         case "right":
           y1 = y2 = data.coordinate;
           x2 = x + +mirror * width;
-          x1 = x2 + sign2 * finalTickSize;
-          tx = x1 + sign2 * tickMargin;
+          x12 = x2 + sign2 * finalTickSize;
+          tx = x12 + sign2 * tickMargin;
           ty = tickCoord;
           break;
         default:
-          x1 = x2 = data.coordinate;
+          x12 = x2 = data.coordinate;
           y2 = y + +mirror * height;
           y1 = y2 + sign2 * finalTickSize;
           ty = y1 + sign2 * tickMargin;
@@ -57407,7 +57407,7 @@ var require_CartesianAxis = __commonJS({
       }
       return {
         line: {
-          x1,
+          x1: x12,
           y1,
           x2,
           y2
@@ -57852,7 +57852,7 @@ var require_CartesianGrid = __commonJS({
       } else {
         var _svgPropertiesNoEvent;
         var {
-          x1,
+          x1: x12,
           y1,
           x2,
           y2,
@@ -57862,7 +57862,7 @@ var require_CartesianGrid = __commonJS({
           offset: __
         } = _ref2, restOfFilteredProps = _objectWithoutProperties(_ref2, _excluded2);
         lineItem = /* @__PURE__ */ React.createElement("line", _extends({}, restOfFilteredProps, {
-          x1,
+          x1: x12,
           y1,
           x2,
           y2,
@@ -73602,32 +73602,32 @@ var require_xlsx = __commonJS({
       function SSF_frac(x, D, mixed) {
         var sgn2 = x < 0 ? -1 : 1;
         var B = x * sgn2;
-        var P_2 = 0, P_1 = 1, P = 0;
+        var P_2 = 0, P_1 = 1, P2 = 0;
         var Q_2 = 1, Q_1 = 0, Q = 0;
         var A = Math.floor(B);
         while (Q_1 < D) {
           A = Math.floor(B);
-          P = A * P_1 + P_2;
+          P2 = A * P_1 + P_2;
           Q = A * Q_1 + Q_2;
           if (B - A < 5e-8) break;
           B = 1 / (B - A);
           P_2 = P_1;
-          P_1 = P;
+          P_1 = P2;
           Q_2 = Q_1;
           Q_1 = Q;
         }
         if (Q > D) {
           if (Q_1 > D) {
             Q = Q_2;
-            P = P_2;
+            P2 = P_2;
           } else {
             Q = Q_1;
-            P = P_1;
+            P2 = P_1;
           }
         }
-        if (!mixed) return [0, sgn2 * P, Q];
-        var q = Math.floor(sgn2 * P / Q);
-        return [q, sgn2 * P - q * Q, Q];
+        if (!mixed) return [0, sgn2 * P2, Q];
+        var q = Math.floor(sgn2 * P2 / Q);
+        return [q, sgn2 * P2 - q * Q, Q];
       }
       function SSF_parse_date_code(v, opts, b2) {
         if (v > 2958465 || v < 0) return null;
@@ -80091,11 +80091,11 @@ var require_xlsx = __commonJS({
         } else {
           data = "03 03 00 00 00 00 00 00 c0 00 00 00 00 00 00 46".split(" ");
           for (i = 0; i < data.length; ++i) out.write_shift(1, parseInt(data[i], 16));
-          var P = 0;
-          while (Target.slice(P * 3, P * 3 + 3) == "../" || Target.slice(P * 3, P * 3 + 3) == "..\\") ++P;
-          out.write_shift(2, P);
-          out.write_shift(4, Target.length - 3 * P + 1);
-          for (i = 0; i < Target.length - 3 * P; ++i) out.write_shift(1, Target.charCodeAt(i + 3 * P) & 255);
+          var P2 = 0;
+          while (Target.slice(P2 * 3, P2 * 3 + 3) == "../" || Target.slice(P2 * 3, P2 * 3 + 3) == "..\\") ++P2;
+          out.write_shift(2, P2);
+          out.write_shift(4, Target.length - 3 * P2 + 1);
+          for (i = 0; i < Target.length - 3 * P2; ++i) out.write_shift(1, Target.charCodeAt(i + 3 * P2) & 255);
           out.write_shift(1, 0);
           out.write_shift(2, 65535);
           out.write_shift(2, 57005);
@@ -101016,10 +101016,10 @@ var require_xlsx = __commonJS({
         if (range.e.c < 0)
           throw new Error("Invalid col varint ".concat(pb[7][0].data));
         ws["!ref"] = encode_range(range);
-        var store2 = parse_shallow(pb[4][0].data);
-        var sst = parse_TST_TableDataList(M8, M8[parse_TSP_Reference(store2[4][0].data)][0]);
-        var rsst = ((_a = store2[17]) == null ? void 0 : _a[0]) ? parse_TST_TableDataList(M8, M8[parse_TSP_Reference(store2[17][0].data)][0]) : [];
-        var tile = parse_shallow(store2[3][0].data);
+        var store3 = parse_shallow(pb[4][0].data);
+        var sst = parse_TST_TableDataList(M8, M8[parse_TSP_Reference(store3[4][0].data)][0]);
+        var rsst = ((_a = store3[17]) == null ? void 0 : _a[0]) ? parse_TST_TableDataList(M8, M8[parse_TSP_Reference(store3[17][0].data)][0]) : [];
+        var tile = parse_shallow(store3[3][0].data);
         var _R = 0;
         tile[1].forEach(function(t) {
           var tl = parse_shallow(t.data);
@@ -101330,10 +101330,10 @@ var require_xlsx = __commonJS({
           oldbucket.content = compress_iwa_file(write_iwa_file(_x));
           oldbucket.size = oldbucket.content.length;
           delete pb[46];
-          var store2 = parse_shallow(pb[4][0].data);
+          var store3 = parse_shallow(pb[4][0].data);
           {
-            store2[7][0].data = write_varint49(range.e.r + 1);
-            var row_headers = parse_shallow(store2[1][0].data);
+            store3[7][0].data = write_varint49(range.e.r + 1);
+            var row_headers = parse_shallow(store3[1][0].data);
             var row_header_ref = parse_TSP_Reference(row_headers[2][0].data);
             oldbucket = CFB.find(cfb, dependents[row_header_ref].location);
             _x = parse_iwa_file(decompress_iwa_file(oldbucket.content));
@@ -101351,7 +101351,7 @@ var require_xlsx = __commonJS({
             }
             oldbucket.content = compress_iwa_file(write_iwa_file(_x));
             oldbucket.size = oldbucket.content.length;
-            var col_header_ref = parse_TSP_Reference(store2[2][0].data);
+            var col_header_ref = parse_TSP_Reference(store3[2][0].data);
             oldbucket = CFB.find(cfb, dependents[col_header_ref].location);
             _x = parse_iwa_file(decompress_iwa_file(oldbucket.content));
             {
@@ -101368,7 +101368,7 @@ var require_xlsx = __commonJS({
             }
             oldbucket.content = compress_iwa_file(write_iwa_file(_x));
             oldbucket.size = oldbucket.content.length;
-            var sstref = parse_TSP_Reference(store2[4][0].data);
+            var sstref = parse_TSP_Reference(store3[4][0].data);
             (function() {
               var sentry = CFB.find(cfb, dependents[sstref].location);
               var sx = parse_iwa_file(decompress_iwa_file(sentry.content));
@@ -101395,7 +101395,7 @@ var require_xlsx = __commonJS({
               sentry.content = raw32;
               sentry.size = sentry.content.length;
             })();
-            var tile = parse_shallow(store2[3][0].data);
+            var tile = parse_shallow(store3[3][0].data);
             {
               var t = tile[1][0];
               delete tile[2];
@@ -101438,9 +101438,9 @@ var require_xlsx = __commonJS({
               }
               t.data = write_shallow(tl);
             }
-            store2[3][0].data = write_shallow(tile);
+            store3[3][0].data = write_shallow(tile);
           }
-          pb[4][0].data = write_shallow(store2);
+          pb[4][0].data = write_shallow(store3);
         }
         docroot.messages[0].data = write_shallow(pb);
         var y = write_iwa_file(x);
@@ -103211,13 +103211,13 @@ function __setFunctionName(f, name, prefix) {
 function __metadata(metadataKey, metadataValue) {
   if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(metadataKey, metadataValue);
 }
-function __awaiter(thisArg, _arguments, P, generator) {
+function __awaiter(thisArg, _arguments, P2, generator) {
   function adopt(value) {
-    return value instanceof P ? value : new P(function(resolve) {
+    return value instanceof P2 ? value : new P2(function(resolve) {
       resolve(value);
     });
   }
-  return new (P || (P = Promise))(function(resolve, reject) {
+  return new (P2 || (P2 = Promise))(function(resolve, reject) {
     function fulfilled(value) {
       try {
         step(generator.next(value));
@@ -111437,26 +111437,26 @@ var require_RealtimeClient = __commonJS({
     var RECONNECT_INTERVALS = [1e3, 2e3, 5e3, 1e4];
     var DEFAULT_RECONNECT_FALLBACK = 1e4;
     function createMemorySessionStorage() {
-      const store2 = /* @__PURE__ */ new Map();
+      const store3 = /* @__PURE__ */ new Map();
       return {
         get length() {
-          return store2.size;
+          return store3.size;
         },
         clear() {
-          store2.clear();
+          store3.clear();
         },
         getItem(key) {
-          return store2.has(key) ? store2.get(key) : null;
+          return store3.has(key) ? store3.get(key) : null;
         },
         key(index) {
           var _a;
-          return (_a = Array.from(store2.keys())[index]) !== null && _a !== void 0 ? _a : null;
+          return (_a = Array.from(store3.keys())[index]) !== null && _a !== void 0 ? _a : null;
         },
         removeItem(key) {
-          store2.delete(key);
+          store3.delete(key);
         },
         setItem(key, value) {
-          store2.set(key, String(value));
+          store3.set(key, String(value));
         }
       };
     }
@@ -112750,7 +112750,7 @@ function createFetchApi(namespace = "storage") {
     }
   };
 }
-var StorageError, StorageApiError, StorageUnknownError, resolveFetch, isPlainObject3, recursiveToCamel, isValidBucketName, encodeStoragePath, _getErrorMessage, handleError, _getRequestParams, defaultApi, get2, post, put, head, remove, vectorsApi, BaseApiClient, _Symbol$toStringTag$1, StreamDownloadBuilder, _Symbol$toStringTag, BlobDownloadBuilder, DEFAULT_SEARCH_OPTIONS, DEFAULT_FILE_OPTIONS, StorageFileApi, version, DEFAULT_HEADERS, StorageBucketApi, StorageAnalyticsClient, VectorIndexApi, VectorDataApi, VectorBucketApi, StorageVectorsClient, VectorBucketScope, VectorIndexScope, StorageClient;
+var StorageError, StorageApiError, StorageUnknownError, resolveFetch, isPlainObject3, recursiveToCamel, isValidBucketName, encodeStoragePath, _getErrorMessage, handleError, _getRequestParams, defaultApi, get2, post, put, head, remove, vectorsApi, BaseApiClient, _Symbol$toStringTag$1, StreamDownloadBuilder, _Symbol$toStringTag, BlobDownloadBuilder, DEFAULT_SEARCH_OPTIONS, DEFAULT_FILE_OPTIONS, StorageFileApi, version2, DEFAULT_HEADERS, StorageBucketApi, StorageAnalyticsClient, VectorIndexApi, VectorDataApi, VectorBucketApi, StorageVectorsClient, VectorBucketScope, VectorIndexScope, StorageClient;
 var init_dist3 = __esm({
   "../node_modules/@supabase/storage-js/dist/index.mjs"() {
     init_define_import_meta_env();
@@ -114044,8 +114044,8 @@ var init_dist3 = __esm({
         return query;
       }
     };
-    version = "2.111.0";
-    DEFAULT_HEADERS = { "X-Client-Info": `storage-js/${version}` };
+    version2 = "2.111.0";
+    DEFAULT_HEADERS = { "X-Client-Info": `storage-js/${version2}` };
     StorageBucketApi = class extends BaseApiClient {
       constructor(url, headers = {}, fetch$1, opts) {
         const baseUrl = new URL(url);
@@ -117550,16 +117550,16 @@ var require_local_storage = __commonJS({
     init_define_import_meta_env();
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.memoryLocalStorageAdapter = memoryLocalStorageAdapter;
-    function memoryLocalStorageAdapter(store2 = {}) {
+    function memoryLocalStorageAdapter(store3 = {}) {
       return {
         getItem: (key) => {
-          return store2[key] || null;
+          return store3[key] || null;
         },
         setItem: (key, value) => {
-          store2[key] = value;
+          store3[key] = value;
         },
         removeItem: (key) => {
-          delete store2[key];
+          delete store3[key];
         }
       };
     }
@@ -117799,7 +117799,7 @@ var require_ethereum = __commonJS({
     }
     function createSiweMessage(parameters) {
       var _a;
-      const { chainId, domain, expirationTime, issuedAt = /* @__PURE__ */ new Date(), nonce, notBefore, requestId, resources, scheme, uri, version: version3 } = parameters;
+      const { chainId, domain, expirationTime, issuedAt = /* @__PURE__ */ new Date(), nonce, notBefore, requestId, resources, scheme, uri, version: version4 } = parameters;
       {
         if (!Number.isInteger(chainId))
           throw new Error(`@supabase/auth-js: Invalid SIWE message field "chainId". Chain ID must be a EIP-155 chain ID. Provided value: ${chainId}`);
@@ -117809,8 +117809,8 @@ var require_ethereum = __commonJS({
           throw new Error(`@supabase/auth-js: Invalid SIWE message field "nonce". Nonce must be at least 8 characters. Provided value: ${nonce}`);
         if (!uri)
           throw new Error(`@supabase/auth-js: Invalid SIWE message field "uri". URI must be provided.`);
-        if (version3 !== "1")
-          throw new Error(`@supabase/auth-js: Invalid SIWE message field "version". Version must be '1'. Provided value: ${version3}`);
+        if (version4 !== "1")
+          throw new Error(`@supabase/auth-js: Invalid SIWE message field "version". Version must be '1'. Provided value: ${version4}`);
         if ((_a = parameters.statement) === null || _a === void 0 ? void 0 : _a.includes("\n"))
           throw new Error(`@supabase/auth-js: Invalid SIWE message field "statement". Statement must not include '\\n'. Provided value: ${parameters.statement}`);
       }
@@ -117823,7 +117823,7 @@ ${address}
 
 ${statement}`;
       let suffix = `URI: ${uri}
-Version: ${version3}
+Version: ${version4}
 Chain ID: ${chainId}${nonce ? `
 Nonce: ${nonce}` : ""}
 Issued At: ${issuedAt.toISOString()}`;
@@ -123887,13 +123887,13 @@ __export(dist_exports, {
   SupabaseClient: () => SupabaseClient,
   createClient: () => createClient
 });
-function __awaiter2(thisArg, _arguments, P, generator) {
+function __awaiter2(thisArg, _arguments, P2, generator) {
   function adopt(value) {
-    return value instanceof P ? value : new P(function(resolve) {
+    return value instanceof P2 ? value : new P2(function(resolve) {
       resolve(value);
     });
   }
-  return new (P || (P = Promise))(function(resolve, reject) {
+  return new (P2 || (P2 = Promise))(function(resolve, reject) {
     function fulfilled(value) {
       try {
         step(generator.next(value));
@@ -124111,7 +124111,7 @@ function shouldShowDeprecationWarning() {
   if (!versionMatch) return false;
   return parseInt(versionMatch[1], 10) <= 20;
 }
-var import_functions_js, import_realtime_js, import_auth_js, version2, JS_ENV, JS_RUNTIME_VERSION, _Deno$version, _process$version, _runtimeMeta, DEFAULT_HEADERS2, DEFAULT_GLOBAL_OPTIONS, DEFAULT_DB_OPTIONS, DEFAULT_AUTH_OPTIONS, DEFAULT_REALTIME_OPTIONS, DEFAULT_TRACE_PROPAGATION_OPTIONS, otelModulePromise, OTEL_PKG, resolveFetch2, resolveHeadersConstructor, isNewApiKey, TEMP_KEY_PREFIX, warnedKeySubtypes, checkApiKeyFormat, fetchWithAuth, SupabaseAuthClient, SupabaseClient, createClient;
+var import_functions_js, import_realtime_js, import_auth_js, version3, JS_ENV, JS_RUNTIME_VERSION, _Deno$version, _process$version, _runtimeMeta, DEFAULT_HEADERS2, DEFAULT_GLOBAL_OPTIONS, DEFAULT_DB_OPTIONS, DEFAULT_AUTH_OPTIONS, DEFAULT_REALTIME_OPTIONS, DEFAULT_TRACE_PROPAGATION_OPTIONS, otelModulePromise, OTEL_PKG, resolveFetch2, resolveHeadersConstructor, isNewApiKey, TEMP_KEY_PREFIX, warnedKeySubtypes, checkApiKeyFormat, fetchWithAuth, SupabaseAuthClient, SupabaseClient, createClient;
 var init_dist4 = __esm({
   "../node_modules/@supabase/supabase-js/dist/index.mjs"() {
     init_define_import_meta_env();
@@ -124122,7 +124122,7 @@ var init_dist4 = __esm({
     import_auth_js = __toESM(require_main3(), 1);
     __reExport(dist_exports, __toESM(require_main2(), 1));
     __reExport(dist_exports, __toESM(require_main3(), 1));
-    version2 = "2.111.0";
+    version3 = "2.111.0";
     JS_ENV = "";
     if (typeof Deno !== "undefined") {
       JS_ENV = "deno";
@@ -124136,7 +124136,7 @@ var init_dist4 = __esm({
     }
     _runtimeMeta = [`runtime=${JS_ENV}`];
     if (JS_RUNTIME_VERSION) _runtimeMeta.push(`runtime-version=${JS_RUNTIME_VERSION}`);
-    DEFAULT_HEADERS2 = { "X-Client-Info": `supabase-js/${version2}; ${_runtimeMeta.join("; ")}` };
+    DEFAULT_HEADERS2 = { "X-Client-Info": `supabase-js/${version3}; ${_runtimeMeta.join("; ")}` };
     DEFAULT_GLOBAL_OPTIONS = { headers: DEFAULT_HEADERS2 };
     DEFAULT_DB_OPTIONS = { schema: "public" };
     DEFAULT_AUTH_OPTIONS = {
@@ -124657,7 +124657,7 @@ var init_intlSplit = __esm({
 });
 
 // .pnl-src/src/toast.jsx
-import { createContext as createContext3, useCallback, useContext as useContext3, useEffect as useEffect23, useRef as useRef22, useState as useState31 } from "react";
+import { createContext as createContext3, useCallback, useContext as useContext3, useEffect as useEffect24, useRef as useRef22, useState as useState31 } from "react";
 import { jsx as jsx44, jsxs as jsxs40 } from "react/jsx-runtime";
 var Ctx;
 var init_toast = __esm({
@@ -124731,7 +124731,7 @@ async function clearDataCache() {
   } catch {
   }
 }
-var MAX_BYTES, DB_NAME, FILES, store, backend;
+var MAX_BYTES, DB_NAME, FILES, store2, backend;
 var init_dataCache = __esm({
   ".pnl-src/src/dataCache.js"() {
     init_define_import_meta_env();
@@ -124742,8 +124742,8 @@ var init_dataCache = __esm({
     MAX_BYTES = 300 * 1024 * 1024;
     DB_NAME = "frido-data-cache";
     FILES = "files";
-    store = null;
-    backend = () => store ||= idbStore();
+    store2 = null;
+    backend = () => store2 ||= idbStore();
   }
 });
 
@@ -124796,11 +124796,11 @@ init_define_import_meta_env();
 
 // .pnl-src/src/pnl/PnLPage.jsx
 init_define_import_meta_env();
-import { useState as useState36, useMemo as useMemo16, useEffect as useEffect28, useRef as useRef25 } from "react";
+import { useState as useState36, useMemo as useMemo17, useEffect as useEffect29, useRef as useRef25 } from "react";
 
 // .pnl-src/src/pnl/PnLChannelTab.jsx
 init_define_import_meta_env();
-import { useState as useState18, useRef as useRef14, useEffect as useEffect14, useMemo as useMemo8 } from "react";
+import { useState as useState18, useRef as useRef14, useEffect as useEffect15, useMemo as useMemo9 } from "react";
 
 // .pnl-src/src/utils.js
 init_define_import_meta_env();
@@ -124881,6 +124881,36 @@ var returnPctByChannel = {
   Scapia: { amber: 8, red: 10 },
   EBO: { amber: 8, red: 10 },
   offline_sales: { amber: 8, red: 10 }
+};
+var ACTION_RULES = {
+  topActions: 5,
+  // Overview "Top actions": how many, across pages
+  topPerOwner: 2,
+  // review 24 Dec: at most this many cards per owner team in Top actions, so one team cannot fill all 5
+  maxPerPage: 6,
+  // review 24 Dec: cards shown per page before "Show all N"
+  minImpactInr: 1e4,
+  // proposed: an action whose ₹ impact is known and below this is not shown
+  daysPerWeek: 7,
+  daysPerMonth: 30,
+  // converts a weekly / daily ₹ to "a month" for the ranking
+  segmentChurnShare: 0.2
+  // proposed: share of a customer segment's monthly revenue treated as at risk ("Cannot lose them" etc.), review 24 Dec
+};
+var ACTION_PNL = {
+  perMonthDays: 30,
+  // P&L ₹ impacts are the selected period scaled to 30 days (so cards compare across period lengths)
+  sndPctMax: 25,
+  // S&D above this % of net: check weight slab / courier (plan: audit extra, works without COGS)
+  cogsOverNetPct: 100,
+  // COGS above this % of net = data problem, not a business action
+  scaleCm2Mult: 2,
+  // proposed: a product "scales" when CM2 % is at least this multiple of the tab's CM2 target
+  scaleMinRoas: 3,
+  // proposed: and ROAS is at least this
+  maxNames: 3,
+  // products named in a sentence
+  maxExportRows: 200
 };
 
 // .pnl-src/src/utils.js
@@ -127351,7 +127381,7 @@ function BiggestFixes({ items = [], bar, variant = "laptop", onSimulate, onAll, 
 
 // .pnl-src/src/pnl/PnLMobileView.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect13, useMemo as useMemo7, useState as useState17 } from "react";
+import { useEffect as useEffect14, useMemo as useMemo8, useState as useState17 } from "react";
 
 // .pnl-src/src/responsive/MasterTrendCard.jsx
 init_define_import_meta_env();
@@ -127767,8 +127797,8 @@ function ScrubChart({ rows, point, prevPoint, scrub, setScrub, label, partialIdx
         ] }),
         hatchIdx.map((i) => {
           const half = Math.min(n2 > 1 ? w / (n2 - 1) / 2 : 22, 26);
-          const x0 = Math.max(0, x(i) - half), x1 = Math.min(w, x(i) + half);
-          return /* @__PURE__ */ jsx15("rect", { x: x0, y: 0, width: Math.max(0, x1 - x0), height: H, fill: "url(#mtcHatch)", stroke: "#9aa39e", strokeDasharray: "3 3", pointerEvents: "none", children: /* @__PURE__ */ jsx15("title", { children: "Part-invoiced month" }) }, `h${i}`);
+          const x0 = Math.max(0, x(i) - half), x12 = Math.min(w, x(i) + half);
+          return /* @__PURE__ */ jsx15("rect", { x: x0, y: 0, width: Math.max(0, x12 - x0), height: H, fill: "url(#mtcHatch)", stroke: "#9aa39e", strokeDasharray: "3 3", pointerEvents: "none", children: /* @__PURE__ */ jsx15("title", { children: "Part-invoiced month" }) }, `h${i}`);
         }),
         avg != null && /* @__PURE__ */ jsx15("line", { x1: 0, x2: w, y1: y(avg), y2: y(avg), stroke: M8.line, strokeWidth: 1 }),
         areaPath && /* @__PURE__ */ jsx15("path", { d: areaPath, fill: "url(#mtcGrad)" }),
@@ -128761,6 +128791,374 @@ function MobileRankedList({ title, noun = "items", items, itemKey, sorts, defaul
   ] });
 }
 
+// .pnl-src/src/actions/useActions.js
+init_define_import_meta_env();
+import { useEffect as useEffect13, useMemo as useMemo7, useSyncExternalStore as useSyncExternalStore2 } from "react";
+
+// .pnl-src/src/actions/actionsStore.js
+init_define_import_meta_env();
+var store = /* @__PURE__ */ new Map();
+var subs = /* @__PURE__ */ new Set();
+var version = 0;
+var sig = (list) => (list || []).map((a) => `${a.id}|${a.problem}|${a.action}|${a.impactInr ?? ""}|${a.severity}`).join("\n");
+function publishActions(pageKey, actions, meta = {}) {
+  const prev = store.get(pageKey);
+  if (prev && prev.range === (meta.range || "") && sig(prev.actions) === sig(actions)) return;
+  store.set(pageKey, { actions: actions || [], at: Date.now(), range: meta.range || "", ...meta });
+  version++;
+  subs.forEach((f) => f());
+}
+function clearActions(pageKey) {
+  if (store.delete(pageKey)) {
+    version++;
+    subs.forEach((f) => f());
+  }
+}
+
+// .pnl-src/src/actions/useActions.js
+function usePublishActions(pageKey, list, range = "") {
+  useEffect13(() => {
+    publishActions(pageKey, list, { range });
+  }, [pageKey, list, range]);
+  useEffect13(() => () => clearActions(pageKey), [pageKey]);
+}
+
+// .pnl-src/src/actions/actionModel.js
+init_define_import_meta_env();
+var OWNERS = ["Marketing", "Category", "Supply", "Logistics", "Support", "Finance", "Sales", "Ops", "Data"];
+var SEVERITY_RANK = { bad: 0, warn: 1, good: 2, data: 3 };
+var IMPACT_KINDS = ["loss", "atRisk", "held", "value", "discount"];
+var IMPACT_PERS = ["day", "week", "month", "once"];
+function makeAction(o) {
+  if (!o || !o.id || !o.problem) return null;
+  const data = o.severity === "data";
+  if (!data && !o.action) return null;
+  const impact = Number.isFinite(o.impactInr) ? Math.max(0, o.impactInr) : null;
+  const kind = IMPACT_KINDS.includes(o.impactKind) ? o.impactKind : "atRisk";
+  const per = IMPACT_PERS.includes(o.impactPer) ? o.impactPer : "month";
+  return {
+    id: String(o.id),
+    page: o.page || "",
+    severity: SEVERITY_RANK[o.severity] != null ? o.severity : "warn",
+    problem: String(o.problem),
+    why: o.why || "",
+    action: o.action || "",
+    owner: data ? "Data" : OWNERS.includes(o.owner) ? o.owner : o.owner || "",
+    impactInr: data ? null : impact,
+    impactKind: data || impact == null ? null : kind,
+    impactPer: data || impact == null ? null : kind === "held" ? "once" : kind === "value" ? "month" : per,
+    button: o.button || null,
+    perm: o.perm ?? null,
+    nav: o.nav || null
+  };
+}
+var dataCheck = (o) => makeAction({ ...o, severity: "data", owner: "Data", impactInr: null });
+function monthlyImpact(a) {
+  const v = a?.impactInr;
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  if (a.impactPer === "day") return v * ACTION_RULES.daysPerMonth;
+  if (a.impactPer === "week") return v * ACTION_RULES.daysPerMonth / ACTION_RULES.daysPerWeek;
+  return v;
+}
+function rankActions(list) {
+  return [...list || []].filter(Boolean).sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || monthlyImpact(b) - monthlyImpact(a) || (a.id < b.id ? -1 : 1));
+}
+var exportButton = (label, rows, filename) => ({ kind: "export", label, rows, filename });
+var linkButton = (label, nav, filters) => ({ kind: "link", label, nav, filters: filters || null });
+var simulateButton = (label, arg) => ({ kind: "simulate", label: label || "Simulate", arg });
+function inrShort(v) {
+  if (v == null || !Number.isFinite(v)) return "";
+  const a = Math.abs(v);
+  if (a >= 1e7) return `\u20B9${(v / 1e7).toFixed(2)} Cr`;
+  if (a >= 1e5) return `\u20B9${(v / 1e5).toFixed(1)} L`;
+  if (a >= 1e3) return `\u20B9${(v / 1e3).toFixed(1)} K`;
+  return `\u20B9${Math.round(v).toLocaleString("en-IN")}`;
+}
+function nameList(names, max = 3) {
+  const n2 = (names || []).filter(Boolean);
+  if (n2.length <= max) return n2.length > 1 ? `${n2.slice(0, -1).join(", ")} and ${n2[n2.length - 1]}` : n2[0] || "";
+  return `${n2.slice(0, max).join(", ")} and ${n2.length - max} more`;
+}
+
+// .pnl-src/src/pnl/pnlActionRules.js
+init_define_import_meta_env();
+var P = ACTION_PNL;
+var pc = (v) => v == null || !Number.isFinite(v) ? "\u2014" : `${v.toFixed(1)}%`;
+var x1 = (v) => v == null || !Number.isFinite(v) ? "\u2014" : `${v.toFixed(2)}x`;
+function periodDays(startDate, endDate) {
+  const a = Date.parse(`${String(startDate).slice(0, 10)}T00:00:00Z`), b = Date.parse(`${String(endDate).slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round((b - a) / 864e5) + 1 : null;
+}
+var dragOf = (r) => (r.sndPct || 0) > (r.cogsPct || 0) * 0.5 ? "S&D" : "COGS";
+var priceRiseFor = (cm1Pct, bar) => {
+  const c = cm1Pct / 100, b = bar / 100;
+  return b < 1 ? Math.max(0, (b - c) / (1 - b)) : null;
+};
+function buildPnlActions({
+  tab,
+  title,
+  margin,
+  fvRows = [],
+  kpi = null,
+  cogsFailed = false,
+  startDate,
+  endDate,
+  inProgress = false,
+  returnsNotCaptured = false,
+  canSimulate = false,
+  simulateLabel = "Simulate",
+  mobNotListed = 0,
+  spendAllocated = false
+} = {}) {
+  if (!margin || inProgress) return [];
+  const out = [];
+  const days = periodDays(startDate, endDate);
+  const scale = days ? P.perMonthDays / days : 1;
+  const perm = `pnl:${tab}`, nav = { page: "pnl", sub: tab };
+  const bars = margin.bars;
+  const rule = (id) => margin.rules.find((r) => r.id === id);
+  const claimed = /* @__PURE__ */ new Set();
+  const fresh = (items) => items.filter((it) => !claimed.has(it.key));
+  const claim = (items) => items.forEach((it) => claimed.add(it.key));
+  const est = (it) => !!it.row.cogsEstimated;
+  const month = (v) => Math.abs(v || 0) * scale;
+  const total = (items) => items.reduce((s, it) => s + month(it.impact), 0);
+  const sorted = (items) => [...items].sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact));
+  const names = (items) => nameList(items.map((it) => it.row.sc), P.maxNames);
+  const exp = (label, items, extra, file) => exportButton(label, () => items.slice(0, P.maxExportRows).map((it) => ({
+    Tab: title,
+    Product: it.row.sc,
+    Category: it.row.cat,
+    "Gross (Rs)": Math.round(it.row.gross || 0),
+    "CM1 %": it.row.cm1Pct != null ? +it.row.cm1Pct.toFixed(1) : "",
+    "CM2 %": it.row.cm2Pct != null ? +it.row.cm2Pct.toFixed(1) : "",
+    "S&D %": it.row.sndPct != null ? +it.row.sndPct.toFixed(1) : "",
+    "COGS %": it.row.cogsPct != null ? +it.row.cogsPct.toFixed(1) : "",
+    "Return %": it.row.returnPct != null ? +it.row.returnPct.toFixed(1) : "",
+    ...extra ? extra(it) : {},
+    "Impact per month (Rs)": Math.round(month(it.impact))
+  })), file);
+  const push = (a) => {
+    const m = makeAction({ page: "pnl", perm, nav, impactKind: "loss", impactPer: "month", ...a });
+    if (m && (m.severity === "data" || m.impactInr == null || m.impactInr >= ACTION_RULES.minImpactInr)) out.push(m);
+  };
+  const simBtn = (items) => canSimulate && items[0] ? simulateButton(simulateLabel, items[0].key) : null;
+  if (cogsFailed) {
+    out.push(dataCheck({
+      id: `pnl-${tab}-cost-sheet`,
+      page: "pnl",
+      perm,
+      nav,
+      problem: `${title}: the cost sheet did not load, so every COGS is an estimate from ASP`,
+      why: "Margin cards that depend on COGS (CM1, CM2, COGS, GM) are paused until it loads.",
+      action: "Refresh the page; if it stays like this, ask Data to check the cost sheet feed."
+    }));
+  }
+  const over = fvRows.filter((r) => r.net > 0 && r.cogsPct != null && r.cogsPct > P.cogsOverNetPct && !PNL_SKIP(r) && margin.derived[`${r.cat}::${r.sc}`]?.material);
+  if (over.length && !cogsFailed) {
+    out.push(dataCheck({
+      id: `pnl-${tab}-cogs-over-net`,
+      page: "pnl",
+      perm,
+      nav,
+      problem: `${title}: ${over.length} product${over.length > 1 ? "s" : ""} with COGS above ${P.cogsOverNetPct}% of net revenue`,
+      why: "A cost that is higher than the whole sale is almost always a wrong cost or unit, not a business problem.",
+      action: `Check the cost entry for ${nameList(over.map((r) => r.sc), P.maxNames)}.`,
+      button: exportButton("Export these products", () => over.map((r) => ({ Tab: title, Product: r.sc, "COGS %": +r.cogsPct.toFixed(1), "Net (Rs)": Math.round(r.net) })), `pnl_${tab}_cogs_over_net.csv`)
+    }));
+  }
+  if (returnsNotCaptured) {
+    out.push(dataCheck({ id: `pnl-${tab}-returns-missing`, page: "pnl", perm, nav, problem: `${title}: returns are not captured for this channel`, why: "Net revenue and the return rules (returns above bar, returns up) cannot be judged here.", action: "Ask Data whether the return feed for this channel can be added." }));
+  }
+  if (mobNotListed > 0) {
+    out.push(dataCheck({ id: `pnl-${tab}-mobility-list`, page: "pnl", perm, nav, problem: `${title}: ${mobNotListed} Mobility product${mobNotListed > 1 ? "s are" : " is"} not on the Mobility list`, why: "Their net revenue is left out of the Mobility override.", action: "Add the missing products to the Mobility list." }));
+  }
+  const cm1 = rule("cm1");
+  const cm1Items = cm1 && !cogsFailed ? sorted(cm1.items).filter((it) => !est(it)) : [];
+  if (cm1Items.length && kpi?.cm1Pct != null && bars.cm1 != null && kpi.cm1Pct < bars.cm1) {
+    const top = cm1Items.slice(0, P.maxNames);
+    claim(top);
+    const lines = top.map((it) => `${it.row.sc} (${dragOf(it.row) === "S&D" ? "check weight slab and courier" : `raise price ~${((priceRiseFor(it.row.cm1Pct, bars.cm1) || 0) * 100).toFixed(0)}% or cut cost`})`);
+    push({
+      id: `pnl-${tab}-channel-cm1`,
+      severity: "bad",
+      problem: `${title} CM1 is ${pc(kpi.cm1Pct)} against the ${bars.cm1}% bar`,
+      why: `${top.length === 1 ? "One product carries" : `${top.length} products carry`} the biggest \u20B9 gap: ${names(top)}.`,
+      action: `Fix first: ${lines.join("; ")}.`,
+      owner: "Category",
+      impactInr: total(top),
+      button: simBtn(top) || exp("Export these products", top, null, `pnl_${tab}_cm1_top.csv`)
+    });
+  }
+  const loss = rule("loss");
+  const lossItems = loss && !cogsFailed ? sorted(fresh(loss.items)).filter((it) => !est(it) && it.row.spend > 0) : [];
+  if (lossItems.length) {
+    claim(lossItems);
+    const top = lossItems.slice(0, P.maxNames);
+    const d = margin.derived;
+    const roasTxt = top.map((it) => `${it.row.sc} ${x1(it.row.roas)} vs breakeven ${x1(d[it.key]?.beRoas)}`).join("; ");
+    push({
+      id: `pnl-${tab}-loss-after-ads`,
+      severity: "bad",
+      problem: `${lossItems.length} product${lossItems.length > 1 ? "s lose" : " loses"} money after ads on ${title}`,
+      why: `ROAS is below breakeven: ${roasTxt}.`,
+      action: `Pause or cap ads on ${names(lossItems)}, or raise their price.`,
+      owner: "Marketing",
+      impactInr: total(lossItems),
+      button: exp("Export these products", lossItems, (it) => ({ ROAS: it.row.roas != null ? +it.row.roas.toFixed(2) : "", "Breakeven ROAS": d[it.key]?.beRoas != null ? +d[it.key].beRoas.toFixed(2) : "" }), `pnl_${tab}_loss_after_ads.csv`)
+    });
+  }
+  const thin = rule("thin");
+  const thinItems = thin && !cogsFailed ? sorted(fresh(thin.items)).filter((it) => !est(it) && it.row.spend > 0) : [];
+  if (thinItems.length) {
+    claim(thinItems);
+    push({
+      id: `pnl-${tab}-thin-roas`,
+      severity: "warn",
+      problem: `${thinItems.length} product${thinItems.length > 1 ? "s" : ""} below the ${bars.cm2Target}% CM2 target on ${title}`,
+      why: "ROAS is under the level that gives the target margin.",
+      action: `Lower bids on ${names(thinItems)} until ROAS reaches the "CM2 at ${bars.cm2Target}%" level of the Breakeven ROAS calculator.`,
+      owner: "Marketing",
+      impactInr: total(thinItems),
+      button: exp("Export these products", thinItems, (it) => ({ ROAS: it.row.roas != null ? +it.row.roas.toFixed(2) : "", "ROAS needed": margin.derived[it.key]?.roasNeeded != null ? +margin.derived[it.key].roasNeeded.toFixed(2) : "" }), `pnl_${tab}_thin_roas.csv`)
+    });
+  }
+  const cmAll = cm1 ? sorted(fresh(cm1.items)) : [];
+  const cogsLed = cogsFailed ? [] : cmAll.filter((it) => !est(it) && dragOf(it.row) === "COGS");
+  const sndFromCm1 = cogsFailed ? [] : cmAll.filter((it) => !est(it) && dragOf(it.row) === "S&D");
+  if (cogsLed.length) {
+    claim(cogsLed);
+    const t = cogsLed[0], rise = priceRiseFor(t.row.cm1Pct, bars.cm1);
+    const targetCogs = t.row.net > 0 ? Math.max(0, t.row.cogsPct - (bars.cm1 - t.row.cm1Pct)) : null;
+    push({
+      id: `pnl-${tab}-cm1-cogs`,
+      severity: "bad",
+      problem: `${cogsLed.length} product${cogsLed.length > 1 ? "s" : ""} below the ${bars.cm1}% CM1 bar because of COGS on ${title}`,
+      why: `${t.row.sc}: CM1 ${pc(t.row.cm1Pct)}, COGS ${pc(t.row.cogsPct)} of net.`,
+      action: `Raise the price of ${t.row.sc} by about ${rise != null ? (rise * 100).toFixed(0) : "\u2014"}% to reach ${bars.cm1}%, or renegotiate its cost to about ${pc(targetCogs)} of net${cogsLed.length > 1 ? `; same check for ${nameList(cogsLed.slice(1).map((it) => it.row.sc), 2)}` : ""}.`,
+      owner: "Category",
+      impactInr: total(cogsLed),
+      button: simBtn(cogsLed) || exp("Export these products", cogsLed, null, `pnl_${tab}_cm1_cogs.csv`)
+    });
+  }
+  const sndAbove = sorted(fresh(fvRows.filter((r) => r.sndPct != null && r.sndPct > P.sndPctMax && margin.derived[`${r.cat}::${r.sc}`]?.material && !PNL_SKIP(r)).map((r) => ({ row: r, key: `${r.cat}::${r.sc}`, impact: -((r.sndPct - P.sndPctMax) / 100) * (r.net || 0) }))));
+  const sndKeys = /* @__PURE__ */ new Set();
+  const sndItems = [...sndFromCm1, ...sndAbove].filter((it) => sndKeys.has(it.key) ? false : (sndKeys.add(it.key), true));
+  if (sndItems.length) {
+    claim(sndItems);
+    const t = sndItems[0];
+    push({
+      id: `pnl-${tab}-snd`,
+      severity: "warn",
+      problem: `${sndItems.length} product${sndItems.length > 1 ? "s" : ""} ship at a high S&D cost on ${title}`,
+      why: `${t.row.sc}: S&D is ${pc(t.row.sndPct)} of net (limit ${P.sndPctMax}%).`,
+      action: `Check the weight slab, pack size and courier mix for ${names(sndItems)}.`,
+      owner: "Logistics",
+      impactInr: total(sndItems),
+      button: linkButton("Open logistics cost", { page: "logistics-cost" }, { category: t.row.cat, product: t.row.sc })
+    });
+  }
+  const cogsBar = [...rule("cogs")?.items || [], ...rule("gm")?.items || []];
+  const cogsBarItems = cogsFailed ? [] : sorted(fresh(cogsBar).filter((it) => !est(it)));
+  const cbKeys = /* @__PURE__ */ new Set(), cbList = cogsBarItems.filter((it) => cbKeys.has(it.key) ? false : (cbKeys.add(it.key), true));
+  if (cbList.length) {
+    claim(cbList);
+    const t = cbList[0];
+    push({
+      id: `pnl-${tab}-cogs-bar`,
+      severity: "warn",
+      problem: `${cbList.length} product${cbList.length > 1 ? "s" : ""} with COGS above ${bars.cogs}% of net on ${title}`,
+      why: `${t.row.sc}: COGS ${pc(t.row.cogsPct)}${t.row.gmPct != null ? `, gross margin ${pc(t.row.gmPct)}` : ""}.`,
+      action: `Renegotiate the cost or re-price ${names(cbList)}.`,
+      owner: "Category",
+      impactInr: total(cbList),
+      button: simBtn(cbList) || exp("Export these products", cbList, null, `pnl_${tab}_cogs_bar.csv`)
+    });
+  }
+  if (!cogsFailed) {
+    const estRows = fvRows.filter((r) => r.cogsEstimated && margin.derived[`${r.cat}::${r.sc}`]?.material && !PNL_SKIP(r));
+    if (estRows.length) {
+      const by = [...estRows].sort((a, b) => (b.gross || 0) - (a.gross || 0));
+      push({
+        id: `pnl-${tab}-cogs-estimated`,
+        severity: "warn",
+        problem: `${estRows.length} product${estRows.length > 1 ? "s" : ""} on ${title} use an estimated COGS (no cost in the sheet)`,
+        why: "Their margins, and any margin card about them, are not reliable until a real cost is entered.",
+        action: `Finance: confirm the cost of ${nameList(by.map((r) => r.sc), P.maxNames)}.`,
+        owner: "Finance",
+        impactInr: null,
+        button: exportButton("Export these products", () => by.slice(0, P.maxExportRows).map((r) => ({ Tab: title, Product: r.sc, Category: r.cat, "Gross (Rs)": Math.round(r.gross || 0), "COGS %": r.cogsPct != null ? +r.cogsPct.toFixed(1) : "" })), `pnl_${tab}_cogs_estimated.csv`)
+      });
+    }
+  }
+  const asp = rule("asp");
+  const aspItems = asp ? sorted(asp.items) : [];
+  if (aspItems.length) {
+    const d = margin.derived, t = aspItems[0];
+    const drop = (it) => d[it.key]?.prevAsp > 0 ? (d[it.key].prevAsp - d[it.key].asp) / d[it.key].prevAsp * 100 : null;
+    push({
+      id: `pnl-${tab}-price-given-up`,
+      severity: "warn",
+      problem: `${aspItems.length} product${aspItems.length > 1 ? "s" : ""} sold at a lower price on ${title} (ASP down more than ${bars.aspDrop}%)`,
+      why: `${t.row.sc}: ASP fell ${pc(drop(t))} to \u20B9${Math.round(d[t.key].asp).toLocaleString("en-IN")}.`,
+      action: `Check the discount, coupon or price override on ${names(aspItems)}.`,
+      owner: "Category",
+      impactInr: total(aspItems),
+      button: exp("Export these products", aspItems, (it) => ({ "ASP now (Rs)": Math.round(d[it.key].asp), "ASP before (Rs)": Math.round(d[it.key].prevAsp), "ASP change %": drop(it) != null ? -+drop(it).toFixed(1) : "" }), `pnl_${tab}_price_given_up.csv`)
+    });
+  }
+  const ret = rule("ret");
+  const retItems = ret ? sorted(ret.items) : [];
+  const retKeys = new Set(retItems.map((it) => it.key));
+  if (retItems.length) {
+    const t = retItems[0];
+    push({
+      id: `pnl-${tab}-returns`,
+      severity: "warn",
+      problem: `${retItems.length} product${retItems.length > 1 ? "s" : ""} return more than ${bars.ret}% on ${title}`,
+      why: `${t.row.sc} returns ${pc(t.row.returnPct)} of its sales (\u20B9${inrShort(month(t.impact)).replace("\u20B9", "")} a month).`,
+      action: `Open Return analysis for ${names(retItems)} and fix the main reason (size, quality, listing).`,
+      owner: "Category",
+      impactInr: total(retItems),
+      button: tab === "shopify" ? linkButton("Open Return analysis", { page: "sales", sub: "shopify" }, { product: t.row.sc }) : exp("Export these products", retItems, null, `pnl_${tab}_returns.csv`)
+    });
+  }
+  const retup = rule("retup");
+  const retupItems = retup ? sorted(retup.items).filter((it) => !retKeys.has(it.key)) : [];
+  if (retupItems.length) {
+    const d = margin.derived, t = retupItems[0];
+    push({
+      id: `pnl-${tab}-returns-up`,
+      severity: "warn",
+      problem: `${retupItems.length} product${retupItems.length > 1 ? "s" : ""} saw returns jump on ${title} (up more than ${bars.retUp} pts vs last period)`,
+      why: `${t.row.sc}: ${pc(d[t.key]?.prevRetPct)} to ${pc(t.row.returnPct)}.`,
+      action: `Check the latest batch, listing change or courier for ${names(retupItems)}.`,
+      owner: "Ops",
+      impactInr: total(retupItems),
+      button: exp("Export these products", retupItems, (it) => ({ "Return % before": d[it.key]?.prevRetPct != null ? +d[it.key].prevRetPct.toFixed(1) : "" }), `pnl_${tab}_returns_up.csv`)
+    });
+  }
+  if (!cogsFailed && !spendAllocated && bars.cm2Target != null) {
+    const strong = fvRows.filter((r) => r.spend > 0 && r.roas >= P.scaleMinRoas && r.cm2Pct != null && r.cm2Pct >= bars.cm2Target * P.scaleCm2Mult && !r.cogsEstimated && margin.derived[`${r.cat}::${r.sc}`]?.material && !claimed.has(`${r.cat}::${r.sc}`) && !PNL_SKIP(r)).sort((a, b) => b.cm2 - a.cm2);
+    if (strong.length) {
+      push({
+        id: `pnl-${tab}-scale-ads`,
+        severity: "good",
+        problem: `${strong.length} product${strong.length > 1 ? "s" : ""} earn well after ads on ${title} (CM2 at least ${P.scaleCm2Mult}x the ${bars.cm2Target}% target)`,
+        why: `${strong[0].sc}: ROAS ${x1(strong[0].roas)}, CM2 ${pc(strong[0].cm2Pct)}.`,
+        action: `Raise the ad budget on ${nameList(strong.map((r) => r.sc), P.maxNames)} and watch ROAS.`,
+        owner: "Marketing",
+        impactInr: null,
+        button: exportButton("Export these products", () => strong.map((r) => ({ Tab: title, Product: r.sc, ROAS: +r.roas.toFixed(2), "CM2 %": +r.cm2Pct.toFixed(1), "Spend (Rs)": Math.round(r.spend) })), `pnl_${tab}_scale_ads.csv`)
+      });
+    }
+  }
+  return out;
+}
+function PNL_SKIP(r) {
+  return r.sc === "Others";
+}
+
 // .pnl-src/src/pnl/pnlParityMobile.js
 init_define_import_meta_env();
 
@@ -129025,7 +129423,7 @@ function RoomCard({ view }) {
 }
 function StoresCard({ rows, renderTable }) {
   const [full, setFull] = useState17(false);
-  useEffect13(() => {
+  useEffect14(() => {
     if (!full) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -129102,7 +129500,8 @@ function PnLMobileView({
   overall = null,
   cogsFailed = false,
   offlinePnl = null,
-  offlineSubRows = null
+  offlineSubRows = null,
+  mobNotListed = null
 }) {
   const bp = useBreakpoint();
   const layout = bp.isPhoneLandscape ? "landscape" : bp.width >= 768 ? "tablet" : "phone";
@@ -129117,7 +129516,7 @@ function PnLMobileView({
   const ov = overall ? overallSummary(overall.entries) : null;
   const loadingCogs = !!overall?.cogsLoading;
   const heroCtx = `${fmtN(units)} units${orders > 0 ? ` \xB7 ${fmtN(orders)} orders` : ""}${rv.pct != null ? ` \xB7 return ${rv.pct.toFixed(1)}%` : ""}`;
-  const rawRows = useMemo7(() => {
+  const rawRows = useMemo8(() => {
     const byDate = {};
     (daily || []).forEach((d) => {
       const x = byDate[d.date] || (byDate[d.date] = { date: d.date, rev: 0, excRev: 0, units: 0 });
@@ -129280,11 +129679,16 @@ function PnLMobileView({
   const [grp, setGrp] = useState17("prod");
   const [catOpen, setCatOpen] = useState17(null);
   const cols = inProgress ? { ret: !returnsNotCaptured, cogs: false, snd: false, cm1: false, spend: false } : { ret: !returnsNotCaptured, cogs: ks.cogs != null, snd: ks.snd != null, cm1: ks.cm1 != null, spend: !!adSpendReal };
-  const rowByKey = useMemo7(() => Object.fromEntries((fvRows || []).map((r) => [`${r.cat}::${r.sc}`, r])), [fvRows]);
+  const rowByKey = useMemo8(() => Object.fromEntries((fvRows || []).map((r) => [`${r.cat}::${r.sc}`, r])), [fvRows]);
   const flagsOf = (key) => margin?.flagsByKey?.[key] || [];
   const openProduct = (key) => {
     setSheetKey(key);
   };
+  const actions = useMemo8(
+    () => rankActions(buildPnlActions({ tab, title, margin, fvRows: fvRows || [], kpi: kpiSummary, cogsFailed, startDate: start, endDate: end, inProgress: !!inProgress, returnsNotCaptured, canSimulate: !!onSimulate, simulateLabel: simulateLabel || "Simulate", mobNotListed: mobNotListed?.items?.length || 0, spendAllocated: !!spendAllocated })),
+    [tab, title, margin, fvRows, kpiSummary, cogsFailed, start, end, inProgress, returnsNotCaptured, onSimulate, simulateLabel, mobNotListed, spendAllocated]
+  );
+  usePublishActions(`pnl:${tab}`, actions, period || "");
   const simulate = onSimulate ? (key) => {
     setSheetKey(null);
     setRuleList(null);
@@ -129311,7 +129715,7 @@ function PnLMobileView({
     if (id === "needs") return { v: rsTotal2(x.impact), s: flagsOf(x.key).map((f) => margin.ruleName[f]).join(" \xB7 ") };
     return { v: "", s: "" };
   };
-  const catRows = useMemo7(() => {
+  const catRows = useMemo8(() => {
     const m = {};
     (fvRows || []).forEach((r) => {
       const c = m[r.cat] || (m[r.cat] = { cat: r.cat, sc: r.cat, isCat: true, n: 0, gross: 0, excRev: 0, net: 0, units: 0, totalReturnRev: 0, spend: 0, cogs: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false, cm1: 0, cm1NetCovered: 0, anyCm1: false });
@@ -129390,7 +129794,7 @@ function PnLMobileView({
     badge: (r) => r.isCat ? null : /* @__PURE__ */ jsx26(FlagChips, { ids: flagsOf(rowKey(r)), names: margin?.ruleName, variant: "mobile" }),
     valueColor: (r, k) => !r.isCat && breaksFor[k] && flagsOf(rowKey(r)).includes(breaksFor[k]) ? M6.down : void 0
   };
-  useEffect13(() => {
+  useEffect14(() => {
     const onExport = () => exportCSV((fvRows || []).map((r) => ({
       Category: r.cat,
       Product: r.sc,
@@ -129725,7 +130129,7 @@ var DEFAULT_METRIC_KEYS = ["rev", "excRev", "units", "sndPct", "gmPct", "cm1Pct"
 function MetricPicker({ options, selected, onToggle, onSelectAll, onClearAll, compact }) {
   const [open, setOpen] = useState18(false);
   const ref = useRef14(null);
-  useEffect14(() => {
+  useEffect15(() => {
     const onClick = (e) => {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
     };
@@ -129815,7 +130219,7 @@ function PnLTrendCard({ title, daily, dailyPnL, grossColor, grossGradId, boxHeig
   const [groupBy, setGroupBy] = useState18("daily");
   const availableMetrics = TREND_METRICS.filter((m) => (m.axis !== "pct" || dailyPnL && dailyPnL.length > 0) && (m.key !== "cm2Pct" || showMarketing) && (m.key !== "units" || !hideUnits));
   const [selectedKeys, setSelectedKeys] = useState18(() => DEFAULT_METRIC_KEYS.filter((k) => availableMetrics.some((m) => m.key === k)));
-  useEffect14(() => {
+  useEffect15(() => {
     setSelectedKeys((prev) => prev.filter((k) => availableMetrics.some((m) => m.key === k)));
   }, [showMarketing, !!dailyPnL, hideUnits]);
   const toggleMetric = (key) => setSelectedKeys((prev) => prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]);
@@ -129954,7 +130358,7 @@ function PnLTrendCard({ title, daily, dailyPnL, grossColor, grossGradId, boxHeig
 }
 function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prevGross, prevReturnRev, prevOrders, subCatData, skuData, adSpendMap, sndBySku, daily, dailyPnL, kpiSummary, prevSummary: prevSummary2, grossOfTotalPct, grossColor = C.acc, gradId = "pnlGrossGrad", showMarketing = true, noReturnAccent = false, includeUnmatched = false, mobilityNetBySubCat = {}, netScale = 1, hideTrendUnits = false, cogsMonthlyMap, startDate, endDate, hasReturnBreakdown = true, inProgress = null, returnsNotCaptured = false, spendAllocated = false, estimatedDays = 0, creditNotesStep = false, creditNote = null, marginInfo = null, tab, onSimulate, simulateLabel, mobileLayout = false, mobileExtras = null, offlinePnl = null, offlineSubRows = null }) {
   const isMob = useIsMobile();
-  const fvRows = useMemo8(
+  const fvRows = useMemo9(
     () => buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate }).allRows,
     [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate]
   );
@@ -130213,7 +130617,7 @@ function PnLChannelTab({ title, note, gross, net, units, orders, returnRev, prev
 
 // .pnl-src/src/pnl/desktop/PnLChannelTabV2.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect19, useMemo as useMemo10, useRef as useRef19, useState as useState26 } from "react";
+import { useEffect as useEffect20, useMemo as useMemo11, useRef as useRef19, useState as useState26 } from "react";
 
 // .pnl-src/src/overview/desktop/money.js
 init_define_import_meta_env();
@@ -130251,7 +130655,7 @@ function fmtDateRangeHuman(start, end, { withYear = true } = {}) {
 
 // .pnl-src/src/overview/usePrevPeriod.js
 init_define_import_meta_env();
-import { useEffect as useEffect15, useState as useState19 } from "react";
+import { useEffect as useEffect16, useState as useState19 } from "react";
 function prevRange(start, end) {
   if (!start || !end) return null;
   const s = /* @__PURE__ */ new Date(`${start}T00:00:00Z`), e = /* @__PURE__ */ new Date(`${end}T00:00:00Z`);
@@ -130265,7 +130669,7 @@ function prevRange(start, end) {
 
 // .pnl-src/src/pnl/desktop/PnLHeadlineV2.jsx
 init_define_import_meta_env();
-import { useMemo as useMemo9, useState as useState23 } from "react";
+import { useMemo as useMemo10, useState as useState23 } from "react";
 
 // .pnl-src/src/overview/overviewMetrics.js
 init_define_import_meta_env();
@@ -130304,7 +130708,7 @@ function groupHeroTrend(rows, groupBy) {
 
 // .pnl-src/src/overview/desktop/SalesTrend.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect16, useRef as useRef15, useState as useState20 } from "react";
+import { useEffect as useEffect17, useRef as useRef15, useState as useState20 } from "react";
 
 // .pnl-src/src/shell/estimates.js
 init_define_import_meta_env();
@@ -130625,7 +131029,7 @@ function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, sh
   const ref = useRef15(null);
   const [w, setW] = useState20(900);
   const [hover, setHover] = useState20(null);
-  useEffect16(() => {
+  useEffect17(() => {
     const el = ref.current;
     if (!el) return;
     const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width)));
@@ -130933,7 +131337,7 @@ function PnLHeadlineV2({ h }) {
   const [grp, setGrp] = useState23("daily");
   const vw = useViewportWidth();
   const crows = h.chart?.rows;
-  const series = useMemo9(() => groupHeroTrend((crows || []).map((r) => ({
+  const series = useMemo10(() => groupHeroTrend((crows || []).map((r) => ({
     date: r.date,
     revenue: r.gross ?? 0,
     netRevenue: r.net ?? 0,
@@ -131088,7 +131492,7 @@ function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
 
 // .pnl-src/src/pnl/desktop/PnLWatchV2.jsx
 init_define_import_meta_env();
-import { useState as useState24, useRef as useRef17, useEffect as useEffect17 } from "react";
+import { useState as useState24, useRef as useRef17, useEffect as useEffect18 } from "react";
 import { jsx as jsx35, jsxs as jsxs32 } from "react/jsx-runtime";
 var M7 = C.m;
 var CSS4 = `
@@ -131133,7 +131537,7 @@ var barLine = (id, b, prevLabel) => ({
 function RulesPop({ bars, title }) {
   const [open, setOpen] = useState24(false);
   const ref = useRef17(null);
-  useEffect17(() => {
+  useEffect18(() => {
     if (!open) return void 0;
     const close = (e) => {
       if (!ref.current?.contains(e.target)) setOpen(false);
@@ -131304,7 +131708,7 @@ function MatrixSvg({ rows, bar, onSelect }) {
     })
   ] }) });
 }
-var pc = (v) => v != null ? `${v.toFixed(1)}%` : "\u2014";
+var pc2 = (v) => v != null ? `${v.toFixed(1)}%` : "\u2014";
 var FX_TOP = 10;
 var dragTag = (r) => (r.sndPct || 0) > (r.cogsPct || 0) * 0.5 ? "S&D" : "COGS";
 function MatrixFixesV2({ m }) {
@@ -131349,13 +131753,13 @@ function MatrixFixesV2({ m }) {
               /* @__PURE__ */ jsx35("span", { className: "fx-n", children: i + 1 }),
               /* @__PURE__ */ jsxs32("div", { style: { minWidth: 0 }, children: [
                 /* @__PURE__ */ jsx35("div", { className: "fx-nm", title: x.row.sc, children: x.row.sc }),
-                /* @__PURE__ */ jsxs32("div", { className: "fx-sub", title: `CM1 ${pc(x.row.cm1Pct)} \xB7 S&D ${pc(x.row.sndPct)} \xB7 COGS ${pc(x.row.cogsPct)}`, children: [
+                /* @__PURE__ */ jsxs32("div", { className: "fx-sub", title: `CM1 ${pc2(x.row.cm1Pct)} \xB7 S&D ${pc2(x.row.sndPct)} \xB7 COGS ${pc2(x.row.cogsPct)}`, children: [
                   "CM1 ",
-                  pc(x.row.cm1Pct),
+                  pc2(x.row.cm1Pct),
                   " \xB7 S&D ",
-                  pc(x.row.sndPct),
+                  pc2(x.row.sndPct),
                   " \xB7 COGS ",
-                  pc(x.row.cogsPct)
+                  pc2(x.row.cogsPct)
                 ] })
               ] }),
               /* @__PURE__ */ jsx35("span", { className: "fx-tag", style: { margin: 0 }, children: dragTag(x.row) }),
@@ -131380,9 +131784,9 @@ function MatrixFixesV2({ m }) {
         fxAll.open && /* @__PURE__ */ jsx35(ViewAllModal, { title: "Biggest fixes", sub: `Products below the ${bar}% CM1 bar \xB7 biggest \u20B9 gap first`, noun: "products", rows: items, rowKey: (x) => x.key, fileName: "pnl_biggest_fixes", onClose: fxAll.close, columns: [
           { key: "n", label: "#", num: true, value: (x) => items.indexOf(x) + 1 },
           { key: "sc", label: "Product", value: (x) => x.row.sc, render: (x) => x.row.sc },
-          { key: "cm1", label: "CM1 %", num: true, value: (x) => x.row.cm1Pct, render: (x) => pc(x.row.cm1Pct), text: (x) => pc(x.row.cm1Pct) },
-          { key: "snd", label: "S&D %", num: true, value: (x) => x.row.sndPct, render: (x) => pc(x.row.sndPct), text: (x) => pc(x.row.sndPct) },
-          { key: "cogs", label: "COGS %", num: true, value: (x) => x.row.cogsPct, render: (x) => pc(x.row.cogsPct), text: (x) => pc(x.row.cogsPct) },
+          { key: "cm1", label: "CM1 %", num: true, value: (x) => x.row.cm1Pct, render: (x) => pc2(x.row.cm1Pct), text: (x) => pc2(x.row.cm1Pct) },
+          { key: "snd", label: "S&D %", num: true, value: (x) => x.row.sndPct, render: (x) => pc2(x.row.sndPct), text: (x) => pc2(x.row.sndPct) },
+          { key: "cogs", label: "COGS %", num: true, value: (x) => x.row.cogsPct, render: (x) => pc2(x.row.cogsPct), text: (x) => pc2(x.row.cogsPct) },
           { key: "drag", label: "Biggest drag", value: (x) => dragTag(x.row), render: (x) => dragTag(x.row) },
           { key: "gap", label: `\u20B9 below the ${bar}% bar`, num: true, value: (x) => x.impact, render: (x) => fxFmt(x.impact), text: (x) => fxFmt(x.impact) }
         ] }),
@@ -131397,7 +131801,7 @@ function MatrixFixesV2({ m }) {
 
 // .pnl-src/src/pnl/desktop/PnLProductTableV2.jsx
 init_define_import_meta_env();
-import { useState as useState25, useEffect as useEffect18, useRef as useRef18, Fragment as Fragment15 } from "react";
+import { useState as useState25, useEffect as useEffect19, useRef as useRef18, Fragment as Fragment15 } from "react";
 import { createPortal as createPortal6 } from "react-dom";
 
 // .pnl-src/src/pnl/desktop/sndPill.js
@@ -131515,7 +131919,7 @@ function ProductTableV2({ m: model, rowsRef }) {
   const rootRef = useRef18(null);
   const scrollRef = useRef18(null);
   const [availW, setAvailW] = useState25(0);
-  useEffect18(() => {
+  useEffect19(() => {
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === "undefined") return void 0;
     const ro = new ResizeObserver(() => setAvailW(el.clientWidth));
@@ -131528,7 +131932,7 @@ function ProductTableV2({ m: model, rowsRef }) {
     rootRef.current = el;
     if (outerRef) outerRef.current = el;
   };
-  useEffect18(() => {
+  useEffect19(() => {
     if (!open) return void 0;
     const h = (e) => {
       if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(null);
@@ -131536,7 +131940,7 @@ function ProductTableV2({ m: model, rowsRef }) {
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
-  useEffect18(() => {
+  useEffect19(() => {
     if (!m.highlightKey || !scrollRef.current) return;
     const el = scrollRef.current.querySelector(`tr[data-key="${CSS.escape(m.highlightKey)}"]`);
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -131915,7 +132319,7 @@ function ProductTableV2({ m: model, rowsRef }) {
     return csvOut;
   };
   const handleExport = () => exportCSV(buildCsvOut(), `${csvTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.csv`);
-  useEffect18(() => {
+  useEffect19(() => {
     if (rowsRef) rowsRef.current = buildCsvOut;
   });
   const n2 = filteredRows.length;
@@ -132290,7 +132694,7 @@ function PnLChannelTabV2(p) {
   const productRowsRef = useRef19(null);
   const [activeRule, setActiveRule] = useState26(null);
   const [highlightKey, setHighlightKey] = useState26(null);
-  const fvRows = useMemo10(
+  const fvRows = useMemo11(
     () => buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate }).allRows,
     [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate]
   );
@@ -132302,6 +132706,12 @@ function PnLChannelTabV2(p) {
     avail: { cm1: kpi?.cm1 != null, cogs: kpi?.cogs != null, ret: !returnsNotCaptured, spend: showMarketing && !spendAllocated && adSpendMap != null },
     prevRows: prevReady ? prevSummary2.rows || null : null
   });
+  const cogsFailed = !!cogs?.failed;
+  const actions = useMemo11(
+    () => rankActions(buildPnlActions({ tab, title, margin, fvRows, kpi, cogsFailed, startDate, endDate, inProgress: !!inProgress, returnsNotCaptured, canSimulate: !!onSimulate, simulateLabel: simulateLabel || "Simulate", mobNotListed: mobNotListed?.items?.length || 0, spendAllocated: !!spendAllocated })),
+    [tab, title, margin, fvRows, kpi, cogsFailed, startDate, endDate, inProgress, returnsNotCaptured, onSimulate, simulateLabel, mobNotListed, spendAllocated]
+  );
+  usePublishActions(`pnl:${tab}`, actions, fmtDateRangeHuman(startDate, endDate));
   const pendingPrev = margin && prevStatus === "loading" ? [`ASP down > ${margin.bars.aspDrop}%`, ...margin.bars.retUp != null && !returnsNotCaptured ? [`Returns up > ${margin.bars.retUp} pts`] : []] : [];
   const pr = prevRange(startDate, endDate);
   const prevLabel = pr ? fmtDateRangeHuman(pr.start, pr.end, { withYear: false }) : "last period";
@@ -132333,13 +132743,13 @@ function PnLChannelTabV2(p) {
   ];
   const room = inProgress ? null : roomForAds({ roas: kpi?.roas, spend: kpi?.spend, cm1: kpi?.cm1, cm1ExcRev: kpi?.cm1ExcRev, cm1Pct: kpi?.cm1Pct, cm1Bar: margin?.bars?.cm1, allocated });
   const prevDaily = prevReady ? prevSummary2.daily : null;
-  const chartRows = useMemo10(() => {
+  const chartRows = useMemo11(() => {
     const rows = chartRowsOf({ daily, prevDaily, net });
     const pn = pv("net"), sumP = (prevDaily || []).reduce((s, d) => s + (d.excRev || 0), 0);
     const sc = pn != null && sumP > 0 ? pn / sumP : 0;
     return rows.map((r) => ({ date: r.date, gross: r.gross, net: r.net, prevGross: r.prevGross, prevNet: r.prevExc != null ? r.prevExc * sc : null }));
   }, [daily, prevDaily, net]);
-  const steps = useMemo10(
+  const steps = useMemo11(
     () => bridgeBars(bridgeSteps({ gross, returnRev, net, kpi: estimatedDays > 0 ? kpi : { ...kpi, actualNet: null }, prev: prevSummary2, prevGross, flags: { returnsNotCaptured, inProgress: !!inProgress, creditNotes: creditNotesStep, showMarketing, spendAllocated }, offlinePnl })),
     [gross, returnRev, net, kpi, estimatedDays, prevSummary2, prevGross, returnsNotCaptured, inProgress, creditNotesStep, showMarketing, spendAllocated, offlinePnl]
   );
@@ -132407,7 +132817,7 @@ function PnLChannelTabV2(p) {
     return [{ Line: `${title} \xB7 ${curLabel}`, "Amount (Rs)": "", Share: estimatedDays > 0 ? `incl. ${estimatedDays} estimated days` : "", [`Change vs ${prevLabel} (%)`]: "" }, ...out];
   };
   const { exportsRef } = p;
-  useEffect19(() => {
+  useEffect20(() => {
     if (!exportsRef) return;
     exportsRef.current = {
       product: () => tableRef.current?.querySelector('[data-pv2-export="product"]')?.click(),
@@ -132451,7 +132861,7 @@ function PnLChannelTabV2(p) {
 
 // .pnl-src/src/pnl/desktop/PnLOverallV2.jsx
 init_define_import_meta_env();
-import { useMemo as useMemo11, useState as useState27 } from "react";
+import { useMemo as useMemo12, useState as useState27 } from "react";
 import { Fragment as Fragment17, jsx as jsx38, jsxs as jsxs35 } from "react/jsx-runtime";
 var CSS5 = `
 .pvo{display:flex;flex-direction:column;gap:16px}
@@ -132495,14 +132905,14 @@ function PnLOverallV2({ model }) {
   const pr = prevRange(startDate, endDate);
   const prevLabel = pr ? fmtDateRangeHuman(pr.start, pr.end, { withYear: false }) : "last period";
   const curLabel = fmtDateRangeHuman(startDate, endDate);
-  const tot = useMemo11(() => comparisonTotals(entries), [entries]);
+  const tot = useMemo12(() => comparisonTotals(entries), [entries]);
   const loadingCogs = !!cogs?.loading;
   const M8 = (v) => loadingCogs ? "\u2026" : v;
-  const room = useMemo11(() => loadingCogs ? { mode: "none", channels: [] } : overallRoom(entries.filter((e) => !e.allocated)), [entries, loadingCogs]);
+  const room = useMemo12(() => loadingCogs ? { mode: "none", channels: [] } : overallRoom(entries.filter((e) => !e.allocated)), [entries, loadingCogs]);
   const inTable = entries.filter((e) => e.kpi?.gm != null || e.kpi?.cm1 != null);
   const without = entries.filter((e) => e.kpi?.gm == null && e.kpi?.cm1 == null);
   const TOP = 10;
-  const sortedIn = useMemo11(() => [...inTable].sort((a, b) => (b.gross || 0) - (a.gross || 0)), [inTable]);
+  const sortedIn = useMemo12(() => [...inTable].sort((a, b) => (b.gross || 0) - (a.gross || 0)), [inTable]);
   const fG = rsTotalCol([...entries.map((e) => e.gross), tot.gross, gross]), fN = rsTotalCol([...entries.map((e) => e.net), tot.net, net]);
   const fS = rsTotalCol([...entries.map((e) => e.allocated ? null : e.kpi?.spend), tot.spend.value]), fC = rsTotalCol([...entries.map((e) => e.kpi?.cm2), tot.cm2.value]);
   const gcell = (e) => /* @__PURE__ */ jsxs35(Fragment17, { children: [
@@ -132518,7 +132928,7 @@ function PnLOverallV2({ model }) {
     })()
   ] });
   const withCost = entries.filter((e) => e.kpi?.cm1 != null);
-  const chartRows = useMemo11(() => {
+  const chartRows = useMemo12(() => {
     const rows = chartRowsOf({ daily, prevDaily: prevReady ? prevDaily : null, net });
     const pn = prevReady ? prevSummary2.net : null, sumP = (prevReady && prevDaily ? prevDaily : []).reduce((s, d) => s + (d.excRev || 0), 0);
     const sc = pn != null && sumP > 0 ? pn / sumP : 0;
@@ -132547,7 +132957,7 @@ function PnLOverallV2({ model }) {
     chart: { rows: chartRows, curLabel, prevLabel },
     banner: cogs?.failed ? "Cost sheet couldn\u2019t be loaded: COGS and margins are estimates from ASP. Refresh to retry." : null
   };
-  const steps = useMemo11(() => bridgeBars(bridgeSteps({ gross, returnRev: null, net, kpi: { gm: tot.gm.value, gmPct: tot.gm.pct, cm1: tot.cm1.value, cm1Pct: tot.cm1.pct, cm2: tot.cm2.value, cm2Pct: tot.cm2.pct, spend: adSpend || null, spendPct: net > 0 && adSpend ? adSpend / net * 100 : null }, prev: null, prevGross: prevGrossAll, flags: { returnsNotCaptured: true, showMarketing: false } })), [gross, net, tot, adSpend, prevGrossAll]);
+  const steps = useMemo12(() => bridgeBars(bridgeSteps({ gross, returnRev: null, net, kpi: { gm: tot.gm.value, gmPct: tot.gm.pct, cm1: tot.cm1.value, cm1Pct: tot.cm1.pct, cm2: tot.cm2.value, cm2Pct: tot.cm2.pct, spend: adSpend || null, spendPct: net > 0 && adSpend ? adSpend / net * 100 : null }, prev: null, prevGross: prevGrossAll, flags: { returnsNotCaptured: true, showMarketing: false } })), [gross, net, tot, adSpend, prevGrossAll]);
   const maxProfit = Math.max(1, ...withCost.map((e) => Math.abs(mode === "profit" ? e.kpi.cm2 ?? e.kpi.cm1 : e.gross)));
   const sizeMax = Math.max(1, ...withCost.map((e) => e.gross));
   const bigThree = new Set([...withCost].sort((p, q) => q.gross - p.gross).slice(0, 3).map((e) => e.id));
@@ -132737,7 +133147,7 @@ function PnLOverallV2({ model }) {
 
 // .pnl-src/src/pnl/desktop/PnLFrameV2.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect20, useRef as useRef20, useState as useState28 } from "react";
+import { useEffect as useEffect21, useRef as useRef20, useState as useState28 } from "react";
 import { jsx as jsx39, jsxs as jsxs36 } from "react/jsx-runtime";
 var PNL_V2_CSS = `
 .pv2-ctl{display:flex;align-items:center;gap:10px}
@@ -132764,7 +133174,7 @@ var PNL_V2_CSS = `
 function PnLStripControls({ exportItems, filtersNode = null }) {
   const [open, setOpen] = useState28(false);
   const ref = useRef20(null);
-  useEffect20(() => {
+  useEffect21(() => {
     if (!open) return;
     const on = (e) => {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
@@ -132801,7 +133211,7 @@ function PnLSubRow({ opts, tools }) {
 
 // .pnl-src/src/sales/desktop/ScrollTabs.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect21, useRef as useRef21, useState as useState29 } from "react";
+import { useEffect as useEffect22, useRef as useRef21, useState as useState29 } from "react";
 
 // .pnl-src/src/shell/filterKit.js
 init_define_import_meta_env();
@@ -132836,12 +133246,12 @@ function ScrollTabs({ children, activeKey, right }) {
     if (!el) return;
     setEdge({ l: el.scrollLeft > 2, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
   };
-  useEffect21(() => {
+  useEffect22(() => {
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
-  useEffect21(() => {
+  useEffect22(() => {
     const el = ref.current;
     if (!el) return;
     const a = el.querySelector(".stab.active");
@@ -133058,7 +133468,7 @@ function StorePnLTable({ rows = [], stickyFirst = false }) {
 
 // .pnl-src/src/pnl/PriceSimulator.jsx
 init_define_import_meta_env();
-import { useState as useState32, useMemo as useMemo12, useEffect as useEffect24, useRef as useRef23 } from "react";
+import { useState as useState32, useMemo as useMemo13, useEffect as useEffect25, useRef as useRef23 } from "react";
 
 // .pnl-src/src/pnl/ToolIntro.jsx
 init_define_import_meta_env();
@@ -133073,14 +133483,14 @@ function ToolIntro({ title, short, long }) {
 
 // .pnl-src/src/responsive/ToolResultBar.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect22, useState as useState30 } from "react";
+import { useEffect as useEffect23, useState as useState30 } from "react";
 import { createPortal as createPortal7 } from "react-dom";
 import { jsx as jsx43 } from "react/jsx-runtime";
 var isField = (el) => !!el && (el.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(el.type) || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
 function ToolResultBar({ children, tone }) {
   const M8 = C.m;
   const [typing, setTyping] = useState30(() => isField(document.activeElement));
-  useEffect22(() => {
+  useEffect23(() => {
     const on = (e) => setTyping(isField(e.target));
     const off = () => setTimeout(() => setTyping(isField(document.activeElement)), 0);
     document.addEventListener("focusin", on);
@@ -133127,13 +133537,13 @@ function ToolResultBar({ children, tone }) {
 
 // .pnl-src/src/pnl/pnlToolStore.js
 init_define_import_meta_env();
-import { useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { useSyncExternalStore as useSyncExternalStore3 } from "react";
 var state = { tool: null, reset: null, toast: null };
-var subs = /* @__PURE__ */ new Set();
-var emit = () => subs.forEach((f) => f());
+var subs2 = /* @__PURE__ */ new Set();
+var emit = () => subs2.forEach((f) => f());
 var subscribe2 = (cb) => {
-  subs.add(cb);
-  return () => subs.delete(cb);
+  subs2.add(cb);
+  return () => subs2.delete(cb);
 };
 function setPnlTool(tool) {
   state = { ...state, tool, ...tool ? {} : { reset: null, toast: null } };
@@ -133148,7 +133558,7 @@ function clearPnlToast() {
   emit();
 }
 function usePnlTool() {
-  return useSyncExternalStore2(subscribe2, () => state);
+  return useSyncExternalStore3(subscribe2, () => state);
 }
 
 // .pnl-src/src/pnl/PriceSimulator.jsx
@@ -133174,7 +133584,7 @@ function SectionLabel({ children }) {
 function NumberInputField({ label, value, onChange: onChange2, min, max, step, prefix, suffix, accent }) {
   const [text, setText] = useState32(value == null ? "" : String(value));
   const inputRef = useRef23(null);
-  useEffect24(() => {
+  useEffect25(() => {
     setText(value == null ? "" : String(value));
   }, [value]);
   const commit = () => {
@@ -133472,7 +133882,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
   const [returnRatePct, setReturnRatePct] = useState32(0);
   const [returnRatePctIsDefault, setReturnRatePctIsDefault] = useState32(true);
   const [sndRateSlabs, setSndRateSlabs] = useState32(null);
-  useEffect24(() => {
+  useEffect25(() => {
     loadSndRates().then(setSndRateSlabs);
   }, []);
   const products = pickMode === "variant" ? variantProducts : productGroups;
@@ -133482,7 +133892,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
     setSelectedSku(null);
     setSearch("");
   };
-  useEffect24(() => {
+  useEffect25(() => {
     if (selectedSku != null && !products.some((p) => p.sku === selectedSku)) setSelectedSku(null);
   }, [products, selectedSku]);
   const resetLevers = (product) => {
@@ -133499,10 +133909,10 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
     setReturnRatePct(Math.round((product.returnRevRate || 0) * 1e3) / 10);
     setReturnRatePctIsDefault(true);
   };
-  useEffect24(() => {
+  useEffect25(() => {
     resetLevers(selectedProduct);
   }, [selectedProduct?.sku]);
-  useEffect24(() => {
+  useEffect25(() => {
     if (!phone) return;
     const snap = { listingPriceOverride, discountPct, discountPctIsDefault, volumeDeltaPct, targetRoas, targetRoasIsDefault, returnRatePct, returnRatePctIsDefault };
     setPnlToolReset(selectedProduct ? () => {
@@ -133522,14 +133932,14 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
   }, [phone, selectedProduct, listingPriceOverride, discountPct, discountPctIsDefault, volumeDeltaPct, targetRoas, targetRoasIsDefault, returnRatePct, returnRatePctIsDefault]);
   const abbrevOf = (name) => (name || "").split(/\s+/).map((w) => w[0] || "").join("").toLowerCase();
   const labelFor = (p) => pickMode === "product" ? p.name : `${p.sku} \u2014 ${p.name}`;
-  const suggestions = useMemo12(() => {
+  const suggestions = useMemo13(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return products.filter((p) => p.sku.toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || (p.subCategory || "").toLowerCase().includes(q) || abbrevOf(p.name).includes(q)).slice(0, 8);
   }, [products, search]);
   const referencePrice = listingPriceOverride ?? selectedProduct?.listingPrice ?? null;
   const listingPriceSliderAnchor = referencePrice ?? selectedProduct?.asp ?? 500;
-  const baseline = useMemo12(() => {
+  const baseline = useMemo13(() => {
     if (!selectedProduct) return null;
     const { units, gross, excRev, cogsPerUnit, sndPerUnit } = selectedProduct;
     if (sndPerUnit == null || units <= 0) return null;
@@ -133596,7 +134006,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
   const priceMultiplierBaseAsp = baseline?.prepaidAsp ?? baseline?.asp;
   const priceMultiplier = priceMultiplierBaseAsp > 0 && plannedSellingPrice != null ? plannedSellingPrice / priceMultiplierBaseAsp : 1 - discountPct / 100;
   const extraReturnFraction = returnRatePctIsDefault ? 0 : baseline?.returnRevRate != null ? Math.max(0, Math.min(1 - baseline.returnRevRate, returnRatePct / 100 - baseline.returnRevRate)) : 0;
-  const incrementalReverseLogisticsPerUnit = useMemo12(() => {
+  const incrementalReverseLogisticsPerUnit = useMemo13(() => {
     if (!selectedProduct || !sndRateSlabs || extraReturnFraction <= 0) return 0;
     const rate = rateForWeightGm(sndRateSlabs, baseline?.weightGm ?? null);
     if (!rate) return 0;
@@ -133607,7 +134017,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
     const reverseWeight = totalShare > 0 ? reverseShare / totalShare : 0.5;
     return rtoWeight * rate.rto + reverseWeight * rate.reverse;
   }, [selectedProduct, sndRateSlabs, baseline, extraReturnFraction]);
-  const simulated = useMemo12(() => {
+  const simulated = useMemo13(() => {
     if (!hasBaseline) return null;
     const volumeMultiplier = 1 + volumeDeltaPct / 100;
     const priceUntouched = listingPriceOverride == null && discountPctIsDefault;
@@ -133629,7 +134039,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
     const newCm2 = newCm1 - newSpend;
     return { gross: newGross, net: newNet, cogs: newCogs, gm: newGm, snd: newSnd, cm1: newCm1, spend: newSpend, cm2: newCm2 };
   }, [hasBaseline, baseline, priceMultiplier, listingPriceOverride, discountPctIsDefault, volumeDeltaPct, targetRoas, targetRoasIsDefault, extraReturnFraction, incrementalReverseLogisticsPerUnit]);
-  const breakevenDiscountPct = useMemo12(() => {
+  const breakevenDiscountPct = useMemo13(() => {
     if (!hasBaseline) return null;
     const volumeMultiplier = 1 + volumeDeltaPct / 100;
     const baselineGrossApprox = baseline.net > 0 ? baseline.net : 0;
@@ -134004,7 +134414,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
 
 // .pnl-src/src/pnl/BreakevenRoasCalculator.jsx
 init_define_import_meta_env();
-import { useState as useState33, useMemo as useMemo13, useEffect as useEffect25, Fragment as Fragment19 } from "react";
+import { useState as useState33, useMemo as useMemo14, useEffect as useEffect26, Fragment as Fragment19 } from "react";
 init_authFetch();
 import { Fragment as Fragment20, jsx as jsx46, jsxs as jsxs42 } from "react/jsx-runtime";
 var sndRatesPromise2 = null;
@@ -134146,7 +134556,7 @@ function ReferenceProductPicker({ productGroups, onApply }) {
   const [search, setSearch] = useState33("");
   const [open, setOpen] = useState33(false);
   const [highlightIdx, setHighlightIdx] = useState33(0);
-  const suggestions = useMemo13(() => {
+  const suggestions = useMemo14(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return productGroups.filter((p) => p.sku.toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || (p.subCategory || "").toLowerCase().includes(q)).slice(0, 8);
@@ -134227,7 +134637,7 @@ function ReferenceProductPicker({ productGroups, onApply }) {
 }
 function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
   const [slabs, setSlabs] = useState33(null);
-  useEffect25(() => {
+  useEffect26(() => {
     loadSndRates2().then(setSlabs);
   }, []);
   const [mode, setMode] = useState33("new");
@@ -134261,13 +134671,13 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
       setGstPct(GST_PRESETS.reduce((best, g) => Math.abs(g - effective) < Math.abs(best - effective) ? g : best, GST_PRESETS[0]));
     }
   };
-  const mrp = useMemo13(() => {
+  const mrp = useMemo14(() => {
     if (listingPrice === "" || listingPrice == null) return null;
     const raw = listingPrice * 1.8;
     const rounded = Math.round(raw / 500) * 500;
     return rounded - 1;
   }, [listingPrice]);
-  const sellingPrice = useMemo13(() => {
+  const sellingPrice = useMemo14(() => {
     if (listingPrice === "" || discountPct === "") return 0;
     return listingPrice * (1 - discountPct / 100);
   }, [listingPrice, discountPct]);
@@ -134277,8 +134687,8 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
     exchangePct: (ePct || 0) / 100,
     cancelPct: (cPct || 0) / 100
   });
-  const outcomePcts = useMemo13(() => buildOutcomePcts(rtoPct, cancelPct, cirPct, exchangePct), [rtoPct, cancelPct, cirPct, exchangePct]);
-  const waterfall = useMemo13(() => {
+  const outcomePcts = useMemo14(() => buildOutcomePcts(rtoPct, cancelPct, cirPct, exchangePct), [rtoPct, cancelPct, cirPct, exchangePct]);
+  const waterfall = useMemo14(() => {
     if (!slabs || !sellingPrice) return null;
     return perUnitWaterfall({
       sellingPriceIncGst: sellingPrice,
@@ -134344,7 +134754,7 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
     setExchangePct(0);
     setResetSignal((s) => s + 1);
   };
-  useEffect25(() => {
+  useEffect26(() => {
     if (!phone) return;
     const snap = { savedScenarios, productName, listingPrice, discountPct, cogs, weightGm, gstPct, rtoPct, cancelPct, cirPct, exchangePct };
     setPnlToolReset(() => {
@@ -134600,7 +135010,7 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
 function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
   const [openId, setOpenId] = useState33(null);
   const sheetOpen = phone && scenarios.some((x) => x.id === openId);
-  useEffect25(() => {
+  useEffect26(() => {
     if (!sheetOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -134799,7 +135209,7 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
 
 // .pnl-src/src/pnl/B2BCostingCalculator.jsx
 init_define_import_meta_env();
-import { useState as useState34, useMemo as useMemo14 } from "react";
+import { useState as useState34, useMemo as useMemo15 } from "react";
 import { Fragment as Fragment21, jsx as jsx47, jsxs as jsxs43 } from "react/jsx-runtime";
 var DEFAULT_ASSUMPTIONS = {
   inboundRatePct: 10,
@@ -134899,7 +135309,7 @@ function ProductPicker({ productGroups, onApply, initialName = "" }) {
   const [search, setSearch] = useState34(initialName);
   const [open, setOpen] = useState34(false);
   const [highlightIdx, setHighlightIdx] = useState34(0);
-  const suggestions = useMemo14(() => {
+  const suggestions = useMemo15(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return productGroups.filter((p) => p.sku.toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || (p.subCategory || "").toLowerCase().includes(q)).slice(0, 8);
@@ -135056,7 +135466,7 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
   const addExtraCost = () => setExtraCosts((prev) => [...prev, newExtraCostRow()]);
   const updateExtraCost = (id, next) => setExtraCosts((prev) => prev.map((r) => r.id === id ? next : r));
   const removeExtraCost = (id) => setExtraCosts((prev) => prev.filter((r) => r.id !== id));
-  const result = useMemo14(() => {
+  const result = useMemo15(() => {
     const cogs = parseFloat(cogsPerUnit);
     const weight = parseFloat(volWeightKg);
     const listing = parseFloat(listingPrice);
@@ -135321,7 +135731,7 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
 // .pnl-src/src/pnl/POApprovalChecker.jsx
 init_define_import_meta_env();
 var XLSX = __toESM(require_xlsx(), 1);
-import { useState as useState35, useMemo as useMemo15, useEffect as useEffect26, useRef as useRef24 } from "react";
+import { useState as useState35, useMemo as useMemo16, useEffect as useEffect27, useRef as useRef24 } from "react";
 init_authFetch();
 import { Fragment as Fragment22, jsx as jsx48, jsxs as jsxs44 } from "react/jsx-runtime";
 var sndRatesPromise3 = null;
@@ -135614,7 +136024,7 @@ function ProductPicker2({ productGroups, onApply }) {
   const [search, setSearch] = useState35("");
   const [open, setOpen] = useState35(false);
   const [highlightIdx, setHighlightIdx] = useState35(0);
-  const suggestions = useMemo15(() => {
+  const suggestions = useMemo16(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return productGroups.filter((p) => p.sku.toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || (p.subCategory || "").toLowerCase().includes(q)).slice(0, 8);
@@ -135805,7 +136215,7 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
 }
 function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = null }) {
   const [sndRateSlabs, setSndRateSlabs] = useState35(null);
-  useEffect26(() => {
+  useEffect27(() => {
     loadSndRates3().then(setSndRateSlabs);
   }, []);
   const [customerName, setCustomerName] = useState35("");
@@ -135841,7 +136251,7 @@ function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = nul
     setLogisticsMode("courier");
     setFtlPtlTotalCost("");
   };
-  useEffect26(() => {
+  useEffect27(() => {
     if (!phone) return;
     const snap = { customerName, lines, softwareCostPerUnit, sellingIncentivePct, assetCost, minProfitPct, logisticsMode, ftlPtlTotalCost };
     setPnlToolReset(() => {
@@ -135931,7 +136341,7 @@ Process the other ${good.length} row(s)?`)) return;
     XLSX.writeFile(wb, "po_approval_bulk_results.xlsx");
   };
   const usualCm1 = lines.filter((l) => l.productKey && offlineCm1?.[l.productKey] != null).map((l) => ({ name: l.productName, pct: offlineCm1[l.productKey] }));
-  const result = useMemo15(() => computePOResult(
+  const result = useMemo16(() => computePOResult(
     { lines, softwareCostPerUnit, sellingIncentivePct, assetCost, minProfitPct, logisticsMode, ftlPtlTotalCost },
     sndRateSlabs
   ), [lines, softwareCostPerUnit, sellingIncentivePct, assetCost, sndRateSlabs, minProfitPct, logisticsMode, ftlPtlTotalCost]);
@@ -136608,12 +137018,12 @@ function d2cOverallRows(sh, subCatDataAll, subChannelMap) {
 
 // .pnl-src/src/responsive/UndoToast.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect27 } from "react";
+import { useEffect as useEffect28 } from "react";
 import { createPortal as createPortal8 } from "react-dom";
 import { jsx as jsx49, jsxs as jsxs45 } from "react/jsx-runtime";
 function UndoToast({ toast, onDone }) {
   const M8 = C.m;
-  useEffect27(() => {
+  useEffect28(() => {
     if (!toast) return;
     const t = setTimeout(onDone, 5e3);
     return () => clearTimeout(t);
@@ -136904,22 +137314,22 @@ function loadPnlPrev(loadPeriod, key, start, end) {
   return pnlPrevCache.get(key);
 }
 var PREV_SS = "pnl.prev3.";
-var readPrevSummary = (sig) => {
+var readPrevSummary = (sig2) => {
   try {
-    const v = sessionStorage.getItem(PREV_SS + sig);
+    const v = sessionStorage.getItem(PREV_SS + sig2);
     return v ? JSON.parse(v) : null;
   } catch {
     return null;
   }
 };
-var writePrevSummary = (sig, v) => {
+var writePrevSummary = (sig2, v) => {
   try {
-    sessionStorage.setItem(PREV_SS + sig, JSON.stringify(v));
+    sessionStorage.setItem(PREV_SS + sig2, JSON.stringify(v));
   } catch {
   }
 };
 function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
-  const data = useMemo16(() => withD2cChannelNet(dataIn), [dataIn]);
+  const data = useMemo17(() => withD2cChannelNet(dataIn), [dataIn]);
   const PNL_KEY_MAP = { "all": "pnl:all", "shopify": "pnl:shopify", "ebo": "pnl:ebo", "amazon": "pnl:amazon", "flipkart": "pnl:flipkart", "blinkit": "pnl:blinkit", "cred": "pnl:cred", "firstcry": "pnl:firstcry", "instamart": "pnl:instamart", "zepto": "pnl:zepto", "myntra": "pnl:myntra", "international": "pnl:international", "offline": "pnl:offline" };
   const allowedPnlTabs = PNL_TABS.filter((t) => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]));
   const [activeTabLocal, setActiveTabLocal] = useState36("all");
@@ -136949,27 +137359,27 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const setD2cSubCh = setD2cSubChProp || setD2cSubChLocal;
   const toolStore = usePnlTool();
   const pnlDetailReady = useDetailReady();
-  useEffect28(() => {
+  useEffect29(() => {
     if (summaryOnly) return;
     const backLabel = activeTab === "offline" ? "Offline" : PNL_TABS.find((t) => t.id === activeTab)?.label || "P&L";
     setPnlTool(phoneHeader && activeTool ? { id: activeTool, title: TOOL_TITLES[activeTool], backLabel, onBack: () => setActiveTool(null) } : null);
   }, [summaryOnly, phoneHeader, activeTool, activeTab]);
-  useEffect28(() => () => {
+  useEffect29(() => () => {
     if (!summaryOnly) setPnlTool(null);
   }, [summaryOnly]);
   const [sndRates, setSndRates] = useState36(null);
   const [cogsState, setCogsState] = useState36({ map: null, failed: false });
   const cogsMonthlyMap = cogsState.map;
-  useEffect28(() => {
+  useEffect29(() => {
     loadSndRates4().then(setSndRates);
   }, []);
-  const prevPeriodRange = useMemo16(() => prevRange(filters?.start, filters?.end), [filters?.start, filters?.end]);
+  const prevPeriodRange = useMemo17(() => prevRange(filters?.start, filters?.end), [filters?.start, filters?.end]);
   const prevKey = !summaryOnly && loadPeriod && prevPeriodRange ? `${prevPeriodRange.start}:${prevPeriodRange.end}:${JSON.stringify({ ...filters, start: void 0, end: void 0 })}` : null;
   const [prevPayload, setPrevPayload] = useState36({ key: null, data: null, status: "loading" });
   const viewSig = `${prevKey}|${activeTab}|${amzChannelView}|${offlineSub}|${d2cSubCh}`;
   const cachedPrevSummary = prevKey ? readPrevSummary(viewSig) : null;
   const needPrevPayload = !!prevKey && !cachedPrevSummary;
-  useEffect28(() => {
+  useEffect29(() => {
     if (!needPrevPayload) return;
     let cancelled2 = false;
     loadPnlPrev(loadPeriod, prevKey, prevPeriodRange.start, prevPeriodRange.end).then((d) => {
@@ -136984,7 +137394,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const prevView = prevPayload.key === prevKey ? prevPayload : { status: "loading", data: null };
   const [prevSummaryRaw, setPrevSummaryRaw] = useState36(null);
   const prevSummary2 = !prevKey ? { status: "off" } : cachedPrevSummary ? { status: "ready", ...cachedPrevSummary } : prevView.status === "error" ? { status: "error" } : prevSummaryRaw?.sig === viewSig ? { status: "ready", ...prevSummaryRaw.values } : { status: "loading" };
-  useEffect28(() => {
+  useEffect29(() => {
     if (!filters?.start || !filters?.end) return;
     let off = false;
     loadCogsMonthly(filters.start, filters.end).then((r) => {
@@ -136995,7 +137405,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     };
   }, [filters?.start, filters?.end]);
   const [offlineCostsRaw, setOfflineCostsRaw] = useState36(null);
-  useEffect28(() => {
+  useEffect29(() => {
     if (!filters?.start || !filters?.end || activeTab !== "offline") return;
     let cancelled2 = false;
     const startMonth = filters.start.slice(0, 7) + "-01";
@@ -137009,7 +137419,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       cancelled2 = true;
     };
   }, [activeTab, filters?.start, filters?.end]);
-  const offlineCosts = useMemo16(() => {
+  const offlineCosts = useMemo17(() => {
     if (!offlineCostsRaw) return null;
     if (offlineCostsRaw.noData) return { noData: true };
     const t = offlineCostsRaw.teams;
@@ -137027,7 +137437,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       misc: { cm2: 0, cm3: 0, ebitda: 0 }
     };
   }, [offlineCostsRaw]);
-  const shSkuWeightSlab = useMemo16(() => {
+  const shSkuWeightSlab = useMemo17(() => {
     const rows = data?.shopify?.skuCostRows;
     if (!rows?.length) return {};
     const totals = {};
@@ -137044,8 +137454,8 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return out;
   }, [data]);
-  const shSkuWeightGm = useMemo16(() => data?.shopify?.skuWeightGm || {}, [data]);
-  const shSkuWeightBuckets = useMemo16(() => {
+  const shSkuWeightGm = useMemo17(() => data?.shopify?.skuWeightGm || {}, [data]);
+  const shSkuWeightBuckets = useMemo17(() => {
     const rows = data?.shopify?.skuCostRows;
     if (!rows?.length) return {};
     const bySku = {};
@@ -137065,8 +137475,8 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return out;
   }, [data]);
-  const shResolvedRatesBySku = useMemo16(() => shopifyRatesBySku(data?.shopify, d2cSubCh === "Mobility" ? "mobility" : d2cSubCh === "MyFrido" ? "myfrido" : "notIntl"), [data, d2cSubCh]);
-  const shSkuCosts = useMemo16(() => {
+  const shResolvedRatesBySku = useMemo17(() => shopifyRatesBySku(data?.shopify, d2cSubCh === "Mobility" ? "mobility" : d2cSubCh === "MyFrido" ? "myfrido" : "notIntl"), [data, d2cSubCh]);
+  const shSkuCosts = useMemo17(() => {
     const rows = data?.shopify?.skuCostRows;
     if (!sndRates || !rows?.length) return {};
     const bySku = {};
@@ -137105,14 +137515,14 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return bySku;
   }, [sndRates, data, d2cSubCh, shResolvedRatesBySku, shSkuWeightSlab, shSkuWeightBuckets]);
-  const shSndBySku = useMemo16(() => {
+  const shSndBySku = useMemo17(() => {
     const out = {};
     Object.entries(shSkuCosts).forEach(([sku, c]) => {
       out[sku] = (c.logistics || 0) + (c.fulfilment || 0) + (c.paymentGw || 0) + (c.softwareFee || 0);
     });
     return out;
   }, [shSkuCosts]);
-  const eboSkuWeightSlab = useMemo16(() => {
+  const eboSkuWeightSlab = useMemo17(() => {
     const rows = data?.ebo?.skuCostRows;
     if (!rows?.length) return {};
     const totals = {};
@@ -137129,7 +137539,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return out;
   }, [data]);
-  const eboSkuWeightBuckets = useMemo16(() => {
+  const eboSkuWeightBuckets = useMemo17(() => {
     const rows = data?.ebo?.skuCostRows;
     if (!rows?.length) return {};
     const bySku = {};
@@ -137149,9 +137559,9 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return out;
   }, [data]);
-  const eboResolvedRatesBySku = useMemo16(() => eboRatesBySku(data?.ebo), [data]);
+  const eboResolvedRatesBySku = useMemo17(() => eboRatesBySku(data?.ebo), [data]);
   const EBO_SND_SCALE = 0.85;
-  const eboSkuCosts = useMemo16(() => {
+  const eboSkuCosts = useMemo17(() => {
     if (!sndRates) return {};
     const bySku = {};
     Object.entries(eboResolvedRatesBySku).forEach(([sku, r]) => {
@@ -137178,7 +137588,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return bySku;
   }, [sndRates, eboResolvedRatesBySku, eboSkuWeightSlab, eboSkuWeightBuckets]);
-  const eboSndBySku = useMemo16(() => {
+  const eboSndBySku = useMemo17(() => {
     const out = {};
     Object.entries(eboSkuCosts).forEach(([sku, c]) => {
       out[sku] = ((c.logistics || 0) + (c.fulfilment || 0) + (c.paymentGw || 0) + (c.softwareFee || 0)) * EBO_SND_SCALE;
@@ -137186,7 +137596,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     return out;
   }, [eboSkuCosts]);
   const EBO_STORE_SPEND_RATE = 0.015;
-  const storePnLRows = useMemo16(() => {
+  const storePnLRows = useMemo17(() => {
     const storeRows = data?.ebo?.storeRows;
     if (!storeRows?.length) return [];
     const skuCostRows = data?.ebo?.storeSkuCostRows || [];
@@ -137331,7 +137741,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     const isStockist = sc?.startsWith("Stockist");
     return isB2B || isStockist;
   };
-  const offSndBySku = useMemo16(() => {
+  const offSndBySku = useMemo17(() => {
     const rows = data?.offline?.skuRows;
     if (!rows?.length || !sndRates) return {};
     const isB2B = (sc) => sc === "Shopify B2B" || sc?.startsWith("Offline_B2B");
@@ -137357,7 +137767,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return out;
   }, [data, offlineSub, sndRates]);
-  const offlineSkuWeightGm = useMemo16(() => {
+  const offlineSkuWeightGm = useMemo17(() => {
     const rows = data?.offline?.skuRows;
     if (!rows?.length) return {};
     const out = {};
@@ -137368,7 +137778,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   }, [data]);
   const amzSndBySku = data?.amzSC?.sndBySku;
   const amzVCSndBySku = data?.amzVCMatrix?.sndBySku;
-  const amzAllSndBySku = useMemo16(() => {
+  const amzAllSndBySku = useMemo17(() => {
     const merged = {};
     Object.entries(amzSndBySku || {}).forEach(([sku, v]) => {
       merged[sku] = (merged[sku] || 0) + v;
@@ -137378,7 +137788,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return merged;
   }, [amzSndBySku, amzVCSndBySku]);
-  const amzAdSpendMap = useMemo16(() => {
+  const amzAdSpendMap = useMemo17(() => {
     const productRows2 = (data?.ads?.categoryBreakdown?.productRows || []).filter((r) => r.platform === "Amazon");
     const categoryRows = (data?.ads?.categoryBreakdown?.categoryRows || []).filter((r) => r.platform === "Amazon");
     const productSpendByCat = {};
@@ -137405,7 +137815,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return map;
   }, [data]);
-  const fkAdSpendMap = useMemo16(() => {
+  const fkAdSpendMap = useMemo17(() => {
     const productRows2 = (data?.ads?.categoryBreakdown?.productRows || []).filter((r) => r.platform === "Flipkart");
     const categoryRows = (data?.ads?.categoryBreakdown?.categoryRows || []).filter((r) => r.platform === "Flipkart");
     const productSpendByCat = {};
@@ -137431,7 +137841,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return map;
   }, [data]);
-  const qcAdSpendMap = useMemo16(() => {
+  const qcAdSpendMap = useMemo17(() => {
     const platforms = ["Blinkit", "Zepto", "Instamart"];
     const result = {};
     platforms.forEach((platform) => {
@@ -137463,7 +137873,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return result;
   }, [data]);
-  const channelData = useMemo16(() => {
+  const channelData = useMemo17(() => {
     if (!data) return null;
     const allSubCatData = {};
     Object.entries(data.subCatMap || {}).forEach(([k, v]) => {
@@ -138095,13 +138505,13 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const activeAdSpendMap = activeTab === "amazon" && amzChannelView === "all" ? amzAdSpendMap : activeTab === "shopify" ? data?.pnlAdSpendMap || {} : activeTab === "ebo" ? activeData?.adSpendMap || {} : activeTab === "flipkart" ? fkAdSpendMap : activeTab === "blinkit" || activeTab === "zepto" || activeTab === "instamart" ? qcAdSpendMap[activeTab] : void 0;
   const activeShowMarketing = !(activeTab === "amazon" && (amzChannelView === "sc" || amzChannelView === "vc")) && activeTab !== "international" && activeTab !== "offline";
   const activeIncludeUnmatched = activeTab === "shopify" && d2cSubCh === "all";
-  const daysInRange = useMemo16(() => {
+  const daysInRange = useMemo17(() => {
     if (!filters?.start || !filters?.end) return 1;
     const s = new Date(filters.start), e = new Date(filters.end);
     const days = Math.round((e - s) / 864e5) + 1;
     return days > 0 ? days : 1;
   }, [filters?.start, filters?.end]);
-  const d2cProductList = useMemo16(() => {
+  const d2cProductList = useMemo17(() => {
     const skuData = channelData?.shopify?.skuData;
     if (!skuData) return [];
     const listingPriceBySku = data?.shopify?.listingPriceBySku || {};
@@ -138190,7 +138600,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return rows.sort((a, b) => b.gross - a.gross);
   }, [channelData, cogsMonthlyMap, shSndBySku, data, shSkuWeightSlab, daysInRange]);
-  const d2cProductGroups = useMemo16(() => {
+  const d2cProductGroups = useMemo17(() => {
     const bySubCat = {};
     d2cProductList.forEach((p) => {
       const key = `${p.category}::${p.subCategory}`;
@@ -138273,13 +138683,13 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       adSpend: data?.pnlAdSpendMap?.[g.subCategory] ?? null
     })).sort((a, b) => b.gross - a.gross);
   }, [d2cProductList, daysInRange, data]);
-  const offlineCm1ByProduct = useMemo16(() => {
+  const offlineCm1ByProduct = useMemo17(() => {
     const d = channelData?.offline;
     if (activeTool !== "poApproval" || !d?.subCatData) return null;
     const { allRows } = buildFinancialRows({ subCatData: d.subCatData, skuData: d.skuData, sndBySku: offSndBySku, netScale: d.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end });
     return Object.fromEntries(allRows.filter((r) => r.cm1Pct != null).map((r) => [`${r.cat}::${r.sc}`, r.cm1Pct]));
   }, [activeTool, channelData, offSndBySku, cogsMonthlyMap, filters.start, filters.end]);
-  const offlineProductGroups = useMemo16(() => {
+  const offlineProductGroups = useMemo17(() => {
     const rows = data?.offline?.skuRows;
     if (!rows?.length) return [];
     const bySubCat = {};
@@ -138324,8 +138734,8 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const activeMobilityNetBySubCat = activeTab === "shopify" && (d2cSubCh === "Mobility" || d2cSubCh === "all") ? activeData?.mobilityNetBySubCat || {} : {};
   const activeMobNotListed = newFrame && activeTab === "shopify" && (d2cSubCh === "Mobility" || d2cSubCh === "all") ? mobilityNotListed(data?.shopify) : null;
   const activeNetScale = activeData?.netScale ?? 1;
-  const kpiSummary = useMemo16(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]);
-  const offlinePnl = useMemo16(() => {
+  const kpiSummary = useMemo17(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]);
+  const offlinePnl = useMemo17(() => {
     if (activeTab !== "offline" || !offlineCosts || kpiSummary?.cm1 == null) return null;
     if (offlineCosts.noData) return { cm2: null, cm3: null, ebitda: null, cm2Pct: null, cm3Pct: null, ebitdaPct: null, cm2Costs: 0, cm3Costs: 0, ebitdaCosts: 0 };
     const costs = offlineCosts[offlineSub] || offlineCosts.all;
@@ -138346,7 +138756,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       ebitdaPct: net ? ebitda / net * 100 : null
     };
   }, [activeTab, offlineSub, offlineCosts, kpiSummary]);
-  const cm1BySub = useMemo16(() => {
+  const cm1BySub = useMemo17(() => {
     if (activeTab !== "offline") return null;
     const rows = data?.offline?.skuRows;
     if (!rows?.length || !cogsMonthlyMap || !sndRates) return null;
@@ -138368,7 +138778,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
     return bySub;
   }, [activeTab, data, cogsMonthlyMap, sndRates, filters.start, filters.end]);
-  const channelKpis = useMemo16(() => {
+  const channelKpis = useMemo17(() => {
     if (!(newFrame || withChannelBE || mobileLayout && !summaryOnly) || activeTab !== "all" || !channelData) return null;
     const inputs = {
       shopify: { snd: shSndBySku, ad: data?.pnlAdSpendMap || {} },
@@ -138405,7 +138815,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
   }, [newFrame, withChannelBE, mobileLayout, summaryOnly, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]);
   const chBeSig = withChannelBE && channelKpis && cogsMonthlyMap && sndRates ? JSON.stringify(channelKpis.map((c) => [c.id, c.kpi.cm1, c.kpi.cm1ExcRev, c.margins?.length])) : null;
-  useEffect28(() => {
+  useEffect29(() => {
     if (!chBeSig || !onChannelBE) return;
     onChannelBE({
       channels: Object.fromEntries(channelKpis.map((c) => [c.id, { cm1: c.kpi.cm1 ?? null, cm1ExcRev: c.kpi.cm1ExcRev ?? null }])),
@@ -138419,7 +138829,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       }, {})
     });
   }, [chBeSig]);
-  useEffect28(() => {
+  useEffect29(() => {
     if (!newFrame || activeTab !== "all") return;
     if (d2cSubCh !== "all") setD2cSubCh("all");
     if (amzChannelView !== "all") setAmzChannelView("all");
@@ -138427,7 +138837,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   }, [newFrame, activeTab]);
   const summaryReady = summaryOnly && !!channelData && !!cogsMonthlyMap && !!sndRates && !!activeData;
   const summarySig = summaryReady ? JSON.stringify([activeData.gross, activeData.net, kpiSummary.cogs, kpiSummary.snd, kpiSummary.spend, kpiSummary.cm2]) : null;
-  useEffect28(() => {
+  useEffect29(() => {
     if (!summaryReady || !onSummary) return;
     const rows = {};
     Object.entries(activeData.subCatData || {}).forEach(([cat, scMap]) => Object.entries(scMap).forEach(([sc, d]) => {
@@ -138688,6 +139098,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
             amzView: amzChannelView,
             period: fmtDateRange(filters.start, filters.end),
             cogsFailed: cogsState.failed,
+            mobNotListed: activeMobNotListed,
             overall: activeTab === "all" && channelKpis ? { entries: channelKpis, returnPct: salesMetrics(data).totalReturnPct, cogsLoading: cogsMonthlyMap == null } : null,
             tools: MOBILE_TOOLS[activeTab] || [],
             onTool: (id) => {

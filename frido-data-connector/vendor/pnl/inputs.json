@@ -1,6 +1,6 @@
 {
  "ref": "origin/main",
- "commit": "1f9d4fea89a6b82094bda88e2e287aa7660e315a",
+ "commit": "ec9a81fbece1587484c27e95c2f3d22dc2103955",
  "inputs": [
   {
    "path": "api/_d2cNet.js",
@@ -17,6 +17,18 @@
   {
    "path": "src/DetailGate.jsx",
    "blob": "7b172764eb920ae75568f90beccc4b3499618caa"
+  },
+  {
+   "path": "src/actions/actionModel.js",
+   "blob": "3a39814ff858c46a72591126928d8ac200a86ce4"
+  },
+  {
+   "path": "src/actions/actionsStore.js",
+   "blob": "b3c8a233c1bae8624c588c98306ef0c93a54f30e"
+  },
+  {
+   "path": "src/actions/useActions.js",
+   "blob": "e88ec821b6ee25db79a98dd3b8262cf1a139c812"
   },
   {
    "path": "src/alerts/alertsFeed.js",
@@ -40,7 +52,7 @@
   },
   {
    "path": "src/config/metricTargets.js",
-   "blob": "69c6c95773d0cebc269d9763d93434fcd2a00336"
+   "blob": "bf86d3beeb97d6c0804cb874f1259b74cd335c9c"
   },
   {
    "path": "src/config/mirrorMarkets.js",
@@ -148,11 +160,11 @@
   },
   {
    "path": "src/pnl/PnLMobileView.jsx",
-   "blob": "10711f76616860ce6e642adb69714354f28be274"
+   "blob": "d2e53060a87ee063192e9eb1407df94ded930720"
   },
   {
    "path": "src/pnl/PnLPage.jsx",
-   "blob": "0e8a9c4c89fcea3f32136263f857cee65ccbed4c"
+   "blob": "63593af8f904d0bc9dd3f29163d32b0f63fc179b"
   },
   {
    "path": "src/pnl/PriceSimulator.jsx",
@@ -176,7 +188,7 @@
   },
   {
    "path": "src/pnl/desktop/PnLChannelTabV2.jsx",
-   "blob": "b9763dbdfa1cac5d06fe5c4808c9009c93becafb"
+   "blob": "4287b597760d7c17aa122f9e97fb77bf41c88fde"
   },
   {
    "path": "src/pnl/desktop/PnLFrameV2.jsx",
@@ -213,6 +225,10 @@
   {
    "path": "src/pnl/kpiSummary.js",
    "blob": "1c70ef18138cb10dd232fc3d652ebba896a0f42a"
+  },
+  {
+   "path": "src/pnl/pnlActionRules.js",
+   "blob": "e419cb001d09f94e0a4466ed6332ca638036288f"
   },
   {
    "path": "src/pnl/pnlParityMobile.js",
