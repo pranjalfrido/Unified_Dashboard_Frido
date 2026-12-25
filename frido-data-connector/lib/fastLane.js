@@ -204,6 +204,27 @@ export function formatAnswer(metric, scope, entry) {
 // the fast lane declines every metric from that file, closed months included, and the agent answers live.
 // Sales totals the snapshot does not hold (a week, a quarter, FY26, YTD, any range) come from the daily sales grid when the
 // caller passes one (lib/fastPath.js loads it with a time budget); without it the answer is { ok: false, needsGrid: true }.
+// Data age of an entry's source file in hours, against that file's limit (lib/snapshot.js maxAgeHours).
+function entryAge(snap, entry, now) {
+  const asOf = snap.sources?.[entry.source]?.asOf || entry.asOf;
+  const h = (now.getTime() - new Date(asOf).getTime()) / 3600e3;
+  return { h, limit: maxAgeHours(entry.source), stale: !(h <= maxAgeHours(entry.source)) };
+}
+// One day's gross for a channel for the not-posted check (item F1): the snapshot only while its file is within its limit,
+// otherwise the daily grid; null when neither is usable — a stale file is never read as "not posted".
+function dayValueFn(snap, grid, now) {
+  const probe = Object.values(snap.entries || {}).find(e => e && e.source === 'pnl-data' && !e.carried);
+  const snapFresh = !probe || !entryAge(snap, probe, now).stale;
+  if (!snapFresh && !grid) return null;
+  return (sc, d) => {
+    const e = snapFresh ? snap.entries[entryKey('gross_revenue', sc, d, d)] : null;
+    if (e && !entryAge(snap, e, now).stale) return e.v;
+    return grid ? sumRange(grid, sc, d, d).rev : 0;
+  };
+}
+// "data as of" on a grid answer (item F1): the grid's own build time after its "data to <day>" source
+const withGridAsOf = (text, grid) => (grid?.builtAt ? text.replace(/(Source: Overview \/ Sales · data to [^.\n]+)\./, `$1 · data as of ${istTime(grid.builtAt)}.`) : text);
+
 export function fastAnswer(snap, text, opts = {}) {
   const a = fastAnswerCore(snap, text, opts);
   return a.ok ? withSalesCompare(withNotPosted(a, snap, opts), snap, opts) : a;
@@ -215,7 +236,8 @@ function withSalesCompare(a, snap, { now = new Date(), grid = null, compareGrid 
   const g = compareGrid || grid, r = a.range;
   if (!g || !COMPARE_METRICS.has(a.metric) || !r || r.start === r.end || a.notPosted?.length) return a;
   if (isRecentDay(r.end, now)) {
-    const valueOf = (sc, d) => { const e = snap.entries[entryKey('gross_revenue', sc, d, d)]; return e ? e.v : sumRange(g, sc, d, d).rev; };
+    const valueOf = dayValueFn(snap, g, now);
+    if (!valueOf) return a;
     const todayIst = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
     if (notPostedChannels({ day: r.end, valueOf, scopes: a.scope === 'all' ? undefined : [a.scope], partly: r.end < todayIst }).length) return a;
   }
@@ -230,7 +252,9 @@ const POSTING_METRICS = new Set(['gross_revenue', 'gross_revenue_ex_gst', 'order
 function withNotPosted(a, snap, { now = new Date(), grid = null } = {}) {
   const r = a.range;
   if (!POSTING_METRICS.has(a.metric) || !r || r.start !== r.end || !isRecentDay(r.start, now)) return a;
-  const valueOf = (sc, d) => { const e = snap.entries[entryKey('gross_revenue', sc, d, d)]; return e ? e.v : grid ? sumRange(grid, sc, d, d).rev : 0; };
+  // the not-posted check reads the grid when the answer came from it or the sales file is past its limit; neither → no note
+  const valueOf = a.grid ? (grid ? (sc, d) => sumRange(grid, sc, d, d).rev : null) : dayValueFn(snap, grid, now);
+  if (!valueOf) return a;
   const todayIst = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const list = notPostedChannels({ day: r.start, valueOf, scopes: a.scope === 'all' ? undefined : [a.scope], partly: r.start < todayIst });
   const note = notPostedNote(list, { scope: a.scope, day: r.start });
@@ -253,10 +277,16 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
   if (metric === 'drr') return drrAnswer(snap, q, grid, now);
   const key = range ? entryKey(metric, scope, range.start, range.end) : entryKey(metric, scope, 'now');
   const entry = snap.entries[key];
-  if (!entry && range && GRID_METRICS.has(metric)) {
-    if (!grid) return { ok: false, needsGrid: true, reason: `not in snapshot: ${key} (needs the sales grid)`, metric, scope, range };
+  // item F1 (25 Dec 2026): a sales total whose file is past its limit (pnl-data late on the dashboard) comes from the daily grid
+  // instead of the agent (the agent's "kal ki sales" on 24 Dec left out EBO / Flipkart / Myntra). Grid metrics only, no
+  // breakdown other than the all-channels table the grid answer already gives.
+  const age = entry && !entry.carried ? entryAge(snap, entry, now) : null;
+  const gridOk = !q.breakdown || (q.breakdown === 'channel' && scope === 'all');
+  if (range && GRID_METRICS.has(metric) && (!entry || (age?.stale && gridOk))) {
+    const why = entry ? `stale: ${entry.source} is ${age.h.toFixed(1)} h old (limit ${age.limit} h)` : `not in snapshot: ${key}`;
+    if (!grid) return { ok: false, needsGrid: true, reason: `${why} (needs the sales grid)`, metric, scope, range };
     const g = gridAnswer({ metric, scope, range, grid });
-    return g.ok ? { ok: true, text: g.text, metric, scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true } : { ok: false, reason: g.reason, metric, scope, range };
+    return g.ok ? { ok: true, text: withGridAsOf(g.text, grid), metric, scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true, ...(entry ? { staleFallback: why } : {}) } : { ok: false, reason: entry ? `${why}; grid: ${g.reason}` : g.reason, metric, scope, range };
   }
   if (!entry && range && metric === 'total_ad_spend' && scope === 'all' && snap.adsDaily && !q.breakdown?.match?.(/^(?:category|product|sku)$/)) {
     const a = adsRangeAnswer(snap, range, norm.text, now);
@@ -266,11 +296,8 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
   // Carried month-end entries are not served: shipment statuses (delivered, RTO, NDR …) keep moving for weeks after the
   // month closes (Nov NDR: 21.55 % in the 1 Dec file, 22.2 % on the live page later). The agent fetches them live.
   if (entry.carried) return { ok: false, reason: `month-end copy only (statuses still moving): ${key}`, metric, scope, range };
-  const src = snap.sources?.[entry.source];
-  const srcAsOf = src?.asOf || entry.asOf;
-  const ageH = (now.getTime() - new Date(srcAsOf).getTime()) / 3600e3;
-  const limit = maxAgeHours(entry.source);
-  if (!(ageH <= limit)) return { ok: false, reason: `stale: ${entry.source} is ${ageH.toFixed(1)} h old (limit ${limit} h)`, metric, scope, range };
+  const { h: ageH, limit, stale } = age;
+  if (stale) return { ok: false, reason: `stale: ${entry.source} is ${ageH.toFixed(1)} h old (limit ${limit} h)`, metric, scope, range };
   if (q.breakdown) {
     const head = entry.rowHead?.[0];
     const want = BREAK_HEAD[q.breakdown];
@@ -327,7 +354,7 @@ function drrAnswer(snap, q, grid, now) {
   }
   if (!grid) return { ok: false, needsGrid: true, reason: `not in snapshot: ${key} (needs the sales grid)`, metric: 'drr', scope, range };
   const a = gridAnswer({ metric: 'drr', scope, range, grid });
-  return a.ok ? { ok: true, text: a.text, metric: 'drr', scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true } : { ok: false, reason: a.reason, metric: 'drr', scope, range };
+  return a.ok ? { ok: true, text: withGridAsOf(a.text, grid), metric: 'drr', scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true } : { ok: false, reason: a.reason, metric: 'drr', scope, range };
 }
 
 // criticalLowAnswer lives in lib/inventoryProducts.js (the stock tool uses it too, item E2); re-exported here.

@@ -426,6 +426,9 @@ const EXPECT = {
   388: "null",   // B12: definition question
   389: "null",   // E2: critical low stock (point in time)
   390: "yesterday 2026-12-14..2026-12-14",   // E3: kal ki sales
+  391: "yesterday 2026-12-14..2026-12-14",   // F1: kal ki sales on a stale file → grid
+  392: "yesterday 2026-12-14..2026-12-14",   // F1: D2C yesterday on a stale file → grid
+  393: "mtd 2026-12-01..2026-12-14",   // F1: MTD on a stale file → grid
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
