@@ -99,6 +99,31 @@ export async function fetchStaticText(name, { fetchImpl = fetch, timeoutMs = 120
   return typeof r.text === 'function' ? r.text() : r.json();
 }
 
+// Conditional download (item F2, 25 Dec 2026): sends the copy's ETag / Last-Modified, so an unchanged file comes back as 304 with
+// no body. { status: 200 | 304 | 404, body, etag, lastModified }.
+export async function fetchStaticConditional(name, { fetchImpl = fetch, timeoutMs = 120000, etag = null, lastModified = null } = {}) {
+  const headers = { ...dashAuth(), ...(etag ? { 'If-None-Match': etag } : {}), ...(lastModified ? { 'If-Modified-Since': lastModified } : {}) };
+  const r = await fetchImpl(`${DASH}/${name}.json`, { headers, signal: AbortSignal.timeout(timeoutMs) });
+  const h = k => (typeof r.headers?.get === 'function' ? r.headers.get(k) : null) || null;
+  if (r.status === 304) return { status: 304, body: null, etag: h('etag') || etag, lastModified: h('last-modified') || lastModified };
+  if (r.status === 404) return { status: 404, body: null };
+  if (!r.ok) throw new Error(`${name}.json returned ${r.status}`);
+  return { status: 200, body: await (typeof r.text === 'function' ? r.text() : r.json()), etag: h('etag'), lastModified: h('last-modified') };
+}
+
+// data-status.json (written by the dashboard job every run): the real run time of every data file. The job commits a data file
+// only when its content changed, so a file's own asOf can be hours old while its data is current. Puts the status entry's
+// stamps into the parsed file (same overlay as the dashboard, src/dataStatus.js applyStamps). Mutates and returns data.
+export function applyStatusStamps(data, entry) {
+  if (!entry || !data || typeof data !== 'object') return data;
+  for (const [path, v] of Object.entries(entry)) {
+    const parts = path.split('.'), last = parts.pop();
+    let o = data; for (const q of parts) { o = o?.[q]; if (!o || typeof o !== 'object') break; }
+    if (o && typeof o === 'object' && !Array.isArray(o) && last in o) o[last] = v;
+  }
+  return data;
+}
+
 export async function fetchEndpoint(endpoint, params) {
   // (The old key used JSON.stringify(params, sortedTopLevelKeys), whose replacer list also dropped nested keys.)
   const key = cacheKey(endpoint, params);
@@ -124,11 +149,7 @@ export async function fetchEndpoint(endpoint, params) {
       try {
         const sr = await fetch(`${DASH}/data-status.json`, { headers: dashAuth(), signal: AbortSignal.timeout(15000) });
         const entry = sr.ok ? (await sr.json())?.files?.[`${endpoint}.json`] : null;
-        if (entry && data && typeof data === 'object') for (const [path, v] of Object.entries(entry)) {
-          const parts = path.split('.'), last = parts.pop();
-          let o = data; for (const q of parts) { o = o?.[q]; if (!o || typeof o !== 'object') break; }
-          if (o && typeof o === 'object' && !Array.isArray(o) && last in o) o[last] = v;
-        }
+        applyStatusStamps(data, entry);
       } catch { /* no status file: the file's own stamps */ }
     }
     lru(key, data, text.length);

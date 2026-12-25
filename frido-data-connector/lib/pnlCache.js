@@ -44,6 +44,13 @@ export function warmTabs(env = process.env) {
 }
 
 export const WARM_FILES = new Set(['pnl-data', 'pnl-data-lastmonth']);
+// item F2 (25 Dec 2026): the snapshot no longer downloads a P&L file whose content has not changed (data-status time unmoved,
+// or a 304). Its warm summaries are still the file's numbers: they are kept (timer restarted) and take the file's newer run time.
+export function touchWarm(name, asOf = null, now = Date.now()) {
+  let n = 0;
+  for (const hit of cache.values()) if (hit.source === 'warm' && hit.file === name) { hit.at = now; if (asOf) hit.asOf = asOf; n++; }
+  return n;
+}
 
 // Called by the snapshot build (lib/snapshotLive.js) with each parsed pnl-data payload. Returns a small report for the build log.
 export async function warmFromPayload(name, data, run, { tabs = warmTabs(), timeoutMs = 60000 } = {}) {
@@ -55,7 +62,7 @@ export async function warmFromPayload(name, data, run, { tabs = warmTabs(), time
     if (Date.now() - t0 > timeoutMs) { failed.push(`${tab}: skipped (time)`); continue; }
     try {
       const summary = await run({ tab, start, end, data });
-      if (summary) { pnlCachePut(tab, start, end, { summary, asOf, source: 'warm' }); done.push(tab); }
+      if (summary) { pnlCachePut(tab, start, end, { summary, asOf, source: 'warm', file: name }); done.push(tab); }
     } catch (e) {
       failed.push(`${tab}: ${String(e?.message || e).slice(0, 80)}`);
     }

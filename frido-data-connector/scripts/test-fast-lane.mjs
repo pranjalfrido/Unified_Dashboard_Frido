@@ -198,8 +198,8 @@ const f2 = fastAnswer(snapD2, "last month's gross revenue", { now: late });
 check('stale hourly source declines closed months too (pnl-data-lastmonth)', !f2.ok && /stale: pnl-data-lastmonth/.test(f2.reason), f2.reason);
 const f3 = fastAnswer(snapD2, "last month's RTO %", { now: late });
 check('daily last-month logistics file still fresh at 4.7 h', f3.ok, f3.reason);
-const f4 = fastAnswer(snapD2, "last month's RTO %", { now: new Date('2026-12-16T05:00:00Z') });
-check('daily file stale after 27 h', !f4.ok && /stale: logistics-data-forward-lastmonth/.test(f4.reason), f4.reason);
+const f4 = fastAnswer(snapD2, "last month's RTO %", { now: new Date('2026-12-16T09:00:00Z') });
+check('daily file stale after its 30 h limit (~31 h)', !f4.ok && /stale: logistics-data-forward-lastmonth/.test(f4.reason), f4.reason);
 const noLm = buildSnapshot({ ...dec15, 'logistics-data-forward-lastmonth': null });
 check('missing last-month file is listed as missing, nothing breaks', noLm.sources['logistics-data-forward-lastmonth']?.missing === true && fastAnswer(noLm, 'RTO % this month', { now: NOW }).ok);
 
@@ -219,9 +219,9 @@ const cac2 = fastAnswer(live2.snap, "last month's CAC", { now: NOW });
 check('kept copy: failing source → status kept_previous, error logged', live2.report['customer-data']?.status === 'kept_previous' && !!live2.errors['customer-data'] && live2.snap.sources['customer-data']?.kept === true, JSON.stringify(live2.report['customer-data']));
 check('kept copy: fast lane still answers, with the copy\'s own data time', cac2.ok && cac2.text.includes(`data as of ${istTime(dec15['customer-data'].asOf)}`), cac2.reason || cac2.text?.slice(-120));
 check('kept copy: same entry count as the good build', live2.snap.count === live.snap.count, `${live2.snap.count} vs ${live.snap.count}`);
-const cacOld = fastAnswer(live2.snap, "last month's CAC", { now: new Date(Date.parse(dec15['customer-data'].asOf) + 3.2 * 3600e3) });
-check('kept copy older than 3 h → declined (agent answers live)', !cacOld.ok && /stale: customer-data/.test(cacOld.reason), cacOld.reason);
-check('hourly sources: 3 h limit; daily last-month file: 25.25 h', maxAgeHours('pnl-data') === 3 && maxAgeHours('customer-data') === 3 && maxAgeHours('logistics-data-forward-lastmonth') === 25.25);
+const cacOld = fastAnswer(live2.snap, "last month's CAC", { now: new Date(Date.parse(dec15['customer-data'].asOf) + 30.2 * 3600e3) });
+check('kept copy older than its limit (customer-data: 30 h) → declined (agent answers live)', !cacOld.ok && /stale: customer-data/.test(cacOld.reason), cacOld.reason);
+check('hourly sources: 3 h limit; daily files (customer, returns, last-month logistics): 30 h', maxAgeHours('pnl-data') === 3 && maxAgeHours('inv-data-7d') === 3 && maxAgeHours('customer-data') === 30 && maxAgeHours('return-analysis-data') === 30 && maxAgeHours('logistics-data-forward-lastmonth') === 30);
 check('P&L files get a 300 s download timeout, others the 120 s default', SOURCES['pnl-data'].timeoutMs === 300000 && SOURCES['pnl-data-lastmonth'].timeoutMs === 300000 && !SOURCES['customer-data'].timeoutMs);
 _resetForTest(null);
 rmSync(SNAP_DIR, { recursive: true, force: true }); // no memory copy and no disk copy

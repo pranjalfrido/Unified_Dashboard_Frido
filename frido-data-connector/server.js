@@ -72,8 +72,8 @@ import { contextUserTexts } from './lib/chatContext.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
-import { startSnapshotSchedule, setPayloadHook } from './lib/snapshotLive.js';
-import { warmFromPayload, warmTabs, warmLikeForLike } from './lib/pnlCache.js';
+import { startSnapshotSchedule, setPayloadHook, setUnchangedHook } from './lib/snapshotLive.js';
+import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
 import { createWhatsApp, captureRes } from './lib/whatsapp.js';
 import { lookupNumber } from './lib/waAccess.js';
@@ -1560,6 +1560,7 @@ httpServer.listen(PORT, () => {
     }
     return daily || warm ? { ...(warm || {}), ...(daily ? { sales_daily: daily } : {}) } : null;
   });
+  setUnchangedHook((name, asOf) => touchWarm(name, asOf));   // unchanged P&L file: keep its warm summaries
   if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
   // daily sales grid (lib/salesGrid.js): built now in the background (~8 s, ~1 GB read), then every 3 h on use; feeds the fast lane's
   // long-range totals and the /api/bq long-range guard. NAVAI_GRID=0 turns it off (both then answer "not available right now").

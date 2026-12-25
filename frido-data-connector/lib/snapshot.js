@@ -303,18 +303,21 @@ export const SOURCES = {
   'pnl-data': { refreshH: 1, build: salesEntries, timeoutMs: 300000 },
   'logistics-data-forward': { refreshH: 1, build: logisticsEntries },
   // D2 (dashboard branch feature/logistics-lastmonth-file): last full month from the live endpoint, rewritten daily.
-  'logistics-data-forward-lastmonth': { refreshH: 24, build: logisticsEntries, optional: true },
-  'customer-data': { refreshH: 1, build: customerEntries },
-  'return-analysis-data': { refreshH: 1, build: returnEntries },
+  'logistics-data-forward-lastmonth': { refreshH: 24, maxAgeH: 30, build: logisticsEntries, optional: true },
+  // item F2 (25 Dec 2026): the customer and return-analysis views change slowly and the job's view step is non-fatal (a failed
+  // run keeps the previous file), so they are treated as daily files: 30 h, not 3 h.
+  'customer-data': { refreshH: 24, maxAgeH: 30, build: customerEntries },
+  'return-analysis-data': { refreshH: 24, maxAgeH: 30, build: returnEntries },
   'inv-data-7d': { refreshH: 1, build: inventoryEntries },
   // item B11 (24 Dec 2026): the Ads page's rolling 90-day file (ads.daily = spend per platform per day). Any range inside its
   // window is answered from it, the same way the Ads page slices it. Rewritten a few times a day, so a 12 h refresh.
   'ads-data': { refreshH: 12, build: adsEntries, optional: true },
 };
 export const SNAPSHOT_FILES = Object.keys(SOURCES);
-// Hourly files: 3 h (a kept copy from a failed download is still served for up to 3 h, with its own data time); the daily
-// last-month logistics file: 24 h + 1.25 h.
-export const maxAgeHours = name => Math.max(3, (SOURCES[name]?.refreshH ?? 1) + 1.25);
+// Per-file limit: SOURCES[name].maxAgeH when set (daily files: 30 h), else refresh + 1.25 h with a 3 h floor (hourly files: 3 h;
+// a kept copy from a failed download is still served for up to 3 h, with its own data time). The as-of time is the file's real
+// run time from data-status.json when the dashboard has it (lib/snapshotLive.js), not the time stamped inside the file.
+export const maxAgeHours = name => SOURCES[name]?.maxAgeH ?? Math.max(3, (SOURCES[name]?.refreshH ?? 1) + 1.25);
 
 export function sourceMeta(d) {
   if (!d) return { missing: true };

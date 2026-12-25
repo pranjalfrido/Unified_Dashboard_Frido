@@ -104,7 +104,7 @@ try {
   await L.refreshSnapshot({ fetchImpl: counting });
 } finally { Date.now = realNow; }
 bl = builtLogs().at(-1);
-check('after 10 min: only the stale part is downloaded', fetched.length === 1 && fetched[0] === 'inv-data-7d', fetched.join(','));
+check('after 10 min: only the stale part is downloaded (plus the small data-status.json)', fetched.filter(n => n !== 'data-status').join(',') === 'inv-data-7d', fetched.join(','));
 check('after retry: stock fresh, other parts kept, log says retry_only', L.staleParts(L._current()).stale.length === 0 && L._current().inventory?.rows?.length > 1000 && !!L._current().adsDaily && bl?.retry_only?.includes('inv-data-7d') && bl.severity === 'INFO', JSON.stringify({ stale: L.staleParts(L._current()).stale, ro: bl?.retry_only, sev: bl?.severity }));
 check('after retry: P&L entries still present', Object.keys(L._current().entries).some(k => k.startsWith('gross_revenue|')));
 
