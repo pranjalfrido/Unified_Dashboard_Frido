@@ -136,6 +136,7 @@ import { usePublishOverviewActions } from './overview/desktop/useTopActions.js'
 import { ActionsPanelHost, ActionsButton, ActionsChip } from './actions/ActionsPanel.jsx'
 import SalesMobileView from './sales/SalesMobileView.jsx'
 import { useSalesActions, SalesActionsProvider } from './sales/useSalesActions.js'
+import { mergePrevDetail } from './sales/prevMerge.js'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
 import { resolvedAggOf, resolvedAggWhere, resolvedBySkuOf } from '../api/_resolvedAgg.js'
 import { DetailGate } from './DetailGate.jsx'
@@ -6435,7 +6436,7 @@ function OverviewPage({ can, sections, accessFailed, hideSalesTrend = false, hid
   const ovLRange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
   const fwdM = useForwardLogistics(ovLRange, ovMobile && !!sec.logistics)
   const revM = useReverseLogistics(ovLRange, ovMobile && !!sec.logistics)
-  usePublishOverviewActions({ data, filters, invSnapshotData, fwd: fwdM, sec, prevState: salesPrevD, enabled: !hideSalesTrend }) // the Actions panel's Overview list (the V2 desktop page publishes its own)
+  usePublishOverviewActions({ data, filters, invSnapshotData, fwd: fwdM, sec, prevLoaders, enabled: !hideSalesTrend }) // the Actions panel's Overview list (the V2 desktop page publishes its own)
 
   // Channel Scorecard, mobile: the desktop cards' own per-channel figures, pre-formatted.
   const scorecardChannels = sortedCh.map(([ch, v]) => {
@@ -16585,10 +16586,8 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
   // when one of them nears the screen (useNeedPrevDetail) and not on page load.
   const [wantPrevDet, setWantPrevDet] = useState(false)
   const needPrevDet = useCallback(() => setWantPrevDet(true), [])
-  const prevDet = useSalesPrev(desktopV2 ? data : null, filters, desktopV2 ? prevLoaders : null, SALES_PREV_DETAILS, wantPrevDet)
-  const prevState = useMemo(() => ({ ...(prevFast.prev && prevDet.prev ? { ...prevFast, prev: { ...prevFast.prev, regionRows: prevDet.prev.regionRows, tierRows: prevDet.prev.tierRows, skuRev: prevDet.prev.skuRev,
-    // channel tabs: each channel's own region / tier / SKU rows come from the detail phase too
-    ch: Object.fromEntries(Object.entries(prevFast.prev.ch || {}).map(([k, v]) => { const dv = prevDet.prev.ch?.[k]; return [k, v && dv ? { ...v, regionRows: dv.regionRows, tierRows: dv.tierRows, skuRev: dv.skuRev, ...(dv.off ? { off: { ...(v.off || {}), ...dv.off } } : {}) } : v] })) } } : prevFast), needDetail: needPrevDet }), [prevFast, prevDet, needPrevDet])
+  const prevDet = useSalesPrev(desktopV2 || phoneSales ? data : null, filters, desktopV2 || phoneSales ? prevLoaders : null, SALES_PREV_DETAILS, wantPrevDet) // phone too: its action list needs the same previous-period rows as the laptop
+  const prevState = useMemo(() => ({ ...mergePrevDetail(prevFast, prevDet), needDetail: needPrevDet }), [prevFast, prevDet, needPrevDet])
   // Action cards on the phone (the desktop layouts compute their own): SalesMobileView reads the list from this context
   const phoneSalesActions = useSalesActions({ enabled: phoneSales && !desktopV2, data, filters, prevState, id: activeTab, offlineSub, amzView: channelView, allowedTabs, pageKey: 'sales-phone' })
 

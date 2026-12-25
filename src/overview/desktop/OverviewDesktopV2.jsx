@@ -47,7 +47,7 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
     })
   })()
   // The Actions panel (top bar button): this page's own live cards go in through the store, the hourly cache is added by the panel itself.
-  usePublishOverviewActions({ data, filters, invSnapshotData, fwd, sec, prevState })
+  usePublishOverviewActions({ data, filters, invSnapshotData, fwd, sec, prevLoaders })
   // A "Needs attention" card that has a matching action opens the panel on it; the others keep their link.
   const panelList = useActionsList({ page: 'overview', can })
   const matchOf = c => actionForAttention(c, panelList)

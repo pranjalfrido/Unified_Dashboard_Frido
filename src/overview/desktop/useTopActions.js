@@ -6,6 +6,7 @@ import { channelReturnPcts } from './overviewDesktopData.js'
 import { salesActionsFor } from '../../sales/salesActionsFor.js'
 import { buildHealthActions } from '../../inventory/inventoryActionRules.js'
 import { usePublishActions } from '../../actions/useActions.js'
+import { useSalesPrevFull } from '../../sales/useSalesPrevFull.js'
 
 // The Overview's own live action cards, computed from the data the Overview already holds (sales, stock snapshot, delivery numbers, "Needs attention").
 // They are published as 'overview-live' for the Actions panel, which adds the hourly cache (/api/actions-summary) for the pages nobody has opened.
@@ -26,7 +27,9 @@ export function overviewOwnActions({ data, filters, invSnapshotData, fwd, sec, p
   return [...attentionToActions(cards.filter(c => !replaced(c)), { chMap: data?.chMap, prevChMap: data?.prevChMap, inv: invSnapshotData, skuRows: data?.skuRows, days }), ...sales, ...stock]
 }
 
-export function usePublishOverviewActions({ data, filters, invSnapshotData, fwd, sec, prevState, enabled = true }) {
+// The Sales rules compare with the previous period's channel and SKU rows (the detail phase), so the hook loads them itself (idle, shared with the Sales page's request).
+export function usePublishOverviewActions({ data, filters, invSnapshotData, fwd, sec, prevLoaders, enabled = true }) {
+  const prevState = useSalesPrevFull({ data, filters, prevLoaders, enabled: enabled && !!sec?.sales })
   const own = useMemo(() => (enabled ? overviewOwnActions({ data, filters, invSnapshotData, fwd, sec, prevState }) : EMPTY), [enabled, data, filters, invSnapshotData, fwd, sec, prevState])
   usePublishActions('overview-live', own, filters?.start && filters?.end ? `${filters.start} to ${filters.end}` : '')
   return own

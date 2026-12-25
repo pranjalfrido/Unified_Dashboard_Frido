@@ -103,10 +103,12 @@ function channelDrop(ch, ctx, used) {
   } else {
     action = top.length ? `Orders are down: check ad spend and the listings of ${nameList(top.map(r => r.label))}` : `Orders are down: open ${ch.name} and check the top SKUs' stock, listing and ad spend`; owner = 'Sales'; button = exp || linkButton(`Open ${ch.name}`, navOf(ch.id))
   }
+  // Sale-window guard: the comparison period was a sale, so the fall is not a loss. The card says so, ranks as a warning and carries no ₹ lost.
+  const note = guard ? `Previous period had ${/sale$/i.test(guard) ? `the ${guard}` : `the ${guard} sale`}; compare with a normal week` : ''
   return makeAction({
-    id: `sales-${ch.id}-drop`, page: 'sales', severity: pct <= -A.dropPct ? 'bad' : 'warn',
-    problem: `${ch.name} gross ${pct.toFixed(1)}% vs the previous period`,
-    why, action, owner, impactInr: weekly(-chg, ctx.days), impactKind: 'loss', impactPer: 'week', button, perm: permOf(ch.id), nav: navOf(ch.id),
+    id: `sales-${ch.id}-drop`, page: 'sales', severity: guard ? 'warn' : pct <= -A.dropPct ? 'bad' : 'warn',
+    problem: `${ch.name} gross ${pct.toFixed(1)}% vs the previous period${note ? ` (${note})` : ''}`,
+    why, action, owner, ...(guard ? {} : { impactInr: weekly(-chg, ctx.days), impactKind: 'loss', impactPer: 'week' }), button, perm: permOf(ch.id), nav: navOf(ch.id),
   })
 }
 

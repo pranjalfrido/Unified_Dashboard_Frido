@@ -15,10 +15,17 @@ describe('panelList', () => {
     expect(ids(l)).toEqual(['a', 'b'])
     expect(l[0].problem).toBe('live')
   })
-  it('Overview: cached sales cards are skipped when the Overview computed sales live', () => {
-    const own = [A({ id: 'sales-x-drop', page: 'sales' })]
-    const s = sum([{ ...A({ id: 'sales-y' }), _from: 'sales' }, A({ id: 'c' })])
-    expect(ids(panelList({ page: 'overview', published: own, summary: s, can: () => true, refTime: NOW.getTime() }))).toEqual(['sales-x-drop', 'c'])
+  it('Overview: live Sales cards (Supply / Category) and the cached cards are all listed, deduped by id', () => {
+    const own = [A({ id: 'sales-shopify-drop', page: 'sales', owner: 'Supply', impactInr: 3.6e7, impactKind: 'loss', impactPer: 'month' }), A({ id: 'sales-all-sku-stock', page: 'sales', owner: 'Supply' })]
+    const s = sum([{ ...A({ id: 'sales-shopify-drop', problem: 'cached copy' }), _from: 'sales' }, { ...A({ id: 'sales-offline-drop' }), _from: 'sales' }, A({ id: 'c', owner: 'Logistics' })])
+    const l = panelList({ page: 'overview', published: own, summary: s, can: () => true, refTime: NOW.getTime() })
+    expect(ids(l).sort()).toEqual(['c', 'sales-all-sku-stock', 'sales-offline-drop', 'sales-shopify-drop'])
+    expect(l.find(a => a.id === 'sales-shopify-drop').problem).toBe('P') // live copy, not "cached copy"
+    expect(groupActions(l).teams.map(t => t.owner)).toContain('Supply') // the Supply group exists
+  })
+  it('Overview: the live Sales list published by the Sales page (laptop or phone key) adds to the Overview list as well', () => {
+    const l = panelList({ page: 'overview', published: [A({ id: 'ov-1' }), A({ id: 'sales-x-drop', page: 'sales', _from: 'sales' })], summary: null, can: () => true })
+    expect(ids(l)).toEqual(['ov-1', 'sales-x-drop'])
   })
   it('another page: only what that page published, never the cache', () => {
     const l = panelList({ page: 'sales', published: [A({ id: 'a' })], summary: sum([A({ id: 'b' })]), can: () => true, refTime: NOW.getTime() })

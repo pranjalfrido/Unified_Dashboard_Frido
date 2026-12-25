@@ -20,8 +20,7 @@ export function panelList({ page, published = [], summary = null, can, refTime =
   let list = own
   if (page === 'overview') {
     const seen = new Set(own.map(a => a.id))
-    const liveSales = own.some(a => a.page === 'sales')
-    const cached = summaryActions(summary, { refTime, skipFrom: liveSales ? ['sales'] : [] })
+    const cached = summaryActions(summary, { refTime }) // every cached card too: a live card with the same id wins, the rest fill in (nothing the cache has is dropped because the live list is still loading)
     list = [...own, ...cached.filter(a => !seen.has(a.id))]
   }
   const byId = new Map()

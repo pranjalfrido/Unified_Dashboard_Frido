@@ -52,6 +52,12 @@ describe('channel gross down', () => {
     expect(demand.find(a => a.id.endsWith('-drop'))).toBeUndefined()
     const stock = buildSalesActions({ channels: [ch({ skuRows: rows({ 'S-LOW': 1e5, 'S-OK': 9e6 }), prevSkuRev: { 'S-LOW': 1.5e6, 'S-OK': 9.1e6 } })], range, prevRange: salePrev, inv, scope: 'amazon' })
     expect(stock[0].why).toMatch(/Black Friday sale/)
+    const d = stock.find(a => a.id.endsWith('-drop'))
+    expect(d.problem).toMatch(/Previous period had the Black Friday sale; compare with a normal week/)
+    expect(d.severity).toBe('warn')   // a warning, not a loss
+    expect(d.impactInr).toBeNull()    // no ₹ lost on a sale comparison
+    const normal = buildSalesActions({ channels: [ch({ skuRows: rows({ 'S-LOW': 1e5, 'S-OK': 9e6 }), prevSkuRev: { 'S-LOW': 1.5e6, 'S-OK': 9.1e6 } })], range, prevRange: normalPrev, inv, scope: 'amazon' }).find(a => a.id.endsWith('-drop'))
+    expect(normal.impactInr).toBeGreaterThan(0) // outside a sale window it is still a ₹ lost card
   })
   it('on the all-channels view keeps the biggest drops only', () => {
     const many = ['a', 'b', 'c', 'd', 'e'].map((id, i) => ch({ id, name: id, cur: { rev: 5e6, orders: 5000 }, prev: { rev: 5e6 + (i + 1) * 1e6, orders: 5000 } }))

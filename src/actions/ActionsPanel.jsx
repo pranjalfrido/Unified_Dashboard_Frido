@@ -38,6 +38,7 @@ const CSS = `
 .apn-b{border:1px solid rgba(31,90,61,.22);background:#fff;color:#1f5a3d;font:600 12px Inter,sans-serif;border-radius:999px;padding:5px 11px;cursor:pointer;white-space:nowrap}
 .apn-why{margin-top:6px;font-size:12px;color:#5b655f;line-height:1.4;background:#fff;border:1px solid #eeebe4;border-radius:10px;padding:8px 10px}
 .apn-chk .apn-pr{font-weight:600}
+.apn-more{display:block;width:100%;border:0;border-top:1px solid #eeebe4;background:#fff;color:#1f5a3d;font:600 12.5px Inter,sans-serif;padding:9px 16px;text-align:left;cursor:pointer}.apn-more:hover{background:#f6faf7}
 .apn-empty{padding:28px 16px;font-size:13px;color:#7b847f;text-align:center}
 `
 // One ₹ per card: the monthly figure on the right. A bracketed ₹ in the title or the Do line (a per-SKU or per-day figure) is left out here; the Why line keeps its numbers.
@@ -68,8 +69,11 @@ export function ActionRow({ a, open, hit, onToggle, onClose }) {
   )
 }
 
-function List({ list, focus, onClose }) {
+// Overview: the list is the longest one (every page), so each team shows its top rows and the rest sit behind "Show N more".
+const TEAM_TOP = 5
+function List({ list, focus, onClose, limit = 0 }) {
   const g = useMemo(() => groupActions(list), [list])
+  const [more, setMore] = useState(() => new Set(limit ? g.teams.filter(t => focus && t.rows.slice(limit).some(r => r.id === focus)).map(t => t.owner) : [])) // the matched card is never hidden
   const [open, setOpen] = useState(focus) // the card the Needs attention click asked for starts open (List is keyed by it)
   const hitRef = useRef(null)
   useEffect(() => { if (focus && hitRef.current) hitRef.current.scrollIntoView({ block: 'center' }) }, [focus, list.length])
@@ -80,7 +84,8 @@ function List({ list, focus, onClose }) {
       {g.teams.map(t => (
         <div key={t.owner}>
           <div className="apn-grp"><span>{t.owner} · {t.rows.length}</span>{t.total > 0 && <b>{inrShort(t.total)} a month</b>}</div>
-          {t.rows.map(row)}
+          {(limit && !more.has(t.owner) ? t.rows.slice(0, limit) : t.rows).map(row)}
+          {limit > 0 && t.rows.length > limit && !more.has(t.owner) && <button type="button" className="apn-more" data-testid="apn-more" onClick={() => setMore(m => new Set(m).add(t.owner))}>Show {t.rows.length - limit} more</button>}
         </div>
       ))}
       {g.checks.length > 0 && <div><div className="apn-grp"><span>Data checks · {g.checks.length}</span></div>{g.checks.map(row)}</div>}
@@ -104,7 +109,7 @@ export function ActionsPanelHost({ page, can, phone }) {
   }, [ui.open, phone])
   if (!ui.open) return null
   const sub = `${TITLES[page] || 'This page'} · by owner team, biggest ₹ a month first`
-  const body = <List key={ui.focus || 'none'} list={list} focus={ui.focus} onClose={closeActions} />
+  const body = <List key={ui.focus || 'none'} list={list} focus={ui.focus} onClose={closeActions} limit={page === 'overview' ? TEAM_TOP : 0} />
   if (phone) return <BottomSheet open onClose={closeActions} title={`⚡ Actions · ${list.length}`} subtitle={sub}><style>{CSS}</style><div className="apn-body" style={{ margin: '0 -18px', overflow: 'visible' }}>{body}</div></BottomSheet>
   return createPortal(
     <>
