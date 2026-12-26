@@ -22,6 +22,7 @@ export default function BurnUpChart({ plan, compact }) {
   const fmtAx = v => (v === 0 ? '₹0' : v >= 1e7 ? `₹${+(v / 1e7).toFixed(1)} Cr` : v >= 1e5 ? `₹${+(v / 1e5).toFixed(1)} L` : `₹${Math.round(v / 1e3)} K`)
   const gapPoly = g.pace ? `M${X(g.last.x)},${Y(g.last.y)} L${X(g.dim)},${Y(g.projected)} L${X(g.dim)},${Y(g.target)} Z` : null
   const behind = g.target > g.projected
+  const late = g.last.x / g.dim > 2 / 3 // last third of the month: the label goes to the LEFT of the today dot so it never clips at the right edge
   const endGap = g.closed ? g.target - g.last.y : g.target - g.projected
   return (
     <Wrap compact={compact}>
@@ -36,7 +37,9 @@ export default function BurnUpChart({ plan, compact }) {
         {g.pace && <path d={P(g.pace)} fill="none" stroke="#5e9a78" strokeWidth="2" strokeDasharray="5 4" />}
         <path d={P(g.actual)} fill="none" stroke="#1f5a3d" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
         {!g.closed && <><line x1={X(g.last.x)} x2={X(g.last.x)} y1={m.t} y2={H - m.b} stroke="#cfd8d3" strokeDasharray="3 3" /><circle cx={X(g.last.x)} cy={Y(g.last.y)} r="4.5" fill="#1f5a3d" stroke="#fff" strokeWidth="1.5" />
-          <text className="tp-lb" x={X(g.last.x) + 10} y={Y(g.last.y) + 22}>Today {rs(g.last.y)}</text></>}
+          {late
+            ? <text className="tp-lb" x={X(g.last.x) - 10} y={Y(g.last.y) - 12} textAnchor="end" stroke="#fff" strokeWidth="3" paintOrder="stroke">Today {rs(g.last.y)}</text>
+            : <text className="tp-lb" x={X(g.last.x) + 10} y={Y(g.last.y) + 22}>Today {rs(g.last.y)}</text>}</>}
         <circle cx={X(g.dim)} cy={Y(g.target)} r="4.5" fill="#1d2520" />
         {g.pace ? <circle cx={X(g.dim)} cy={Y(g.projected)} r="4.5" fill="#5e9a78" /> : <circle cx={X(g.dim)} cy={Y(g.last.y)} r="4.5" fill="#1f5a3d" />}
         {!compact && <g>
