@@ -10,6 +10,7 @@ import { channelReturnPcts, channelReturnParts } from './overviewDesktopData.js'
 import { todayIST } from './salesTrendData.js'
 import { salesMetrics } from '../overviewMetrics.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
+import HourlyLink from '../../sales/d2c/hourly/HourlyLink.jsx'
 import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
@@ -81,7 +82,7 @@ function Row({ r, mode, cols, partial, logos, sub, groupName, onOpen, fV = fmt, 
     <tr className={cls} style={act && !group ? { cursor: 'pointer' } : undefined} onClick={act || undefined} tabIndex={act ? 0 : undefined}
       role={group ? 'button' : undefined} aria-expanded={group ? group.open : undefined} aria-label={group ? `${r.name}, ${r.children.length} channels, ${group.open ? 'collapse' : 'expand'}` : undefined}
       onKeyDown={act ? e => { if (e.key === 'Enter' || (group && e.key === ' ')) { e.preventDefault(); act() } } : undefined}>
-      <td><span className="nm">{name}</span></td>
+      <td><span className="nm">{name}{!group && r.key === 'Shopify' && <HourlyLink style={{ marginLeft: 4, fontWeight: 600 }} />}</span></td>
       <td className="r"><b>{fV(r.value)}</b></td>
       <td><span className="sh"><span className="b"><i style={{ width: `${Math.min(100, r.share)}%` }} /></span><span>{r.share.toFixed(1)}%</span>{sub && groupName && <span className="og">· {Math.round(r.shareOfGroup)}% of {groupName}</span>}</span></td>
       <td className="r"><Delta value={r.delta} blank={partial} /></td>

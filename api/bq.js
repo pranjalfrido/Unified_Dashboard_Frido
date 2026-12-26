@@ -14,6 +14,7 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { gateAdsPayload, callerAccess, withAccessMarker } from './_overviewGate.js'
 import { mayReadAdsData } from './_overviewSections.js'
+import { d2cHourlyHandler } from './_d2cHourly.js'
 import { createRangeCache, rangeKey, isLiveRange } from './_liveRangeCache.js'
 
 // Query keys that belong to one channel other than EBO (D2C/Shopify, Flipkart, Myntra, Amazon SC/VC, Blinkit,
@@ -187,6 +188,9 @@ async function handlerCore(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   // Overview section access: the ad-spend fields leave the server only for people who may read them (api/_overviewGate.js).
   await gateAdsPayload(req, res)
+
+  // Sales > D2C > Today's hourly sales: raw Shopify orders by IST hour, its own small queries + 5-min cache (api/_d2cHourly.js).
+  if (req.body?.phase === 'd2c_hourly') return d2cHourlyHandler(req, res, timer)
 
   // Ads "Last 6 months" (ADS_MASTER_PLAN.md Part B §1.2): monthly ad spend / clicks / impressions per
   // platform + monthly channel sales ex GST (same base and Channel grouping as the cards' chMap, no

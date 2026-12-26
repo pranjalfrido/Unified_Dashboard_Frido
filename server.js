@@ -24,6 +24,7 @@ import cogsMonthlyHandler from './api/cogs-monthly.js'
 import packagingProductsHandler from './api/packaging-products.js'
 import authAdminHandler from './api/auth-admin.js'
 import pulseHandler from './api/pulse.js'
+import presenceHandler from './api/presence.js'
 
 config()
 
@@ -323,6 +324,7 @@ app.post('/api/cogs-monthly', (req, res) => cogsMonthlyHandler(req, res))
 // Profile → Team members (create / roles / tabs / revoke / restore / delete) and the login page's account lookup
 app.post('/api/auth-admin', (req, res) => authAdminHandler(req, res))
 app.post('/api/pulse', (req, res) => pulseHandler(req, res))
+app.post('/api/presence', (req, res) => presenceHandler(req, res)) // live-users count ("– live" was blank locally: the route only existed on Vercel)
 app.get('/api/packaging-products', (req, res) => packagingProductsHandler(req, res))
 
 // ── API: Meta UTM analytics ───────────────────────────────────

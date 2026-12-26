@@ -13,6 +13,7 @@ import OfflineBreakdownCard from './OfflineBreakdownCard.jsx'
 import DetailSection from './DetailSection.jsx'
 import SalesActions from '../SalesActions.jsx'
 import { useSalesActions } from '../useSalesActions.js'
+import HourlyLink from '../d2c/hourly/HourlyLink.jsx'
 import { SV2_CSS, Delta } from './ui.jsx'
 import { pctChange } from '../../responsive/format.js'
 import { titleCase } from './overallV2Data.js'
@@ -27,7 +28,13 @@ const CSS = `
 .sv2 .sr .tb{font:inherit;font-size:14px;font-weight:600;padding:8px 16px;background:none;border:0;border-bottom:2px solid transparent;color:#5d6762;cursor:pointer;margin-bottom:-1px}
 .sv2 .sr .tb:hover{color:#18221d}.sv2 .sr .tb[aria-pressed=true]{color:#1f5a3d;border-bottom-color:#1f5a3d}
 .sv2 .sr{border-bottom:1px solid #dfe6e2;padding:0}
-.sv2 .sr .ob{font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:#fff;border:1px solid #cfe0d6;border-radius:999px;padding:6px 14px;cursor:pointer;margin-bottom:6px}.sv2 .sr .ob:hover{background:#f2f7f4}
+.sv2 .sr{gap:8px}.sv2 .sr .ob{display:inline-block;font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:#fff;border:1px solid #cfe0d6;border-radius:999px;padding:6px 14px;cursor:pointer;margin-bottom:6px}.sv2 .sr .ob:hover{background:#f2f7f4}
+.sv2 .sr .ob.live{display:inline-flex;align-items:center;gap:7px;border-color:#9fd8bd;background:linear-gradient(180deg,#fff,#f1faf5);animation:obGlow 2.2s ease-out infinite}
+.sv2 .sr .ob.live .lvd{width:7px;height:7px;border-radius:50%;background:#0D9E68;flex:none;animation:obDot 1.4s ease-in-out infinite}
+.sv2 .sr .ob.live:hover{background:#e9f6ef;animation-play-state:paused}
+@keyframes obGlow{0%{box-shadow:0 0 0 0 rgba(13,158,104,.38)}70%{box-shadow:0 0 0 7px rgba(13,158,104,0)}100%{box-shadow:0 0 0 0 rgba(13,158,104,0)}}
+@keyframes obDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.75)}}
+@media (prefers-reduced-motion:reduce){.sv2 .sr .ob.live,.sv2 .sr .ob.live .lvd{animation:none}}
 .rr2 table{table-layout:auto;min-width:100%!important;font-variant-numeric:tabular-nums}
 .rr2 th,.rr2 td{font-family:var(--font)!important;background:transparent!important;border-bottom:1px solid #f0f3f1!important;box-shadow:none!important}
 .rr2 th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase;color:#76807b!important;background:#fff!important;padding:8px 10px!important;max-width:104px;overflow:hidden;text-overflow:ellipsis}
@@ -110,7 +117,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
   return (
     <div className="sv2 page">
       <style>{SV2_CSS}{CSS}</style>
-      <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} nl={mobNL} />
+      <SubRow subTabs={subTabs} onOpenAnalysis={id === 'shopify' ? onOpenAnalysis : null} hourly={id === 'shopify'} nl={mobNL} />
       <HeadlineCard data={view} filters={filters} prevState={chPrev} cfg={cfg} label={scoped ? `Amazon ${amzView === 'vc' ? 'Vendor' : 'Seller'} Central · Gross revenue incl. GST` : `${c.name} · gross revenue incl. GST`} />
       <SalesActions actions={actions} />
       {id === 'offline' && <OfflineBreakdownCard data={data} sub={offlineSub} />}
@@ -126,11 +133,12 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
     </div>
   )
 }
-const SubRow = ({ subTabs, onOpenAnalysis, nl = null }) => (subTabs || onOpenAnalysis) ? (
+const SubRow = ({ subTabs, onOpenAnalysis, hourly = false, nl = null }) => (subTabs || onOpenAnalysis || hourly) ? (
   <div className="sr" role="tablist" aria-label="Sub-view">
     {subTabs?.opts.map(o => <button key={String(o.id)} type="button" role="tab" className="tb" aria-pressed={!!o.active} aria-selected={!!o.active} onClick={() => subTabs.onPick(o.id)}>{o.label}</button>)}
     <span className="sp" />
     {nl?.count > 0 && <span className="nlp" role="note" title={MOBILITY_NOT_LISTED_TIP} data-testid="mob-not-listed-pill">{mobilityNotListedPill(nl.count)}</span>}
+    {hourly && <HourlyLink bare live className="ob live">Hourly sales</HourlyLink>}
     {onOpenAnalysis && <button type="button" className="ob" onClick={onOpenAnalysis}>Return analysis →</button>}
   </div>
 ) : null
