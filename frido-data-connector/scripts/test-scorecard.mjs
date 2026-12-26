@@ -4,6 +4,7 @@ import { headlineNumber, sameNumber, gradeTurn, consistency, summarize, pickTurn
 import { routeOf } from './navai-bank/route.mjs';
 import { collectUsage, trackUsage, calcCost } from '../lib/costTracker.js';
 import { CSV } from './navai-bank/build-bank.mjs';
+import { genericCauses, noGenericCauses } from './navai-answer-checks.mjs';
 
 let n = 0; const fails = [];
 const ok = (c, m) => { if (c) n++; else fails.push(m); };
@@ -130,6 +131,18 @@ ok(/stopReason\(\{ spentUsd, maxInr: arg\('max-inr'\)/.test(SRC) && /break; \}/.
   ok(R('What is Delhivery ship to delivery days this month?') === 'agent', 'courier S2D → agent (not in the courier table)');
   const rows = CSV.split('\n').filter(l => /^Q\d+,logistics,/.test(l) && /,en,/.test(l));
   ok(rows.length > 10 && rows.filter(l => /last month|last 7|yesterday/i.test(l) && /,fast,/.test(l) && !/why|kyu/i.test(l)).length === 0, 'bank: no logistics fast expectation outside month-to-date'); }
-
+
+// 26 Dec 2026 grader fixes: a count that only describes the answer is never the headline; "can't tell from the data" is honest
+{ const h = t => headlineNumber(t);
+  ok(h('*Purchase cost by vendor, Nov 2026: 6 products*') === null, 'grader: "6 products" is not a headline number');
+  ok(h('*Insoles purchase cost, Nov 2026: ₹206/unit on average across 3 products bought*')?.v === 206, 'grader: the ₹/unit is the headline, not the product count');
+  ok(h('*3 products matching knee: 48.1%*')?.kind === 'pct' && h('*3 products matching knee: 48.1%*').v === 48.1, 'grader: a leading product count is skipped');
+  ok(h('*Xpressbees: 0 forward shipments* · 1–24 Dec 2026')?.v === 0, 'grader: "0 forward shipments" is a real headline (shipments are the value)');
+  ok(h('*12,087 units* sold')?.v === 12087, 'grader: units are still a headline count');
+  ok(h('*+2 more products*') === null && h('*8 couriers on the page*') === null, 'grader: "more" / "couriers" counts skipped'); }
+{ const honest = "D2C revenue fell 4.6%, driven by volume. Can't tell from the data: whether courier issues or seasonal demand shifts played a part.";
+  ok(noGenericCauses(honest), 'checks: a "can\'t tell from the data" sentence is not a generic cause');
+  ok(!noGenericCauses('Revenue fell because of the festive season ending and competition from new brands.'), 'checks: a textbook cause is still flagged');
+  ok(genericCauses("RTO rose. Courier issues at Delhivery were the main reason. The data does not show seasonal effects.").length === 1, 'checks: only the sentence that offers the cause is flagged'); }
 if (fails.length) { console.error(`\n${fails.length} FAILED:\n - ${fails.join('\n - ')}`); process.exit(1); }
 console.log(`test-scorecard: ${n} checks passed`);

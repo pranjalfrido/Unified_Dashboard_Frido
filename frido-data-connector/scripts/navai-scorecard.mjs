@@ -43,6 +43,7 @@ export function parseCsv(text) {
   return rest.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
 
+const DESCRIPTOR = /^\s*(?:products?|skus?|items?|couriers?|vendors?|suppliers?|channels?|platforms?|rows?|categories|category|matches|more|options?|warehouses?|locations?)\b/i;
 // the headline number of an answer: the first bold number, else the first number on the first line → { v, kind, text }
 const UNIT = { cr: 1e7, crore: 1e7, l: 1e5, lakh: 1e5, lac: 1e5, k: 1e3 };
 export function headlineNumber(answer) {
@@ -53,7 +54,9 @@ export function headlineNumber(answer) {
     // a number glued to letters is a name (D2C, CM2, FY26, Q3, 9dec), and a bare year (Nov 2026) is a date, not the headline
     const MON = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
     const clean = s.replace(/\b20\d\d-\d\d-\d\d\b/g, '').replace(new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${MON}\\b|\\b${MON}\\s+\\d{1,2}\\b(?!,\\d)|\\(\\d{1,2}\\s*[–-]\\s*\\d{1,2}\\)`, 'gi'), ' ').replace(/[a-z]+\d+[a-z\d]*|\d+[a-z]{2,}\b/gi, w => (/^\d[\d,.]*(?:cr|crore|lakh|lac|days?)$/i.test(w) ? w : ' ')).replace(/(?<![₹\d.,])\b20[1-3]\d\b(?![\d.,%]|\s*(?:cr|l|k|x|units|orders)\b)/gi, ' ');
-    const m = /(−|-)?\s*(₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:(cr|crore|l|lakh|lac|k)(?![a-z]))?\s*(%|x(?![a-z])|days?(?![a-z]))?/i.exec(clean);
+    // a count that only describes the answer ("6 products", "3 couriers", "+2 more") is not the headline (26 Dec 2026)
+    const NUM_RE = /(−|-)?\s*(₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:(cr|crore|l|lakh|lac|k)(?![a-z]))?\s*(%|x(?![a-z])|days?(?![a-z]))?/gi;
+    const m = [...clean.matchAll(NUM_RE)].find(x => x[3] && (x[2] || x[4] || x[5] || !DESCRIPTOR.test(clean.slice(x.index + x[0].length))));
     if (!m) continue;
     let v = parseFloat(m[3].replace(/,/g, '')); if (m[1]) v = -v;
     const kind = m[5] === '%' ? 'pct' : /^x$/i.test(m[5] || '') ? 'x' : /^day/i.test(m[5] || '') ? 'days' : m[2] || m[4] ? 'inr' : 'count';

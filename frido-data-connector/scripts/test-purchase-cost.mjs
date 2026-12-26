@@ -218,5 +218,17 @@ const ask = (q, user, data) => purchaseCostAnswer(intentOf(q), q, deps(user, dat
   const bullets = wa.split('\n').filter(l => l.startsWith('• '));
   ok(bullets.length === 3 && /^• Test Neck Pillow: ₹261\/unit × 2,530 \(3 vendors\)/.test(bullets[0]) && /Not bought in Sep – Nov 2026: Test Ghost/.test(wa) && !/more products/.test(wa), `3e WhatsApp: a line per product bought, none hidden: ${bullets.join(' / ')}`);
 }
+// 3f. WhatsApp ⊂ dashboard (26 Dec 2026: the preview's parity check flagged the WhatsApp "By month" rates, which the full
+//     answer did not show): every number in the short form is also in the full answer
+{
+  const nums = t => new Set((String(t).replace(/https?:\/\/\S+/g, '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => x.replace(/,/g, '')));
+  for (const q of [Q, 'purchase cost of test belt by vendor in Oct 2026']) {
+    const r = await ask(q);
+    const full = nums(r.text);
+    const extra = [...nums(r.waText)].filter(x => !full.has(x));
+    ok(extra.length === 0, `3f "${q}": WhatsApp numbers all in the full answer (extra: ${extra.join(', ')})`);
+  }
+  ok(/^By month: Oct ₹\d+ × 2,300 · Nov ₹248 × 230\.$/m.test((await ask(Q)).text), '3f the full answer has the By month line');
+}
 if (fails.length) { console.error(`test-purchase-cost: ${fails.length} FAILED of ${n + fails.length}\n- ${fails.join('\n- ')}`); process.exit(1); }
 console.log(`test-purchase-cost: ${n} checks passed`);

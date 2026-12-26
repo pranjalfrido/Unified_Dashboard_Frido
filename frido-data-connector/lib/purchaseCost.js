@@ -221,6 +221,8 @@ function productBlock(p, t, win, many, newest = null) {
   if (t.cells.length > ROWS) out.push(`| … ${t.cells.length - ROWS} more rows | | | | | |`);
   out.push(`| **Total** | | | **${indianInt(t.total.qty)}** | **${rs(t.total.value / t.total.qty)}** | **${rsBig(t.total.value)}** |`);
   if (v.length >= 2) out.push('', `By vendor: ${v.map(x => `${x.vendor} ${rs(rate(x))} × ${indianInt(x.qty)}`).join(' · ')}.`);
+  // the same month line as the WhatsApp short form (26 Dec 2026: WhatsApp showed monthly rates the full answer did not have)
+  if (bought.length >= 2) out.push(`By month: ${bought.map(m => `${mShort(m.month)} ${rs(rate(m))} × ${indianInt(m.qty)}`).join(' · ')}.`);
   const empty = win.months.filter(m => !bought.some(b => b.month === m) && (!newest || `${m}-01` <= newest));   // not-uploaded months: the coverage note
   if (empty.length && bought.length) out.push(`No purchase in ${empty.map(mName).join(', ')}.`);
   if (!many && t.skus.length > 1) {
