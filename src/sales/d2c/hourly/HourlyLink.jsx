@@ -3,7 +3,8 @@
 import { navigateAction } from '../../../actions/actionNav.js'
 import { HOURLY_PATH, HOURLY_NAV } from './hourlyModel.js'
 
-export default function HourlyLink({ children = 'Hourly today', title = "Check today's hourly D2C sales", style, className }) {
+// bare: no icon and no inline look, so a page's own button class (e.g. Sales > D2C's pill row) styles it.
+export default function HourlyLink({ children = 'Hourly today', title = "Check today's hourly D2C sales", style, className, bare = false }) {
   const onClick = e => {
     e.stopPropagation()
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
@@ -12,8 +13,8 @@ export default function HourlyLink({ children = 'Hourly today', title = "Check t
   }
   return (
     <a href={HOURLY_PATH} onClick={onClick} onKeyDown={e => e.stopPropagation()} title={title} className={className}
-      style={{ color: 'var(--acc,#1F6F5C)', fontSize: 11.5, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap', ...style }}>
-      ⏱ {children} →
+      style={bare ? { textDecoration: 'none', whiteSpace: 'nowrap', ...style } : { color: 'var(--acc,#1F6F5C)', fontSize: 11.5, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap', ...style }}>
+      {bare ? `${children} →` : <>⏱ {children} →</>}
     </a>
   )
 }

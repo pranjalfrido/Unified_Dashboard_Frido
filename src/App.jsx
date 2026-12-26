@@ -17601,7 +17601,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
 
   const rightCtl = (
     <div className={desktopV2 ? 'rc2' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
-            {activeTab === 'shopify' && shopifyView !== 'returns' && <HourlyLink style={{ fontSize: 12.5 }}>Hourly today</HourlyLink>}
+            {activeTab === 'shopify' && shopifyView !== 'returns' && !v2Chan && <HourlyLink style={{ fontSize: 12.5 }}>Hourly today</HourlyLink>}
             {activeTab === 'shopify' && !v2Chan && !v2Ret && (
               <button onClick={() => setShopifyView(shopifyView === 'returns' ? 'overview' : 'returns')}
                 className={`tool-btn${shopifyView === 'returns' ? ' is-active' : ''}`} aria-pressed={shopifyView === 'returns'}>
