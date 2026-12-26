@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { targetAccess, TARGET_GROUPS, groupOfChannel } from './targetAccess.js'
-import { cardState, cardModel, monthProjection, groupDaily, groupShares, channelTargets, channelPlan, biggestGap, bridge, splitLevers, monthBounds } from './targetModel.js'
+import { cardState, cardModel, groupDaily, groupShares, channelTargets, channelPlan, biggestGap, bridge, splitLevers, monthBounds } from './targetModel.js'
 import { skuNet, pushLever, unblockLever, returnsLever, recoveryLever, buildLevers } from './leverModel.js'
 import { isNonPushable, NON_PUSHABLE_CATEGORIES } from '../config/metricTargets.js'
 import { PERMISSION_TREE, getAllLeafKeys, BULK_EXCLUDED_KEYS } from '../permissionTree.js'

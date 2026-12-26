@@ -14,7 +14,6 @@ export function monthBounds(ym) {
 }
 export const prevYm = ym => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${p2(m - 1)}` }
 export const nextYm = ym => { const [y, m] = ym.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${p2(m + 1)}` }
-const dayNo = d => Number(String(d).slice(8, 10))
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 
