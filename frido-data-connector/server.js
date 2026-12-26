@@ -45,6 +45,7 @@ import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
 import { startReply, streamWanted, toolLabel, modelCall } from './lib/progress.js';
 import { shadowDraft } from './lib/draftShadow.js';
 import { budgetFrom, withDeadline, TIMED_OUT, partialAnswer } from './lib/budget.js';
+import { costLimits, answerUsd, toInr, costStop, capNote, CAPPED_MAX_TOKENS, ensureAskDetails } from './lib/answerCost.js';
 import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q, CHANGE_Q, pnlFacts } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
 import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable, isTransferQuestion, transferAnswer, stockCodeAnswer } from './lib/inventoryProducts.js';
@@ -1170,6 +1171,11 @@ ${last.content}`;
       const failures = [];      // "tool: reason" for every tool call that failed, shown when nothing could be computed
       let lastStop = '';
       const reuse = new Map();
+      // cost cap per answer (lib/answerCost.js): ₹30 by default; when it trips, no more tools and a short answer
+      const CL = costLimits(process.env);
+      let costCapped = null;    // null | 'cost' | 'tools'
+      let toolCalls = 0;
+      let capNoted = false;
       while (iterations < MAX_STEPS + extraSteps) {
         iterations++;
         T.label(promiseNudged && iterations > 1 ? 'loop_after_promise_nudge' : 'loop');
@@ -1183,13 +1189,13 @@ ${last.content}`;
         }
         const reqParams = {
           model,
-          max_tokens: wantOpus ? 16000 : 8192,
+          max_tokens: costCapped ? CAPPED_MAX_TOKENS : (wantOpus ? 16000 : 8192),
           system: systemBlocks,
           tools,
           tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && !pnlPre?.text && !whyPre?.text && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
           messages: withCache(loopMessages),
         };
-        if (wantOpus) reqParams.thinking = { type: 'adaptive' };
+        if (wantOpus && !costCapped) reqParams.thinking = { type: 'adaptive' };
         const doneModel = iterations === 1 ? doneUnderstanding : out.status(forceFinal ? 'Writing the answer' : 'Reading the results');
         // streamed replies: "Writing the answer" as soon as the model starts writing answer text (lib/progress.js modelCall)
         let doneWritingStep = () => {};
@@ -1200,10 +1206,13 @@ ${last.content}`;
         doneWritingStep();
         if (response === TIMED_OUT) { call.abort(); hardStop = true; T.count('budget_hard'); break; }
 
+        const usdBefore = answerUsd(usageBy);
         addUse(model, response.usage);
+        const usdNow = answerUsd(usageBy);
 
         for (const block of response.content) {
           if (block.type === 'text') finalText = block.text;
+          if (block.type === 'tool_use') toolCalls++;
           if (block.type === 'tool_use') usedSql = block.input?.command || (block.name === 'oos_loss' ? 'oos_loss' : block.name === 'cn_received' ? 'cn_received' : block.name === 'pnl' ? 'pnl' : block.name === 'dashboard_api' ? 'dashboard_api' : usedSql);
         }
 
@@ -1227,6 +1236,12 @@ ${last.content}`;
           break;
         }
 
+        // Cost cap: when one more step of this size would pass the cap (or the tool allowance is used up), the tools asked for in
+        // this turn still run, but this is the last tool turn: the next call writes a short answer (capNote) with no tools.
+        if (!forceFinal && !costCapped) {
+          const stop = costStop({ usdSoFar: usdNow, lastStepUsd: usdNow - usdBefore, toolCalls, limits: CL });
+          if (stop) { costCapped = stop; forceFinal = true; T.count(`answer_cap_${stop}`); }
+        }
         // Execute tool calls using the same executeTool() as MCP. All tool calls of one turn run at the same time (plan P2.8:
         // tool time becomes the longest call, not the sum); their results are applied below in the order the model asked.
         const toolResults = [];
@@ -1326,6 +1341,7 @@ ${last.content}`;
           toolResults.push({ type: 'text', text: 'Two requests were denied. Stop calling tools and answer now with what you already have. If you must use your own logic, start with "Custom calculation, not from the dashboard:" and the definition in one line.' });
         }
 
+        if (costCapped && !capNoted) { toolResults.push({ type: 'text', text: capNote(costCapped) }); capNoted = true; }
         loopMessages = [
           ...loopMessages,
           { role: 'assistant', content: response.content },
@@ -1340,7 +1356,7 @@ ${last.content}`;
       // (text written between tool calls is not an answer).
       if (!hardStop && (lastStop === 'tool_use' || !finalText) && loopMessages.length > messages.length) {
         const lastMsg = loopMessages[loopMessages.length - 1];
-        const closing = { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
+        const closing = costCapped && !capNoted ? { type: 'text', text: capNote(costCapped) } : { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
         const forced = lastMsg.role === 'user' && Array.isArray(lastMsg.content) ? [...loopMessages.slice(0, -1), { ...lastMsg, content: [...lastMsg.content, closing] }] : loopMessages;
         if (lastStop === 'tool_use') finalText = '';
         draftTrace = null; // this closing call is not streamed
@@ -1348,7 +1364,7 @@ ${last.content}`;
         const doneWriting = out.status('Writing the answer');
         let finalResponse = await withDeadline(anthropic.messages.create({
           model,
-          max_tokens: 4096,
+          max_tokens: costCapped ? CAPPED_MAX_TOKENS : 4096,
           system: systemBlocks,
           tools,
           tool_choice: { type: 'none' },
@@ -1444,8 +1460,9 @@ ${last.content}`;
         };
         // the rewrite calls only while the budget allows (plan P2.8): otherwise the unchecked lines are dropped below
         if (odd.length && !B.rewriteOk()) T.count('number_fix_skipped_budget');
-        if (odd.length && B.rewriteOk()) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
-        if (odd.length && model !== OPUS && B.opusRetryOk() && B.rewriteOk()) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
+        if (odd.length && costCapped) T.count('number_fix_skipped_cost');
+        if (odd.length && B.rewriteOk() && !costCapped) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
+        if (odd.length && model !== OPUS && B.opusRetryOk() && B.rewriteOk() && !costCapped) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
         if (odd.length) {
           let replaced = 'none';
           if (computed) { finalText = computed.text; replaced = computed.kind; }
@@ -1509,10 +1526,11 @@ ${last.content}`;
       }
       // item E2: a line written for the model (tool instructions) never reaches the person
       { const si = stripInternal(finalText); if (si !== finalText) { T.count('answer_internal_stripped'); finalText = si; } }
+      if (costCapped && finalText) finalText = ensureAskDetails(finalText);
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.
       for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, cacheWrite1h: u.cache_write_1h, user }).catch(() => {});
-      log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model, models: Object.keys(usageBy), input_tokens: Object.values(usageBy).reduce((x, u) => x + u.input, 0), output_tokens: Object.values(usageBy).reduce((x, u) => x + u.output, 0), cache_read_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_read, 0), cache_write_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_write, 0), steps: iterations, topics: kb.topics.join(','), by_model: usageBy, per_request: stepUse.join(' '), why_opus: wantOpus ? choice.why : (usageBy[OPUS] ? 'number_check_retry' : null) });
+      log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model, models: Object.keys(usageBy), usd: Math.round(answerUsd(usageBy) * 1e4) / 1e4, inr: toInr(answerUsd(usageBy), CL.inrPerUsd), cost_capped: costCapped, tool_calls: toolCalls, input_tokens: Object.values(usageBy).reduce((x, u) => x + u.input, 0), output_tokens: Object.values(usageBy).reduce((x, u) => x + u.output, 0), cache_read_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_read, 0), cache_write_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_write, 0), steps: iterations, topics: kb.topics.join(','), by_model: usageBy, per_request: stepUse.join(' '), why_opus: wantOpus ? choice.why : (usageBy[OPUS] ? 'number_check_retry' : null) });
 
       // Never "nothing usable came back" when something was computed: show the last table the tools returned, and say what is missing.
       if (!finalText && lastTsv) {
