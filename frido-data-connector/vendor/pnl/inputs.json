@@ -1,0 +1,486 @@
+{
+ "ref": "origin/main",
+ "commit": "30f6c35b5a94c763238f28a5304686dc7a683db0",
+ "inputs": [
+  {
+   "path": "api/_d2cNet.js",
+   "blob": "25df9cd4616f4aaaf7ec5492943cf3f98e5b0e93"
+  },
+  {
+   "path": "api/_pnlAgg.js",
+   "blob": "b20b6e0553c9f9a571b311799c2cdc184bdcac9f"
+  },
+  {
+   "path": "api/_resolvedAgg.js",
+   "blob": "ee334db0b34d6f5b9e105910caf1d7098555074b"
+  },
+  {
+   "path": "src/DetailGate.jsx",
+   "blob": "7b172764eb920ae75568f90beccc4b3499618caa"
+  },
+  {
+   "path": "src/actions/actionModel.js",
+   "blob": "e35395f43ae5e3780928d3197eccb0a0c63e570a"
+  },
+  {
+   "path": "src/actions/actionsStore.js",
+   "blob": "b3c8a233c1bae8624c588c98306ef0c93a54f30e"
+  },
+  {
+   "path": "src/actions/actionsUi.js",
+   "blob": "3bd91ffa27efe34cfafe0d125ba3743f139f0a92"
+  },
+  {
+   "path": "src/actions/useActions.js",
+   "blob": "e88ec821b6ee25db79a98dd3b8262cf1a139c812"
+  },
+  {
+   "path": "src/alerts/alertsFeed.js",
+   "blob": "c0ddfad265893d4f7dc7207fb17f872c0c129e5b"
+  },
+  {
+   "path": "src/authFetch.js",
+   "blob": "d93e43317fd6e30fbad39438c03299726faa027f"
+  },
+  {
+   "path": "src/components.jsx",
+   "blob": "22923fa49c51667f62934a251260b1da85702323"
+  },
+  {
+   "path": "src/config/channelGroups.js",
+   "blob": "453107561e4f698620c79b16c7d528ea066ce457"
+  },
+  {
+   "path": "src/config/flags.js",
+   "blob": "cc6a54041bedda638a5b0deea57af34303cbb4a1"
+  },
+  {
+   "path": "src/config/metricTargets.js",
+   "blob": "bf86d3beeb97d6c0804cb874f1259b74cd335c9c"
+  },
+  {
+   "path": "src/config/mirrorMarkets.js",
+   "blob": "261725234d4540418d683ccf3f629063d4c78260"
+  },
+  {
+   "path": "src/dataCache.js",
+   "blob": "0054168f0a028287efd88b9bba274eba81928a9c"
+  },
+  {
+   "path": "src/dataStatus.js",
+   "blob": "2f4886ea481a6e3a98fa2bed875cd2605109642d"
+  },
+  {
+   "path": "src/detailPhase.js",
+   "blob": "da6016191f5d9da7c2da63f41188c2dc8f14e46b"
+  },
+  {
+   "path": "src/errorLogger.js",
+   "blob": "c92175cf5bdf846e69324f83683f6f41f9f7ab8d"
+  },
+  {
+   "path": "src/feedback/feedbackCtx.js",
+   "blob": "6667a1003809865e06b85f319e86c137c167a124"
+  },
+  {
+   "path": "src/intlSplit.js",
+   "blob": "f848637043cde8fa35a9f29d4ccb7cf42a593517"
+  },
+  {
+   "path": "src/offlineNet.js",
+   "blob": "c33ad40b9926e10ec770021418ab4d9eaf0540cd"
+  },
+  {
+   "path": "src/overview/desktop/InfoTip.jsx",
+   "blob": "17ff6d778ab51bf040b5564e0f6666b2fe83e920"
+  },
+  {
+   "path": "src/overview/desktop/SalesTrend.jsx",
+   "blob": "eb5d857f3d5f208e83c08d42c9ae6616cd4969b9"
+  },
+  {
+   "path": "src/overview/desktop/Spark.jsx",
+   "blob": "3595645476164c8cd17cfdfb83e3bbf2d929263b"
+  },
+  {
+   "path": "src/overview/desktop/channelsData.js",
+   "blob": "2bd6bafe66429de16e3395ca6aa79b9bd1dc871e"
+  },
+  {
+   "path": "src/overview/desktop/delta.js",
+   "blob": "6d24b02f8dc1277b9f84707547a9c575b45ee175"
+  },
+  {
+   "path": "src/overview/desktop/money.js",
+   "blob": "06f0ceb9c08f362bbb74747ab121a22c0a8e315e"
+  },
+  {
+   "path": "src/overview/desktop/overviewDesktopData.js",
+   "blob": "01b98746279ad7f14f0b021e7db1dee51d403b23"
+  },
+  {
+   "path": "src/overview/desktop/paceData.js",
+   "blob": "05a5007be56660f9c19cf87fa8bb6fdb54bf4d2d"
+  },
+  {
+   "path": "src/overview/desktop/productsStatesData.js",
+   "blob": "2f9f1e0b89e6f5a24b4aecc5383cb5a975201aea"
+  },
+  {
+   "path": "src/overview/desktop/salesTrendData.js",
+   "blob": "7b57a4d47681b62ef81401165cf531164af187cc"
+  },
+  {
+   "path": "src/overview/desktop/useSalesPrev.js",
+   "blob": "061f7b46c13cfbf478137c009212c10cb5aacb0b"
+  },
+  {
+   "path": "src/overview/overviewMetrics.js",
+   "blob": "32a5deab81bff0c4f77dcd192ba6ebf0037d3a76"
+  },
+  {
+   "path": "src/overview/usePrevPeriod.js",
+   "blob": "7894a9763982f8bd228be3a7389b13b5eb0df357"
+  },
+  {
+   "path": "src/permissionTree.js",
+   "blob": "0029a48b1d4d724eb5b63dcabfbcbd611e265184"
+  },
+  {
+   "path": "src/pnl/B2BCostingCalculator.jsx",
+   "blob": "d24aec466dd7b291da856bd3222a21040892ebc1"
+  },
+  {
+   "path": "src/pnl/BreakevenRoasCalculator.jsx",
+   "blob": "1c12d00d3412a8402c664d18801eab5115e6fc59"
+  },
+  {
+   "path": "src/pnl/POApprovalChecker.jsx",
+   "blob": "10b88f66c99fa8a49d43d07ac9f4b77ae14e29e1"
+  },
+  {
+   "path": "src/pnl/PnLChannelTab.jsx",
+   "blob": "6bcc7adf56248c8b2d25b8d60967bb8d265d9c0a"
+  },
+  {
+   "path": "src/pnl/PnLFinancialTable.jsx",
+   "blob": "c7da6927a2df2b159f741083ca8497c91491e5aa"
+  },
+  {
+   "path": "src/pnl/PnLMobileView.jsx",
+   "blob": "d2e53060a87ee063192e9eb1407df94ded930720"
+  },
+  {
+   "path": "src/pnl/PnLPage.jsx",
+   "blob": "63593af8f904d0bc9dd3f29163d32b0f63fc179b"
+  },
+  {
+   "path": "src/pnl/PriceSimulator.jsx",
+   "blob": "6e149c83bed3b1c6a7b86a890f95d3d7656007bf"
+  },
+  {
+   "path": "src/pnl/StorePnLTable.jsx",
+   "blob": "ccc6ca83be96c36acd525342435dd88379ee6438"
+  },
+  {
+   "path": "src/pnl/ToolIntro.jsx",
+   "blob": "e15d6cab890d7a514570cbb09cd873439a6beffe"
+  },
+  {
+   "path": "src/pnl/cogsLoad.js",
+   "blob": "4a8659d66bf7046268122278c090cd039bb51832"
+  },
+  {
+   "path": "src/pnl/d2cNetPnl.js",
+   "blob": "1bf49dec0a32b561dd0cc84f39a0994cf724beca"
+  },
+  {
+   "path": "src/pnl/desktop/PnLChannelTabV2.jsx",
+   "blob": "4287b597760d7c17aa122f9e97fb77bf41c88fde"
+  },
+  {
+   "path": "src/pnl/desktop/PnLFrameV2.jsx",
+   "blob": "1fc1108fd27e9a6bd1be30b5acded73abf27db90"
+  },
+  {
+   "path": "src/pnl/desktop/PnLHeadlineV2.jsx",
+   "blob": "bc9027b49f2da662daebbd2cdc3bd58a92cdfe48"
+  },
+  {
+   "path": "src/pnl/desktop/PnLOverallV2.jsx",
+   "blob": "c04760dc85d2cdde7aafefb2778b05a6d99770f2"
+  },
+  {
+   "path": "src/pnl/desktop/PnLProductTableV2.jsx",
+   "blob": "35d165fd18e2789815ae82055d2c84741ca929cf"
+  },
+  {
+   "path": "src/pnl/desktop/PnLWatchV2.jsx",
+   "blob": "f84e8bffcf2d2be6d1347243152e690dde389f97"
+  },
+  {
+   "path": "src/pnl/desktop/pnlV2Data.js",
+   "blob": "9f48b56519696ea60cc04db02bb662321e65acb3"
+  },
+  {
+   "path": "src/pnl/desktop/sndPill.js",
+   "blob": "375d3461498c73b429bc3989ded5665edb18fccc"
+  },
+  {
+   "path": "src/pnl/financialRows.js",
+   "blob": "53d81d05ff6ae2383872ddf24c391817fee84ed1"
+  },
+  {
+   "path": "src/pnl/kpiSummary.js",
+   "blob": "1c70ef18138cb10dd232fc3d652ebba896a0f42a"
+  },
+  {
+   "path": "src/pnl/pnlActionRules.js",
+   "blob": "e419cb001d09f94e0a4466ed6332ca638036288f"
+  },
+  {
+   "path": "src/pnl/pnlParityMobile.js",
+   "blob": "4c27adc78ea36eeadfa8c7314c2758e4b753c095"
+  },
+  {
+   "path": "src/pnl/pnlToolStore.js",
+   "blob": "7fe951dfc28cf9ecc64d49423bdbee36c64401bd"
+  },
+  {
+   "path": "src/pnl/pnlUtils.js",
+   "blob": "b3a2caa42f7ecff2f52a99a748586650671d02ee"
+  },
+  {
+   "path": "src/pnl/toolPhoneCss.js",
+   "blob": "cd962236f00d165cd4bc3c0ad48ff5571dd517b6"
+  },
+  {
+   "path": "src/responsive/ActionMenu.jsx",
+   "blob": "b3cb21bee036fd6e6c0eb43a83a42a47e808567f"
+  },
+  {
+   "path": "src/responsive/BiggestFixes.jsx",
+   "blob": "3717f07e1e7c8a3823db259a83d961ac67108e8c"
+  },
+  {
+   "path": "src/responsive/BottomSheet.jsx",
+   "blob": "adbb9621135a406b7c7e37705a395eedda47e4ba"
+  },
+  {
+   "path": "src/responsive/CardKit.jsx",
+   "blob": "d72ea6e8de86334423c977967f48f8d871cebc3c"
+  },
+  {
+   "path": "src/responsive/DeltaBadge.jsx",
+   "blob": "400f01b47d131f8203db1ad83e5f9db807d5bda0"
+  },
+  {
+   "path": "src/responsive/FilteredStrip.jsx",
+   "blob": "4d4dc251227bf3efb9e094ac734757c68737d9b2"
+  },
+  {
+   "path": "src/responsive/FlagChips.jsx",
+   "blob": "4262cb8c0109c6b912ee6eb6da0b81b14731e9f1"
+  },
+  {
+   "path": "src/responsive/FullScreenList.jsx",
+   "blob": "e220a6651b6bd00ae6bf959b5f03cd193b9b24d3"
+  },
+  {
+   "path": "src/responsive/InfoPopover.jsx",
+   "blob": "7dc678aee608a00e61376edd351a3c20e063e7de"
+  },
+  {
+   "path": "src/responsive/InfoStrip.jsx",
+   "blob": "d4b1258c36aaf5fe4ae3e9b11c5762002bb76549"
+  },
+  {
+   "path": "src/responsive/KpiTile.jsx",
+   "blob": "64e6b607d4a6db6df209279bb3bf7b3f0fec8595"
+  },
+  {
+   "path": "src/responsive/MarginMatrix.jsx",
+   "blob": "4c2cee880456b9be590d0b81162b4f4b3b7caba6"
+  },
+  {
+   "path": "src/responsive/MasterTrendCard.jsx",
+   "blob": "acd104bb1d3f7ba61f8e6e90dccb9fe637889c93"
+  },
+  {
+   "path": "src/responsive/MobilePageHeader.jsx",
+   "blob": "f9bdca9c434837287511772d2957546dfedcdc99"
+  },
+  {
+   "path": "src/responsive/MobileRankedList.jsx",
+   "blob": "90cdf225186206fbc07840cf1bdc6798a22d53fb"
+  },
+  {
+   "path": "src/responsive/RankedRow.jsx",
+   "blob": "1900edd65096b488b80e71b769fd4b851c038e96"
+  },
+  {
+   "path": "src/responsive/SegmentToggle.jsx",
+   "blob": "6eaf60be1a0a2a363b8a87d1b72a1ed862ecc5e3"
+  },
+  {
+   "path": "src/responsive/Skeleton.jsx",
+   "blob": "c4b6e38d6224322dfd7083fb04efd7eb7cf1f066"
+  },
+  {
+   "path": "src/responsive/ToolResultBar.jsx",
+   "blob": "6a17e61495e940c695d235d183c7e751141c2f55"
+  },
+  {
+   "path": "src/responsive/UndoToast.jsx",
+   "blob": "ae0a4a51b89b01e60cbe020edac1e4ee5dcd3af7"
+  },
+  {
+   "path": "src/responsive/WatchlistCard.jsx",
+   "blob": "0c084fdd14f1217aa5ed7baf6e6396937e151beb"
+  },
+  {
+   "path": "src/responsive/format.js",
+   "blob": "76eef3225ed6880a3531d70b5581d101c3a4d7ec"
+  },
+  {
+   "path": "src/responsive/marginMatrixPoints.js",
+   "blob": "fb318ff118a8dedbc0fc628924c2b1252178bb41"
+  },
+  {
+   "path": "src/responsive/partialTrend.js",
+   "blob": "2ea695dd40060937255646aecc938fb6a390d522"
+  },
+  {
+   "path": "src/responsive/phoneMoney.js",
+   "blob": "b49c87e8498c39fa796a966d7bd2fafff4df1bd8"
+  },
+  {
+   "path": "src/responsive/rankSort.js",
+   "blob": "47ca0e14c088b19e4892eb3d575c864865604545"
+  },
+  {
+   "path": "src/responsive/trend.js",
+   "blob": "419107787e92b286795c5c4b7b76679102d512ba"
+  },
+  {
+   "path": "src/responsive/useBreakpoint.js",
+   "blob": "c4a95ec14176b90a594d964978161f9ce030aa6c"
+  },
+  {
+   "path": "src/responsive/useMarginRules.js",
+   "blob": "8567ec06af2b5ea193e856c348c70ad04c530560"
+  },
+  {
+   "path": "src/sales/desktop/ScrollTabs.jsx",
+   "blob": "d29d315a8b27caa854ef603e0d8e15d68bd20c40"
+  },
+  {
+   "path": "src/sales/desktop/channelView.js",
+   "blob": "1e0d332cbf3d838b98c47a1e482b534f6d059273"
+  },
+  {
+   "path": "src/sales/desktop/overallV2Data.js",
+   "blob": "c9e36846c47411a3d9e7106b370c946ab7b51c39"
+  },
+  {
+   "path": "src/sales/desktop/ui.jsx",
+   "blob": "e299723e9de90147b6866092043a23aaf7c55bb6"
+  },
+  {
+   "path": "src/sales/vcGross.js",
+   "blob": "b420cf3ffc248628d1bdbc13c45b5ed11ecf21e1"
+  },
+  {
+   "path": "src/shell/EdgeArrow.jsx",
+   "blob": "088bb7216b52ab13aa651be0a09b4a907c506b63"
+  },
+  {
+   "path": "src/shell/EstimatePieces.jsx",
+   "blob": "b58385613ec0ec93af3cc5d2ed0a95dd9f477cc6"
+  },
+  {
+   "path": "src/shell/ExportButton.jsx",
+   "blob": "00db3608609f4df537a8d6b0f69e7e57e519b821"
+  },
+  {
+   "path": "src/shell/Seg.jsx",
+   "blob": "f5944ead249b97cc590c5c300d8a6a1941fe7f8d"
+  },
+  {
+   "path": "src/shell/Skeleton.jsx",
+   "blob": "d945bc811bfcfc7c5d5d9808d3375d59765df928"
+  },
+  {
+   "path": "src/shell/ViewAllModal.jsx",
+   "blob": "80598e994f964001d67c7c9102f8a99921d1455a"
+  },
+  {
+   "path": "src/shell/axisRule.js",
+   "blob": "a9d8d814062b771945423fe49bbaf87d9b20274f"
+  },
+  {
+   "path": "src/shell/estimates.js",
+   "blob": "f382d0aa205242c41d079eb57ece8fa2364f0c1b"
+  },
+  {
+   "path": "src/shell/exportTable.js",
+   "blob": "e88f8aa513dab55c9233fad0db500b0828c119b7"
+  },
+  {
+   "path": "src/shell/filterKit.js",
+   "blob": "685ac656d47e65dbede97185b3331d98f587d7ed"
+  },
+  {
+   "path": "src/shell/partialDay.js",
+   "blob": "6e5d6e48a0f7048eccce85715a441721a4b22d0e"
+  },
+  {
+   "path": "src/shell/rupees.js",
+   "blob": "dee64e0db89da9cfb3cc44264ce6f5ee031ab45d"
+  },
+  {
+   "path": "src/shell/segCss.js",
+   "blob": "4cc2fb95161c5c37f9f89a37c7c35bb4205eec96"
+  },
+  {
+   "path": "src/shell/seriesPalette.js",
+   "blob": "f5c8ac297bbc08a05691606e94883ac9c41809f3"
+  },
+  {
+   "path": "src/shell/skeletonCss.js",
+   "blob": "768dbce2df647b21506cc23b1fe6f466893cf8fa"
+  },
+  {
+   "path": "src/shell/skeletonKit.js",
+   "blob": "ae1bd816cbfad135c39bc3c5396e2af2c3096ee6"
+  },
+  {
+   "path": "src/shell/useBoxSize.js",
+   "blob": "873935c248e99c5bae3f349a076c72f916dc6584"
+  },
+  {
+   "path": "src/shell/useViewAll.js",
+   "blob": "7a0aeb73cd7f7f63bdf816f05570c3992310c5ad"
+  },
+  {
+   "path": "src/supabase.js",
+   "blob": "c64893ddfffcfa77740753e1b23827574153b801"
+  },
+  {
+   "path": "src/theme.js",
+   "blob": "4de9bfeb70add87654bff480936369e1305263d4"
+  },
+  {
+   "path": "src/toast.jsx",
+   "blob": "751ddb0ce1838715d2c5dead5d5f0acbfb7ab1c4"
+  },
+  {
+   "path": "src/unitsAsOrders.js",
+   "blob": "ded691aa4ac32fa4f5a010653180434a7648a477"
+  },
+  {
+   "path": "src/utils.js",
+   "blob": "2aac059f05a47adfa5eb316a5643529dd0e30987"
+  }
+ ]
+}

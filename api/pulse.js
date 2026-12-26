@@ -1,3 +1,4 @@
+/* global process */
 import { createClient } from '@supabase/supabase-js'
 import { validateMessages } from './_pulseFiles.js'
 
@@ -8,6 +9,16 @@ function getAdminClient() {
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
 }
 
+// A 👍/👎 request body, trimmed to safe sizes; null when the rating or question is missing.
+export function feedbackBody(b) {
+  const rating = b?.rating === 'up' || b?.rating === 'down' ? b.rating : null
+  const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
+  const question = str(b?.question, 500)
+  if (!rating || !question) return null
+  const ms = Number(b?.ms)
+  return { rating, question, answer: str(b?.answer, 4000), note: str(b?.note, 300), path: str(b?.path, 40) || 'ask', ...(Number.isFinite(ms) && ms > 0 ? { ms: Math.round(ms) } : {}) }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
@@ -15,14 +26,22 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
-  const { messages, callerToken, stream } = req.body || {}
+  const { messages, callerToken, stream, recentFollowUps } = req.body || {}
+  // the previous answer's suggested questions (so NavAI never suggests the same one twice in a row): ≤ 6 short strings
+  const recent = Array.isArray(recentFollowUps) ? recentFollowUps.filter(x => typeof x === 'string').map(x => x.slice(0, 120)).slice(0, 6) : []
+
+  // 👍/👎 on an answer (action: 'feedback'): same login and NavAI access checks, then forwarded to the connector's
+  // /feedback, which logs it with the question and answer. No new Vercel function (plan limit).
+  const isFeedback = req.body?.action === 'feedback'
+  const fb = isFeedback ? feedbackBody(req.body) : null
 
   if (!callerToken) return res.status(401).json({ error: 'Not logged in.' })
-  if (!Array.isArray(messages) || messages.length === 0) return res.status(400).json({ error: 'messages array required' })
+  if (isFeedback && !fb) return res.status(400).json({ error: 'rating (up/down) and question required' })
+  if (!isFeedback && (!Array.isArray(messages) || messages.length === 0)) return res.status(400).json({ error: 'messages array required' })
 
   // Verify Supabase session and check user is active
   let admin
-  try { admin = getAdminClient() } catch (e) {
+  try { admin = getAdminClient() } catch {
     return res.status(503).json({ error: 'Auth service unavailable.' })
   }
 
@@ -57,6 +76,22 @@ export default async function handler(req, res) {
   if (tabsErr) return res.status(503).json({ error: 'Auth service unavailable.' })
   const access = { isAdmin: profile.is_admin === true, tabs: (tabRows || []).map(r => r.tab) }
 
+  if (isFeedback) {
+    const url = process.env.CONNECTOR_URL, key = process.env.CONNECTOR_API_KEY
+    if (!url || !key) return res.status(503).json({ error: 'Data connector not configured.' })
+    try {
+      const up = await fetch(`${url}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': key },
+        body: JSON.stringify({ ...fb, role: access.isAdmin ? 'admin' : 'user', channel: 'ask' }),
+      })
+      if (!up.ok) return res.status(502).json({ error: 'Could not save feedback.' })
+      return res.status(200).json({ ok: true })
+    } catch {
+      return res.status(502).json({ error: 'Could not save feedback.' })
+    }
+  }
+
   // Files attached to the question (images, PDF, Excel/CSV and Word converted to text): re-checked here, never trusted from
   // the browser. Needs the 'ask:files' tab (admins have it). Nothing about a file is logged or stored.
   const checked = validateMessages(messages, access)
@@ -74,7 +109,7 @@ export default async function handler(req, res) {
         'Content-Type': 'application/json',
         'x-api-key': connectorKey,
       },
-      body: JSON.stringify({ messages: checked.messages, access, ...(stream === true ? { stream: true } : {}) }),
+      body: JSON.stringify({ messages: checked.messages, access, ...(stream === true ? { stream: true } : {}), ...(recent.length ? { recentFollowUps: recent } : {}) }),
     })
 
     // Streaming status lines (NavAI Phase 2): an NDJSON reply from the connector is passed through line by line, after one
@@ -110,7 +145,7 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json(data)
-  } catch (e) {
+  } catch {
     return res.status(502).json({ error: 'Could not reach data connector. Please try again.' })
   }
 }

@@ -1,0 +1,6 @@
+{
+  "_note": "Vendor display names for NavAI purchase-cost answers (lib/purchaseCost.js). DISPLAY / GROUPING ONLY: the raw Tally names stay in the data and are listed in the answer's details. Besides this list, names that differ only in spacing, punctuation or legal-form words and ledger tags (Pvt, Private, Ltd, Limited, LLP, Co, Company, Ind, Industries, M/s, The, Supplier, Vendor) are grouped automatically. Add an entry when two different spellings are the same supplier.",
+  "aliases": {
+    "Shri Krishna Polyurethane Industries Pvt Ltd": ["Shri Krishna Polyurethane Ind.Pvt.Ltd", "Shri Krishna Polyure Thane Industries Pvt Ltd"]
+  }
+}

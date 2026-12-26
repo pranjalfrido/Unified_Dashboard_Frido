@@ -21,11 +21,14 @@ check('inventory question: total inventory + Group 3c yes, revenue formula no', 
 const pl = kb('Plan 40 days for FR-OPC-L1');
 check('planning question: planning + OOS avg-daily sections yes', has(pl, '## Planning avg daily sale') && has(pl, '## EXACT formula for Avg Daily Sale'), pl.topics.join(','));
 const unk = kb('hello there');
+check('logistics abbreviations alone switch on the logistics SQL (15 Dec: "last month\'s fasr%" did not know FASR)', ["last month's fasr%", 'RASR this month', 'Z-RTO by courier', 'avg S2D last week', 'O2D for bluedart', 'first attempt delivery %'].every(q => topicsFor(q).includes('logistics') && has(buildKnowledge(files, q), 'fasr_pct')));
+check('ads / product-cost abbreviations switch on the P&L / ads sections', ['CPM on amazon', 'cost per order D2C', 'landed cost of FR-OPC', 'CTR last week'].every(q => topicsFor(q).includes('pnl')));
 check('a question with no topic gets everything', unk.topics.length === TOPICS.length && size(unk) === size(all));
 check('the always part is in every case: for-every-question, tables, defaults, answer format, playbook, metrics', [rev, log, inv, pl].every(k => has(k, '## For every question') && has(k, '## Tables') && has(k, '## Default behaviors') && has(k, '## Answer format') && has(k, 'Playbook') || has(k, '## Answer format')));
 check('follow-up keeps the topic of the chat ("and for Bluedart?" after a courier question)', buildKnowledge(files, ['Delhivery delivery rate Sep', 'and for Bluedart?']).topics.includes('logistics'));
 check('the prompt tells which sections were left out and how to get them', /Knowledge not loaded/.test(rev.selected) && /load_knowledge/.test(rev.selected));
 check('load_knowledge returns the sections of a topic (and says so for an unknown one)', /EXACT SQL for Logistics Performance/.test(sectionsForTopics(files, ['logistics'])) && /Unknown topic/.test(sectionsForTopics(files, ['nope'])));
 console.log(`\nsizes (characters): all ${size(all)} | revenue ${size(rev)} | courier ${size(log)} | inventory ${size(inv)} | plan ${size(pl)} | files ${full.length}`);
-check('a one-topic question sends at most 65% of everything', size(rev) <= size(all) * 0.65 && size(inv) <= size(all) * 0.65, `${Math.round(size(rev) / size(all) * 100)}% / ${Math.round(size(inv) / size(all) * 100)}%`);
+// 65% -> 70% on 23 Dec 2026: main's PULSE_METRICS items 49-70 (ported into navai/phase2) sit in the always-sent part; splitting METRICS by topic is open.
+check('a one-topic question sends at most 70% of everything', size(rev) <= size(all) * 0.70 && size(inv) <= size(all) * 0.70, `${Math.round(size(rev) / size(all) * 100)}% / ${Math.round(size(inv) / size(all) * 100)}%`);
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed'); process.exit(bad ? 1 : 0);

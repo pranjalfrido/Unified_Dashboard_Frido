@@ -10,6 +10,7 @@
 // scripts/test-inventory-cost.mjs, which fails when the page's code changes.
 import { groupProducts, totalsOf, statusFor, hasStock, byValue, cogsRateLabel } from './inventoryCostGroup.js';
 import { formatTsv, indianInt, formatRupees } from './format.js';
+import { inventoryDataTime } from './dates.js';
 
 const pad = n => String(n).padStart(2, '0');
 const monthStart = (y, m) => `${y}-${pad(m)}-01`;
@@ -127,7 +128,12 @@ export function buildInventoryCostText({ rows, cogs, asOf, window: win, args = {
   }
   if (args.status) entries = entries.filter(e => q(e.status) === q(args.status));
   entries.sort((a, b) => cmp(a, b, sortKey));
-  const shown = entries.slice(0, limit);
+  // Spare Parts are never ranked against products (item 12, 20 Dec 2026): they get one separate line. Totals still cover them.
+  const spareAsked = /spare/i.test(`${args.category || ''} ${args.product || ''}`);
+  const isSpare = e => /spare/i.test(`${e.category || ''} ${by === 'category' ? e.name : ''}`);
+  const spares = spareAsked ? [] : entries.filter(isSpare);
+  const ranked = spareAsked ? entries : entries.filter(e => !isSpare(e));
+  const shown = ranked.slice(0, limit);
   const totUnits = entries.reduce((a, e) => a + (e.units || 0), 0), totValue = entries.reduce((a, e) => a + (e.value || 0), 0);
   const nameHead = by === 'product' ? 'product\tcategory' : by === 'category' ? 'category' : 'sku\tproduct';
   const rowsTsv = shown.map(e => {
@@ -136,8 +142,12 @@ export function buildInventoryCostText({ rows, cogs, asOf, window: win, args = {
     return by === 'sku' ? `${lead}\t${tail}\t${e.basis}` : `${lead}\t${tail}`;
   });
   const header = `${nameHead}\tskus\tunits\tavg_sale\tinventory_value\tdoi\tstatus${by === 'sku' ? '\tcogs_basis' : ''}`;
-  out.push('', `${entries.length} ${by === 'category' ? 'categories' : by === 'product' ? 'products' : 'SKUs'}${args.status ? ` with status ${args.status}` : ''}; top ${shown.length} by ${sortKey === 'value' ? 'inventory value' : sortKey}:`);
+  out.push('', `${entries.length} ${by === 'category' ? 'categories' : by === 'product' ? 'products' : 'SKUs'}${args.status ? ` with status ${args.status}` : ''}; top ${shown.length} by ${sortKey === 'value' ? 'inventory value' : sortKey}${spares.length ? ' (Spare Parts not ranked, shown on their own line below)' : ''}:`);
   out.push(formatTsv([header, ...rowsTsv].join('\n'), null, { totals: { units: totUnits, inventory_value: totValue, skus: entries.reduce((a, e) => a + (e.skus || 0), 0) }, totalLabel: `TOTAL of all ${int(entries.length)} ${by === 'category' ? 'categories' : by === 'product' ? 'products' : 'SKUs'} (calculated by the connector)` }));
+  if (spares.length) {
+    const su = spares.reduce((x, e) => x + (e.units || 0), 0), sv = spares.reduce((x, e) => x + (e.value || 0), 0), sk = spares.reduce((x, e) => x + (e.skus || 0), 0);
+    out.push(`Spare Parts (separate, not in the ranking; included in the TOTAL): ${int(sk)} SKUs, ${int(su)} units, ${money(sv)} (raw ${Math.round(sv)}).`);
+  }
   out.push(`DOI = floor(units / avg sale); status bands: Critical ≤ 2 days, Low ≤ 15, Sufficient ≤ 45, else Excess (No Demand when avg sale is 0). Total units ${lakh(totUnits)} (${int(totUnits)}).`);
   return out.join('\n');
 }
@@ -151,5 +161,5 @@ export async function runInventoryCost(args, deps, now = Date.now()) {
   const [file, cogsResp] = await Promise.all([deps.invFile('inv-data-7d'), deps.cogsMonthly(body)]);
   const cogs = buildCogs(cogsResp?.rows);
   const rows = regularRows(file).map(s => valueRow(s, cogs));
-  return { text: buildInventoryCostText({ rows, cogs, asOf: file?.asOf, window: `${file?.avgSaleWindowDays || 7} days`, args }), rows, cogs };
+  return { text: buildInventoryCostText({ rows, cogs, asOf: file ? inventoryDataTime(file) : null, window: `${file?.avgSaleWindowDays || 7} days`, args }), rows, cogs };
 }

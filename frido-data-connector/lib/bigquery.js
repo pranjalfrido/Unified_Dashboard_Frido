@@ -19,6 +19,21 @@ export function getBQ() {
   return _bq;
 }
 
+// Typed query parameters (25 Dec 2026). @google-cloud/bigquery 7.9 sends a parameter declared `types: { d: 'DATE' }` whose value
+// is a plain 'YYYY-MM-DD' string as NULL, so `OrderDate BETWEEN @from AND @to` matched nothing and every record lookup answered
+// "No record found" (live 00166: an #MF… order placed 9 Dec returned 0 rows on every window). Every DATE / TIMESTAMP
+// parameter goes through here: an ISO string becomes BigQuery.date() / BigQuery.timestamp(); other values are left as they are.
+export function typedParams(params = {}, types = {}) {
+  const out = { ...params };
+  for (const [k, t] of Object.entries(types || {})) {
+    const v = out[k];
+    if (typeof v !== 'string') continue;
+    if (t === 'DATE' && /^\d{4}-\d{2}-\d{2}$/.test(v)) out[k] = BigQuery.date(v);
+    else if (t === 'TIMESTAMP' && !Number.isNaN(Date.parse(v))) out[k] = BigQuery.timestamp(v);
+  }
+  return out;
+}
+
 const MAX_BYTES_BILLED = 5 * 1024 * 1024 * 1024; // 5 GB cap per query
 
 // Text-level guard, independent of lib/safety.js so it still holds if a caller skips that check:

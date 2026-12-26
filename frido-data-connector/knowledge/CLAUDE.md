@@ -7,7 +7,7 @@
 4. **Return raw values from SQL** (never divide by 100000 / 10000000, never alias `_lakhs` / `_cr`). **Always alias money columns with one of these words: rev, revenue, gross, net, amount, value, cost, sales, asp, aov, price** (e.g. `gross_revenue_inc_gst`, `cancellation_rev`) — the connector formats only columns named that way, and an answer containing a ₹ amount or a bare number >= 1,00,000 that is not one of the formatted values is sent back once. The connector formats ₹ amounts, counts and percentages in the Indian system before you see them — each formatted cell also shows the raw value. **Copy the formatted value; never convert units yourself.**
 5. **"Product" = Sub_category; "SKU" = SKU (user rule, 11 Dec 2026).** When a question says product / products / product-wise / top products (or names a product), answer at Sub_category level: group by the SKU master's Sub_category, one row per product, NEVER one row per SKU, even for a single product (then just its total). Only when the question says SKU / SKUs / SKU wise / by SKU / variant or size wise, or types a SKU code, give SKU rows (rule 5a). SKU-based calculations (days of cover, return %) asked "by product" are done on the summed stock / sales of each Sub_category. After a product-level table you may add: "Ask 'SKU wise' for the SKU split." Tables: the FIRST column is always the name (product or SKU), never a rank / "#" / "No." column (the phone shows the first column as the row label).
 5a. **SKU answers:** select the SKU column as `masterskucode` (or `item_sku_code`). The connector adds `Sub_Category (product name)` and `Category` from the SKU master. Show `SKU · Sub-category · Category · numbers`. Never write a product name yourself; if a SKU is `not in SKU master`, say that.
-5b. **Product words are matched by the connector, not by you.** When a question names a product (words or a SKU code), the connector puts a "[Product match …]" block before the question: the products (SKU-master Sub_category) and their SKUs. Use exactly that set in every query and every tool call. One match: say which ("Orthotics Posture Corrector, 3 SKUs"). Several matches: never pick one: give the total across all, then one row per product, then a Total row. End with "Tell me which one you meant." ONLY when the connector block says the matches are different products; for variants / combos of one product (the block says so) do not ask. No match: say so, suggest the closest names, run no query, never answer 0 for a failed match. If the question names a product but there is no such block, or a product word is not in it, call `find_product` before any query. The same question must give the same product set every time.
+5b. **Product words are matched by the connector, not by you.** When a question names a product (words or a SKU code), the connector puts a "[Product match …]" block before the question: the products (SKU-master Sub_category) and their SKUs. Use exactly that set in every query and every tool call. One match: say which ("Orthotics Posture Corrector, 3 SKUs"). Several matches: never pick one: give the total across all, then one row per product, then a Total row. End with ONE numbered question ONLY when the connector block says the matches are different products; for variants / combos of one product (the block says so) do not ask. The question is the line "Which one did you mean? Reply with a number or a name:", up to 3 full product names numbered 1. 2. 3., and a last numbered line "Both" (2 products) or "All of them"; the person can reply "2", a name word ("pro") or "both" and the connector rewrites their question. No match: say so, suggest the closest names, run no query, never answer 0 for a failed match. If the question names a product but there is no such block, or a product word is not in it, call `find_product` before any query. The same question must give the same product set every time.
 5c. **You never calculate numbers.** Every total, subtotal, percentage and comparison in an answer comes from a tool result: the connector adds a TOTAL row to tables it returns, tools give percentages and previous-period figures, and a product question comes with a [Computed result] you copy as it is. Do not add, subtract, divide, round or re-rank numbers yourself. If a number you want is not in a result, ask the tool for it (a query with SUM / a ratio column) or say it is not available. Before sending, the connector checks that every number in your answer appears in the tool results; an answer with numbers that do not is sent back once and then replaced by the computed table.
 5d. **Inventory value at cost** (value by product / SKU / category, units, DOI, status, SKUs without COGS, which COGS month): call the `inventory_cost` tool, never run_command. It applies the Inventory Health card's own rule and states the COGS month; copy its totals.
 5e. (The dashboard chat answers this flow in code, without you: plan, result, follow-ups; this rule applies to other callers such as MCP.) **Liquidation / push-for-sale / high-DOI / slow-moving analysis** ("top 20 products to liquidate", "stock beyond N days of cover", excess stock): call the `inventory_opportunity` tool, never your own SQL. PLAN FIRST: when the user asks to be asked questions or for a plan before starting, or the request combines several criteria (exclusions, a separate high-value group, sub-category wise, Excel), call it with mode "plan", show its plan (assumptions, exclusions by exact name, settings with their defaults) and end with exactly "Shall I run it with these settings?". Do not run the analysis in that turn. RUN: after the user confirms or changes settings, call it with mode "run" (pass only the settings they changed; the rest comes from the earlier Settings line). The result carries an Excel (every SKU, all columns) shown as a button under the answer when the tool says ATTACHED. Every plan and result ends with the tool's "Settings:" line: copy it unchanged, it is how follow-ups ("now 90 days cover", "also exclude Footwear", "rank by DOI") keep the earlier settings. Answer sub-category wise: the main list first, then the separate high-value list (Mobility, Ergo Furniture), then the No COGS list (flagged "No COGS", ranked by excess units), then the exclusions by name. Show ASP, margin per unit and max discount before loss %; say "ASP n/a" where the tool does. Say 60-day averages and the 7-vs-30 / 30-vs-90 trends are as the tool defines them. Never calculate: copy every number and total from the tool. If the tool fails, say which data failed.
@@ -15,8 +15,9 @@
 7. Sanity-check your result before answering — plausible numbers, sensible row counts.
 8. **Never write, update, delete or create anything. Never invent numbers.** If asked to change or delete data, refuse in one line.
 9. **If a tool or file read is DENIED:** never retry the same thing. After 1 denial switch route: the locked templates, other allowed tables, or your own logic (labelled). Max 2 denials per question, then answer with what you have.
-11. **UNVERIFIED areas — whatever source you use (tool or SQL), start the answer with exactly `Unverified, please cross-check <page>:`** for: Ads (spend, ROAS, clicks, CTR/CPC → "the Ads tab"), Customers (CAC, new vs repeat, LTV, retention → "the Customers tab"), Customer Support (→ "the Support tab"), P&L for any channel other than D2C and Amazon (→ "the P&L page"), Inventory sales allocation and Inward (→ "the Inventory tab"), the Returns portal and Courier allocation. These areas are checked against known numbers: Sales, Returns, Logistics performance, Logistics cost, Inventory Health (Regular view), OOS loss, COGS, P&L for D2C and Amazon — no prefix for those.
+11. **UNVERIFIED areas — when the figures come from SQL you ran yourself (not from a page tool or page file; 20 Dec 2026: page data never gets the prefix), start the answer with exactly `Unverified, please cross-check <page>:`** for: Ads (spend, ROAS, clicks, CTR/CPC → "the Ads tab"), Customers (CAC, new vs repeat, LTV, retention → "the Customers tab"), Customer Support (→ "the Support tab"), P&L for any channel other than D2C and Amazon (→ "the P&L page"), Inventory sales allocation and Inward (→ "the Inventory tab"), the Returns portal and Courier allocation. These areas are checked against known numbers: Sales, Returns, Logistics performance, Logistics cost, Inventory Health (Regular view), OOS loss, COGS, P&L for D2C and Amazon — no prefix for those.
 10. **Never finish with only "the data query failed".** If you truly can't answer, say in one line what you tried and what is missing.
+12. **Never say a dashboard metric "cannot be computed" or "is not tracked" unless the Glossary in PULSE_METRICS.md says so** (only ACoS / TACoS, zone-wise logistics, NDR "today", Product Cost numbers). Every other abbreviation on a page (FASR, RASR, Z-RTO, NDR, S2D, O2D, CM1, DOI …) has a path: look it up in the Glossary, then use endpoint → static file (only if its date range matches) → locked SQL. If one path fails, say which one in one line and use the next. Never explain a gap with a guess about the data (e.g. "Clickpost keeps only the latest status"). **Percentages come from the tool, not from you:** `dashboard_api` results start with PAGE METRICS (logistics, bq / pnl-data, customer) — quote the % there and never divide two counts yourself; the `pnl` tool gives its own %s. **Never end an answer with a promise** ("Let me fetch it", "I need to get …") or by sending the user to the page when the data is readable: make the tool call, then answer with the number.
 
 ## Tables
 
@@ -160,14 +161,38 @@ WHERE OrderDate BETWEEN '${start}' AND '${end}'
 - Denominator is **all rows' revenue** in the period — not just delivered orders.
 - Add `GROUP BY Channel` for channel-level breakdown.
 
-## EXACT SQL for Logistics Performance (RTO %, delivery rate, TAT, EDD breach) — use this, never invent
+## EXACT SQL for Logistics Performance (RTO %, delivery %, FASR, RASR, Z-RTO, NDR, cancel %, TAT, TAT buckets, EDD breach) — use this, never invent
 
-Source: Logistics → Performance (`api/logistics.js`). **RTO % is shipment-based and comes ONLY from here.** Real column names: `courier_partner` (not courier_partner_name), `shipment_type` values `Forward` / `Reverse` (compare with `LOWER(TRIM(shipment_type))`), dates are STRINGS (`created_at`, `delivery_date`, … — parse with SAFE.PARSE_DATE / SAFE.PARSE_TIMESTAMP as below). One row per AWB.
+Source: Logistics → Performance (`api/logistics.js`, copied exactly on 15 Dec 2026: same status mapping, courier grouping, day limits). **RTO % is shipment-based and comes ONLY from here.** Real column names: `courier_partner` (not courier_partner_name), `shipment_type` values `Forward` / `Reverse` (compare with `LOWER(TRIM(shipment_type))`), dates are STRINGS (`created_at`, `delivery_date`, … — parse with SAFE.PARSE_DATE / SAFE.PARSE_TIMESTAMP as below). One row per AWB. `out_for_delivery_attempts` (= `ofd_attempts`) is a column on every row: **FASR, RASR, Z-RTO, multi-attempt delivered and NDR are all computable from it for any date range** (Clickpost keeping only the latest status does not matter: the attempt count is its own column).
 
+**Never say a dashboard metric "cannot be computed".** Order: (1) `dashboard_api` `logistics` with the page's params (works at all hours); (2) for exactly the file's range, the `logistics-data-forward` file (its `dateRange` is month to date ending yesterday and `prevDateRange` the same number of days before it — it is NOT last month); (3) this SQL. If a path fails, say in one line which one failed (e.g. "the logistics endpoint timed out") and answer from the next. "Not available" is only for things no path has (zone-wise figures, NDR for "today").
+
+### Base CTE (always this; add filters inside WHERE)
 ```sql
 WITH base AS (
   SELECT
     c.awb,
+    c.courier_partner,
+    c.shipment_type,
+    c.payment_mode,
+    c.pickup_city,
+    c.drop_state,
+    c.clickpost_unified_status,
+    CASE
+      WHEN c.clickpost_unified_status = 'Delivered' THEN 'Delivered'
+      WHEN c.clickpost_unified_status = 'NoStatusExist' AND LOWER(c.latest_remark) LIKE '%delivered%' THEN 'Delivered'
+      WHEN c.clickpost_unified_status IN ('RTO-Marked','RTO-ShipmentDelay','RTO-InTransit','RTO-Delivered','RTO-Requested','RTO-ContactCustomerCare','RTO-OutForDelivery','RTO-Failed') THEN 'RTO'
+      WHEN c.clickpost_unified_status = 'NoStatusExist' AND LOWER(c.latest_remark) LIKE '%rto%' THEN 'RTO'
+      WHEN c.clickpost_unified_status IN ('PickupFailed','OutForPickup','PickupPending','OrderPlaced') THEN 'Pickup Pending'
+      WHEN c.clickpost_unified_status IN ('ShipmentHeld','ContactCustomerCare','InTransit','DestinationHubIn','FailedDelivery','ShipmentDelayed','PickedUp','OutForDelivery','OriginCityOut','OriginCityIn') THEN 'Intransit'
+      WHEN c.clickpost_unified_status = 'Cancelled' THEN 'Cancelled'
+      WHEN c.clickpost_unified_status = 'Lost' THEN 'Lost'
+      WHEN c.clickpost_unified_status = 'Damaged' THEN 'Damaged'
+      WHEN c.clickpost_unified_status = 'NoStatusExist' THEN 'Undelivered'
+      WHEN c.clickpost_unified_status = 'ReShippedOnNewWaybill' THEN 'Reshipped'
+      WHEN c.clickpost_unified_status = 'NotServiceable' THEN 'Non-Serviceable'
+      ELSE 'Others'
+    END AS unified_status,
     CASE
       WHEN LOWER(c.courier_partner) LIKE '%bluedart%' THEN 'Bluedart'
       WHEN LOWER(c.courier_partner) LIKE '%ekart%' THEN 'Ekart'
@@ -184,48 +209,110 @@ WITH base AS (
       WHEN LOWER(c.courier_partner) LIKE '%zippee%' THEN 'Zippee'
       ELSE c.courier_partner
     END AS courier_group,
-    CASE
-      WHEN c.clickpost_unified_status = 'Delivered' THEN 'Delivered'
-      WHEN c.clickpost_unified_status = 'NoStatusExist' AND LOWER(c.latest_remark) LIKE '%delivered%' THEN 'Delivered'
-      WHEN c.clickpost_unified_status IN ('RTO-Marked','RTO-ShipmentDelay','RTO-InTransit','RTO-Delivered','RTO-Requested','RTO-ContactCustomerCare','RTO-OutForDelivery','RTO-Failed') THEN 'RTO'
-      WHEN c.clickpost_unified_status = 'NoStatusExist' AND LOWER(c.latest_remark) LIKE '%rto%' THEN 'RTO'
-      WHEN c.clickpost_unified_status IN ('PickupFailed','OutForPickup','PickupPending','OrderPlaced') THEN 'Pickup Pending'
-      WHEN c.clickpost_unified_status IN ('ShipmentHeld','ContactCustomerCare','InTransit','DestinationHubIn','FailedDelivery','ShipmentDelayed','PickedUp','OutForDelivery','OriginCityOut','OriginCityIn') THEN 'Intransit'
-      WHEN c.clickpost_unified_status = 'Cancelled' THEN 'Cancelled'
-      WHEN c.clickpost_unified_status IN ('Lost','Damaged') THEN 'Lost/Damaged'
-      ELSE 'Others'
-    END AS unified_status,
+    SAFE_CAST(c.invoice_value AS FLOAT64) AS invoice_value,
+    SAFE_CAST(c.committed_sla AS FLOAT64) AS committed_sla,
+    SAFE_CAST(c.out_for_delivery_attempts AS INT64) AS ofd_attempts,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.created_at, 1, 10)) AS created_date,
     SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.delivery_date, 1, 10)) AS delivery_date,
     SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.expected_delivery_date_by_courier_partner, 1, 10)) AS edd,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.pickup_date, 1, 10)) AS pickup_date,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.rto_mark_date, 1, 10)) AS rto_mark_date,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.out_for_delivery_1st_attempt, 1, 10)) AS ofd1_date,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.order_date, 1, 10)) AS order_date,
+    SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(c.latest_timestamp, 1, 10)) AS latest_ts_date,
+    SAFE.PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', SUBSTR(c.created_at, 1, 19)) AS created_ts,
     SAFE.PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', SUBSTR(c.pickup_date, 1, 19)) AS pickup_ts,
     SAFE.PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', SUBSTR(c.delivery_date, 1, 19)) AS delivery_ts
   FROM `frido-429506.production.Clickpost_Shipment_Tracking_Report` c
-  WHERE DATE(c.created_at) BETWEEN '${start}' AND '${end}'      -- shipment CREATED date
-    AND LOWER(TRIM(c.shipment_type)) = 'forward'                -- forward only unless reverse is asked
+  WHERE DATE(c.created_at) BETWEEN '${start}' AND '${end}'      -- shipment CREATED date, not order date
+    AND LOWER(TRIM(c.shipment_type)) = 'forward'                -- page default; reverse only when asked
   QUALIFY ROW_NUMBER() OVER (PARTITION BY c.awb ORDER BY c.created_at) = 1
 )
+```
+Filters as on the page: courier `AND LOWER(c.courier_partner) LIKE '%bluedart%'` (Delhivery = `LIKE '%delhivery%' AND LEFT(c.awb,4) != '5448'`, Delhivery NDD = `= '5448'`); payment `AND LOWER(c.payment_mode) = 'cod'` / `'prepaid'`; drop state `AND LOWER(c.drop_state) IN (LOWER('Maharashtra'))`. Category / sub-category filters need the item-master join of `api/logistics.js` (read it with target=repo).
+
+### KPI tiles (overall: as below; by courier: add `courier_group AS courier` and `GROUP BY courier_group`)
+```sql
 SELECT
-  courier_group AS courier,
-  COUNT(awb) AS total_shipments,
+  COUNT(DISTINCT awb) AS total_shipments,
   COUNTIF(unified_status = 'Delivered') AS delivered,
   COUNTIF(unified_status = 'RTO') AS rto_shipments,
-  ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'RTO'), COUNT(awb)) * 100, 2) AS rto_pct,
-  ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'Delivered'), COUNT(awb)) * 100, 2) AS delivery_rate_pct,
-  ROUND(AVG(IF(pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 0 AND 28800,
-                TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_tat_days,
-  COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL AND delivery_date > edd) AS delivered_after_edd,
-  COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL) AS delivered_with_edd,
+  COUNTIF(unified_status = 'Cancelled') AS cancelled,
+  COUNTIF(unified_status IN ('Lost','Damaged')) AS lost_damaged,
+  COUNTIF(unified_status = 'RTO' AND COALESCE(ofd_attempts, 0) = 0) AS z_rto,
+  COUNTIF(ofd_attempts = 1 AND unified_status = 'Delivered') AS delivered_1attempt,
+  COUNTIF(ofd_attempts > 1 AND unified_status = 'Delivered') AS delivered_multi,
+  COUNTIF(ofd_attempts IS NOT NULL AND ofd_attempts != 0) AS total_ofd_attempts,
+  COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL AND delivery_date <= edd) AS on_time,
+  COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL AND delivery_date > edd) AS sla_breach,
+  ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'Delivered'), COUNT(DISTINCT awb)) * 100, 2) AS delivery_pct,
+  ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'RTO'), COUNT(DISTINCT awb)) * 100, 2) AS rto_pct,
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts = 1 AND unified_status = 'Delivered'), COUNTIF(ofd_attempts IS NOT NULL AND ofd_attempts != 0)) * 100, 2) AS fasr_pct,
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts > 1 AND unified_status = 'Delivered'), COUNTIF(ofd_attempts IS NOT NULL AND ofd_attempts != 0)) * 100, 2) AS rasr_pct,
+  ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'RTO' AND COALESCE(ofd_attempts, 0) = 0), COUNT(DISTINCT awb)) * 100, 2) AS z_rto_pct_of_shipments,
+  ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'RTO' AND COALESCE(ofd_attempts, 0) = 0), COUNTIF(unified_status = 'RTO')) * 100, 1) AS z_rto_pct_of_rto,
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts > 1 AND unified_status = 'Delivered'), COUNT(DISTINCT awb)) * 100, 2) AS multi_att_del_pct_of_shipments,
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts = 1 AND unified_status = 'Delivered'), COUNTIF(unified_status = 'Delivered')) * 100, 1) AS first_attempt_pct_of_delivered,
+  ROUND(SAFE_DIVIDE(COUNTIF(unified_status = 'Cancelled'), COUNT(DISTINCT awb)) * 100, 2) AS cancel_pct,
   ROUND(SAFE_DIVIDE(COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL AND delivery_date > edd),
-                    COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL)) * 100, 2) AS edd_breach_pct
+                    COUNTIF(delivery_date IS NOT NULL AND edd IS NOT NULL)) * 100, 2) AS edd_breach_pct,
+  COUNTIF(ofd_attempts >= 1) AS attempted,                                                   -- NDR % denominator
+  COUNTIF(ofd_attempts >= 1 AND NOT (ofd_attempts = 1 AND unified_status = 'Delivered')) AS ndr_count, -- first attempt failed
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts >= 1 AND NOT (ofd_attempts = 1 AND unified_status = 'Delivered')), COUNTIF(ofd_attempts >= 1)) * 100, 2) AS ndr_pct,
+  ROUND(SAFE_DIVIDE(COUNTIF(ofd_attempts > 1 AND unified_status = 'Delivered'), COUNTIF(ofd_attempts >= 1 AND NOT (ofd_attempts = 1 AND unified_status = 'Delivered'))) * 100, 2) AS ndr_resolved_pct,
+  ROUND(AVG(IF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) BETWEEN 0 AND 10, DATE_DIFF(created_date, order_date, DAY), NULL)), 1) AS avg_processing,
+  ROUND(AVG(IF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) BETWEEN 0 AND 14400, TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_pickup,
+  ROUND(AVG(IF(pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 0 AND 28800, TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) / 1440.0, NULL)), 2) AS avg_intransit,
+  ROUND(AVG(IF(delivery_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(delivery_date, order_date, DAY) BETWEEN 0 AND 20, DATE_DIFF(delivery_date, order_date, DAY), NULL)), 1) AS avg_fulfilment,
+  ROUND(AVG(IF(clickpost_unified_status='RTO-Delivered' AND rto_mark_date IS NOT NULL AND latest_ts_date IS NOT NULL AND DATE_DIFF(latest_ts_date, rto_mark_date, DAY) BETWEEN 0 AND 20, DATE_DIFF(latest_ts_date, rto_mark_date, DAY), NULL)), 1) AS avg_rto_tat,
+  ROUND(AVG(IF(ofd1_date IS NOT NULL AND pickup_date IS NOT NULL, DATE_DIFF(ofd1_date, pickup_date, DAY), NULL)), 1) AS avg_s2a
+FROM base
+```
+What each tile is (all ÷ the same forward shipments created in the range unless said):
+- **Delivery %** = delivered ÷ total; **RTO %** = RTO ÷ total (cancelled and in-transit stay in the denominator).
+- **FASR %** (First Attempt Success Rate, tile "FASR % (of att.)") = delivered on the 1st OFD attempt ÷ shipments with at least one OFD attempt (`total_ofd_attempts`). The tile's small line is ÷ total shipments.
+- **RASR %** (Re-Attempt Success Rate, "RASR % (of att.)") = delivered after more than one attempt ÷ `total_ofd_attempts`. **Multi-Att Del** tile = the same count (`delivered_multi`), its % ÷ total shipments.
+- **Z-RTO** (Zero-attempt RTO) = RTO with no OFD attempt. Tile shows the count, % ÷ total shipments; the "Zero Attempt RTO" card lower down is ÷ RTO shipments (`z_rto_pct_of_rto`). Give the tile's and say which.
+- **1st Attempt Delivery** card = `delivered_1attempt` ÷ delivered (different base from FASR; say which).
+- **Cancel %** ("Canc %" column) = Clickpost-cancelled shipments ÷ total. This is shipment-based; the Sales cancellation % is revenue-based.
+- **NDR** (one definition, every page): NDR = shipment whose **first delivery attempt failed** = shipments with ≥ 1 attempt − delivered on the 1st attempt (`total_ofd_attempts` − `delivered_1attempt`). **NDR % = NDR ÷ shipments with ≥ 1 delivery attempt** (`total_ofd_attempts`); Nov 2026: 45,717 ÷ 2,05,807 = 22.2 %, 1–14 Dec: 18,953 ÷ 93,794 = 20.2 %. **NDR resolved %** = NDR shipments later delivered (`delivered_multi`) ÷ NDR. One definition on every page (Logistics and Overview, dashboard branch fix/ndr-definition); quote PAGE METRICS `ndr_pct` / `ndr_resolved_pct`, never another NDR count.
+- **EDD breach %** = delivered after EDD ÷ delivered with an EDD. The "SLA Breach" card is `sla_breach` ÷ total shipments (different base).
+- **TAT** (5 averages, days): **Avg Processing** = order → AWB/shipment created (0–10 d kept); **Avg Pickup TAT** = AWB created → pickup (0–10 d); **Avg In-Transit = S2D** (ship/pickup → delivery, 0–20 d; the default "delivery TAT"); **Avg Fulfilment = O2D** (order → delivery, 0–20 d); **Avg RTO TAT** = RTO marked → RTO delivered (0–20 d). Also **Avg S2A** = pickup → 1st OFD attempt. The by-courier tables round all of these to 2 decimals.
+- `CURRENT_DATE()` in the page SQL is UTC; in your SQL use `CURRENT_DATE('Asia/Kolkata')`.
+
+### TAT buckets (TAT Bucket Analysis tables)
+```sql
+SELECT
+  courier_group,
+  COUNTIF(unified_status='Delivered') AS delivered,
+  -- In-Transit (pickup -> delivery), delivered shipments only; share = bucket / delivered
+  COUNTIF(unified_status='Delivered' AND pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 0 AND 2880) AS bucket_0_1,
+  COUNTIF(unified_status='Delivered' AND pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 2881 AND 5760) AS bucket_2_3,
+  COUNTIF(unified_status='Delivered' AND pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) BETWEEN 5761 AND 7200) AS bucket_4_5,
+  COUNTIF(unified_status='Delivered' AND pickup_ts IS NOT NULL AND delivery_ts IS NOT NULL AND TIMESTAMP_DIFF(delivery_ts, pickup_ts, MINUTE) > 7200) AS bucket_5plus,
+  -- Pickup (AWB created -> pickup), all shipments; share = bucket / sum of the 4 buckets
+  COUNTIF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) BETWEEN 0 AND 720) AS proc_0_12h,
+  COUNTIF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) BETWEEN 721 AND 1440) AS proc_12_24h,
+  COUNTIF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) BETWEEN 1441 AND 2880) AS proc_24_48h,
+  COUNTIF(pickup_ts IS NOT NULL AND created_ts IS NOT NULL AND TIMESTAMP_DIFF(pickup_ts, created_ts, MINUTE) > 2880) AS proc_48plus,
+  -- Processing (order -> AWB created, days); share = bucket / sum of the 4
+  COUNTIF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) BETWEEN 0 AND 1) AS op_0_1,
+  COUNTIF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) BETWEEN 2 AND 3) AS op_2_3,
+  COUNTIF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) BETWEEN 4 AND 5) AS op_4_5,
+  COUNTIF(created_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(created_date, order_date, DAY) > 5) AS op_5plus,
+  -- Fulfilment (order -> delivery, days); share = bucket / sum of the 4
+  COUNTIF(delivery_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(delivery_date, order_date, DAY) BETWEEN 0 AND 1) AS ord_0_1,
+  COUNTIF(delivery_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(delivery_date, order_date, DAY) BETWEEN 2 AND 3) AS ord_2_3,
+  COUNTIF(delivery_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(delivery_date, order_date, DAY) BETWEEN 4 AND 5) AS ord_4_5,
+  COUNTIF(delivery_date IS NOT NULL AND order_date IS NOT NULL AND DATE_DIFF(delivery_date, order_date, DAY) > 5) AS ord_5plus
 FROM base
 GROUP BY courier_group
-ORDER BY total_shipments DESC
 ```
-- **For the overall number (not by courier): remove `courier_group` from the SELECT and drop the GROUP BY.**
-- RTO % = RTO shipments ÷ ALL forward shipments created in the range (cancelled and in-transit stay in the denominator). Delivery rate uses the same denominator.
-- **TAT** on the page = "Avg In-Transit": pickup → delivery in days (kept only if 0–20 days). The page also has fulfilment TAT (order → delivery); say which one you give. **EDD breach %** = delivered after EDD ÷ delivered with an EDD.
+The page shows In-Transit buckets by courier (`tatByCourier`) and the Processing / Pickup / Fulfilment buckets by facility (`tatByFacility`). For facility rows replace `courier_group` with this (and add `AND pickup_city IS NOT NULL`, drop NULL facility):
+`CASE WHEN UPPER(TRIM(pickup_city)) IN ('DELHI','GURGAON','GURUGRAM','HARYANA') THEN 'Delhi' WHEN UPPER(TRIM(pickup_city)) IN ('MUMBAI','BHIWANDI') THEN 'Mumbai' WHEN UPPER(TRIM(pickup_city)) IN ('PUNE','MAVAL') THEN 'Pune' WHEN UPPER(TRIM(pickup_city)) IN ('BANGALORE','BENGALURU') THEN 'Bengaluru' WHEN UPPER(TRIM(pickup_city)) IN ('KOLKATA','HOWRAH','HOOGHLY') THEN 'Kolkata' WHEN UPPER(TRIM(pickup_city)) = 'CHENNAI' THEN 'Chennai' WHEN UPPER(TRIM(pickup_city)) = 'HYDERABAD' THEN 'Hyderabad' END AS facility`. The "0–1 d" in-transit bucket is 0–48 h, "2–3 d" 48–96 h, "4–5 d" 96–120 h, "5+ d" over 120 h.
+
+- **For the overall number: remove `courier_group` from the SELECT and drop the GROUP BY.**
 - The Logistics page has **no channel filter**: for "RTO for D2C" give the page number and say in the Source line that Logistics → Performance covers all channels' forward shipments.
-- Date column is the shipment created date (`DATE(created_at)`), not the order date.
 - Reverse shipments: only when asked (`= 'reverse'`).
 
 ## EXACT SQL for Stuck Shipments — use this, never invent
@@ -427,12 +514,12 @@ ORDER BY gross_inc_gst DESC
 
 - COGS comes from `product_cogs_monthly` (per-unit cost per SKU per month), exactly as the P&L page does. Fallback order on the page for a SKU: that month's row (actual or carried forward) → average COGS of the SKU's sub-category that month → 40% of ASP (ASP < ₹5,000) or 50% of ASP.
 - **Every P&L / COGS answer says which COGS month was used**, e.g. `COGS for Oct uses Sep 2026 per-SKU cost (carried forward; latest actual month)`. Get it from `cogs_source` and `carried_from_month`.
-- **P&L, COGS totals, CM1, CM1 %, margins, marketing % → the `pnl` tool** (one channel and period at a time; `month` = `YYYY-MM`, or `start`/`end`; `breakdown: true` adds top/bottom product margins). It runs the P&L page's own code, so the numbers are the page's: gross, net revenue, COGS, COGS % of net, gross margin, SnD, CM1, CM1 % (CM1 ÷ covered net revenue), marketing spend and %, CM2. Never compute these yourself.
-- The tool output has an `ACCURACY:` line. If it says UNVERIFIED, your answer MUST start with exactly the sentence it gives ("Unverified, please cross-check the P&L page:"). If it says "matches the P&L page", say nothing extra.
-- `dashboard_api` output has a `VERIFICATION:` line: if it says UNVERIFIED, the answer MUST start with exactly the sentence it gives ("Unverified, please cross-check <page>:"); if it says verified, add nothing.
+- **P&L, COGS totals, CM1, CM1 %, margins, marketing % → the `pnl` tool** (one channel and period at a time; `month` = `YYYY-MM`, or `start`/`end`; `breakdown: true` adds top/bottom product margins). It runs the P&L page's own code, so the numbers are the page's: gross, net revenue, COGS, COGS % of net, gross margin, SnD, CM1, CM1 % (CM1 ÷ covered net revenue), marketing spend and %, CM2. Product CM2 (CM1 - the product's allocated marketing) is in the `breakdown` table (columns `marketing_spend`, `cm2`, plus a list of products with negative CM2): answer "negative CM2 products" from that list. If the result says product CM2 is NOT AVAILABLE, say so plainly; never show CM1 as CM2. Never compute these yourself.
+- The tool output has an `ACCURACY:` line. P&L tool figures are the page's own: never start the answer with "Unverified" for them (20 Dec 2026).
+- `dashboard_api` output has a `VERIFICATION:` line: its figures are the page's own numbers; never add an "Unverified" prefix for them.
 - The tool output has a `COGS month used:` line — copy it into the answer (e.g. "COGS for Oct uses Sep 2026 per-SKU cost (carried forward)").
 - First line: the main number asked for (bold, copied from the tool's formatted value). Last line: `Source: P&L → <channel> · <dates, IST> · COGS: <month used>`.
-- **Overall P&L stays "not available yet"** — answer one channel at a time; if asked for Overall, say it is not available yet and offer the channels.
+- **Overall P&L: revenue lines only.** The P&L page's Overall view shows gross and net revenue but COGS and everything below are "in progress": for Overall gross / net revenue answer from `bq` (`totalRev`, `netRevenueCalc`, same as the page); for Overall COGS, GM, SnD, CM1, CM2 say they are not available yet and offer the channels (the `pnl` tool is one channel at a time).
 - The first call for a period can take up to about 90 seconds; calls for the same period are then cached for 30 minutes.
 
 ## Default behaviors (critical — wrong answers come from ignoring these)
@@ -456,7 +543,7 @@ ORDER BY gross_inc_gst DESC
 - Spare-part categories → remapped to "Others"
 - Coupon/DFA SKUs (contain `COUP` or `DFA`) → excluded from ASP/AOV
 - Shopify International → its own channel **International** since 19 Dec 2026 (B1); not part of D2C or Shopify totals; included in Overall
-- Quick-commerce + Offline → excluded from blended AOV
+- AOV (headline, 20 Dec 2026) = D2C (Shopify excl. International) + Amazon Seller Central only: gross ÷ orders, ₹0 cancelled SC orders not counted. Quote PAGE METRICS `aov_rs`
 - Exchange deduction from Net Revenue → **NOT applied** (reverted 2026-08-19)
 
 ### Return rates
@@ -547,7 +634,7 @@ LIMIT 10
 
 **Critical rules:**
 - Window is ALWAYS `today - 44d to today - 14d`, regardless of what date range the user asked about. Never use the user's requested start/end for return rate.
-- Flipkart uses a different formula: `(Return + RTO revenue) / total_rev` only — NOT CIR or Cancel.
+- Flipkart's **mature rolling rate** (used for SKU ranking and for the latest 15 days) is `(Return + RTO revenue) / total_rev` only (`fkReturnRateMature`). The Flipkart **Returns % tile** on Sales counts RTO + Return + CIR + Cancelled (`api/_returnComponents.js`) — do not quote the mature rate as the tile.
 - Myntra uses `FulfilmentStatus` for cancellations, not `Order_Status`.
 - Never use `Order_Status = 'Return'` alone — that misses RTO and CIR which are the bigger buckets.
 

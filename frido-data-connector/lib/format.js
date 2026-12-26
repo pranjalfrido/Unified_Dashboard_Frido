@@ -1,6 +1,7 @@
 // Formats query results in the Indian system BEFORE the model sees them, so the model copies the
 // formatted value and never converts units itself (the 12,330,000 = "₹12.33 L" bug).
-//   ₹ amounts: >= 1 Cr -> ₹x.xx Cr, >= 1 L -> ₹x.xx L, below -> ₹ with Indian commas
+//   ₹ amounts: >= 1 Cr -> ₹x.xx Cr, >= 1 L -> ₹x.xx L, >= 1 K -> ₹x.xx K, below 1,000 -> whole ₹ (the one ₹ formatter;
+//   an answer never shows a bare 7-digit rupee figure, see lib/answerGuard.js)
 //   counts: Indian commas (1,53,451)     percentages: 1 decimal
 // Every formatted cell carries the raw value:  ₹1.23 Cr (raw 12330000)
 
@@ -8,7 +9,7 @@
 // rev, revenue, gross, net, amount, value, cost, sales, asp, aov, price (and names ending in them, e.g. cir_rev,
 // totalrevenue, invoicevalue), plus loss / spend / cogs / margin / mrp / freight / refund. CLAUDE.md tells the
 // model to ALWAYS alias money columns with one of these words.
-const MONEY_WORDS = /^(rev|revenue|gross|net|amount|value|cost|sales|asp|aov|price|loss|spend|cogs|margin|cm1|mrp|freight|refund|gmv)$/;
+const MONEY_WORDS = /^(rev|revenue|gross|net|amount|value|cost|sales|asp|aov|price|loss|spend|cogs|margin|cm1|mrp|freight|refund|gmv|cac|cpo|cpa)$/;
 const MONEY_SUFFIX = /(rev|revenue|amount|value|cost|sales|price|loss|spend|cogs|margin|freight|refund|gmv)$/;
 const COUNT = /(units|qty|quantity|orders|count|shipments|stock|inventory|skus|customers|tickets|^n$|_n$|total_rows|rows|num_|stuck|pending|delivered|rto$|cir$)/i;
 const PCT = /(pct|percent|_percentage)/i;
@@ -28,11 +29,21 @@ export function indianInt(n) {
   return (neg ? '-' : '') + out;
 }
 
-export function formatRupees(n) {
+// Per-order / per-unit / per-customer values (AOV, ASP, CAC, price, cost per order or shipment, ₹/day averages) stay in whole
+// rupees with Indian commas below ₹1 L, as on the dashboard tiles (Suraj, 20 Dec 2026: AOV ₹1,694, CAC ₹641). Only totals
+// and aggregates use Cr / L / K.
+const PER_UNIT_TOKENS = new Set(['asp', 'aov', 'cac', 'cpo', 'cpc', 'cpm', 'cpa', 'cps', 'mrp', 'price', 'avg', 'average', 'daily', 'per', 'unit', 'perday']);
+export function isPerUnitName(header) {
+  const tokens = String(header).replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return tokens.some(t => PER_UNIT_TOKENS.has(t));
+}
+export function formatRupees(n, opts = {}) {
   const a = Math.abs(n);
   const sign = n < 0 ? '-' : '';
+  if (opts.perUnit && a < 1e5) return a < 100 && a % 1 !== 0 ? `${sign}₹${a.toFixed(2)}` : `${sign}₹${indianInt(a)}`;
   if (a >= 1e7) return `${sign}₹${(a / 1e7).toFixed(2)} Cr`;
   if (a >= 1e5) return `${sign}₹${(a / 1e5).toFixed(2)} L`;
+  if (a >= 1e3) return `${sign}₹${(a / 1e3).toFixed(2)} K`;
   if (a < 100 && a % 1 !== 0) return `${sign}₹${a.toFixed(2)}`;
   return `${sign}₹${indianInt(a)}`;
 }
@@ -72,7 +83,7 @@ export function formatTsv(text, seen, opts = {}) {
       if (!k || c === '' || c === 'NULL' || !/^-?\d+(\.\d+)?$/.test(c.trim())) return c;
       const n = Number(c);
       if (!isTotalRow) { sums[j] += n; seenNum[j]++; }
-      if (k === 'money') { const f = formatRupees(n); if (seen) seen.add(f); return `${f} (raw ${c})`; }
+      if (k === 'money') { const f = formatRupees(n, { perUnit: isPerUnitName(headers[j]) }); if (seen) seen.add(f); return `${f} (raw ${c})`; }
       if (k === 'count') { const f = indianInt(n); if (seen) seen.add(f); return f; }
       return `${n.toFixed(1)}% (raw ${c})`;
     }).join('\t');
@@ -84,7 +95,7 @@ export function formatTsv(text, seen, opts = {}) {
       const k = kinds[j];
       if (!(k === 'money' || k === 'count') || NOT_SUMMED.test(h) || !seenNum[j]) return '';
       const n = opts.totals && h in opts.totals ? opts.totals[h] : sums[j];
-      if (k === 'money') { const f = formatRupees(n); if (seen) seen.add(f); return `${f} (raw ${Math.round(n * 100) / 100})`; }
+      if (k === 'money') { const f = formatRupees(n, { perUnit: isPerUnitName(h) }); if (seen) seen.add(f); return `${f} (raw ${Math.round(n * 100) / 100})`; }
       const f = indianInt(n); if (seen) seen.add(f); return f;
     });
     if (cells.some((c, j) => j > 0 && c)) out.push(cells.join('\t'));
@@ -112,11 +123,11 @@ function slim(lines, ncol) {
 export function unformattedNumbers(answer, seen) {
   const bad = [];
   const text = String(answer);
-  for (const m of text.matchAll(/₹\s?-?[\d,]+(?:\.\d+)?(?:\s?(?:Cr|L)(?![A-Za-z]))?/g)) {
+  for (const m of text.matchAll(/₹\s?-?[\d,]+(?:\.\d+)?(?:\s?(?:Cr|L|K)(?![A-Za-z]))?/g)) {
     const v = m[0].replace(/\s+/g, ' ').replace('₹ ', '₹').trim();
     if (![...seen].some(f => f === v || f.replace(/\s/g, '') === v.replace(/\s/g, ''))) bad.push(v);
   }
-  for (const m of text.matchAll(/(?<![\d,.₹])(\d{1,3}(?:,\d{2,3})+|\d{6,})(?![\d,]*\.\d)(?!\s?(?:Cr|L)(?![A-Za-z]))/g)) {
+  for (const m of text.matchAll(/(?<![\d,.₹])(\d{1,3}(?:,\d{2,3})+|\d{6,})(?![\d,]*\.\d)(?!\s?(?:Cr|L|K)(?![A-Za-z]))/g)) {
     const raw = m[1];
     const n = Number(raw.replace(/,/g, ''));
     if (n >= 100000 && !/^(19|20)\d{2}$/.test(raw) && ![...seen].includes(raw) && ![...seen].includes(indianInt(n))) bad.push(raw);
@@ -128,8 +139,46 @@ export function unformattedNumbers(answer, seen) {
 // percent -> 1 decimal. Unrecognised names stay as they are.
 export function formatValueByName(name, value, seen) {
   const k = kindOf(String(name));
-  if (k === 'money') { const f = formatRupees(value); if (seen) seen.add(f); return `${f} (raw ${value})`; }
+  if (k === 'money') { const f = formatRupees(value, { perUnit: isPerUnitName(name) }); if (seen) seen.add(f); return `${f} (raw ${value})`; }
   if (k === 'count') { const f = indianInt(value); if (seen) seen.add(f); return f; }
   if (k === 'pct') return `${Number(value).toFixed(1)}% (raw ${value})`;
   return String(value);
+}
+
+// One COGS-basis sentence, one clause per month (21 Dec 2026). product_cogs_monthly can hold both actual and carried-forward
+// rows for the same month (SKUs with an uploaded cost and SKUs reusing an older month's), which printed the month twice:
+// "Nov 2026 uses its own per-SKU cost (actual); Nov 2026 uses Sep 2026 per-SKU cost (carried forward)". Merged here into
+// "Nov 2026 uses its own per-SKU cost (actual) where available, else Sep 2026 per-SKU cost (carried forward)".
+export function cogsSentence(note) {
+  const clauses = String(note || '').split(/;\s*/).map(c => c.trim().replace(/\.$/, '')).filter(Boolean);
+  const months = new Map();
+  const other = [];
+  for (const c of clauses) {
+    const own = /^([A-Z][a-z]{2} \d{4}) uses its own per-SKU cost \(actual\)$/.exec(c);
+    const car = /^([A-Z][a-z]{2} \d{4}) uses ([A-Z][a-z]{2} \d{4}) per-SKU cost \(carried forward\)$/.exec(c);
+    const m = own?.[1] || car?.[1];
+    if (!m) { if (!other.includes(c)) other.push(c); continue; }
+    const e = months.get(m) || { own: false, from: null };
+    if (own) e.own = true; else e.from = car[2];
+    months.set(m, e);
+  }
+  const out = [...months].map(([m, e]) => (e.own && e.from ? `${m} uses its own per-SKU cost (actual) where available, else ${e.from} per-SKU cost (carried forward)`
+    : e.own ? `${m} uses its own per-SKU cost (actual)` : `${m} uses ${e.from} per-SKU cost (carried forward)`));
+  return [...out, ...other].join('; ');
+}
+
+// One ₹ unit rule for every answer on every channel (Batch A item 7, 24 Dec 2026): a ₹ total written with a unit that is not
+// formatRupees' own ("₹901.2 L", "₹0.9 Cr", "₹1,250 K", "₹9 crore", "₹12 lakh") is re-written in the canonical unit
+// ("₹9.01 Cr", "₹90.00 L", "₹1.25 L"). Already-canonical values are left exactly as written. Applied where every answer
+// leaves the server (dashboard and WhatsApp alike), so the same number never shows in two formats.
+const UNIT_MULT = { cr: 1e7, crore: 1e7, crores: 1e7, l: 1e5, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, k: 1e3 };
+export function canonicalRupees(text) {
+  return String(text ?? '').replace(/₹\s?(\d[\d,]*(?:\.\d+)?)\s?(Cr|crores?|L|lakhs?|lacs?|K|k)\b(?![\w])/g, (m, num, unit) => {
+    const u = unit.toLowerCase(), v = Number(num.replace(/,/g, ''));
+    if (!Number.isFinite(v)) return m;
+    const canon = u === 'cr' || u === 'l' || u === 'k';
+    const inRange = u === 'cr' ? v >= 1 : u === 'l' ? v >= 1 && v < 100 : u === 'k' ? v >= 1 && v < 100 : false;
+    if (canon && inRange && unit !== 'k') return m;
+    return formatRupees(v * UNIT_MULT[u]);
+  });
 }

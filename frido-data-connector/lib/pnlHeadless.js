@@ -11,6 +11,16 @@ import { dashAuth } from './dashboardApi.js';
 const DASH = process.env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
 const CACHE_MS = 30 * 60 * 1000;
 const payloadCache = new Map();
+// 25 Dec (canary 00170-fed ran out of heap twice after ~800 scorecard turns): every new date range added a parsed /api/bq
+// payload here that was never removed. Now: expired entries are dropped and at most PAYLOAD_MAX ranges are kept (LRU).
+export const PAYLOAD_MAX = Number(process.env.NAVAI_PNL_PAYLOADS) || 6;
+export function rememberPayload(key, data, now = Date.now()) {
+  for (const [k, v] of payloadCache) if (now - v.at >= CACHE_MS) payloadCache.delete(k);
+  payloadCache.delete(key);
+  payloadCache.set(key, { at: now, data });
+  while (payloadCache.size > PAYLOAD_MAX) payloadCache.delete(payloadCache.keys().next().value);
+}
+export const _payloadCacheKeys = () => [...payloadCache.keys()];
 let PnLPage = null;
 let domReady = false;
 
@@ -88,15 +98,33 @@ async function loadPayload(start, end) {
   const r = await fetch(`${DASH}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...dashAuth() }, body: JSON.stringify({ start, end }), signal: AbortSignal.timeout(170000) });
   if (!r.ok) throw new Error(`dashboard /api/bq returned ${r.status}`);
   const data = splitLegacyIntl(await r.json());
-  payloadCache.set(key, { at: Date.now(), data });
+  rememberPayload(key, data);
   return data;
 }
 
+// Older-month guard (23 Dec 2026). The page code is today's; a payload saved or served in an older shape can be misread by it
+// (the 20 Oct saved Sep payload gives D2C net ₹1.77 Cr where Sales says ₹22.7 Cr, and its ratios are then nonsense). The same
+// payload carries the Sales page's own channel net (chMap), which the P&L net equals within 2.5% on every current payload
+// (checked on 5 saved months, all 11 tabs). More than 10% apart = the period was not read as the page shows it: fail the run,
+// so no answer quotes its numbers or ratios.
+const SALES_KEY = { shopify: 'Shopify', amazon: 'Amazon', flipkart: 'Flipkart', ebo: 'EBO', offline: 'offline_sales', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', cred: 'CRED', firstcry: 'Firstcry', myntra: 'Myntra' };
+export const MISREAD_LIMIT = 0.10;
+export function misreadCheck(tab, start, end, data, summary) {
+  const salesNet = Number(data?.chMap?.[SALES_KEY[tab]]?.netRev) || 0, pageNet = Number(summary?.net) || 0;
+  if (salesNet > 1e5 && Math.abs(pageNet / salesNet - 1) > MISREAD_LIMIT) {
+    const L = v => `₹${(v / 1e5).toFixed(2)} L`;
+    const err = new Error(`P&L for ${start} to ${end} could not be read as the P&L page shows it (page net ${L(pageNet)} vs Sales net ${L(salesNet)} in the same data — older data shape). Do not quote any P&L number or ratio for this period; say it can't be read from the data.`);
+    err.code = 'PNL_MISREAD';
+    throw err;
+  }
+}
+
 // tab: shopify (D2C) | amazon | flipkart | ebo | offline | blinkit | zepto | instamart | cred | firstcry | myntra
-async function runPnlOnce({ tab, start, end }) {
+// payload: an /api/bq-shaped object already in memory (the snapshot's pnl-data file, lib/pnlCache.js pre-warm); else fetched.
+async function runPnlOnce({ tab, start, end, data: payload }) {
   setupDom();
   if (!PnLPage) PnLPage = (await import('../vendor/pnl/pnl-bundle.mjs')).default;
-  const data = await loadPayload(start, end);
+  const data = payload || await loadPayload(start, end);
   const mount = document.createElement('div');
   document.body.appendChild(mount);
   const root = createRoot(mount);
@@ -110,6 +138,7 @@ async function runPnlOnce({ tab, start, end }) {
         onSummary: values => { clearTimeout(timer); resolve(values); },
       }));
     });
+    misreadCheck(tab, start, end, data, summary);
     return summary;
   } finally {
     root.unmount();
@@ -119,7 +148,9 @@ async function runPnlOnce({ tab, start, end }) {
 
 export function runPnl(args) {
   const run = chain.then(async () => {
-    try { return await runPnlOnce(args); } finally { teardownDom(); }
+    // React schedules a last bit of work just after unmount; removing the DOM globals first made it throw "window is not
+    // defined" (logged as uncaughtException on every pnl call, 00112 / 00114). Let it run, then tear down.
+    try { return await runPnlOnce(args); } finally { await new Promise(r => setTimeout(r, 30)); teardownDom(); }
   });
   chain = run.catch(() => {});
   return run;

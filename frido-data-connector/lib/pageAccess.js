@@ -27,7 +27,7 @@ export function normaliseAccess(a) {
 // 'sales:*' = any tab of that group (sales:shopify, sales:amazon …); anything else is an exact tab key.
 // 'pnl:*' = Channel-wise P&L only: the Product Cost keys ('pnl:product-cost:<source>', and the older single
 // 'pnl:product-cost') open P&L → Product Cost Analysis, never the channel P&L data (same rule as the dashboard's
-// 'pnl-channel' in api/_permissionMap.js). NavAI has no Product Cost tool, so those keys open nothing here.
+// 'pnl-channel' in api/_permissionMap.js). They open the per-unit cost answers only (checkProductCost, lib/unitCost.js).
 // Overview sections (dashboard: api/_overviewSections.js, 21 Dec 2026). Five keys; Sales and Logistics come with the bare
 // 'overview' key, the other three need their own key: overview:ads (ad spend), overview:customers, overview:inventory
 // (Inventory snapshot; also open to anyone with an Inventory page key). They only ever ADD access to the Overview section's
@@ -46,7 +46,7 @@ const ENDPOINT_TABS = {
   'return-analysis': ['sales:*'], 'returns': ['sales:*'], 'cat-daily': ['sales:*'],
   'cogs-monthly': ['pnl:*', 'inventory:inward', 'inventory:cost'],
   'logistics': ['logistics'], 'logistics-data': ['logistics'], 'logistics-data-forward': ['logistics'],
-  'logistics-data-forward-cod': ['logistics'], 'logistics-data-forward-prepaid': ['logistics'], 'logistics-data-reverse': ['logistics'],
+  'logistics-data-forward-cod': ['logistics'], 'logistics-data-forward-prepaid': ['logistics'], 'logistics-data-forward-lastmonth': ['logistics'], 'logistics-data-reverse': ['logistics'],
   'logistics-cost-data': ['logistics:cost:*'], 'courier-allocation': ['logistics:cost:*'],
   'inventory': ['inventory', 'inventory:detail'], 'inventory-oos': ['inventory'],
   'inv-data-7d': ['inventory', 'inventory:detail', OV.inventory], 'inv-data-15d': ['inventory', 'inventory:detail'], 'inv-data-30d': ['inventory', 'inventory:detail'],
@@ -79,6 +79,66 @@ export function checkEndpoint(user, endpoint, args = {}) {
     else if (paths.some(p => /^(pnl|flipkart|myntra|ebo|blinkit|zepto|instamart|cred|firstcry|offline|international)/.test(p))) keys = ['pnl:*', 'sales:*'];
   }
   return anyOf(acc, keys) ? { ok: true } : refuse(`the page for "${endpoint}"`);
+}
+
+// Cost per unit answers (lib/unitCost.js): P&L → Product Cost Analysis, the dashboard's rule (api/_permissionMap.js pcSpecsFor):
+// admins, or any Product Cost key ('pnl:product-cost:<source>' or the older single 'pnl:product-cost'). A Channel-wise P&L key
+// alone does not open it (the P&L COGS ₹ / per unit / % stays available to those users through the P&L card).
+export function checkProductCost(user) {
+  if (!hasAccess(user)) return { ok: true };
+  const hid = checkHidden(user, 'pnl:product-cost', 'product-cost');
+  if (!hid.ok) return hid;
+  const acc = user.access;
+  if (acc.isAdmin || acc.tabs.some(isProductCostKey)) return { ok: true };
+  const pnl = has(acc, 'pnl:*');
+  return { ...refuse('P&L → Product Cost Analysis (per-unit cost)'), text: `You don't have access to P&L → Product Cost Analysis on the dashboard, so NavAI can't show per-unit cost. Ask your admin for access.${pnl ? ' You can still ask for COGS by product and month, e.g. "COGS of slippers last month" (the P&L view: COGS amount, per unit and % of net revenue).' : ''}` };
+}
+
+// Purchase cost by vendor (lib/purchaseCost.js, 25 Dec 2026): P&L → Product Cost Analysis, the dashboard's rule per source
+// (src/permissionTree.js productCostSources): admins every source; anyone else only the sources granted —
+// 'pnl:product-cost:<source>', the old single 'pnl:product-cost' = overall + domestic + import + inhouse. Domestic purchase
+// lines need Domestic or Overall, import lines Import or Overall (Overall blends both). → { ok, domestic, import, text }
+export function checkPurchaseCost(user) {
+  if (!hasAccess(user)) return { ok: true, domestic: true, import: true };
+  const hid = checkHidden(user, 'pnl:product-cost', 'product-cost');
+  if (!hid.ok) return hid;
+  const acc = user.access;
+  if (acc.isAdmin) return { ok: true, domestic: true, import: true };
+  const t = new Set(acc.tabs.includes(PRODUCT_COST) ? [...acc.tabs, ...['overall', 'domestic', 'import', 'inhouse'].map(s => `${PRODUCT_COST}:${s}`)] : acc.tabs);
+  const src = s => t.has(`${PRODUCT_COST}:${s}`);
+  const domestic = src('domestic') || src('overall'), imp = src('import') || src('overall');
+  if (domestic || imp) return { ok: true, domestic, import: imp };
+  return { ...refuse('P&L → Product Cost Analysis (purchase cost)'), text: "You don't have access to P&L → Product Cost Analysis (Domestic, Import or Overall) on the dashboard, so NavAI can't show purchase costs by vendor. Ask your admin for access." };
+}
+
+// Record lookups (lib/lookup, 24 Dec 2026): a lookup is allowed only where the person's dashboard pages cover that area.
+//   order / invoice  admins, Customer Support, Logistics, or the Sales tab of the order's channel (sales:all = every channel)
+//   awb              admins, Logistics, Customer Support        · freight on it: Logistics → Cost      · CN: Logistics CN / Cost
+//   customer         admins, Customer Intelligence, Customer Support
+//   ticket           admins, Customer Support (also the tickets section of an order / customer answer)
+//   grn / po         admins, Inventory → Inward
+//   sku_orders       admins, any Sales tab
+const SALES_TAB = { Shopify: 'sales:shopify', Amazon: 'sales:amazon', Flipkart: 'sales:flipkart', Myntra: 'sales:myntra', Blinkit: 'sales:blinkit', Instamart: 'sales:instamart', Zepto: 'sales:zepto', International: 'sales:international', Retail: 'sales:ebo', offline_sales: 'sales:offline', CRED: 'sales:cred', Firstcry: 'sales:firstcry' };
+const LOOKUP_KEYS = {
+  order: ['customer:support', 'logistics', 'sales:*'], invoice: ['customer:support', 'logistics', 'sales:*'],
+  awb: ['logistics', 'customer:support'], freight: ['logistics:cost:*'], cn: ['documents:logistics-cn', 'logistics:cost:*'],
+  customer: ['customer', 'customer:support'], ticket: ['customer:support'], grn: ['inventory:inward'], po: ['inventory:inward'], sku_orders: ['sales:*'],
+};
+const LOOKUP_AREA = { order: 'orders (Sales, Logistics or Customer Support)', invoice: 'orders (Sales, Logistics or Customer Support)', awb: 'Logistics or Customer Support', freight: 'Logistics → Cost Analytics', cn: 'Logistics credit notes', customer: 'Customer Intelligence or Customer Support', ticket: 'Customer Support', grn: 'Inventory → Inward', po: 'Inventory → Inward', sku_orders: 'Sales' };
+// channel: the order's channel once known (an order of a channel whose Sales tab the person lacks is refused unless CS / Logistics)
+export function checkLookup(user, type, channel = null) {
+  if (!hasAccess(user)) return { ok: true };
+  const acc = user.access;
+  const keys = LOOKUP_KEYS[type];
+  if (!keys) return acc.isAdmin ? { ok: true } : { ok: false, denied: true, text: "I can't look that up." };
+  if (acc.isAdmin) return { ok: true };
+  const area = LOOKUP_AREA[type];
+  const deny = { ok: false, denied: true, text: `You don't have access to ${area} on the dashboard, so NavAI can't look this up. Ask your admin for access.` };
+  if ((type === 'order' || type === 'invoice') && channel) {
+    if (anyOf(acc, ['customer:support', 'logistics', 'sales:all'])) return { ok: true };
+    return acc.tabs.includes(SALES_TAB[channel]) ? { ok: true } : { ...deny, text: `You don't have access to Sales → ${channel === 'Retail' ? 'EBO' : channel} (or Logistics / Customer Support) on the dashboard, so NavAI can't show this order. Ask your admin for access.` };
+  }
+  return anyOf(acc, keys) ? { ok: true } : deny;
 }
 
 // inventory_cost tool: Inventory Health → "Inventory cost detail" card (permission inventory:cost).

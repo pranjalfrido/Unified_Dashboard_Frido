@@ -12,6 +12,9 @@ function istWall(now = nowInstant()) {
   return new Date(now.getTime() + IST_OFFSET_MS);
 }
 
+const WDN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Weekday names come from this code, never from the model.
+export const weekdayName = isoDate => WDN[new Date(`${String(isoDate).slice(0, 10)}T00:00:00Z`).getUTCDay()];
 const iso = d => d.toISOString().slice(0, 10);
 const addDays = (d, n) => new Date(d.getTime() + n * 86400000);
 
@@ -47,15 +50,16 @@ export function datesBlock(now = nowInstant()) {
 Now: ${d.now_ist}
 | Phrase | From | To |
 |---|---|---|
-| today | ${d.today} | ${d.today} |
-| yesterday | ${d.yesterday} | ${d.yesterday} |
-| this week (Mon–Sun, to date) | ${d.week_start} | ${d.today} |
-| last week (Mon–Sun) | ${d.last_week_start} | ${d.last_week_end} |
-| this month (to date) | ${d.month_start} | ${d.today} |
-| last month | ${d.last_month_start} | ${d.last_month_end} |
-| last 7 days | ${d.last_7_start} | ${d.today} |
-| last 30 days | ${d.last_30_start} | ${d.today} |
-| mature window (return rates) | ${d.mature_start} | ${d.mature_end} |
+| today | ${d.today} (${weekdayName(d.today)}) | ${d.today} (${weekdayName(d.today)}) |
+| yesterday | ${d.yesterday} (${weekdayName(d.yesterday)}) | ${d.yesterday} (${weekdayName(d.yesterday)}) |
+| this week (Mon–Sun, to date) | ${d.week_start} (${weekdayName(d.week_start)}) | ${d.today} (${weekdayName(d.today)}) |
+| last week (Mon–Sun) | ${d.last_week_start} (${weekdayName(d.last_week_start)}) | ${d.last_week_end} (${weekdayName(d.last_week_end)}) |
+| this month (to date) | ${d.month_start} (${weekdayName(d.month_start)}) | ${d.today} (${weekdayName(d.today)}) |
+| last month | ${d.last_month_start} (${weekdayName(d.last_month_start)}) | ${d.last_month_end} (${weekdayName(d.last_month_end)}) |
+| last 7 days | ${d.last_7_start} (${weekdayName(d.last_7_start)}) | ${d.today} (${weekdayName(d.today)}) |
+| last 30 days | ${d.last_30_start} (${weekdayName(d.last_30_start)}) | ${d.today} (${weekdayName(d.today)}) |
+| mature window (return rates) | ${d.mature_start} (${weekdayName(d.mature_start)}) | ${d.mature_end} (${weekdayName(d.mature_end)}) |
+Weekday names are shown above in brackets: copy them, never work out or guess a weekday yourself.
 If a query needs the current date inside SQL, use CURRENT_DATE('Asia/Kolkata') (BigQuery) — the connector also rewrites a bare CURRENT_DATE().`;
 }
 
@@ -83,4 +87,28 @@ export function datesTouched(sql, now = nowInstant()) {
     if (/DATE_SUB\s*\(\s*CURRENT_DATE/i.test(sql)) out.add(iso(addDays(t, -Number(m[1]))));
   }
   return [...out].sort();
+}
+
+// One time format for data timestamps: "19 Dec 19:14 IST" (never a raw UTC ISO string the model could misread).
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function istTime(iso) {
+  const ms = iso ? new Date(iso).getTime() : NaN;
+  if (!Number.isFinite(ms)) return 'n/a';
+  const d = new Date(ms + 5.5 * 3600e3);
+  return `${d.getUTCDate()} ${MON3[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} IST`;
+}
+// The one inventory data time (item 11, 20 Dec 2026): the hourly stock snapshot time, as the Inventory Health page shows it.
+// The file's asOf (when the file was built) is never quoted; the fast lane, every tool and the agent use this.
+export const inventoryDataTime = data => istTime(data?.lastSnapshotUpdated || data?.asOf);
+
+// A query that reads no table ("SELECT 1", "SELECT CURRENT_DATE()") is a connection probe: it costs a BigQuery round trip
+// (1.6 s on canary 00116, 21 Dec 2026) and answers nothing. Not run; today's date is already in the prompt.
+export function isProbeSql(sql) {
+  const body = String(sql || '')
+    .replace(/--[^\n]*|#[^\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, "''")
+    .trim();
+  if (!/^\(?\s*(?:with|select)\b/i.test(body)) return false;
+  return !/\bfrom\b/i.test(body);
 }

@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { CHANNEL_IDS } from './lib/channels.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import http from 'http';
@@ -7,35 +8,80 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import Anthropic from '@anthropic-ai/sdk';
 import { runBigQuery } from './lib/bigquery.js';
-import { runSupabase, queryRows } from './lib/supabase.js';
+import { runSupabase, queryRows, queryParams } from './lib/supabase.js';
+import { lookupAnswer } from './lib/lookup/index.js';
+import { detectLookup, optionPick, lookupFollowUp } from './lib/lookup/detect.js';
+import { feedbackEntry } from './lib/feedback.js';
+import { liveRunners as lookupRunners } from './lib/lookup/queries.js';
+import { startTailRefresh } from './lib/lookup/anchors.js';
+import { noteMissed } from './lib/missed.js';
 import { runRepo } from './lib/repo.js';
 import { isAllowed, blockReason } from './lib/safety.js';
 import { log } from './lib/logger.js';
+import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
-import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost } from './lib/pageAccess.js';
+import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost } from './lib/pageAccess.js';
+import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
+import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
-import { checkBudget, trackUsage, sendLimitEmail, getStats } from './lib/costTracker.js';
-import { formatTsv, unformattedNumbers } from './lib/format.js';
+import { checkBudget, trackUsage, sendLimitEmail, getStats, collectUsage } from './lib/costTracker.js';
+import { formatTsv, unformattedNumbers, cogsSentence, canonicalRupees } from './lib/format.js';
 import { runOosPage } from './lib/oosPage.js';
-import { runPnlTool, TABS as PNL_TAB } from './lib/pnlTool.js';
+import { runPnlTool, TABS as PNL_TAB, getPnlSummary, cogsMonths } from './lib/pnlTool.js';
 import { runCnTool } from './lib/cnTool.js';
 import { runDashboardApi, ENDPOINTS as DASH_ENDPOINTS } from './lib/dashboardApi.js';
 import { isBillingError, alertBilling, UNAVAILABLE_MESSAGE } from './lib/billingAlert.js';
-import { normalizeSql, datesBlock } from './lib/dates.js';
+import { normalizeSql, datesBlock, istDates, isProbeSql } from './lib/dates.js';
+import { periodInfo, resolveDateRange, previousPeriod } from './lib/dateRange.js';
+import { captureSalesDaily, periodCompare, planCompare, compareShareFix, perUnitWholeFix, categoryProductFix, weekendFix, categoryTotals, planCategory } from './lib/periodCompare.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail } from './lib/productMatch.js';
+import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
-import { knownNumbers, unverified, replaceTables, tsvToMarkdown } from './lib/numberCheck.js';
+import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown, claimWholes, fixTableCells } from './lib/numberCheck.js';
+import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
+import { startReply, streamWanted, toolLabel, modelCall } from './lib/progress.js';
+import { shadowDraft } from './lib/draftShadow.js';
+import { budgetFrom, withDeadline, TIMED_OUT, partialAnswer } from './lib/budget.js';
+import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q, CHANGE_Q, pnlFacts } from './lib/answerFix.js';
+import { sqlGuard } from './lib/sqlGuard.js';
+import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable, isTransferQuestion, transferAnswer, stockCodeAnswer } from './lib/inventoryProducts.js';
+import { getSnapshot } from './lib/snapshotLive.js';
+import { maxAgeHours } from './lib/snapshot.js';
+import { sanitizeAnswer, lengthLimit } from './lib/answerGuard.js';
+import { ANSWER_RULES } from './lib/answerRules.js';
 import { fillTotals, keyColumns } from './lib/tableHints.js';
-import { chooseModel, OPUS, SONNET } from './lib/modelChoice.js';
+import { chooseModel, OPUS, SONNET, allowsForcedTool } from './lib/modelChoice.js';
+// The liquidation flow's small calls force a tool (tool_choice tool): they stay on Sonnet 4.6 whatever NAVAI_SONNET_MODEL says.
+const FLOW_MODEL = 'claude-sonnet-4-6';
 import { detectFlow, preflightDenial, planMarkdown, resultMarkdown, parseSettingChange, classifyFollowUp, answerQuestion, phoneHints, isLiquidationTopic, ASK_LINE, ACK_LINE } from './lib/liquidationFlow.js';
 import { buildKnowledge, sectionsForTopics, TOPICS } from './lib/knowledgeSections.js';
+import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseCheck.js';
+import { laneQuestion, parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
+import { checkToolSource } from './lib/metricRegistry.js';
+import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
+import { lossListAnswer } from './lib/lossList.js';
+import { topListAnswer } from './lib/topList.js';
+import { stripInternal } from './lib/internalText.js';
+import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { fetchEndpoint } from './lib/dashboardApi.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
-import { getBQ, guardSql } from './lib/bigquery.js';
+import { getBQ, guardSql, typedParams } from './lib/bigquery.js';
+import { startTiming } from './lib/timing.js';
+import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
+import { followUpMetricClash } from './lib/fastLane.js';
+import { contextUserTexts } from './lib/chatContext.js';
+import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
+import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
+import { isEmptyAnswer } from './lib/chatContext.js';
+import { startSnapshotSchedule, setPayloadHook, setUnchangedHook } from './lib/snapshotLive.js';
+import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
+import { runPnl } from './lib/pnlHeadless.js';
+import { createWhatsApp, captureRes } from './lib/whatsapp.js';
+import { lookupNumber } from './lib/waAccess.js';
+import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,6 +100,7 @@ const TOOL_DESCRIPTION = `Run a read-only command against Frido live data. Use f
 // /chat sends the knowledge in two cached blocks: the part every question needs, then the sections for the question's topics
 // (lib/knowledgeSections.js). The dates block changes every minute, so it goes last and is not cached.
 const KNOWLEDGE_FILES = { claude: CORE, map: readKnowledge('ENDPOINT_MAP.md'), playbook: readKnowledge('PULSE_PLAYBOOK.md'), metrics: readKnowledge('PULSE_METRICS.md') };
+const KB_CACHE = process.env.NAVAI_CACHE_TTL === '5m' ? { type: 'ephemeral' } : { type: 'ephemeral', ttl: '1h' };
 function buildSystemBlocks(userTexts) {
   const kb = buildKnowledge(KNOWLEDGE_FILES, userTexts);
   const head = `The assistant's name is NavAI. Refer to yourself only as NavAI, never as Pulse or Frido Pulse.
@@ -62,9 +109,14 @@ You have access to the run_command tool which connects to Frido's live business 
 
 ${kb.always}
 
+${ANSWER_RULES}
+
 ${FILE_SAFETY_PROMPT}`;
-  const blocks = [{ type: 'text', text: head, cache_control: { type: 'ephemeral' } }];
-  if (kb.selected) blocks.push({ type: 'text', text: kb.selected, cache_control: { type: 'ephemeral' } });
+  // Knowledge blocks: 1-hour cache (20 Dec 2026, D3). At ~10 questions a day the 5-minute cache had expired before the next
+  // question in 38% of answers (first call re-wrote ~39k tokens). NAVAI_CACHE_TTL=5m restores the old behaviour.
+  const cc = KB_CACHE;
+  const blocks = [{ type: 'text', text: head, cache_control: cc }];
+  if (kb.selected) blocks.push({ type: 'text', text: kb.selected, cache_control: cc });
   blocks.push({ type: 'text', text: datesBlock() });
   return { blocks, kb };
 }
@@ -101,6 +153,10 @@ async function executeTool(user, command, target, seen) {
   if (!sqlOk.ok) return sqlOk;
   // Force IST in any SQL the model wrote (CURRENT_DATE() -> CURRENT_DATE('Asia/Kolkata')).
   if (target === 'bigquery' || target === 'supabase') command = normalizeSql(command, target);
+  if ((target === 'bigquery' || target === 'supabase') && isProbeSql(command)) {
+    log({ user: user.email, role: user.role, target, command: command.slice(0, 200), allowed: false, reason: 'probe_query' });
+    return { ok: false, denied: true, text: 'Not run: this query reads no table. The connection works and today\'s date is in the prompt — query the table you need, or answer from the data you already have.' };
+  }
 
   const authzResult = authorizeToolCall(user, 'run_command', target);
   if (!authzResult.ok) {
@@ -187,6 +243,17 @@ async function executeFindProduct(args) {
 // in code, so the model never chooses a product set on its own. Returns '' when there is no product word or matching failed.
 // Also calculates, in code, the numbers for "<product> inward/sales <period>" (lib/productMetric.js) when the user may see that page.
 // Returns { block, computed } ('' / null when there is nothing to add).
+// The per-SKU stock index: the snapshot's (fresh) or one built from the inv-data-7d file (kept 10 min).
+let invIdxCache = { at: 0, idx: null };
+async function inventoryIndex() {
+  const snap = fastLaneOn() ? await getSnapshot() : null;
+  if (snap?.inventory && (Date.now() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d')) return snap.inventory;
+  if (invIdxCache.idx && Date.now() - invIdxCache.at < 10 * 60 * 1000) return invIdxCache.idx;
+  const idx = buildInventoryIndex((await fetchEndpoint('inv-data-7d', {})).data);
+  invIdxCache = { at: Date.now(), idx };
+  return idx;
+}
+
 async function productMatchBlock(messages, user) {
   try {
     const catalog = await loadCatalog();
@@ -194,6 +261,33 @@ async function productMatchBlock(messages, user) {
     const latest = String(users.at(-1)?.content ?? users.at(-1)?.text ?? '');
     // "ok" / "thanks" is not a question: never re-run the product of an earlier one (10 Dec 2026: "Ok" re-answered an old wheelchair question).
     if (isAcknowledgement(latest)) return { block: '', computed: null };
+    // Shipment-level metrics (FASR, NDR, Z-RTO, RTO %, TAT, courier...) cannot be filtered by product on the Logistics page: no
+    // product matching at all (15 Dec 2026 canary: "zero-attempt RTO" -> "Napa Zero Sneakers", "non-delivery" -> "Spare Parts").
+    if (isShipmentMetricQuestion(latest)) return { block: '', computed: null };
+    // Product / SKU stock, also as a follow-up in a stock chat ("Orthotics Posture Corrector Pro", "in BLR", "SKU wise" after a
+    // stock answer; 21 Dec 2026 live issue): the chat's topic decides, the answer is computed here and returned as it is.
+    // Transfer quantity (21 Dec 2026): computed here; the model only adds one insight line.
+    if (isTransferQuestion(latest) && checkEndpoint(user, 'inv-data-7d', {}).ok) {
+      const tr = transferAnswer(await inventoryIndex(), latest, { names: cachedSkuNames() });
+      if (tr.ok) {
+        const block = `[Computed result, FINAL transfer quantity from Inventory > Health stock, calculated by the connector (need = days × destination avg sale − destination stock). This answer is shown to the person exactly as below; write at most ONE short insight line, using only numbers in it. Do not recompute or call tools.]\n${tr.text}`;
+        return { block, computed: { text: tr.text, kind: 'transfer' } };
+      }
+    }
+    if (mayBeInventoryChat(messages) && checkEndpoint(user, 'inv-data-7d', {}).ok) {
+      const invIdx = await inventoryIndex();
+      const ask = resolveInventoryAsk(messages, invIdx, { names: cachedSkuNames() });
+      if (ask) {
+        const inv = inventoryAnswer(invIdx, ask.text, { agent: true, names: cachedSkuNames() });
+        let block = describeMatch(matchProducts(catalog, ask.text), { skuDetail: null });
+        if (ask.followUp) block = `[Follow-up in a stock chat: "${latest.trim()}" means "${ask.text}".]${block ? `\n${block}` : ''}`;
+        if (inv.ok) {
+          block += `\n\n[Computed result, FINAL stock numbers from Inventory > Health, calculated by the connector. This answer is shown to the person exactly as below (headline, warehouse line, tables, data time); write at most ONE short insight line, using only numbers in it. Never answer with the company total.]\n${inv.text}`;
+          return { block, computed: { text: inv.text, kind: 'inventory' } };
+        }
+        if (inv.product) return { block: `${block}\n\n[Stock question about a product: use the inventory_products tool with the product names or SKU codes above (${inv.reason}). Never answer with the company total.]`, computed: null };
+      }
+    }
     // A question that names a facility is a new subject: match only its own words, never an earlier question's product.
     const lookBack = namesFacility(latest) ? 1 : 3;
     for (const [idx, m] of users.slice(-lookBack).reverse().entries()) {
@@ -207,6 +301,18 @@ async function productMatchBlock(messages, user) {
       let block = describeMatch(result, { skuDetail });
       if (!block) continue;
       let computed = null;
+      // Product / SKU stock (item 15): the same answer as the fast lane, computed here, so the model never fetches the whole
+      // inventory file and never answers a product question with the company total.
+      if (idx === 0 && isInventoryQuestion(latest) && checkEndpoint(user, 'inv-data-7d', {}).ok) {
+        const inv = inventoryAnswer(await inventoryIndex(), latest, { agent: true, names: cachedSkuNames() });
+        if (inv.ok) {
+          computed = { text: inv.text, kind: 'inventory' };
+          block += `\n\n[Computed result, FINAL stock numbers from Inventory > Health, calculated by the connector. Copy the headline, the tables and the data time exactly; add at most two short sentences. For another product or SKU call inventory_products. Never answer with the company total.]\n${inv.text}`;
+          return { block, computed };
+        }
+        block += `\n\n[Stock question about a product: use the inventory_products tool with the product names or SKU codes above (${inv.reason}). Never answer with the company total.]`;
+        return { block, computed: null };
+      }
       const metric = skuDetail ? null : detectMetric(text); // the computed result is per product; SKU rows come from the model's query
       const allowed = metric === 'inward' ? checkEndpoint(user, 'inward').ok : metric === 'sales' ? checkEndpoint(user, 'bq').ok : false;
       if (allowed) computed = await computeProductMetric(text, result, liveDeps({ fetchEndpoint, getBQ }));
@@ -266,6 +372,21 @@ async function executeInventoryCost(user, args) {
   }
 }
 
+// inventory_products: product / SKU stock from the snapshot's per-SKU index (fresh), else straight from the inv-data-7d file.
+async function executeInventoryProducts(user, args) {
+  const start = Date.now();
+  const page = checkEndpoint(user, 'inv-data-7d', {});
+  if (!page.ok) return { ok: false, denied: true, text: page.message || 'No access to Inventory > Health.' };
+  try {
+    const text = inventoryProductsTool(await inventoryIndex(), args || {}, { names: cachedSkuNames() });
+    log({ user: user.email, role: user.role, target: 'inventory_products', command: JSON.stringify(args || {}).slice(0, 200), allowed: true, resultSize: text.length, duration: Date.now() - start });
+    return { ok: true, text, skus: new Map(), sql: 'inventory_products (Inventory Health product / SKU stock)' };
+  } catch (err) {
+    log({ user: user.email, role: user.role, target: 'inventory_products', allowed: true, error: err.message, duration: Date.now() - start });
+    return { ok: false, text: `Product stock could not be read: ${String(err.message).slice(0, 200)}`, error: String(err.message).slice(0, 160) };
+  }
+}
+
 async function executeCn(user, args, seen) {
   const start = Date.now();
   const authz = authorizeToolCall(user, 'run_command', 'bigquery');
@@ -280,6 +401,15 @@ async function executeCn(user, args, seen) {
     log({ user: user.email, role: user.role, target: 'cn_received', allowed: true, error: err.message, duration: Date.now() - start });
     return { ok: false, text: `CN Received query failed: ${String(err.message).slice(0, 300)}`, error: String(err.message).slice(0, 160) };
   }
+}
+
+// Sales change between two periods from the Sales page's daily data (lib/periodCompare.js; Phase 2 step 3). Sales page access.
+function executePeriodCompare(user, args) {
+  const page = checkEndpoint(user, 'bq', { params: {} });
+  if (!page.ok) return page;
+  const r = periodCompare({ scope: args?.scope, current: { start: args?.current_start, end: args?.current_end }, previous: { start: args?.previous_start, end: args?.previous_end } }, { today: istDates().today });
+  log({ user: user.email, role: user.role, target: 'period_compare', command: JSON.stringify(args || {}).slice(0, 300), allowed: true, ok: r.ok, resultSize: r.text.length });
+  return { ok: r.ok, text: r.text, ...(r.ok ? {} : { error: r.text.slice(0, 140) }) };
 }
 
 // P&L per channel and month, as the P&L page computes it (TEMPORARY COPY of the page logic, see lib/pnlTool.js).
@@ -316,9 +446,9 @@ async function executeDashboardApi(user, args, seen) {
   }
 }
 
-const DASHBOARD_API_DESCRIPTION = `Read the numbers a dashboard page shows by calling the page's own /api endpoint (same params the page sends). USE THIS FIRST for any dashboard question (read knowledge ENDPOINT_MAP.md for which endpoint, params and paths answer which question). endpoint: one of ${Object.keys(DASH_ENDPOINTS).join(', ')}. params: the request body the page sends (e.g. {start,end} or {months:['2026-09']}). paths: dot-paths into the response ("a.b", "rows.*.sku"); describe:true returns the response structure instead. For arrays of rows you can add groupBy (field), sum (fields to add up), sortBy, limit (default 20, max 50: longer lists are cut and the TOTAL covers all rows). First call for given params can take up to ~60-90 s, repeats are cached 30 min. Read-only.`;
+const DASHBOARD_API_DESCRIPTION = `Read the numbers a dashboard page shows by calling the page's own /api endpoint (same params the page sends). USE THIS FIRST for any dashboard question (read knowledge ENDPOINT_MAP.md for which endpoint, params and paths answer which question). endpoint: one of ${Object.keys(DASH_ENDPOINTS).join(', ')}. params: the request body the page sends (e.g. {start,end} or {months:['2026-09']}). paths: dot-paths into the response ("a.b", "rows.*.sku"); describe:true returns the response structure instead. For arrays of rows you can add groupBy (field), sum (fields to add up), sortBy, limit (default 20, max 50: longer lists are cut and the TOTAL covers all rows). First call for given params can take up to ~60-90 s, repeats are cached 30 min. Read-only. For logistics, logistics-data-*, bq, pnl-data*, customer the result STARTS with "PAGE METRICS": every percentage the page shows (FASR, RASR, Z-RTO, RTO, delivered, SLA/EDD breach, NDR, NDR resolved, SLA-met, TAT averages and buckets; Overview return %s; customer rates), computed with the page's own formulas: quote those values, never divide counts yourself. Logistics scope is locked: default = Logistics → Performance (forward shipments, as the page); pass scope "overview" only when the user asks about the Overview page's Logistics strip (every direction). Pass params.shipmentType only when the user asks for reverse or all directions.`;
 
-const PNL_TOOL_DESCRIPTION = 'P&L for ONE channel and period exactly as the dashboard P&L page computes it: gross, net revenue, COGS (and which COGS month is used), COGS %, gross margin, SnD, CM1, CM1 %, marketing %, CM2. Use for ANY P&L, COGS total, CM1, margin or marketing-% question. Arguments: channel (d2c, amazon, flipkart, ebo, offline, blinkit, zepto, instamart, cred, firstcry, myntra), month "YYYY-MM" OR start and end dates (IST), breakdown (true = also top/bottom product margins). Overall P&L is not available. Takes up to ~90 seconds on the first call for a period.';
+const PNL_TOOL_DESCRIPTION = 'P&L for ONE channel and period exactly as the dashboard P&L page computes it: gross, net revenue, COGS (and which COGS month is used), COGS %, gross margin, SnD, CM1, CM1 %, marketing %, CM2. Use for ANY P&L, COGS total, CM1, margin or marketing-% question. Arguments: channel (d2c, amazon, flipkart, ebo, offline, blinkit, zepto, instamart, cred, firstcry, myntra), month "YYYY-MM" OR start and end dates (IST), breakdown (true = also top/bottom product margins), product (one product = SKU-master sub-category, several joined with "|", or "category:<name>": returns that product\'s Financial View row = the product drawer: units, ASP, gross, net, returns %, COGS %, GM %, SnD %, CM1, ad spend, ROAS, breakeven ROAS, CM2 — the ONLY source for a product\'s or category\'s ROAS / ad spend / CM1 / CM2 / returns / ASP), previous_start + previous_end (a like-for-like comparison period: adds a current | previous | change table). Overall P&L is not available. Takes up to ~90 seconds on the first call for a period.';
 
 const INVENTORY_COST_DESCRIPTION = 'Inventory valued at cost, exactly as the Inventory Health > "Inventory cost detail" card shows it (needs the Inventory Cost Detail permission). Use for: inventory value (₹) by product, SKU or category, units, DOI and status, which SKUs have no COGS (and what they are valued at), and which COGS month is used. Rule of the card: SKU value = own COGS x units; if the SKU has no COGS, the average COGS of its sub-category x units; if neither, not valued. Counts are SKUs with stock > 0 only. Every total, count and subtotal is calculated by the tool: copy them, never add rows yourself. Say which COGS month the rates come from (the tool states it, e.g. "Sep 2026, carried forward") and that stock is the Regular facilities of the Inventory Health page. Read-only.';
 
@@ -432,9 +562,101 @@ const httpServer = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && req.url === '/chat') {
-    setCors(req, res);
+    await handleChat(req, res);
+    return;
+  }
+  // 👍 / 👎 on an answer from the dashboard Ask page (api/pulse.js action "feedback"): /chat's auth; one scrubbed log line
+  if (req.method === 'POST' && req.url === '/feedback') {
+    await handleFeedback(req, res);
+    return;
+  }
 
-    const authResult = await validateRequest(req).catch(() => ({
+  // WhatsApp (lib/whatsapp.js): Meta webhook verify + messages; answers go through handleChat below, unchanged.
+  if (req.url === '/whatsapp/webhook' || req.url.startsWith('/whatsapp/webhook?')) {
+    await whatsappWebhook(req, res);
+    return;
+  }
+  // Admin preview of a WhatsApp reply (no Meta call): x-navai-secret, or /chat's key / token for an admin; never the Meta webhook.
+  if (req.method === 'POST' && req.url === '/whatsapp/preview') {
+    await whatsappPreview(req, res);
+    return;
+  }
+
+  res.writeHead(404);
+  res.end('Not found');
+});
+
+// NavAI on WhatsApp (lib/whatsapp.js): the number → its Navigator user (read-only lookup), then the question goes through
+// handleChat below exactly as a dashboard question would, with that user's page access. Only the reply layout differs.
+// for in-process tests (scripts/test-whatsapp-e2e.mjs): the listening server
+export const httpServerForTests = () => httpServer;
+export async function chatInProcess({ user, access, messages, recentFollowUps = [] }) {
+  const cap = captureRes();
+  // usage = the model tokens / USD this answer cost (lib/costTracker.js collectUsage): shown by /whatsapp/preview only
+  const { usage } = await collectUsage(() => handleChat(null, cap.res, { user, body: { messages, access, recentFollowUps } }));
+  if (!cap.res.writableEnded) return { error: 'no_reply', usage };
+  const { status, json } = cap.result();
+  if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}`, usage };
+  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
+}
+const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
+async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
+// POST /whatsapp/preview { phone, text[, access] } → { messages: what WhatsApp would send, answer: the dashboard answer, status }.
+// Who may call it (previewAuth): (1) x-navai-secret = NAVAI_API_SECRET (≥ 32 chars, constant-time), as before; or (2) the same
+// auth as /chat, ADMINS ONLY (23 Dec 2026, so the canary scripts' key works without the Vercel-only secret): CONNECTOR_API_KEY
+// (x-api-key or Bearer) with body.access.isAdmin === true (the /chat trust model: the key holder states the person's access,
+// exactly as api/pulse.js does), or an Azure AD token whose Navigator profile role is 'admin'. Anyone else: 401 / 403.
+// The number's own Navigator access applies to the answer (real lookup); nothing is ever sent to Meta (lib/whatsapp.js
+// preview() swaps in a capturing client); preview chats keep their own history.
+const NAVAI_SECRET_MIN = 32;
+const sameSecret = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length > 0 && x.length === y.length && cryptoTimingSafeEqual(x, y); };
+const CONNECTOR_USER = 'connector@myfrido.com';
+export async function previewAuth(req, body, validate = validateRequest) {
+  const secret = process.env.NAVAI_API_SECRET || '';
+  if (secret.length >= NAVAI_SECRET_MIN && sameSecret(String(req.headers['x-navai-secret'] || ''), secret)) return { ok: true, via: 'secret' };
+  const a = await validate(req).catch(() => ({ ok: false }));
+  if (!a?.ok) return { ok: false, status: 401, via: 'none' };
+  const isKey = a.user?.email === CONNECTOR_USER;
+  const admin = isKey ? normaliseAccess(body?.access).isAdmin : String(a.user?.role || '').toLowerCase() === 'admin';
+  return admin ? { ok: true, via: isKey ? 'key_admin' : 'token_admin', user: a.user } : { ok: false, status: 403, via: isKey ? 'key_not_admin' : 'token_not_admin' };
+}
+async function whatsappPreview(req, res) {
+  const json = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  const body = await getBody(req);
+  const auth = await previewAuth(req, body);
+  if (!auth.ok) {
+    log({ user: auth.user?.email || 'whatsapp', role: 'whatsapp', target: 'wa_preview', allowed: false, status: auth.status === 403 ? 'not_admin' : 'unauthorised', via: auth.via });
+    return json(auth.status, { error: auth.status === 403 ? 'admins only' : 'unauthorised' });
+  }
+  if (!body || typeof body !== 'object') return json(400, { error: 'body must be JSON { phone, text }' });
+  try { const r = await whatsapp.preview({ phone: body.phone, text: body.text }); return json(r.ok ? 200 : 400, { ...r, auth: auth.via }); }
+  catch (e) { return json(500, { error: String(e?.message || e).slice(0, 200) }); }
+}
+
+// POST /feedback { rating: 'up' | 'down', question, answer, note?, path?, ms? } (lib/feedback.js). Same auth as /chat (the
+// dashboard proxy's key + the person's access); logs target "navai_feedback" with the question and answer scrubbed of PII.
+export async function handleFeedback(req, res, validate = validateRequest) {
+  const json = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  const auth = await validate(req).catch(() => ({ ok: false, status: 500, message: 'Auth check failed.' }));
+  if (!auth.ok) return json(auth.status || 401, { error: auth.message || 'unauthorised' });
+  const body = await getBody(req);
+  const entry = feedbackEntry({ rating: body?.rating, question: body?.question, answer: body?.answer, note: body?.note || null, channel: 'dashboard', role: auth.user?.role || (['admin', 'user'].includes(body?.role) ? body.role : null), path: typeof body?.path === 'string' ? body.path.slice(0, 40) : null, ms: Number(body?.ms) });
+  if (!entry || !String(body?.question || '').trim()) return json(400, { error: 'rating (up / down) and question required' });
+  log(entry);
+  return json(200, { ok: true });
+}
+
+// POST /chat. `inject` = { user, body } from an in-process caller (WhatsApp, lib/whatsapp.js): the caller has already
+// authenticated the person and read their page access from the database, so the API-key / token check and the request body
+// are skipped; everything after them — fast lane, P&L lane, intent parse, metric registry, tools, checks — is the same code.
+const CH_KEYS = new Set(['all', ...CHANNEL_IDS]);   // lib/channels.js
+async function handleChat(req, res, inject = null) {
+  {
+    if (!inject) setCors(req, res);
+    const T = startTiming(); // no-op unless NAVAI_TIMING=1 (lib/timing.js)
+    const chatStart = Date.now();
+
+    const authResult = inject ? { ok: true, user: inject.user } : await validateRequest(req).catch(() => ({
       ok: false, status: 500, message: 'Auth check failed.'
     }));
     if (!authResult.ok) {
@@ -443,7 +665,8 @@ const httpServer = http.createServer(async (req, res) => {
       return;
     }
 
-    const body = await getBody(req);
+    const body = inject ? inject.body : await getBody(req);
+    T.mark('auth_and_body');
     const messages = body?.messages;
     if (!Array.isArray(messages) || messages.length === 0) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -468,41 +691,201 @@ const httpServer = http.createServer(async (req, res) => {
 
     // The asking person's page access comes from api/pulse.js; without it (a direct call) NavAI gets no pages.
     const user = { ...authResult.user, access: normaliseAccess(body?.access) };
+    // Streaming status lines (stream:true + NAVAI_STREAM=1, lib/progress.js) and the 60 / 90 s budget (lib/budget.js, D9).
+    // Errors above keep their real HTTP status; from here on every reply goes through out.send().
+    const out = startReply(res, { stream: streamWanted(body), t0: chatStart });
+    const B = budgetFrom(process.env, chatStart);
+    const doneUnderstanding = out.status('Understanding the question');
 
     // Files attached to the question (second check; api/pulse.js already did the first). Needs 'ask:files' (admins have it).
     const filesOk = checkAttachments(messages, user);
     if (!filesOk.ok) {
-      res.writeHead(filesOk.status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: filesOk.error }));
+      out.send(filesOk.status, { error: filesOk.error });
       return;
     }
     const attached = describeAttachments(messages);
     if (attached.length) log({ user: user.email, role: user.role, target: 'chat_files', allowed: true, files: attached }); // name, type, size only
     // dangerouslyAllowBrowser: this is a server; the SDK check only trips while the P&L tool's headless DOM globals exist.
-    const anthropic = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+    const anthropic = T.wrap(new Anthropic({ apiKey, dangerouslyAllowBrowser: true }));
 
+    // a reply to a numbered clarification ("2", "pro", "both") becomes the full question with the picked option (Batch B item 3)
+    const picked = resolveClarifyReply(messages);
+    if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); }
     const lastUserMsg = String(messages[messages.length - 1]?.content ?? messages[messages.length - 1]?.text ?? '');
     // Model choice (lib/modelChoice.js): Sonnet by default; Opus for planning, file reasoning, and the number-check retry below.
     const lastAttached = Array.isArray(messages[messages.length - 1]?.attachments) ? messages[messages.length - 1].attachments : [];
     // Liquidation / push-for-sale analysis: plan and result are built in code (no writing model). A person without the permission is refused here, before any model call.
     let flow = detectFlow(messages);
+    if (flow) T.label('flow');
     const flowUse = [];       // Sonnet usage of this answer's small calls (follow-up classifier, settings reader, explanation)
     if (flow?.mode === 'followup') {
       // A message after a plan / result: settings change -> re-run; question about the result -> explain (no re-run); unclear -> one line; unrelated -> normal path.
       const prior = flowMessageFromChat(messages.slice(0, -1));
-      const c = await classifyFollowUp(anthropic, SONNET, lastUserMsg, mergeSettings(OPP_DEFAULTS, prior.settings).settings, prior.kind);
+      const c = await classifyFollowUp(anthropic, FLOW_MODEL, lastUserMsg, mergeSettings(OPP_DEFAULTS, prior.settings).settings, prior.kind);
       if (c.usage) flowUse.push(c.usage);
       flow = c.kind === 'change' ? { mode: 'run', parse: false, args: c.args, kind: 'change' }
         : c.kind === 'question' ? { mode: 'explain', prior, kind: 'question' }
           : c.kind === 'unclear' ? { mode: 'ask', kind: 'unclear' }
             : (isLiquidationTopic(lastUserMsg) ? { mode: 'plan', parse: false, args: {}, kind: 'new request' } : null);
     } else if (flow?.mode === 'ack') flow.kind = 'ack';
+    // Missed questions (lib/missed.js): every failed / "can't find" / hedged answer → one scrubbed log line (no PII, no answer text).
+    let sendMeta = null;
+    // one ₹ unit rule on every answer, every channel (lib/format.js canonicalRupees, Batch A item 7)
+    // Batch B: up to 3 suggested next questions (chips on the Ask page, reply buttons on WhatsApp) and one "Assuming: …" line
+    // when NavAI filled in the channel / period / metric (lib/conversation.js). Not for lookups, refusals or errors.
+    const conv = { intent: null, used: null, meta: {}, history: [] };
+    { const sendRaw = out.send; out.send = (st, obj) => {
+      if (!obj || typeof obj.text !== 'string') return sendRaw(st, obj);
+      let text = canonicalRupees(obj.text);
+      const meta = { ...conv.meta, path: sendMeta?.path || conv.meta.path || null, denied: !!sendMeta?.denied };
+      let followUps = obj.followUps;
+      if (st === 200 && !obj.error && meta.path !== 'lookup') {
+        try {
+          if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
+          // only clearly useful, non-obvious next steps; never what the answer shows, a date hop, or last turn's suggestions
+          followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
+        } catch { /* never block an answer */ }
+      }
+      return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(obj.waText) } : {}), ...(followUps?.length ? { followUps } : {}) });
+    }; }
+    { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
       log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false });
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ text: denial, sql: null, model: null, tableKeys: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
+      out.send(200, { text: denial, sql: null, model: null, tableKeys: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
       return;
+    }
+    // Record lookups (lib/lookup, 24 Dec 2026): an order / AWB / customer / ticket / GRN / PO / invoice / CN id, or the last N orders
+    // of a SKU, answered in code from fixed parameterised queries; access per area, PII masked, per-person rate limit. Logged as
+    // type + found + ms only (never the id or the record). A lookup that fails answers so — it never falls to free-form SQL.
+    // "where is it now?" right after an order / AWB lookup: the same lookup with that id (lib/lookup/detect.js lookupFollowUp)
+    const prevUserMsg = (() => { const u = messages.slice(0, -1).filter(m => m?.role === 'user'); const m = u[u.length - 1]; return m ? String(m.content ?? m.text ?? '') : ''; })();
+    const lookupQ = !flow && !optionPick(lastUserMsg) && !detectLookup(lastUserMsg) ? lookupFollowUp(lastUserMsg, prevUserMsg) : null;
+    if (!flow && (optionPick(lastUserMsg) || detectLookup(lastUserMsg) || lookupQ)) {
+      const lt0 = Date.now();
+      let lk = null;
+      const done = out.status('Looking up the record');
+      const lkDeps = lookupRunners({ getBQ, queryParams });
+      try { lk = await withDeadline(lookupAnswer(lookupQ || lastUserMsg, { user, deps: lkDeps }), Math.max(3000, B.left() - 1000)); }
+      catch (e) { lk = { text: 'The lookup failed (the data source did not answer). Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: String(e?.code || e?.name || 'error').slice(0, 40) } }; }
+      finally { done?.(); }
+      if (lk === TIMED_OUT) lk = { text: 'The lookup took too long. Please try again in a minute.', tableKeys: [], meta: { type: 'unknown', found: null, error: 'timeout' } };
+      if (lk?.text) {
+        sendMeta = { path: 'lookup', ...lk.meta };
+        const lkTiming = T.finish({ path: 'lookup', kind: lk.meta?.type || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_lookup', allowed: !lk.meta?.denied, type: lk.meta?.type || null, found: lk.meta?.found ?? null, limited: !!lk.meta?.limited, error: lk.meta?.error || null, channel: user.channel || 'dashboard', ms: Date.now() - lt0, mb: Math.round(lkDeps.stats.bytes / 1e5) / 10, queries: lkDeps.stats.queries, widened: lk.meta?.widened || 0 });
+        if (lkTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...lkTiming });
+        out.send(200, { text: lk.text, ...(lk.waText ? { waText: lk.waText } : {}), sql: null, model: null, tableKeys: lk.tableKeys || [], fast: true, ...(lkTiming && body?.debugTiming === true ? { timing: lkTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Question understanding (22 Dec 2026, fix 1): metric, entity, channel, period, comparison, breakdown parsed in code before any
+    // tool call; follow-ups take the chat's earlier ones. Logged as ids only (chat_timing.intent), never answer text.
+    // a turn whose answer was empty is skipped, so the follow-up keeps the last context that had data (lib/chatContext.js)
+    const priorUserTexts = contextUserTexts(messages);
+    conv.history = priorUserTexts;
+    let intent = null;
+    let intentNames = pnlNames();
+    if (!intentNames && !flow) { const c = await withDeadline(loadCatalog().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
+    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    if (intent) T.set('intent', intentLog(intent));
+    conv.intent = intent;
+    // P&L lane (fixes 3 + 5): a product / category / channel P&L question answered in code from the P&L page's own rows (the
+    // drawer's numbers), with no model call. Anything it does not cover returns null and the agent answers below.
+    const pnlDeps = {
+      getSummary: (tab, start, end) => getPnlSummary(tab, start, end),
+      access: tab => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPnl(user, tab); },
+      status: label => out.status(label),
+      // the COGS basis sentence of a full P&L card ("Nov 2026 uses its own per-SKU cost (actual)"), memoised 1 h in pnlTool
+      cogsNote: async (start, end) => { const l = await withDeadline(cogsMonths(start, end), 4000); return Array.isArray(l) && l.length ? cogsSentence(l.join('; ')) : null; },
+    };
+    // Purchase cost by vendor × month ("purchase cost of travel neck pillow through different vendors in last 3 months", "who supplies
+    // slippers", "landed cost of PCP"): P&L → Product Cost Analysis's purchase register run through the page's own calc
+    // (lib/purchaseCost.js, vendor/pc). Read-only: Supabase ledgers + the BigQuery Tally-name mapping, cached 30 min.
+    if (intent && !flow && wantsPurchaseCost(intent)) {
+      let pcA = null;
+      const pcDeps = {
+        access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPurchaseCost(user); },
+        catalog: () => loadCatalog().catch(() => null),
+        load: () => loadPurchaseData({ pg: sql => queryParams(sql, []), bq: async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 15000 }))[0], bundle: () => import('./vendor/pc/pc-bundle.mjs') }),
+        today: istDates().today,
+      };
+      const done = out.status('Reading the purchase register');
+      try { pcA = await withDeadline(purchaseCostAnswer(intent, lastUserMsg, pcDeps), B.left() - 1500); } catch (e) { T.set('purchase_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
+      if (pcA === TIMED_OUT) pcA = null;
+      if (pcA?.text) {
+        const pcTiming = T.finish({ path: 'purchase_cost', kind: pcA.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_purchase_cost', allowed: !pcA.denied, kind: pcA.meta?.kind || null, intent: intentLog(intent) });
+        if (pcTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...pcTiming });
+        out.send(200, { text: pcA.text, ...(pcA.waText ? { waText: pcA.waText } : {}), sql: null, model: null, tableKeys: pcA.tableKeys || [], fast: true, ...(pcTiming && body?.debugTiming === true ? { timing: pcTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Cost per unit ("actual cost of slippers", "unit cost FR-OPC-L1"): the COGS rate card per SKU, Product Cost permission
+    // (lib/unitCost.js). Answered in code; anything it cannot answer goes on to the agent unchanged.
+    if (intent && !flow && wantsUnitCost(intent)) {
+      let uc = null;
+      const ucDeps = {
+        access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkProductCost(user); },
+        catalog: () => loadCatalog().catch(() => null),
+        cogsRows: async b => (await fetchEndpoint('cogs-monthly', b)).data?.rows || [],
+        // net units per SKU = the weights of the average (fixed read-only SQL, capped at 500 MB, 6 s)
+        units: async ({ skus, from, to }) => (await getBQ().query({ query: UNITS_SQL, params: typedParams({ skus, from, to }, { from: 'DATE', to: 'DATE' }), types: { from: 'DATE', to: 'DATE', skus: ['STRING'] }, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 6000 }))[0],
+        today: istDates().today,
+      };
+      const done = out.status('Reading the COGS rate card');
+      try { uc = await withDeadline(unitCostAnswer(intent, lastUserMsg, ucDeps), B.left() - 1500); } catch (e) { T.set('unit_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
+      if (uc === TIMED_OUT) uc = null;
+      if (uc?.text) {
+        const ucTiming = T.finish({ path: 'unit_cost', kind: uc.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_unit_cost', allowed: !uc.denied, kind: uc.meta?.kind || null, intent: intentLog(intent) });
+        if (ucTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...ucTiming });
+        out.send(200, { text: uc.text, sql: null, model: null, tableKeys: uc.tableKeys || [], fast: true, ...(ucTiming && body?.debugTiming === true ? { timing: ucTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    if (intent && !flow) {
+      let lane = null;
+      // loss / negative-margin lists (lib/lossList.js, 23 Dec 2026): ranked by the asked margin, negatives only, ₹ + % per line
+      try { lane = await withDeadline(lossListAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (lane === TIMED_OUT) lane = null;
+      // ranked product / category lists by the asked metric (lib/topList.js, item D17): the P&L rows sorted in code, no model
+      if (!lane?.text) try { lane = await withDeadline(topListAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('top_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (lane === TIMED_OUT) lane = null;
+      if (!lane?.text) try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (lane === TIMED_OUT) { lane = null; T.count('pnl_lane_timeout'); }
+      if (lane?.text) {
+        conv.meta = { path: 'pnl_lane', denied: !!lane.denied, kind: lane.meta?.kind || null };
+        if (!lane.denied) conv.used = { channel: intent?.channel || null, period: intent?.period || null, metric: intent?.metrics?.[0] || null };
+        const laneTiming = T.finish({ path: 'pnl_lane', kind: lane.meta?.kind || (lane.denied ? 'denied' : null), ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_pnl_lane', allowed: !lane.denied, kind: lane.meta?.kind || null, tab: lane.meta?.tab || null, source: lane.meta?.source || lane.meta?.sources || null, intent: intentLog(intent) });
+        if (laneTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...laneTiming });
+        out.send(200, { text: lane.text, sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
+    // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
+    // a sub-channel question (MyFrido, Mobility, Amazon SC / VC, quick commerce) skips it: the snapshot holds whole channels
+    if (!flow && !intent?.subChannel) {
+      // a simple follow-up ("aur amazon pe?") goes to the lane as the merged question (lib/intent.js laneQuestion, item B12)
+      const laneQ = laneQuestion(intent);
+      // a follow-up naming its own metric that the merged question lost ("and DRR?" → revenue): no lane, the agent answers
+      const clash = laneQ ? followUpMetricClash(lastUserMsg, laneQ) : null;
+      if (clash) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: `follow-up metric ${clash.asked} ≠ merged ${clash.merged}` });
+      const fast = clash ? null : await tryFastLane({ text: laneQ || lastUserMsg, messages: laneQ ? [{ role: 'user', content: laneQ }] : messages, user, attachments: lastAttached, anthropic, T, noRouter: !!intent?.entity && ['product', 'category', 'sku'].includes(intent.entity.level) });
+      const ru = fast?.routed?.usage;
+      if (ru) await trackUsage({ model: HAIKU, inputTokens: ru.input_tokens || 0, outputTokens: ru.output_tokens || 0, user }).catch(() => {});
+      if (fast?.text) {
+        conv.meta = { path: 'fast_lane', metric: fast.meta.metric, scope: fast.meta.scope, range: fast.meta.range };
+        conv.used = { channel: CH_KEYS.has(fast.meta.scope) ? fast.meta.scope : null, period: fast.meta.range || null, metric: fast.meta.metric };
+        const fastTiming = T.finish({ path: 'fast_lane', metric: fast.meta.metric, key: fast.meta.key, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: fast.meta.metric, key: fast.meta.key, source: fast.meta.source, as_of: fast.meta.asOf, routed: !!fast.meta.routed?.ok });
+        if (fastTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...fastTiming });
+        out.send(200, { text: fast.text, ...(fast.waText ? { waText: fast.waText } : {}), sql: null, model: fast.meta.routed?.ok ? HAIKU : null, tableKeys: [], fast: true, ...(fastTiming && body?.debugTiming === true ? { timing: fastTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+      if (fast?.declined) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: String(fast.declined).slice(0, 160), routed: fast.routed ? { ok: fast.routed.ok, reason: fast.routed.reason, canonical: fast.routed.canonical, ms: fast.routed.ms } : null });
     }
     const choice = chooseModel(lastUserMsg, lastAttached);
     const model = choice.model;
@@ -535,7 +918,7 @@ const httpServer = http.createServer(async (req, res) => {
       input_schema: {
         type: 'object',
         properties: {
-          endpoint: { type: 'string', description: 'bq, logistics, inventory, inventory-oos, sales-allocation, inward, return-analysis, returns, customer, customer-support, cogs-monthly, cat-daily, courier-allocation, inv-data-7d, logistics-data-forward, logistics-cost-data, pnl-data-lastmonth, sales-alloc-data, inward-data, ads-data' },
+          endpoint: { type: 'string', description: 'bq, logistics, inventory, inventory-oos, sales-allocation, inward, return-analysis, returns, customer, customer-support, cogs-monthly, cat-daily, courier-allocation, inv-data-7d, logistics-data-forward, logistics-data-forward-lastmonth, logistics-cost-data, pnl-data-lastmonth, sales-alloc-data, inward-data, ads-data' },
           params: { type: 'object', description: 'Request body the page sends, e.g. {"start":"2026-09-01","end":"2026-09-30"}' },
           paths: { type: 'array', items: { type: 'string' }, description: 'Dot-paths into the response to return (max 8)' },
           describe: { type: 'boolean', description: 'Return the response structure instead of values' },
@@ -543,6 +926,7 @@ const httpServer = http.createServer(async (req, res) => {
           limit: { type: 'integer' },
           where: { type: 'object', description: 'Keep only array rows where field = value, e.g. {"stockStatus":"Critical"}' },
           regular: { description: 'inv-data files only: true or {sku, location} — Regular-facility stock per location (the Inventory Health Regular view)' },
+          scope: { type: 'string', enum: ['logistics', 'overview'], description: 'logistics endpoint only: "logistics" (default) = Logistics → Performance page, forward shipments; "overview" = Overview Logistics & Ops strip, every direction' },
         },
         required: ['endpoint'],
       },
@@ -582,6 +966,19 @@ const httpServer = http.createServer(async (req, res) => {
         },
       },
     }, {
+      name: 'inventory_products',
+      description: 'Stock of named products and / or SKUs, from Inventory > Health (Regular warehouses, 7-day avg sale), as of the stock snapshot. Use it for EVERY inventory / stock / DOI question about a product, product family, sub-category or SKU (never fetch the whole inventory file for that, and never answer a product question with the company total). Returns the product total (units, warehouse split, avg sale/day, DOI, status) and the SKU table (units, avg sale/day, DOI, status, website status); several matching products come as a product table plus the SKU table of the biggest. Copy its figures and its data time as they are.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          products: { type: 'array', items: { type: 'string' }, description: 'Product names as the person wrote them (typos and plurals are fine), e.g. ["arch support slippers"]' },
+          skus: { type: 'array', items: { type: 'string' }, description: 'SKU codes, e.g. ["FR-OPC-M1"]' },
+          location: { type: 'string', description: 'One warehouse, e.g. BLR / GGN / PNQ / MUM / KOL / HYD / CHN (or the city name)' },
+          full: { type: 'boolean', description: 'true only when the person asks for the full SKU list' },
+          status: { type: 'string', enum: ['critical', 'low', 'critical and low'], description: 'Critical / Low SKUs with no product named: leave products empty and set this; the answer is the company-wide list' },
+        },
+      },
+    }, {
       name: 'find_product',
       description: FIND_PRODUCT_DESCRIPTION,
       input_schema: {
@@ -611,8 +1008,25 @@ const httpServer = http.createServer(async (req, res) => {
           start: { type: 'string', description: 'Start date YYYY-MM-DD (instead of month)' },
           end: { type: 'string', description: 'End date YYYY-MM-DD (instead of month)' },
           breakdown: { type: 'boolean', description: 'Also return top/bottom product margins' },
+          product: { type: 'string', description: 'One product (sub-category) name, several joined with |, or category:<name>: the product drawer rows' },
+          previous_start: { type: 'string', description: 'Comparison period start YYYY-MM-DD (like for like: the same days)' },
+          previous_end: { type: 'string', description: 'Comparison period end YYYY-MM-DD' },
         },
         required: ['channel'],
+      },
+    }, {
+      name: 'period_compare',
+      description: 'Sales change between two periods ("why did D2C revenue drop last week", "MyFrido this month vs last month"), computed in code from the Sales page\'s daily data: gross, orders, units; volume vs price (units × ASP) and orders × AOV effects that add back to the change; sub-channel, category, sub-category and SKU contributors with their share of the change; the daily series with weekdays and unusual days flagged; returns % and ad spend by platform. A still-syncing latest day is excluded and the same weekdays are compared. Covers the 1st of last month to the latest synced day; for earlier periods use dashboard_api. Use this instead of several dashboard_api calls for any sales "why / change / vs" question.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          scope: { type: 'string', description: 'd2c, myfrido, mobility, all, or a channel: amazon, flipkart, blinkit, zepto, instamart, myntra, ebo, cred, firstcry, international' },
+          current_start: { type: 'string', description: 'Current period start YYYY-MM-DD' },
+          current_end: { type: 'string', description: 'Current period end YYYY-MM-DD' },
+          previous_start: { type: 'string', description: 'Previous period start YYYY-MM-DD' },
+          previous_end: { type: 'string', description: 'Previous period end YYYY-MM-DD' },
+        },
+        required: ['scope', 'current_start', 'current_end', 'previous_start', 'previous_end'],
       },
     }, {
       name: 'load_knowledge',
@@ -628,25 +1042,25 @@ const httpServer = http.createServer(async (req, res) => {
         if (flow.mode === 'ack') text = ACK_LINE;
         else if (flow.mode === 'ask') text = ASK_LINE;
         else if (flow.mode === 'explain') {
-          const a = await answerQuestion(anthropic, SONNET, lastUserMsg, flow.prior);
+          const a = await answerQuestion(anthropic, FLOW_MODEL, lastUserMsg, flow.prior);
           if (a.usage) flowUse.push(a.usage);
           text = a.text;
         } else {
           let args = flow.args || {};
-          if (flow.parse) { const p = await parseSettingChange(anthropic, SONNET, lastUserMsg, chatSet || OPP_DEFAULTS); args = p.args; if (p.usage) flowUse.push(p.usage); }
+          if (flow.parse) { const p = await parseSettingChange(anthropic, FLOW_MODEL, lastUserMsg, chatSet || OPP_DEFAULTS); args = p.args; if (p.usage) flowUse.push(p.usage); }
           const r = await executeInventoryOpportunity(user, { ...args, mode: flow.mode }, chatSet, files, true);
           text = r.ok || r.denied ? r.text : `${r.text}\n\nNothing could be computed, so there is no list yet. Try again in a few minutes, or contact data.team@myfrido.com.`;
           if (r.ok) tableKeys = phoneHints(text, mergeSettings(OPP_DEFAULTS, chatSet, args).settings);
         }
         const use = flowUse.reduce((a, u) => ({ input_tokens: a.input_tokens + (u.input_tokens || 0), output_tokens: a.output_tokens + (u.output_tokens || 0), cache_read_input_tokens: a.cache_read_input_tokens + (u.cache_read_input_tokens || 0), cache_creation_input_tokens: a.cache_creation_input_tokens + (u.cache_creation_input_tokens || 0) }), { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
-        if (flowUse.length) await trackUsage({ model: SONNET, inputTokens: use.input_tokens, outputTokens: use.output_tokens, cacheRead: use.cache_read_input_tokens, cacheWrite: use.cache_creation_input_tokens, user }).catch(() => {});
+        if (flowUse.length) await trackUsage({ model: FLOW_MODEL, inputTokens: use.input_tokens, outputTokens: use.output_tokens, cacheRead: use.cache_read_input_tokens, cacheWrite: use.cache_creation_input_tokens, user }).catch(() => {});
         log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model: flowUse.length ? SONNET : null, steps: 0, why: `liquidation_${flow.mode}${flow.kind ? `_${flow.kind}` : ''}`, small_calls: flowUse.length, input_tokens: use.input_tokens, output_tokens: use.output_tokens, cache_read_tokens: use.cache_read_input_tokens, cache_write_tokens: use.cache_creation_input_tokens });
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ text, sql: null, model: flowUse.length ? SONNET : null, tableKeys, ...(files.length ? { files: files.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: flowUse.length ? { [SONNET]: { input: use.input_tokens, output: use.output_tokens, cache_read: use.cache_read_input_tokens, cache_write: use.cache_creation_input_tokens } } : {}, per_request: [], flow: `${flow.mode}${flow.kind ? `/${flow.kind}` : ''}`, small_calls: flowUse.length, topics: ['liquidation_flow'] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) }));
+        const flowTiming = T.finish({ path: `flow_${flow.mode}`, ...out.timingExtra() });
+        if (flowTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...flowTiming });
+        out.send(200, { text, sql: null, model: flowUse.length ? SONNET : null, tableKeys, ...(flowTiming && body?.debugTiming === true ? { timing: flowTiming } : {}), ...(files.length ? { files: files.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: flowUse.length ? { [SONNET]: { input: use.input_tokens, output: use.output_tokens, cache_read: use.cache_read_input_tokens, cache_write: use.cache_creation_input_tokens } } : {}, per_request: [], flow: `${flow.mode}${flow.kind ? `/${flow.kind}` : ''}`, small_calls: flowUse.length, topics: ['liquidation_flow'] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
       } catch (err) {
         console.error('Liquidation flow error:', err);
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'The stock analysis failed. Please try again.' }));
+        out.send(500, { error: 'The stock analysis failed. Please try again.' });
       }
       return;
     }
@@ -655,21 +1069,79 @@ const httpServer = http.createServer(async (req, res) => {
       // An earlier liquidation plan / result of this chat (carries the hidden state) is not sent to the model for an unrelated question: it is ~10k tokens.
       const OMITTED = '[Earlier NavAI answer: the stock liquidation plan / lists, already shown to the user, left out here.]';
       let loopMessages = messages.map(m => (m.role === 'assistant' && parseHidden(String(m.content ?? m.text ?? '')) ? { role: m.role, content: OMITTED } : { role: m.role, content: buildContent(m) }));
+      T.mark('before_product_match');
       const { block: matchBlock, computed } = await productMatchBlock(messages, user);
+      T.mark('product_match');
       const userTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
       const { blocks: systemBlocks, kb } = buildSystemBlocks(userTexts);
+      T.mark('knowledge');
+      T.set('topics', kb.topics.join(','));
+      T.set('model', model);
+      T.set('computed_by_connector', !!computed);
       const chatSettings = settingsFromChat(messages); // analysis settings the user chose earlier in this chat (from the Settings line of our last answer)
       const outFiles = [];      // files made by tools (the Excel of inventory_opportunity), sent back with the answer
       const toolTexts = [];     // everything the tools returned: the only numbers an answer may contain
+      let syncCompare = null;   // complete-day compare when the current period's last day is still syncing (lib/syncDay.js)
       let lastTsv = '';         // the last table a tool returned (used to rebuild a table if the answer's numbers do not check out)
+      let tsvCount = 0;         // how many tool results carried a table: the rebuild is only safe when there was one (23 Dec 2026, see below)
       if (computed) toolTexts.push(computed.text);
-      if (matchBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
+      // Items 16/17: the period resolved in code (whole Mon–Sun weeks, same weekdays for "this week", weekday names from code).
+      const latestQ = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
+      const period = isAcknowledgement(latestQ) ? { note: '', unsettled: null } : periodInfo(latestQ);
+      const periodNote = period.note;
+      if (periodNote) T.count('period_resolved');
+      if (period.unsettled) T.count('period_unsettled');
+      // Phase 2 step 3: a plain sales "why did it change" question gets period_compare in code before the first model call,
+      // so the model only writes the answer (one call instead of 3–5 turns of dashboard_api reads).
+      let preCompare = null;
+      const pcPlan = isAcknowledgement(latestQ) ? null : planCompare(latestQ, q => resolveDateRange(q), previousPeriod);
+      if (pcPlan && checkEndpoint(user, 'bq', { params: {} }).ok) {
+        const doneCmp = out.status('Comparing the two periods');
+        const r = periodCompare(pcPlan, { today: istDates().today });
+        doneCmp();
+        if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('period_compare_prerun'); }
+        else T.count('period_compare_not_covered');
+      }
+      // Category / sub-category totals for one period (canary 00116: 27 s, 16 s of it an uncached bq read): from memory, in code.
+      const catPlan = preCompare || isAcknowledgement(latestQ) ? null : planCategory(latestQ, q => resolveDateRange(q));
+      if (catPlan && checkEndpoint(user, 'bq', { params: {} }).ok) {
+        const r = categoryTotals(catPlan);
+        if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('category_totals_prerun'); }
+        else T.count('category_totals_not_covered');
+      }
+      // navai/why (NAVAI_WHY=1): "why did <metric> change" — the metric's driver tree, both periods from the page's own source,
+      // the premise check and the metric's analyst checklist, all computed in code (lib/why). The model narrates the findings.
+      let whyPre = null;
+      if (whyEnabled() && intent && !preCompare && !isAcknowledgement(latestQ)) {
+        const doneW = out.status('Working out what drove the change');
+        const whyDeps = {
+          getSummary: pnlDeps.getSummary, access: pnlDeps.access, today: istDates().today,
+          fetch: async (endpoint, params) => { if (!checkEndpoint(user, endpoint, { params }).ok) throw new Error(`no access to ${endpoint}`); return (await fetchEndpoint(endpoint, params)).data; },
+        };
+        try { whyPre = await withDeadline(whyPrerun(intent, lastUserMsg, whyDeps), B.left() - 20000); } catch { whyPre = null; T.count('why_error'); }
+        doneW();
+        if (whyPre === TIMED_OUT) whyPre = null;
+        if (whyPre?.text) { toolTexts.push(whyPre.text); T.count(whyPre.meta.kind === 'why' ? 'why_prerun' : 'why_cant_tell'); T.set('why_node', whyPre.meta.node); }
+      }
+      // P&L like-for-like compare (fix 5) for a P&L question the lane left to the model (a "why"): both periods computed here.
+      let pnlPre = null;
+      if (intent?.comparison && !preCompare && !whyPre?.text) {
+        const doneP = out.status('Comparing the two P&L periods');
+        try { pnlPre = await withDeadline(pnlComparePrerun(intent, lastUserMsg, pnlDeps), B.left() - 20000); } catch { pnlPre = null; }
+        doneP();
+        if (pnlPre === TIMED_OUT) pnlPre = null;
+        if (pnlPre?.text) { toolTexts.push(pnlPre.text); T.count('pnl_compare_prerun'); }
+      }
+      const preBlock = [intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
-        last.content = Array.isArray(last.content) ? [{ type: 'text', text: matchBlock }, ...last.content] : `${matchBlock}
+        last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
 
 ${last.content}`;
       }
       let finalText = '';
+      let draftTrace = null;    // step 0 shadow (lib/draftShadow.js): the streamed call that wrote finalText, with its line times
+      let shadowCheck = null;   // the answer's number check, kept for the shadow measurement
       let usedSql = null;
       let iterations = 0;
       // Per-question state: denial cap, SKU names from the master, sync notes, what was tried.
@@ -680,28 +1152,53 @@ ${last.content}`;
       let lastProblem = '';
       const seenSkus = new Map();
       const seenFormatted = new Set();
+      let sqlCount = 0;
+      const chatQuestion = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
       const syncNotes = new Set();
       const usageBy = {};       // model -> { input, output } for this answer
       const stepUse = [];       // per request: model, input, output, cache read/write (debugUsage + chat_usage log; no text)
-      const addUse = (m, u) => { stepUse.push([m === OPUS ? 'O' : 'S', u?.input_tokens || 0, u?.output_tokens || 0, u?.cache_read_input_tokens || 0, u?.cache_creation_input_tokens || 0].join(':')); const x = usageBy[m] || (usageBy[m] = { input: 0, output: 0, cache_read: 0, cache_write: 0 }); x.input += u?.input_tokens || 0; x.output += u?.output_tokens || 0; x.cache_read += u?.cache_read_input_tokens || 0; x.cache_write += u?.cache_creation_input_tokens || 0; };
+      const addUse = (m, u) => { stepUse.push([m === OPUS ? 'O' : 'S', u?.input_tokens || 0, u?.output_tokens || 0, u?.cache_read_input_tokens || 0, u?.cache_creation_input_tokens || 0].join(':')); const x = usageBy[m] || (usageBy[m] = { input: 0, output: 0, cache_read: 0, cache_write: 0, cache_write_1h: 0 }); x.input += u?.input_tokens || 0; x.output += u?.output_tokens || 0; x.cache_read += u?.cache_read_input_tokens || 0; x.cache_write += u?.cache_creation_input_tokens || 0; x.cache_write_1h += u?.cache_creation?.ephemeral_1h_input_tokens || 0; };
 
       // At most 6 steps in the tool loop (12 for planning / analysis questions); a repeated identical tool call in the same answer reuses the result already fetched.
-      const MAX_STEPS = choice.steps;
+      const MAX_STEPS = Math.min(choice.steps, B.steps);   // D9: at most 4 tool steps (NAVAI_STEPS)
+      let hardStop = false;     // the 90 s limit was reached: the best answer so far is returned, marked partial
+      const pendingTools = new Set();
+      let extraSteps = 0;      // +1 once when an answer ends with a promise instead of a number (see lib/promiseCheck.js)
+      let promiseNudged = false;
+      let nudges = 0;           // continue nudges sent (promise / permission ask), at most 2 per question
+      const asked = askedRe(intent);
       const failures = [];      // "tool: reason" for every tool call that failed, shown when nothing could be computed
       let lastStop = '';
       const reuse = new Map();
-      while (iterations < MAX_STEPS) {
+      while (iterations < MAX_STEPS + extraSteps) {
         iterations++;
+        T.label(promiseNudged && iterations > 1 ? 'loop_after_promise_nudge' : 'loop');
+        // soft limit (60 s): no new tools; the next call writes the answer from what it has and says what is missing
+        if (!forceFinal && B.pastSoft()) {
+          forceFinal = true;
+          T.count('budget_soft');
+          const last = loopMessages[loopMessages.length - 1];
+          const note = { type: 'text', text: `Time limit: write the answer now from the results you already have (no more tools). Say in one line which part could not be checked in time.` };
+          if (last?.role === 'user') loopMessages = [...loopMessages.slice(0, -1), { ...last, content: Array.isArray(last.content) ? [...last.content, note] : [{ type: 'text', text: String(last.content) }, note] }];
+        }
         const reqParams = {
           model,
           max_tokens: wantOpus ? 16000 : 8192,
           system: systemBlocks,
           tools,
-          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 ? { type: 'any' } : { type: 'auto' }),
+          tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && !pnlPre?.text && !whyPre?.text && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
           messages: withCache(loopMessages),
         };
         if (wantOpus) reqParams.thinking = { type: 'adaptive' };
-        const response = await anthropic.messages.create(reqParams);
+        const doneModel = iterations === 1 ? doneUnderstanding : out.status(forceFinal ? 'Writing the answer' : 'Reading the results');
+        // streamed replies: "Writing the answer" as soon as the model starts writing answer text (lib/progress.js modelCall)
+        let doneWritingStep = () => {};
+        const trace = out.stream ? { t0: chatStart } : null;
+        const call = modelCall(anthropic, reqParams, { stream: out.stream, trace, onWriting: forceFinal ? null : () => { doneModel(); doneWritingStep = out.status('Writing the answer'); T.count('status_writing'); } });
+        const response = await withDeadline(call.promise, B.left() - 1500);
+        doneModel();
+        doneWritingStep();
+        if (response === TIMED_OUT) { call.abort(); hardStop = true; T.count('budget_hard'); break; }
 
         addUse(model, response.usage);
 
@@ -711,15 +1208,35 @@ ${last.content}`;
         }
 
         lastStop = response.stop_reason;
-        if (response.stop_reason !== 'tool_use') break;
+        if (response.stop_reason !== 'tool_use') {
+          // An answer that ends by announcing a next step ("Let me fetch it.") or by sending the user to the page is not an
+          // answer: run the loop once more with tools, once per question.
+          // Fix 4 (22 Dec 2026): asking permission to fetch ("Shall I fetch Nov?"), or saying data is needed with no number, is
+          // not an answer either: fetch it in the same turn (at most two nudges per question).
+          const why = continueReason({ stopReason: response.stop_reason, finalText, nudges, forceFinal, asked });
+          if (why) {
+            promiseNudged = true;
+            nudges++;
+            T.count(why === 'permission' ? 'permission_check_fired' : 'promise_check_fired');
+            extraSteps = nudges;
+            loopMessages = [...loopMessages, { role: 'assistant', content: response.content }, { role: 'user', content: [{ type: 'text', text: why === 'permission' ? PERMISSION_NUDGE : CONTINUE_NUDGE }] }];
+            finalText = '';
+            continue;
+          }
+          draftTrace = trace && trace.text === finalText ? trace : null;
+          break;
+        }
 
-        // Execute tool calls using the same executeTool() as MCP
+        // Execute tool calls using the same executeTool() as MCP. All tool calls of one turn run at the same time (plan P2.8:
+        // tool time becomes the longest call, not the sum); their results are applied below in the order the model asked.
         const toolResults = [];
-        for (const block of response.content) {
-          if (block.type !== 'tool_use') continue;
+        const runTool = async (block0, reuseKey, reusedHit, sqlStop, inputOverride) => {
+          const block = inputOverride ? { ...block0, input: inputOverride } : block0;
           const { command, target } = block.input;
-          const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
-          const result = reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
+          const label = toolLabel(block.name, block.input);
+          const doneTool = reusedHit || sqlStop ? () => {} : out.status(label);
+          pendingTools.add(label);
+          const work = (async () => sqlStop ? { ok: false, guard: true, text: sqlStop } : reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
             ? { ok: true, text: sectionsForTopics(KNOWLEDGE_FILES, block.input?.topics) }
             : block.name === 'oos_loss'
             ? await executeOos(user, block.input, seenFormatted)
@@ -727,15 +1244,51 @@ ${last.content}`;
               ? await executeFindProduct(block.input)
             : block.name === 'inventory_opportunity'
               ? await executeInventoryOpportunity(user, block.input, chatSettings, outFiles)
+            : block.name === 'inventory_products'
+              ? await executeInventoryProducts(user, block.input)
             : block.name === 'inventory_cost'
               ? await executeInventoryCost(user, block.input)
             : block.name === 'cn_received'
               ? await executeCn(user, block.input, seenFormatted)
             : block.name === 'pnl'
               ? await executePnl(user, block.input, seenFormatted)
+            : block.name === 'period_compare'
+              ? executePeriodCompare(user, block.input)
               : block.name === 'dashboard_api'
                 ? await executeDashboardApi(user, block.input, seenFormatted)
-                : await executeTool(user, command, target, seenFormatted);
+                : await executeTool(user, command, target, seenFormatted))();
+          const r = await withDeadline(work, B.left() - 1500);
+          doneTool();
+          if (r === TIMED_OUT) return { ok: false, timedOut: true, error: `${label}: not finished within the time limit`, text: '' };
+          pendingTools.delete(label);
+          return r;
+        };
+        const jobs = [];
+        for (const block of response.content) {
+          if (block.type !== 'tool_use') continue;
+          const { command, target } = block.input;
+          const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
+          const reusedHit = !!(reuseKey && reuse.has(reuseKey));
+          // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
+          let sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          // the metric registry (fix 2): a source the question's metric / level / period may not use is refused with the right one;
+          // a like-for-like range or the product of the question is put into the call (lib/metricRegistry.js checkToolSource)
+          const src = sqlStop ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
+          if (src?.block) { sqlStop = src.block; T.count('registry_blocked'); }
+          if (src?.input) T.count(`registry_${src.note}`);
+          if (block.name === 'run_command' && target === 'bigquery' && !reusedHit && !sqlStop) sqlCount++;
+          if (sqlStop) T.count('sql_guard_stopped');
+          const toolStart = Date.now();
+          jobs.push({ block, reuseKey, reusedHit, toolStart, promise: runTool(block, reuseKey, reusedHit, sqlStop, src?.input || null).then(r => (src?.input && r?.ok && typeof r.text === 'string' ? { ...r, text: `(Run with ${JSON.stringify(src.input).slice(0, 240)}: ${src.note === 'like_for_like_range' ? 'the like-for-like range of the question' : "the question's product"}.)\n${r.text}` } : r)) });
+        }
+        if (jobs.length > 1) T.count('tools_parallel');
+        const settled = await Promise.all(jobs.map(j => j.promise.catch(e => ({ ok: false, error: String(e?.message || e), text: '' }))));
+        for (const [ji, job] of jobs.entries()) {
+          const { block, reuseKey, reusedHit, toolStart } = job;
+          const { target, command } = block.input;
+          const result = settled[ji];
+          if (result.timedOut) hardStop = true;
+          T.tool(block.name, block.name === 'dashboard_api' ? `${block.input?.endpoint || ''} ${JSON.stringify(block.input?.params || {})}` : block.name === 'run_command' ? `${target}: ${String(command || '').replace(/\s+/g, ' ')}` : JSON.stringify(block.input || {}), Date.now() - toolStart, result, reusedHit);
           if (reuseKey && result.ok && !result.denied) reuse.set(reuseKey, result);
           queriesRun++;
           let content = result.text;
@@ -743,14 +1296,14 @@ ${last.content}`;
             denials++;
             lastProblem = `denied: ${String(result.text).slice(0, 120)}`;
             content = `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
-          } else if (!result.ok) {
+          } else if (!result.ok && !result.guard) {
             queryErrors++;
             lastProblem = result.error || 'query failed';
             failures.push(`${block.name}: ${String(result.error || result.text || 'failed').slice(0, 140)}`);
           }
           if (result.ok && !result.denied && typeof result.text === 'string') {
             if (block.name !== 'load_knowledge') toolTexts.push(result.text);
-            if (block.name !== 'find_product' && block.name !== 'load_knowledge' && /\n[^\n]*\t/.test(result.text)) lastTsv = result.text;
+            if (block.name !== 'find_product' && block.name !== 'load_knowledge' && /\n[^\n]*\t/.test(result.text)) { lastTsv = result.text; tsvCount++; }
           }
           if (result.skus) for (const [k, v] of result.skus) seenSkus.set(k, v);
           if (result.note) syncNotes.add(result.note);
@@ -760,6 +1313,12 @@ ${last.content}`;
             content,
             is_error: !result.ok,
           });
+        }
+        // A period compare whose latest day is still syncing (orders far below the other days): the complete-day, same-weekday
+        // compare is computed here and given to the model once (lib/syncDay.js, 21 Dec 2026). Its numbers count as tool numbers.
+        if (!syncCompare) {
+          const cmp = completeDayCompare(toolTexts);
+          if (cmp) { syncCompare = cmp; const note = compareNote(cmp); toolTexts.push(note); toolResults.push({ type: 'text', text: note }); T.count('sync_day_excluded'); }
         }
         // Max 2 denials per question, then answer with what we have.
         if (denials >= 2 && !forceFinal) {
@@ -772,23 +1331,31 @@ ${last.content}`;
           { role: 'assistant', content: response.content },
           { role: 'user', content: toolResults },
         ];
+        if (hardStop) break;
       }
 
+      T.mark('loop');
+      T.set('loop_turns', iterations);
       // If the loop used all its steps while still asking for tools, the answer is written now from what was collected
       // (text written between tool calls is not an answer).
-      if ((lastStop === 'tool_use' || !finalText) && loopMessages.length > messages.length) {
+      if (!hardStop && (lastStop === 'tool_use' || !finalText) && loopMessages.length > messages.length) {
         const lastMsg = loopMessages[loopMessages.length - 1];
         const closing = { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
         const forced = lastMsg.role === 'user' && Array.isArray(lastMsg.content) ? [...loopMessages.slice(0, -1), { ...lastMsg, content: [...lastMsg.content, closing] }] : loopMessages;
         if (lastStop === 'tool_use') finalText = '';
-        const finalResponse = await anthropic.messages.create({
+        draftTrace = null; // this closing call is not streamed
+        T.label('final_after_max_steps'); T.count('max_steps_reached');
+        const doneWriting = out.status('Writing the answer');
+        let finalResponse = await withDeadline(anthropic.messages.create({
           model,
           max_tokens: 4096,
           system: systemBlocks,
           tools,
           tool_choice: { type: 'none' },
           messages: forced,
-        }).catch(() => null);
+        }).catch(() => null), B.left() - 1500);
+        doneWriting();
+        if (finalResponse === TIMED_OUT) { finalResponse = null; hardStop = true; T.count('budget_hard'); }
         if (finalResponse) {
           addUse(model, finalResponse.usage);
           for (const block of finalResponse.content) {
@@ -797,13 +1364,22 @@ ${last.content}`;
         }
       }
 
+      // Hard limit (90 s, D9): the best answer so far, clearly marked partial; never an empty answer.
+      if (hardStop) {
+        const md = lastTsv ? tsvToMarkdown(lastTsv, 25) : '';
+        finalText = partialAnswer({ lastTable: md, missing: [...pendingTools, ...failures.filter(f => /time limit/.test(f))], seconds: Math.round(B.hard / 1000) });
+        T.count('answer_partial');
+      }
+      const doneChecking = out.status('Checking the numbers');
+
       // Product names must be the SKU master's sub-category. If the answer shows a different name for a
       // SKU, send it back once with the correct names.
-      if (finalText && seenSkus.size) {
+      if (finalText && seenSkus.size && !hardStop) {
         const bad = wrongNames(finalText, seenSkus);
-        if (bad.length) {
+        if (bad.length && B.rewriteOk()) {
           const fix = [...new Map(bad.map(b => [b.sku, b.want])).entries()].map(([k, v]) => `${k} = ${v}`).join('; ');
-          const retry = await anthropic.messages.create({
+          T.label('names_fix'); T.count('names_check_fired');
+          let retry = await withDeadline(anthropic.messages.create({
             model,
             max_tokens: 4096,
             system: systemBlocks,
@@ -814,7 +1390,8 @@ ${last.content}`;
               { role: 'assistant', content: finalText },
               { role: 'user', content: `Some product names in your answer are not the SKU master's sub-category. Rewrite the same answer using exactly these names (never invent a product name): ${fix}. Output only the corrected answer; do not mention this instruction or apologise.` },
             ],
-          }).catch(() => null);
+          }).catch(() => null), B.left() - 1500);
+          if (retry === TIMED_OUT) retry = null;
           if (retry) {
             addUse(model, retry.usage);
             for (const block of retry.content) if (block.type === 'text') finalText = block.text;
@@ -822,28 +1399,11 @@ ${last.content}`;
         }
       }
 
-      // Safety net: a rupee amount, or a bare number >= 1,00,000, that is not one of the connector's formatted
-      // values is sent back once (the model must copy formatted values, never convert units itself).
-      if (finalText && seenFormatted.size) {
-        const odd = unformattedNumbers(finalText, seenFormatted);
-        if (odd.length) {
-          const retry = await anthropic.messages.create({
-            model,
-            max_tokens: 4096,
-            system: systemBlocks,
-            tools,
-            tool_choice: { type: 'none' },
-            messages: [
-              ...loopMessages,
-              { role: 'assistant', content: finalText },
-              { role: 'user', content: `These numbers in your answer are not values the connector formatted: ${odd.slice(0, 12).join(', ')}. Rewrite the same answer using only the formatted values exactly as they appear in the results (never convert units yourself). If a number is a total you computed, take it from the query result instead, or say it is a computed figure. Output only the corrected answer; do not mention this instruction, an error or an apology.` },
-            ],
-          }).catch(() => null);
-          if (retry) {
-            addUse(model, retry.usage);
-            for (const block of retry.content) if (block.type === 'text') finalText = block.text;
-          }
-        }
+      // Formatting (₹ not in Cr/L/K, bare counts without Indian commas) is fixed in code, never by another model call
+      // (item 7, 20 Dec 2026: the format_fix call cost 4–5 s). The count is kept so the timing log still shows how often.
+      if (finalText && seenFormatted.size && unformattedNumbers(finalText, seenFormatted).length) {
+        T.count('format_check_fired');
+        finalText = fixFormats(finalText);
       }
 
       // Every number in the answer must come from a tool result (formatting like 66,074 / 66.07K / ₹1.5 L is fine). The model may
@@ -851,15 +1411,19 @@ ${last.content}`;
       // replaced by the computed one (or the table of the last tool result) and the lines with unchecked numbers are dropped.
       // Logged without the question or any file content: only counts. Skipped when a picture/PDF was attached (its numbers
       // cannot be read here) or when no tool was used.
-      if (finalText && (toolTexts.length || computed)) {
+      if (finalText && (toolTexts.length || computed) && !hardStop) {
         const hasBinary = messages.some(m => Array.isArray(m.attachments) && m.attachments.some(a => a.type === 'image' || a.type === 'pdf'));
         const attachedText = messages.flatMap(m => (Array.isArray(m.attachments) ? m.attachments.filter(a => a.type === 'text').map(a => String(a.data)) : []));
         const userText = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
         const known = knownNumbers([...toolTexts, ...attachedText, ...userText, matchBlock || '']);
-        let odd = hasBinary ? [] : unverified(finalText, known);
+        const wholes = connectorTotals(toolTexts);
+        // numbers the answer works out from its own verified numbers (sum, share, ratio, difference) need no rewrite (item 7)
+        const check = text => { const u = unverified(text, known); return u.length ? underivable(text, known, u, wholes) : u; };
+        if (!hasBinary) shadowCheck = check;
+        let odd = hasBinary ? [] : check(finalText);
         // Rewrite with the same model first; if the numbers still do not check out, one last rewrite with Opus.
         const rewrite = async m => {
-          const retry = await anthropic.messages.create({
+          let retry = await withDeadline(anthropic.messages.create({
             model: m,
             max_tokens: 4096,
             system: systemBlocks,
@@ -870,19 +1434,24 @@ ${last.content}`;
               { role: 'assistant', content: finalText },
               { role: 'user', content: `These numbers in your answer are not in the tool results: ${odd.slice(0, 12).join(', ')}. You must not add, subtract, divide, round or compare numbers yourself. Rewrite the same answer using only numbers that appear in the tool results (totals, percentages and comparisons are given there); if a number you wanted is not given, leave it out or say it is not available. Output only the corrected answer; do not mention this instruction.` },
             ],
-          }).catch(() => null);
+          }).catch(() => null), B.left() - 1500);
+          if (retry === TIMED_OUT) retry = null;
           if (retry) {
             addUse(m, retry.usage);
             for (const block of retry.content) if (block.type === 'text') finalText = block.text;
-            odd = unverified(finalText, known);
+            odd = check(finalText);
           }
         };
-        if (odd.length) await rewrite(model);
-        if (odd.length && model !== OPUS) { log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
+        // the rewrite calls only while the budget allows (plan P2.8): otherwise the unchecked lines are dropped below
+        if (odd.length && !B.rewriteOk()) T.count('number_fix_skipped_budget');
+        if (odd.length && B.rewriteOk()) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
+        if (odd.length && model !== OPUS && B.opusRetryOk() && B.rewriteOk()) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
         if (odd.length) {
           let replaced = 'none';
           if (computed) { finalText = computed.text; replaced = computed.kind; }
-          else if (lastTsv) {
+          // Only when ONE tool table came back: with several (Nov P&L, Oct P&L, the Dec pnl-data file) the last one can be another
+          // period, and swapping it in put a wrong-period figure under the asked heading (23 Dec 2026, Oct S&D % 5.0%). Else drop.
+          else if (lastTsv && tsvCount === 1) {
             const md = tsvToMarkdown(lastTsv);
             if (md) { finalText = replaceTables(finalText, md); replaced = 'last_tool_table'; }
             const oddSet = new Set(unverified(finalText, known));
@@ -891,12 +1460,58 @@ ${last.content}`;
             finalText = finalText.split('\n').filter(l => !unverified(l, known).length).join('\n');
             replaced = 'dropped_lines';
           }
+          T.count('numbers_replaced');
           log({ user: user.email, role: user.role, target: 'answer_numbers_replaced', allowed: true, unchecked: odd.length, replaced });
         }
       }
 
+      // Each table cell against the same row / column of the tool output (21 Dec 2026): a CM1 cell holding the row's gross ex
+      // GST passed the "number exists somewhere" check above. A cell that does not match is replaced by the tool's value.
+      if (finalText && toolTexts.length) {
+        const cells = fixTableCells(finalText, toolTexts);
+        if (cells.fixed.length) { T.count('answer_fix_cells'); log({ user: user.email, role: user.role, target: 'answer_cells_fixed', allowed: true, fixed: cells.fixed.length }); finalText = cells.text; }
+      }
+
+      // Final-answer guard (lib/answerGuard.js): raw-rupee values, internal names, separators, filler, the Unverified prefix on page data,
+      // a product-match opener when no product was named, extra heading levels and wrong weekday names are fixed in code.
+      if (finalText) {
+        const lastQuestion = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
+        const pageData = toolTexts.some(t => /^(?:ACCURACY|VERIFICATION):/m.test(t)) || !!computed;
+        const cleaned = sanitizeAnswer(finalText, { productNamed: !!matchBlock, pageData, evidence: `${toolTexts.join('\n')}\n${lastQuestion}` });
+        if (cleaned && cleaned !== finalText) { T.count('answer_sanitized'); finalText = cleaned; }
+        // Lists top 10, headline number first, claims that match the numbers, length limit: all in code (items 8–10).
+        // a product stock answer keeps its SKU table (up to 25 rows, item 15) and is not trimmed
+        const invAns = computed?.kind === 'inventory' || toolTexts.some(t => t.startsWith('Copy these figures as they are (Inventory > Health'));
+        // Item 19: the COGS note comes only from the pnl tool's own line (the last P&L result of this answer).
+        const cogsNote = [...toolTexts.join('\n').matchAll(/^COGS month used: (.+)$/gm)].map(m => m[1].trim()).at(-1) || null;
+        const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: claimWholes(toolTexts), pnlFacts: pnlFacts(toolTexts), cogsNote, unsettled: period.unsettled });
+        if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
+        // a compare whose last day is still syncing: headline from the complete, same-weekday days; the day is never a driver
+        if (syncCompare && CHANGE_Q.test(lastQuestion)) { const sf = syncFix(finalText, syncCompare, toolTexts); if (sf !== finalText) { T.count('answer_fix_sync_day'); finalText = sf; } }
+        // "x% of the change" only when the part fits inside the net change; otherwise % of the previous period (period_compare headline)
+        { const cs = compareShareFix(finalText, toolTexts); if (cs !== finalText) { T.count('answer_fix_change_share'); finalText = cs; } }
+        { const pw = perUnitWholeFix(finalText, toolTexts); if (pw !== finalText) { T.count('answer_fix_per_unit_whole'); finalText = pw; } }
+        { const cp = categoryProductFix(finalText, toolTexts); if (cp !== finalText) { T.count('answer_fix_category_product'); finalText = cp; } }
+        { const wk = weekendFix(finalText, toolTexts); if (wk !== finalText) { T.count('answer_fix_weekend'); finalText = wk; } }
+        const withQty = quantityBackstop(lastQuestion, finalText, [...new Set(failures)]);
+        if (withQty !== finalText) { T.count('answer_fix_quantity'); finalText = withQty; }
+      }
+      // Product stock answer (21 Dec 2026): the code answer as it is, plus at most one insight line of the model's. From the
+      // inventory_products tool too, when it is the only data, or when the model's answer lost the SKU table.
+      {
+        const lastQ = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
+        const code = stockCodeAnswer({ computed, toolTexts, finalText, question: lastQ });
+        if (code) {
+          const before = finalText;
+          finalText = inventoryFinal(finalText, code);
+          if (finalText !== before) T.count(hasSkuTable(before) ? 'answer_inventory_code' : 'answer_inventory_restored');
+        }
+      }
+      // item E2: a line written for the model (tool instructions) never reaches the person
+      { const si = stripInternal(finalText); if (si !== finalText) { T.count('answer_internal_stripped'); finalText = si; } }
+
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.
-      for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, user }).catch(() => {});
+      for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, cacheWrite1h: u.cache_write_1h, user }).catch(() => {});
       log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model, models: Object.keys(usageBy), input_tokens: Object.values(usageBy).reduce((x, u) => x + u.input, 0), output_tokens: Object.values(usageBy).reduce((x, u) => x + u.output, 0), cache_read_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_read, 0), cache_write_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_write, 0), steps: iterations, topics: kb.topics.join(','), by_model: usageBy, per_request: stepUse.join(' '), why_opus: wantOpus ? choice.why : (usageBy[OPUS] ? 'number_check_retry' : null) });
 
       // Never "nothing usable came back" when something was computed: show the last table the tools returned, and say what is missing.
@@ -910,8 +1525,7 @@ ${last.content}`;
           ? `I ran ${queriesRun} data ${queriesRun === 1 ? 'request' : 'requests'}${denials ? ` (${denials} denied)` : ''}${queryErrors ? ` (${queryErrors} failed)` : ''}`
           : 'I could not start a data query';
         const missing = failures.length ? `; data that failed: ${[...new Set(failures)].join('; ')}. Nothing was computed, so I can't give a number yet.` : lastProblem ? `; the last problem was: ${lastProblem}. Missing: a usable result, so I can't give a number yet.` : '; every request ran but returned no rows, so there is nothing to show yet.';
-        res.writeHead(502, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: `${tried}${missing} Try again, or contact data.team@myfrido.com.` }));
+        out.send(502, { error: `${tried}${missing} Try again, or contact data.team@myfrido.com.` });
         return;
       }
 
@@ -919,30 +1533,58 @@ ${last.content}`;
       if (syncNotes.size && !/still syncing/i.test(finalText)) finalText += `\n\n${[...syncNotes].join(' ')}`;
 
       // A Total row is never empty (the connector's own totals fill it) and each table's key column is marked for the phone view.
-      finalText = fillTotals(finalText, toolTexts, lastUserMsg);
+      // Fixes 1, 2, 6: a product answer never carries a channel / company total; a single product's table has no Total row; the
+      // headline states the asked metric for the asked entity and period (rebuilt from the answer's own table if it does not).
+      if (intent && finalText && !hardStop) {
+        if (intent.entity?.level === 'product' && !intent.entity.several) {
+          const noTot = finalText.split('\n').filter(l => !/^\s*\|\s*\**\s*(?:grand\s+)?total\b/i.test(l)).join('\n');
+          if (noTot !== finalText) { T.count('answer_fix_product_total_dropped'); finalText = noTot; }
+        }
+        const hg = headlineGuard(finalText, intent, { hasRanked: /\btop\s*\d+|\bbest\b|\bworst\b|\brank/i.test(lastUserMsg), sources: toolTexts });
+        if (hg.fixed) T.count(`answer_fix_${hg.fixed}`);
+        finalText = hg.text;
+      }
+      finalText = fillTotals(finalText, toolTexts, lastUserMsg, { entityLevel: intent?.level });
+      // Roman letters in → Roman letters out (lib/replyScript.js): Devanagari only when the user wrote Devanagari
+      if (needsRomanRewrite(lastUserMsg, finalText)) {
+        const rs = await romanScript({ anthropic, model: HAIKU, text: finalText, timeoutMs: Math.max(2000, Math.min(8000, B.left() - 1500)) });
+        if (rs.usage) await trackUsage({ model: HAIKU, inputTokens: rs.usage.input_tokens || 0, outputTokens: rs.usage.output_tokens || 0, user }).catch(() => {});
+        T.count(`answer_fix_script_${rs.how}`);
+        finalText = rs.text;
+      }
       const tableKeys = keyColumns(lastUserMsg, finalText);
 
+      doneChecking();
+      T.mark('checks');
+      // Step 0 of line-checked streaming: what a checked line-by-line stream would have shown, and how much of it survived
+      // into this final answer. Counts and times only (lib/draftShadow.js); nothing extra is sent. NAVAI_DRAFT_SHADOW=0 turns it off.
+      let draftShadow = null;
+      if (out.stream && process.env.NAVAI_DRAFT_SHADOW !== '0') {
+        try {
+          draftShadow = hardStop ? { eligible: false, why: 'partial' }
+            : !draftTrace ? { eligible: false, why: 'final_not_streamed' }
+            : !shadowCheck ? { eligible: false, why: 'no_number_check' }
+            : shadowDraft({ raw: draftTrace.text, lineTimes: draftTrace.lines, endMs: draftTrace.endMs, final: finalText, check: t => !shadowCheck(t).length, format: fixFormats, sentMs: Date.now() - chatStart });
+        } catch { draftShadow = { eligible: false, why: 'error' }; }
+        if (draftShadow) T.count(draftShadow.eligible ? `draft_shadow_prefix_${draftShadow.prefix}` : `draft_shadow_${draftShadow.why}`);
+      }
+      const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop, ...out.timingExtra(), ...(draftShadow ? { draft_shadow: draftShadow } : {}) });
+      if (timing) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...timing });
       const stats = getStats();
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) }));
+      out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });
     } catch (err) {
       console.error('Chat error:', err);
       if (isBillingError(err)) {
         // Credits / billing / quota: say so plainly and alert the team (once per hour).
         alertBilling(err, authResult.user).catch(() => {});
-        res.writeHead(503, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: UNAVAILABLE_MESSAGE }));
+        out.send(503, { error: UNAVAILABLE_MESSAGE });
         return;
       }
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Chat failed. Please try again.' }));
+      out.send(500, { error: 'Chat failed. Please try again.' });
     }
     return;
   }
-
-  res.writeHead(404);
-  res.end('Not found');
-});
+}
 
 function getBody(req) {
   return new Promise((resolve) => {
@@ -956,5 +1598,25 @@ function getBody(req) {
 }
 
 httpServer.listen(PORT, () => {
+  // P&L pre-warm (Phase 2 step 2): each hourly build computes the D2C / Amazon P&L (NAVAI_PNL_WARM) from the pnl-data files it
+  // already downloads, so the pnl tool answers last month and MTD from the cache (lib/pnlCache.js). NAVAI_PNL_WARM='' turns it off.
+  // and keeps the compact daily sales copy period_compare reads (lib/periodCompare.js, ~2 MB).
+  setPayloadHook(async (name, data) => {
+    const daily = captureSalesDaily(name, data);
+    const warm = warmTabs().length ? await warmFromPayload(name, data, runPnl) : null;
+    // like-for-like previous range (same days of last month), once per day, in the background (lib/pnlCache.js)
+    if (name === 'pnl-data' && warmTabs().length) {
+      const mtd = { mtdStart: data?.mtdStart, mtdEnd: data?.mtdEnd };
+      setTimeout(() => { warmLikeForLike('pnl-data', mtd, runPnl).then(r => { if (r && !r.skipped) log({ user: 'system', role: 'system', target: 'pnl_warm_lfl', allowed: true, ...r }); }).catch(() => {}); }, 90000);   // after the build: one big payload in memory at a time
+    }
+    return daily || warm ? { ...(warm || {}), ...(daily ? { sales_daily: daily } : {}) } : null;
+  });
+  setUnchangedHook((name, asOf) => touchWarm(name, asOf));   // unchanged P&L file: keep its warm summaries
+  if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
+  // daily sales grid (lib/salesGrid.js): built now in the background (~8 s, ~1 GB read), then every 3 h on use; feeds the fast lane's
+  // long-range totals and the /api/bq long-range guard. NAVAI_GRID=0 turns it off (both then answer "not available right now").
+  if (process.env.NAVAI_GRID !== '0') configureSalesGrid({ getBQ });
+  // record lookups: ids newer than knowledge/lookup-anchors.json (lib/lookup/anchors.js) — read now, then every 6 h (~40 MB each)
+  if (process.env.NAVAI_LOOKUP_TAIL !== '0') startTailRefresh(lookupRunners({ getBQ, queryParams }));
   console.log(`frido-data-connector listening on port ${PORT}`);
 });

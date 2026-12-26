@@ -9,6 +9,7 @@
 // Sub-categories are ranked by excess value (or DOI / stock value); the high-value group (default Mobility, Ergo Furniture) is a separate list.
 import { regularRows, valueRow, buildCogs } from './inventoryCost.js';
 import { formatTsv, indianInt, formatRupees } from './format.js';
+import { inventoryDataTime } from './dates.js';
 
 // Selling price and 60/90-day units: one BigQuery query on the consumer-channel sales table (every channel in it is B2C: Shopify, Amazon,
 // Flipkart, Myntra, Blinkit ... offline/EBO stores), the dashboard's MasterSKU, same exclusions as the Gross Revenue formula.
@@ -359,7 +360,7 @@ export async function runInventoryOpportunity(args, deps, chatSettings, defaults
   notes.push(...named.notes);
   const res = analyse({ files, sales, firstSale, cogs, settings: named.settings });
   const label = cogs.srcMonth && cogs.month && cogs.srcMonth !== cogs.month ? `COGS rates: ${monthName(cogs.srcMonth)}, carried forward` : `COGS rates: ${monthName(cogs.month)}`;
-  const ctx = { asOf: files[30]?.asOf || files[7]?.asOf, cogsLabel: label };
+  const ctx = { asOf: inventoryDataTime(files[7] || files[30]), cogsLabel: label };
   return { res, ctx, notes };
 }
 const monthName = m => { const d = new Date(String(m).slice(0, 10) + 'T00:00:00Z'); return Number.isNaN(d.getTime()) ? String(m) : d.toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }); };

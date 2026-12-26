@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import FollowUpChips from './FollowUpChips.jsx'
+import AnswerRating from './AnswerRating.jsx'
 import { createPortal } from 'react-dom'
 import { ClockCounterClockwise, ArrowUp, CaretRight, MagnifyingGlass, Plus, Code, CheckCircle, ThumbsDown } from '@phosphor-icons/react'
 import NavAIIcon from './NavAIIcon.jsx'
@@ -66,7 +68,7 @@ function Who({ model }) {
   )
 }
 
-function Answer({ msg, question, isAdmin }) {
+function Answer({ msg, question, isAdmin, onFollowUp, sending }) {
   const [sqlOpen, setSqlOpen] = useState(false)
   const fbk = useFeedback()
   const showSql = isAdmin && ranQuery(msg.sql) // admins only, and only when a query really ran
@@ -86,6 +88,8 @@ function Answer({ msg, question, isAdmin }) {
           <AnswerFiles files={msg.files} className="pm-files" />
         </div>
       )}
+      <FollowUpChips items={msg.followUps} onPick={onFollowUp} disabled={sending} className="pm-followups" />
+      {msg.text && <AnswerRating question={question} answer={msg.text} path="ask-mobile" className="pm-rating" />}
       {msg.assumptions && <div className="af-assumptions">Assumptions: {msg.assumptions}</div>}
       {(msg.matchesDashboard || showSql) && (
         <div className="pm-acts">
@@ -411,7 +415,7 @@ export default function PulseMobile({ conversations, activeId, active, sending, 
               if (m.role === 'user') return <div key={m.id} className="pm-me">{m.text}{m.files?.length ? <div className="nx-sent">{m.files.map((f, i) => <span key={i}>📎 {f.name}</span>)}</div> : null}</div>
               if (m.clarify) return <Clarify key={m.id} msg={m} onChoice={onClarifyChoice} />
               const q = [...messages.slice(0, idx)].reverse().find(x => x.role === 'user')?.text || ''
-              return <Answer key={m.id} msg={m} question={q} isAdmin={userProfile?.isAdmin === true} />
+              return <Answer key={m.id} msg={m} question={q} isAdmin={userProfile?.isAdmin === true} sending={sending} onFollowUp={idx === messages.length - 1 && !isError(m) ? onSend : undefined} />
             })}
           </div>
         ) : (

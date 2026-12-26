@@ -51,13 +51,13 @@ check('own COGS / sub-cat average / not valued', rows[0].cogsMap === 'Mapped' &&
 const text = buildInventoryCostText({ rows, cogs, asOf: file.asOf, window: '7 days', args: { by: 'summary' } });
 const line = k => (text.split('\n').find(l => l.startsWith(k + '\t')) || '').split('\t')[1];
 // value: A1 100x110 + A2 50x200 + A3 20x155 + B1 10x50 = 11,000 + 10,000 + 3,100 + 500 = 24,600
-check('inventory value = 24,600 (₹24,600)', /^₹24,600 /.test(line('inventory_value')), line('inventory_value'));
+check('inventory value = 24,600 (₹24,600)', /^₹24.60 K /.test(line('inventory_value')), line('inventory_value'));
 check('units = 187; SKUs with stock = 5 (the zero-stock SKU is not counted)', line('units') === '187' && line('skus_with_stock') === '5');
-check('SKUs without their own COGS = 2 (1 at sub-cat average worth ₹3,100, 1 not valued with 7 units)', line('skus_without_own_cogs') === '2' && line('skus_valued_at_sub_cat_average') === '1' && /^₹3,100 /.test(line('value_from_sub_cat_average')) && line('skus_not_valued') === '1' && line('units_not_valued') === '7');
+check('SKUs without their own COGS = 2 (1 at sub-cat average worth ₹3,100, 1 not valued with 7 units)', line('skus_without_own_cogs') === '2' && line('skus_valued_at_sub_cat_average') === '1' && /^₹3.10 K /.test(line('value_from_sub_cat_average')) && line('skus_not_valued') === '1' && line('units_not_valued') === '7');
 check('the text says which COGS month is used', /COGS rates: Sep 2026, carried forward/.test(text));
 const prod = buildInventoryCostText({ rows, cogs, asOf: file.asOf, window: '7 days', args: { by: 'product' } });
-check('by product: Alpha has 3 SKUs, 170 units, value ₹24,100; DOI = floor(170/15) = 11 -> Low (<= 15)', /Alpha\tCat1\t3\t170\t.*₹24,100 .*\t11\tLow/.test(prod), prod.split('\n').find(l => l.startsWith('Alpha')));
-check('by product: a TOTAL row (all products) is added by code: 187 units, ₹24,600', /TOTAL of all 3 products[^\n]*\t[^\n]*187/.test(prod) && /₹24,600/.test(prod));
+check('by product: Alpha has 3 SKUs, 170 units, value ₹24,100; DOI = floor(170/15) = 11 -> Low (<= 15)', /Alpha\tCat1\t3\t170\t.*₹24.10 K .*\t11\tLow/.test(prod), prod.split('\n').find(l => l.startsWith('Alpha')));
+check('by product: a TOTAL row (all products) is added by code: 187 units, ₹24,600', /TOTAL of all 3 products[^\n]*\t[^\n]*187/.test(prod) && /₹24.60 K/.test(prod));
 const cat = buildInventoryCostText({ rows, cogs, asOf: file.asOf, window: '7 days', args: { by: 'category' } });
 check('by category: Cat1 value ₹24,100, Cat2 ₹500', /Cat1\t3\t170/.test(cat) && /Cat2\t2\t17/.test(cat));
 const noc = buildInventoryCostText({ rows, cogs, asOf: file.asOf, window: '7 days', args: { by: 'no_cogs' } });
@@ -71,6 +71,18 @@ const k = knownNumbers([text, prod, cat, noc]);
 check('numbers copied from the tool pass the number check', unverified('Total value ₹24,600 over 187 units; ₹3,100 from sub-category averages', k).length === 0);
 check('a number the model worked out is caught (₹24,500)', unverified('Value ₹24,500', k).length === 1);
 check('read-only: the module has no write path (no insert/update/delete/upsert/fetch POST of its own)', !/\b(insert|upsert|delete|update)\b/i.test(readFileSync('lib/inventoryCost.js', 'utf8').replace(/\/\/.*$/gm, '')));
+
+// item 12: Spare Parts are never ranked with products; one separate line, still in the TOTAL
+{
+  const sp = { ...file, skus: [...file.skus, { sku: 'SP1', category: 'Spare Parts', subCategory: 'Wheel', facilities: fac(5000), avgSale: 1, doi: 5000, stockStatus: 'Excess' }] };
+  const cogsSp = buildCogs([...cogsRows, { sku: 'SP1', month: '2026-11-01', cogs: 1000, subCategory: 'Wheel', carriedFromMonth: null }]);
+  const r2 = regularRows(sp).map(s => valueRow(s, cogsSp));
+  const t = buildInventoryCostText({ rows: r2, cogs: cogsSp, args: { by: 'product' } });
+  const table = t.split('\n').filter(l => l.includes('\t'));
+  check('Spare Parts not in the product ranking', !table.some(l => /^Wheel\t/.test(l)), table.join(' | '));
+  check('Spare Parts on their own line', /Spare Parts \(separate, not in the ranking; included in the TOTAL\): 1 SKUs, 5,000 units, ₹50.00 L/.test(t));
+  check('asking for spare parts ranks them', /^Wheel\t/m.test(buildInventoryCostText({ rows: r2, cogs: cogsSp, args: { by: 'product', category: 'Spare Parts' } })));
+}
 
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);
