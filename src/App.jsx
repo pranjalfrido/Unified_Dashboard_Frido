@@ -145,6 +145,7 @@ import { mergePrevDetail } from './sales/prevMerge.js'
 import { makeCan } from './actions/actionModel.js'
 import { targetAccess } from './targets/targetAccess.js'
 import TargetPlanRoute from './targets/TargetPlanRoute.jsx'
+import { PlanMonthPicker, PlanHeaderRight, PlanMonthPill } from './targets/PlanHeaderControls.jsx'
 import { filterAlertsByAccess } from './alerts/alertAccess.js'
 import { mergePhase, DETAIL_PHASES, PAGE_DETAIL_PHASES, PHASE_COVERED_BY } from './bqPhaseMerge.js'
 import { resolvedAggOf, resolvedAggWhere, resolvedBySkuOf } from '../api/_resolvedAgg.js'
@@ -5484,7 +5485,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         menu: { title: `Ads · ${chLabel}`, items: [{ id: 'refresh', label: 'Refresh data', onSelect: onRefresh }] },
         chips, activeChip: active, onChip: id => { if (id !== active) setAdsSelPlatform(id === 'All' ? null : id) } })
     }
-    if (page === 'target-plan') return H({ onBack: () => setPage('overview'), backLabel: 'Overview', title: 'Target plan' })
+    if (page === 'target-plan') return H({ onBack: () => setPage('overview'), backLabel: 'Overview', title: 'Target plan', date: <div className="tnav-right"><PlanMonthPill /></div> })
     if (page === 'profile') {
       // PROFILE_MOBILE_PROMPT.md: ⋯ holds Theme and Sign out; ProfilePage handles them.
       const send = detail => () => window.dispatchEvent(new CustomEvent('profile:menu', { detail }))
@@ -22853,6 +22854,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   const costHeaderV2 = newShell && (page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received')
   const custHeaderV2 = newShell && (page === 'customer' || page === 'customer-support' || page === 'agent-activity')
   const invHeaderV2 = newShell && page === 'inventory'
+  const tpHeaderV2 = newShell && page === 'target-plan'
   const showDesktopHeader = newShell && (page === 'overview' || page === 'sales' || page === 'ads' || page === 'pnl' || page === 'logistics' || costHeaderV2)
 
   const onRefreshMain = () => { resetCogsFailures(); refetchMain(true) }
@@ -22860,12 +22862,15 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   return (
     <div className={newShell ? 'app-shell nl' : 'app-shell'}>
       {newShell && <TableExportAuto root=".app-shell" skip={['/overview']} />}
-      <ActionsPanelHost page={page} can={actionsCan} phone={!bpShell.isDesktop} />
+      <ActionsPanelHost page={page === 'target-plan' ? 'overview' : page} can={actionsCan} phone={!bpShell.isDesktop} />
       {newShell ? <DesktopSidebar groups={navGroups} icons={NAV_ICONS} width={sbPrefs.width} rail={sbPrefs.rail} setWidth={sbPrefs.setWidth} resetWidth={sbPrefs.resetWidth} toggleRail={sbPrefs.toggleRail} brand={<BrandMark size={32} />} profile={{ name: profile?.name, avatar_url: profile?.avatar_url, email: session?.user?.email, is_admin: !!profile?.is_admin }} onProfile={() => setPage('profile')} onFeedback={() => fbk.open()} onSignOut={onSignOut} /> : <Sidebar page={page} setPage={setPage} invTab={invTab} setInvTab={setInvTab} allowedTabs={allowedTabs} profile={profile} theme={theme} setTheme={setTheme}
         pnlSub={page === 'pnl' ? pnlActiveTab : null} canProductCost={canProductCost} onPnlSub={id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab)} />}
       <div className="app-main">
         {invHeaderV2 ? (
           <DesktopHeaderV2 title="Inventory" noDate status={invStatus?.text || 'Inventory'} statusWarn={!!invStatus?.warn} onRefresh={invStatus?.refresh} loading={!!invStatus?.loading}
+            bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
+        ) : tpHeaderV2 ? (
+          <DesktopHeaderV2 title="Target plan" crumb="Overview" onBack={() => navigate('/overview')} backLabel="Overview" datePicker={<PlanMonthPicker />} right={<PlanHeaderRight />}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : custHeaderV2 ? (
           <DesktopHeaderV2 title="Customer"

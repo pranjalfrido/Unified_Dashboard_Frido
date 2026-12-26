@@ -24,9 +24,9 @@ export const leverAction = l => {
 // One specific line per lever, built from its items.
 export function leverLine(l) {
   const it = l.items || []
-  if (!it.length) return l.id === 'recovery' ? 'Every channel is on its target.' : 'Nothing to do right now.'
+  if (!it.length) return l.id === 'recovery' ? 'Every channel is on its target.' : l.id === 'push' ? 'No product has enough spare stock to push.' : 'Nothing to do right now.'
   const top = it.slice(0, 3)
-  if (l.id === 'push') return `${top.map(i => i.subCategory || i.sku).join(', ')}${it.length > 3 ? ` and ${it.length - 3} more` : ''}: spare stock (${top.map(i => `${n0(i.units)} units`).slice(0, 2).join(', ')}) to push with ads.`
+  if (l.id === 'push') return `${top.map(i => i.subCategory || i.sku).join(', ')}${it.length > 3 ? ` and ${it.length - 3} more` : ''}: spare stock to push with ads (${top.map(i => `${i.subCategory || i.sku} ${n0(i.spare)} units`).join(', ')}).`
   if (l.id === 'unblock') {
     const tr = it.reduce((a, i) => a + (i.transfer || 0), 0), raw = it.reduce((a, i) => a + (i.raw || 0), 0)
     const parts = [tr > 0 && `move ${n0(tr)} units between warehouses`, raw > 0 && `finish ${n0(raw)} units of raw stock`].filter(Boolean).join(', ')
