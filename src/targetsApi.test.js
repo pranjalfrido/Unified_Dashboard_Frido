@@ -25,12 +25,12 @@ describe('/api/targets', () => {
     for (const c of [client({ prof: { is_admin: true, is_active: true } }), client({ tabs: ['overview', 'overview:targets'] })]) {
       const r = await call({ authorization: 'Bearer good' }, c)
       expect(r.code).toBe(200); expect(r.headers['Cache-Control']).toBe('no-store')
-      expect(Object.keys(r.body.months)).toHaveLength(12); expect(r.body.months['2027-01']).toBeGreaterThan(5e8)
+      expect(Object.keys(r.body.months)).toHaveLength(13); expect(r.body.months['2027-01']).toBeGreaterThan(5e8); expect(r.body.months['2026-12']).toBe(541700000)
     }
   })
   it('the FY total is ₹774.5 Cr and the file is not in public/', () => {
-    const f = loadTargetsFile(), total = Object.values(f.months).reduce((s, v) => s + v, 0)
-    expect(total / 1e7).toBeCloseTo(774.46, 1)
+    const f = loadTargetsFile(), total = Object.entries(f.months).filter(([k]) => k.startsWith('2027')).reduce((s, [, v]) => s + v, 0)
+    expect(total / 1e7).toBeCloseTo(774.46, 1); expect(f.months['2026-12']).toBe(541700000)
     expect(f.notes).toMatch(/netRevenueCalc/)
     expect(existsSync(new URL('../public/net_revenue_2027.json', import.meta.url))).toBe(false)
   })

@@ -150,7 +150,7 @@ export function YearBars({ plan, onPick }) {
   const max = Math.max(1, ...plan.year.map(y => y.value))
   const total = plan.year.reduce((s, y) => s + y.value, 0)
   return (
-    <Card title="The 2027 plan" sub="Net revenue target by month. Tap a month to open it.">
+    <Card title={plan.yearLabels?.title || `The ${plan.ym.slice(0, 4)} plan`} sub="Net revenue target by month. Tap a month to open it.">
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 110 }}>
         {plan.year.map(y => {
           const on = y.ym === plan.ym
@@ -163,7 +163,7 @@ export function YearBars({ plan, onPick }) {
         })}
       </div>
       <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>{plan.year.map(y => <div key={y.ym} style={{ flex: 1, textAlign: 'center', fontSize: 12, color: y.ym === plan.ym ? M.green : M.muted, fontWeight: y.ym === plan.ym ? 700 : 400 }}>{y.label.slice(0, 1)}</div>)}</div>
-      <div style={{ fontSize: 12.5, color: M.muted, marginTop: 8, ...num }}>Full year {rsTotal(total)} · {monthShort(plan.ym)} {rsTotal(plan.year.find(y => y.ym === plan.ym)?.value)}</div>
+      <div style={{ fontSize: 12.5, color: M.muted, marginTop: 8, ...num }}>{plan.yearLabels?.total || 'Full year'} {rsTotal(total)} · {monthShort(plan.ym)} {rsTotal(plan.year.find(y => y.ym === plan.ym)?.value)}</div>
     </Card>
   )
 }

@@ -12,8 +12,8 @@ describe('card states A–D', () => {
   it('A: month to date, month has a target', () => expect(cardState({ start: '2027-01-01', end: '2027-01-14', today: '2027-01-15', targets: T }).state).toBe('A'))
   it('B: a whole past month with a target', () => expect(cardState({ start: '2027-01-01', end: '2027-01-31', today: '2027-02-10', targets: T }).state).toBe('B'))
   it('C: part of a month', () => expect(cardState({ start: '2027-01-05', end: '2027-01-20', today: '2027-02-10', targets: T }).state).toBe('C'))
-  it('D: no target (Dec 2026), several months, future, or nothing complete', () => {
-    expect(cardState({ start: '2026-12-01', end: '2026-12-25', today: '2026-12-26', targets: T }).state).toBe('D')
+  it('D: no target for the month, several months, future, or nothing complete', () => {
+    expect(cardState({ start: '2026-11-01', end: '2026-11-25', today: '2026-11-26', targets: T }).state).toBe('D')
     expect(cardState({ start: '2027-01-01', end: '2027-02-10', today: '2027-02-11', targets: T }).state).toBe('D')
     expect(cardState({ start: '2027-03-01', end: '2027-03-31', today: '2027-02-11', targets: T }).state).toBe('D')
     expect(cardState({ start: '2027-01-01', end: '2027-01-01', today: '2027-01-01', targets: T }).state).toBe('D')

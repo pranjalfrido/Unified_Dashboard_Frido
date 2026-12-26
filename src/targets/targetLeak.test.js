@@ -29,7 +29,7 @@ const months = Object.values(JSON.parse(readFileSync(TARGET_FILE, 'utf8')).month
 const needles = months.flatMap(v => [String(Math.round(v)), String(v), Math.round(v).toLocaleString('en-IN'), Math.round(v).toLocaleString('en-US')])
 
 describe('target figures stay inside /api/targets', () => {
-  it('the targets file has the 12 months of 2027', () => { expect(months).toHaveLength(12); expect(months.every(v => v > 1e8)).toBe(true) })
+  it('the targets file has Dec 2026 and the 12 months of 2027', () => { expect(months).toHaveLength(13); expect(months.every(v => v > 1e8)).toBe(true) })
 
   it('no month figure appears in src, api, public, scripts, docs or the connector knowledge (outside api/data/targets and tests)', () => {
     const hits = [], all = scan(['src', 'api', 'public', 'scripts', 'docs', 'frido-data-connector/knowledge', 'frido-data-connector/lib'])

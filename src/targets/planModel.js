@@ -78,7 +78,16 @@ export function stockToPlan({ invSkus, scale = 1, days = 60 }) {
 }
 
 // The 2027 plan bars: each month's target (admin / Targets only: the page itself needs the key).
-export const yearPlan = targets => Object.entries(targets?.months || {}).sort().map(([ym, v]) => ({ ym, value: v, label: MONTH_NAMES[Number(ym.slice(5)) - 1].slice(0, 3) }))
+const planBar = ([ym, v]) => ({ ym, value: v, label: MONTH_NAMES[Number(ym.slice(5)) - 1].slice(0, 3) })
+// The bars: the calendar year of the selected month. A year with only one or two target months (Dec 2026) shows the next 12 months from it instead.
+export function yearPlan(targets, ym) {
+  const all = Object.entries(targets?.months || {}).sort()
+  const same = ym ? all.filter(([k]) => k.slice(0, 4) === ym.slice(0, 4)) : all
+  if (!ym || same.length >= 3) return same.map(planBar)
+  return all.filter(([k]) => k >= ym).slice(0, 12).map(planBar)
+}
+export const yearTitles = (year, ym) => (year.length && year[0].ym.slice(0, 4) === ym.slice(0, 4) && year[year.length - 1].ym.slice(0, 4) === ym.slice(0, 4)
+  ? { title: `The ${ym.slice(0, 4)} plan`, total: 'Full year' } : { title: 'The next 12 months', total: 'Next 12 months' })
 
 // payloads: { month, last, d90 } = /api/bq payloads for the month (1st → yesterday, or the whole closed month), the month before it, and the 90 days before today.
 export function buildPlan({ ym, today, targets, access, month, last, d90, invSkus, retLimits = returnPctByChannel }) {
@@ -115,7 +124,7 @@ export function buildPlan({ ym, today, targets, access, month, last, d90, invSku
     ym, ...mb, closed: proj.closed, daily: rows.filter(r => r.date >= mb.start && r.date <= mb.end && r.date < today).map(r => ({ date: r.date, net: r.netRevenue })),
      status: statusOf(proj.pct), proj, channels, biggestGap: myBiggest,
     levers: visible, otherValue, hiddenCount, bridge: br, covered: br ? br.covered : 0, open: br ? br.open : 0,
-    products: down, stock, year: yearPlan(targets), prev: prevYm(ym), next: nextYm(ym),
+    products: down, stock, year: yearPlan(targets, ym), yearLabels: yearTitles(yearPlan(targets, ym), ym), prev: prevYm(ym), next: nextYm(ym),
     nextTarget: targetFor(targets, nextYm(ym)), shares, // shares: how the channel targets were split ("split by 90-day share")
     heldBack: proj.closed ? { channels: channels.filter(c => c.gap > 0), products: down } : null,
     groupLabels: Object.fromEntries(TARGET_GROUPS.map(g => [g.id, g.label])),
