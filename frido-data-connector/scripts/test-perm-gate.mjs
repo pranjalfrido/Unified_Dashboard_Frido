@@ -62,9 +62,15 @@ eq(g(who(['logistics:cost:courier']), 'Bluedart courier cost last month'), null,
 eq(g(who(['logistics']), 'Xpressbees RTO this month'), null, 'Logistics opens courier RTO');
 eq(g(who(['inventory:cost']), 'inventory value by category'), null, 'inventory:cost opens inventory value');
 eq(g(who(['inventory:sales']), 'sales allocation for BLR'), null, 'allocation-only user: "sales allocation" is not a Sales question');
-// the flagged rule, applied as it stands (not changed here): cogs-monthly is open to inventory:inward and inventory:cost
-eq(g(who(['inventory:inward']), 'COGS of slippers last month'), null, 'cogs-monthly rule as it stands: inventory:inward opens COGS');
-eq(g(who(['inventory:cost']), 'COGS of slippers last month'), null, 'cogs-monthly rule as it stands: inventory:cost opens COGS');
+// cogs-monthly (Suraj, 26 Dec 2026): P&L, Product Cost and inventory:cost; Inventory → Inward no longer opens COGS
+ok(g(who(['inventory:inward']), 'COGS of slippers last month'), 'inventory:inward alone does not open COGS');
+ok(!checkEndpoint(who(['inventory:inward']), 'cogs-monthly', {}).ok, 'inventory:inward: cogs-monthly refused');
+eq(g(who(['inventory:cost']), 'COGS of slippers last month'), null, 'inventory:cost opens COGS');
+ok(checkEndpoint(who(['inventory:cost']), 'cogs-monthly', {}).ok, 'inventory:cost: cogs-monthly open');
+ok(checkEndpoint(who(['pnl:amazon']), 'cogs-monthly', {}).ok, 'P&L key: cogs-monthly open');
+ok(!checkEndpoint(who(['pnl:product-cost:domestic']), 'cogs-monthly', {}).ok, 'Product Cost keys: raw cogs-monthly stays closed (COGS through the unit-cost answer)');
+eq(g(who(['pnl:product-cost:import']), 'COGS of slippers last month'), null, 'Product Cost opens COGS');
+ok(checkEndpoint(who(['inventory:inward']), 'inward', {}).ok, 'inventory:inward still opens Inward');
 ok(g(who(['inventory']), 'COGS of slippers last month'), 'Inventory → Health alone does not open COGS');
 // RTO % is on two pages (Sales → Return Analysis by value, Logistics by shipments): not refused up front
 eq(areasFor('RTO % last month', parseIntent('RTO % last month', {})).length, 0, 'RTO % alone is left to the lane / tool of the source it picks');

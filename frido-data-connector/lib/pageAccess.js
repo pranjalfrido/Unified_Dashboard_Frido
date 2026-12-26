@@ -44,7 +44,9 @@ const ENDPOINT_TABS = {
   'pnl-data': ['pnl:*'], 'pnl-data-lastmonth': ['pnl:*'],
   'ads-data': ['ads:*', OV.ads],
   'return-analysis': ['sales:*'], 'returns': ['sales:*'], 'cat-daily': ['sales:*'],
-  'cogs-monthly': ['pnl:*', 'inventory:inward', 'inventory:cost'],
+  // COGS per SKU per month: P&L and the Inventory cost detail card; not Inventory → Inward (Suraj, 26 Dec 2026). Product Cost keys get
+  // COGS through the unit-cost answer (checkProductCost), not this file (test-page-access).
+  'cogs-monthly': ['pnl:*', 'inventory:cost'],
   'logistics': ['logistics'], 'logistics-data': ['logistics'], 'logistics-data-forward': ['logistics'],
   'logistics-data-forward-cod': ['logistics'], 'logistics-data-forward-prepaid': ['logistics'], 'logistics-data-forward-lastmonth': ['logistics'], 'logistics-data-reverse': ['logistics'],
   'logistics-cost-data': ['logistics:cost:*'], 'courier-allocation': ['logistics:cost:*'],

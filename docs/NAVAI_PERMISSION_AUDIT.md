@@ -46,9 +46,9 @@ Every refusal now names the tab, e.g. "You don't have access to P&L → Channel-
 - Answer numbers can only come from tool results, and the number check drops any other number. Tool results are now filtered by access, so a number from a page the person can't open can't reach them. The golden test checks this by having the mock model write a forbidden ad-spend figure into an answer.
 - The tool list is not trimmed per person, because a different tool list per permission set would break the prompt cache. Every tool still refuses on its own.
 
-## Flagged, not changed: cogs-monthly access
+## cogs-monthly access (decided 26 Dec 2026)
 
-`cogs-monthly` (COGS per SKU per month) is open to `pnl:*`, **`inventory:inward` and `inventory:cost`** (`ENDPOINT_TABS` in `lib/pageAccess.js`). So someone with only Inventory → Inward, or only the Inventory cost detail card, can read COGS through `dashboard_api`, and the gate lets "COGS of X" through for them. That is the rule as it stands, and `test-perm-gate` pins it so that any change is deliberate. Decision for Suraj: keep it, or narrow it to `pnl:*` + Product Cost.
+`cogs-monthly` (COGS per SKU per month) was open to `pnl:*`, `inventory:inward` and `inventory:cost`. Suraj's decision: remove `inventory:inward`. It is now open to P&L keys and `inventory:cost`. Product Cost keys get COGS through the unit-cost answer (`checkProductCost`), as before; they don't read the raw file. `test-perm-gate` pins the rule.
 
 ## Other notes
 
