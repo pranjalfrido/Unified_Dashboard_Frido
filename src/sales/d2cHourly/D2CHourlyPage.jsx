@@ -4,7 +4,6 @@
 import { useMemo, useState } from 'react'
 import { C, fmt, fmtN } from '../../utils.js'
 import { ComposedChart, Bar, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts'
-import { navigateAction } from '../../actions/actionNav.js'
 import { useD2CHourly, hourRows, tableRows, withShare, pct, todayIST, istClock, hourLabel, hourRange, shortDate, paceFor, hourHighlights } from './hourlyModel.js'
 
 // Status (good / bad) and the payment categories are fixed colours, not theme tokens (theme-token discipline).
@@ -13,14 +12,11 @@ const PAY_COLORS = { Prepaid: null /* accent */, COD: '#F59E0B', 'Partial COD': 
 const DEFINITION = 'D2C = MyFrido + Mobility website/app orders (#MF / #FM). POS (Retail Store) excluded, cancelled orders included: the same rule as the D2C tab. MyFrido / Mobility split by order prefix. Revenue = order total incl. tax and shipping.'
 
 const CSS = `
-.d2ch{color:var(--t1,#16211D);font-size:13px;display:flex;flex-direction:column;gap:16px;max-width:1480px}
+.d2ch{color:var(--t1,#16211D);font-size:13px;display:flex;flex-direction:column;gap:16px}
 .d2ch *{box-sizing:border-box}
 .d2ch .tnum{font-variant-numeric:tabular-nums}
-.d2ch .hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px}
-.d2ch .crumb{font:inherit;font-size:12px;font-weight:600;color:var(--t3,#72847E);text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-bottom:4px}
-.d2ch .crumb:hover{color:var(--acc,#1F6F5C)}
-.d2ch h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
-.d2ch .live{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:12.5px;color:var(--t2,#42544E)}
+.d2ch .hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.d2ch .live{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:var(--t2,#42544E)}
 .d2ch .dot{width:8px;height:8px;border-radius:50%;background:${GOOD};animation:d2chPulse 2s infinite}
 @keyframes d2chPulse{0%{box-shadow:0 0 0 0 rgba(13,158,104,.45)}70%{box-shadow:0 0 0 7px rgba(13,158,104,0)}100%{box-shadow:0 0 0 0 rgba(13,158,104,0)}}
 @media (prefers-reduced-motion:reduce){.d2ch .dot{animation:none}}
@@ -40,17 +36,19 @@ const CSS = `
 .d2ch .ct h3{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em}
 .d2ch .ct p{margin:3px 0 0;font-size:12px;color:var(--t3,#72847E)}
 .d2ch .kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));gap:12px}
-.d2ch .kpi{background:var(--card,#fff);border:1px solid var(--b1,#E2E9E6);border-radius:16px;padding:16px 18px;box-shadow:var(--sh1);min-width:0;display:flex;flex-direction:column;gap:6px}
+.d2ch .kpi{background:var(--card,#fff);border:1px solid var(--b1,#E2E9E6);border-radius:16px;padding:14px 18px;box-shadow:var(--sh1);min-width:0;display:flex;flex-direction:column;gap:6px}
 .d2ch .kpi .l{font-size:12px;color:var(--t3,#72847E);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .d2ch .kpi .v{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
-.d2ch .kpi .c{margin-top:auto;font-size:12px;color:var(--t3,#72847E);display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.d2ch .kpi .c{font-size:12px;color:var(--t3,#72847E);display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .d2ch .kpi.hero{background:linear-gradient(135deg,var(--acc,#1F6F5C),var(--acd,#0E3F34));border:0;color:var(--on-acc,#fff)}
 .d2ch .kpi.hero .l,.d2ch .kpi.hero .c{color:var(--on-acc,#fff);opacity:.88}
-.d2ch .kpi.hero .v{font-size:36px}
-.d2ch .kpi.hero .pace{margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.22);font-size:12.5px;opacity:.95}
+.d2ch .kpi.hero .v{font-size:32px}
+.d2ch .kpi.hero .pace{margin-top:2px;padding-top:8px;border-top:1px solid rgba(255,255,255,.22);font-size:12.5px;opacity:.95}
 .d2ch .kpi.hero .pace b{font-size:14px}
 .d2ch .dl{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
 .d2ch .kpi.hero .dl{background:rgba(255,255,255,.95)!important;opacity:1}
+.d2ch .mini{margin-top:auto;padding-top:8px;height:34px;display:flex;align-items:flex-end;gap:2px}
+.d2ch .mini i{flex:1;max-width:10px;background:var(--acc,#1F6F5C);border-radius:2px 2px 0 0}
 .d2ch .chips{display:flex;flex-wrap:wrap;gap:8px}
 .d2ch .chip{display:inline-flex;align-items:center;gap:8px;background:var(--card,#fff);border:1px solid var(--b1,#E2E9E6);border-radius:999px;padding:5px 12px 5px 6px;font-size:12.5px;color:var(--t2,#42544E);box-shadow:var(--sh1);max-width:100%}
 .d2ch .chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -101,7 +99,7 @@ const CSS = `
 @media (max-width:1280px){.d2ch .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.d2ch .kpi.hero{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}.d2ch .kpi.hero .pace{border-top:0;padding-top:0;margin:0}}
 @media (max-width:1100px){.d2ch .grid2{grid-template-columns:minmax(0,1fr)}.d2ch .prods{grid-template-columns:minmax(0,1fr)}.d2ch .prods>.li:nth-last-child(2):nth-child(odd){border-bottom:1px solid var(--b1,#E2E9E6)}}
 @media (max-width:700px){
-  .d2ch{gap:12px}.d2ch h2{font-size:19px}
+  .d2ch{gap:12px}
   .d2ch .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .d2ch .kpi{padding:12px 14px}.d2ch .kpi .v{font-size:21px}.d2ch .kpi.hero{flex-direction:column;align-items:stretch}.d2ch .kpi.hero .v{font-size:30px}
   .d2ch .kpi.hero .pace{border-top:1px solid rgba(255,255,255,.22);padding-top:10px}
@@ -136,22 +134,35 @@ function Seg({ value, options, onChange, label }) {
 
 const fmtAov = v => `₹${Math.round(v || 0).toLocaleString('en-IN')}`
 
-function Kpis({ data }) {
+// Tiny per-hour bars at the foot of a KPI card: this metric hour by hour today (the hour still filling is lighter).
+function MiniBars({ rows, valueOf }) {
+  const live = rows.filter(r => r.live)
+  if (live.length < 2) return null
+  const vals = live.map(valueOf)
+  const max = Math.max(...vals, 1)
+  return (
+    <div className="mini" aria-hidden="true">
+      {live.map((r, k) => <i key={r.hour} style={{ height: `${Math.max(6, vals[k] / max * 100)}%`, opacity: r.inProgress ? 0.35 : 0.85 }} title={`${hourLabel(r.hour)}`} />)}
+    </div>
+  )
+}
+
+function Kpis({ data, rows }) {
   const { cur, cmp, prevFull } = data.totals
   const pace = paceFor(data)
   const by = data.isToday ? `yesterday till ${istClock(data.cutoff)}` : `on ${shortDate(data.prevDate)}`
   const small = [
-    { k: 'orders', l: 'Orders', v: fmtN(cur.orders), c: cur.orders, p: cmp.orders, pv: fmtN(cmp.orders) },
-    { k: 'aov', l: 'AOV', v: fmtAov(cur.aov), c: cur.aov, p: cmp.aov, pv: fmtAov(cmp.aov) },
-    { k: 'units', l: 'Units', v: fmtN(cur.units), c: cur.units, p: cmp.units, pv: fmtN(cmp.units) },
-    { k: 'cancel', l: 'Cancelled', v: fmt(cur.cRev), c: cur.cRev, p: cmp.cRev, pv: fmt(cmp.cRev), low: true, note: `${fmtN(cur.cOrders)} orders` },
+    { k: 'orders', l: 'Orders', v: fmtN(cur.orders), c: cur.orders, p: cmp.orders, pv: fmtN(cmp.orders), f: r => r.orders },
+    { k: 'aov', l: 'AOV', v: fmtAov(cur.aov), c: cur.aov, p: cmp.aov, pv: fmtAov(cmp.aov), f: r => r.aov },
+    { k: 'units', l: 'Units', v: fmtN(cur.units), c: cur.units, p: cmp.units, pv: fmtN(cmp.units), f: r => r.units },
+    { k: 'cancel', l: 'Cancelled', v: fmt(cur.cRev), c: cur.cRev, p: cmp.cRev, pv: fmt(cmp.cRev), low: true, note: `${fmtN(cur.cOrders)} orders`, f: r => r.cRev },
   ]
   return (
     <div className="kpis">
       <div className="kpi hero">
         <div>
           <div className="l">Revenue{data.isToday ? ' so far' : ''}</div>
-          <div className="v tnum" style={{ margin: '6px 0' }}>{fmt(cur.rev)}</div>
+          <div className="v tnum" style={{ margin: '4px 0 6px' }}>{fmt(cur.rev)}</div>
           <div className="c"><Delta cur={cur.rev} prev={cmp.rev} /> vs {fmt(cmp.rev)} {by}</div>
         </div>
         {pace != null
@@ -163,6 +174,7 @@ function Kpis({ data }) {
           <div className="l">{t.l}</div>
           <div className="v tnum">{t.v}</div>
           <div className="c"><Delta cur={t.c} prev={t.p} lowerIsBetter={t.low} /><span>vs {t.pv}{t.note ? ` · ${t.note}` : ''}</span></div>
+          <MiniBars rows={rows} valueOf={t.f} />
         </div>
       ))}
     </div>
@@ -350,23 +362,16 @@ export default function D2CHourlyPage() {
   const isToday = date === today
   const fresh = data && data.date === date && data.sub === sub
 
-  const goD2C = e => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-    e.preventDefault(); navigateAction({ page: 'sales', sub: 'shopify' })
-  }
   const store = sub ? ` · ${sub}` : ''
   return (
     <div className="d2ch">
       <style>{CSS}</style>
       <div className="hd">
-        <div>
-          <a href="/sales/shopify" className="crumb" onClick={goD2C}>← Sales · D2C</a>
-          <h2>{isToday ? `Today's hourly sales${store}` : `Hourly sales · ${shortDate(date)}${store}`}</h2>
-          <div className="live">
-            {data && fresh && data.isToday && <span><span className="dot" aria-hidden="true" style={{ display: 'inline-block', marginRight: 7, verticalAlign: 'middle' }} />Live · synced up to <b>{istClock(data.cutoff)}</b> IST · compared with yesterday till the same time</span>}
-            {data && fresh && !data.isToday && <span>Full day {shortDate(data.date)} compared with {shortDate(data.prevDate)}</span>}
-            <span className="info" title={DEFINITION} aria-label={DEFINITION} role="img" tabIndex={0}>i</span>
-          </div>
+        <div className="live">
+          {data && fresh && data.isToday && <span><span className="dot" aria-hidden="true" style={{ display: 'inline-block', marginRight: 7, verticalAlign: 'middle' }} />Live{store} · synced up to <b>{istClock(data.cutoff)}</b> IST · compared with yesterday till the same time</span>}
+          {data && fresh && !data.isToday && <span>Full day <b>{shortDate(data.date)}</b>{store} compared with {shortDate(data.prevDate)}</span>}
+          {!data && loading && <span>Loading…</span>}
+          <span className="info" title={DEFINITION} aria-label={DEFINITION} role="img" tabIndex={0}>i</span>
         </div>
         <div className="tools">
           <Seg label="Store" value={sub} onChange={setSub} options={[['', 'All D2C'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]} />
@@ -382,14 +387,14 @@ export default function D2CHourlyPage() {
       {!data && loading && <Skeleton />}
       {data && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: loading && !fresh ? 0.5 : 1, transition: 'opacity .15s' }}>
-          <Kpis data={data} />
+          <Kpis data={data} rows={rows} />
           <Highlights data={data} rows={rows} />
           <HourlyChart data={data} rows={rows} />
           <div className="grid2">
             <HourlyTable data={data} rows={rows} />
             <div className="stack">
               <Payment data={data} />
-              <RankList title="Traffic sources" sub="UTM source; orders without one, by Shopify channel" items={data.sources}
+              <RankList title="Traffic sources" sub="UTM source; orders without one, by Shopify channel" items={data.sources} show={5}
                 render={vis => <div className="lst tnum">{vis.map((r, k) => (
                   <ListItem key={r.key} rank={k + 1} name={r.utm ? r.label : r.label.replace('No UTM · ', '')} nameTitle={r.raw || r.key}
                     meta={`${fmtN(r.orders)} orders${r.utm ? '' : ' · no UTM'}`} value={r.rev} share={r.share} cur={r.rev} prev={r.prevRev} />
