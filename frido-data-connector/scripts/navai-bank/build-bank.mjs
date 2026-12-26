@@ -66,7 +66,9 @@ const PROD = {
   'Ultimate Car Neck Rest Pillow': ['car neck rest pillow', 'neck pillow car', 'car nek rest pillow'],
   'Knee Cap': ['knee cap', 'knee cap', 'knee cpa'],
   'Adjustable Wedge Max Cushion': ['wedge cushion', 'wedge', 'wedge cushon'],
-  'Cloud Comfort Arch Support Slippers': ['cloud comfort slippers', 'cloud slippers', 'cloud comfrot slippers'],
+  // "cloud comfort slippers" is ANOTHER real product (Cloud Comfort Slippers): the long forms name the arch-support pair in full;
+  // the short form is the glossary nickname "cloud slippers" (knowledge/glossary.json) — 26 Dec 2026, Q082 9.47x vs 3.03x
+  'Cloud Comfort Arch Support Slippers': ['cloud comfort arch support slippers', 'cloud slippers', 'cloud comfort arch suport slippers'],
   'Orthotics Heel Protector': ['heel protector', 'heel protector', 'heel protecter'],
   'Dual Comfort Lumbar Support': ['lumbar support', 'lumbar', 'lumbr support'],
 };
