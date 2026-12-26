@@ -22942,7 +22942,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             </div>
           )}
           {salesHourly && hasSalesAccess(allowedTabs) && (
-            <div className="page-scroll" style={{ padding: bpShell.isDesktop ? '8px 4px' : '8px 12px' }}>
+            <div className="page-scroll" style={bpShell.isDesktop ? undefined /* standard page gutter, like every other page */ : { padding: '8px 12px' }}>
               <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading hourly sales…</div>}><D2CHourlyPage canAsk={!allowedTabs || allowedTabs.includes('ask')} /></Suspense>
             </div>
           )}

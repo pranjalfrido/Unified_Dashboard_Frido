@@ -11,10 +11,14 @@ import { Delta, Seg, PaceBar, CompareBars, MiniBars } from '../ui.jsx'
 import { SHARED_CSS, TAG_STYLE, PAY_COLORS, GOOD, BAD } from '../theme.js'
 
 const CSS = `
-.hrd{display:flex;flex-direction:column;gap:12px;padding:2px 0 28px}
-.hrd .srow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.hrd .srow>.btn{margin-left:auto}
-.hrd .hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;padding:18px 20px;border-radius:18px;color:#fff;background:linear-gradient(125deg,var(--acc,#1F6F5C) 0%,var(--acd,#0E3F34) 100%);box-shadow:var(--sh2);min-height:268px}
+.hrd{display:flex;flex-direction:column;gap:16px;padding:0}
+/* Store row = the same underlined sub-tabs as Sales > D2C (ChannelTabV2 .sr) */
+.hrd .srow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #dfe6e2}
+.hrd .srow .tb{font:inherit;font-size:14px;font-weight:600;padding:8px 16px;background:none;border:0;border-bottom:2px solid transparent;color:#5d6762;cursor:pointer;margin-bottom:-1px}
+.hrd .srow .tb:hover{color:var(--t1,#18221d)}.hrd .srow .tb[aria-selected=true]{color:var(--acc,#1f5a3d);border-bottom-color:var(--acc,#1f5a3d)}
+.hrd .srow .rf{margin:0 0 6px auto;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;font-weight:600;color:var(--acc,#1f5a3d);background:#fff;border:1px solid #cfe0d6;border-radius:999px;padding:6px 14px;cursor:pointer}
+.hrd .srow .rf:hover{background:#f2f7f4}.hrd .srow .rf:disabled{opacity:.55;cursor:default}
+.hrd .hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;padding:20px 22px;border-radius:18px;color:#fff;background:linear-gradient(125deg,var(--acc,#1F6F5C) 0%,var(--acd,#0E3F34) 100%);box-shadow:var(--sh2);min-height:268px}
 .hrd .hero .k{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.08em;opacity:.92}
 .hrd .hero .big{font-size:44px;font-weight:700;letter-spacing:-.025em;line-height:1.05;margin:6px 0 6px}
 .hrd .hero .vs{display:flex;align-items:center;gap:8px;font-size:12.5px;opacity:.95;flex-wrap:wrap}
@@ -33,15 +37,15 @@ const CSS = `
 .hrd .hero .ic h4{margin:0;font-size:14px;font-weight:700;line-height:1.3}
 .hrd .hero .ic p{margin:0;font-size:12.5px;opacity:.85;line-height:1.4}
 .hrd .hero .empty{grid-column:1/-1;display:flex;align-items:center;justify-content:center;opacity:.75;font-size:13px}
-.hrd .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-.hrd .kpi{padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.hrd .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.hrd .kpi{padding:14px 18px;display:flex;flex-direction:column;gap:6px}
 .hrd .kpi .h{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .hrd .kpi .l{font-size:11.5px;font-weight:700;color:var(--t3,#72847E);text-transform:uppercase;letter-spacing:.05em}
 .hrd .kpi .vr{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .hrd .kpi .v{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .hrd .kpi .c{font-size:12px;color:var(--t2,#42544E);line-height:1.35;min-height:32px;flex:1}
 .hrd .kpi .mini{width:44%;max-width:120px}
-.hrd .ch{padding:16px 18px}
+.hrd .ch{padding:var(--card-pad,20px 22px)}
 .hrd .cth{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .hrd .cth h3{margin:0;font-size:15px;font-weight:700}
 .hrd .cth p{margin:3px 0 0;font-size:12px;color:var(--t3,#72847E)}
@@ -67,7 +71,7 @@ const CSS = `
 .hrd .hb2{display:inline-block;position:relative;width:120px;height:8px;border-radius:4px;background:var(--hov,#F2F6F4);vertical-align:middle}
 .hrd .hb2 i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--acc,#1F6F5C)}
 .hrd .hb2 u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--t2,#42544E);border-radius:1px}
-.hrd .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.hrd .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .hrd .col{display:flex;flex-direction:column;gap:12px}
 .hrd .pst{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .hrd .pst>div{background:var(--hov,#F2F6F4);border-radius:12px;padding:10px 12px}
@@ -91,9 +95,9 @@ const CSS = `
 
 function StoreRow({ store, setStore, loading, reload }) {
   return (
-    <div className="srow">
-      <Seg label="Store" value={store} onChange={setStore} options={HOURLY_STORES} />
-      <button type="button" className="btn" onClick={reload} disabled={loading}><span className={loading ? 'spin' : undefined} aria-hidden="true">↻</span>{loading ? 'Updating' : 'Refresh'}</button>
+    <div className="srow" role="tablist" aria-label="Store">
+      {HOURLY_STORES.map(([v, l]) => <button key={v || 'all'} type="button" role="tab" className="tb" aria-selected={store === v} aria-pressed={store === v} onClick={() => setStore(v)}>{l}</button>)}
+      <button type="button" className="rf" onClick={reload} disabled={loading}><span className={loading ? 'spin' : undefined} aria-hidden="true">↻</span>{loading ? 'Updating' : 'Refresh'}</button>
     </div>
   )
 }

@@ -21,7 +21,7 @@ export const SHARED_CSS = `
 .hrx .pulse{width:8px;height:8px;border-radius:50%;background:#3DDC97;display:inline-block;animation:hrxPulse 2s infinite;flex:none}
 @keyframes hrxPulse{0%{box-shadow:0 0 0 0 rgba(61,220,151,.55)}70%{box-shadow:0 0 0 8px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
 @media (prefers-reduced-motion:reduce){.hrx .pulse,.hrx .spin{animation:none}}
-.hrx .card{background:var(--card,#fff);border:1px solid var(--b1,#E2E9E6);border-radius:16px;box-shadow:var(--sh1);min-width:0}
+.hrx .card{background:var(--card,#fff);border:1px solid var(--b1,#e3e9e5);border-radius:18px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0}
 .hrx .muted{color:var(--t3,#72847E)}
 .hrx .pace .lbl{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;margin-bottom:7px}
 .hrx .pace .trk{position:relative;height:12px;border-radius:6px;background:rgba(255,255,255,.14)}

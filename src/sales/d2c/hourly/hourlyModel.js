@@ -118,8 +118,8 @@ export function hourHighlights(rows) {
 }
 
 // ── Date + store live in the URL (?d=2026-12-24&store=Mobility) so the app header's date control and the page agree,
-// and a link can be shared. Anything invalid falls back to today / All D2C.
-export const HOURLY_STORES = [['', 'All D2C'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]
+// and a link can be shared. Anything invalid falls back to today / Overall.
+export const HOURLY_STORES = [['', 'Overall'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]
 export function useHourlyParams() {
   const [sp, setSp] = useSearchParams()
   const today = todayIST()
