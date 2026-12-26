@@ -14,7 +14,7 @@ export default function YearPlan({ plan, compact, setYm, today }) {
     <Wrap compact={compact}>
       <div className={`tp-card ${compact ? 'cp' : ''}`}>
         <div className="tp-h"><h3>{plan.yearLabels?.title || `The ${plan.ym.slice(0, 4)} plan`}</h3><span className="tp-muted">₹ Cr net</span></div>
-        <div className="tp-year" style={compact ? { height: 130 } : null}>
+        <div className="tp-year" style={compact ? { height: 130 } : { height: 120 }}>
           {year.map(m => {
             const h = Math.max(8, m.value / max * 100), isCur = m.ym === plan.ym
             const past = m.ym < cur, isNow = m.ym === cur
@@ -34,7 +34,22 @@ export default function YearPlan({ plan, compact, setYm, today }) {
           <div><em>Done so far</em><b>{rs(done)}</b></div>
           <div><em>Peak months</em><b>{peakMonths(year).join(' · ')}</b></div>
         </div>
-        <div className="tp-muted">Plan grows about {Math.round(growth * 100)}% a month. Click a month to open its plan or review.</div>
+        {!compact && <div className="tp-ml" role="table" aria-label="Target and result by month">
+          <div className="tp-mr h" role="row"><span>Month</span><span>Target</span><span>Net</span><span>%</span></div>
+          {year.map(m => {
+            const pct = m.result > 0 ? m.result / m.value * 100 : null
+            const col = pct == null ? undefined : pct >= 100 ? '#2f7a55' : pct >= 95 ? '#b7791f' : '#c0392b'
+            return (
+              <div key={m.ym} className={`tp-mr ${m.ym === plan.ym ? 'cur' : ''}`} role="row">
+                <span>{MONTH_NAMES[Number(m.ym.slice(5)) - 1].slice(0, 3)} {m.ym.slice(2, 4)}</span>
+                <span>{rs(m.value)}</span>
+                <span>{m.result > 0 ? <>{rs(m.result)}{m.kind === 'projected' && <span className="k"> proj.</span>}</> : '–'}</span>
+                <span style={{ color: col, fontWeight: 650 }}>{pct == null ? '' : `${Math.round(pct)}%`}</span>
+              </div>
+            )
+          })}
+        </div>}
+        <div className="tp-muted" style={{ marginTop: 8 }}>Plan grows about {Math.round(growth * 100)}% a month. Click a month to open its plan or review.</div>
       </div>
     </Wrap>
   )

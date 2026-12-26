@@ -70,14 +70,14 @@ function Body({ plan, setYm, onOpenPage, today }) {
           <Sk plan={plan} shape="tiles" tiles={4} height={SKH.levers}>{plan && <LeverCards plan={plan} onOpenPage={onOpenPage} />}</Sk>
         </>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: closed ? '1fr' : '1.15fr 1fr 1fr', gap: 16, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: closed ? '1fr' : '1.15fr 1fr 1fr', gap: 16 }} className="tp-eq">
         {!closed && <Sk plan={plan} shape="table" height={SKH.products}>{plan && <ProductsDown plan={plan} limit={5} />}</Sk>}
-        {!closed && <Sk plan={plan} shape="table" height={SKH.stock}>{plan && (plan.stock ? <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}><StockPlan plan={plan} onOpenPage={onOpenPage} /><ProfitPace plan={plan} /></div> : <ProfitPace plan={plan} />)}</Sk>}
+        {!closed && <Sk plan={plan} shape="table" height={SKH.stock}>{plan && (plan.stock ? <div className="tp-eqcol"><StockPlan plan={plan} onOpenPage={onOpenPage} /><ProfitPace plan={plan} /></div> : <ProfitPace plan={plan} />)}</Sk>}
         <Sk plan={plan} shape="chart" height={SKH.year}>{plan && <YearPlan plan={plan} setYm={setYm} today={today} />}</Sk>
       </div>
     </>
   )
 }
 // Skeleton heights = the loaded sections' heights (measured on the laptop at 1440), so the page does not jump.
-const SKH = { hero: 359, bridge: 452, levers: 264, products: 554, stock: 568, year: 331 }
+const SKH = { hero: 359, bridge: 452, levers: 264, products: 616, stock: 616, year: 616 }
 const Msg = ({ title, text }) => <div className="tp-card" role="status" style={{ textAlign: 'center', padding: 48 }}><div style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>{title}</div><div style={{ color: '#5d6762' }}>{text}</div></div>

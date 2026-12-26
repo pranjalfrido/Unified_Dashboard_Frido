@@ -117,6 +117,13 @@ export function buildPlan({ ym, today, targets, access, month, last, d90, invSku
   // The stock base (avgSale) is the last 7 days, so the plan is scaled against the net/day of the same 7 complete days (falls back to the month's run-rate when the rows do not cover them).
   const from7 = new Date(Date.parse(today) - 7 * 86400000).toISOString().slice(0, 10), w7 = sumRows(rows, from7, today, today)
   const rate7 = w7.k >= 7 ? w7.sum / w7.k : proj.runRate
+  // Per month of the plan: its target, and what the month did (selected month: actual if over, else projected; the month before: its actual; others: not loaded).
+  const lastNet = num(last?.netRevenueCalc)
+  const yearBars = yearPlan(targets, ym).map(m => {
+    if (m.ym === ym) return { ...m, result: proj.closed ? proj.sofar : proj.projected, kind: proj.closed ? 'actual' : 'projected' }
+    if (m.ym === prevYm(ym) && lastNet > 0) return { ...m, result: lastNet, kind: 'actual' }
+    return m
+  })
   const scale = planScale({ targets, today, runRate: rate7 })
   const stock = access.inventory ? stockToPlan({ invSkus, scale }) : null
   const myBiggest = biggestGap(channels)
@@ -124,7 +131,7 @@ export function buildPlan({ ym, today, targets, access, month, last, d90, invSku
     ym, ...mb, closed: proj.closed, daily: rows.filter(r => r.date >= mb.start && r.date <= mb.end && r.date < today).map(r => ({ date: r.date, net: r.netRevenue })),
      status: statusOf(proj.pct), proj, channels, biggestGap: myBiggest,
     levers: visible, otherValue, hiddenCount, bridge: br, covered: br ? br.covered : 0, open: br ? br.open : 0,
-    products: down, stock, year: yearPlan(targets, ym), yearLabels: yearTitles(yearPlan(targets, ym), ym), prev: prevYm(ym), next: nextYm(ym),
+    products: down, stock, year: yearBars, yearLabels: yearTitles(yearPlan(targets, ym), ym), prev: prevYm(ym), next: nextYm(ym),
     nextTarget: targetFor(targets, nextYm(ym)), shares, // shares: how the channel targets were split ("split by 90-day share")
     heldBack: proj.closed ? { channels: channels.filter(c => c.gap > 0), products: down } : null,
     groupLabels: Object.fromEntries(TARGET_GROUPS.map(g => [g.id, g.label])),

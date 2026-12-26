@@ -44,6 +44,9 @@ const CSS = `
 .tp-kp em{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b;margin-bottom:2px}.tp-kp b{font-size:clamp(20px,1.6vw,24px);font-weight:700;letter-spacing:-.02em}.tp-kp span{display:block;font-size:11.5px;color:var(--ink3)}.tp-kp span.tp-neg{color:var(--red)}
 .tp-c.sm .tp-kp b{font-size:20px}
 .tp-legend{margin-top:16px;font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tp-legend i{display:inline-block;width:18px;height:0;border-top:2.5px solid;margin-left:8px}.tp-legend i:first-child{margin-left:0}
+.tp-eq>.tp-c{display:flex;flex-direction:column;min-width:0}.tp-eq>.tp-c>.tp-card{flex:1}
+.tp-eq>.tp-eqcol{display:flex;flex-direction:column;gap:16px;min-width:0}.tp-eqcol>.tp-c:first-child{flex:1;display:flex;flex-direction:column}.tp-eqcol>.tp-c>.tp-card{flex:1}
+.tp-ml{margin-top:10px;border-top:1px solid var(--line)}.tp-mr{display:grid;grid-template-columns:1fr 64px 104px 40px;gap:8px;align-items:center;height:25px;font-size:12px;border-bottom:1px solid #f0f3f1}.tp-mr:last-child{border-bottom:0}.tp-mr>span:not(:first-child){text-align:right;white-space:nowrap}.tp-mr.h{height:24px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#76807b}.tp-mr.cur{font-weight:700;background:var(--g50)}.tp-mr .k{font-size:10.5px;color:#76807b;font-weight:500}
 .tp-skel{background:linear-gradient(90deg,#edf1ef,#f6f8f7,#edf1ef);border-radius:10px}
 `
 export function PlanStyles() { return <style data-tp>{CSS}</style> }

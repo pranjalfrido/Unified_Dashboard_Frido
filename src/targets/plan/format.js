@@ -48,6 +48,6 @@ export function stockLabel(r) {
   return {
     label: short ? `Short ${n0(r.short)}` : 'Covered',
     sub: r.excess > 0 ? `${n0(r.excess)} excess in other products` : '',
-    tone, cover, tip: short ? SHORT_TIP : undefined,
+    tone, cover, tip: short ? `${r.excess > 0 ? `Other products in this category have ${n0(r.excess)} extra units — not counted against the shortage. ` : ''}${SHORT_TIP}` : undefined,
   }
 }
