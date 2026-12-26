@@ -102,3 +102,26 @@ describe('sales "check the listing" card', () => {
     expect(list.find(a => a.id === 'sales-amazon-sku-stock').action).toContain('C2')
   })
 })
+
+describe('name rules (proposed): spare parts / covers / raw / bags are never pushed, sellable look-alikes are', () => {
+  const np = (category, subCategory, sku) => isNonPushable({ category, subCategory, sku })
+  it('excludes', () => {
+    expect(np('Spare Parts', 'Wheel')).toBe(true)
+    expect(np('Covers', 'Air Cushion Cover')).toBe(true)
+    expect(np('Covers', 'Latex Pillow Cover')).toBe(true)
+    expect(np('Mobility', 'Joystick Cover AC-FNN01')).toBe(true)
+    expect(np('Mobility', 'Wheelchair Accessories', 'SPARE')).toBe(true)
+    expect(np('Covers', 'Mattress Protector', 'FR-MP-GY-72X72-COVER')).toBe(true)
+    expect(np('Mobility', 'Foldable Travel Wheelchair', 'FR-IMP-TW-BAG')).toBe(true)
+    expect(np('Orthotics', 'Some Refill Pack')).toBe(true)
+    expect(np('Raw Materials', 'Foam')).toBe(true)
+  })
+  it('keeps sellable products', () => {
+    expect(np('Covers', 'Mattress Protector', 'FR-MP-GY-72X72')).toBe(false)
+    expect(np('Covers', 'Mattress Protector - Bamboo Terry Fabric')).toBe(false)
+    expect(np('Orthotics', 'Cast Covers')).toBe(false)
+    expect(np('Mattress Topper', 'Ultimate Mattress Topper - Cooling Cover')).toBe(false)
+    expect(np('Pillows', 'Deep Sleep Pillow with Polycotton Cover')).toBe(false)
+    expect(np('Orthotics', 'Orthotics Heel Protector')).toBe(false)
+  })
+})

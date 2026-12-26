@@ -17,7 +17,7 @@ export default function BridgeChart({ plan, compact }) {
   const nice = v => (lo >= 1e7 ? `₹${(v / 1e7).toFixed(0)}` : rs(v))
   const labelOf = s => s.kind === 'start' ? "At today's pace" : s.kind === 'open' ? 'Still open' : s.kind === 'end' ? 'Target' : s.kind === 'other' ? "Other teams' levers" : s.label
   const narrow = compact || slot < 90
-  const short = t => (narrow ? t.replace('Push spare-stock, high-margin products', 'Push spare stock').replace('Unblock stock on top sellers', 'Unblock top sellers').replace('Cut returns & cancels', 'Cut returns').replace("Other teams' levers", 'Other teams') : t.replace('Push spare-stock, high-margin products', 'Push spare stock').replace('Unblock stock on top sellers', 'Unblock top sellers').replace('Cut returns & cancels', 'Cut returns & cancels'))
+  const short = t => (narrow ? t.replace('Push products with extra stock', 'Push extra stock').replace('Unblock stock on top sellers', 'Unblock top sellers').replace('Cut returns & cancels', 'Cut returns').replace("Other teams' levers", 'Other teams') : t.replace('Push products with extra stock', 'Push extra stock').replace('Unblock stock on top sellers', 'Unblock top sellers').replace('Cut returns & cancels', 'Cut returns & cancels'))
   const wrap = t => { const w = t.split(' '), lines = ['']; for (const x of w) { const l = lines[lines.length - 1]; if ((l + ' ' + x).trim().length > Math.max(6, Math.floor((slot - 6) / 6.2)) && l) lines.push(x); else lines[lines.length - 1] = (l + ' ' + x).trim() } return lines.slice(0, 3) }
   return (
     <Wrap compact={compact}>

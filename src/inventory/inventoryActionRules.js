@@ -68,7 +68,7 @@ export function reorderTopSellers(skus, { asp = new Map() } = {}) {
   const weekly = rows.filter(r => asp.has(r.s.sku))
   const impact = weekly.length ? sum(weekly, r => r.s.avgSale * asp.get(r.s.sku) * WEEK) : null
   const bad = rows.some(r => r.s.stockStatus !== 'Low')
-  const exportRows = () => rows.map(r => ({ SKU: r.s.sku, Product: lab(r.s), 'Sub-category': r.s.subCategory, Status: r.s.stockStatus, 'Avg sale / day': r.s.avgSale, 'Stock': r.s.totalInvt, DOI: r.s.doi, 'Lead time (days)': r.s.leadTime ?? '', 'Reorder units (before open POs / inbound)': r.need, 'Or transfer from': r.donor?.location || '', 'Spare units there': r.donor?.spare ?? '' }))
+  const exportRows = () => rows.map(r => ({ SKU: r.s.sku, Product: lab(r.s), 'Sub-category': r.s.subCategory, Status: r.s.stockStatus, 'Avg sale / day': r.s.avgSale, 'Stock': r.s.totalInvt, DOI: r.s.doi, 'Lead time (days)': r.s.leadTime ?? '', 'Reorder units (before open POs / inbound)': r.need, 'Or transfer from': r.donor?.location || '', 'Extra units there': r.donor?.spare ?? '' }))
   return {
     rows,
     action: makeAction({
@@ -142,7 +142,7 @@ export function deadStock(deadAll) {
   const units = sum(top, r => r.totalInvt)
   if (!top.length || units < INV_COMMON.minUnits) return null
   const all = sum(dead, r => r.totalInvt)
-  const skuRows = (dead || []).flatMap(r => (r.skus || []).map(s => ({ ...s, subCategory: r.subCategory, category: r.category }))).sort((a, b) => (b.totalInvt || 0) - (a.totalInvt || 0))
+  const skuRows = (dead || []).flatMap(r => (r.skus || []).map(s => ({ ...s, subCategory: r.subCategory, category: r.category }))).filter(s => !isNonPushable(s)).sort((a, b) => (b.totalInvt || 0) - (a.totalInvt || 0))
   return makeAction({
     id: 'inv-dead', page: 'inventory', severity: 'warn', owner: 'Category', perm: PERM.health, nav: navTo('health'),
     problem: `Dead stock is led by ${top.map(r => r.subCategory).join(', ')}: ${n0(units)} units across the top ${top.length} sub-categories.`,

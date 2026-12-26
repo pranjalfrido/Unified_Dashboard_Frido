@@ -22,9 +22,9 @@ export const LEVER_TARGET = {
 const n0p = v => Math.round(v || 0).toLocaleString('en-IN')
 export function leverLines(lever, rs, limit = 8) {
   const items = lever?.items || []
-  if (!items.length && lever?.id === 'push') return { lines: ['No product has enough spare stock to push.'], more: 0 }
+  if (!items.length && lever?.id === 'push') return { lines: ['No product has enough extra stock to push.'], more: 0 }
   const lines = items.slice(0, limit).map(i => {
-    if (lever.id === 'push') return `${i.subCategory || i.sku}: ${n0p(i.spare)} spare units, push ${n0p(i.units)} (${Math.round(i.doi)} days of stock)  ${rs(i.value)}`
+    if (lever.id === 'push') return `${i.subCategory || i.sku}: ${n0p(i.extra)} extra units, push ${n0p(i.units)} (${Math.round(i.doi)} days of stock)  ${rs(i.value)}`
     if (lever.id === 'unblock') return `${i.subCategory || i.sku}: free ${i.units} units (${i.transfer} transfer, ${i.raw} raw)  ${rs(i.value)}`
     if (lever.id === 'returns') return `${i.channel}: returns ${i.rate.toFixed(1)}% vs ${i.limit}% limit  ${rs(i.value)}`
     if (lever.id === 'recovery') return `${i.label}: at ${Math.round(i.pct)}% of target, ${rs(i.gap)} short`

@@ -87,7 +87,7 @@ describe('lever maths', () => {
     { sku: 'A', category: 'Orthotics', subCategory: 'Heel', avgSale: 10, doi: 200, rtdInvt: 2000 },
     { sku: 'COV', category: 'Covers', subCategory: 'Wedge Cover', avgSale: 10, doi: 300, rtdInvt: 5000 },
   ]
-  it('push: uplift × days left, limited to spare stock, never a non-pushable product', () => {
+  it('push: uplift × days left, limited to extra stock, never a non-pushable product', () => {
     const l = pushLever({ invSkus: inv, skuRows, daysLeft: 18 })
     expect(l.items.map(i => i.sku)).toEqual(['A']); expect(l.items[0].units).toBe(Math.round(10 * 0.15 * 18)); expect(l.value).toBeCloseTo(10 * 0.15 * 18 * 900, 0)
     expect(pushLever({ invSkus: [{ ...inv[0], rtdInvt: 300 }], skuRows, daysLeft: 18 }).value).toBe(0) // no stock above the 30-day cover
@@ -151,5 +151,14 @@ describe('permission key', () => {
   it('overview:targets sits under Overview, flagged NEW, and Select all never grants it', () => {
     const ov = PERMISSION_TREE.find(n => n.key === 'overview'), k = ov.children.find(c => c.key === 'overview:targets')
     expect(k.isNew).toBe(true); expect(BULK_EXCLUDED_KEYS).toContain('overview:targets'); expect(getAllLeafKeys(ov)).toContain('overview:targets')
+  })
+})
+
+describe('push lever wording', () => {
+  it('is called "Push products with extra stock" and never says spare', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('./leverModel.js', import.meta.url), 'utf8')
+    expect(src).toContain("'Push products with extra stock'")
+    expect(src).not.toMatch(/spare-stock|spare stock|spare units/i)
   })
 })
