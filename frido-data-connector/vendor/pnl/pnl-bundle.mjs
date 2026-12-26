@@ -124900,6 +124900,17 @@ var ACTION_PNL = {
   // products named in a sentence
   maxExportRows: 200
 };
+var NON_PUSHABLE_CATEGORIES = [
+  "Sparepart (Chair & Mobility)",
+  "Spare covers",
+  "Raw materials",
+  "Deep Sleep Pillow Cover",
+  "Latex Pillow Cover - Cooling Cover",
+  "Latex Pillow Cover - Organic Cotton Cover",
+  "Wedge Cover",
+  "Wedge Plus Cushion Cover"
+];
+var NP = new Set(NON_PUSHABLE_CATEGORIES.map((s) => s.toLowerCase()));
 
 // .pnl-src/src/permissionTree.js
 init_define_import_meta_env();
@@ -137263,7 +137274,7 @@ var PNL_TABS = [
   // under one Channel by the 2026-08 schema change) — India-scoped D2C/Amazon tabs no longer
   // carry these rows, so International gets its own top-level tab, same depth as every other
   // channel minus Marketing Spend/ROAS/CM2 (ad spend isn't attributable to international sales).
-  { id: "international", label: "International" },
+  { id: "international", label: "International", logo: "/logo-international.svg" },
   { id: "offline", label: "Offline Sales", logo: "/offline-sales.png" }
 ];
 var PNL_EBO_SUBS = [{ id: "", label: "Overall" }, { id: "EBO-MyFrido", label: "MyFrido" }, { id: "EBO-Mobility", label: "Mobility" }];

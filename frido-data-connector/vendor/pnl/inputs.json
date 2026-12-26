@@ -1,6 +1,6 @@
 {
  "ref": "origin/main",
- "commit": "88556796747ba68a16c59df33b331536908feba0",
+ "commit": "adb135bd37ecb204c4d4b9fa98716ea6a34d6a89",
  "inputs": [
   {
    "path": "api/_d2cNet.js",
@@ -56,7 +56,7 @@
   },
   {
    "path": "src/config/metricTargets.js",
-   "blob": "bf86d3beeb97d6c0804cb874f1259b74cd335c9c"
+   "blob": "8e4cdc833e3516baaf6c449e28aeef9675bc9f8b"
   },
   {
    "path": "src/config/mirrorMarkets.js",
@@ -144,7 +144,7 @@
   },
   {
    "path": "src/permissionTree.js",
-   "blob": "0029a48b1d4d724eb5b63dcabfbcbd611e265184"
+   "blob": "b2a67b6a38091deca967affc106b50ef9d670dbb"
   },
   {
    "path": "src/pnl/B2BCostingCalculator.jsx",
@@ -172,7 +172,7 @@
   },
   {
    "path": "src/pnl/PnLPage.jsx",
-   "blob": "63593af8f904d0bc9dd3f29163d32b0f63fc179b"
+   "blob": "a5503bc03aa528bb3653c6edd6e243fa3b9e6651"
   },
   {
    "path": "src/pnl/PriceSimulator.jsx",
