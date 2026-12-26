@@ -12,6 +12,12 @@ const CSS = `
 .dh2 .lv{font-size:12px;color:#76807b;display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dh2 .lv i{width:7px;height:7px;border-radius:50%;background:#1f8a4c;display:inline-block;margin-right:6px;vertical-align:1px}.dh2 .lv.old i{background:#d99a1c}
 .dh2 .sp{flex:1;min-width:8px}
 .dh2 .crumb{font-size:14px;font-weight:500;color:#76807b}.dh2 .crumb::after{content:' ›'}
+.dh2 .tt.hb{align-items:center;gap:12px}
+.dh2 .tt.hb .ct{display:inline-flex;align-items:baseline;gap:8px}.dh2 .tt.hb .ct>h1+*{margin-left:4px}
+.dh2 .tt.hb .crumb{font-size:13px;line-height:20px}.dh2 .tt.hb .crumb::after{content:' ›';margin-left:2px}
+.dh2 .tt.hb h1{line-height:24px}
+.dh2 .bk{width:32px;height:32px;border:1px solid #d6e3db;border-radius:10px;background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#1f5a3d;padding:0;margin-left:calc(12px - var(--gut,24px));flex:none}
+.dh2 .bk:hover{background:#e6f0ea}.dh2 .bk:focus-visible{outline:2px solid #1f8a4c;outline-offset:2px}
 .dh2 .dctl{display:flex;align-items:stretch;height:40px;border:1px solid #d6e3db;border-radius:12px;background:#fff;overflow:visible}
 .dh2 .dctl .l{background:#e6f0ea;border-radius:11px 0 0 11px;display:flex;align-items:center}
 .dh2 .dctl .l>div{gap:0!important}
@@ -29,8 +35,8 @@ const CSS = `
 const STALE_MS = 7 * 60 * 60 * 1000
 
 // estimates (optional): { dataTill: '16 Dec', estimatedDays, comingIn, note } turns the warning into 'Data till 16 Dec · 4 days estimated' with an amber dot (replaces the old full-width notice strips).
-// Optional slots (Product Cost): crumb before the title, badge after it, status text (shown only with statusWarn), right in place of the "vs" box.
-export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null, noDate = false, estimates = null, statusWarn = false }) {
+// Optional slots (Product Cost): onBack (+ backLabel) puts a ‹ back button first, crumb before the title, badge after it, status text (shown only with statusWarn), right in place of the "vs" box.
+export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading, datePicker, bell, crumb = null, badge = null, status = null, right = null, noDate = false, estimates = null, statusWarn = false, onBack = null, backLabel = 'Back' }) {
   const [now] = useState(() => Date.now())
   const old = asOf ? now - new Date(asOf).getTime() > STALE_MS : false
   // Only a real warning is written next to the title (no "Live · updated ..." line any more): a page's own warning (statusWarn),
@@ -39,7 +45,11 @@ export default function DesktopHeaderV2({ title, asOf, prev, onRefresh, loading,
   return (
     <header className="dh2">
       <style>{CSS}</style>
-      <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}{warn && <span className="lv old" title={warn.title}><i />{warn.text}</span>}</div>
+      <div className={`tt${onBack ? ' hb' : ''}`}>
+        {onBack && <button type="button" className="bk" onClick={onBack} aria-label={`Back to ${backLabel}`} title={`Back to ${backLabel}`}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>}
+        {onBack ? <span className="ct">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}</span> : <>{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1>{badge}</>}{warn && <span className="lv old" title={warn.title}><i />{warn.text}</span>}</div>
       <span className="sp" />
       {!noDate && <div className="dctl">
         <div className="l">{datePicker}</div>

@@ -2,6 +2,7 @@ import { C } from '../utils.js'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
 import { BAR_ONE } from '../shell/seriesPalette.js'
 import { metricStatus } from '../config/metricTargets.js'
+import HourlyLink from '../sales/d2c/hourly/HourlyLink.jsx'
 
 // Channel Scorecard on mobile (< 1024px). Every card has the same fixed rows, so each row lines up
 // across the cards in a grid row:
@@ -72,6 +73,9 @@ export default function ChannelScorecardMobile({ channels, cols, dense = false }
           )
         })}
       </div>
+      {channels.some(c => c.key === 'Shopify') && (
+        <div style={{ marginTop: 10, textAlign: 'right' }}><HourlyLink style={{ fontSize: 13 }}>D2C hourly sales today</HourlyLink></div>
+      )}
     </div>
   )
 }
