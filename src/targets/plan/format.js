@@ -39,6 +39,8 @@ export function leverLine(l) {
 
 
 // One stock row for both pages (laptop and phone share this, so the two always say the same thing): short and excess are summed SKU by SKU.
+export const SHORT_NOTE = 'Short (before open POs/inbound — inbound data not loaded)'
+export const SHORT_TIP = 'Shortage = the sum of each product\'s own shortfall (units the plan needs minus ready + unblocked raw stock, product by product). A surplus in one product does not offset a shortage in another. Counted before open POs / inbound — inbound data is not loaded.'
 export function stockLabel(r) {
   const cover = r.cover == null ? 0 : r.cover
   const short = r.short > 0
@@ -46,6 +48,6 @@ export function stockLabel(r) {
   return {
     label: short ? `Short ${n0(r.short)}` : 'Covered',
     sub: r.excess > 0 ? `${n0(r.excess)} excess in other products` : '',
-    tone, cover,
+    tone, cover, tip: short ? SHORT_TIP : undefined,
   }
 }

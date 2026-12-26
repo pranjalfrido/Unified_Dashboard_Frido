@@ -2,7 +2,7 @@
 import { dailyRows } from '../overview/desktop/salesTrendData.js'
 import { channelReturnPcts } from '../overview/desktop/overviewDesktopData.js'
 import { returnPctByChannel, isNonPushable } from '../config/metricTargets.js'
-import { monthProjection, targetFor, groupDaily, groupShares, channelPlan, biggestGap, bridge, splitLevers, monthBounds, prevYm, nextYm, MONTH_NAMES } from './targetModel.js'
+import { monthProjection, sumRows, targetFor, groupDaily, groupShares, channelPlan, biggestGap, bridge, splitLevers, monthBounds, prevYm, nextYm, MONTH_NAMES } from './targetModel.js'
 import { buildLevers, skuNet } from './leverModel.js'
 import { TARGET_GROUPS } from './targetAccess.js'
 
@@ -50,13 +50,13 @@ export function productsDown({ monthRows, lastRows, daysDone, lastDim, invSkus, 
 // a missing month = the last known one) ÷ today's net run-rate. 1 = same as today. Never below 1 for the stock need (we do not plan stock for a slowdown).
 export function planScale({ targets, today, runRate, days = 60 }) {
   if (!(runRate > 0)) return 1
-  let tot = 0, last = null
+  let tot = 0, last = null, n = 0
   for (let i = 0; i < days; i++) {
     const d = new Date(Date.parse(today) + i * 86400000).toISOString().slice(0, 10), ym = d.slice(0, 7), t = targetFor(targets, ym) ?? last
     if (t == null) continue
-    last = t; tot += t / monthBounds(ym).dim
+    last = t; n++; tot += t / monthBounds(ym).dim
   }
-  return tot > 0 ? Math.max(1, tot / days / runRate) : 1
+  return tot > 0 ? Math.max(1, tot / n / runRate) : 1
 }
 
 // Stock to hit the next 60 days, per category, worked SKU by SKU so a surplus of one product never hides a shortage of another:
@@ -105,7 +105,10 @@ export function buildPlan({ ym, today, targets, access, month, last, d90, invSku
   const br = proj.closed ? null : bridge({ projected: proj.projected, target, levers: visible, otherValue })
   const daysDone = proj.closed ? mb.dim : proj.k
   const down = productsDown({ monthRows: mySku, lastRows: myLast, daysDone, lastDim: monthBounds(prevYm(ym)).dim, invSkus: access.inventory ? invSkus : null })
-  const scale = planScale({ targets, today, runRate: proj.runRate })
+  // The stock base (avgSale) is the last 7 days, so the plan is scaled against the net/day of the same 7 complete days (falls back to the month's run-rate when the rows do not cover them).
+  const from7 = new Date(Date.parse(today) - 7 * 86400000).toISOString().slice(0, 10), w7 = sumRows(rows, from7, today, today)
+  const rate7 = w7.k >= 7 ? w7.sum / w7.k : proj.runRate
+  const scale = planScale({ targets, today, runRate: rate7 })
   const stock = access.inventory ? stockToPlan({ invSkus, scale }) : null
   const myBiggest = biggestGap(channels)
   return {

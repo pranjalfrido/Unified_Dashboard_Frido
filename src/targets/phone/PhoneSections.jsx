@@ -2,7 +2,7 @@ import { C } from '../../utils.js'
 import { rsTotal } from '../../responsive/phoneMoney.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { barColor, toneColor, monthShort, num } from './phoneHelpers.js'
-import { stockLabel } from '../plan/format.js'
+import { stockLabel, SHORT_NOTE, SHORT_TIP } from '../plan/format.js'
 
 const M = C.m
 
@@ -110,7 +110,7 @@ export function StockList({ stock }) {
   if (!stock) return null
   const rows = stock.rows.slice(0, 6)
   return (
-    <Card title={`Stock for the next ${stock.days} days`} sub="Units the plan needs vs ready stock">
+    <Card title={`Stock for the next ${stock.days} days`} sub={`Units the plan needs vs ready stock. ${SHORT_NOTE}.`}>
       {rows.length === 0 && <div style={{ fontSize: 13, color: M.muted }}>No stock figures yet.</div>}
       {rows.map(r => {
         const cover = r.cover == null ? 0 : Math.min(1.5, r.cover) / 1.5 * 100
@@ -118,7 +118,7 @@ export function StockList({ stock }) {
           <div key={r.category} style={{ padding: '8px 0', borderTop: `1px solid ${M.line}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, ...num }}>
               <span style={{ fontWeight: 600 }}>{r.category}</span>
-              <span style={{ fontWeight: 700, color: r.short > 0 ? M.down : M.up }}>{stockLabel(r).label}</span>
+              <span title={stockLabel(r).tip} style={{ fontWeight: 700, color: r.short > 0 ? M.down : M.up }}>{stockLabel(r).label}</span>
             </div>
             <div style={{ position: 'relative', height: 8, borderRadius: 4, background: M.soft, marginTop: 6 }}>
               <div style={{ width: `${cover}%`, height: '100%', borderRadius: 4, background: r.short > 0 ? M.down : M.up }} />
@@ -128,6 +128,7 @@ export function StockList({ stock }) {
           </div>
         )
       })}
+      {rows.length > 0 && <div title={SHORT_TIP} style={{ fontSize: 12, color: M.muted, marginTop: 8 }}>Shortage = sum of each product's own shortfall.</div>}
       {stock.notForSaleUnits > 0 && <div style={{ fontSize: 12, color: M.muted, marginTop: 8 }}>Not for sale, not counted: spare covers and raw materials ({Math.round(stock.notForSaleUnits).toLocaleString('en-IN')} units). Never suggested for push.</div>}
     </Card>
   )
