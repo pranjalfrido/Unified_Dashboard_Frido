@@ -123,8 +123,20 @@ export function buildCatalog(rows) {
   }
   const products = [...byName.values()].sort((a, b) => a.sub.localeCompare(b.sub));
   const vocab = new Set();
-  for (const p of products) for (const t of p.toks) vocab.add(t);
-  return { products, codes, vocab };
+  const pairs = new Set(); // two words next to each other in a product name ("knee cap"): context for short-word typo fixes
+  for (const p of products) { for (const t of p.toks) vocab.add(t); const k = p.key.split(' '); for (let i = 1; i < k.length; i++) pairs.add(`${k[i - 1]} ${k[i]}`); }
+  return { products, codes, vocab, pairs };
+}
+
+export function shortFix(catalog, w, prev, next) {
+  if (!catalog.pairs || w.length < 3 || w.length > 4 || isStop(w) || catalog.vocab.has(w) || !/^[a-z]+$/.test(w)) return w;
+  const hits = new Set();
+  for (let i = 0; i + 1 < w.length; i++) {
+    if (w[i] === w[i + 1]) continue;
+    const v = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+    if (catalog.vocab.has(v) && ((prev && catalog.pairs.has(`${prev} ${v}`)) || (next && catalog.pairs.has(`${v} ${next}`)))) hits.add(v);
+  }
+  return hits.size === 1 ? [...hits][0] : w;
 }
 
 // All n-grams (longest first) of the question's words.
@@ -242,7 +254,11 @@ export function matchProducts(catalog, text0) {
     for (const v of catalog.vocab) { if (v[0] !== w[0] || Math.abs(v.length - w.length) > 2) continue; const x = sim(w, v); if (x > bs) { bs = x; best = v; } }
     return bs >= (w.length >= 7 ? 0.7 : 0.8) ? best : w;
   };
-  const toks = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) ? ' ' : m))).map(fix);
+  const toks0 = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) ? ' ' : m)));
+  // a short word (3-4 letters, e.g. "cpa") is read as a product word only by swapping two letters next to each other, and only
+  // when the result sits next to its neighbour in a product name ("knee cpa" → "knee cap"; 26 Dec 2026 paraphrase test: the
+  // typo fell back to "knee" and pulled in Knee Pillow and the knee wrap)
+  const toks = toks0.map(fix).map((w, i, a) => shortFix(catalog, w, a[i - 1], a[i + 1]));
   for (const s of spans(toks)) {
     if (s.words.some(w => isStop(w)) || s.words.every(w => isGeneric(w))) continue;
     if ([...Array(s.n).keys()].some(k => taken.has(s.i + k))) continue;
