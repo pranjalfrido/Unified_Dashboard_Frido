@@ -13,7 +13,7 @@ import { SHARED_CSS, TAG_STYLE, PAY_COLORS, GOOD, BAD } from '../theme.js'
 const CSS = `
 .hrd{display:flex;flex-direction:column;gap:12px;padding:2px 0 28px}
 .hrd .srow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.hrd .srow .note{flex:1;min-width:200px;font-size:12.5px;color:var(--t3,#72847E);text-align:center}
+.hrd .srow>.btn{margin-left:auto}
 .hrd .hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;padding:18px 20px;border-radius:18px;color:#fff;background:linear-gradient(125deg,var(--acc,#1F6F5C) 0%,var(--acd,#0E3F34) 100%);box-shadow:var(--sh2);min-height:268px}
 .hrd .hero .k{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.08em;opacity:.92}
 .hrd .hero .big{font-size:44px;font-weight:700;letter-spacing:-.025em;line-height:1.05;margin:6px 0 6px}
@@ -89,11 +89,10 @@ const CSS = `
 @media (max-width:1180px){.hrd .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.hrd .hero{grid-template-columns:minmax(0,1fr)}.hrd .g2{grid-template-columns:minmax(0,1fr)}.hrd .fam{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `
 
-function StoreRow({ store, setStore, loading, reload, isToday }) {
+function StoreRow({ store, setStore, loading, reload }) {
   return (
     <div className="srow">
       <Seg label="Store" value={store} onChange={setStore} options={HOURLY_STORES} />
-      <span className="note">Shopify orders, IST · {isToday ? 'compared with yesterday up to the same minute' : 'full day compared with the day before'}</span>
       <button type="button" className="btn" onClick={reload} disabled={loading}><span className={loading ? 'spin' : undefined} aria-hidden="true">↻</span>{loading ? 'Updating' : 'Refresh'}</button>
     </div>
   )
@@ -430,11 +429,11 @@ export function HourlySkeleton() {
   )
 }
 
-export default function HourlyDesktop({ data, rows, store, setStore, isToday, loading, error, reload, at, canAsk, onAsk, onOpenProduct }) {
+export default function HourlyDesktop({ data, rows, store, setStore, loading, error, reload, at, canAsk, onAsk, onOpenProduct }) {
   return (
     <div className="hrx hrd">
       <style>{SHARED_CSS}{CSS}</style>
-      <StoreRow store={store} setStore={setStore} loading={loading} reload={reload} isToday={isToday} />
+      <StoreRow store={store} setStore={setStore} loading={loading} reload={reload} />
       {error && <div className="err">{data ? `Not refreshed: ${error}. Showing the last loaded data.` : `Could not load hourly sales: ${error}`}</div>}
       {!data && loading && <HourlySkeleton />}
       {data && <>
