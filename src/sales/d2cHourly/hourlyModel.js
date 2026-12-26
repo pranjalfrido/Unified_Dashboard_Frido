@@ -96,3 +96,22 @@ export function useD2CHourly(date, sub) {
 
   return { ...state, reload: () => load(true) }
 }
+
+// Today only: where the day lands if the rest of it runs at yesterday's pattern (yesterday's full day × today/yesterday so far).
+export const paceFor = data => {
+  const t = data?.totals
+  if (!data?.isToday || !t?.cmp?.rev || !t?.prevFull?.rev) return null
+  return t.prevFull.rev * t.cur.rev / t.cmp.rev
+}
+
+// Peak hour and the hour with the biggest ₹ gain over yesterday (finished hours only).
+export function hourHighlights(rows) {
+  const done = rows.filter(r => r.live && !r.inProgress && (r.rev || r.prevRev))
+  if (!done.length) return { peak: null, gain: null, drop: null }
+  const peak = done.reduce((a, r) => (r.rev > a.rev ? r : a))
+  const byDiff = [...done].sort((a, b) => (b.rev - b.prevRev) - (a.rev - a.prevRev))
+  const gain = byDiff[0].rev > byDiff[0].prevRev ? byDiff[0] : null
+  const last = byDiff[byDiff.length - 1]
+  const drop = last.rev < last.prevRev ? last : null
+  return { peak, gain, drop }
+}
