@@ -10,7 +10,7 @@ const CSS = `
 .hrh-date{position:relative;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;font:inherit;font-size:13px;font-weight:600;color:#18221d;background:none;border:0;cursor:pointer;white-space:nowrap}
 .hrh-date input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .hrh-date svg{width:14px;height:14px;stroke:#5d6762}
-.hrh-st{display:inline-flex;align-items:center;gap:7px;margin-left:12px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.hrh-st{display:inline-flex;align-items:center;gap:7px;margin-left:4px;font-size:12px;font-weight:600;line-height:16px;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .hrh-st i{width:7px;height:7px;border-radius:50%;display:inline-block}
 .hrh-st.live{background:#E3F5EC;color:#0B7A51}.hrh-st.live i{background:#0D9E68;animation:hrhP 2s infinite}
 .hrh-st.warn{background:#FDF1DC;color:#A85F00}.hrh-st.warn i{background:#D97706}
