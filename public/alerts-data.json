@@ -1,27 +1,27 @@
 {
-  "generatedAt": "2026-12-25T19:22:13.250Z",
+  "generatedAt": "2026-12-26T00:21:24.040Z",
   "logistics": {
-    "windowStart": "2026-12-04",
-    "windowEnd": "2026-12-10",
-    "rangeLabel": "Orders 4–10 Dec",
-    "total": 57197,
-    "delivered": 50334,
-    "rto": 4893,
-    "deliveryPct": 88,
-    "rtoPct": 8.55,
-    "slaBreachPct": 21.32,
-    "slaBreachAvailable": true
-  },
-  "returns": {
     "windowStart": "2026-12-05",
     "windowEnd": "2026-12-11",
     "rangeLabel": "Orders 5–11 Dec",
-    "gross": 65397664.26999995,
-    "cancelPct": 6.18,
-    "rtoPct": 8.59,
-    "cirPct": 6.24,
-    "exchangePct": 5.71,
-    "totalReturnPct": 21.01
+    "total": 51293,
+    "delivered": 45457,
+    "rto": 4384,
+    "deliveryPct": 88.62,
+    "rtoPct": 8.55,
+    "slaBreachPct": 19.93,
+    "slaBreachAvailable": true
+  },
+  "returns": {
+    "windowStart": "2026-12-06",
+    "windowEnd": "2026-12-12",
+    "rangeLabel": "Orders 6–12 Dec",
+    "gross": 61754142.459999934,
+    "cancelPct": 6.34,
+    "rtoPct": 8.78,
+    "cirPct": 6.01,
+    "exchangePct": 5.51,
+    "totalReturnPct": 21.13
   },
   "zeroOrders": {
     "date": "2026-12-25",
@@ -54,12 +54,12 @@
     "zeroChannels": []
   },
   "d2cPnl": {
-    "windowStart": "2026-12-05",
-    "windowEnd": "2026-12-11",
-    "rangeLabel": "Orders 5–11 Dec",
-    "netRevenue": 46284944,
+    "windowStart": "2026-12-06",
+    "windowEnd": "2026-12-12",
+    "rangeLabel": "Orders 6–12 Dec",
+    "netRevenue": 43695208,
     "cogsPct": null,
-    "sndPct": 18.38,
+    "sndPct": 17.85,
     "cm1Pct": null
   }
 }
