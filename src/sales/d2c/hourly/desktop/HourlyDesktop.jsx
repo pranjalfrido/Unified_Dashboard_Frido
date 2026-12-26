@@ -1,456 +1,355 @@
-// Sales > D2C > Hourly, desktop (≥ 1024 px). Structure per HOURLY_PAGE_PROMPT.md:
-// store row · live hero + auto insights · 5 KPI tiles · revenue by hour (+ 3 stat tiles) · hour by hour ·
-// payment mix + traffic sources · top products · footer. The app header (title, date, "vs", Live pill) is in App.jsx.
-import { useMemo, useState } from 'react'
-import { ComposedChart, Bar, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceDot } from 'recharts'
-import { C, fmt, fmtN } from '../../../../utils.js'
-import { HOURLY_STORES, istClock, hourLabel, hourRange, shortDate, tableRows, REFRESH_MS } from '../hourlyModel.js'
-import { projection, liveStats, insightCards, chartRows, chartStats, kpiTiles, paymentView, sourceView, productView, familyView, fmtAov, minutesIn } from '../insights.js'
-import { HOURLY_THRESHOLDS as T } from '../thresholds.js'
-import { Delta, Seg, PaceBar, CompareBars, MiniBars } from '../ui.jsx'
-import { SHARED_CSS, TAG_STYLE, PAY_COLORS, GOOD, BAD } from '../theme.js'
+// Sales > D2C > Hourly sales, desktop (≥ 1024 px), in the live Sales > D2C page style. Built from the D2C page's own pieces:
+// the hero card look (HEADLINE_CSS) and its Chart, the Top movers list, the mix bars and best-seller rows (WhatSold), the
+// sub-tab row and the Sales card / table styles. Numbers and sentences come from desktopModel.js (pure, unit-tested).
+// The phone layout (../mobile) is separate and unchanged.
+import { useMemo, useRef, useState } from 'react'
+import { fmt, fmtN } from '../../../../overview/desktop/money.js'
+import { Chart } from '../../../../overview/desktop/SalesTrend.jsx'
+import Info, { INFO_CSS } from '../../../../overview/desktop/InfoTip.jsx'
+import { useViewportWidth } from '../../../../responsive/useBreakpoint.js'
+import { navigateAction } from '../../../../actions/actionNav.js'
+import { SV2_CSS, Delta, Seg, Modal } from '../../../desktop/ui.jsx'
+import { HEADLINE_CSS } from '../../../desktop/HeadlineCard.jsx'
+import { MOVERS_CSS, MoversList } from '../../../desktop/MoversCard.jsx'
+import { WHATSOLD_CSS, MIX_SHADES, MixRows, BestRow } from '../../../desktop/WhatSold.jsx'
+import { CHANNEL_TAB_CSS } from '../../../desktop/ChannelTabV2.jsx'
+import { istClock, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
+import {
+  rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, topMovers,
+  trafficView, paymentMixView, bestView, restOfDay, PROJECTION_TEXT, PRODUCT_SALES_TEXT,
+} from './desktopModel.js'
 
+// Only what the D2C pieces do not already style.
 const CSS = `
-.hrd{display:flex;flex-direction:column;gap:16px;padding:0}
-/* Store row = the same underlined sub-tabs as Sales > D2C (ChannelTabV2 .sr) */
-.hrd .srow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #dfe6e2}
-.hrd .srow .tb{font:inherit;font-size:14px;font-weight:600;padding:8px 16px;background:none;border:0;border-bottom:2px solid transparent;color:#5d6762;cursor:pointer;margin-bottom:-1px}
-.hrd .srow .tb:hover{color:var(--t1,#18221d)}.hrd .srow .tb[aria-selected=true]{color:var(--acc,#1f5a3d);border-bottom-color:var(--acc,#1f5a3d)}
-.hrd .srow .rf{margin:0 0 6px auto;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;font-weight:600;color:var(--acc,#1f5a3d);background:#fff;border:1px solid #cfe0d6;border-radius:999px;padding:6px 14px;cursor:pointer}
-.hrd .srow .rf:hover{background:#f2f7f4}.hrd .srow .rf:disabled{opacity:.55;cursor:default}
-.hrd .hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;padding:20px 22px;border-radius:18px;color:#fff;background:linear-gradient(125deg,var(--acc,#1F6F5C) 0%,var(--acd,#0E3F34) 100%);box-shadow:var(--sh2);min-height:268px}
-.hrd .hero .k{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.08em;opacity:.92}
-.hrd .hero .big{font-size:44px;font-weight:700;letter-spacing:-.025em;line-height:1.05;margin:6px 0 6px}
-.hrd .hero .vs{display:flex;align-items:center;gap:8px;font-size:12.5px;opacity:.95;flex-wrap:wrap}
-.hrd .hero .left{display:flex;flex-direction:column;gap:12px;min-width:0}
-.hrd .hero .ls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.hrd .hero .ls>div{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 10px;min-width:0}
-.hrd .hero .ls .t{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hrd .hero .ls .v{font-size:15px;font-weight:700;margin-top:2px;white-space:nowrap}
-.hrd .hero .ls .s{font-size:11.5px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hrd .hero .acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto}
-.hrd .hero .hb{font:inherit;font-size:12.5px;font-weight:700;border-radius:10px;padding:7px 12px;border:0;background:#fff;color:var(--acd,#0E3F34);cursor:pointer}
-.hrd .hero .hb:hover{opacity:.92}
-.hrd .hero .nx{font-size:12px;opacity:.8}
-.hrd .hero .right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px;min-width:0}
-.hrd .hero .ic{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.hrd .hero .ic h4{margin:0;font-size:14px;font-weight:700;line-height:1.3}
-.hrd .hero .ic p{margin:0;font-size:12.5px;opacity:.85;line-height:1.4}
-.hrd .hero .empty{grid-column:1/-1;display:flex;align-items:center;justify-content:center;opacity:.75;font-size:13px}
-.hrd .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
-.hrd .kpi{padding:14px 18px;display:flex;flex-direction:column;gap:6px}
-.hrd .kpi .h{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.hrd .kpi .l{font-size:11.5px;font-weight:700;color:var(--t3,#72847E);text-transform:uppercase;letter-spacing:.05em}
-.hrd .kpi .vr{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.hrd .kpi .v{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
-.hrd .kpi .c{font-size:12px;color:var(--t2,#42544E);line-height:1.35;min-height:32px;flex:1}
-.hrd .kpi .mini{width:44%;max-width:120px}
-.hrd .ch{padding:var(--card-pad,20px 22px)}
-.hrd .cth{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-.hrd .cth h3{margin:0;font-size:15px;font-weight:700}
-.hrd .cth p{margin:3px 0 0;font-size:12px;color:var(--t3,#72847E)}
-.hrd .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--t2,#42544E);margin-top:6px}
-.hrd .lg span{display:inline-flex;align-items:center;gap:6px}
-.hrd .sw{width:10px;height:10px;border-radius:3px;display:inline-block}
-.hrd .swd{width:12px;height:10px;border-radius:3px;display:inline-block;border:1.5px dashed var(--acc,#1F6F5C);background:repeating-linear-gradient(135deg,rgba(var(--acc-rgb,31,111,92),.22) 0 2px,transparent 2px 5px)}
-.hrd .swl{width:16px;border-top:2px dashed var(--t3,#72847E);display:inline-block}
-.hrd .tg{display:flex;gap:8px;flex-wrap:wrap}
-.hrd .cst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-.hrd .cst>div{background:var(--hov,#F2F6F4);border-radius:12px;padding:10px 12px;min-width:0}
-.hrd .cst .t{font-size:11px;font-weight:700;color:var(--t3,#72847E);text-transform:uppercase;letter-spacing:.05em}
-.hrd .cst .v{font-size:17px;font-weight:700;margin-top:3px}
-.hrd .cst .s{font-size:12px;color:var(--t2,#42544E);margin-top:1px}
-.hrd table{width:100%;border-collapse:separate;border-spacing:0}
-.hrd th{font-size:10.5px;font-weight:700;color:var(--t3,#72847E);letter-spacing:.05em;text-transform:uppercase;text-align:left;padding:0 10px 8px;border-bottom:1px solid var(--b1,#E2E9E6);white-space:nowrap}
-.hrd td{padding:7px 10px;border-bottom:1px solid var(--b1,#E2E9E6);vertical-align:middle;white-space:nowrap}
-.hrd tbody tr:hover td{background:var(--hov,#F2F6F4)}
-.hrd tr.cur td{background:var(--acl,#E6F2EE)}
-.hrd tfoot td{position:sticky;bottom:0;background:var(--card,#fff);font-weight:700;border-top:2px solid var(--b2,#CBD8D3);border-bottom:0;padding-top:9px;padding-bottom:9px;z-index:1}
-.hrd .r{text-align:right}
-.hrd .lv{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#fff;background:var(--acc,#1F6F5C);border-radius:4px;padding:1px 5px;margin-left:7px;vertical-align:1px}
-.hrd .hb2{display:inline-block;position:relative;width:120px;height:8px;border-radius:4px;background:var(--hov,#F2F6F4);vertical-align:middle}
-.hrd .hb2 i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--acc,#1F6F5C)}
-.hrd .hb2 u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--t2,#42544E);border-radius:1px}
-.hrd .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
-.hrd .col{display:flex;flex-direction:column;gap:12px}
-.hrd .pst{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.hrd .pst>div{background:var(--hov,#F2F6F4);border-radius:12px;padding:10px 12px}
-.hrd .pst .t{font-size:11px;font-weight:700;color:var(--t3,#72847E);text-transform:uppercase;letter-spacing:.05em}
-.hrd .pst .v{font-size:16px;font-weight:700;margin-top:3px}
-.hrd .pst .s{font-size:12px;color:var(--t2,#42544E)}
-.hrd .lk{font:inherit;font-size:12.5px;font-weight:700;color:var(--acc,#1F6F5C);background:none;border:0;padding:0;cursor:pointer}
-.hrd .fam{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
-.hrd .fam>div{border:1px solid var(--b1,#E2E9E6);border-radius:12px;padding:10px 12px;min-width:0}
-.hrd .fam .n{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hrd .fam .v{font-size:16px;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:8px}
-.hrd .fam .b{height:5px;border-radius:3px;background:var(--hov,#F2F6F4);margin-top:8px;position:relative;overflow:hidden}
-.hrd .fam .b i{position:absolute;left:0;top:0;bottom:0;background:var(--acc,#1F6F5C)}
-.hrd tr.click{cursor:pointer}
-.hrd .pn{font-weight:600;max-width:420px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
-.hrd .foot{font-size:12px;color:var(--t3,#72847E);line-height:1.6;padding:4px 2px}
-.hrd .foot b{color:var(--t2,#42544E);font-weight:600}
-@media (max-width:1366px){.hrd .hero .big{font-size:40px}.hrd .kpi .v{font-size:22px}.hrd .hero .ic p{font-size:12px}}
-@media (max-width:1180px){.hrd .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.hrd .hero{grid-template-columns:minmax(0,1fr)}.hrd .g2{grid-template-columns:minmax(0,1fr)}.hrd .fam{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hrv .sr .back{font:inherit;font-size:13px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:8px 12px 8px 0;margin-bottom:-1px;white-space:nowrap}
+.hrv .sr .back:hover{text-decoration:underline}
+.hrv .sr .vsep{width:1px;height:20px;background:#dfe6e2;margin:0 4px 0 0}
+.hrv .sr .ob.live.on{background:#1f5a3d;border-color:#1f5a3d;color:#fff;cursor:default}.hrv .sr .ob.live.on .lvd{background:#7fe0ae}
+.hrv .sr .ob.live.on:hover{background:#1f5a3d}
+.hrv .hc .pace.hp{background:#eef6f1;flex-basis:clamp(340px,28vw,400px)}
+.hrv .hp .h b{font-size:22px}.hrv .hp .h .pv{display:inline-flex;align-items:center;gap:8px}
+.hrv .hp .sub{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11.5px;color:#76807b;margin-top:2px}
+.hrv .hp .pb{position:relative;height:9px;border-radius:6px;background:#dde7e1;margin:10px 0 6px}
+.hrv .hp .pb i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5a3d}
+.hrv .hp .pb s{position:absolute;top:0;bottom:0;border:1.5px dashed #1f5a3d;border-left:0;border-radius:0 6px 6px 0;opacity:.55;box-sizing:border-box}
+.hrv .hp .pb u{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:#E0B341}
+.hrv .hp .pl{font-size:11px}
+.hrv .hc .leg i.pj{border-top:3px dotted rgba(31,90,61,.6)}
+.hrv .hc .lab .warn{color:#b7791f;text-transform:none;letter-spacing:0;font-weight:600}
+.hrv .tw{max-height:min(760px,72vh);overflow:auto;scrollbar-width:thin}
+.hrv .ht thead th{position:sticky;top:0;z-index:2}
+.hrv .ht tfoot td{position:sticky;bottom:0;background:#f3f6f4;font-weight:700;border-top:1px solid #e3e9e5;z-index:2}
+.hrv .ht tr.now td{background:#f1f8f4}
+.hrv .ht .live{display:inline-block;margin-left:6px;font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#fff;background:#0D9E68;border-radius:4px;padding:1px 5px;vertical-align:1px}
+.hrv .ht .vb{position:relative;display:inline-block;width:120px;height:6px;border-radius:4px;background:#eef1ef;vertical-align:middle}
+.hrv .ht .vb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#1f5a3d}.hrv .ht tr.now .vb i{background:#7fb79a}
+.hrv .ht .vb u{position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:1px;background:#18221d;opacity:.55}
+.hrv .ht .fill{font-size:11.5px;color:#76807b;white-space:nowrap}
+.hrv .ht .rt{white-space:nowrap}.hrv .ht .rt .m{margin-left:2px}
+.hrv .g15{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch}
+@media (max-width:1180px){.hrv .g15{grid-template-columns:minmax(0,1fr)}}
+.hrv .ws .bs.click{cursor:pointer;border-radius:8px}.hrv .ws .bs.click:hover{background:#f6f9f7}
+.hrv .ws .bs .nm .chip{display:inline-block;margin:0 0 0 6px;white-space:nowrap;line-height:15px;font-size:10.5px;font-weight:700;color:#1f5a3d;background:#e6f0ea;border-radius:5px;padding:0 6px;vertical-align:1px}
+.hrv .aovt{margin-top:auto;padding-top:14px}
+.hrv .aovt h4{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b}
+.hrv .aovt .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.hrv .aovt .tl>div{background:#f6f8f7;border-radius:10px;padding:8px 10px;min-width:0}
+.hrv .aovt .tl span{display:block;font-size:11.5px;color:#76807b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrv .aovt .tl b{font-size:15px}.hrv .aovt .tl .low b{color:#c0392b}
+.hrv .rest .rw{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-bottom:1px solid #f0f3f1;font-size:13px}
+.hrv .rest .rw b{font-size:15px}.hrv .rest .rw .m{display:block;margin-top:2px}
+.hrv .rest .rw.pass{opacity:.55}
+.hrv .rest .tip{margin-top:14px;background:#eef6f1;border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.5;color:#18221d}
+.hrv .rest .tip b{color:#1f5a3d}
+.hrv .skel{background:linear-gradient(90deg,#f2f6f4 25%,#e6ece9 50%,#f2f6f4 75%);background-size:200% 100%;animation:hrvSk 1.2s infinite;border-radius:18px}
+@keyframes hrvSk{to{background-position:-200% 0}}
+.hrv .err{padding:12px 14px;border-radius:12px;background:#fdecea;color:#c0392b;font-size:13px}
+.hrv .pgfoot{font-size:12px;color:#76807b;line-height:1.6;margin:0}
 `
+const DESKTOP_STORES = [['', 'All D2C'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]
+const prevNameOf = data => (data.isToday ? 'yesterday' : shortDate(data.prevDate))
+const download = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })); a.download = name; a.click(); URL.revokeObjectURL(a.href) }
 
-function StoreRow({ store, setStore, loading, reload }) {
+function SubRow({ store, setStore, data }) {
+  const live = !data || data.isToday
   return (
-    <div className="srow" role="tablist" aria-label="Store">
-      {HOURLY_STORES.map(([v, l]) => <button key={v || 'all'} type="button" role="tab" className="tb" aria-selected={store === v} aria-pressed={store === v} onClick={() => setStore(v)}>{l}</button>)}
-      <button type="button" className="rf" onClick={reload} disabled={loading}><span className={loading ? 'spin' : undefined} aria-hidden="true">↻</span>{loading ? 'Updating' : 'Refresh'}</button>
+    <div className="sr" role="tablist" aria-label="Store">
+      <button type="button" className="back" onClick={() => navigateAction({ page: 'sales', sub: 'shopify', sub2: 'overall' })}>← D2C overview</button>
+      <span className="vsep" aria-hidden="true" />
+      {DESKTOP_STORES.map(([v, l]) => <button key={v || 'all'} type="button" role="tab" className="tb" aria-selected={store === v} aria-pressed={store === v} onClick={() => setStore(v)}>{l}</button>)}
+      <span className="sp" />
+      <span className="ob live on" aria-current="page"><i className="lvd" aria-hidden="true" />{live ? 'Hourly sales · live' : `Hourly sales · ${shortDate(data.date)}`}</span>
+      <button type="button" className="ob" onClick={() => navigateAction({ page: 'sales', sub: 'shopify', sub2: 'return_analysis' })}>Return analysis →</button>
     </div>
   )
 }
 
-function Hero({ data, rows, at, canAsk, onAsk }) {
-  const t = data.totals
-  const proj = projection(data)
-  const ls = liveStats(data, rows)
-  const cards = insightCards(data, rows)
-  const next = at ? istClock(new Date(at + REFRESH_MS).toISOString()) : null
-  const pn = data.isToday ? 'yesterday' : shortDate(data.prevDate)
-  const tiles = data.isToday
-    ? [
-        ls.lastFull ? { t: `Last hour · ${hourLabel(ls.lastFull.hour)}`, v: fmt(ls.lastFull.rev), s: <Delta cur={ls.lastFull.rev} prev={ls.lastFull.prevRev} onDark /> } : null,
-        ls.thisHour ? { t: `This hour · ${ls.thisHour.minutes} min`, v: fmt(ls.thisHour.rev), s: `${fmtN(ls.thisHour.orders)} orders so far` } : null,
-        { t: 'Beat yesterday', v: `${ls.beat.n} of ${ls.beat.m}`, s: 'full hours so far' },
-      ].filter(Boolean)
-    : [
-        ls.peak ? { t: 'Best hour', v: fmt(ls.peak.rev), s: `${hourRange(ls.peak.hour)} · ${fmtN(ls.peak.orders)} orders` } : null,
-        { t: `Beat ${pn}`, v: `${ls.beat.n} of ${ls.beat.m}`, s: 'hours with sales' },
-        { t: 'Orders', v: fmtN(t.cur.orders), s: <>vs {fmtN(t.cmp.orders)} <Delta cur={t.cur.orders} prev={t.cmp.orders} onDark /></> },
-      ].filter(Boolean)
+function Hero({ data, rows, error, store }) {
+  const vw = useViewportWidth()
+  const h = heroView(data)
+  const kpis = kpiStrip(data)
+  const [sel, setSel] = useState('rev')
+  const [cum, setCum] = useState(false)
+  const { series, metric, marks, now } = useMemo(() => chartSeries(data, rows, sel, cum), [data, rows, sel, cum])
+  const p = h.pace
+  const pn = h.prevName
+  const signed = v => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))}%`
   return (
-    <section className="hero" aria-label="Revenue so far and insights">
-      <div className="left">
-        <div>
-          <div className="k">{data.isToday ? <><span className="pulse" aria-hidden="true" />REVENUE SO FAR · TILL {istClock(data.cutoff)}</> : <>DAY TOTAL · {shortDate(data.date).toUpperCase()}</>}</div>
-          <div className="big tn">{fmt(t.cur.rev)}</div>
-          <div className="vs"><Delta cur={t.cur.rev} prev={t.cmp.rev} onDark />vs {fmt(t.cmp.rev)} {data.isToday ? 'yesterday at this time' : `on ${pn}`} · {fmtN(t.cur.orders)} orders</div>
-        </div>
-        {proj && <PaceBar proj={proj} />}
-        <div className="ls">{tiles.map(x => <div key={x.t}><div className="t" title={x.t}>{x.t}</div><div className="v tn">{x.v}</div><div className="s">{x.s}</div></div>)}</div>
-        <div className="acts">
-          {canAsk && <button type="button" className="hb" onClick={() => onAsk(data)}>✦ Ask NavAI about {data.isToday ? 'today' : shortDate(data.date)}</button>}
-          {data.isToday && next && <span className="nx">Next update ≈ {next}</span>}
-        </div>
-      </div>
-      <div className="right">
-        {cards.length === 0 && <div className="ic empty">Insights appear once the first full hour is in.</div>}
-        {cards.map(c => (
-          <div key={c.tag} className="ic">
-            <span><span className="tag" style={TAG_STYLE[c.tone]}>{c.tag}</span></span>
-            <h4>{c.title}</h4>
-            {c.lines.map(l => <p key={l}>{l}</p>)}
+    <section className="card hc" aria-label="Hourly sales headline">
+      <div className="top">
+        <div style={{ minWidth: 0 }}>
+          <div className="lab">
+            {data.isToday ? <>{store || 'D2C'} · Revenue so far · till {istClock(data.cutoff) || '—'}</> : <>{store || 'D2C'} · Revenue · {shortDate(data.date)}, day total</>}
+            <Info label="What is this revenue?" text="Gross revenue incl. GST of D2C orders (#MF / #FM, POS excluded, cancelled included), the same rule as the D2C tab. Read from the Shopify order sync, which runs every 30–40 minutes." />
+            {error && <span className="warn">· not refreshed, showing the last load</span>}
           </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function Kpis({ data, rows }) {
-  const pn = data.isToday ? 'Yesterday' : shortDate(data.prevDate)
-  return (
-    <div className="kpis">
-      {kpiTiles(data, rows).map(k => (
-        <div key={k.k} className="card kpi">
-          <div className="h"><span className="l">{k.label}</span>{k.deltaPts != null ? <Delta ptsValue={k.deltaPts} /> : <Delta cur={k.cur} prev={k.prev} lowerIsBetter={k.lowerIsBetter} />}</div>
-          <div className="vr"><span className="v tn">{k.value}</span>{k.mini && data.isToday && <MiniBars rows={rows} valueOf={k.mini} />}</div>
-          <div className="c">{k.context}</div>
-          <CompareBars cur={k.cur} prev={k.prev} fv={k.fv} curLabel={data.isToday ? 'Today' : shortDate(data.date)} prevLabel={pn} lowerIsBetter={k.lowerIsBetter} />
+          <div className="big"><b>{fmt(h.rev)}</b><Delta value={h.delta} /></div>
+          <div className="ctx"><span>{fmtN(h.orders)} orders · {fmtN(h.units)} units · {fmt(h.cmpRev)} {data.isToday ? `${pn} at this time` : `on ${pn}`}</span></div>
         </div>
-      ))}
-    </div>
-  )
-}
-
-function RevenueChart({ data, rows }) {
-  const [view, setView] = useState('hourly')
-  const [metric, setMetric] = useState('rev')
-  const cum = view === 'cum'
-  const { rows: cr, peak } = useMemo(() => chartRows(data, rows, metric), [data, rows, metric])
-  const st = chartStats(data, rows)
-  const f = metric === 'rev' ? fmt : fmtN
-  const now = cr.find(r => r.inProgress)
-  const pn = data.isToday ? 'Yesterday' : shortDate(data.prevDate)
-  const tip = ({ active, payload }) => {
-    if (!active || !payload?.length) return null
-    const r = payload[0].payload
-    const cv = cum ? (r.cum ?? r.projCum) : r.cur, pv = cum ? r.ydayCum : r.prev
-    const isProj = !r.live && data.isToday
-    return (
-      <div style={{ background: C.card, border: `1px solid ${C.border2}`, borderRadius: 12, padding: '10px 12px', fontSize: 12, boxShadow: C.sh3, minWidth: 200 }}>
-        <div style={{ fontWeight: 700, marginBottom: 6 }}>{cum ? `Up to ${hourLabel((r.hour + 1) % 24)}` : hourRange(r.hour)}{r.inProgress ? ` · ${minutesIn(data)} of 60 min` : isProj ? ' · projected' : ''}</div>
-        {isProj
-          ? <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>Projected</span><b>{f(cum ? r.projCum : r.proj)}</b></div>
-          : <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>{data.isToday ? 'Today' : shortDate(data.date)}</span><b>{f(cv)}</b></div>}
-        {r.inProgress && !cum && r.liveFull != null && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: C.t2 }}><span>Projected full hour</span><span>{f(r.liveFull)}</span></div>}
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 3, color: C.t2 }}><span>{pn}</span><span>{f(pv)}</span></div>
-      </div>
-    )
-  }
-  const hatch = <pattern id="hrdHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill={C.acc} fillOpacity="0.06" /><line x1="0" y1="0" x2="0" y2="6" stroke={C.acc} strokeOpacity="0.35" strokeWidth="2" /></pattern>
-  return (
-    <section className="card ch">
-      <div className="cth">
-        <div>
-          <h3>{metric === 'rev' ? 'Revenue' : 'Orders'} by hour</h3>
-          <div className="lg">
-            <span><i className="sw" style={{ background: C.acc }} />{data.isToday ? 'Today' : shortDate(data.date)}</span>
-            {data.isToday && <span><i className="sw" style={{ background: C.acc, opacity: 0.4 }} />This hour so far</span>}
-            {data.isToday && <span><i className="swd" />Projected (yesterday × today's pace)</span>}
-            <span><i className="swl" />{pn}</span>
+        {p && (
+          <div className="pace hp">
+            <div className="h"><span>On pace for <Info label="How is the pace worked out?" text={PROJECTION_TEXT} /></span><span className="pv"><b>{fmt(p.projected)}</b>{p.vsClose != null && <Delta value={p.vsClose} />}</span></div>
+            <div className="sub"><span>{pn} closed {fmt(p.prevClose)}</span></div>
+            <div className="pb" role="img" aria-label={`${p.donePct.toFixed(0)}% of the projected day is done`}>
+              <i style={{ width: `${p.fillPct}%` }} />
+              {p.projPct > p.fillPct && <s style={{ left: `${p.fillPct}%`, width: `${p.projPct - p.fillPct}%` }} />}
+              {p.closePct != null && <u style={{ left: `calc(${p.closePct}% - 1px)` }} title={`${pn} closed ${fmt(p.prevClose)}`} />}
+            </div>
+            <div className="pl"><em>{p.donePct.toFixed(0)}% of the day done · {Math.floor(p.hoursLeft)} hrs left</em><em>{p.toBeat > 0 ? `${fmt(p.toBeat)} more to beat ${pn}` : `Already past ${pn}'s close`}</em></div>
           </div>
-        </div>
-        <div className="tg">
-          <Seg label="View" value={view} onChange={setView} options={[['hourly', 'Hourly'], ['cum', 'Cumulative']]} />
-          <Seg label="Metric" value={metric} onChange={setMetric} options={[['rev', 'Revenue'], ['orders', 'Orders']]} />
-        </div>
+        )}
       </div>
-      <div style={{ width: '100%', height: 300 }}>
-        <ResponsiveContainer>
-          <ComposedChart data={cr} margin={{ top: 24, right: 8, left: 0, bottom: 0 }} barCategoryGap="18%">
-            <defs>
-              {hatch}
-              <linearGradient id="hrdArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={C.acc} stopOpacity={0.3} /><stop offset="100%" stopColor={C.acc} stopOpacity={0.02} /></linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke={C.border} strokeDasharray="3 3" />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: C.t3 }} interval={0} tickFormatter={(v, i) => (i % 2 === 0 ? v : '')} tickLine={false} axisLine={{ stroke: C.border2 }} />
-            <YAxis tickFormatter={v => (v ? (metric === 'rev' ? fmt(v).replace('₹', '') : fmtN(Math.round(v))) : '0')} tick={{ fontSize: 11, fill: C.t3 }} width={50} tickLine={false} axisLine={false} />
-            <Tooltip content={tip} cursor={{ fill: C.hov, opacity: 0.6 }} />
-            {now && <ReferenceLine x={now.label} stroke={C.acc} strokeDasharray="2 3" label={{ value: `Now ${istClock(data.cutoff)}`, position: 'top', fill: C.acc, fontSize: 11, fontWeight: 700 }} />}
-            {cum ? <>
-              <Area dataKey="cum" type="monotone" stroke={C.acc} strokeWidth={2.5} fill="url(#hrdArea)" dot={false} isAnimationActive={false} />
-              {data.isToday && <Line dataKey="projCum" type="monotone" stroke={C.acc} strokeDasharray="6 4" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls />}
-              <Line dataKey="ydayCum" type="monotone" stroke={C.t3} strokeDasharray="4 4" strokeWidth={1.75} dot={false} isAnimationActive={false} />
-            </> : <>
-              <Bar dataKey="done" stackId="h" fill={C.acc} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false} />
-              <Bar dataKey="liveVal" stackId="h" fill={C.acc} fillOpacity={0.4} maxBarSize={34} isAnimationActive={false} />
-              <Bar dataKey="liveRest" stackId="h" fill="transparent" stroke={C.acc} strokeDasharray="4 3" strokeWidth={1.5} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false} />
-              <Bar dataKey="proj" stackId="h" fill="url(#hrdHatch)" stroke={C.acc} strokeOpacity={0.55} strokeDasharray="4 3" strokeWidth={1.25} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false} />
-              <Line dataKey="yday" type="monotone" stroke={C.t3} strokeDasharray="5 4" strokeWidth={1.75} dot={false} isAnimationActive={false} />
-              {peak && <ReferenceDot x={peak.label} y={peak.done} r={0} label={{ value: `Peak · ${f(peak.done)}`, position: 'top', fill: C.t1, fontSize: 11, fontWeight: 700 }} />}
-            </>}
-          </ComposedChart>
-        </ResponsiveContainer>
+      <div className="kpis" role="group" aria-label="Click a number to chart it" style={{ gridTemplateColumns: `repeat(${kpis.length},minmax(0,1fr))` }}>
+        {kpis.map(q => {
+          const body = <>
+            <span className="l">{q.label}<Info label={`What is ${q.label}?`} text={q.tip} /></span>
+            <span className="vr"><span className="v">{q.value}</span><Delta value={q.delta} lowerIsBetter={q.lower} unit={q.unit} /></span>
+            <span className="f"><span>{q.was}</span></span>
+          </>
+          return q.none
+            ? <div key={q.key} className="kpi static">{body}</div>
+            : <div key={q.key} role="button" tabIndex={0} className="kpi" aria-pressed={sel === q.key} onClick={() => setSel(sel === q.key ? 'rev' : q.key)} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSel(sel === q.key ? 'rev' : q.key) } }}>{body}</div>
+        })}
       </div>
-      <div className="cst">
-        <div>
-          <div className="t">{st.ahead >= 0 ? 'Ahead of' : 'Behind'} {data.isToday ? 'yesterday' : shortDate(data.prevDate)}</div>
-          <div className="v tn" style={{ color: st.ahead >= 0 ? GOOD : BAD }}>{st.ahead >= 0 ? '+' : '−'}{fmt(Math.abs(st.ahead))}</div>
-          <div className="s">{st.beat.n} of {st.beat.m} {data.isToday ? 'full ' : ''}hours beat {data.isToday ? 'yesterday' : 'the day before'}</div>
-        </div>
-        <div>
-          <div className="t">{data.isToday ? "Yesterday's busiest stretch still to come" : 'Busiest stretch of the day'}</div>
-          {st.stretch ? <><div className="v tn">{hourLabel(st.stretch.from)}–{hourLabel(st.stretch.to)}</div><div className="s">{fmt(st.stretch.value)} {data.isToday ? 'yesterday' : `in ${st.stretch.hours} hours`}</div></> : <><div className="v">—</div><div className="s">The day is almost over</div></>}
-        </div>
-        <div>
-          {data.isToday && st.toCome != null
-            ? <><div className="t">Still to come today</div><div className="v tn">≈ {fmt(st.toCome)}</div><div className="s">projected day ≈ {fmt(st.projected)}</div></>
-            : <><div className="t">Peak hour</div><div className="v tn">{peak ? hourRange(peak.hour) : '—'}</div><div className="s">{peak ? f(peak.done) : ''}</div></>}
-        </div>
+      <div className="cl">
+        <span>Charting <b>{metric.label} by hour</b> · click any number above to chart it</span>
+        <Seg label="Chart view" value={cum ? 'cum' : 'hourly'} onChange={v => setCum(v === 'cum')} options={[['hourly', 'Hourly'], ['cum', 'Cumulative']]} />
+      </div>
+      <Chart rows={series} metric={metric} groupBy="hourly" partialLast={false} height={vw >= 1440 ? 260 : 200} shade={false} marks={marks}
+        xLabel={r => hourLabel(r.hour)} tipLabel={r => hourRange(r.hour)} prevName={pn} now={now != null ? { i: now, label: `Now ${istClock(data.cutoff)}` } : null} />
+      <div className="leg">
+        <span><i />{data.isToday ? 'Today' : shortDate(data.date)}</span><span><i className="p" />{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</span>
+        {metric.proj && <span><i className="pj" />Rest of today, projected</span>}
+        <span className="sp" />
+        {marks.best && <span><span className="dot" style={{ background: '#1f8a4c' }} />{hourRange(marks.best.i)} best hour · {signed(marks.best.pct)} vs average</span>}
+        {marks.low && <span><span className="dot" style={{ background: '#c0392b' }} />{hourRange(marks.low.i)} weakest · {signed(marks.low.pct)} vs average</span>}
       </div>
     </section>
   )
 }
 
 function HourTable({ data, rows }) {
-  const list = tableRows(rows)
-  const max = Math.max(1, ...list.map(r => Math.max(r.rev, r.prevRev)))
-  const t = data.totals
-  const pn = data.isToday ? 'Yesterday' : shortDate(data.prevDate)
-  const m = minutesIn(data)
+  const [by, setBy] = useState('rev')
+  const t = useMemo(() => hourTable(data, rows), [data, rows])
+  const pn = prevNameOf(data)
+  const o = by === 'orders'
+  const csv = () => {
+    const head = ['Hour', 'Orders', 'Revenue', `${pn} orders`, `${pn} revenue`, 'AOV', 'Running today', `Running ${pn}`]
+    const body = t.rows.map(r => [hourRange(r.hour), r.orders, Math.round(r.rev), r.prevOrders, Math.round(r.prevRev), Math.round(r.aov), Math.round(r.cumRev), Math.round(r.prevCumRev)])
+    download(`d2c_hourly_${data.date}${data.sub ? `_${data.sub}` : ''}.csv`, [head, ...body].map(l => l.map(c => `"${c}"`).join(',')).join('\n'))
+  }
   return (
-    <section className="card ch">
-      <div className="cth"><div><h3>Hour by hour</h3><p>Bar = revenue · tick = same hour {data.isToday ? 'yesterday' : `on ${shortDate(data.prevDate)}`} · running total {data.isToday ? 'today / yesterday' : `${shortDate(data.date)} / ${shortDate(data.prevDate)}`}</p></div></div>
-      {list.length === 0 ? <div className="muted" style={{ padding: '28px 0', textAlign: 'center' }}>No orders yet today.</div> : (
-        <table className="tn">
+    <section className="card" aria-label="Hour by hour">
+      <div className="ct">
+        <div><h3>Hour by hour</h3><span className="s">{data.isToday ? `vs ${pn} at the same hour` : `vs ${pn}`}</span></div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <Seg label="Compare by" value={by} onChange={setBy} options={[['rev', 'Revenue'], ['orders', 'Orders']]} />
+          <button type="button" className="btn ghost" onClick={csv}>↓ Export</button>
+        </div>
+      </div>
+      <div className="tw">
+        <table className="ht">
           <thead><tr>
-            <th>Hour</th><th className="r">Orders</th><th>Revenue vs {pn.toLowerCase()}</th><th className="r">{data.isToday ? 'Today' : shortDate(data.date)} ₹</th><th className="r">{pn} ₹</th><th className="r">Change</th><th className="r">AOV</th><th className="r">Running total</th>
+            <th>Hour</th><th className="r">Orders</th><th className="r">Revenue</th><th>Vs {pn}</th><th className="r">{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</th><th className="r">Change</th><th className="r">AOV</th><th className="r">Running {data.isToday ? 'today' : ''} / {pn}</th>
           </tr></thead>
           <tbody>
-            {list.map(r => (
-              <tr key={r.hour} className={r.inProgress ? 'cur' : undefined}>
-                <td><b>{hourRange(r.hour)}</b>{r.inProgress && <span className="lv">LIVE</span>}</td>
+            {t.rows.map(r => (
+              <tr key={r.hour} className={r.inProgress ? 'now' : undefined}>
+                <td className="b nw">{hourRange(r.hour)}{r.inProgress && <span className="live">LIVE</span>}</td>
                 <td className="r">{fmtN(r.orders)}</td>
-                <td><span className="hb2"><i style={{ width: `${r.rev / max * 100}%`, opacity: r.inProgress ? 0.45 : 1 }} /><u style={{ left: `calc(${Math.min(100, r.prevRev / max * 100)}% - 1px)` }} /></span></td>
-                <td className="r"><b>{fmt(r.rev)}</b></td>
-                <td className="r muted">{fmt(r.prevRev)}</td>
-                <td className="r">{r.inProgress ? <span className="muted">filling · {m} of 60 min</span> : <Delta cur={r.rev} prev={r.prevRev} />}</td>
-                <td className="r">{r.orders ? fmtAov(r.aov) : '—'}</td>
-                <td className="r">{fmt(r.cum)} <span className="muted">/ {fmt(r.prevCum)}</span></td>
+                <td className="r b">{fmt(r.rev)}</td>
+                <td><span className="vb" title={`${o ? fmtN(r.orders) : fmt(r.rev)} vs ${o ? fmtN(r.prevOrders) : fmt(r.prevRev)} ${pn}`}><i style={{ width: `${(o ? r.barOrd : r.barRev) * 100}%` }} /><u style={{ left: `calc(${(o ? r.tickOrd : r.tickRev) * 100}% - 1px)` }} /></span></td>
+                <td className="r m">{o ? fmtN(r.prevOrders) : fmt(r.prevRev)}{r.inProgress && <span className="m"> · full hr</span>}</td>
+                <td className="r">{r.inProgress ? <span className="fill">filling · {r.minutes ?? 0} of 60 min</span> : <Delta value={o ? r.deltaOrd : r.deltaRev} />}</td>
+                <td className="r">{r.orders ? rupees(r.aov) : '—'}</td>
+                <td className="r rt"><b>{fmt(r.cumRev)}</b><span className="m"> / {fmt(r.prevCumRev)}</span></td>
               </tr>
             ))}
+            {t.rows.length === 0 && <tr><td colSpan={8} className="empty">No orders yet today.</td></tr>}
           </tbody>
           <tfoot><tr>
-            <td>Total{data.isToday ? ` till ${istClock(data.cutoff)}` : ''}</td><td className="r">{fmtN(t.cur.orders)}</td><td /><td className="r">{fmt(t.cur.rev)}</td>
-            <td className="r muted">{fmt(t.cmp.rev)}</td><td className="r"><Delta cur={t.cur.rev} prev={t.cmp.rev} /></td><td className="r">{fmtAov(t.cur.aov)}</td><td />
+            <td>Total{data.isToday ? ` till ${istClock(data.cutoff)}` : ''}</td><td className="r">{fmtN(t.total.orders)}</td><td className="r">{fmt(t.total.rev)}</td><td />
+            <td className="r">{o ? fmtN(t.total.prevOrders) : fmt(t.total.prevRev)}</td><td className="r"><Delta value={o ? t.total.deltaOrd : t.total.deltaRev} /></td><td className="r">{rupees(t.total.aov)}</td><td />
           </tr></tfoot>
         </table>
+      </div>
+    </section>
+  )
+}
+
+function Movers({ data, rows }) {
+  const [kind, setKind] = useState('products')
+  const [open, setOpen] = useState(false)
+  const opener = useRef(null)
+  const items = useMemo(() => moverItems(data, rows, kind), [data, rows, kind])
+  const { growing, falling } = useMemo(() => topMovers(items, 5), [items])
+  const pn = prevNameOf(data)
+  const cmp = data.isToday ? `${pn} at this time` : pn
+  const signed = v => `${v >= 0 ? '+' : '−'}${fmt(Math.abs(v))}`
+  const all = useMemo(() => [...items].sort((a, b) => Math.abs(b.change) - Math.abs(a.change)), [items])
+  return (
+    <section className="card mv" aria-label="Top movers">
+      <div className="ct"><div><h3>Top movers</h3><span className="s">biggest ₹ change vs {cmp}</span></div><Seg label="Movers of" value={kind} onChange={setKind} options={MOVER_KINDS} /></div>
+      <div className="cols"><MoversList tone="g" rows={growing} empty={`Nothing grew vs ${cmp}.`} /><MoversList tone="f" rows={falling} empty={`Nothing fell vs ${cmp}.`} /></div>
+      <div className="foot2"><span className="m">Ranked by ₹ change, so small items with big % swings don't crowd the list{kind === 'products' ? ' · products by product sales' : ''}</span>
+        <button type="button" className="btn" ref={opener} onClick={() => setOpen(true)}>View all movers →</button></div>
+      {open && (
+        <Modal title="All movers" sub={`${MOVER_KINDS.find(k => k[0] === kind)[1]} · ₹ change vs ${cmp}`} onClose={() => { setOpen(false); opener.current?.focus() }}>
+          <table>
+            <thead><tr><th>#</th><th>Name</th><th className="r">{data.isToday ? 'Today' : shortDate(data.date)}</th><th className="r">{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</th><th className="r">₹ change</th><th className="r">% change</th></tr></thead>
+            <tbody>{all.map((r, i) => (
+              <tr key={r.key}><td className="m">{i + 1}</td><td><b>{r.name}</b>{r.sub && <span className="m"> · {r.sub}</span>}</td><td className="r">{fmt(r.rev)}</td><td className="r m">{fmt(r.prev)}</td>
+                <td className="r b" style={{ color: r.change >= 0 ? '#1f8a4c' : '#c0392b' }}>{signed(r.change)}</td><td className="r">{r.isNew ? <span className="pill good">new</span> : <Delta value={r.pct} />}</td></tr>
+            ))}</tbody>
+          </table>
+        </Modal>
       )}
     </section>
   )
 }
 
-function PaymentCard({ data }) {
-  const pv = paymentView(data)
-  const pn = data.isToday ? 'yesterday' : shortDate(data.prevDate)
+function MixTable({ mix, first, pn, extraSub }) {
+  const colour = name => MIX_SHADES[Math.min(MIX_SHADES.length - 1, mix.barCur.findIndex(c => c.name === name))] || MIX_SHADES[MIX_SHADES.length - 1]
   return (
-    <section className="card ch col">
-      <div className="cth" style={{ marginBottom: 0 }}><div><h3>Payment mix</h3><p>% of revenue and % of orders, change vs {pn}</p></div></div>
-      <div className="stk" role="img" aria-label={pv.rows.map(r => `${r.key} ${r.revShare.toFixed(0)}% of revenue`).join(', ')}>
-        {pv.rows.map(r => <i key={r.key} style={{ width: `${r.revShare}%`, background: PAY_COLORS[r.key] }} title={`${r.key} ${r.revShare.toFixed(1)}%`} />)}
-      </div>
-      <table className="tn">
-        <thead><tr><th>Type</th><th className="r">Revenue</th><th className="r">% of rev</th><th className="r">Orders</th><th className="r">% of orders</th><th className="r">Change</th></tr></thead>
-        <tbody>
-          {pv.rows.map(r => (
-            <tr key={r.key}>
-              <td><i className="sw" style={{ background: PAY_COLORS[r.key], marginRight: 8, verticalAlign: -1, width: 10, height: 10, borderRadius: 3, display: 'inline-block' }} /><b>{r.key}</b></td>
-              <td className="r"><b>{fmt(r.rev)}</b></td>
-              <td className="r">{r.revShare.toFixed(1)}%</td>
-              <td className="r">{fmtN(r.orders)}</td>
-              <td className="r">{r.orderShare.toFixed(1)}%</td>
-              <td className="r"><Delta cur={r.rev} prev={r.prevRev} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="pst">
-        {pv.codShare && <div><div className="t">COD share of revenue</div><div className="v tn">{pv.codShare.cur.toFixed(1)}% <Delta ptsValue={pv.codShare.cur - pv.codShare.prev} lowerIsBetter /></div><div className="s">{pn} {pv.codShare.prev.toFixed(1)}%</div></div>}
-        <div><div className="t">Average order</div><div className="v tn">{fmtAov(pv.aov.prepaid)} <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>prepaid</span></div><div className="s">{fmtAov(pv.aov.cod)} COD</div></div>
-      </div>
-      <div className="ins"><span aria-hidden="true">💡</span><span>{pv.insight}</span></div>
-    </section>
-  )
-}
-
-function SourcesCard({ data }) {
-  const [all, setAll] = useState(false)
-  const sv = sourceView(data)
-  const list = all ? sv.rows : sv.rows.slice(0, T.topSources)
-  const max = Math.max(1, ...sv.rows.map(r => r.share))
-  return (
-    <section className="card ch col">
-      <div className="cth" style={{ marginBottom: 0 }}>
-        <div><h3>Traffic sources</h3><p>UTM source; orders without one by Shopify channel · D2C AOV {fmtAov(sv.d2cAov)}</p></div>
-        {sv.rows.length > T.topSources && <button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Top 5' : `All ${sv.rows.length} →`}</button>}
-      </div>
-      <div style={all ? { maxHeight: 360, overflow: 'auto' } : undefined}>
-        <table className="tn">
-          <thead><tr><th>Source</th><th>Share of revenue</th><th className="r">Revenue</th><th className="r">AOV</th><th className="r">Change</th></tr></thead>
-          <tbody>
-            {list.map(r => (
-              <tr key={r.key}>
-                <td title={r.raw || r.key}><b>{r.name}</b><div className="muted" style={{ fontSize: 11.5 }}>{fmtN(r.orders)} orders{r.utm ? '' : ' · no UTM'}</div></td>
-                <td><span className="shb"><i style={{ width: `${r.share / max * 100}%` }} /></span>{r.share.toFixed(1)}%</td>
-                <td className="r"><b>{fmt(r.rev)}</b></td>
-                <td className="r" style={r.lowAov ? { color: BAD, fontWeight: 700 } : undefined} title={r.lowAov ? `More than ${T.aovGapPct}% below the D2C AOV` : undefined}>{fmtAov(r.aov)}</td>
-                <td className="r"><Delta cur={r.rev} prev={r.prevRev} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {sv.insight && <div className="ins"><span aria-hidden="true">💡</span><span>{sv.insight}</span></div>}
-    </section>
-  )
-}
-
-function ProductsCard({ data, onOpenProduct }) {
-  const [mode, setMode] = useState('variants')
-  const [all, setAll] = useState(false)
-  const prods = productView(data)
-  const fams = familyView(data)
-  const list = mode === 'variants' ? prods : fams
-  const vis = all ? list : list.slice(0, T.topProducts)
-  const max = Math.max(1, ...list.map(r => r.share))
-  const pn = data.isToday ? 'yesterday at this time' : shortDate(data.prevDate)
-  return (
-    <section className="card ch">
-      <div className="cth">
-        <div><h3>Top products {data.isToday ? 'today' : shortDate(data.date)}</h3><p>Share of product sales ({fmt(data.productTotals?.value || 0)} line value across all products) · change vs {pn}</p></div>
-        <Seg label="Group" value={mode} onChange={v => { setMode(v); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Product families']]} />
-      </div>
-      <div className="fam">
-        {fams.slice(0, 4).map(f => (
-          <div key={f.family}>
-            <div className="n" title={f.family}>{f.family}</div>
-            <div className="v tn">{fmt(f.value)} <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>{f.share.toFixed(1)}%</span></div>
-            <div className="b"><i style={{ width: `${f.share / Math.max(1, fams[0].share) * 100}%` }} /></div>
-          </div>
+    <table>
+      <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 62 }} /><col style={{ width: 104 }} /><col style={{ width: 90 }} /></colgroup>
+      <thead><tr><th>{first}</th><th className="r">Revenue</th><th className="r">Share</th><th className="r">Share change</th><th className="r">Growth</th></tr></thead>
+      <tbody>
+        {mix.rows.map(r => (
+          <tr key={r.key}><td><div className="cn"><span className="dot" style={{ background: colour(r.name) }} /><div className="cl"><b title={r.name}>{r.name}</b><span className="m">{extraSub(r)}</span></div></div></td>
+            <td className="r b">{fmt(r.rev)}</td><td className="r">{r.share.toFixed(1)}%</td>
+            <td className="r" style={{ color: r.shareChange == null ? '#76807b' : r.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }} title={`${pn} ${r.prevShare.toFixed(1)}%`}>{ptText(r.shareChange)}</td>
+            <td className="r">{r.prevRev ? <Delta value={r.growth} /> : <span className="new">new</span>}</td></tr>
         ))}
-      </div>
-      <table className="tn">
-        <thead><tr>
-          <th style={{ width: 36 }}>#</th><th>{mode === 'variants' ? 'Product' : 'Product family'}</th><th className="r">Units</th>
-          {mode === 'variants' ? <th className="r">Orders</th> : <th className="r">Variants</th>}<th>Share</th><th className="r">Value</th><th className="r">Change</th>
-        </tr></thead>
-        <tbody>
-          {vis.map((p, i) => mode === 'variants' ? (
-            <tr key={p.sku} className="click" tabIndex={0} onClick={() => onOpenProduct(p)} onKeyDown={e => { if (e.key === 'Enter') onOpenProduct(p) }} title="Hourly sales and stock">
-              <td className="muted">{i + 1}</td>
-              <td><span className="pn" title={p.title}>{p.name}</span>{p.variant && <span className="vchip">{p.variant}</span>}<div className="mono">{p.sku}</div></td>
-              <td className="r">{fmtN(p.units)}</td><td className="r">{fmtN(p.orders)}</td>
-              <td><span className="shb"><i style={{ width: `${p.share / max * 100}%` }} /></span>{p.share.toFixed(1)}%</td>
-              <td className="r"><b>{fmt(p.value)}</b></td>
-              <td className="r"><Delta cur={p.value} prev={p.prevValue} /></td>
-            </tr>
-          ) : (
-            <tr key={p.family}>
-              <td className="muted">{i + 1}</td><td><span className="pn">{p.family}</span></td>
-              <td className="r">{fmtN(p.units)}</td><td className="r">{p.variants}</td>
-              <td><span className="shb"><i style={{ width: `${p.share / max * 100}%` }} /></span>{p.share.toFixed(1)}%</td>
-              <td className="r"><b>{fmt(p.value)}</b></td>
-              <td className="r"><Delta cur={p.value} prev={p.prevValue} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {list.length > T.topProducts && <div style={{ marginTop: 10 }}><button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${list.length} →`}</button></div>}
+        {mix.folded.length > 0 && <tr className="fold"><td colSpan={5}>{mix.folded.length} smaller {first === 'Source' ? 'sources' : 'types'} · {fmt(mix.foldedRev)} ({mix.foldedShare.toFixed(1)}%)</td></tr>}
+      </tbody>
+    </table>
+  )
+}
+
+function TrafficMix({ data }) {
+  const v = useMemo(() => trafficView(data), [data])
+  const pn = prevNameOf(data)
+  return (
+    <section className="card ws" aria-label="Traffic mix">
+      <div className="ct"><div><h3>Traffic mix</h3><span className="s">how each source's share of revenue shifted</span></div></div>
+      <MixRows prev={v.barPrev} prevLabel={data.isToday ? 'Yesterday' : shortDate(data.prevDate)} cur={v.barCur} curLabel={data.isToday ? 'Today' : shortDate(data.date)} />
+      <p className="why">{v.sentence}</p>
+      <MixTable mix={v} first="Source" pn={pn} extraSub={r => `${fmtN(r.orders)} orders`} />
+      {v.aovTiles.length > 0 && (
+        <div className="aovt">
+          <h4>Average order by source <Info label="Average order by source" text={`Revenue ÷ orders for each source (5+ orders). Red when more than ${v.lowGap}% below the D2C average of ${rupees(v.d2cAov)}.`} /></h4>
+          <div className="tl">{v.aovTiles.map(x => <div key={x.name} className={x.low ? 'low' : undefined} title={x.gap == null ? '' : `${x.gap >= 0 ? '+' : '−'}${Math.abs(x.gap).toFixed(0)}% vs D2C average`}><span>{x.name}</span><b>{rupees(x.aov)}</b></div>)}</div>
+        </div>
+      )}
     </section>
   )
 }
 
-export function HourlyFooter({ data }) {
+function BestSellers({ data, onOpenProduct }) {
+  const b = useMemo(() => bestView(data), [data])
   return (
-    <p className="foot">
-      <b>Source:</b> Shopify orders from the MyFrido and Mobility stores (#MF / #FM; POS excluded; cancelled orders included, as on the D2C tab), synced every 30–40 min{data.cutoff && data.isToday ? `; last sync ${istClock(data.cutoff)} IST` : ''}. Hours are IST.
-      {' '}<b>Projection:</b> today so far + yesterday's remaining hours × today's pace (today so far ÷ yesterday up to the same minute).
-      {' '}<b>Product value:</b> price × quantity − item discount, before order-level discounts and shipping; product share is out of all products' line value.
+    <section className="card ws" aria-label="Best sellers today">
+      <div className="ct"><div><h3>Best sellers {data.isToday ? 'today' : shortDate(data.date)}</h3><span className="s">top 10 · click for hourly sales and stock</span></div></div>
+      <div className="lst">
+        {b.rows.map((r, i) => <BestRow key={r.sku} rank={i + 1} name={r.name} chip={r.variant ? <span className="chip">{r.variant}</span> : null}
+          sub={`${r.sku} · ${r.share.toFixed(1)}% of product sales`} value={fmt(r.value)} delta={r.delta} isNew={r.isNew} bar={r.bar} onClick={() => onOpenProduct(r)} />)}
+        {b.rows.length === 0 && <div className="empty">No products sold yet.</div>}
+      </div>
+      <div className="foot" style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <span>Top 10 = <b>{b.topShare.toFixed(0)}%</b> of product sales <Info label="What are product sales?" text={PRODUCT_SALES_TEXT} /></span>
+        <span><b style={{ color: '#c0392b' }}>{b.fell}</b> fell · <b style={{ color: '#1f8a4c' }}>{b.grew}</b> grew</span>
+      </div>
+    </section>
+  )
+}
+
+function PaymentMix({ data }) {
+  const v = useMemo(() => paymentMixView(data), [data])
+  const pn = prevNameOf(data)
+  return (
+    <section className="card ws" aria-label="Payment mix">
+      <div className="ct"><div><h3>Payment mix</h3><span className="s">share of revenue; orders and AOV per type</span></div></div>
+      <MixRows prev={v.barPrev} prevLabel={data.isToday ? 'Yesterday' : shortDate(data.prevDate)} cur={v.barCur} curLabel={data.isToday ? 'Today' : shortDate(data.date)} />
+      <p className="why">{v.sentence}</p>
+      <MixTable mix={v} first="Payment type" pn={pn} extraSub={r => `${fmtN(r.orders)} orders · AOV ${rupees(r.aov)}`} />
+    </section>
+  )
+}
+
+function RestOfToday({ data, rows }) {
+  const r = useMemo(() => restOfDay(data, rows), [data, rows])
+  if (!r) return null
+  return (
+    <section className="card rest" aria-label="Rest of today">
+      <div className="ct"><div><h3>Rest of today</h3><span className="s">what yesterday did from here</span></div></div>
+      {r.stretches.map(s => (
+        <div key={s.key} className={`rw${s.passed ? ' pass' : ''}`}>
+          <span>{s.label}<span className="m">{s.passed ? 'already behind us' : s.ahead < s.value ? `${fmt(s.ahead)} of it is still ahead` : 'all still ahead'}</span></span><b>{fmt(s.value)}</b>
+        </div>
+      ))}
+      <div className="rw"><span>Still to come today<span className="m">projected at today's pace</span></span><b>{fmt(r.toCome)}</b></div>
+      <div className="rw"><span>Needed to beat yesterday<span className="m">yesterday's close − today so far</span></span><b style={{ color: r.beaten ? '#1f8a4c' : undefined }}>{r.beaten ? 'Already beaten' : fmt(r.toBeat)}</b></div>
+      <div className="tip"><b>Tip · </b>{r.tip}</div>
+    </section>
+  )
+}
+
+function Footer({ data }) {
+  return (
+    <p className="pgfoot">
+      <b>Source:</b> Shopify orders from the MyFrido and Mobility stores (#MF / #FM; POS excluded; cancelled included, as on the D2C tab), synced every 30–40 min{data.isToday && data.cutoff ? `; last sync ${istClock(data.cutoff)} IST` : ''}. Hours are IST; yesterday is cut at the same minute.
+      {' '}<b>{PROJECTION_TEXT.split(':')[0]}:</b>{PROJECTION_TEXT.slice(PROJECTION_TEXT.indexOf(':') + 1)}
+      {' '}<b>{PRODUCT_SALES_TEXT.split(':')[0]}:</b>{PRODUCT_SALES_TEXT.slice(PRODUCT_SALES_TEXT.indexOf(':') + 1)}
     </p>
   )
 }
 
-export function HourlySkeleton() {
+function Skeleton() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }} aria-busy="true" aria-label="Loading hourly sales">
-      <div className="skel" style={{ height: 290 }} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 12 }}>{[0, 1, 2, 3, 4].map(k => <div key={k} className="skel" style={{ height: 150 }} />)}</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-busy="true" aria-label="Loading hourly sales">
+      <div className="skel" style={{ height: 560 }} />
       <div className="skel" style={{ height: 380 }} />
     </div>
   )
 }
 
-export default function HourlyDesktop({ data, rows, store, setStore, loading, error, reload, at, canAsk, onAsk, onOpenProduct }) {
+export default function HourlyDesktop({ data, rows, store, setStore, loading, error, onOpenProduct }) {
   return (
-    <div className="hrx hrd">
-      <style>{SHARED_CSS}{CSS}</style>
-      <StoreRow store={store} setStore={setStore} loading={loading} reload={reload} />
-      {error && <div className="err">{data ? `Not refreshed: ${error}. Showing the last loaded data.` : `Could not load hourly sales: ${error}`}</div>}
-      {!data && loading && <HourlySkeleton />}
+    <div className="sv2 page hrv">
+      <style>{SV2_CSS}{CHANNEL_TAB_CSS}{INFO_CSS}{HEADLINE_CSS}{MOVERS_CSS}{WHATSOLD_CSS}{CSS}</style>
+      <SubRow store={store} setStore={setStore} data={data} />
+      {error && !data && <div className="err">Could not load hourly sales: {error}</div>}
+      {!data && loading && <Skeleton />}
       {data && <>
-        <Hero data={data} rows={rows} at={at} canAsk={canAsk} onAsk={onAsk} />
-        <Kpis data={data} rows={rows} />
-        <RevenueChart data={data} rows={rows} />
+        <Hero data={data} rows={rows} error={error} store={store} />
         <HourTable data={data} rows={rows} />
-        <div className="g2">
-          <PaymentCard data={data} />
-          <SourcesCard data={data} />
-        </div>
-        <ProductsCard data={data} onOpenProduct={onOpenProduct} />
-        <HourlyFooter data={data} />
+        <Movers data={data} rows={rows} />
+        <div className="g15"><TrafficMix data={data} /><BestSellers data={data} onOpenProduct={onOpenProduct} /></div>
+        {data.isToday
+          ? <div className="g15"><PaymentMix data={data} /><RestOfToday data={data} rows={rows} /></div>
+          : <PaymentMix data={data} />}
+        <Footer data={data} />
       </>}
     </div>
   )

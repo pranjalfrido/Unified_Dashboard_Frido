@@ -20,6 +20,8 @@ const CSS = `
 .mvm table td{padding:8px 8px}.mvm .pg{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:12px;font-size:12px;color:#76807b}
 `
 const KINDS = [['products', 'Products'], ['categories', 'Categories'], ['skus', 'SKUs']]
+// The Growing / Falling list and its look are also used by Sales > D2C > Hourly's Top movers.
+export { CSS as MOVERS_CSS }
 const cmpName = (pr, fallback) => (pr ? fmtDateRangeHuman(pr.start, pr.end, { withYear: false }) : fallback)
 const signed = v => `${v >= 0 ? '+' : '−'}${fmt(Math.abs(v))}`
 const pctText = v => (v == null ? '—' : `${v >= 0 ? '▲' : '▼'} ${Math.abs(v).toFixed(1)}%`)
@@ -30,11 +32,12 @@ function RetPill({ v }) {
   return <span className={`pill ${s === 'bad' ? 'bad' : s === 'warn' ? 'warn' : 'good'}`}>{v.toFixed(1)}%</span>
 }
 
-function List({ tone, rows }) {
+// rows: { key, name, sub, bar (0-1), change (₹), pct, isNew } · empty: text when there is nothing to list
+export function MoversList({ tone, rows, empty = null }) {
   return (
     <div className={tone}>
       <div className={`hd ${tone}`}><span>{tone === 'g' ? 'Growing' : ''}</span><span>{tone === 'f' ? 'Falling' : ''}</span></div>
-      {rows.length === 0 && <div className="empty">Nothing {tone === 'g' ? 'grew' : 'fell'} in this range.</div>}
+      {rows.length === 0 && <div className="empty">{empty || `Nothing ${tone === 'g' ? 'grew' : 'fell'} in this range.`}</div>}
       {rows.map((r, i) => (
         <div className="row" key={r.key}>
           <span className="rk">{i + 1}</span>
@@ -118,7 +121,7 @@ export default function MoversCard({ data, prevState }) {
         ? <div className="empty">Changes vs {cmp} are not available on this sub-tab yet: the previous period for this sub-channel is not loaded (it appears after the next data refresh). It is not compared with all of D2C, which would mislead.</div>
         : kind === 'skus' && !skusReady
         ? <Skeleton shape="table" rows={4} height={170} label="Loading the previous period for SKU changes" />
-        : <div className="cols"><List tone="g" rows={growing} /><List tone="f" rows={falling} /></div>}
+        : <div className="cols"><MoversList tone="g" rows={growing} /><MoversList tone="f" rows={falling} /></div>}
       {!data.noPrev && <div className="foot2"><span className="m">Ranked by ₹ change, so small items with big % swings don't crowd the list</span>
         <button type="button" className="btn" ref={opener} onClick={() => setOpen(true)}>View all movers →</button></div>}
       {open && <MoversModal data={data} prevSkuRev={prevSkuRev} pr={prevState?.pr} kind={kind} onClose={() => { setOpen(false); opener.current?.focus() }} />}

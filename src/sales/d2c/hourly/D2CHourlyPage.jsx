@@ -5,9 +5,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useBreakpoint } from '../../../responsive/useBreakpoint.js'
 import { navigateAction } from '../../../actions/actionNav.js'
-import { useD2CHourly, useHourlyParams, publishHourlyStatus, hourRows } from './hourlyModel.js'
+import { useD2CHourly, useHourlyParams, publishHourlyStatus, registerHourlyActions, hourRows } from './hourlyModel.js'
 import { askQuestion } from './insights.js'
 import HourlyDesktop from './desktop/HourlyDesktop.jsx'
+import { hourlyCsv } from './desktop/desktopModel.js'
 import HourlyMobile from './mobile/HourlyMobile.jsx'
 import ProductDrawer from './ProductDrawer.jsx'
 
@@ -25,6 +26,17 @@ export default function D2CHourlyPage({ canAsk = false }) {
 
   useEffect(() => { publishHourlyStatus({ cutoff: fresh?.cutoff || null, error, isToday, date, at, loading }) }, [fresh, error, isToday, date, at, loading])
   useEffect(() => () => publishHourlyStatus({ cutoff: null, error: null }), [])
+  // Header Refresh + strip Export (desktop shell): always act on the latest data.
+  useEffect(() => registerHourlyActions({
+    reload,
+    exportCsv: () => {
+      if (!shown) return
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob(['﻿' + hourlyCsv(shown, rows)], { type: 'text/csv' }))
+      a.download = `d2c_hourly_full_${shown.date}${shown.sub ? `_${shown.sub}` : ''}.csv`
+      a.click(); URL.revokeObjectURL(a.href)
+    },
+  }), [reload, shown, rows])
 
   const onAsk = useCallback(d => navigateAction({ page: 'ask' }, { q: askQuestion(d) }), [])
   const onOpenInventory = useCallback(() => { setProduct(null); navigateAction({ page: 'inventory', sub: 'health' }) }, [])

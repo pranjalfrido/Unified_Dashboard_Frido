@@ -57,6 +57,9 @@ function estTipFor(name, o, view) {
 
 // One Sales channel tab for the new desktop layout: the Overall template, scoped to the channel.
 // subTabs: { opts: [{ id, label, active }], onPick(id) } — D2C Overall/MyFrido/Mobility, Amazon Overall/Seller Central/Vendor Central, Offline groups; SalesPage supplies the handlers so they keep working as before.
+// The channel page's look (sub-tab row, pills): also used by Sales > D2C > Hourly's sub-tab row.
+export { CSS as CHANNEL_TAB_CSS }
+
 export default function ChannelTabV2({ id, data, filters, prevState, logos, subTabs = null, offlineSub, amzView, onOpenAnalysis, renderMatrix, catDailyFetch, reasonsNode = null }) {
   const c = CHANNELS[id]
   const d2cSub = id === 'shopify' ? d2cSubOf(filters) : null

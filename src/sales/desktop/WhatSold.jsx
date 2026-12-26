@@ -30,24 +30,46 @@ const CSS = `
 .ws .lst{display:flex;flex-direction:column;min-height:0}.ws .lst .bs{flex:none}.ws .lst::-webkit-scrollbar{width:4px}.ws .lst::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
 `
 const pt = v => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} pt`)
+// Shared with Sales > D2C > Hourly (Traffic mix, Payment mix, Best sellers): the look, the two stacked mix bars and one best-seller row.
+export { CSS as WHATSOLD_CSS, SHADES as MIX_SHADES }
+
+// prev: [{ name, share }] or null (no comparison) · cur: the same for this period. A label is written only when it fits its segment;
+// the tooltip always carries it.
+export function MixRows({ prev, prevLabel, cur, curLabel }) {
+  const bref = useRef(null)
+  const [bw, setBw] = useState(380)
+  useEffect(() => { const el = bref.current; if (!el) return; const ro = new ResizeObserver(([x]) => setBw(x.contentRect.width)); ro.observe(el); return () => ro.disconnect() }, [])
+  const bar = (list, first) => <div className="mixb" ref={first ? bref : null}>{list.map((c, i) => <span key={c.name} style={{ width: `${c.share}%`, background: SHADES[Math.min(i, SHADES.length - 1)] }} title={`${c.name} ${c.share.toFixed(1)}%`}>{c.share / 100 * bw > c.name.length * 6.8 + 18 ? c.name : ''}</span>)}</div>
+  return <>
+    {prev && <div className="mixr"><span>{prevLabel}</span>{bar(prev, true)}</div>}
+    <div className="mixr"><span>{curLabel}</span>{bar(cur, !prev)}</div>
+  </>
+}
+
+// One best-seller row: rank, name, sub line, value, change pill (or "new"), bar.
+export function BestRow({ rank, name, sub, subTitle = sub, value, delta, isNew, bar, onClick = null, chip = null }) {
+  const inner = <>
+    <span className="rk">{rank}</span>
+    <div className="nm"><b title={name}>{name}{chip}</b><span title={subTitle}>{sub}</span></div>
+    <div className="vv"><b>{value}</b>{isNew ? <span className="new">new</span> : <Delta value={delta} />}</div>
+    <div className="bar"><i style={{ width: `${bar * 100}%` }} /></div>
+  </>
+  return onClick
+    ? <div className="bs click" role="button" tabIndex={0} onClick={onClick} onKeyDown={e => { if (e.key === 'Enter') onClick() }}>{inner}</div>
+    : <div className="bs">{inner}</div>
+}
 
 function Mix({ data, prevState }) {
   const [view, setView] = useState('category')
   const mix = useMemo(() => categoryMix(data), [data])
   const colour = name => SHADES[Math.min(SHADES.length - 1, mix.cur.findIndex(c => c.name === name))] || SHADES[SHADES.length - 1]
-  const bref = useRef(null)
-  const [bw, setBw] = useState(380)
-  useEffect(() => { const el = bref.current; if (!el) return; const ro = new ResizeObserver(([x]) => setBw(x.contentRect.width)); ro.observe(el); return () => ro.disconnect() }, [])
-  // a label is written only when it fits its segment; the tooltip always carries it
-  const bar = (list, first) => <div className="mixb" ref={first ? bref : null}>{list.map((c, i) => <span key={c.name} style={{ width: `${c.share}%`, background: SHADES[Math.min(i, SHADES.length - 1)] }} title={`${c.name} ${c.share.toFixed(1)}%`}>{c.share / 100 * bw > c.name.length * 6.8 + 18 ? c.name : ''}</span>)}</div>
   return (
     <section className="card ws" aria-label="Category mix">
       <style>{CSS}</style>
       <div className="ct"><div><h3>Category mix</h3><span className="s">how each category's share shifted</span></div><Seg label="Category view" value={view} onChange={setView} options={[['category', 'Category'], ['sub', 'Sub-category']]} /></div>
       <div className="stk">
         <div className={`pane${view === 'category' ? '' : ' off'}`} aria-hidden={view !== 'category'}>
-          {!data.noPrev && <div className="mixr"><span>{prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'Previous'}</span>{bar(mix.prev, true)}</div>}
-          <div className="mixr"><span>This period</span>{bar(mix.cur, !!data.noPrev)}</div>
+          <MixRows prev={data.noPrev ? null : mix.prev} prevLabel={prevState?.pr ? fmtDateRangeHuman(prevState.pr.start, prevState.pr.end, { withYear: false }) : 'Previous'} cur={mix.cur} curLabel="This period" />
           {data.noPrev && <p className="why" style={{ color: '#76807b' }}>The previous period for this sub-channel is not loaded yet (it appears after the next data refresh), so share changes are not shown.</p>}
           {mix.biggestGain && <p className="why">{mix.biggestGain.name} gained the most share ({pt(mix.biggestGain.shareChange)}){mix.biggestLoss ? `; ${mix.biggestLoss.name} lost the most (${pt(mix.biggestLoss.shareChange)})` : ''}.</p>}
           <table>
@@ -84,14 +106,7 @@ function Best({ data, prevState }) {
   const pane = (id, b) => (
     <div className={`pane${kind === id ? '' : ' off'}`} aria-hidden={kind !== id} key={id}>
       <div className="lst">
-        {b.rows.map((r, i) => (
-          <div className="bs" key={r.key}>
-            <span className="rk">{i + 1}</span>
-            <div className="nm"><b title={r.name}>{r.name}</b><span title={r.sub}>{r.sub}{id === 'products' ? ` · ${r.share.toFixed(1)}% of gross` : ''}</span></div>
-            <div className="vv"><b>{fmt(r.rev)}</b>{r.isNew ? <span className="new">new</span> : <Delta value={r.delta} />}</div>
-            <div className="bar"><i style={{ width: `${r.bar * 100}%` }} /></div>
-          </div>
-        ))}
+        {b.rows.map((r, i) => <BestRow key={r.key} rank={i + 1} name={r.name} sub={`${r.sub}${id === 'products' ? ` · ${r.share.toFixed(1)}% of gross` : ''}`} subTitle={r.sub} value={fmt(r.rev)} delta={r.delta} isNew={r.isNew} bar={r.bar} />)}
       </div>
       <div className="foot" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Top 10 = <b>{b.topShare.toFixed(0)}%</b> of gross</span><span><b style={{ color: '#c0392b' }}>{b.fell}</b> fell · <b style={{ color: '#1f8a4c' }}>{b.grew}</b> grew</span></div>
     </div>

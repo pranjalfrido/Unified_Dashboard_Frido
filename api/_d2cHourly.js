@@ -113,12 +113,12 @@ const ts = v => (v == null ? null : (v.value ?? v))
 
 // Raw query rows → page payload. Pure (unit-tested in src/sales/d2c/hourly/d2cHourly.test.js).
 export function shapeHourly({ date, sub, isToday }, r) {
-  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, rev: 0, orders: 0, units: 0, cRev: 0, cOrders: 0, prevRev: 0, prevOrders: 0, prevUnits: 0 }))
+  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, rev: 0, orders: 0, units: 0, cRev: 0, cOrders: 0, prevRev: 0, prevOrders: 0, prevUnits: 0, prevCRev: 0, prevCOrders: 0 }))
   for (const x of r.hourly || []) {
     const h = hours[n(x.hr)]
     if (!h) continue
     if (x.day === 'cur') Object.assign(h, { rev: n(x.rev), orders: n(x.orders), units: n(x.units), cRev: n(x.c_rev), cOrders: n(x.c_orders) })
-    else Object.assign(h, { prevRev: n(x.rev), prevOrders: n(x.orders), prevUnits: n(x.units) })
+    else Object.assign(h, { prevRev: n(x.rev), prevOrders: n(x.orders), prevUnits: n(x.units), prevCRev: n(x.c_rev), prevCOrders: n(x.c_orders) })
   }
   const tot = ws => (r.payment || []).filter(x => ws.includes(x.w)).reduce((a, x) => ({ rev: a.rev + n(x.rev), orders: a.orders + n(x.orders), units: a.units + n(x.units), cRev: a.cRev + n(x.c_rev), cOrders: a.cOrders + n(x.c_orders) }), { rev: 0, orders: 0, units: 0, cRev: 0, cOrders: 0 })
   const withAov = t => ({ ...t, aov: t.orders ? t.rev / t.orders : 0 })
@@ -149,6 +149,10 @@ export function shapeHourly({ date, sub, isToday }, r) {
   }
   const products = [...allProducts].sort((a, b) => b.rev - a.rev).slice(0, 25)
     .map(({ key, title, family, variant, rev, orders, units, prevRev, prevUnits }) => ({ sku: key, title, family, variant, value: rev, orders, units, prevValue: prevRev, prevUnits, hours: ph.get(key) || null }))
+  // Top movers (desktop): the 50 products with the biggest ₹ change vs the comparison, either way, from every product
+  // (today's top 25 alone would miss a product that fell out of it).
+  const productMovers = allProducts.filter(p => p.rev !== p.prevRev).sort((a, b) => Math.abs(b.rev - b.prevRev) - Math.abs(a.rev - a.prevRev)).slice(0, 50)
+    .map(({ key, title, family, variant, rev, orders, units, prevRev, prevUnits }) => ({ sku: key, title, family, variant, value: rev, orders, units, prevValue: prevRev, prevUnits }))
   // Product families: variants (size / colour) of the same product title added up.
   const fam = new Map()
   for (const p of allProducts) {
@@ -162,7 +166,7 @@ export function shapeHourly({ date, sub, isToday }, r) {
     date, prevDate: prevDay(date), sub, isToday,
     cutoff: ts(meta.cutoff), latestOrderAt: ts(meta.latest),
     totals: { cur: withAov(tot(['cur'])), cmp: withAov(tot(['cmp'])), prevFull: withAov(tot(['cmp', 'rest'])) },
-    hours, payment, sources, products, productTotals, families,
+    hours, payment, sources, products, productMovers, productTotals, families,
   }
 }
 

@@ -50,6 +50,9 @@ const CSS = `
 .hc.rel{position:relative}.hc .olk{position:absolute;top:18px;right:22px;font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0;flex:none;white-space:nowrap}.hc .olk:hover{text-decoration:underline}
 `
 
+// The hero card's look, also used by Sales > D2C > Hourly's hero (same .hc markup, hourly numbers).
+export { CSS as HEADLINE_CSS }
+
 // cfg (opt-in, channel tabs): { kpis: [keys], ret: {value,status,limit}, extras, chKey, name, lab (headline label), info }
 export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST', cfg = null, showPace = true, onOpenSales = null, estimate = null }) {
   const { pr, prev, failed } = prevState
