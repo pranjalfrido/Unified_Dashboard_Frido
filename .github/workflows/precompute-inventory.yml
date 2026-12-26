@@ -87,6 +87,7 @@ jobs:
       # Pre-built answers of the three slowest read routes for their default requests (this month, last month), so a page
       # opens from a file instead of a 4-9 s query. Non-fatal: a route that fails keeps its previous file and the page uses the live route.
       - name: Generate pre-built API views (customer, return analysis, OOS)
+        id: api_views
         continue-on-error: true
         run: node scripts/generate-api-views.mjs
 
@@ -368,3 +369,11 @@ jobs:
         if: ${{ !cancelled() && steps.history_daily_check.outcome == 'failure' }}
         run: |
           echo "::error title=Inventory history daily check failed::Yesterday's close in production.inventory_daily_page or the history trend file failed its check (see the step above for which). Re-run by hand: node scripts/inventory-daily-page.mjs --check --health-close and node scripts/generate-inv-history-trend.mjs --check. A missing or stale close: node scripts/inventory-daily-page.mjs --repair --day <YYYY-MM-DD> (add --dry-run first)."
+
+      # The pre-built views step is non-fatal so the rest of the data still commits, but a failure must not pass quietly:
+      # 22-25 Dec 2026 the customer / return-analysis / OOS files were stuck for 3 days behind green runs. Last step: red run.
+      - name: Fail the run if the pre-built API views failed
+        if: ${{ !cancelled() && steps.api_views.outcome == 'failure' }}
+        run: |
+          echo "::error title=Pre-built API views NOT updated::public/customer-data.json, return-analysis-data.json or oos-data.json was not rewritten this run (see the 'Generate pre-built API views' step for which and why). The pages fall back to the live routes; NavAI reads these files. Reproduce locally: node scripts/generate-api-views.mjs"
+          exit 1
