@@ -4,9 +4,10 @@ import { C } from '../utils.js'
 import { rsTotal } from '../responsive/phoneMoney.js'
 import { Card } from '../responsive/CardKit.jsx'
 import BottomSheet from '../responsive/BottomSheet.jsx'
+import { CardState } from '../shell/Skeleton.jsx'
 import BurnUpChart from './plan/BurnUpChart.jsx'
 import { monthBounds, MONTH_NAMES } from './targetModel.js'
-import { topSplit, monthShort, monthLong, leverLines, LEVER_TARGET, num } from './phone/phoneHelpers.js'
+import { topSplit, monthLong, leverLines, LEVER_TARGET, num } from './phone/phoneHelpers.js'
 import { Stat, GapRows, ChannelList, ProductList, LeverList, StockList, ProfitCard, YearBars } from './phone/PhoneSections.jsx'
 
 const M = C.m
@@ -22,18 +23,20 @@ function Calm({ title, text }) {
   )
 }
 
-export default function TargetPlanPhone({ ym, plan, status, access, targets, setYm, onOpenPage, hasTargets }) {
+export default function TargetPlanPhone({ ym, plan, status, access, setYm, onOpenPage, hasTargets }) {
   const [sheet, setSheet] = useState(null) // { kind: 'months' | 'channels' | 'products' | 'lever', lever? }
   const close = () => setSheet(null)
   if (status === 'error') return <Calm title="Could not load the plan" text="Something went wrong while building this month. Pull to refresh or try again in a moment." />
   if (status !== 'ready' || !plan) {
-    if (status === 'loading' || (!plan && hasTargets === false)) return <Calm title="Loading the plan" text="Getting this month's numbers..." />
+    if (status === 'loading' || (!plan && hasTargets === false)) {
+      // Every section keeps its place and shows the shared phone skeleton until its numbers arrive (heights = the loaded sections').
+      return <div className="page-scroll" style={wrap} aria-busy="true">{[['hero', 435], ['list', 332], ['list', 501], ['list', 624], ['list', 608], ['chart', 244]].map(([shape, h], i) => <div key={i} style={{ height: h, flexShrink: 0, overflow: 'hidden', borderRadius: 18 }}><CardState m loading shape={shape} height={h} label="Loading the plan" /></div>)}</div>
+    }
     return <Calm title={`No target for ${monthLong(ym)}`} text="A net revenue target has not been set for this month. Pick another month once targets are loaded." />
   }
   const p = plan.proj, closed = plan.closed
   const tag = TAG[plan.status]
   const channels = topSplit(plan.channels), products = topSplit(plan.products)
-  const months = Object.keys(targets?.months || {}).sort()
   const pick = m => { close(); if (m !== ym) setYm(m) }
   const nextDim = monthBounds(plan.next).dim
   const lever = sheet?.kind === 'lever' ? sheet.lever : null
@@ -42,16 +45,11 @@ export default function TargetPlanPhone({ ym, plan, status, access, targets, set
 
   return (
     <div className="page-scroll" style={wrap}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <h1 style={{ margin: 0, fontSize: M.type.pageTitle, fontWeight: 700, color: M.ink }}>{closed ? 'Month review' : 'Target plan'} · {monthLong(ym)}</h1>
-        <button type="button" onClick={() => setSheet({ kind: 'months' })} aria-haspopup="dialog" aria-label={`Month: ${monthLong(ym)}. Change month`}
-          style={{ minHeight: 44, padding: '0 14px', borderRadius: 999, border: `1px solid ${M.line}`, background: '#fff', color: M.green, fontWeight: 700, fontSize: 13.5, fontFamily: 'var(--font)', cursor: 'pointer' }}>{monthShort(ym)} ▾</button>
-      </div>
 
       <Card>
         {tag && <span style={{ display: 'inline-block', fontSize: 12, fontWeight: 700, color: tag[1], background: tag[2], borderRadius: 6, padding: '3px 8px' }}>{closed ? (plan.status === 'ahead' ? 'Beat target' : 'Missed target') : tag[0]}</span>}
         <div style={{ margin: '8px 0 2px', ...num }}>
-          <span style={{ fontSize: 30, fontWeight: 800, color: M.ink }}>{rsTotal(p.projected)}</span>
+          <span style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-.02em', color: M.ink }}>{rsTotal(p.projected)}</span>
           <span style={{ fontSize: 13.5, color: M.muted }}> of {rsTotal(p.target)}</span>
         </div>
         <div style={{ fontSize: 13.5, color: M.ink, ...num }}>
@@ -104,13 +102,6 @@ export default function TargetPlanPhone({ ym, plan, status, access, targets, set
       {access?.pnl && <ProfitCard profit={plan.profit} />}
       <YearBars plan={plan} onPick={pick} />
 
-      <BottomSheet open={sheet?.kind === 'months'} onClose={close} title="Choose a month" subtitle="Months with a net revenue target">
-        {months.map(m => (
-          <button key={m} type="button" onClick={() => pick(m)} style={{ display: 'flex', width: '100%', minHeight: 48, alignItems: 'center', justifyContent: 'space-between', background: 'none', border: 'none', borderTop: `1px solid ${M.line}`, fontFamily: 'var(--font)', fontSize: 14.5, fontWeight: m === ym ? 700 : 500, color: m === ym ? M.green : M.ink, cursor: 'pointer', padding: 0, ...num }}>
-            <span>{monthLong(m)}</span><span>{rsTotal(targets.months[m])}</span>
-          </button>
-        ))}
-      </BottomSheet>
       <BottomSheet open={sheet?.kind === 'channels'} onClose={close} title="All channels" subtitle={`${monthLong(ym)}, worst first`}>
         <ChannelList rows={channels.all} closed={closed} />
       </BottomSheet>

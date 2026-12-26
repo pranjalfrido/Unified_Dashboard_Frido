@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { setPlanHeader } from './planHeader.js'
+import { downloadPlanCsv } from './plan/download.js'
 import { useTargets } from './useTargets.js'
 import { useTargetPlan } from './useTargetPlan.js'
 import { ymOf } from './targetModel.js'
@@ -18,6 +20,14 @@ export default function TargetPlanRoute({ access, search, navigate, prevLoaders,
     return targets?.months?.[ymOf(today)] ? ymOf(today) : Object.keys(targets?.months || {}).sort()[0] || ymOf(today)
   }, [search, targets, today])
   const { plan, status } = useTargetPlan({ ym, targets: allowed ? targets : null, access, prevLoaders })
+  const monthKey = Object.keys(targets?.months || {}).sort().join(',')
+  const ready = status === 'ready' && !!plan
+  // The app's standard header shows the month picker and Export (laptop); the page itself has no header of its own.
+  useEffect(() => {
+    if (!allowed) return undefined
+    setPlanHeader({ ym, months: monthKey ? monthKey.split(',') : [], setYm: m => navigate(`/target-plan?month=${m}`, { replace: true }), ready, onExport: () => plan && downloadPlanCsv(plan) })
+    return () => setPlanHeader(null)
+  }, [allowed, ym, monthKey, ready, plan, navigate])
   if (!allowed) return <NoAccess phone={phone} />
   const setYm = m => navigate(`/target-plan?month=${m}`, { replace: true })
   const props = { ym, plan, status, access, targets, today, setYm, onBack: () => navigate('/overview'), onOpenPage, hasTargets: !!targets }

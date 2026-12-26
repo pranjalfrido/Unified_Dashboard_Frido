@@ -44,23 +44,30 @@ export function groupByProduct(items) {
 }
 
 // 1) Push spare-stock, high-margin products (Marketing; ads access).
+// The rule is applied per PRODUCT (category + sub-category, all its SKUs together): ready stock ÷ daily sales >= minDoi days AND spare units
+// (ready stock above daysLeft + keep-cover days of sales, summed over the SKUs) >= minSpare. A product under either is not listed.
 export function pushLever({ invSkus, skuRows, daysLeft, roasBySku = null, rules = LEVER_RULES }) {
-  const net = skuNet(skuRows); let items = []
+  const net = skuNet(skuRows), prods = new Map()
   for (const s of invSkus || []) {
     if (isNonPushable(s)) continue
-    const n = net[s.sku]; if (!n || n.netPerUnit <= 0) continue
-    const avg = num(s.avgSale), rtd = num(s.rtdInvt)
-    if (avg <= 0 || num(s.doi) < rules.pushMinDoi) continue
-    if (Math.max(0, rtd - avg * (daysLeft + rules.keepCoverDays)) < rules.pushMinSpare) continue
-    if (roasBySku && !(num(roasBySku[s.sku]) > rules.roasMin)) continue
-    const spare = Math.max(0, rtd - avg * (daysLeft + rules.keepCoverDays))
-    const units = Math.min(avg * rules.pushUplift * daysLeft, spare)
-    if (units <= 0) continue
-    items.push({ sku: s.sku, category: s.category, subCategory: s.subCategory, doi: s.doi, units: Math.round(units), value: units * n.netPerUnit })
+    const avg = num(s.avgSale), rtd = num(s.rtdInvt); if (avg <= 0) continue
+    const k = `${s.category || ''}::${s.subCategory || s.sku}`, e = prods.get(k) || { category: s.category, subCategory: s.subCategory, sku: s.sku, avg: 0, rtd: 0, spare: 0, units: 0, value: 0, skus: [], topValue: 0 }
+    e.avg += avg; e.rtd += rtd
+    const spare = Math.max(0, rtd - avg * (daysLeft + rules.keepCoverDays)), n = net[s.sku]
+    e.spare += spare
+    if (spare > 0 && n && n.netPerUnit > 0 && (!roasBySku || num(roasBySku[s.sku]) > rules.roasMin)) {
+      const units = Math.min(avg * rules.pushUplift * daysLeft, spare), value = units * n.netPerUnit
+      e.units += units; e.value += value; e.skus.push({ sku: s.sku, units: Math.round(units), value, doi: s.doi })
+      if (value > e.topValue) { e.topValue = value; e.sku = s.sku }
+    }
+    prods.set(k, e)
   }
-  items = groupByProduct(items)
+  const items = [...prods.values()]
+    .filter(e => e.value > 0 && e.rtd / e.avg >= rules.pushMinDoi && e.spare >= rules.pushMinSpare)
+    .map(e => ({ ...e, doi: e.rtd / e.avg, spare: Math.round(e.spare), units: Math.round(e.units) }))
+    .sort((a, b) => b.value - a.value)
   return { id: 'push', owner: 'Marketing', needs: 'ads', groups: [], label: 'Push spare-stock, high-margin products', value: items.reduce((s, i) => s + i.value, 0), items,
-    method: `Products with ${rules.pushMinDoi}+ days of stock: +${rules.pushUplift * 100}% on today's daily sales for the ${daysLeft} days left, limited to stock above ${rules.keepCoverDays} days of cover, × the product's own net per unit this month.${roasBySku ? ' Only products with ROAS above break-even.' : ''} Spare covers and raw materials are never pushed.` }
+    method: `Products with ${rules.pushMinDoi}+ days of stock and at least ${rules.pushMinSpare} spare units (stock above ${daysLeft + rules.keepCoverDays} days of cover), checked for the whole product: +${rules.pushUplift * 100}% on today's daily sales for the ${daysLeft} days left, limited to the spare stock, × the product's own net per unit this month.${roasBySku ? ' Only products with ROAS above break-even.' : ''} Spare covers and raw materials are never pushed.` }
 }
 
 // 2) Unblock stock on top sellers (Supply; inventory access): transfers / raw stock not ready.

@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { buildPlan, productsDown, stockToPlan, planScale } from './planModel.js'
-import { pushLever, groupByProduct } from './leverModel.js'
+import { pushLever, groupByProduct, LEVER_RULES } from './leverModel.js'
 import { targetAccess } from './targetAccess.js'
-import { stockLabel, rs, crPlain } from './plan/format.js'
+import { stockLabel, rs, crPlain, leverLine } from './plan/format.js'
 import { rsTotal } from '../responsive/phoneMoney.js'
 import TargetPlanDesktop from './TargetPlanDesktop.jsx'
 import TargetPlanPhone from './TargetPlanPhone.jsx'
@@ -50,16 +50,25 @@ describe('review 1: phone and laptop show the same numbers', () => {
   })
 })
 
+const num0 = v => (typeof v === 'number' ? v : 0)
 describe('review 4: push lever', () => {
   it('lists a product once (two SKUs of one product), counts products, and applies the proposed minimums', () => {
     const l = pushLever({ invSkus: inv, skuRows: month(13).skuRows, daysLeft: 18 })
     expect(l.items.filter(i => i.subCategory === 'Travel Neck Pillow')).toHaveLength(1)
     expect(l.items[0].skus).toHaveLength(2); expect(l.items[0].units).toBe(l.items[0].skus.reduce((s, k) => s + k.units, 0))
-    // below the minimum spare units: out
-    const small = inv.map(s => ({ ...s, rtdInvt: 20 * (18 + 30) + 50 })) // 50 spare units each: under the minimum of 100
-    expect(pushLever({ invSkus: small, skuRows: month(13).skuRows, daysLeft: 18 }).items).toEqual([])
-    // under 30 days of stock: out
-    expect(pushLever({ invSkus: inv.map(s => ({ ...s, doi: 20 })), skuRows: month(13).skuRows, daysLeft: 18 }).items).toEqual([])
+    // product level: two SKUs with 40 spare units each = 80 for the product: under the minimum of 100, out
+    const small = inv.map(s => ({ ...s, rtdInvt: num0(s.avgSale) * (18 + 30) + 40 }))
+    const sm = pushLever({ invSkus: small, skuRows: month(13).skuRows, daysLeft: 18 })
+    expect(sm.items.filter(i => i.subCategory === 'Travel Neck Pillow')).toEqual([])
+    // the same two SKUs with 60 spare each = 120 for the product: in, and the product shows its spare units
+    const ok = inv.map(s => ({ ...s, rtdInvt: num0(s.avgSale) * (18 + 30) + 60 }))
+    const it = pushLever({ invSkus: ok, skuRows: month(13).skuRows, daysLeft: 18 }).items.find(i => i.subCategory === 'Travel Neck Pillow')
+    expect(it).toBeTruthy(); expect(it.spare).toBe(120)
+    // under 30 days of stock for the product: out
+    expect(pushLever({ invSkus: inv.map(s => ({ ...s, rtdInvt: num0(s.avgSale) * 20 })), skuRows: month(13).skuRows, daysLeft: 18 }).items).toEqual([])
+    // nothing qualifies: ₹0 and the empty line says so
+    const none = pushLever({ invSkus: small, skuRows: month(13).skuRows, daysLeft: 18, rules: { ...LEVER_RULES, pushMinSpare: 1e9 } })
+    expect(none.value).toBe(0); expect(leverLine(none)).toBe('No product has enough spare stock to push.')
   })
   it('groupByProduct sums SKUs and sorts by value', () => {
     const g = groupByProduct([{ sku: 'a', category: 'X', subCategory: 'P', units: 1, value: 5 }, { sku: 'b', category: 'X', subCategory: 'P', units: 2, value: 7 }, { sku: 'c', category: 'X', subCategory: 'Q', units: 1, value: 20 }])
