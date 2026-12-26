@@ -320,6 +320,9 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
     const a = adsRangeAnswer(snap, range, norm.text, now);
     return a.ok ? { ...a, metric, scope, key: `${key}|ads-daily` } : { ...a, metric, scope, range };
   }
+  // a courier missing from a loaded, fresh courier table for this range had 0 forward shipments: said in code, the same way for
+  // every phrasing (26 Dec 2026 scorecard: the agent headlined "4.0% — ElasticRun, the largest of 8" or the all-courier FASR)
+  if (!entry && range && scope.startsWith('courier:')) { const z = zeroCourierAnswer(snap, metric, scope, range, now); if (z) return { ok: true, text: z.text, metric, scope, range, entry: z.entry, key: `${key}|zero`, zeroCourier: true }; }
   if (!entry) return { ok: false, reason: `not in snapshot: ${key}`, metric, scope, range };
   // Carried month-end entries are not served: shipment statuses (delivered, RTO, NDR …) keep moving for weeks after the
   // month closes (Nov NDR: 21.55 % in the 1 Dec file, 22.2 % on the live page later). The agent fetches them live.
@@ -334,6 +337,33 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
   }
   if (metric === 'critical_low_skus' && snap.inventory?.rows?.length) return { ok: true, text: criticalLowAnswer(entry, snap.inventory, norm.text, q.full), metric, scope, range, entry, key };
   return { ok: true, text: formatAnswer(metric, scope, entry), metric, scope, range, entry, key };
+}
+
+const COURIER_NAME = { bluedart: 'Bluedart', delhivery: 'Delhivery', shadowfax: 'Shadowfax', xpressbees: 'Xpressbees', ekart: 'Ekart', dtdc: 'DTDC', ecomexpress: 'Ecom Express', amazonshipping: 'Amazon Shipping', shiprocket: 'Shiprocket', smartr: 'Smartr', porter: 'Porter' };
+// → { text, entry } when the courier table for the range is in the snapshot (2+ couriers, fresh, not a month-end copy) and
+// the asked courier is not in it; else null (the agent answers).
+export function zeroCourierAnswer(snap, metric, scope, range, now = new Date()) {
+  const tail = `|${range.start}..${range.end}`;
+  const all = snap.entries[entryKey(metric, 'forward', range.start, range.end)];
+  if (!all || all.carried || entryAge(snap, all, now).stale) return null;
+  const peers = Object.entries(snap.entries).filter(([k, e]) => k.startsWith('shipments|courier:') && k.endsWith(tail) && e && !e.carried && Number(e.v) > 0)
+    .map(([k, e]) => ({ id: k.split('|')[1].slice(8), name: e.courier || k.split('|')[1].slice(8), n: Number(e.v) }));
+  const id = scope.slice(8);
+  if (peers.length < 2 || peers.some(p => p.id === id)) return null;
+  peers.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const m = METRICS[metric];
+  const name = COURIER_NAME[id] || id;
+  const when = rangeLabel(range.start, range.end);
+  const what = metric === 'shipments' ? '' : `, so its ${m.label} can't be calculated`;
+  const text = [
+    `**${name}: 0 forward shipments** · ${when}${what} — it is not in the courier table on Logistics → Performance for this period.`,
+    '',
+    metric === 'shipments' ? `All couriers: ${fmtValue(all.v, 'count')} forward shipments.` : `All couriers: ${m.label} ${fmtValue(all.v, all.unit || m.unit)}${all.note ? ` (${all.note})` : ''}.`,
+    `Couriers with shipments (${peers.length}): ${peers.slice(0, 8).map(p => `${p.name} ${fmtValue(p.n, 'count')}`).join(' · ')}${peers.length > 8 ? ` · +${peers.length - 8} more` : ''}.`,
+    '',
+    `Source: ${all.page || m.page} · data as of ${istTime(all.asOf)}.`,
+  ].join('\n');
+  return { text, entry: all };
 }
 
 // Ad spend for any range inside the Ads page's rolling file (item B11, 24 Dec 2026): ONE total = Σ platform spend over the
