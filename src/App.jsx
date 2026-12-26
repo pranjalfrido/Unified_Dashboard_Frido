@@ -5479,7 +5479,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         menu: { title: `Ads · ${chLabel}`, items: [{ id: 'refresh', label: 'Refresh data', onSelect: onRefresh }] },
         chips, activeChip: active, onChip: id => { if (id !== active) setAdsSelPlatform(id === 'All' ? null : id) } })
     }
-    if (page === 'target-plan') return H({ onBack: () => navigate('/overview'), backLabel: 'Overview', title: 'Target plan' })
+    if (page === 'target-plan') return H({ onBack: () => setPage('overview'), backLabel: 'Overview', title: 'Target plan' })
     if (page === 'profile') {
       // PROFILE_MOBILE_PROMPT.md: ⋯ holds Theme and Sign out; ProfilePage handles them.
       const send = detail => () => window.dispatchEvent(new CustomEvent('profile:menu', { detail }))
