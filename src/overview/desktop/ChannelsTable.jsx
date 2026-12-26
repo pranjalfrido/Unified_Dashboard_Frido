@@ -10,7 +10,7 @@ import { channelReturnPcts, channelReturnParts } from './overviewDesktopData.js'
 import { todayIST } from './salesTrendData.js'
 import { salesMetrics } from '../overviewMetrics.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
-import HourlyLink from '../../sales/d2cHourly/HourlyLink.jsx'
+import HourlyLink from '../../sales/d2c/hourly/HourlyLink.jsx'
 import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 

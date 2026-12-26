@@ -43,6 +43,7 @@ const branch = (table, store) => `
     (SELECT NULLIF(LOWER(TRIM(na.value)), '') FROM UNNEST(note_attributes) na WHERE LOWER(na.name) = 'utm_source' LIMIT 1) AS utm_source,
     source_name,
     ARRAY(SELECT AS STRUCT COALESCE(NULLIF(TRIM(li.sku), ''), li.title) AS sku, CONCAT(COALESCE(li.title, ''), IF(COALESCE(TRIM(li.variant_title), '') = '', '', CONCAT(' · ', li.variant_title))) AS title,
+            COALESCE(li.title, '') AS family, NULLIF(TRIM(li.variant_title), '') AS variant,
             CAST(COALESCE(li.quantity, 0) AS INT64) AS qty,
             COALESCE(SAFE_CAST(li.price AS NUMERIC), 0) * COALESCE(li.quantity, 0) - COALESCE(SAFE_CAST(li.total_discount AS NUMERIC), 0) AS value
           FROM UNNEST(line_items) li) AS lines
@@ -81,8 +82,14 @@ export const HOURLY_QUERIES = {
     FROM ow GROUP BY w, payment_type`,
   sources: `SELECT w, COALESCE(utm_source, CONCAT('~', COALESCE(NULLIF(source_name, ''), 'unknown'))) AS source, COUNT(*) AS orders, SUM(rev) AS rev
     FROM ow GROUP BY w, source`,
-  products: `SELECT w, l.sku, ANY_VALUE(l.title) AS title, SUM(l.qty) AS units, SUM(l.value) AS value, COUNT(DISTINCT name) AS orders
+  products: `SELECT w, l.sku, ANY_VALUE(l.title) AS title, ANY_VALUE(l.family) AS family, ANY_VALUE(l.variant) AS variant,
+      SUM(l.qty) AS units, SUM(l.value) AS value, COUNT(DISTINCT name) AS orders
     FROM ow, UNNEST(lines) l GROUP BY w, l.sku`,
+  // Hour by hour for today's top 25 SKUs (the product drawer): day = cur / prev, whole days.
+  product_hours: `SELECT day, hr, l.sku, SUM(l.qty) AS units, SUM(l.value) AS value
+    FROM ow, UNNEST(lines) l
+    WHERE l.sku IN (SELECT l2.sku FROM ow o2, UNNEST(o2.lines) l2 WHERE o2.w = 'cur' GROUP BY l2.sku ORDER BY SUM(l2.value) DESC LIMIT 25)
+    GROUP BY day, hr, l.sku`,
   meta: `SELECT (SELECT c FROM cut) AS cutoff, (SELECT MAX(created_at) FROM o WHERE day = 'cur') AS latest, (SELECT COUNT(*) FROM o WHERE day = 'cur') AS cur_orders`,
 }
 
@@ -104,7 +111,7 @@ export const sourceLabel = s => {
 const n = v => (v == null ? 0 : Number(v) || 0)
 const ts = v => (v == null ? null : (v.value ?? v))
 
-// Raw query rows → page payload. Pure (unit-tested in src/sales/d2cHourly/d2cHourly.test.js).
+// Raw query rows → page payload. Pure (unit-tested in src/sales/d2c/hourly/d2cHourly.test.js).
 export function shapeHourly({ date, sub, isToday }, r) {
   const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, rev: 0, orders: 0, units: 0, cRev: 0, cOrders: 0, prevRev: 0, prevOrders: 0, prevUnits: 0 }))
   for (const x of r.hourly || []) {
@@ -129,15 +136,33 @@ export function shapeHourly({ date, sub, isToday }, r) {
   const ORDER = ['Prepaid', 'COD', 'Partial COD']
   const payment = by(r.payment, x => x.payment_type).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
   const sources = by(r.sources, x => x.source).sort((a, b) => b.rev - a.rev || b.prevRev - a.prevRev).map(e => ({ ...e, ...sourceLabel(e.key) }))
-  const products = by(r.products, x => x.sku, x => ({ title: x.title || x.sku, units: 0, prevUnits: 0 }))
-    .sort((a, b) => b.rev - a.rev).slice(0, 25)
-    .map(({ key, title, rev, orders, units, prevRev, prevUnits }) => ({ sku: key, title, value: rev, orders, units, prevValue: prevRev, prevUnits }))
+  const allProducts = by(r.products, x => x.sku, x => ({ title: x.title || x.sku, family: x.family || x.title || x.sku, variant: x.variant || null, units: 0, prevUnits: 0 }))
+  // Share base for products = line value of every product sold (not just the top 25).
+  const productTotals = allProducts.reduce((a, p) => ({ value: a.value + p.rev, prevValue: a.prevValue + p.prevRev, units: a.units + p.units, prevUnits: a.prevUnits + p.prevUnits }), { value: 0, prevValue: 0, units: 0, prevUnits: 0 })
+  const ph = new Map()
+  for (const x of r.product_hours || []) {
+    const e = ph.get(x.sku) || { v: Array(24).fill(0), u: Array(24).fill(0), pv: Array(24).fill(0), pu: Array(24).fill(0) }
+    const h = n(x.hr)
+    if (h < 0 || h > 23) continue
+    if (x.day === 'cur') { e.v[h] += n(x.value); e.u[h] += n(x.units) } else { e.pv[h] += n(x.value); e.pu[h] += n(x.units) }
+    ph.set(x.sku, e)
+  }
+  const products = [...allProducts].sort((a, b) => b.rev - a.rev).slice(0, 25)
+    .map(({ key, title, family, variant, rev, orders, units, prevRev, prevUnits }) => ({ sku: key, title, family, variant, value: rev, orders, units, prevValue: prevRev, prevUnits, hours: ph.get(key) || null }))
+  // Product families: variants (size / colour) of the same product title added up.
+  const fam = new Map()
+  for (const p of allProducts) {
+    const e = fam.get(p.family) || { family: p.family, value: 0, prevValue: 0, units: 0, prevUnits: 0, variants: 0 }
+    e.value += p.rev; e.prevValue += p.prevRev; e.units += p.units; e.prevUnits += p.prevUnits; if (p.rev || p.units) e.variants += 1
+    fam.set(p.family, e)
+  }
+  const families = [...fam.values()].filter(f => f.value || f.prevValue).sort((a, b) => b.value - a.value).slice(0, 25)
   const meta = (r.meta || [])[0] || {}
   return {
     date, prevDate: prevDay(date), sub, isToday,
     cutoff: ts(meta.cutoff), latestOrderAt: ts(meta.latest),
     totals: { cur: withAov(tot(['cur'])), cmp: withAov(tot(['cmp'])), prevFull: withAov(tot(['cmp', 'rest'])) },
-    hours, payment, sources, products,
+    hours, payment, sources, products, productTotals, families,
   }
 }
 

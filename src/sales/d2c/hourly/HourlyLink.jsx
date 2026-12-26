@@ -1,6 +1,6 @@
 // "Today's hourly sales" link to /sales/shopify/hourly. A real <a> (open in new tab works), routed in-app on a plain click.
 // stopPropagation so it can sit inside a clickable row/card without also firing the row's own click.
-import { navigateAction } from '../../actions/actionNav.js'
+import { navigateAction } from '../../../actions/actionNav.js'
 import { HOURLY_PATH, HOURLY_NAV } from './hourlyModel.js'
 
 export default function HourlyLink({ children = 'Hourly today', title = "Check today's hourly D2C sales", style, className }) {

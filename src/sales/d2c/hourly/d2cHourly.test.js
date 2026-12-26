@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { validateHourlyRequest, shapeHourly, sourceLabel, todayIST as apiToday } from '../../../api/_d2cHourly.js'
+import { validateHourlyRequest, shapeHourly, sourceLabel, todayIST as apiToday } from '../../../../api/_d2cHourly.js'
 import { hourRows, tableRows, withShare, pct, istHour, istClock, hourLabel, hourRange, todayIST } from './hourlyModel.js'
 
 // 25 Dec 2026, 19:01 IST

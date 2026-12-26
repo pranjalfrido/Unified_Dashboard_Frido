@@ -1,7 +1,8 @@
 // Sales > D2C > Today's hourly sales: client side of /api/bq { phase: 'd2c_hourly' } (api/_d2cHourly.js).
 // Pure helpers only, so they can be unit-tested without React.
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { authFetch } from '../../authFetch.js'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { authFetch } from '../../../authFetch.js'
 
 const API = import.meta.env?.VITE_API_URL || ''
 
@@ -115,3 +116,26 @@ export function hourHighlights(rows) {
   const drop = last.rev < last.prevRev ? last : null
   return { peak, gain, drop }
 }
+
+// ── Date + store live in the URL (?d=2026-12-24&store=Mobility) so the app header's date control and the page agree,
+// and a link can be shared. Anything invalid falls back to today / All D2C.
+export const HOURLY_STORES = [['', 'All D2C'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]
+export function useHourlyParams() {
+  const [sp, setSp] = useSearchParams()
+  const today = todayIST()
+  const d = sp.get('d')
+  const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today && d >= '2024-01-01' ? d : today
+  const st = sp.get('store')
+  const store = st === 'MyFrido' || st === 'Mobility' ? st : ''
+  const set = (k, v, blank) => setSp(prev => { const n = new URLSearchParams(prev); if (!v || v === blank) n.delete(k); else n.set(k, v); return n }, { replace: true })
+  return { date, store, today, isToday: date === today, setDate: v => set('d', v, today), setStore: v => set('store', v, '') }
+}
+
+// ── Sync status shared with the app header's Live pill (the page publishes, the header reads).
+let status = { cutoff: null, error: null, isToday: true, date: null, at: null, loading: false }
+const statusSubs = new Set()
+export function publishHourlyStatus(next) {
+  status = { ...status, ...next }
+  statusSubs.forEach(f => f())
+}
+export const useHourlyStatus = () => useSyncExternalStore(f => { statusSubs.add(f); return () => statusSubs.delete(f) }, () => status)
