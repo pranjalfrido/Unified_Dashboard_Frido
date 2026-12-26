@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest'
+import handler, { loadTargetsFile } from '../api/targets.js'
+import { requirementFor, isAllowed } from '../api/_permissionMap.js'
+import { existsSync } from 'node:fs'
+
+const client = ({ prof = { is_admin: false, is_active: true }, tabs = [] } = {}) => ({
+  auth: { getUser: async t => (t === 'good' ? { data: { user: { id: 'u1' } }, error: null } : { data: null, error: { message: 'bad' } }) },
+  from: table => ({ select: () => ({ eq: () => (table === 'user_profiles' ? { maybeSingle: async () => ({ data: prof, error: null }) } : Promise.resolve({ data: tabs.map(tab => ({ tab })), error: null })) }) }),
+})
+const mkRes = () => { const r = { code: 0, body: null, headers: {}, setHeader(k, v) { r.headers[k] = v }, status(c) { r.code = c; return r }, json(b) { r.body = b; return r } }; return r }
+const call = async (headers, c) => { const res = mkRes(); await handler({ method: 'GET', headers }, res, { admin: c }); return res }
+
+describe('/api/targets', () => {
+  it('no session / bad token -> 401, no numbers', async () => {
+    expect((await call({}, client())).code).toBe(401)
+    const r = await call({ authorization: 'Bearer nope' }, client()); expect(r.code).toBe(401); expect(r.body.months).toBeUndefined()
+  })
+  it('signed in without overview:targets -> 403 (Overview Sales alone is not enough)', async () => {
+    for (const tabs of [[], ['overview'], ['overview', 'overview:sales'], ['sales:all'], ['overview', 'ask']]) {
+      const r = await call({ authorization: 'Bearer good' }, client({ tabs })); expect(r.code).toBe(403); expect(r.body.months).toBeUndefined()
+    }
+  })
+  it('inactive -> 403; admin and a holder of overview:targets get the months', async () => {
+    expect((await call({ authorization: 'Bearer good' }, client({ prof: { is_admin: false, is_active: false } }))).code).toBe(403)
+    for (const c of [client({ prof: { is_admin: true, is_active: true } }), client({ tabs: ['overview', 'overview:targets'] })]) {
+      const r = await call({ authorization: 'Bearer good' }, c)
+      expect(r.code).toBe(200); expect(r.headers['Cache-Control']).toBe('no-store')
+      expect(Object.keys(r.body.months)).toHaveLength(12); expect(r.body.months['2027-01']).toBeGreaterThan(5e8)
+    }
+  })
+  it('the FY total is ₹774.5 Cr and the file is not in public/', () => {
+    const f = loadTargetsFile(), total = Object.values(f.months).reduce((s, v) => s + v, 0)
+    expect(total / 1e7).toBeCloseTo(774.46, 1)
+    expect(f.notes).toMatch(/netRevenueCalc/)
+    expect(existsSync(new URL('../public/net_revenue_2027.json', import.meta.url))).toBe(false)
+  })
+  it('the permission map ties the route to overview:targets', () => {
+    const { specs } = requirementFor('/api/targets')
+    expect(specs).toEqual(['overview:targets'])
+    expect(isAllowed(specs, { admin: false, tabs: ['overview', 'overview:sales'] })).toBe(false)
+    expect(isAllowed(specs, { admin: false, tabs: ['overview:targets'] })).toBe(true)
+    expect(isAllowed(specs, { admin: true, tabs: [] })).toBe(true)
+  })
+})

@@ -1,5 +1,7 @@
-import { PERMISSION_TREE, getAllLeafKeys } from '../permissionTree.js'
+import { PERMISSION_TREE, getAllLeafKeys as allLeafKeys, BULK_EXCLUDED_KEYS } from '../permissionTree.js'
 import { PULSE_WHITELIST } from './profileShared.js'
+
+const getAllLeafKeys = node => allLeafKeys(node).filter(k => !BULK_EXCLUDED_KEYS.includes(k)) // bulk buttons skip keys that are ticked one by one
 
 function PermChip({ node, tabs, setTabs }) {
   const sel = tabs.includes(node.key)
@@ -13,7 +15,7 @@ function PermChip({ node, tabs, setTabs }) {
         borderColor: sel ? 'rgba(31,90,61,.35)' : '#D5D0C4', background: sel ? 'rgba(31,90,61,.10)' : 'transparent',
         boxShadow: sel ? '0 0 8px 0 rgba(31,90,61,.18)' : 'none',
         color: sel ? '#1f5a3d' : '#4B534F' }}>
-      {sel ? '✓ ' : ''}{node.label}
+      {sel ? '✓ ' : ''}{node.label}{node.isNew && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, background: '#e3f3ea', color: '#1f5a3d' }}>NEW</span>}
     </button>
   )
 }

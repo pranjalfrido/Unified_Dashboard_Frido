@@ -12,6 +12,9 @@ export const PERMISSION_TREE = [
       { key: 'overview:customers', label: 'Overview: Customers' },
       { key: 'overview:inventory', label: 'Overview: Inventory snapshot' },
       { key: 'overview:logistics', label: 'Overview: Logistics' },
+      // Net revenue target card, Target plan page, target alerts (src/targets/targetAccess.js). Works together with the Sales section.
+      // Never granted by "Select all" (BULK_EXCLUDED_KEYS): it is ticked on purpose. Admins always have it.
+      { key: 'overview:targets',   label: 'Targets', isNew: true, hint: 'Net revenue target card, Target plan page, target alerts' },
     ],
   },
   {
@@ -188,3 +191,6 @@ export function getAllLeafKeys(node) {
 // Keys that open the Inventory Health tab (App.jsx hasHealth: 'inventory' or 'inventory:detail'). An alert whose nav is Inventory Health
 // is keyed to this list (any one grants it), so anyone who can open that page gets it — not to the bare leaf 'inventory'.
 export const INVENTORY_HEALTH_KEYS = ['inventory', 'inventory:detail']
+
+// Keys that the group "Select all" / "Remove all" buttons leave alone: they are ticked (or unticked) one by one.
+export const BULK_EXCLUDED_KEYS = ['overview:targets']

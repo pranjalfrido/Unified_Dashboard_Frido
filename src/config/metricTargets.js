@@ -506,3 +506,23 @@ export const ACTION_PRODUCT_COST = {
   fxMinInr: 100000,           // proposed: exchange-rate impact below this is ignored
   maxNames: 3,
 }
+
+// ── Not for sale: never pushed, scaled, discounted or counted as sellable excess ──
+// Business rule (Suraj, 26 Dec 2026): spare covers and raw materials are never pushed for sale. Names are matched exactly (case-insensitive)
+// against the category / sub-category names in the stock snapshot (inv-data.json) and the sales rows (skuRows). Matched in the data:
+//   category    "Sparepart (Chair & Mobility)"
+//   sub-category (spare covers) "Deep Sleep Pillow Cover", "Latex Pillow Cover - Cooling Cover", "Latex Pillow Cover - Organic Cotton Cover",
+//                "Wedge Cover", "Wedge Plus Cushion Cover"
+// No category or sub-category named "Raw materials" exists in the finished-goods data (raw stock is a column, rawInvt); a name containing
+// "raw material" is matched anyway so it is covered if one appears. Cast Covers, Mattress Protector and Joystick Cover are sold products and are NOT listed.
+// Supply-side items (raw stock not ready, raw material shortage) keep using these SKUs.
+export const NON_PUSHABLE_CATEGORIES = [
+  'Sparepart (Chair & Mobility)', 'Spare covers', 'Raw materials',
+  'Deep Sleep Pillow Cover', 'Latex Pillow Cover - Cooling Cover', 'Latex Pillow Cover - Organic Cotton Cover', 'Wedge Cover', 'Wedge Plus Cushion Cover',
+]
+const NP = new Set(NON_PUSHABLE_CATEGORIES.map(s => s.toLowerCase()))
+// row: anything with category and / or subCategory (stock SKU, sales row).
+export const isNonPushable = row => {
+  const c = String(row?.category ?? '').trim().toLowerCase(), s = String(row?.subCategory ?? row?.sub_category ?? '').trim().toLowerCase()
+  return NP.has(c) || NP.has(s) || /raw materials?/.test(c) || /raw materials?/.test(s)
+}
