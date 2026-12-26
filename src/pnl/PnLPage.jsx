@@ -92,7 +92,7 @@ const PNL_TABS = [
   // under one Channel by the 2026-08 schema change) — India-scoped D2C/Amazon tabs no longer
   // carry these rows, so International gets its own top-level tab, same depth as every other
   // channel minus Marketing Spend/ROAS/CM2 (ad spend isn't attributable to international sales).
-  { id: 'international', label: 'International' },
+  { id: 'international', label: 'International', logo: '/logo-international.svg' },
   { id: 'offline', label: 'Offline Sales', logo: '/offline-sales.png' },
 ]
 const PNL_EBO_SUBS = [{ id: '', label: 'Overall' }, { id: 'EBO-MyFrido', label: 'MyFrido' }, { id: 'EBO-Mobility', label: 'Mobility' }]

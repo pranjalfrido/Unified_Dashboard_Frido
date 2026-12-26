@@ -5264,7 +5264,7 @@ const PNL_TABS_NAV = [
   { id: 'instamart', label: 'Instamart', logo: '/logo-instamart.png' },
   { id: 'zepto', label: 'Zepto', logo: '/logo-zepto.png' },
   { id: 'myntra', label: 'Myntra', logo: '/logo-myntra.png' },
-  { id: 'international', label: 'International' },
+  { id: 'international', label: 'International', logo: '/logo-international.svg' },
   { id: 'offline', label: 'Offline Sales', logo: '/offline-sales.png' },
 ]
 
@@ -7027,7 +7027,7 @@ const TABS = [
   // and Shopify International sub-brands) now have their own top-level Channel post-schema-change
   // (2026-08). Sales-tab breakdown is not yet built; see PnL tab's "International" tab for the
   // real KPI/Financial View treatment.
-  { id: 'international', label: 'International', ch: 'International' },
+  { id: 'international', label: 'International', ch: 'International', logo: '/logo-international.svg' },
   { id: 'offline', label: 'Offline Sales', ch: 'offline_sales', logo: '/offline-sales.png' },
 ]
 const CHANNEL_LOGOS = Object.fromEntries(TABS.filter(t => t.logo).map(t => [t.ch, t.logo]))
