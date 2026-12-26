@@ -526,3 +526,8 @@ export const isNonPushable = row => {
   const c = String(row?.category ?? '').trim().toLowerCase(), s = String(row?.subCategory ?? row?.sub_category ?? '').trim().toLowerCase()
   return NP.has(c) || NP.has(s) || /raw materials?/.test(c) || /raw materials?/.test(s)
 }
+
+// ── Target plan: "Push spare-stock products" lever (PROPOSED thresholds, Suraj to confirm) ──
+// A product (sub-category) is suggested only when its SKUs hold meaningful spare stock: at least `minDoi` days of stock AND at least
+// `minSpareUnits` units above the days of cover kept for the rest of the month (`keepCoverDays`). Each product appears once (SKUs grouped).
+export const PUSH_LEVER_RULES = { proposed: true, minDoi: 30, minSpareUnits: 100, keepCoverDays: 30, uplift: 0.15 }

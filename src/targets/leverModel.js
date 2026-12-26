@@ -1,12 +1,13 @@
 // The four levers that close the gap. Each lever's ₹ = realistic NET revenue for the rest of the month, never the full upside. Pure.
 // Method strings are shown in the lever's tooltip. Spare covers and raw materials are never pushed (isNonPushable).
-import { isNonPushable } from '../config/metricTargets.js'
+import { isNonPushable, PUSH_LEVER_RULES } from '../config/metricTargets.js'
 import { TARGET_GROUPS, groupOfChannel } from './targetAccess.js'
 
 export const LEVER_RULES = {
-  pushUplift: 0.15,        // push: +15% on a SKU's current daily sales
-  pushMinDoi: 60,          // push only SKUs with at least this many days of stock
-  keepCoverDays: 30,       // ...and never sell below this cover
+  pushUplift: PUSH_LEVER_RULES.uplift,       // push: +15% on a SKU's current daily sales (PROPOSED, metricTargets.js)
+  pushMinDoi: PUSH_LEVER_RULES.minDoi,       // push only SKUs with at least this many days of stock
+  pushMinSpare: PUSH_LEVER_RULES.minSpareUnits, // ...and at least this many spare units above the kept cover
+  keepCoverDays: PUSH_LEVER_RULES.keepCoverDays, // ...and never sell below this cover
   roasMin: 1,              // with an ads view: only SKUs whose ROAS is above break-even (ratio, 1 = break-even)
   unblockRealise: 0.8,     // unblock: share of the blocked sales that comes back once stock is moved / released
   unblockTop: 20,          // top sellers of the month considered
@@ -29,21 +30,35 @@ export function skuNet(skuRows, chKeys = null) {
   return out
 }
 
+// One row per PRODUCT (sub-category within its category), SKUs grouped under it: a product with several colours / sizes is listed once, and
+// "and N more" counts products. `skus` keeps the SKU detail for drill-down.
+export function groupByProduct(items) {
+  const m = new Map()
+  for (const i of items) {
+    const k = `${i.category || ''}::${i.subCategory || i.sku}`, e = m.get(k) || { ...i, skus: [], units: 0, value: 0, transfer: 0, raw: 0 }
+    e.skus.push({ sku: i.sku, units: i.units, value: i.value, doi: i.doi }); e.units += i.units; e.value += i.value; e.transfer += i.transfer || 0; e.raw += i.raw || 0
+    if (i.value > (e.topValue || 0)) { e.topValue = i.value; e.sku = i.sku; e.doi = i.doi }
+    m.set(k, e)
+  }
+  return [...m.values()].sort((a, b) => b.value - a.value)
+}
+
 // 1) Push spare-stock, high-margin products (Marketing; ads access).
 export function pushLever({ invSkus, skuRows, daysLeft, roasBySku = null, rules = LEVER_RULES }) {
-  const net = skuNet(skuRows), items = []
+  const net = skuNet(skuRows); let items = []
   for (const s of invSkus || []) {
     if (isNonPushable(s)) continue
     const n = net[s.sku]; if (!n || n.netPerUnit <= 0) continue
     const avg = num(s.avgSale), rtd = num(s.rtdInvt)
     if (avg <= 0 || num(s.doi) < rules.pushMinDoi) continue
+    if (Math.max(0, rtd - avg * (daysLeft + rules.keepCoverDays)) < rules.pushMinSpare) continue
     if (roasBySku && !(num(roasBySku[s.sku]) > rules.roasMin)) continue
     const spare = Math.max(0, rtd - avg * (daysLeft + rules.keepCoverDays))
     const units = Math.min(avg * rules.pushUplift * daysLeft, spare)
     if (units <= 0) continue
-    items.push({ sku: s.sku, subCategory: s.subCategory, doi: s.doi, units: Math.round(units), value: units * n.netPerUnit })
+    items.push({ sku: s.sku, category: s.category, subCategory: s.subCategory, doi: s.doi, units: Math.round(units), value: units * n.netPerUnit })
   }
-  items.sort((a, b) => b.value - a.value)
+  items = groupByProduct(items)
   return { id: 'push', owner: 'Marketing', needs: 'ads', groups: [], label: 'Push spare-stock, high-margin products', value: items.reduce((s, i) => s + i.value, 0), items,
     method: `Products with ${rules.pushMinDoi}+ days of stock: +${rules.pushUplift * 100}% on today's daily sales for the ${daysLeft} days left, limited to stock above ${rules.keepCoverDays} days of cover, × the product's own net per unit this month.${roasBySku ? ' Only products with ROAS above break-even.' : ''} Spare covers and raw materials are never pushed.` }
 }
@@ -51,7 +66,7 @@ export function pushLever({ invSkus, skuRows, daysLeft, roasBySku = null, rules 
 // 2) Unblock stock on top sellers (Supply; inventory access): transfers / raw stock not ready.
 export function unblockLever({ invSkus, skuRows, daysLeft, rules = LEVER_RULES }) {
   const net = skuNet(skuRows), top = Object.values(net).sort((a, b) => b.net - a.net).slice(0, rules.unblockTop)
-  const by = Object.fromEntries((invSkus || []).map(s => [s.sku, s])), items = []
+  const by = Object.fromEntries((invSkus || []).map(s => [s.sku, s])); let items = []
   for (const t of top) {
     const s = by[t.sku]; if (!s || t.netPerUnit <= 0) continue
     const avg = num(s.avgSale), rtd = num(s.rtdInvt)
@@ -62,9 +77,9 @@ export function unblockLever({ invSkus, skuRows, daysLeft, rules = LEVER_RULES }
     const raw = Math.max(0, num(s.rawInvt) - num(s.rawBlockedInvt))
     const fixable = Math.min(short, transfer + raw)
     if (fixable <= 0) continue
-    items.push({ sku: s.sku, subCategory: s.subCategory, units: Math.round(fixable), transfer: Math.round(Math.min(fixable, transfer)), raw: Math.round(Math.max(0, fixable - transfer)), value: fixable * t.netPerUnit * rules.unblockRealise })
+    items.push({ sku: s.sku, category: s.category, subCategory: s.subCategory, units: Math.round(fixable), transfer: Math.round(Math.min(fixable, transfer)), raw: Math.round(Math.max(0, fixable - transfer)), value: fixable * t.netPerUnit * rules.unblockRealise })
   }
-  items.sort((a, b) => b.value - a.value)
+  items = groupByProduct(items)
   return { id: 'unblock', owner: 'Supply', needs: 'inventory', groups: [], label: 'Unblock stock on top sellers', value: items.reduce((s, i) => s + i.value, 0), items,
     method: `Top ${rules.unblockTop} sellers of the month with under ${rules.unblockMaxDoi} days of ready stock: units short for the ${daysLeft} days left that exist as surplus at other locations (transfer) or as raw stock not yet finished, × net per unit × ${rules.unblockRealise * 100}% (not every blocked sale comes back).` }
 }

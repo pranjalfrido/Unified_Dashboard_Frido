@@ -11,44 +11,70 @@ const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
 // Verdict tag: Ahead / On track / Behind target (pct of target).
 export const statusOf = pct => (pct == null ? null : pct >= 100 ? 'ahead' : pct >= 97 ? 'ontrack' : 'behind')
 
-// Products pulling us down: SKUs whose daily units fell most vs last month's daily rate, ₹ = units lost per day × net per unit × days in month.
+// Products pulling us down: daily units now vs last month's daily rate, ₹ = units lost per day × net per unit × 30. ONE row per product
+// (sub-category within its category): a product sold in several colours / sizes is a single row with its SKUs under it (`skus`, for the drill-down).
 // Reason chips come from what the data shows (stock, return rate). Spare covers / raw materials are left out.
 export function productsDown({ monthRows, lastRows, daysDone, lastDim, invSkus, limit = 8 }) {
   const cur = skuNet(monthRows), prev = skuNet(lastRows), inv = Object.fromEntries((invSkus || []).map(s => [s.sku, s]))
-  const out = []
+  const bySku = {}
+  for (const r of monthRows || []) { const e = bySku[r.sku] || (bySku[r.sku] = { g: 0, ret: 0 }); e.g += num(r.rev); e.ret += num(r.return_rev) + num(r.rto_rev) + num(r.cir_rev) }
+  const skus = []
   for (const [sku, p] of Object.entries(prev)) {
     const c = cur[sku] || { units: 0, net: 0, netPerUnit: p.netPerUnit }
-    const rowOf = { category: p.category, subCategory: p.subCategory }
-    if (isNonPushable(rowOf) || p.units <= 0) continue
+    if (isNonPushable({ category: p.category, subCategory: p.subCategory }) || p.units <= 0) continue
     const rateNow = daysDone > 0 ? c.units / daysDone : 0, rateThen = p.units / lastDim
     const dropPerDay = rateThen - rateNow
     if (dropPerDay <= 0) continue
     const npu = p.netPerUnit > 0 ? p.netPerUnit : c.netPerUnit
-    const value = dropPerDay * npu * 30
-    const s = inv[sku], chips = []
+    const s = inv[sku], chips = [], g = bySku[sku]
     if (s) {
       const rtd = num(s.rtdInvt), avg = num(s.avgSale)
       if (rtd <= 0) chips.push({ id: 'oos', text: 'Out of stock', tone: 'bad' })
       else if (avg > 0 && rtd / avg <= 3) chips.push({ id: 'low', text: `${Math.max(1, Math.round(rtd / avg))} day${Math.round(rtd / avg) === 1 ? '' : 's'} of stock`, tone: 'bad' })
     }
-    const rows = (monthRows || []).filter(r => r.sku === sku), g = rows.reduce((a, r) => a + num(r.rev), 0), ret = rows.reduce((a, r) => a + num(r.return_rev) + num(r.rto_rev) + num(r.cir_rev), 0)
-    if (g > 0 && ret / g * 100 >= 15) chips.push({ id: 'ret', text: `Returns ${Math.round(ret / g * 100)}%`, tone: 'warn' })
-    out.push({ sku, subCategory: p.subCategory, category: p.category, rateNow, rateThen, value, chips })
+    if (g && g.g > 0 && g.ret / g.g * 100 >= 15) chips.push({ id: 'ret', text: `Returns ${Math.round(g.ret / g.g * 100)}%`, tone: 'warn' })
+    skus.push({ sku, subCategory: p.subCategory, category: p.category, rateNow, rateThen, value: dropPerDay * npu * 30, chips })
   }
-  return out.sort((a, b) => b.value - a.value).slice(0, limit)
+  const prods = new Map()
+  for (const k of skus) {
+    const key = `${k.category || ''}::${k.subCategory || k.sku}`, e = prods.get(key) || { sku: k.sku, subCategory: k.subCategory, category: k.category, rateNow: 0, rateThen: 0, value: 0, chips: [], skus: [] }
+    e.rateNow += k.rateNow; e.rateThen += k.rateThen; e.value += k.value; e.skus.push(k)
+    for (const c of k.chips) if (!e.chips.some(x => x.id === c.id)) e.chips.push(c)
+    prods.set(key, e)
+  }
+  for (const e of prods.values()) { e.skus.sort((a, b) => b.value - a.value); e.sku = e.skus[0].sku }
+  return [...prods.values()].sort((a, b) => b.value - a.value).slice(0, limit)
 }
 
-// Stock to hit the next 60 days: units the plan needs (today's daily sales scaled to the target pace) vs ready stock, per category.
+// How much faster than today the plan needs us to sell over the next `days`: plan net per day (each day at its own month's target ÷ days in that month,
+// a missing month = the last known one) ÷ today's net run-rate. 1 = same as today. Never below 1 for the stock need (we do not plan stock for a slowdown).
+export function planScale({ targets, today, runRate, days = 60 }) {
+  if (!(runRate > 0)) return 1
+  let tot = 0, last = null
+  for (let i = 0; i < days; i++) {
+    const d = new Date(Date.parse(today) + i * 86400000).toISOString().slice(0, 10), ym = d.slice(0, 7), t = targetFor(targets, ym) ?? last
+    if (t == null) continue
+    last = t; tot += t / monthBounds(ym).dim
+  }
+  return tot > 0 ? Math.max(1, tot / days / runRate) : 1
+}
+
+// Stock to hit the next 60 days, per category, worked SKU by SKU so a surplus of one product never hides a shortage of another:
+//   need(sku) = avgSale/day × scale × days          (sellable products only; spare covers / spare parts are counted apart)
+//   have(sku) = ready-to-dispatch + raw stock that is not blocked (raw stock is finished in time; the snapshot has no purchase-order inbound)
+//   short  = Σ max(0, need − have)   excess = Σ max(0, have − need)   over the category's SKUs that sell (avgSale > 0)
+// `cover` = category have ÷ need (the bar); a category is "Short" when its SKUs fall short, with its excess elsewhere shown beside it.
 export function stockToPlan({ invSkus, scale = 1, days = 60 }) {
   const cats = {}; let notForSale = 0
   for (const s of invSkus || []) {
-    const have = num(s.rtdInvt) + Math.max(0, num(s.rawInvt) - num(s.rawBlockedInvt))
     if (isNonPushable(s)) { notForSale += num(s.totalInvt); continue }
-    const c = cats[s.category || 'Others'] || (cats[s.category || 'Others'] = { category: s.category || 'Others', need: 0, have: 0 })
-    c.need += num(s.avgSale) * scale * days; c.have += have
+    const avg = num(s.avgSale); if (!(avg > 0)) continue
+    const have = num(s.rtdInvt) + Math.max(0, num(s.rawInvt) - num(s.rawBlockedInvt)), need = avg * scale * days
+    const c = cats[s.category || 'Others'] || (cats[s.category || 'Others'] = { category: s.category || 'Others', need: 0, have: 0, short: 0, excess: 0 })
+    c.need += need; c.have += have; c.short += Math.max(0, need - have); c.excess += Math.max(0, have - need)
   }
-  const rows = Object.values(cats).filter(c => c.need > 0).map(c => ({ ...c, short: Math.max(0, c.need - c.have), excess: Math.max(0, c.have - c.need), cover: c.need > 0 ? c.have / c.need : null }))
-  return { rows: rows.sort((a, b) => b.short - a.short), notForSaleUnits: notForSale, days }
+  const rows = Object.values(cats).filter(c => c.need > 0).map(c => ({ ...c, net: c.have - c.need, cover: c.have / c.need }))
+  return { rows: rows.sort((a, b) => b.short - a.short), notForSaleUnits: notForSale, days, scale }
 }
 
 // The 2027 plan bars: each month's target (admin / Targets only: the page itself needs the key).
@@ -79,7 +105,7 @@ export function buildPlan({ ym, today, targets, access, month, last, d90, invSku
   const br = proj.closed ? null : bridge({ projected: proj.projected, target, levers: visible, otherValue })
   const daysDone = proj.closed ? mb.dim : proj.k
   const down = productsDown({ monthRows: mySku, lastRows: myLast, daysDone, lastDim: monthBounds(prevYm(ym)).dim, invSkus: access.inventory ? invSkus : null })
-  const scale = proj.projected > 0 ? Math.max(1, target / proj.projected) : 1
+  const scale = planScale({ targets, today, runRate: proj.runRate })
   const stock = access.inventory ? stockToPlan({ invSkus, scale }) : null
   const myBiggest = biggestGap(channels)
   return {

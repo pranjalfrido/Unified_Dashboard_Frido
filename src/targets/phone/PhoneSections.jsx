@@ -2,6 +2,7 @@ import { C } from '../../utils.js'
 import { rsTotal } from '../../responsive/phoneMoney.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { barColor, toneColor, monthShort, num } from './phoneHelpers.js'
+import { stockLabel } from '../plan/format.js'
 
 const M = C.m
 
@@ -60,12 +61,18 @@ export function ProductList({ rows }) {
   return (
     <div>
       {rows.map(p => (
-        <div key={p.sku} style={{ padding: '9px 0', borderTop: `1px solid ${M.line}` }}>
+        <div key={`${p.category}::${p.subCategory || p.sku}`} style={{ padding: '9px 0', borderTop: `1px solid ${M.line}` }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
             <div style={{ fontSize: 13.5, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{p.subCategory || p.sku}</div>
             <div style={{ fontSize: 13.5, fontWeight: 700, color: M.down, whiteSpace: 'nowrap', ...num }}>−{rsTotal(p.value)}</div>
           </div>
-          <div style={{ fontSize: 12, color: M.muted, ...num }}>{p.sku} · {p.rateNow.toFixed(1)} /day now vs {p.rateThen.toFixed(1)} last month</div>
+          <div style={{ fontSize: 12, color: M.muted, ...num }}>{p.skus?.length > 1 ? `${p.skus.length} SKUs` : p.sku} · {p.rateNow.toFixed(1)} /day now vs {p.rateThen.toFixed(1)} last month</div>
+          {p.skus?.length > 1 && (
+            <details style={{ fontSize: 12, color: M.muted, marginTop: 2, ...num }}>
+              <summary style={{ cursor: 'pointer', color: M.ink, fontWeight: 600, minHeight: 28 }}>SKUs</summary>
+              {p.skus.map(k => <div key={k.sku} style={{ padding: '2px 0' }}>{k.sku} · {k.rateNow.toFixed(1)}/day vs {k.rateThen.toFixed(1)} · −{rsTotal(k.value)}</div>)}
+            </details>
+          )}
           {p.chips?.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>{p.chips.map(c => <Chip key={c.id} tone={c.tone}>{c.text}</Chip>)}</div>}
         </div>
       ))}
@@ -111,12 +118,13 @@ export function StockList({ stock }) {
           <div key={r.category} style={{ padding: '8px 0', borderTop: `1px solid ${M.line}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, ...num }}>
               <span style={{ fontWeight: 600 }}>{r.category}</span>
-              <span style={{ fontWeight: 700, color: r.short > 0 ? M.down : r.excess > 0 ? M.muted : M.up }}>{r.short > 0 ? `Short ${Math.round(r.short).toLocaleString('en-IN')}` : r.excess > 0 ? `Excess ${Math.round(r.excess).toLocaleString('en-IN')}` : 'Covered'}</span>
+              <span style={{ fontWeight: 700, color: r.short > 0 ? M.down : M.up }}>{stockLabel(r).label}</span>
             </div>
             <div style={{ position: 'relative', height: 8, borderRadius: 4, background: M.soft, marginTop: 6 }}>
               <div style={{ width: `${cover}%`, height: '100%', borderRadius: 4, background: r.short > 0 ? M.down : M.up }} />
               <div style={{ position: 'absolute', left: `${100 / 1.5}%`, top: -3, bottom: -3, width: 2, background: M.ink }} />
             </div>
+            {stockLabel(r).sub && <div style={{ fontSize: 11.5, color: M.muted, marginTop: 4 }}>{stockLabel(r).sub}</div>}
           </div>
         )
       })}

@@ -8,7 +8,7 @@ import TargetPlanPhone from './TargetPlanPhone.jsx'
 
 // /target-plan?month=YYYY-MM. Access: overview:targets with the Overview Sales section (admins always), checked here AND by /api/targets (403).
 // Without it nothing is fetched and the page says "no access": no target number is on screen.
-export default function TargetPlanRoute({ access, search, navigate, prevLoaders, invSnapshotData, phone, onOpenPage }) {
+export default function TargetPlanRoute({ access, search, navigate, prevLoaders, phone, onOpenPage }) {
   const allowed = !!access?.page
   const targets = useTargets(allowed)
   const today = todayIST()
@@ -17,7 +17,7 @@ export default function TargetPlanRoute({ access, search, navigate, prevLoaders,
     if (q && /^\d{4}-\d{2}$/.test(q)) return q
     return targets?.months?.[ymOf(today)] ? ymOf(today) : Object.keys(targets?.months || {}).sort()[0] || ymOf(today)
   }, [search, targets, today])
-  const { plan, status } = useTargetPlan({ ym, targets: allowed ? targets : null, access, prevLoaders, invSnapshotData })
+  const { plan, status } = useTargetPlan({ ym, targets: allowed ? targets : null, access, prevLoaders })
   if (!allowed) return <NoAccess phone={phone} />
   const setYm = m => navigate(`/target-plan?month=${m}`, { replace: true })
   const props = { ym, plan, status, access, targets, today, setYm, onBack: () => navigate('/overview'), onOpenPage, hasTargets: !!targets }

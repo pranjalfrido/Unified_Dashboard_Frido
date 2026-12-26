@@ -37,3 +37,15 @@ export function leverLine(l) {
   return `${r.label} is at ${Math.round(r.pct)}% of its target (${rs(r.gap)} short): fix listings and ads to win part of it back.`
 }
 
+
+// One stock row for both pages (laptop and phone share this, so the two always say the same thing): short and excess are summed SKU by SKU.
+export function stockLabel(r) {
+  const cover = r.cover == null ? 0 : r.cover
+  const short = r.short > 0
+  const tone = short ? (cover >= 0.85 ? 'warn' : 'bad') : 'good'
+  return {
+    label: short ? `Short ${n0(r.short)}` : 'Covered',
+    sub: r.excess > 0 ? `${n0(r.excess)} excess in other products` : '',
+    tone, cover,
+  }
+}

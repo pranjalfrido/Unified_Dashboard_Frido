@@ -33,6 +33,8 @@ export function targetAccess({ isAdmin = false, tabs = null } = {}) {
   return {
     targets, card, page, groups, groupSet: new Set(groups),
     inventory: admin || INV_PAGE.some(k => has(t, k)),
+    // May read the stock snapshot file (middleware: overview:inventory or an Inventory page). Without it the stock-based levers cannot be valued.
+    stockData: admin || INV_PAGE.some(k => has(t, k)) || has(t, 'overview:inventory'),
     ads: admin || t.some(k => k === 'ads' || k.startsWith('ads:')),
     returns: anySales, // refined per channel group with `groups`
     pnl: admin || t.some(k => k === 'pnl' || (k.startsWith('pnl:') && !k.startsWith('pnl:product-cost'))),

@@ -73,6 +73,7 @@ import MasterTrendCard from './responsive/MasterTrendCard.jsx'
 import MobileBottomNav from './responsive/MobileBottomNav.jsx'
 import AppBanner from './responsive/AppBanner.jsx'
 import { onPageSwitch, registerSnapshot, takeSnapshot, isChunkError, reloadOnceForChunkError } from './silentUpdate.js'
+import { sellableDead } from './overview/desktop/inventoryData.js'
 import { OverviewFilterButton, OverviewFilterStrip } from './overview/OverviewFilters.jsx'
 import { desktopStatus } from './config/metricTargets.js'
 import DesktopSidebar from './shell/DesktopSidebar.jsx'
@@ -6324,6 +6325,8 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
   // and a separate sub-category-level "deadStock" rollup (DOI > 200 filter, different grain).
   // Showing units, not inventing a ₹ figure the source data doesn't actually have.
   const invSummary = invSnapshotData?.summary || {}
+  // Dead stock counts sellable SKUs only; spare covers / spare parts are a separate "Not for sale" line.
+  const invDead = sellableDead(invSnapshotData)
 
   // ── Top Products — data.skuRows, aggregated across both online ({sku,units,orders,rev}) and
   // offline ({sku,units,orders,rev,excRev}) row shapes into one common {sku,units,orders,rev} —
@@ -6557,7 +6560,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
         {sec.inventory && invError && <MCardState error={invError} retry={onRetryInv} shape="tiles" />}
         {((sec.customers && !custError && !accessFailed?.customers) || (sec.inventory && !invError)) && <BusinessStateMobile showCust={sec.customers && !custError && !accessFailed?.customers} showInv={sec.inventory && !invError} cust={{ custNewRev, custRepeatRev, custLtv, custTotalCustomers, custNewCustomers, custKpis, loaded: !!overviewCustData }}
           custPrevKpis={null} ltvPrev={null} ltvPrevStatus="off"
-          inv={{ loaded: !!invSnapshotData, criticalLowCount: invSummary.criticalLowCount || 0, deadStockUnits: invSummary.deadStockUnits || 0, deadStockCount: invSummary.deadStockCount || 0,
+          inv={{ loaded: !!invSnapshotData, criticalLowCount: invSummary.criticalLowCount || 0, deadStockUnits: invDead.units, deadStockCount: invDead.skus, notForSaleUnits: invDead.notForSaleUnits,
             totalInvt: invSummary.totalInvt || 0, skuCount: invSummary.skuCount || 0, doi: invSummary.doi ?? null, top20Doi: top30SkuDoi?.doi ?? null, top20Matched: top30SkuDoi?.matched ?? null }}
           invUpdated={invSnapshotData?.asOf ? fmtUpdated(invSnapshotData.asOf) : ''} onOpenInventory={onOpenInventory} twoCol={twoUp} />}
       </div>
@@ -6969,7 +6972,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
           <StatTile span={1} compact={phonePortrait} label="Stockout-Risk SKUs" value={invSnapshotData ? fmtN(invSummary.criticalLowCount || 0) : '—'}
             color={(invSummary.criticalLowCount || 0) > 0 ? C.red.tx : C.green.tx}
             sub="Critical + Low stock status" />
-          <StatTile span={1} compact={phonePortrait} label="Dead Stock" value={invSnapshotData ? `${fmtN(invSummary.deadStockUnits || 0)} units` : '—'} sub={invSnapshotData ? `${fmtN(invSummary.deadStockCount || 0)} SKUs, no sale in 90d` : 'Loading inventory snapshot...'} />
+          <StatTile span={1} compact={phonePortrait} label="Dead Stock" value={invSnapshotData ? `${fmtN(invDead.units)} units` : '—'} sub={invSnapshotData ? `${fmtN(invDead.skus)} SKUs, no sale in 90d${invDead.notForSaleUnits > 0 ? ` · Not for sale: ${fmtN(invDead.notForSaleUnits)} units` : ''}` : 'Loading inventory snapshot...'} />
           <StatTile span={1} compact={phonePortrait} label="Total Inventory" value={invSnapshotData ? `${fmtN(invSummary.totalInvt || 0)} units` : '—'} sub={invSnapshotData ? `Across ${fmtN(invSummary.skuCount || 0)} SKUs` : ''} />
           {/* Sub-label derives a Critical/Low/Sufficient/Excess band from THIS tile's own 57d-style
               DOI figure (thresholds match api/_inventory_shared.js DOI_BANDS: <=2/<=15/<=45/>45).
