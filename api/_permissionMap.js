@@ -35,6 +35,7 @@ export const API_RULES = [
   ['customer-support',  [ 'customer:support' ], 'Customer Support'],
   ['agent-activity',    [ 'customer:agent-activity' ], 'Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins'],
   ['actions-summary',   [ 'overview' ], 'Overview Top actions: the hourly cross-page cards, trimmed on the server to the person\'s access keys (no session: 401)'],
+  ['targets',           [ 'overview:targets' ], 'Overview net revenue target card + Target plan page: month targets in rupees (also checks the Overview Sales section itself). No session: 401'],
   ['return-analysis',   [ 'overview', SALES ], 'Overview, Sales > return analysis'],
   ['email-controls',    [ 'admin' ], 'Scheduler pause / resume (also checks admin itself)'],
   ['permission-denials',[ 'admin' ], 'Would-be denial log (also checks admin itself)'],

@@ -1,0 +1,41 @@
+import { Wrap } from './ui.jsx'
+import { rs } from './format.js'
+import { peakMonths } from './geometry.js'
+import { MONTH_NAMES } from '../targetModel.js'
+
+export default function YearPlan({ plan, compact, setYm, today }) {
+  const year = plan?.year || []
+  if (!year.length) return null
+  const max = Math.max(...year.map(m => m.value)), total = year.reduce((s, m) => s + m.value, 0)
+  const cur = (today || '').slice(0, 7)
+  const done = year.filter(m => m.ym < cur).reduce((s, m) => s + m.value, 0) + (cur && year.find(m => m.ym === cur) && plan.ym === cur ? plan.proj.sofar : 0)
+  const growth = year.length > 1 ? Math.pow(year[year.length - 1].value / year[0].value, 1 / (year.length - 1)) - 1 : 0
+  return (
+    <Wrap compact={compact}>
+      <div className={`tp-card ${compact ? 'cp' : ''}`}>
+        <div className="tp-h"><h3>The {plan.ym.slice(0, 4)} plan</h3><span className="tp-muted">₹ Cr net</span></div>
+        <div className="tp-year" style={compact ? { height: 130 } : null}>
+          {year.map(m => {
+            const h = Math.max(8, m.value / max * 100), isCur = m.ym === plan.ym
+            const past = m.ym < cur, isNow = m.ym === cur
+            return (
+              <button type="button" key={m.ym} className={`tp-ym ${isCur ? 'cur' : ''}`} onClick={() => setYm && setYm(m.ym)} aria-label={`${MONTH_NAMES[Number(m.ym.slice(5)) - 1]} target ${rs(m.value)}`} aria-pressed={isCur}>
+                {!compact && <span>{Math.round(m.value / 1e7)}</span>}
+                <div className="tp-yb" style={{ height: `${h * 0.78}%` }}>
+                  {isNow && plan.ym === m.ym ? <div className="tp-yp" style={{ height: '100%' }}><div className="tp-ya" style={{ height: `${Math.min(100, plan.proj.sofar / m.value * 100)}%` }} /></div> : past ? <div className="tp-ya" style={{ height: '100%', opacity: .35 }} /> : null}
+                </div>
+                <em>{m.label}</em>
+              </button>
+            )
+          })}
+        </div>
+        <div className="tp-ys" style={compact ? { gridTemplateColumns: '1fr 1fr 1fr' } : null}>
+          <div><em>Full year</em><b>{rs(total)}</b></div>
+          <div><em>Done so far</em><b>{rs(done)}</b></div>
+          <div><em>Peak months</em><b>{peakMonths(year).join(' · ')}</b></div>
+        </div>
+        <div className="tp-muted">Plan grows about {Math.round(growth * 100)}% a month. Click a month to open its plan or review.</div>
+      </div>
+    </Wrap>
+  )
+}

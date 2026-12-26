@@ -15,6 +15,7 @@ import OosLossView from '../../OosLossView.jsx'
 import { usePublishActions } from '../../../actions/useActions.js'
 import { rankActions } from '../../../actions/actionModel.js'
 import { buildHealthActions } from '../../inventoryActionRules.js'
+import { notForSaleText } from '../../notForSale.js'
 
 // Inventory Health, new desktop layout. Every number comes from the same derived values the old page uses (passed in as `m` by
 // InventoryHealthPage.jsx): this file only lays them out. Nothing here fetches except the OOS file the OOS view already reads.
@@ -426,10 +427,12 @@ export default function HealthDesktopV2({ m }) {
               <div style={{ minWidth: 0 }}>
                 <div className="iv-wl-h"><b>Slow moving</b><input className="iv-input" style={{ minWidth: 150 }} placeholder="Search…" value={m.slowSearch} onChange={e => m.setSlowSearch(e.target.value)} aria-label="Search slow moving" /></div>
                 <m.SubCatStockTable rows={m.filteredSlow} emptyLabel="No slow-moving sub-categories flagged." search={m.slowSearch} title="Slow moving" />
+                {m.nfs?.slow > 0 && <div className="iv-note" style={{ marginTop: 8 }}>{notForSaleText(m.nfs.slow)}</div>}
               </div>
               <div id="inv-dead-stock" style={{ minWidth: 0 }}>
                 <div className="iv-wl-h"><b>Dead stock</b><input className="iv-input" style={{ minWidth: 150 }} placeholder="Search…" value={m.deadSearch} onChange={e => m.setDeadSearch(e.target.value)} aria-label="Search dead stock" /></div>
                 <m.SubCatStockTable rows={m.filteredDead} emptyLabel="No dead stock right now." search={m.deadSearch} title="Dead stock" />
+                {m.nfs?.dead > 0 && <div className="iv-note" style={{ marginTop: 8 }}>{notForSaleText(m.nfs.dead)}</div>}
               </div>
             </div>
           </Card>

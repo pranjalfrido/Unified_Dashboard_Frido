@@ -11,6 +11,7 @@ import InventoryCostTable from './InventoryCostTable.jsx'
 import HealthDesktopV2 from './desktop/health/HealthDesktopV2.jsx'
 import { fmtUnitsShort } from './desktop/shared/ivFormat.js'
 import { statusFor } from '../config/metricTargets.js'
+import { sellableRows, notForSaleRowUnits, notForSaleText } from './notForSale.js'
 // Inventory history (admin only), at the end of the page. Its code is a separate chunk, fetched (and its data
 // requested) only when the section scrolls into view; if it fails, the section says so and Health is untouched.
 const HistoryDesktop = lazy(() => import('./history/HistoryDesktop.jsx'))
@@ -1264,8 +1265,10 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   // Slow Moving / Dead Stock — always company-wide from the pre-computed cache,
   // not affected by sidebar filters. Spare Parts is left out of both (display filter only,
   // decided 2026-10-26; the cache's own "sparepart" check never matched "Spare Parts").
-  const filteredSlowMoving = useMemo(() => data.slowMoving.filter(r => r.category !== 'Spare Parts'), [data])
-  const filteredDeadStock = useMemo(() => data.deadStock.filter(r => r.category !== 'Spare Parts'), [data])
+  // Spare covers / spare parts (not for sale) are taken out of both lists and shown as a separate line.
+  const filteredSlowMoving = useMemo(() => sellableRows(data.slowMoving), [data])
+  const filteredDeadStock = useMemo(() => sellableRows(data.deadStock), [data])
+  const nfs = useMemo(() => ({ slow: notForSaleRowUnits(data.slowMoving), dead: notForSaleRowUnits(data.deadStock) }), [data])
 
   // Export rows flatten each sub-category's collapsed `skus[]` array to one row per SKU —
   // the on-screen table stays collapsed-by-default, but the CSV needs the SKU-level detail.
@@ -1343,7 +1346,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         showDetailOnly={showDetailOnly}
         skus={filteredSkus} pivot={filteredPivot} regularLocations={regularLocations} filterKey={JSON.stringify(filters)}
         rtdLevel={filters.rtdLevel || []} setRtdLevel={v => setFilters(f => ({ ...f, rtdLevel: v }))} rtdOptions={data.filterOptions?.rtdLevels || []}
-        slow={filteredSlowMoving} dead={filteredDeadStock}
+        slow={filteredSlowMoving} dead={filteredDeadStock} nfs={nfs}
         allowedTabs={allowedTabs} detailSkus={detailSkus} slowSkus={slowSkuSet} deadSkus={deadSkuSet} webSkus={webSkus}
         history={isAdmin && !showDetailOnly ? <LazyOnView><HistoryMobile filters={filters} skus={data.skus} /></LazyOnView> : null} />
     )
@@ -1360,7 +1363,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         asOf, lastSalesDate, showDetailOnly, FilterPanel: FilterSidebar, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays,
         handleSearchChange, exportCsv, DETAIL_EXPORT_COLS, PIVOT_EXPORT_COLS, AGEING_EXPORT_COLS,
         exportRows: { detail: inventoryDetailExportRows, pivot: pivotExportRows, slow: slowMovingExportRows, dead: deadStockExportRows },
-        costNode, pivotSearch, setPivotSearch, filteredPivot, PivotTable: PivotV2, SubCatStockTable: SubCatV2, slowSearch, setSlowSearch, deadSearch, setDeadSearch, filteredSlow: filteredSlowMoving, filteredDead: filteredDeadStock,
+        costNode, pivotSearch, setPivotSearch, filteredPivot, PivotTable: PivotV2, SubCatStockTable: SubCatV2, slowSearch, setSlowSearch, deadSearch, setDeadSearch, filteredSlow: filteredSlowMoving, filteredDead: filteredDeadStock, nfs,
       }} />
     )
   }
@@ -1613,6 +1616,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
             <span className="inv-detail-desktop-only"><ExportButton filename="slow_moving.csv" rows={slowMovingExportRows} columns={AGEING_EXPORT_COLS} /></span>
           </div>}>
           <SubCatStockTable rows={filteredSlowMoving} emptyLabel="No slow-moving sub-categories flagged." search={slowSearch} />
+          {nfs.slow > 0 && <div style={{ fontSize: 11, color: IC.t3, marginTop: 8 }}>{notForSaleText(nfs.slow)} (spare covers, left out of the list)</div>}
         </GlassCard>
         </div>
 
@@ -1625,6 +1629,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
             <span className="inv-detail-desktop-only"><ExportButton filename="dead_stock.csv" rows={deadStockExportRows} columns={AGEING_EXPORT_COLS} /></span>
           </div>}>
           <SubCatStockTable rows={filteredDeadStock} emptyLabel="No dead stock right now." search={deadSearch} />
+          {nfs.dead > 0 && <div style={{ fontSize: 11, color: IC.t3, marginTop: 8 }}>{notForSaleText(nfs.dead)} (spare covers, left out of the list)</div>}
         </GlassCard>
         </div>
       </div>

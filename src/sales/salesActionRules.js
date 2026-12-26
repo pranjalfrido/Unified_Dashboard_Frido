@@ -4,7 +4,7 @@
 // docs: docs/actions/sales_RULES.md
 //
 // buildSalesActions(input) is reusable: the Overview can call it with scope 'all' and the same channel list (see channelInputsFromData).
-import { ACTION_SALES as A, ACTION_RULES, ALERT_RULES } from '../config/metricTargets.js'
+import { ACTION_SALES as A, ACTION_RULES, ALERT_RULES, isNonPushable } from '../config/metricTargets.js'
 import { makeAction, dataCheck, exportButton, linkButton, inrShort, nameList, skuLabel } from '../actions/actionModel.js'
 import { skuTotals } from './desktop/overallV2Data.js'
 
@@ -44,7 +44,7 @@ export function skuChanges(skuRows, prevSkuRev) {
   for (const [sku, prev] of Object.entries(prevSkuRev)) {
     if (!(prev > 0) || sku === 'Unknown') continue
     const e = cur[sku], c = num(e?.rev)
-    out.push({ sku, sub: e?.subCategory || '', cur: c, prev, change: c - prev, pct: (c - prev) / prev * 100 })
+    out.push({ sku, category: e?.category || '', subCategory: e?.subCategory || '', sub: e?.subCategory || '', cur: c, prev, change: c - prev, pct: (c - prev) / prev * 100 })
   }
   return out
 }
@@ -118,7 +118,7 @@ function skuActions(ch, ctx, used) {
   const rows = withStock((skuChanges(ch.skuRows, ch.prevSkuRev) || []).filter(r => r.prev >= A.skuMinPrevInr && r.pct <= -A.skuDropPct && -r.change >= A.minChangeInr && !used.has(r.sku)), ctx.invIdx)
   const out = []
   const low = rows.filter(r => LOW.has(r.stock)).sort((a, b) => a.change - b.change)
-  const ok = rows.filter(r => r.stock && !LOW.has(r.stock)).sort((a, b) => a.change - b.change)
+  const ok = rows.filter(r => r.stock && !LOW.has(r.stock) && !isNonPushable(r)) // listing / price check = pushing for sale: not for spare covers.sort((a, b) => a.change - b.change)
   const guardNote = ctx.guard ? `; the previous period included the ${ctx.guard}` : ''
   if (low.length) {
     const sum = low.reduce((s, r) => s - r.change, 0)
