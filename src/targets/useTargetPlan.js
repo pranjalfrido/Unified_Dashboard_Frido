@@ -5,6 +5,8 @@ import { todayIST } from '../overview/desktop/salesTrendData.js'
 
 const addDays = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
 const memo = new Map()
+let invFile = null // the stock snapshot file, read here when the app has not loaded it (the app loads it on the Overview only)
+const loadInvFile = () => invFile || (invFile = fetch('/inv-data-7d.json').then(r => (r.ok ? r.json() : null)).catch(() => null))
 
 // Loads the three sales payloads the plan needs through the app's own period loader (prevLoaders.sales: same /api/bq requests and cache the
 // Overview and Sales pages use; no new SQL): the month so far (or the whole closed month) with its SKU rows, the month before, and the last 90 days.
@@ -16,6 +18,10 @@ export function useTargetPlan({ ym, targets, access, prevLoaders, invSnapshotDat
   const pm = monthBounds(prevYm(ym || '2000-01'))
   const key = `${ym}|${end}|${today}`
   const [box, setBox] = useState({ key: null })
+  const [ownInv, setOwnInv] = useState(undefined) // undefined = not asked yet, null = failed
+  const needInv = !!access?.inventory && !invSnapshotData
+  useEffect(() => { if (needInv && ownInv === undefined) loadInvFile().then(j => setOwnInv(j || null)) }, [needInv, ownInv])
+  const inv = invSnapshotData || ownInv
   const st = useMemo(() => memo.get(key) || (box.key === key ? box : { key: null }), [key, box])
   const wanted = !!ym && !!targets && !!prevLoaders && !!access?.page && end >= mb.start
   useEffect(() => {
@@ -33,8 +39,9 @@ export function useTargetPlan({ ym, targets, access, prevLoaders, invSnapshotDat
     }).catch(() => { if (!off) setBox({ key, error: true }) })
     return () => { off = true }
   }, [wanted, key]) // eslint-disable-line react-hooks/exhaustive-deps
-  const plan = useMemo(() => (st.key === key && st.month && access ? buildPlan({ ym, today, targets, access, month: st.month, last: st.last, d90: st.d90, invSkus: invSnapshotData?.skus || [] }) : null),
-    [st, key, ym, today, targets, access, invSnapshotData])
-  const status = !wanted ? 'notarget' : st.key === key && st.error ? 'error' : plan ? 'ready' : st.key === key && st.month ? 'notarget' : 'loading'
+  const plan = useMemo(() => (st.key === key && st.month && access ? buildPlan({ ym, today, targets, access, month: st.month, last: st.last, d90: st.d90, invSkus: inv?.skus || [] }) : null),
+    [st, key, ym, today, targets, access, inv])
+  const invWait = needInv && ownInv === undefined
+  const status = invWait && wanted ? 'loading' : !wanted ? 'notarget' : st.key === key && st.error ? 'error' : plan ? 'ready' : st.key === key && st.month ? 'notarget' : 'loading'
   return { plan, status, today }
 }

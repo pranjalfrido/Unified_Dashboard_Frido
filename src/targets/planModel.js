@@ -65,16 +65,26 @@ export function buildPlan({ ym, today, targets, access, month, last, d90, invSku
   const groupRows = groupDaily(month.dailyArr, month.chMap)
   const fullPlan = channelPlan({ ym, today, groupRows, targets, shares, visible: null })
   const channels = channelPlan({ ym, today, groupRows, targets, shares, visible: access.groupSet })
-  const levers = proj.closed ? [] : buildLevers({ invSkus, skuRows: month.skuRows, daysLeft: proj.daysLeft, chMap: month.chMap, retPct: channelReturnPcts(month), limits: retLimits, dim: mb.dim, plan: fullPlan })
-  const { visible, otherValue, hiddenCount } = splitLevers(levers, access)
+  // Someone who holds only some channels sees SKUs, products and lever items of those channels only; the rest of a lever's value joins "Other teams' levers".
+  const restricted = TARGET_GROUPS.some(g => !access.groupSet.has(g.id))
+  const members = new Set(TARGET_GROUPS.filter(g => access.groupSet.has(g.id)).flatMap(g => g.members))
+  const mine = rows_ => (restricted ? (rows_ || []).filter(r => members.has(r.channel)) : rows_)
+  const mySku = mine(month.skuRows), myLast = mine(last?.skuRows)
+  const ctx = { invSkus, daysLeft: proj.daysLeft, chMap: month.chMap, retPct: channelReturnPcts(month), limits: retLimits, dim: mb.dim, plan: fullPlan }
+  const levers = proj.closed ? [] : buildLevers({ ...ctx, skuRows: mySku })
+  const split = splitLevers(levers, access)
+  const visible = split.visible, hiddenCount = split.hiddenCount
+  let otherValue = split.otherValue
+  if (restricted && !proj.closed) { const full = buildLevers({ ...ctx, skuRows: month.skuRows }); otherValue += full.reduce((s, l, i) => s + Math.max(0, l.value - (levers[i]?.value || 0)), 0) }
   const br = proj.closed ? null : bridge({ projected: proj.projected, target, levers: visible, otherValue })
   const daysDone = proj.closed ? mb.dim : proj.k
-  const down = productsDown({ monthRows: month.skuRows, lastRows: last?.skuRows, daysDone, lastDim: monthBounds(prevYm(ym)).dim, invSkus: access.inventory ? invSkus : null })
+  const down = productsDown({ monthRows: mySku, lastRows: myLast, daysDone, lastDim: monthBounds(prevYm(ym)).dim, invSkus: access.inventory ? invSkus : null })
   const scale = proj.projected > 0 ? Math.max(1, target / proj.projected) : 1
   const stock = access.inventory ? stockToPlan({ invSkus, scale }) : null
   const myBiggest = biggestGap(channels)
   return {
-    ym, ...mb, closed: proj.closed, status: statusOf(proj.pct), proj, channels, biggestGap: myBiggest,
+    ym, ...mb, closed: proj.closed, daily: rows.filter(r => r.date >= mb.start && r.date <= mb.end && r.date < today).map(r => ({ date: r.date, net: r.netRevenue })),
+     status: statusOf(proj.pct), proj, channels, biggestGap: myBiggest,
     levers: visible, otherValue, hiddenCount, bridge: br, covered: br ? br.covered : 0, open: br ? br.open : 0,
     products: down, stock, year: yearPlan(targets), prev: prevYm(ym), next: nextYm(ym),
     nextTarget: targetFor(targets, nextYm(ym)), shares, // shares: how the channel targets were split ("split by 90-day share")

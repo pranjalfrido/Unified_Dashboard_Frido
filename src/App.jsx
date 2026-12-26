@@ -155,6 +155,8 @@ import { monthPace } from './overview/desktop/paceData.js'
 import { useForwardLogistics, useReverseLogistics } from './overview/desktop/useForwardLogistics.js'
 import { deliveryHealth } from './overview/desktop/logisticsData.js'
 import PaceCardMobile from './sales/PaceCardMobile.jsx'
+import NetTargetCard from './targets/NetTargetCard.jsx'
+import { useNetTargetCard } from './targets/useNetTargetCard.js'
 import InfoStrip from './responsive/InfoStrip.jsx'
 import GrossFlowMobile from './sales/GrossFlowMobile.jsx'
 import MarketingMobile from './overview/MarketingMobile.jsx'
@@ -6436,6 +6438,8 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
   const ovPm = ovPaceOn ? prevMonthOf(filters.start) : null
   const ovLast = useLastMonth(ovPaceOn, ovPm?.start, ovPm?.end)
   const ovPace = ovPaceOn ? monthPace({ start: filters.start, end: filters.end, rows: ovDailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev), today: ovToday, totalRev: data.totalRev, momRev: data.momRev, lastTotal: ovLast?.total, lastDaily: ovLast?.daily }) : null
+  // Net revenue target card (states A-C) replaces the pace card for people with Targets access when the month has a target.
+  const { view: ovNtView } = useNetTargetCard({ access: tAcc, active: ovMobile && !!sec.sales, data, filters, prevLoaders, fmt: rsTotal, grossLast: ovLast?.total ?? null, grossLastShort: ovPm ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][ovPm.m - 1] : '' })
   // Delivery and operations: forward shipments in the matured window, like the desktop (useForwardLogistics, deliveryHealth).
   const ovLRange = getMaturityAdjustedRange({ start: filters?.start, end: filters?.end })
   const fwdM = useForwardLogistics(ovLRange, ovMobile && !!sec.logistics)
@@ -6521,7 +6525,8 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
         {sec.sales && <MasterTrendCard rawRows={mobileTrendRows} groupTrend={groupHeroTrend} start={filters?.start} end={filters?.end}
           layout={bp.isPhoneLandscape ? 'landscape' : bp.isTablet ? 'tablet' : 'phone'} metrics={trendMetrics} fillLast
           note={ovHm?.partial ? <InfoStrip text={`Today is partial: ▲/▼ compare ${ovHm.k} complete day${ovHm.k === 1 ? '' : 's'} with the first ${ovHm.k} of the previous period, and today is left out of the pace.`} /> : null} />}
-        {sec.sales && ovPace && <PaceCardMobile pace={ovPace} loadingLast={!ovLast} />}
+        {sec.sales && ovNtView && <NetTargetCard view={ovNtView} variant="phone" onOpenTargetPlan={onOpenTargetPlan} />}
+        {sec.sales && !ovNtView && ovPace && <PaceCardMobile pace={ovPace} loadingLast={!ovLast} />}
         {sec.sales && <GrossFlowMobile flow={flowCard({ id: 'all', data, prevParts: sp?.parts })} />}
 
         {sec.sales && mobileSectionLabel('Where Revenue Came From')}
