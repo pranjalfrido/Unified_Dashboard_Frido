@@ -18,6 +18,7 @@ import { CHANNEL_LABEL, LIST_Q } from './intent.js';
 import { istDates } from './dates.js';
 import { normalizeText } from './normalize.js';
 import { formatRupees } from './format.js';
+import { needsPnlData } from './permGate.js';
 
 export function names() {
   const seen = new Map();
@@ -82,7 +83,8 @@ export async function pnlLaneAnswer(intent, question, deps) {
   if (!tab) return null;
   const acc = deps.access(tab);
   // ad spend alone without P&L access: the agent answers from the Ads page (which has its own access rule), not a refusal
-  if (!acc.ok) return want.adsOnly ? null : { denied: true, text: acc.text || acc.message };
+  // a Sales metric (gross, net, units, orders, ASP, returns) without P&L access: the agent answers from the Sales page (permission audit 26 Dec 2026)
+  if (!acc.ok) return want.adsOnly || !needsPnlData(question, intent) ? null : { denied: true, text: acc.text || acc.message };
   const notes = [];
   let period = intent.period;
   if (!period) {   // no period named: month to date, as the P&L page opens

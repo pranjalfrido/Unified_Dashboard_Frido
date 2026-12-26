@@ -134,7 +134,7 @@ function sumDays(E, m, ch, s, e) {
   for (let d = s; d <= e; d = addDays(d, 1)) { const x = E[`${m}|${ch}|${d}..${d}`]; if (x && Number.isFinite(+x.v)) { v += +x.v; n++; } }
   return n === span(s, e) ? v : null;
 }
-export function channelCard(snap, want, { text = '', now = new Date() } = {}) {
+export function channelCard(snap, want, { text = '', now = new Date(), canSee = null } = {}) {
   const r = periodOf(text, now), E = snap?.entries || {}, ch = want.id;
   const s = r.start, e = r.end, len = span(s, e);
   // previous like-for-like: a whole month → the whole month before; otherwise the same days of the month before / the days before
@@ -162,8 +162,10 @@ export function channelCard(snap, want, { text = '', now = new Date() } = {}) {
   if (net && Number.isFinite(+net.v)) numbers.push({ label: 'Net revenue', value: formatRupees(net.v), vs: [] });
   if (ch === 'd2c') {
     const roas = E[`roas_d2c|d2c|${s}..${e}`], ret = E[`return_pct_d2c|d2c|${s}..${e}`];
-    if (roas) numbers.push({ label: 'ROAS', value: fmtV(roas.v, 'x'), vs: [] });
-    if (ret) numbers.push({ label: 'Return % (RTO + CIR + cancel)', value: pct(ret.v), vs: [] });
+    // canSee(metric): the person's page access per metric (lib/fastPath.js); ROAS needs Ads / Customers, returns need Sales
+    const can = m => (typeof canSee === 'function' ? canSee(m) : true);
+    if (roas && can('roas_d2c')) numbers.push({ label: 'ROAS', value: fmtV(roas.v, 'x'), vs: [] });
+    if (ret && can('return_pct_d2c')) numbers.push({ label: 'Return % (RTO + CIR + cancel)', value: pct(ret.v), vs: [] });
   }
   const attention = dG != null && dG <= -10 ? [{ line: `${want.name} gross revenue is down ${Math.abs(dG).toFixed(1)}% against ${pl}.`, action: `ask "top 10 ${want.name} products by gross revenue ${r.kind === 'mtd' ? 'this month' : 'last month'}" to see which products fell.` }] : [];
   const reason = dG == null ? 'no like-for-like period in the snapshot to compare with.'

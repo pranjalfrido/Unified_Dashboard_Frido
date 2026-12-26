@@ -178,7 +178,8 @@ const median = xs => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y
 function datesOf(a, b) { const out = []; for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; }
 
 // ── the compare ───────────────────────────────────────────────────────────────────────────────────────────────────────
-export function periodCompare({ scope = 'd2c', current, previous } = {}, { today = null } = {}) {
+// ads: false = the person has no Ads / P&L access (lib/pageAccess.js mayReadAds): the ad-spend table is left out entirely.
+export function periodCompare({ scope = 'd2c', current, previous } = {}, { today = null, ads = true } = {}) {
   const m = merged();
   if (!m.first) return { ok: false, text: 'period_compare: the Sales data files are not loaded yet. Use dashboard_api.' };
   if (!current?.start || !current?.end || !previous?.start || !previous?.end) return { ok: false, text: 'period_compare needs current {start,end} and previous {start,end} (YYYY-MM-DD).' };
@@ -339,7 +340,7 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
   const spend = (ds) => { const s = new Set(ds); const o = {}; for (const r of m.adsDay) if (s.has(r[0])) o[r[1]] = (o[r[1]] || 0) + r[2]; return o; };
   const sa = spend(curDates), sb = spend(prevDates);
   const plats = [...new Set([...Object.keys(sa), ...Object.keys(sb)])].sort((p, q) => (sa[q] || 0) - (sa[p] || 0));
-  if (plats.length) {
+  if (plats.length && ads) {
     const ta = plats.reduce((t, p) => t + (sa[p] || 0), 0), tb = plats.reduce((t, p) => t + (sb[p] || 0), 0);
     lines.push('', '== ad spend by platform (Ads page, all platforms; CRED additional spend not included)', 'platform\tcurrent\tprevious\tchange_pct',
       ...plats.map(p => `${p}\t${money(sa[p] || 0)}\t${money(sb[p] || 0)}\t${pctText(pct(sa[p] || 0, sb[p] || 0))}`),
@@ -349,7 +350,7 @@ export function periodCompare({ scope = 'd2c', current, previous } = {}, { today
   const shareRule = settled.ofChange
     ? 'the top 3 contributors with their ₹ change and their share of the change (share_of_total_change)'
     : 'the top 3 contributors with their ₹ change, and if a % is given, the pct_of_previous_total column written as "x% of the previous period" — never "% of the change": single contributors are bigger than the net change here';
-  const text = `${settled.text}\n\nWRITE: the headline line (gross current vs previous, change %); one line on volume vs price (₹ effects; ASP / AOV in whole rupees as given); ${shareRule}; one line each on returns and ad spend if they moved; one line on what this data cannot say (no promotions calendar, no traffic data). Name a day only from the daily table, with its weekday as given. A product named under a category must come from that category's rows in "products inside each category" (its category column elsewhere); never list a product under another category. A weekend sentence compares Sat/Sun with Sat/Sun from the weekends table; never call a Monday–Friday day part of a weekend.`;
+  const text = `${settled.text}\n\nWRITE: the headline line (gross current vs previous, change %); one line on volume vs price (₹ effects; ASP / AOV in whole rupees as given); ${shareRule}; ${ads ? 'one line each on returns and ad spend if they moved' : 'one line on returns if they moved (ad spend is not available to this person: never mention it)'}; one line on what this data cannot say (no promotions calendar, no traffic data). Name a day only from the daily table, with its weekday as given. A product named under a category must come from that category's rows in "products inside each category" (its category column elsewhere); never list a product under another category. A weekend sentence compares Sat/Sun with Sat/Sun from the weekends table; never call a Monday–Friday day part of a weekend.`;
   return { ok: true, text, meta: { scope, current: { start: current.start, end: curEnd }, previous: { start: previous.start, end: prevEnd }, dGross, prevGross: Bp.gross, ofChange: settled.ofChange } };
 }
 

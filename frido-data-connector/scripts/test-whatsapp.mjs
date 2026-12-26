@@ -123,7 +123,7 @@ async function post(wa, payload, { signature } = {}) {
   ok(h.sent.at(-1).body.startsWith('*Answer to: Gross revenue yesterday*'), 'allowed number → answer sent, headline bold');
   // P&L blocked for a non-P&L user (Product Cost access is not P&L access), incl. a short follow-up
   await post(h.wa, textMsg(NOPNL, 'What is the D2C CM2 last month?'));
-  ok(h.sent.at(-1).body === NO_PNL && h.asked.length === 1, 'non-P&L user: P&L question → "You don\'t have access to P&L.", no answer');
+  ok(h.sent.at(-1).body === NO_PNL && h.asked.length === 1, 'non-P&L user: P&L question → the P&L refusal naming the tab, no answer');
   for (const q of ['COGS % for Amazon', 'gross margin this month', 'Full D2C P&L']) { await post(h.wa, textMsg(NOPNL, q)); ok(h.sent.at(-1).body === NO_PNL, `non-P&L user blocked: ${q}`); }
   await post(h.wa, textMsg(NOPNL, 'Gross revenue yesterday'));
   ok(h.asked.length === 2 && h.asked.at(-1).user.email === 'b.user@myfrido.com', 'non-P&L user: a sales question is answered');

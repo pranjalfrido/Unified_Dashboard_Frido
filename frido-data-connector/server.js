@@ -22,7 +22,8 @@ import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
-import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost } from './lib/pageAccess.js';
+import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
+import { gateQuestion, accessNote } from './lib/permGate.js';
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
@@ -408,7 +409,7 @@ async function executeCn(user, args, seen) {
 function executePeriodCompare(user, args) {
   const page = checkEndpoint(user, 'bq', { params: {} });
   if (!page.ok) return page;
-  const r = periodCompare({ scope: args?.scope, current: { start: args?.current_start, end: args?.current_end }, previous: { start: args?.previous_start, end: args?.previous_end } }, { today: istDates().today });
+  const r = periodCompare({ scope: args?.scope, current: { start: args?.current_start, end: args?.current_end }, previous: { start: args?.previous_start, end: args?.previous_end } }, { today: istDates().today, ads: mayReadAds(user) });
   log({ user: user.email, role: user.role, target: 'period_compare', command: JSON.stringify(args || {}).slice(0, 300), allowed: true, ok: r.ok, resultSize: r.text.length });
   return { ok: r.ok, text: r.text, ...(r.ok ? {} : { error: r.text.slice(0, 140) }) };
 }
@@ -430,6 +431,21 @@ async function executePnl(user, args, seen) {
   }
 }
 
+// Would this tool call be refused for page access? Checked BEFORE the SQL guard and the metric registry (permission audit 26 Dec
+// 2026: the registry's "use bq ads.* instead" hint came first and pointed the model at data the person cannot open). A refused
+// call skips those hints and goes to its executor, which returns the page refusal naming the tab.
+function toolPageDenied(user, name, input = {}) {
+  if (name === 'run_command') return !checkRawSql(user).ok;
+  if (name === 'dashboard_api') return !checkEndpoint(user, String(input.endpoint || '').replace(/^\/?api\//, '').replace(/\.json$/, ''), input).ok;
+  if (name === 'pnl') return !checkPnl(user, PNL_TAB[String(input.channel || '').trim().toLowerCase()] || 'all').ok;
+  if (name === 'oos_loss') return !checkOos(user).ok;
+  if (name === 'cn_received') return !checkCn(user).ok;
+  if (name === 'inventory_cost' || name === 'inventory_opportunity') return !checkInventoryCost(user).ok;
+  if (name === 'inventory_products') return !checkEndpoint(user, 'inv-data-7d', {}).ok;
+  if (name === 'period_compare') return !checkEndpoint(user, 'bq', { params: {} }).ok;
+  return false;
+}
+
 // Generic read-only access to the dashboard's own /api/* endpoints (see knowledge/ENDPOINT_MAP.md for what is where).
 async function executeDashboardApi(user, args, seen) {
   const start = Date.now();
@@ -438,7 +454,7 @@ async function executeDashboardApi(user, args, seen) {
   const page = checkEndpoint(user, String(args?.endpoint || '').replace(/^\/?api\//, '').replace(/\.json$/, ''), args);
   if (!page.ok) return page;
   try {
-    const { text } = await runDashboardApi(args, seen);
+    const { text } = await runDashboardApi(args, seen, { redact: (ep, data) => redactPayload(user, ep, data) });
     log({ user: user.email, role: user.role, target: 'dashboard_api', command: JSON.stringify({ endpoint: args?.endpoint, params: args?.params, paths: args?.paths }).slice(0, 500), allowed: true, resultSize: text.length, duration: Date.now() - start });
     return { ok: true, text, skus: new Map(), sql: `dashboard_api ${args?.endpoint}` };
   } catch (err) {
@@ -745,6 +761,8 @@ async function handleChat(req, res, inject = null) {
           if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
           // only clearly useful, non-obvious next steps; never what the answer shows, a date hop, or last turn's suggestions
           followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
+          // never suggest a question this person would be refused (permission audit 26 Dec 2026: "CM2?" chip for a Sales-only user)
+          if (Array.isArray(followUps)) followUps = followUps.filter(f => !gateQuestion(user, String(f?.q || f || ''), null));
         } catch { /* never block an answer */ }
       }
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(obj.waText) } : {}), ...(followUps?.length ? { followUps } : {}) });
@@ -791,6 +809,19 @@ async function handleChat(req, res, inject = null) {
     try { intent = flow || isAcknowledgement(lastUserMsg) ? null : parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
     if (intent) T.set('intent', intentLog(intent));
     conv.intent = intent;
+    // Permission gate (lib/permGate.js, 26 Dec 2026): a question whose metric (its own, or the chat's earlier one for a follow-up)
+    // comes from a page this person cannot open is refused here, naming the tab, before any lane, data read or model call.
+    if (!flow && !isAcknowledgement(lastUserMsg)) {
+      const gate = gateQuestion(user, lastUserMsg, intent);
+      if (gate) {
+        sendMeta = { path: 'gate', denied: true };
+        const gTiming = T.finish({ path: 'gate', kind: gate.areas.join(','), ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, areas: gate.areas, channel: user.channel || 'dashboard', intent: intent ? intentLog(intent) : null });
+        if (gTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...gTiming });
+        out.send(200, { text: gate.text, sql: null, model: null, tableKeys: [], fast: true, denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     // P&L lane (fixes 3 + 5): a product / category / channel P&L question answered in code from the P&L page's own rows (the
     // drawer's numbers), with no model call. Anything it does not cover returns null and the agent answers below.
     const pnlDeps = {
@@ -1098,7 +1129,7 @@ async function handleChat(req, res, inject = null) {
       const pcPlan = isAcknowledgement(latestQ) ? null : planCompare(latestQ, q => resolveDateRange(q), previousPeriod);
       if (pcPlan && checkEndpoint(user, 'bq', { params: {} }).ok) {
         const doneCmp = out.status('Comparing the two periods');
-        const r = periodCompare(pcPlan, { today: istDates().today });
+        const r = periodCompare(pcPlan, { today: istDates().today, ads: mayReadAds(user) });
         doneCmp();
         if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('period_compare_prerun'); }
         else T.count('period_compare_not_covered');
@@ -1133,7 +1164,7 @@ async function handleChat(req, res, inject = null) {
         if (pnlPre === TIMED_OUT) pnlPre = null;
         if (pnlPre?.text) { toolTexts.push(pnlPre.text); T.count('pnl_compare_prerun'); }
       }
-      const preBlock = [intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      const preBlock = [accessNote(user), intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
@@ -1285,10 +1316,11 @@ ${last.content}`;
           const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
           const reusedHit = !!(reuseKey && reuse.has(reuseKey));
           // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
-          let sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          const pageDenied = toolPageDenied(user, block.name, block.input || {});
+          let sqlStop = !pageDenied && block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
           // the metric registry (fix 2): a source the question's metric / level / period may not use is refused with the right one;
           // a like-for-like range or the product of the question is put into the call (lib/metricRegistry.js checkToolSource)
-          const src = sqlStop ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
+          const src = sqlStop || pageDenied ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
           if (src?.block) { sqlStop = src.block; T.count('registry_blocked'); }
           if (src?.input) T.count(`registry_${src.note}`);
           if (block.name === 'run_command' && target === 'bigquery' && !reusedHit && !sqlStop) sqlCount++;
@@ -1310,7 +1342,11 @@ ${last.content}`;
           if (result.denied) {
             denials++;
             lastProblem = `denied: ${String(result.text).slice(0, 120)}`;
-            content = `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
+            // a page-permission refusal (lib/pageAccess.js) must never be worked around (permission audit 26 Dec 2026): no other route to the
+            // same data; the answer names the tab. Other denials (SQL guard, probe queries) keep the "another route" hint.
+            content = /^(?:You don't have access to|Custom analysis isn't enabled|I don't have access to that)/.test(String(result.text || ''))
+              ? `DENIED (no page access): ${result.text} Do not try to get this data any other way (no other tool, table, endpoint or estimate). If the question needs it, say which tab is needed, as above, and give no number from it; answer the rest only from pages this person can open.`
+              : `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
           } else if (!result.ok && !result.guard) {
             queryErrors++;
             lastProblem = result.error || 'query failed';
