@@ -1,10 +1,11 @@
 {
  "name": "net_revenue_2027",
  "unit": "INR",
- "fy": "FY27 (Jan-Dec 2027)",
- "notes": "Net revenue target per month, in rupees. 'Net' = the dashboard's net revenue (netRevenueCalc): gross revenue minus GST, cancellations, RTO, customer-initiated returns and offline credit notes, i.e. the Net revenue KPI of Overview/Sales (api/bq.js chMap netRev summed over channels). Source: Revenue_Projections_Jan27-Dec27.xlsx (row 'Net Revenue'). Channel targets are NOT in this file: the app splits each month's target by each channel group's last-90-days share of net revenue.",
+ "fy": "FY27 (Jan-Dec 2027) + Dec 2026",
+ "notes": "Net revenue target per month, in rupees. 'Net' = the dashboard's net revenue (netRevenueCalc): gross revenue minus GST, cancellations, RTO, customer-initiated returns and offline credit notes, i.e. the Net revenue KPI of Overview/Sales (api/bq.js chMap netRev summed over channels). Source: Revenue_Projections_Jan27-Dec27.xlsx (row 'Net Revenue'). Channel targets are NOT in this file: the app splits each month's target by each channel group's last-90-days share of net revenue. 2026-12 (December 2026, Rs 54.17 Cr) was added on 26 Dec 2026 on the same net definition.",
  "channelTargets": {},
  "months": {
+  "2026-12": 541700000,
   "2027-01": 513052491,
   "2027-02": 518336931,
   "2027-03": 585826608,

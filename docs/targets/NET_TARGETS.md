@@ -1,7 +1,7 @@
 # Net revenue targets
 
 ## What it is
-A monthly net revenue target for 2027 (Jan to Dec), shown in two places:
+A monthly net revenue target for Dec 2026 (₹54.17 Cr, added 26 Dec 2026) and 2027 (Jan to Dec), shown in two places:
 - **Overview, Sales section**: the "Net revenue target" card (pace, projected month, gap). Without a target for the period, or without access, the card falls back to today's gross pace card unchanged.
 - **Target plan page**: company total, gap, burn-up chart, verdict, channel rows, products pulling us down, stock needed, profit at this pace, 2027 plan bars.
 
@@ -51,3 +51,7 @@ Nothing in `frido-data-connector/` is changed by this feature. NavAI must NOT ex
 - `frido-data-connector/knowledge/repo-scope.json`
 - test questions in `docs/pulse_test_set.csv` (include a "no access, no number" case)
 NavAI needs a canary redeploy only if the connector is changed; it is not changed here. The non-pushable rule is not applied inside the connector: NavAI "excess stock / what to push" answers can still list spare covers until it is.
+
+
+## Dec 2026
+`months["2026-12"]` (₹54.17 Cr) in the same file, same net definition (netRevenueCalc), served only by `/api/targets`. Cards: A for 1 Dec to any day of December (while it runs), B for the whole of December once over. The plan bars show the calendar year; for Dec 2026 (only one month in its year) they show the next 12 months instead (title "The next 12 months"). NavAI: connector untouched, no canary needed.

@@ -13,7 +13,7 @@ export default function YearPlan({ plan, compact, setYm, today }) {
   return (
     <Wrap compact={compact}>
       <div className={`tp-card ${compact ? 'cp' : ''}`}>
-        <div className="tp-h"><h3>The {plan.ym.slice(0, 4)} plan</h3><span className="tp-muted">₹ Cr net</span></div>
+        <div className="tp-h"><h3>{plan.yearLabels?.title || `The ${plan.ym.slice(0, 4)} plan`}</h3><span className="tp-muted">₹ Cr net</span></div>
         <div className="tp-year" style={compact ? { height: 130 } : null}>
           {year.map(m => {
             const h = Math.max(8, m.value / max * 100), isCur = m.ym === plan.ym
@@ -30,7 +30,7 @@ export default function YearPlan({ plan, compact, setYm, today }) {
           })}
         </div>
         <div className="tp-ys" style={compact ? { gridTemplateColumns: '1fr 1fr 1fr' } : null}>
-          <div><em>Full year</em><b>{rs(total)}</b></div>
+          <div><em>{plan.yearLabels?.total || 'Full year'}</em><b>{rs(total)}</b></div>
           <div><em>Done so far</em><b>{rs(done)}</b></div>
           <div><em>Peak months</em><b>{peakMonths(year).join(' · ')}</b></div>
         </div>
