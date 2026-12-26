@@ -522,12 +522,31 @@ export const NON_PUSHABLE_CATEGORIES = [
 ]
 const NP = new Set(NON_PUSHABLE_CATEGORIES.map(s => s.toLowerCase()))
 // row: anything with category and / or subCategory (stock SKU, sales row).
+// Name rules on top of the exact list (PROPOSED, 26 Dec 2026, Suraj to confirm): the stock file calls the category "Spare Parts" and has many cover
+// sub-categories the exact list does not name ("Air Cushion Cover", "Cervical Butterfly Pillow Cover", "Latex Pillow Cover", ...). A product is
+// never pushed when, case-insensitive:
+//   - its category or sub-category contains "spare" (Spare Parts, Sparepart (Chair & Mobility), Spare covers) or "raw material" or "refill" / "replacement"
+//   - it is in the category "Covers" and its sub-category ends in "Cover" (pillow / cushion / wedge covers; the sellable "Mattress Protector" is not matched)
+//   - its sub-category is a "Joystick Cover" (wheelchair accessory part)
+//   - its SKU code is "SPARE", contains "-COVER" / "COVER-" as a part, or is a wheelchair carry bag (…-BAG under Mobility)
+// Products that are sold as products stay pushable even if the word "cover" is in the name: "Mattress Protector", "Cast Covers",
+// "Ultimate Mattress Topper - Cooling Cover" (a topper), "Deep Sleep Pillow with Polycotton Cover" (a pillow).
+export const NON_PUSHABLE_NAME_RULES = { proposed: true }
+const NP_TEXT = /spare|raw materials?|\brefill|replacement/
 export const isNonPushable = row => {
   const c = String(row?.category ?? '').trim().toLowerCase(), s = String(row?.subCategory ?? row?.sub_category ?? '').trim().toLowerCase()
-  return NP.has(c) || NP.has(s) || /raw materials?/.test(c) || /raw materials?/.test(s)
+  if (NP.has(c) || NP.has(s) || NP_TEXT.test(c) || NP_TEXT.test(s)) return true
+  if (c === 'covers' && /cover\s*$/.test(s)) return true
+  if (/^joystick cover/.test(s)) return true
+  const k = String(row?.sku ?? row?.skuKey ?? '').trim().toUpperCase()
+  if (k) {
+    if (k === 'SPARE' || /^SP-/.test(k) || /(^|-)COVER(-|$)/.test(k) || /(^|-)REFILL(-|$)/.test(k)) return true
+    if (c === 'mobility' && /-BAG$/.test(k)) return true
+  }
+  return false
 }
 
-// ── Target plan: "Push spare-stock products" lever (PROPOSED thresholds, Suraj to confirm) ──
-// A product (sub-category) is suggested only when its SKUs hold meaningful spare stock: at least `minDoi` days of stock AND at least
+// ── Target plan: "Push products with extra stock" lever (PROPOSED thresholds, Suraj to confirm) ──
+// A product (sub-category) is suggested only when its SKUs hold meaningful extra stock: at least `minDoi` days of stock AND at least
 // `minSpareUnits` units above the days of cover kept for the rest of the month (`keepCoverDays`). Each product appears once (SKUs grouped).
 export const PUSH_LEVER_RULES = { proposed: true, minDoi: 30, minSpareUnits: 100, keepCoverDays: 30, uplift: 0.15 }

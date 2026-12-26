@@ -6,7 +6,7 @@ import { TARGET_GROUPS, groupOfChannel } from './targetAccess.js'
 export const LEVER_RULES = {
   pushUplift: PUSH_LEVER_RULES.uplift,       // push: +15% on a SKU's current daily sales (PROPOSED, metricTargets.js)
   pushMinDoi: PUSH_LEVER_RULES.minDoi,       // push only SKUs with at least this many days of stock
-  pushMinSpare: PUSH_LEVER_RULES.minSpareUnits, // ...and at least this many spare units above the kept cover
+  pushMinExtra: PUSH_LEVER_RULES.minSpareUnits, // ...and at least this many extra units above the kept cover
   keepCoverDays: PUSH_LEVER_RULES.keepCoverDays, // ...and never sell below this cover
   roasMin: 1,              // with an ads view: only SKUs whose ROAS is above break-even (ratio, 1 = break-even)
   unblockRealise: 0.8,     // unblock: share of the blocked sales that comes back once stock is moved / released
@@ -43,31 +43,31 @@ export function groupByProduct(items) {
   return [...m.values()].sort((a, b) => b.value - a.value)
 }
 
-// 1) Push spare-stock, high-margin products (Marketing; ads access).
-// The rule is applied per PRODUCT (category + sub-category, all its SKUs together): ready stock ÷ daily sales >= minDoi days AND spare units
-// (ready stock above daysLeft + keep-cover days of sales, summed over the SKUs) >= minSpare. A product under either is not listed.
+// 1) Push products with extra stock (Marketing; ads access).
+// The rule is applied per PRODUCT (category + sub-category, all its SKUs together): ready stock ÷ daily sales >= minDoi days AND extra units
+// (ready stock above daysLeft + keep-cover days of sales, summed over the SKUs) >= minExtra. A product under either is not listed.
 export function pushLever({ invSkus, skuRows, daysLeft, roasBySku = null, rules = LEVER_RULES }) {
   const net = skuNet(skuRows), prods = new Map()
   for (const s of invSkus || []) {
     if (isNonPushable(s)) continue
     const avg = num(s.avgSale), rtd = num(s.rtdInvt); if (avg <= 0) continue
-    const k = `${s.category || ''}::${s.subCategory || s.sku}`, e = prods.get(k) || { category: s.category, subCategory: s.subCategory, sku: s.sku, avg: 0, rtd: 0, spare: 0, units: 0, value: 0, skus: [], topValue: 0 }
+    const k = `${s.category || ''}::${s.subCategory || s.sku}`, e = prods.get(k) || { category: s.category, subCategory: s.subCategory, sku: s.sku, avg: 0, rtd: 0, extra: 0, units: 0, value: 0, skus: [], topValue: 0 }
     e.avg += avg; e.rtd += rtd
-    const spare = Math.max(0, rtd - avg * (daysLeft + rules.keepCoverDays)), n = net[s.sku]
-    e.spare += spare
-    if (spare > 0 && n && n.netPerUnit > 0 && (!roasBySku || num(roasBySku[s.sku]) > rules.roasMin)) {
-      const units = Math.min(avg * rules.pushUplift * daysLeft, spare), value = units * n.netPerUnit
+    const extra = Math.max(0, rtd - avg * (daysLeft + rules.keepCoverDays)), n = net[s.sku]
+    e.extra += extra
+    if (extra > 0 && n && n.netPerUnit > 0 && (!roasBySku || num(roasBySku[s.sku]) > rules.roasMin)) {
+      const units = Math.min(avg * rules.pushUplift * daysLeft, extra), value = units * n.netPerUnit
       e.units += units; e.value += value; e.skus.push({ sku: s.sku, units: Math.round(units), value, doi: s.doi })
       if (value > e.topValue) { e.topValue = value; e.sku = s.sku }
     }
     prods.set(k, e)
   }
   const items = [...prods.values()]
-    .filter(e => e.value > 0 && e.rtd / e.avg >= rules.pushMinDoi && e.spare >= rules.pushMinSpare)
-    .map(e => ({ ...e, doi: e.rtd / e.avg, spare: Math.round(e.spare), units: Math.round(e.units) }))
+    .filter(e => e.value > 0 && e.rtd / e.avg >= rules.pushMinDoi && e.extra >= rules.pushMinExtra)
+    .map(e => ({ ...e, doi: e.rtd / e.avg, extra: Math.round(e.extra), units: Math.round(e.units) }))
     .sort((a, b) => b.value - a.value)
-  return { id: 'push', owner: 'Marketing', needs: 'ads', groups: [], label: 'Push spare-stock, high-margin products', value: items.reduce((s, i) => s + i.value, 0), items,
-    method: `Products with ${rules.pushMinDoi}+ days of stock and at least ${rules.pushMinSpare} spare units (stock above ${daysLeft + rules.keepCoverDays} days of cover), checked for the whole product: +${rules.pushUplift * 100}% on today's daily sales for the ${daysLeft} days left, limited to the spare stock, × the product's own net per unit this month.${roasBySku ? ' Only products with ROAS above break-even.' : ''} Spare covers and raw materials are never pushed.` }
+  return { id: 'push', owner: 'Marketing', needs: 'ads', groups: [], label: 'Push products with extra stock', value: items.reduce((s, i) => s + i.value, 0), items,
+    method: `Products with ${rules.pushMinDoi}+ days of stock and at least ${rules.pushMinExtra} extra units (stock above ${daysLeft + rules.keepCoverDays} days of cover), checked for the whole product: +${rules.pushUplift * 100}% on today's daily sales for the ${daysLeft} days left, limited to the extra stock, × the product's own net per unit this month.${roasBySku ? ' Only products with ROAS above break-even.' : ''} Spare covers and raw materials are never pushed.` }
 }
 
 // 2) Unblock stock on top sellers (Supply; inventory access): transfers / raw stock not ready.

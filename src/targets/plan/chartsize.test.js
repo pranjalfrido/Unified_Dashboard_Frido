@@ -13,7 +13,7 @@ const plan = k => ({
     covered: 2e7, gap: 7.5e7, open: 5.5e7,
     steps: [
       { id: 's', kind: 'start', value: 4.65e8 },
-      { id: 'a', kind: 'lever', label: 'Push spare-stock, high-margin products', from: 4.65e8, value: 1e7 },
+      { id: 'a', kind: 'lever', label: 'Push products with extra stock', from: 4.65e8, value: 1e7 },
       { id: 'b', kind: 'lever', label: 'Unblock stock on top sellers', from: 4.75e8, value: 6e6 },
       { id: 'c', kind: 'lever', label: 'Cut returns & cancels', from: 4.81e8, value: 4e6 },
       { id: 'o', kind: 'open', from: 4.85e8, value: 5.67e7 },
