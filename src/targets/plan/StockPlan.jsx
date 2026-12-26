@@ -15,7 +15,7 @@ export default function StockPlan({ plan, compact, onOpenPage, bare }) {
           <div className="tp-sr" key={r.category} style={compact ? { gridTemplateColumns: '88px 1fr 84px' } : null}>
             <div className="tp-sn">{r.category}</div>
             <div className="tp-track" role="img" aria-label={`${r.category}: stock covers ${Math.round(cover * 100)}% of need`}><div className="tp-fill" style={{ width: `${w}%`, background: tone }} /><div className="tp-hund" style={{ left: `${100 / 1.1}%` }} /></div>
-            <div className="tp-sl" style={{ color: tone }} title={sl.tip || sl.sub || undefined}>{label}{sl.sub && <small style={{ display: 'block', fontWeight: 500, color: '#76807b', fontSize: 10.5 }}>{sl.sub}</small>}</div>
+            <div className="tp-sl" style={{ color: tone, cursor: sl.tip ? 'help' : undefined }} title={sl.tip || undefined}>{label}</div>
           </div>
         )
       })}

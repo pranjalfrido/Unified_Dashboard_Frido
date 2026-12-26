@@ -1,5 +1,6 @@
 import { C } from '../../utils.js'
 import { rsTotal } from '../../responsive/phoneMoney.js'
+import { useState } from 'react'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
 import { barColor, toneColor, monthShort, num } from './phoneHelpers.js'
 import { stockLabel, SHORT_NOTE, SHORT_TIP } from '../plan/format.js'
@@ -107,24 +108,27 @@ export function LeverList({ plan, onPick }) {
 }
 
 export function StockList({ stock }) {
+  const [open, setOpen] = useState(null) // the category whose note is open (tap the Short figure)
   if (!stock) return null
   const rows = stock.rows.slice(0, 6)
   return (
     <Card title={`Stock for the next ${stock.days} days`} sub={`Units the plan needs vs ready stock. ${SHORT_NOTE}.`}>
       {rows.length === 0 && <div style={{ fontSize: 13, color: M.muted }}>No stock figures yet.</div>}
       {rows.map(r => {
-        const cover = r.cover == null ? 0 : Math.min(1.5, r.cover) / 1.5 * 100
+        const cover = r.cover == null ? 0 : Math.min(1.5, r.cover) / 1.5 * 100, sl = stockLabel(r)
         return (
           <div key={r.category} style={{ padding: '8px 0', borderTop: `1px solid ${M.line}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, ...num }}>
               <span style={{ fontWeight: 600 }}>{r.category}</span>
-              <span title={stockLabel(r).tip} style={{ fontWeight: 700, color: r.short > 0 ? M.down : M.up }}>{stockLabel(r).label}</span>
+              {sl.tip
+                ? <button type="button" onClick={() => setOpen(o => (o === r.category ? null : r.category))} aria-expanded={open === r.category} title={sl.tip} style={{ font: 'inherit', fontWeight: 700, color: M.down, background: 'none', border: 0, padding: 0, textDecoration: 'underline dotted', textUnderlineOffset: 3, cursor: 'pointer' }}>{sl.label}</button>
+                : <span style={{ fontWeight: 700, color: M.up }}>{sl.label}</span>}
             </div>
             <div style={{ position: 'relative', height: 8, borderRadius: 4, background: M.soft, marginTop: 6 }}>
               <div style={{ width: `${cover}%`, height: '100%', borderRadius: 4, background: r.short > 0 ? M.down : M.up }} />
               <div style={{ position: 'absolute', left: `${100 / 1.5}%`, top: -3, bottom: -3, width: 2, background: M.ink }} />
             </div>
-            {stockLabel(r).sub && <div style={{ fontSize: 11.5, color: M.muted, marginTop: 4 }}>{stockLabel(r).sub}</div>}
+            {open === r.category && sl.tip && <div role="note" style={{ fontSize: 11.5, color: M.muted, marginTop: 6, lineHeight: 1.4 }}>{sl.tip}</div>}
           </div>
         )
       })}
