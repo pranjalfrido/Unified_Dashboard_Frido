@@ -102,7 +102,7 @@ const chMetric = (m, ch, p, seed) => {
   // 26 Dec (canary scorecard): ASP is in the snapshot for all channels / D2C on MTD, last month and single days only (other
   // channels and other ranges are read live by the agent); Amazon orders need the Sales page (units count as orders there)
   const aspLive = m === 'asp' && (!['d2c', 'all'].includes(ch) || !['this_month', 'last_month', 'yesterday'].includes(p));
-  const route = sub || aspLive || (m === 'orders' && ch === 'amazon') ? 'agent' : m === 'roas' && ch === 'd2c' ? 'fast' : m === 'returns_pct' && ch !== 'd2c' ? 'agent' : route0;
+  const route = sub || aspLive || (m === 'orders' && ch === 'amazon') ? 'agent' : m === 'roas' && ch === 'd2c' ? 'fast' : route0;   // returns % of any channel: the Sales snapshot (27 Dec 2026; was agent)
   const c = CH[ch], pp = PER[p], alt = PER[ALT_PER[p]];
   const chEn = ch === 'all' ? '' : `${c[0]} `;
   const q = `What was ${chEn}${en} ${pp[0]}?`.replace('What was total', 'What was total');

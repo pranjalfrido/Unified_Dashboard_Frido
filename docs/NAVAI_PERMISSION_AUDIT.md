@@ -14,6 +14,7 @@ Paths are listed in the order `/chat` runs them. WhatsApp goes through the same 
 | 1 | Liquidation / push-for-sale flow | inventory cost, sales | `preflightDenial`: inventory:cost (OOS / CN words: inventory, logistics:cost:*) | ok | — |
 | 2 | Record lookups (order, invoice, AWB, customer, ticket, GRN, PO, CN, SKU orders) | BigQuery / Supabase, fixed queries | `checkLookup` per type; an order needs its channel's Sales tab, Logistics or CS; the customer and ticket parts need Customer / CS; freight needs Logistics → Cost | ok (an order card shows shipment status to the channel's Sales users, by the 24 Dec rule) | — |
 | 3 | **Permission gate (new)** | nothing | metric of the question, or the chat's earlier one for a follow-up → area → the same checks as the tools | new: refuses before any lane, data read or model call | added |
+| 3a | **Sales Allocation lane (new, 27 Dec 2026)** | sales-alloc-data | `checkEndpoint(sales-alloc-data)` (+ the gate's allocation area: Inventory → Sales Allocation) | was: the agent answered "sales allocation" with gross revenue (live check 00175-yoq) | added |
 | 4 | Purchase cost (Cost Analysis) | Supabase ledgers + BQ mapping | `checkPurchaseCost`, per source (Domestic / Import / Overall) | ok | — |
 | 5 | Unit cost (COGS rate card) | cogs-monthly + BQ units | `checkProductCost` | ok | — |
 | 6 | Loss list | P&L rows | `checkPnl` per channel | ok | — |
@@ -21,7 +22,7 @@ Paths are listed in the order `/chat` runs them. WhatsApp goes through the same 
 | 8 | P&L lane (product / channel card) | P&L rows | `checkPnl` | same as 7 | fixed |
 | 9 | Fast lane: stock, transfer | inventory snapshot | inv-data-7d (Inventory → Health) | ok | — |
 | 10 | Fast lane: entity cards ("how is D2C doing") | snapshot | only the card's main metric (gross → Sales) | **gap:** the D2C card showed **ROAS** to Sales-only users | fixed: each number is checked (ROAS needs Ads / Customers / P&L) |
-| 11 | Fast lane: snapshot metrics | snapshot | `accessFor(metric)`: ROAS / CAC / LTV → Customer; ad spend → bq ads; logistics → Logistics; D2C returns → Return Analysis; others → Sales | ok | — |
+| 11 | Fast lane: snapshot metrics | snapshot | `accessFor(metric)`: ROAS / CAC / LTV → Customer; ad spend → bq ads; logistics → Logistics; D2C returns → Return Analysis; others (incl. Returns % per channel, 27 Dec) → Sales | **over-caution (27 Dec):** "Myntra return %" told a Sales user the P&L was needed | fixed: Returns % per channel from the Sales payload (snapshot, fast lane, PAGE METRICS); the ACCESS line names the Sales metrics |
 | 12 | Product match, computed (stock, transfer, product sales, inward) | inv-data, bq, inward | inv-data-7d, bq, inward | ok | — |
 | 13 | Period compare (pre-run and tool) | Sales data files (incl. ads.daily) | bq (any Sales tab) | **gap:** included "ad spend by platform" for Sales-only users | fixed: table left out without Ads / P&L; the model is told not to mention ad spend |
 | 14 | Category totals pre-run | sales grid | bq | ok (no ad data) | — |

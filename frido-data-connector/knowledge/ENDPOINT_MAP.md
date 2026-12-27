@@ -106,6 +106,7 @@ The **CN Received** button (top right of Cost Analytics → Overview) opens `/lo
 | Lead-time risk | path `leadTimeRisk` (top 20: sku, leadTime, doi, stockStatus, avgSale). |
 | Slow moving / dead stock | `slowMoving`, `deadStock` (sub-category roll-ups); SKU dead = `skus` `where:{isDead:true}`; counts `summary.deadStockCount`, `summary.deadStockUnits`. |
 | Stock by location (all types) | path `locations` (location,totalInvt,rtdInvt,rawInvt,rawBlockedInvt,avgSale,doi,stockStatus). Regular only → `regular:true`. |
+| Sales Allocation questions (27 Dec 2026) | answered in code (`lib/salesAllocLane.js`) from `sales-alloc-data` rawRows, the page's default 7-day view; a warehouse = its row of the location card. |
 | Sales by warehouse | `sales-alloc-data` path `facilityAllocation` (location,qty,qtyPerDay,rev,sharePct); fill rate `fillRateByWarehouse` (fraction 0–1). Products `productSales`, categories `categorySales`. |
 | Inward by vendor / facility / week / SKU | `/api/inward`, see Group 3b. |
 
@@ -219,6 +220,7 @@ Cohort retention is browser-computed (cohort customers at index N ÷ index 0); m
 **`category_totals` (in code, no tool call; 21 Dec 2026):** "Top N D2C / MyFrido / Mobility categories (or sub-categories) by revenue" for one period. Period = the range of a Sales data file (last month 1st–last day, or the MTD file's range): the page's own `shopify.catMap` / `subCatMap` (gross, distinct orders, units; verified Nov 2026 Footwear ₹8.31 Cr · 52,777 orders · 65,112 units = `bq` `shopify.catMap`). Any other covered range: the daily SKU copy summed (gross and units; matches catMap within 0.1% for Nov; no orders column because one order can span categories). Marketplaces and periods outside the files → `dashboard_api bq` as before.
 
 ## Group 4 — Sales / Returns / Overview (`bq`, `return-analysis`, `returns`, `cat-daily`)
+- **Returns % per channel (27 Dec 2026):** Sales payload, `lib/channelReturns.js` (copy of the Overview `chReturnPctMap`): in the snapshot and in PAGE METRICS of every bq read. Sales permission, not P&L.
 
 **Long ranges and the daily sales grid (24 Dec 2026, Batch A):** `bq` with a range over **62 days** is NOT fetched (a full-year payload is 500 MB+; "D2C gross revenue FY26" → 503 on 00154). `dashboard_api bq` returns `LONG RANGE …` with SALES TOTALS BY CHANNEL from the daily sales grid instead (`lib/salesGrid.js`: date × channel × sub-channel gross incl / ex GST, distinct orders per day, units, from 1 Apr 2024 to yesterday; built from `api/_bq.js` buildQuery via `scripts/build-sales-grid-sql.mjs`, ~8 s / ~1 GB on start-up, refreshed every 3 h on use; Amazon VC 'Return' rows left out as on the page). Nov 2026 check: every channel equals the page's totalRev / totalQty to the rupee. Flipkart / Myntra latest 2–3 days post late (the page estimates them; the grid does not). Net revenue, returns, products and ads are not in the grid: for a long range say so and offer one month. The fast lane answers gross / units / orders / DRR for any range from the same grid (orders not for Amazon / quick commerce, where units count as orders). `NAVAI_GRID=0` turns the grid off.
 

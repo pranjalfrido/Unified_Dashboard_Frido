@@ -454,6 +454,11 @@ const EXPECT = {
   416: "mtd 2026-12-01..2026-12-14",           // 0-shipment courier
   417: "last_month 2026-11-01..2026-11-30",   // knee cpa typo
   418: "last_month 2026-11-01..2026-11-30",   // cost cap
+  419: "null",   // 27 Dec: sales allocation (the page default view, no period in the question)
+  420: "null",
+  421: "null",
+  422: "null",   // Myntra return % (no period: this month, said by the lane)
+  423: "null",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

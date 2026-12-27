@@ -93,5 +93,7 @@ export function gateQuestion(user, text, intent = null) {
 export function accessNote(user) {
   if (!hasAccess(user)) return '';
   const open = [...new Set(Object.values(AREAS).filter(a => a.ok(user)).map(a => a.label))];
-  return `ACCESS (this person's dashboard pages): ${open.length ? open.join('; ') : 'none'}. Use and quote only data from these pages. If the question needs any other page, say which tab is needed and give no number from it.`;
+  // over-caution fix (27 Dec 2026): a Sales user was told "Myntra return % needs the P&L → Myntra tab"; the Sales pages carry it
+  const salesToo = AREAS.sales.ok(user) ? ' The Sales pages (Overview / Sales channel tabs) carry, per channel: gross and net revenue, orders, units, AOV, ASP and Returns % (the PAGE METRICS block lists Returns % per channel): answer those from Sales; only margins, COGS, SnD, CM1 / CM2, ad spend and ROAS need the P&L.' : '';
+  return `ACCESS (this person's dashboard pages): ${open.length ? open.join('; ') : 'none'}. Use and quote only data from these pages. If the question needs any other page, say which tab is needed and give no number from it.${salesToo}`;
 }
