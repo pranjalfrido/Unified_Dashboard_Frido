@@ -68,7 +68,8 @@ import { lossListAnswer } from './lib/lossList.js';
 import { topListAnswer } from './lib/topList.js';
 import { stripInternal } from './lib/internalText.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
-import { fetchEndpoint } from './lib/dashboardApi.js';
+import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
+import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql, typedParams } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
@@ -819,6 +820,29 @@ async function handleChat(req, res, inject = null) {
         log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, areas: gate.areas, channel: user.channel || 'dashboard', intent: intent ? intentLog(intent) : null });
         if (gTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...gTiming });
         out.send(200, { text: gate.text, sql: null, model: null, tableKeys: [], fast: true, denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Sales Allocation lane (lib/salesAllocLane.js, 27 Dec 2026): "sales allocation", "allocation for PCP", "allocation BLR" are the
+    // Inventory → Sales Allocation page, answered in code from its own file with the page's formulas (no model). Before this the
+    // agent read "allocation" as a product name and answered gross revenue.
+    if (!flow && !isAcknowledgement(lastUserMsg) && wantsAllocation(lastUserMsg)) {
+      let al = null;
+      const done = out.status('Reading Sales Allocation');
+      try {
+        al = await withDeadline(allocationAnswer(intent, lastUserMsg, {
+          access: () => { const a = checkEndpoint(user, 'sales-alloc-data', {}); return a.ok ? { ok: true } : { ok: false, text: a.text || "You don't have access to Inventory → Sales Allocation on the dashboard. Ask your admin for access to that tab." }; },
+          load: () => loadAllocFile(name => fetchStaticFile(name)),
+        }), B.left() - 1500);
+      } catch (e) { T.set('allocation', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
+      if (al === TIMED_OUT) al = null;
+      if (al?.text) {
+        sendMeta = { path: 'allocation', denied: !!al.denied };
+        conv.meta = { path: 'allocation', kind: al.meta?.kind || null };
+        const alTiming = T.finish({ path: 'allocation', kind: al.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_allocation', allowed: !al.denied, kind: al.meta?.kind || null, intent: intent ? intentLog(intent) : null });
+        if (alTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...alTiming });
+        out.send(200, { text: al.text, sql: null, model: null, tableKeys: [], fast: true, ...(al.denied ? { denied: true } : {}), ...(alTiming && body?.debugTiming === true ? { timing: alTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
     }
