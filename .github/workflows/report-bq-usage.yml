@@ -1,0 +1,30 @@
+name: Daily BigQuery Usage Report
+
+# Posts yesterday's (IST calendar day) BigQuery usage to the "GCP Usage" Teams channel: every
+# account's TB scanned, and the for-quickcomm-automation service account's top tables by GB.
+# 19:30 UTC = 01:00 IST.
+on:
+  schedule:
+    - cron: '30 19 * * *'
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Report BigQuery usage to Teams
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          TEAMS_BQ_USAGE_WEBHOOK: ${{ secrets.TEAMS_BQ_USAGE_WEBHOOK }}
+        run: node scripts/report-bq-usage.mjs
