@@ -145,6 +145,9 @@ export const PERMISSION_TREE = [
       { key: 'ask:files', label: 'NavAI: file upload' },
     ],
   },
+  // Admins always have this. Grant it to a non-admin to let them see the Usage Analytics tab
+  // (who used which tab/button/filter/export — src/UsageAnalyticsPage.jsx) without making them admin.
+  { key: 'usage-analytics', label: 'Usage Analytics' },
 ]
 
 // ── P&L access (one place for the app, the profile pages and the tests; api/_permissionMap.js and api/product-cost.js

@@ -14,8 +14,9 @@ const LABELS = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', i
 export function canSee(id, tabs, d) {
   const { access, canProductCost } = d
   if (id === 'feedback') return true
-  // Admin-only, independent of the permission-tree (same gate App.jsx's render block uses).
-  if (id === 'usage-analytics') return !!d.isAdmin
+  // Admins always have it; anyone else needs the 'usage-analytics' permission key granted explicitly
+  // (same gate App.jsx's render block uses).
+  if (id === 'usage-analytics') return !!d.isAdmin || !!(tabs && tabs.includes('usage-analytics'))
   if (!tabs) return true
   if (id === 'sales') return access.sales(tabs)
   if (id === 'ads') return access.ads(tabs)
