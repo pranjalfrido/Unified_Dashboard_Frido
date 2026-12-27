@@ -25,8 +25,6 @@ supabase.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') clearData
 // signing out always works from the user's point of view regardless of what the server call does.
 const sessionStorageKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
 export async function signOutHard() {
-  console.log('[auth-debug] signOutHard() called, key before clear:', window.sessionStorage.getItem(sessionStorageKey) ? 'PRESENT' : 'empty')
   try { window.sessionStorage.removeItem(sessionStorageKey) } catch { /* ignore */ }
   try { await supabase.auth.signOut() } catch { /* local copy is already gone; the server call is best effort */ }
-  console.log('[auth-debug] signOutHard() finished, key after:', window.sessionStorage.getItem(sessionStorageKey) ? 'PRESENT' : 'empty')
 }
