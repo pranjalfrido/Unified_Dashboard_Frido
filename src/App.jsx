@@ -21103,10 +21103,12 @@ function AppInner() {
     if (ls) { setSession(ls); return }
     supabase.auth.getSession().then(({ data }) => {
       const s = data.session || null
+      console.log('[auth-debug] getSession() ->', s ? `session for ${s.user?.email}` : 'null')
       if (s && isSessionExpired(s)) { forceSignOut(); return }
       setSession(s)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+      console.log('[auth-debug] onAuthStateChange event:', event, s ? `session for ${s.user?.email}` : 'null')
       if (!window._suppressAuth) {
         if (s && isSessionExpired(s)) { forceSignOut(); return }
         setSession(s || null)
