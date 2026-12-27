@@ -33,6 +33,7 @@ import { PageSkeleton, SkeletonStack, CardError, Skeleton as NlSkeleton, MPageSk
 import { THEMES, applyTheme, readStoredTheme, storeTheme, invalidateTokenCache } from './theme.js'
 import { usePresenceHeartbeat, useLiveCount } from './presence.js'
 import { trackEvent } from './track.js'
+import { useViewTracked } from './viewTrack.js'
 import { LivePill, LiveSheet } from './responsive/LiveUsers.jsx'
 import LoginPage from './LoginPage.jsx'
 import WeakPasswordGate, { WEAK_MAX_SKIPS } from './WeakPasswordGate.jsx'
@@ -557,6 +558,8 @@ function LogKpiCarousel({ slides }) {
 // Stable empty object: a fresh {} each render (while data is null) re-fired the filter-UI effect forever
 const NO_FILTER_OPTS = {}
 function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFilters: setLFiltersProp, onFilterOptsChange, onFilterUI, v2 }) {
+  const viewLogisticsTrend = useViewTracked('view_logistics_trend')
+  const viewLogisticsCourierTable = useViewTracked('view_logistics_courier_table')
   const API = import.meta.env.VITE_API_URL || ''
   const [logisticsView, setLogisticsView] = useState('Logistics')
   const [lopsTab, setLopsTab] = useState('overview') // kept for compat but toggle removed
@@ -1393,7 +1396,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         {v2on && stands.length > 0 && <div className="xg-stcard"><h3>What stands out<span>{rangeShort(filters.start, filters.end)} vs the previous period</span></h3><Bullets items={stands} title="Highlights" /></div>}
         {/* ── Monthly Trend + Courier TAT ── */}
         {!v2on && <LSectionTitle title="Monthly Trend" collapsed={secCollapsed['trend']} onToggle={() => toggleSec('trend')} />}
-        <div style={{ display: v2on || secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
+        <div ref={viewLogisticsTrend} style={{ display: v2on || secCollapsed['trend'] ? 'none' : 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
           <div className="card-hoverable" style={{ ...cardStyle, padding: isMobile ? '14px 8px' : '16px 18px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 0, flexShrink: 0, padding: isMobile ? '0 6px' : 0 }}>
               <div>
@@ -1549,7 +1552,7 @@ function LogisticsPage({ filters, page, setPage, lFilters: lFiltersProp, setLFil
         {/* ── Courier Performance Table ── */}
         {v2 ? <SectionHeading title="Courier performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} /> : <LSectionTitle title="Courier Performance" collapsed={secCollapsed['courier']} onToggle={() => toggleSec('courier')} />}
 
-<div style={{ display: secCollapsed['courier'] ? 'none' : 'grid', gridTemplateColumns: '1fr', gap: 14, minWidth: 0 }}>
+<div ref={viewLogisticsCourierTable} style={{ display: secCollapsed['courier'] ? 'none' : 'grid', gridTemplateColumns: '1fr', gap: 14, minWidth: 0 }}>
           <div className="card-hoverable" style={{ ...cardStyle, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
             <div style={{ ...chartTitle, ...(v2on ? { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 0 } : null) }}>Courier-wise Breakdown{v2on && <InfoPopover label="About the courier-wise breakdown" text="One row per courier, tier, zone, facility or month (pick above), with the same columns everywhere: volume, outcome % and average days. Numbers use one decimal. The only colour is red on an RTO % that is above the table's Total row. Tier I-III and COD / Prepaid narrow the table to that group; Zone, Facility and Month are off while a courier or category filter is on. View all opens every row; Export saves what is shown." />}</div>
@@ -6100,6 +6103,10 @@ const WideCard = ({ span = 12, children, style }) => (
 function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sections, accessFailed, hideSalesTrend = false, hideChannels = false, hideProductsStates = false, hideCustomers = false, hideLogistics = false, hideInventory = false, data, combinedAlerts, logisticsData, logisticsRangeLabel, filters, salesAllocData, invSnapshotData, overviewCustData, prevLoaders, onOpenInventory, onOpenAds, logisticsError = null, onRetryLogistics, custError = null, onRetryCust, invError = null, onRetryInv }) {
   // Which Overview sections this person may see (api/_overviewSections.js; the server holds back the data too).
   const sec = sections || OVERVIEW_ALL_SECTIONS
+  const viewOverviewKpiGrid = useViewTracked('view_overview_kpi_grid')
+  const viewOverviewSalesTrend = useViewTracked('view_overview_sales_trend')
+  const viewOverviewLogisticsSnapshot = useViewTracked('view_overview_logistics_snapshot')
+  const viewOverviewInventoryAlerts = useViewTracked('view_overview_inventory_alerts')
   const [productSearch, setProductSearch] = useState('')
   // Product Performance / Top States read the sales_detail group (staged /api/bq loading).
   const overviewDetailReady = useDetailReady()
@@ -6609,7 +6616,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
                 eight tiles used to be forced onto one row and drew over each other (Phase 0 P0:
                 illegible on iPhone SE/14) - there they sit in a 2- or 4-column grid instead, and on
                 laptops the row wraps rather than running off the card's edge. */}
-            <div style={{
+            <div ref={viewOverviewKpiGrid} style={{
               ...(kpiGrid
                 ? { display: 'grid', gridTemplateColumns: `repeat(${kpiGrid}, minmax(0,1fr))`, gap: '14px 16px' }
                 : { display: 'flex', flexWrap: 'wrap', gap: '14px 40px' }),
@@ -6624,6 +6631,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
               <TrendStatTile label="ASP (Inc. GST)" value={`₹${Math.round(blendedASP).toLocaleString('en-IN')}`} color={C.border2} />
               <TrendStatTile label="Return %" value={`${totalReturnPct.toFixed(1)}%`} color={statusColor(metricStatus('returnPct', totalReturnPct)) || C.green.tx} />
             </div>
+            <div ref={viewOverviewSalesTrend}>
             <ChartFrame title="Sales Trend" height={{ mobile: 240, tablet: 260, desktop: 240 }} loading={!heroTrendGrouped.length}
               series={[{ key: 'revenue', name: 'Gross Revenue', color: C.acc }, { key: 'prevRevenue', name: 'Prev Period', color: C.t3, dashed: true }]}>
               {f => (
@@ -6650,6 +6658,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
               </ResponsiveContainer>
               )}
             </ChartFrame>
+            </div>
           </Card>
         </div>}
 
@@ -6819,6 +6828,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
             top corner radii instead, so the card still LOOKS rounded without clipping content that
             needs to render outside its box. */}
         <WideCard span={12} style={{ padding: 0 }}>
+          <div ref={viewOverviewLogisticsSnapshot}>
           {/* Soft gold gradient on the header only (not the dense KPI rows below) — same hero
               treatment used for other "headline number" cards (sales-kpi-hero), so this card reads
               as the section's hero summary rather than a flat white panel. */}
@@ -6946,6 +6956,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
             </>
             )
           })()}
+          </div>
         </WideCard>
 
         {/* Logistics cost cards (Total Logistics Cost, Cost % of Shipment Value, Cost per Shipment,
@@ -6970,7 +6981,7 @@ function OverviewPage({ targetAccess: tAcc = null, onOpenTargetPlan, can, sectio
             Local 5-column grid (rather than the shared 12-col deck grid used by span={n} elsewhere
             on this page) — 5 tiles per group needs its own column count to lay out evenly instead
             of wrapping a 5th tile onto its own half-empty row. */}
-        <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: `repeat(${phonePortrait ? 2 : (phone || bp.isTablet) ? 3 : 5}, minmax(0,1fr))`, gap: phonePortrait ? 10 : 14 }}>
+        <div ref={viewOverviewInventoryAlerts} style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: `repeat(${phonePortrait ? 2 : (phone || bp.isTablet) ? 3 : 5}, minmax(0,1fr))`, gap: phonePortrait ? 10 : 14 }}>
           {!hideCustomers && sec.customers && <>
           <div style={{ gridColumn: '1 / -1', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.06em', color: C.t2, marginBottom: -6, paddingLeft: 10, borderLeft: `2.5px solid ${C.acc}` }}>Customer (D2C)</div>
           <StatTile span={1} compact={phonePortrait} label="New Customer Revenue" value={overviewCustData ? fmt(custNewRev) : '—'} />
@@ -8863,6 +8874,7 @@ function ChannelShareTable({ sortedCh, prevChMap = {}, boxHeight }) {
 }
 
 function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChannel, v2 = false, prevState = null }) {
+  const viewSalesChannelTable = useViewTracked('view_sales_all_kpi_section')
   // Below 1024px (and phones in landscape) this tab renders the shared Sales mobile view.
   const salesBp = useBreakpoint()
   const salesMobile = salesBp.width < 1024 || salesBp.isPhoneLandscape
@@ -9173,7 +9185,7 @@ function AllTab({ data, rangeStart, rangeEnd, setPage, allowedTabs, onOpenChanne
           <SparkKpiCard key={k.label} label={k.label} value={k.value} chg={k.chg ?? null} sparkData={k.spark || []} accent={k.accent} />
         ))}
       </div>
-      <div className="sales-kpi-section mob-hidden" style={{ display: 'grid', gridTemplateColumns: '1.5fr 5fr', gap: 10, alignItems: 'stretch' }}>
+      <div ref={viewSalesChannelTable} className="sales-kpi-section mob-hidden" style={{ display: 'grid', gridTemplateColumns: '1.5fr 5fr', gap: 10, alignItems: 'stretch' }}>
         {/* Gross Revenue hero — tall left column */}
         <div className="kpi-card sales-kpi-hero" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '16px 18px', background: `linear-gradient(135deg, ${C.acl}66 0%, ${C.card} 60%)` }}>
           <div className="kpi-label" style={{ fontSize: 13 }}>Gross Revenue Inc GST</div>

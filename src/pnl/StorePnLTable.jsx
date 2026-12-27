@@ -1,6 +1,7 @@
 import { C, exportCSV } from '../utils.js'
 import { fmtSigned as fmt } from './pnlUtils.js'
 import { useSortableTable } from '../components.jsx'
+import { useViewTracked } from '../viewTrack.js'
 
 // EBO store-wise P&L drill-down, nested inside the EBO PnL tab (confirmed 2026-08-20 — a drill-
 // down within the existing EBO tab, not a separate top-level tab). One row per unifiedstorename,
@@ -82,8 +83,9 @@ export default function StorePnLTable({ rows = [], stickyFirst = false }) {
   const tdStyleL = { ...tdStyle, textAlign: 'left', fontFamily: 'inherit' }
   const totalTdStyle = { ...tdStyle, padding: '6px 7px', fontWeight: 700, color: C.t1, borderBottom: 'none', position: 'sticky', bottom: 0, background: C.bg, borderTop: `1.5px solid ${C.border}`, zIndex: 1 }
 
+  const viewPnlStoreTable = useViewTracked('view_pnl_store_table')
   return (
-    <div className="kpi-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', marginTop: 16, minWidth: 0 }}>
+    <div ref={viewPnlStoreTable} className="kpi-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', marginTop: 16, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 13, color: C.t1 }}>Store-wise P&amp;L · EBO</div>
