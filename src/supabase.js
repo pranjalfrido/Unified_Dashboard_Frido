@@ -4,6 +4,13 @@ import { clearDataCache } from './dataCache.js'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
+// One-time cleanup: before this fix, the session was saved to localStorage and stays there indefinitely
+// (it isn't cleared just because the code changed), which kept silently signing people back in — including
+// mid "Forgot password". Sweep any leftover Supabase auth key out of localStorage so that old save can't linger.
+try {
+  Object.keys(window.localStorage).filter(k => k.startsWith('sb-') && k.includes('-auth-token')).forEach(k => window.localStorage.removeItem(k))
+} catch { /* localStorage unavailable (e.g. private mode) */ }
+
 // Session lives in sessionStorage, not localStorage: it survives a refresh (so the tab doesn't need a
 // fresh login every reload) but is gone the moment the tab/browser closes — no "stay logged in" across visits.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, { auth: { storage: window.sessionStorage } })
