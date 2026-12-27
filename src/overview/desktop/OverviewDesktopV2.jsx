@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import NeedsAttention from './NeedsAttention.jsx'
 import { buildAttention } from './attentionRules.js'
 import HeadlineCard from '../../sales/desktop/HeadlineCard.jsx'
@@ -8,6 +9,7 @@ import ChannelsTable from './ChannelsTable.jsx'
 import ProductsStates from './ProductsStates.jsx'
 import MarketingCustomers from './MarketingCustomers.jsx'
 import LogisticsOps from './LogisticsOps.jsx'
+import OpsFunnelSection from './OpsFunnelSection.jsx'
 import StateOfBusiness from './StateOfBusiness.jsx'
 import DataStatus from './DataStatus.jsx'
 import { todayIST } from './salesTrendData.js'
@@ -25,6 +27,7 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
 export default function OverviewDesktopV2({ sections, accessFailed, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, legacy }) {
+  const [showOpsFunnel, setShowOpsFunnel] = useState(false)
   // Which sections this person may see (src/overview/sectionAccess.js). A section that is off is not fetched, drawn or counted in "Needs attention"; the rest closes up.
   const sec = sections || { sales: true, ads: canSeeAds, customers: true, inventory: true, logistics: true }
   // Delivery numbers everywhere on this page come from forward shipments in the matured window, like the Logistics page.
@@ -42,6 +45,15 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
       skuRows: data?.skuRows, days, partial: !!filters?.end && filters.end >= t,
     })
   })()
+  if (showOpsFunnel) return (
+    <div style={{ width: '100%' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0 16px' }}>
+        <button type="button" className="lk" onClick={() => setShowOpsFunnel(false)} style={{ fontSize: 13 }}>← Back to overview</button>
+      </div>
+      <OpsFunnelSection dateRange={filters} />
+    </div>
+  )
+
   return (
     <div style={{ width: '100%' }}>
       <NeedsAttention cards={cards} onOpen={onOpenPage} />
@@ -53,7 +65,7 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
       {sec.sales && <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />}
       {sec.sales && <ProductsStates data={data} filters={filters} onOpenSales={() => onOpenPage('sales')} />}
       <MarketingCustomers accessFailed={accessFailed} canSeeCustomers={sec.customers} data={data} customerData={customerData} customerError={customerError} onRetryCustomer={onRetryCustomer} canSeeAds={sec.ads} onOpenPage={onOpenPage} partial={!!filters?.end && filters.end >= todayIST() && data.dailyArr?.[data.dailyArr.length - 1]?.date === todayIST()} />
-      {sec.logistics && <LogisticsOps fwd={fwd} rev={rev} onOpenPage={onOpenPage} />}
+      {sec.logistics && <LogisticsOps fwd={fwd} rev={rev} onOpenPage={onOpenPage} onViewOpsFunnel={() => setShowOpsFunnel(true)} />}
       {sec.inventory && <StateOfBusiness inv={invSnapshotData} skuRows={data.skuRows} error={invError} onRetry={onRetryInv} />}
       <DataStatus sources={[{ label: sec.ads ? 'Sales & ads' : 'Sales', asOf: data.asOf }, ...(sec.inventory ? [{ label: 'Inventory stock snapshot', asOf: invSnapshotData?.lastSnapshotUpdated }] : [])]} />
       {legacy}

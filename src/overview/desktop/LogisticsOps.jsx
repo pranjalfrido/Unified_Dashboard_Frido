@@ -62,7 +62,7 @@ const Sla = ({ label, p, x, y }) => (
 
 // fwd: forward shipments, rev: reverse (customer-return) shipments - the Logistics page's two Shipment Direction views, for the matured window.
 // `matured` is false when the live call was not available and the cached (recent, still open) window is shown instead.
-export default function LogisticsOps({ fwd, rev, onOpenPage }) {
+export default function LogisticsOps({ fwd, rev, onOpenPage, onViewOpsFunnel }) {
   const [flow, setFlow] = useState('fwd')
   const { data: logisticsData, failed, matured, shown } = fwd
   const h = logisticsData ? deliveryHealth(logisticsData) : null
@@ -92,7 +92,10 @@ export default function LogisticsOps({ fwd, rev, onOpenPage }) {
         <div className="ct2-h">
           <h3>Delivery health<span>forward shipments, whole business · {logisticsData ? `${fmtN(total)} shipments` : failed ? 'unavailable' : 'loading'}</span></h3>
           <span className={`badge${matured ? '' : ' warn'}`} title={matured ? 'Shipments this recent are still on their way, so the section uses a window old enough to be complete.' : 'The live call for the matured window was not available, so the last cached window is shown. Its shipments are still on their way: no colours, no alerts.'}>{badge}</span>
-          {onOpenPage && <div className="r"><button type="button" className="lk" onClick={() => onOpenPage('logistics')}>Open Logistics →</button></div>}
+          <div className="r" style={{ display: 'flex', gap: 12 }}>
+            {onViewOpsFunnel && <button type="button" className="lk" onClick={onViewOpsFunnel}>Ops funnel →</button>}
+            {onOpenPage && <button type="button" className="lk" onClick={() => onOpenPage('logistics')}>Open Logistics →</button>}
+          </div>
         </div>
         {!logisticsData ? <CardState loading={!failed} error={failed} retry={fwd.retry} shape="chart" height={220} label="Loading logistics" keepHeight={false} /> : (
           <div className="cols">

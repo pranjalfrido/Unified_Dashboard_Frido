@@ -1,5 +1,6 @@
 import { getBQ, requestTimer } from './_bq.js'
 import { withAccountTwins } from './_logisticsAcc.js'
+import { opsFunnelHandler } from './_opsFunnel.js'
 
 // Full-response cache keyed on the filter payload — modeled directly on api/logistics-cost.js's
 // respCache (read that file first; same shape: Map, FIFO eviction via RESP_CACHE_MAX, stable
@@ -52,8 +53,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
-  const { start, end, courier, shipmentType, sddNdd, paymentMode, pickupState, dropState, dropCity, category, subCategory, weightSlabs } = req.body
+  const { start, end, courier, shipmentType, sddNdd, paymentMode, pickupState, dropState, dropCity, category, subCategory, weightSlabs, mode } = req.body
   if (!start || !end) return res.status(400).json({ error: 'Missing start or end' })
+  if (mode === 'ops_funnel') return opsFunnelHandler(req, res)
 
   const ck = cacheKey(req.body)
   const hit = respCache.get(ck)

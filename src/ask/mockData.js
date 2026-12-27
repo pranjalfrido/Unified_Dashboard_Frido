@@ -1,3 +1,5 @@
+import { trackEvent } from '../track.js'
+
 export const MOCK_HISTORY = [];
 
 export const CATEGORY_COLORS = {
@@ -15,6 +17,7 @@ export async function sendMessage(conversationMessages, callerToken, onStatus) {
   // Only the message being sent carries file contents (m.attachments, in memory for this request). Saved chats keep
   // just the file names (m.files), so a follow-up needs the file attached again.
   const hasFiles = conversationMessages.some(m => m.attachments?.length);
+  trackEvent('action', 'navai_query', { meta: { hasFiles } });
   let res;
   try {
     res = await fetch('/api/pulse', {

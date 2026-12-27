@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
+import { createHash, randomInt } from 'crypto'
 import { passwordProblem } from '../src/passwordRules.js'
+import { sendGraphMail } from './_graphMailer.js'
 
 function getAdminClient() {
   const url = process.env.SUPABASE_PROJECT_URL
@@ -24,17 +26,22 @@ export function lookupAllowed(ip, now = Date.now()) {
   return true
 }
 
-async function postResetCard(url, name, email) {
-  try {
-    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      type: 'message',
-      attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', version: '1.2', body: [
-        { type: 'TextBlock', text: '🔐 Password Reset Request', weight: 'Bolder', size: 'Medium' },
-        { type: 'TextBlock', text: `**${name}** (${email}) has requested a password reset on the Frido Dashboard.`, wrap: true },
-        { type: 'TextBlock', text: 'Please reset their password from Profile → Team Members → Reset pw and share it with them.', wrap: true, color: 'Accent' },
-      ] } }],
-    }) })
-  } catch { /* the reply to the browser does not depend on it */ }
+// OTP: 6 digits, 2-minute expiry, 5 wrong tries before the code is dead, re-requesting always issues a fresh one.
+const OTP_TTL_MS = 2 * 60 * 1000
+const OTP_MAX_ATTEMPTS = 5
+const otpHash = (otp, email) => createHash('sha256').update(`${otp}:${email}`).digest('hex')
+const genOtp = () => String(randomInt(0, 1000000)).padStart(6, '0')
+
+async function sendOtpMail(email, otp) {
+  await sendGraphMail(
+    'Your Frido Navigator password reset code',
+    `<div style="font-family:Arial,sans-serif;font-size:14px;color:#2B2A22;line-height:1.6">
+       <p>Use this code to reset your Frido Navigator password. It expires in 2 minutes.</p>
+       <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0">${otp}</p>
+       <p style="color:#6E6858">If you didn't request this, you can ignore this e-mail.</p>
+     </div>`,
+    [email],
+  )
 }
 
 // Every action returns { error } with a 4xx/5xx status when anything fails, so the Profile screens can
@@ -46,21 +53,77 @@ export default async function handler(req, res) {
   const { action, callerToken, ...payload } = req.body || {}
   const admin = getAdminClient()
 
-  // ── "Forgot password" on the login page (no session yet). The reply is the same whether the email has an account
-  //    or not, so the form can't be used to find out who has one. If it does, the admin is told on Teams (when
-  //    TEAMS_RESET_WEBHOOK_URL is set here; otherwise the browser posts an email-only card).
-  //    Rate limited per IP (best effort: the counter lives in this function instance).
-  if (action === 'account_lookup') {
-    const ip = String(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
-    if (!lookupAllowed(ip)) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' })
+  // ── "Forgot password" on the login page (no session yet): three steps, all unauthenticated and rate-limited
+  //    per IP. The reply never reveals whether the email has an account — same shape either way.
+  const ipOf = () => String(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+
+  // Step 1: request a code. If the email belongs to an active account, generate a 6-digit OTP, store its
+  // hash (never the plain code) with a 2-minute expiry, and e-mail it to that same address from data.team@myfrido.com.
+  if (action === 'request_otp') {
+    if (!lookupAllowed(ipOf())) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' })
     const email = String(payload.email || '').trim().toLowerCase()
     if (!email || email.length > 254) return res.status(400).json({ error: 'Enter your email.' })
-    const hook = process.env.TEAMS_RESET_WEBHOOK_URL || ''
-    if (hook) {
-      const { data } = await admin.from('user_profiles').select('name, is_active').eq('email', email).maybeSingle()
-      if (data?.is_active) await postResetCard(hook, data.name, email)
-    }
-    return res.status(200).json({ ok: true, notified: !!hook })
+    try {
+      const { data } = await admin.from('user_profiles').select('is_active').eq('email', email).maybeSingle()
+      if (data?.is_active) {
+        const otp = genOtp()
+        const { error: insErr } = await admin.from('password_reset_otps').insert({
+          email, otp_hash: otpHash(otp, email), expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(),
+        })
+        if (insErr) throw new Error(insErr.message)
+        await sendOtpMail(email, otp)
+      }
+    } catch (e) { return res.status(500).json({ error: e.message }) }
+    return res.status(200).json({ ok: true })
+  }
+
+  // Both verify_otp and reset_with_otp share this: one atomic DB round trip (check_password_reset_otp,
+  // docs/sql/otp-password-reset.sql) that re-checks expiry, the attempt cap, and the hash, and only counts
+  // the attempt when it does not match -- all under the row's own lock, so two concurrent guesses against the
+  // same code can't both slip past the cap the way a separate SELECT-then-UPDATE in this function could.
+  async function checkOtp(email, otp) {
+    const { data, error } = await admin.rpc('check_password_reset_otp', { p_email: email, p_otp_hash: otpHash(otp, email), p_max_attempts: OTP_MAX_ATTEMPTS })
+    if (error) throw new Error(error.message)
+    const row = data?.[0]
+    if (!row || row.reason === 'expired') return { ok: false, error: 'That code has expired. Request a new one.' }
+    if (row.reason === 'locked') return { ok: false, error: 'Too many wrong attempts. Request a new code.' }
+    if (row.reason === 'wrong') return { ok: false, error: 'Incorrect code.' }
+    return { ok: true, id: row.out_id }
+  }
+
+  // Step 2: check the code without consuming it, so the UI can move to "set new password" before asking
+  // for the password too. Wrong codes count against OTP_MAX_ATTEMPTS for that same row.
+  if (action === 'verify_otp') {
+    if (!lookupAllowed(ipOf())) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' })
+    const email = String(payload.email || '').trim().toLowerCase()
+    const otp = String(payload.otp || '').trim()
+    if (!email || !/^\d{6}$/.test(otp)) return res.status(400).json({ error: 'Enter the 6-digit code.' })
+    let check
+    try { check = await checkOtp(email, otp) } catch (e) { return res.status(500).json({ error: e.message }) }
+    if (!check.ok) return res.status(400).json({ error: check.error })
+    return res.status(200).json({ ok: true })
+  }
+
+  // Step 3: code + new password together, re-checked here (never trust that step 2 already happened), then
+  // the password is updated via the admin API (no old password needed) and the OTP is marked used.
+  if (action === 'reset_with_otp') {
+    if (!lookupAllowed(ipOf())) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' })
+    const email = String(payload.email || '').trim().toLowerCase()
+    const otp = String(payload.otp || '').trim()
+    const newPassword = payload.new_password
+    if (!email || !/^\d{6}$/.test(otp)) return res.status(400).json({ error: 'Enter the 6-digit code.' })
+    { const bad = passwordProblem(newPassword); if (bad) return res.status(400).json({ error: bad }) }
+    let check
+    try { check = await checkOtp(email, otp) } catch (e) { return res.status(500).json({ error: e.message }) }
+    if (!check.ok) return res.status(400).json({ error: check.error })
+    const { data: prof, error: profErr } = await admin.from('user_profiles').select('user_id, is_active').eq('email', email).maybeSingle()
+    if (profErr) return res.status(500).json({ error: profErr.message })
+    if (!prof?.is_active) return res.status(400).json({ error: 'No active account for that email.' })
+    const { error: updErr } = await admin.auth.admin.updateUserById(prof.user_id, { password: newPassword })
+    if (updErr) return res.status(400).json({ error: updErr.message })
+    await admin.from('user_profiles').update({ weak_password: false, weak_skips: 0 }).eq('user_id', prof.user_id)
+    await admin.from('password_reset_otps').update({ used: true }).eq('id', check.id)
+    return res.status(200).json({ ok: true })
   }
 
   if (!callerToken) return res.status(401).json({ error: 'Unauthorized' })

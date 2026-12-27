@@ -50,7 +50,13 @@ export default defineConfig({
       // browser response from before the remote became unreachable. Matches CLAUDE.md's documented
       // local-dev setup (`vercel dev` on port 3000) — adjust back if your local API server runs on
       // a different port.
-      '/api': 'http://localhost:3001'
+      '/api': {
+        target: 'http://localhost:3001',
+        bypass(req) {
+          // Underscore files are static JS modules imported by the frontend — let Vite serve them
+          if (req.url && /\/api\/_/.test(req.url)) return req.url
+        }
+      }
     },
     watch: {
       ignored: ['**/*.pbix', '**/*.docx', '**/*.xlsx', '**/*.doc', '**/*.pdf']
