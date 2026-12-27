@@ -78,12 +78,19 @@ export const GLOSSARY = (() => {
 // A correction ("no, Amazon", "nahi, last month") is a follow-up that replaces part of the last question (Batch B item 2).
 const CORRECTION = /^\s*(?:(?:no|nope|na)\s*[,.!:-]+|nahi\b[,.!:-]*|not that\b[,.!:-]*|galat\b[,.!:-]*)\s*(?=\S)/i;
 export const isCorrection = t => CORRECTION.test(String(t || ''));
+// A code token (27 Dec 2026): letters / digits joined by hyphens that is a SKU, AWB or order id, never a word to rewrite.
+// "FR-PCP-M" used to become "FR-posture corrector pro-M" (139 SKUs have no digit: FR-ACC-ARM, ASS-AG-AC …). A hyphenated
+// token is a code when it has a digit (FR-PCP-M1, 405-2158793-0724333), is written in capitals (FR-PCP-M, Z-RTO), or starts
+// with a SKU prefix (fr-pcp-m typed in lower case). Ordinary hyphenated words stay words: re-attempt, in-transit, e-commerce.
+const CODE_TOKEN = /(?<![A-Za-z0-9-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?![A-Za-z0-9-])/g;
+const SKU_PREFIX = /^(?:fr|ar|ass|cap|mk|sp|wed)[-_]/i;
+export const isCodeToken = t => /[-_]/.test(t) && (/\d/.test(t) || (/[A-Z]{2}/.test(t) && t === t.toUpperCase()) || SKU_PREFIX.test(t));
 export function normalizeText(text) {
   // case-insensitive replacements on the person's own text: words that are not replaced keep their case (SKU codes, names)
   let out = String(text || '').replace(CORRECTION, '');
-  // codes (SKUs like FR-PCP-01, AWBs, order ids with a digit and a hyphen) are never rewritten: masked, then put back
+  // codes are never rewritten: masked, then put back (isCodeToken)
   const codes = [];
-  out = out.replace(/\b(?=[A-Za-z0-9-]*\d)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+\b/g, c => `\u0000${codes.push(c) - 1}\u0000`);
+  out = out.replace(CODE_TOKEN, c => (isCodeToken(c) ? `\u0000${codes.push(c) - 1}\u0000` : c));
   // "X aur Y ka comparison" = X vs Y (25 Dec 2026)
   if (/\b(?:comparison|compare|tulna|muqabla|muqabala)\b/i.test(out)) out = out.replace(/\s+aur\s+/gi, ' vs ').replace(/\s+(?:ka|ki|ke)\s+(?:comparison|tulna|muqabla|muqabala)\b/gi, '').replace(/\s+comparison\b/gi, '');
   for (const [re, to] of [...TYPO, ...SHORT, ...HINGLISH]) out = out.replace(new RegExp(re.source, 'gi'), to);

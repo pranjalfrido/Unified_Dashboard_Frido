@@ -137,6 +137,11 @@ export function inventoryAnswer(idx, question, opts = {}) {
   const m = matchProducts(cat, stripLocations(q).replace(SC_WORDS, ' ').replace(LEVEL_WORDS, ' '));
   const skuMentions = m.mentions.filter(x => x.kind === 'sku');
   const prodMentions = m.mentions.filter(x => x.kind !== 'sku');
+  // a SKU code that is not in the stock file (27 Dec 2026): say so with the nearest codes, never another product's stock
+  if (!skuMentions.length && !prodMentions.length && m.unknownCodes?.length === 1) {
+    const c = m.none.find(x => x.code);
+    return { ok: true, kind: 'sku_unknown', text: [`**${c.text} is not a SKU code in the stock file**, so there is no stock to show for it.`, ...(c.closest.length ? [`Closest SKU codes: ${c.closest.join('; ')}. Ask for one of them.`] : []), '', source(idx)].join('\n') };
+  }
   if (!skuMentions.length && !prodMentions.length) return { ok: false, product: m.none.length > 0, reason: m.none.length ? `no product matches "${m.none[0].text}"` : 'no product named' };
   if (m.none.length) return { ok: false, product: true, reason: `unmatched words "${m.none[0].text}"` };
   if (!opts.agent && NOT_FAST.test(q)) return { ok: false, product: true, reason: 'not a plain stock question' };

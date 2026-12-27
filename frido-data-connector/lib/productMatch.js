@@ -12,7 +12,7 @@
 //   * Nothing matches -> say so and offer the closest names; never answer 0 because a match failed.
 // Pure functions (buildCatalog, matchProducts, describeMatch) are unit-tested with a fixture; loadCatalog reads the master from BigQuery.
 import { getBQ, guardSql } from './bigquery.js';
-import { normalizeText } from './normalize.js';
+import { normalizeText, isCodeToken } from './normalize.js';
 
 const TTL_MS = 60 * 60 * 1000;
 const MANY = 8; // more matching products than this: names only, filter by sub-category, top 10 + total
@@ -176,6 +176,13 @@ function lev(a, b) {
   return prev[n];
 }
 const sim = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length);
+const CODE_WORD = /(?<![A-Za-z0-9-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?![A-Za-z0-9-])/g;
+// the SKU codes nearest to a code that is not in the master (same first segment first), as "CODE (product)"
+export function closestCodes(catalog, code, limit = 3) {
+  const c = cleanCode(code), head = c.split('-')[0];
+  return [...catalog.codes.values()].map(x => ({ x, s: sim(c, cleanCode(x.code)) + (cleanCode(x.code).split('-')[0] === head ? 0.05 : 0) }))
+    .filter(r => r.s >= 0.6).sort((a, b) => b.s - a.s || a.x.code.localeCompare(b.x.code)).slice(0, limit).map(r => `${r.x.code} (${r.x.sub || r.x.name || 'no product'})`);
+}
 function closest(catalog, words, limit = 4) {
   const scored = [];
   for (const p of catalog.products) {
@@ -229,7 +236,11 @@ export function matchProducts(catalog, text0) {
   // short forms / Hinglish / typos (lib/normalize.js): "PCP ka stock" = "posture corrector pro stock"
   const text = normalizeText(text0);
   // "right now" / "right away" are time words, not the product word "right" (Right wrist brace)
-  const raw = PHRASE_ALIASES.reduce((t, [re, to]) => t.replace(re, to), stripFacilities(String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text);
+  // a code token (FR-PCP-M, FR-OPC-M1) is never rewritten by the aliases ("pcp" inside it is not the product word; 27 Dec 2026)
+  const held = [];
+  const masked = String(text || '').replace(CODE_WORD, c => (isCodeToken(c) ? `\u0000${held.push(c) - 1}\u0000` : c));
+  const raw = PHRASE_ALIASES.reduce((t, [re, to]) => t.replace(re, to), stripFacilities(masked.replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text)
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => held[Number(i)]);
   const mentions = [];
   const taken = new Set(); // indexes of question words already explained by a SKU code or a product span
 
@@ -243,6 +254,9 @@ export function matchProducts(catalog, text0) {
     if (hit) { seen.add(c); mentions.push({ text: hit.code, kind: 'sku', matches: [{ sub: hit.sub, category: hit.category, skus: [hit.code], score: 1, exact: true, sku: hit.code, name: hit.name }] }); }
   }
   const codeWords = new Set(mentions.map(m => m.text.toLowerCase()));
+  // a code that is not in the SKU master is "no such SKU" (with the closest codes), never split into product words:
+  // "FR-PCP-M1 stock" used to answer Orthotics Posture Corrector Pro stock
+  const unknownCodes = [...new Set((raw.match(CODE_WORD) || []).filter(c => isCodeToken(c) && /[a-z]/i.test(c) && !catalog.codes.has(cleanCode(c.replace(/_/g, '-').replace(/\.$/, '')))).map(c => c.toUpperCase().replace(/_/g, '-')))];
 
   // 2. product words: longest span first, never overlapping, never made only of question words
   // a word that is not a known word but is one letter or so away from one ("correctr", "sandle") is read as that word
@@ -254,7 +268,7 @@ export function matchProducts(catalog, text0) {
     for (const v of catalog.vocab) { if (v[0] !== w[0] || Math.abs(v.length - w.length) > 2) continue; const x = sim(w, v); if (x > bs) { bs = x; best = v; } }
     return bs >= (w.length >= 7 ? 0.7 : 0.8) ? best : w;
   };
-  const toks0 = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) ? ' ' : m)));
+  const toks0 = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) || isCodeToken(m) ? ' ' : m)));
   // a short word (3-4 letters, e.g. "cpa") is read as a product word only by swapping two letters next to each other, and only
   // when the result sits next to its neighbour in a product name ("knee cpa" → "knee cap"; 26 Dec 2026 paraphrase test: the
   // typo fell back to "knee" and pulled in Knee Pillow and the knee wrap)
@@ -279,7 +293,8 @@ export function matchProducts(catalog, text0) {
     const c = closest(catalog, left);
     if (c.length) none.push({ text: left.join(' '), closest: c });
   }
-  return { mentions, none, codeWords: [...codeWords] };
+  for (const c of unknownCodes) none.push({ text: c, code: true, closest: closestCodes(catalog, c) });
+  return { mentions, none, codeWords: [...codeWords], unknownCodes };
 }
 
 // The block that goes in front of the model's question. Empty string = no product in the question.
@@ -306,7 +321,9 @@ export function describeMatch(result, { skuDetail = false } = {}) {
     }
   }
   for (const n of none) {
-    lines.push(`- "${n.text}" matches no product. Say so plainly, do not run data queries for it, never answer 0. Closest names: ${n.closest.join('; ')}. Ask which one they meant.`);
+    lines.push(n.code
+      ? `- "${n.text}" is not a SKU code in the SKU master. Say so plainly, do not run data queries for it, never answer 0 and never answer for a product instead.${n.closest.length ? ` Closest SKU codes: ${n.closest.join('; ')}. Ask which one they meant.` : ''}`
+      : `- "${n.text}" matches no product. Say so plainly, do not run data queries for it, never answer 0. Closest names: ${n.closest.join('; ')}. Ask which one they meant.`);
   }
   if (skuDetail !== null && mentions.some(m => m.kind !== 'sku')) {
     lines.push(skuDetail
