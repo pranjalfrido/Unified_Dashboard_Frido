@@ -77,7 +77,7 @@ function ForgotPassword({ prefillEmail, onBack }) {
       <BackLink onClick={() => { setStep('email'); setErr('') }} />
       <div className="eyebrow">Reset password</div>
       <h2>Enter the code</h2>
-      <p className="sub">We sent a 6-digit code to <strong>{email.trim().toLowerCase()}</strong>. It expires in 10 minutes.</p>
+      <p className="sub">We sent a 6-digit code to <strong>{email.trim().toLowerCase()}</strong>. It expires in 2 minutes.</p>
       {err && <div className="alert-error">{err}</div>}
       <form onSubmit={verifyOtp}>
         <div className="field">

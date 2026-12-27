@@ -26,8 +26,8 @@ export function lookupAllowed(ip, now = Date.now()) {
   return true
 }
 
-// OTP: 6 digits, 10-minute expiry, 5 wrong tries before the code is dead, re-requesting always issues a fresh one.
-const OTP_TTL_MS = 10 * 60 * 1000
+// OTP: 6 digits, 2-minute expiry, 5 wrong tries before the code is dead, re-requesting always issues a fresh one.
+const OTP_TTL_MS = 2 * 60 * 1000
 const OTP_MAX_ATTEMPTS = 5
 const otpHash = (otp, email) => createHash('sha256').update(`${otp}:${email}`).digest('hex')
 const genOtp = () => String(randomInt(0, 1000000)).padStart(6, '0')
@@ -36,7 +36,7 @@ async function sendOtpMail(email, otp) {
   await sendGraphMail(
     'Your Frido Navigator password reset code',
     `<div style="font-family:Arial,sans-serif;font-size:14px;color:#2B2A22;line-height:1.6">
-       <p>Use this code to reset your Frido Navigator password. It expires in 10 minutes.</p>
+       <p>Use this code to reset your Frido Navigator password. It expires in 2 minutes.</p>
        <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0">${otp}</p>
        <p style="color:#6E6858">If you didn't request this, you can ignore this e-mail.</p>
      </div>`,
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
   const ipOf = () => String(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
 
   // Step 1: request a code. If the email belongs to an active account, generate a 6-digit OTP, store its
-  // hash (never the plain code) with a 10-minute expiry, and e-mail it to that same address from data.team@myfrido.com.
+  // hash (never the plain code) with a 2-minute expiry, and e-mail it to that same address from data.team@myfrido.com.
   if (action === 'request_otp') {
     if (!lookupAllowed(ipOf())) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' })
     const email = String(payload.email || '').trim().toLowerCase()
