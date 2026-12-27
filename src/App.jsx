@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple } from '@phosphor-icons/react'
+import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple, ChartLineUp } from '@phosphor-icons/react'
 import NavAIIcon from './ask/NavAIIcon.jsx'
 import FeedbackProvider from './feedback/FeedbackProvider.jsx'
 import { useFeedback } from './feedback/feedbackCtx.js'
@@ -32,6 +32,7 @@ import LoadingOverlay, { LoadingScreen, BrandMark } from './LoadingOverlay.jsx'
 import { PageSkeleton, SkeletonStack, CardError, Skeleton as NlSkeleton, MPageSkeleton, MSkeletonStack, MCardState, MListLoading } from './shell/Skeleton.jsx'
 import { THEMES, applyTheme, readStoredTheme, storeTheme, invalidateTokenCache } from './theme.js'
 import { usePresenceHeartbeat, useLiveCount } from './presence.js'
+import { trackEvent } from './track.js'
 import { LivePill, LiveSheet } from './responsive/LiveUsers.jsx'
 import LoginPage from './LoginPage.jsx'
 import WeakPasswordGate, { WEAK_MAX_SKIPS } from './WeakPasswordGate.jsx'
@@ -43,6 +44,7 @@ import CnModulePage from './cn/CnModulePage.jsx'
 import LogisticsCostPage from './LogisticsCostPage.jsx'
 import CustomerSupportPage, { ExportMenu as CsExportMenu } from './CustomerSupportPage.jsx'
 import AgentActivityPage from './AgentActivityPage.jsx'
+import UsageAnalyticsPage from './UsageAnalyticsPage.jsx'
 import PurchaseLedgerPage from './PurchaseLedgerPage.jsx'
 import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
@@ -3689,8 +3691,13 @@ function Sidebar({ page, setPage, invTab, setInvTab, allowedTabs, profile, theme
     { id: 'customer',  label: 'Customer',  Icon: Users },
     { id: 'documents', label: 'Documents', Icon: FileText },
     { id: 'ask', label: 'NavAI', Icon: NavAIIcon },
+    { id: 'usage-analytics', label: 'Usage Analytics', Icon: ChartLineUp },
   ]
-  const items = allowedTabs ? allItems.filter(i => {
+  const items = allItems.filter(i => {
+    // Admin-only, independent of the permission-tree (allowedTabs): same "no permission key, is_admin
+    // gates it directly" pattern as Documents > Scheduled Emails.
+    if (i.id === 'usage-analytics') return !!profile?.is_admin
+    if (!allowedTabs) return true
     if (i.id === 'sales') return hasSalesAccess(allowedTabs)
     if (i.id === 'ads') return hasAdsAccess(allowedTabs)
 if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Channel-wise P&L or Product Cost
@@ -3699,7 +3706,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
     if (i.id === 'customer') return allowedTabs.includes('customer') || allowedTabs.includes('customer:support')
     if (i.id === 'documents') return hasDocsAccess(allowedTabs)
     return allowedTabs.includes(i.id)
-  }) : allItems
+  })
   const dims = [
     { label: 'Courier', icon: <SvgIcon d={['M1 3h15v13H1z','M16 8h4l3 3v5h-7V8z','M5.5 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z','M18.5 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z']} /> },
     { label: 'Marketing', icon: <SvgIcon d={['M22 12h-4l-3 9L9 3l-3 9H2']} /> },
@@ -5643,7 +5650,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       <LivePill isAdmin={isAdmin} />
       <FeedbackHeaderButtons />
       <AlertsBell alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
-      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'target-plan' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
+      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'target-plan' && page !== 'usage-analytics' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
         <div className="tnav-right">
           <div style={{ opacity: dateBlurred ? 0.35 : 1, pointerEvents: dateBlurred ? 'none' : 'auto', transition: 'opacity 0.2s', position: 'relative' }} title={dateBlurred ? 'Segments & RFM: the 12 months up to the end date (the start date is not used)' : undefined}>
             <DateRangePicker filters={filters} setFilters={setFilters}
@@ -21562,6 +21569,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Live users: every signed-in user reports the page they're on (URL path only) while the tab is
   // visible; only admins can read it (api/presence.js).
   usePresenceHeartbeat(location.pathname)
+  // Usage analytics: one 'tab' event per page switch (src/track.js → api/track.js → user_events).
+  useEffect(() => { trackEvent('tab', location.pathname, { page: location.pathname }) }, [location.pathname])
   // Silent update (src/silentUpdate.js): if a new build is waiting, a page switch is a safe moment to load it.
   const firstPath = useRef(true)
   useEffect(() => {
@@ -22929,7 +22938,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {!data && !loading && !fetchPending && !mainNotYetAsked && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && page !== 'target-plan' && (
+          {!data && !loading && !fetchPending && !mainNotYetAsked && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && page !== 'target-plan' && page !== 'usage-analytics' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
               <div style={{ width: 64, height: 64, borderRadius: 18, background: C.acl, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📊</div>
               <div style={{ textAlign: 'center' }}>
@@ -23074,6 +23083,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'profile' && (
             <div className="page-scroll">
               <ProfilePage session={session} profile={profile} onSignOut={onSignOut} onProfileUpdated={onProfileUpdated} theme={theme} setTheme={setTheme} />
+            </div>
+          )}
+          {page === 'usage-analytics' && !!profile?.is_admin && (
+            <div className="page-scroll">
+              <UsageAnalyticsPage />
             </div>
           )}
           {page === 'feedback' && (

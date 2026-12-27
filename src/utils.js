@@ -12,6 +12,7 @@
 import { cssVar } from './theme.js'
 import { ALERT_RULES, ADS_RULES, CUSTOMER_RULES } from './config/metricTargets.js'
 import { INVENTORY_HEALTH_KEYS } from './permissionTree.js'
+import { trackEvent } from './track.js'
 
 const tok = (name, fallback) => cssVar(name, fallback)
 
@@ -580,6 +581,7 @@ export function computeCombinedAlerts(data, logisticsData, invSnapshotData, base
 
 export function exportCSV(rows, filename = 'frido_export.csv') {
   if (!rows?.length) return
+  trackEvent('export', 'export_csv', { meta: { filename } })
   const cols = Object.keys(rows[0])
   const csv = [cols.join(','), ...rows.map(r => cols.map(c => JSON.stringify(r[c] ?? '')).join(','))].join('\n')
   const blob = new Blob([csv], { type: 'text/csv' })
