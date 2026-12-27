@@ -124738,9 +124738,20 @@ var init_dataCache = __esm({
 // .pnl-src/src/supabase.js
 var supabase_exports = {};
 __export(supabase_exports, {
+  signOutHard: () => signOutHard,
   supabase: () => supabase
 });
-var supabaseUrl, supabaseAnonKey, supabase;
+async function signOutHard() {
+  try {
+    window.sessionStorage.removeItem(sessionStorageKey);
+  } catch {
+  }
+  try {
+    await supabase.auth.signOut();
+  } catch {
+  }
+}
+var supabaseUrl, supabaseAnonKey, supabase, sessionStorageKey;
 var init_supabase = __esm({
   ".pnl-src/src/supabase.js"() {
     init_define_import_meta_env();
@@ -124748,10 +124759,15 @@ var init_supabase = __esm({
     init_dataCache();
     supabaseUrl = define_import_meta_env_default.VITE_SUPABASE_URL;
     supabaseAnonKey = define_import_meta_env_default.VITE_SUPABASE_ANON_KEY;
-    supabase = createClient(supabaseUrl, supabaseAnonKey);
+    try {
+      Object.keys(window.localStorage).filter((k) => k.startsWith("sb-") && k.includes("-auth-token")).forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+    }
+    supabase = createClient(supabaseUrl, supabaseAnonKey, { auth: { storage: window.sessionStorage } });
     supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") clearDataCache();
     });
+    sessionStorageKey = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
   }
 });
 
