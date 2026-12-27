@@ -79,7 +79,7 @@ function FormBody({ phone, token, prefill, getView, version, onClose, onSent }) 
   const actions = (
     <div className="fb-actions">
       <button type="button" className="fb-cancel" onClick={onClose}>Cancel</button>
-      <button type="button" className="fb-send" disabled={!canSend} onClick={submit}>{busy ? 'Sending…' : 'Send'}</button>
+      <button type="button" className="fb-send" disabled={!canSend} onClick={submit} data-track="feedback_submit">{busy ? 'Sending…' : 'Send'}</button>
     </div>
   )
 

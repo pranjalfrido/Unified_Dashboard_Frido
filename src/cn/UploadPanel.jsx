@@ -91,7 +91,7 @@ export default function UploadPanel({ cfg }) {
       {/* Actions */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <button className="tool-btn" style={btn} onClick={() => downloadTemplate(cfg)}><FileSpreadsheet size={13} /> Download template</button>
-        <button className="tool-btn is-active" style={btn} onClick={() => input.current?.click()} disabled={phase === "working" || phase === "committing" || phase === "queued"}>
+        <button className="tool-btn is-active" style={btn} onClick={() => input.current?.click()} disabled={phase === "working" || phase === "committing" || phase === "queued"} data-track="cn_upload_file">
           <Upload size={13} /> Upload file
         </button>
         <input ref={input} type="file" accept=".xlsx,.xls,.csv" onChange={onFile} style={{ display: "none" }} />
@@ -170,7 +170,7 @@ export default function UploadPanel({ cfg }) {
               </>
             )}
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="tool-btn is-active" style={btn} onClick={onCommit}
+              <button className="tool-btn is-active" style={btn} onClick={onCommit} data-track="cn_upload_save"
                 disabled={phase === "committing" || s.rows_to_save === 0 || (s.replace_scopes > 0 && !confirmed)}>
                 <Check size={13} /> {phase === "committing" ? "Saving…" : `Save ${fmt(s.rows_to_save)} row${s.rows_to_save === 1 ? "" : "s"}`}
               </button>

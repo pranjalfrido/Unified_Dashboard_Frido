@@ -876,6 +876,7 @@ export default function PriceSimulator({ variantProducts = [], productGroups = [
                 <SectionLabel>Promo Levers</SectionLabel>
                 {!phone && <button
                   onClick={() => resetLevers(selectedProduct)}
+                  data-track="price_sim_reset_levers"
                   title="Reset all levers to this product's real current values"
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center',

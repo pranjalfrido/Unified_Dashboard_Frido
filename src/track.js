@@ -36,16 +36,24 @@ function schedule() {
   timer = setTimeout(() => { timer = null; flush() }, FLUSH_MS)
 }
 
+// Cheap, reliable, same breakpoints the app already uses elsewhere (src/responsive/useBreakpoint.js).
+function viewportCategory() {
+  if (typeof window === 'undefined') return 'unknown'
+  const w = window.innerWidth
+  return w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop'
+}
+
 // type: short category ('tab' | 'filter' | 'export' | 'action' | 'click' | 'change'); label: what
 // was used, e.g. 'inventory:health', 'export_csv', 'navai_query', or an auto-captured element label;
-// page: current URL path (optional); meta: small extra context (optional, stored as-is).
+// page: current URL path (optional); meta: small extra context (optional, stored as-is — never put
+// raw cell values, customer PII or full form contents in here, only structural/UI context).
 export function trackEvent(type, label, { page, meta } = {}) {
   if (!type || !label) return
   const key = `${type}|${label}`
   const now = Date.now()
   if (key === lastKey && now - lastAt < DEDUPE_MS) return // same click firing twice (bubbling, double-binds)
   lastKey = key; lastAt = now
-  queue.push({ type, label: String(label).slice(0, 120), page: page || (typeof location !== 'undefined' ? location.pathname : ''), meta })
+  queue.push({ type, label: String(label).slice(0, 120), page: page || (typeof location !== 'undefined' ? location.pathname : ''), meta: { viewport: viewportCategory(), ...meta } })
   if (queue.length >= MAX_QUEUE) flush()
   else schedule()
 }
@@ -68,7 +76,10 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
     const el = e.target.closest?.(CLICKABLE)
     if (!el) return
-    trackEvent('click', labelOf(el))
+    // Section context, if the clicked element sits inside something that names itself — cheap,
+    // purely structural (never reads cell/row values), skipped silently when there's none nearby.
+    const section = el.closest?.('[data-section]')?.getAttribute('data-section') || null
+    trackEvent('click', labelOf(el), { meta: { tag: el.tagName.toLowerCase(), ...(section ? { section } : {}) } })
   }, { capture: true, passive: true })
 
   const CONTROL = 'select, input[type="checkbox"], input[type="radio"], input[type="date"], input[type="range"]'

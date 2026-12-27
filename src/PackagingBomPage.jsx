@@ -1124,7 +1124,7 @@ export default function PackagingBomPage({ onBack }) {
           </div>
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <button style={{ ...primaryBtn, opacity: saving ? 0.7 : 1 }} onClick={saveBom} disabled={saving}>
+            <button style={{ ...primaryBtn, opacity: saving ? 0.7 : 1 }} onClick={saveBom} disabled={saving} data-track="packaging_bom_save">
               <Save size={13} /> {saving ? "Saving…" : "Save BOM"}
             </button>
             <button style={ghostBtn} onClick={loadAll}><RefreshCw size={13} /> Reload</button>

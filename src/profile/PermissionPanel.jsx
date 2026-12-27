@@ -7,7 +7,7 @@ function PermChip({ node, tabs, setTabs }) {
   const sel = tabs.includes(node.key)
   return (
     <button type="button" onClick={() => setTabs(prev => sel ? prev.filter(k => k !== node.key) : [...prev, node.key])}
-      aria-pressed={sel}
+      aria-pressed={sel} data-track={`permission_toggle:${node.key}`}
       style={{ fontSize: 12, fontWeight: 600, padding: '4px 11px', borderRadius: 100, border: '1px solid',
         cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s', whiteSpace: 'nowrap',
         // One style in every section (PROFILE_MOBILE_PROMPT.md): granted = soft green with ✓ and a soft

@@ -469,7 +469,7 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={onExport}
+          <button onClick={onExport} data-track="po_check_export"
             style={{ fontSize: 11.5, fontWeight: 700, padding: '6px 12px', borderRadius: 8, border: `1px solid ${C.border2}`, background: '#fff', color: C.acd, cursor: 'pointer' }}>
             ⬇ Export Results
           </button>
