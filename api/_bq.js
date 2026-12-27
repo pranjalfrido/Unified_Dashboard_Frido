@@ -499,54 +499,24 @@ export function buildQuery(s, e, filters = {}) {
   //   payment_type   -> PaymentMode
   const whereClause = whereClauses.length ? `AND ${whereClauses.join(' AND ')} ` : ''
   return `WITH
+-- pincode_master / city_name_master / item_master read from small precomputed tables
+-- (scripts/refresh-reference-tables.mjs, rebuilt hourly by the same GitHub Actions workflow
+-- that already runs hourly) instead of re-deriving them from the raw source tables on every
+-- query. Same columns, same GROUP BY/dedup/normalization logic as before — only the source
+-- changed, so no output changes. A change to the raw item master or pincode master tables
+-- shows up here within at most ~1 hour (next hourly refresh). See that script for the exact
+-- CREATE OR REPLACE TABLE logic mirrored here.
 pincode_master AS (
-  SELECT DISTINCT CAST(Pincode AS STRING) AS pincode, City_L1, City_L2, State, Region, City_Tier, Tier_Label, Is_Metro_City
-  FROM \`frido-429506.production.pincode_city_master\`
+  SELECT pincode, City_L1, City_L2, State, Region, City_Tier, Tier_Label, Is_Metro_City
+  FROM \`frido-429506.production.pincode_master_cache\`
 ),
 city_name_master AS (
-  -- City_L1 alone is not unique in pincode_city_master (the same city name can appear with
-  -- several distinct City_L2/State/Region combos across pincodes), so a plain SELECT DISTINCT
-  -- still yields multiple rows per City_L1. That fanned out the Blinkit/Zepto/Instamart join
-  -- below (which matches on City_L1 only), silently inflating their revenue. Collapse to one
-  -- representative row per City_L1 so the join can never multiply a sales row.
-  SELECT City_L1, ANY_VALUE(City_L2) AS City_L2, ANY_VALUE(State) AS State, ANY_VALUE(Region) AS Region,
-         ANY_VALUE(City_Tier) AS City_Tier, ANY_VALUE(Tier_Label) AS Tier_Label, ANY_VALUE(Is_Metro_City) AS Is_Metro_City
-  FROM \`frido-429506.production.pincode_city_master\`
-  GROUP BY City_L1
+  SELECT City_L1, City_L2, State, Region, City_Tier, Tier_Label, Is_Metro_City
+  FROM \`frido-429506.production.city_name_master_cache\`
 ),
 item_master AS (
-  -- Product_Code is the item master's SKU key. Normalize both sides (uppercase, trim, strip
-  -- everything but A-Z/0-9/hyphen) so invisible unicode chars, en-dashes, and stray whitespace
-  -- in either source don't silently break the join. Category/SubCategory now come from here —
-  -- the fact table's own Category/SubCategory columns are a dbt-side default and can be wrong
-  -- (e.g. placeholder "Frido"/"Frido" for SKUs dbt couldn't map) — item master is the source of truth.
-  -- Spare-part categories (e.g. "Sparepart (Chair & Mobility)") are folded into "Others" too —
-  -- they're a small, miscellaneous bucket that doesn't warrant its own row alongside real products.
-  SELECT
-    REGEXP_REPLACE(UPPER(TRIM(Product_Code)), r'[^A-Z0-9-]', '') AS sku_key,
-    CASE WHEN LOWER(ANY_VALUE(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE ANY_VALUE(Category_Name) END AS Category_Name,
-    CASE WHEN LOWER(ANY_VALUE(Category_Name)) LIKE '%spare%' THEN 'Others' ELSE ANY_VALUE(Sub_category) END AS Sub_category,
-    SAFE_CAST(NULLIF(TRIM(ANY_VALUE(GST_Tax_Type_Code)), '') AS FLOAT64) AS GST_Rate,
-    -- Per-unit weight in grams, used by the PnL tab's SnD (Shipping & Distribution) cost —
-    -- see PNL_TAB_ROADMAP.md. Line-item weight = Weight_gms * ItemQty.
-    SAFE_CAST(NULLIF(TRIM(ANY_VALUE(Weight_gms)), '') AS FLOAT64) AS Weight_gms,
-    -- Volumetric weight in grams (industry-standard L×W×H(cm) / 5000, dims stored in mm here so
-    -- divide by 1000 first per dimension) — confirmed 2026-08-24, needed to distribute Amazon
-    -- SC's unattributed monthly storage-fee lump sum across SKUs by a REVENUE + shelf-space blend,
-    -- not physical weight alone: storage cost is driven by the CUBIC SPACE a SKU occupies in the
-    -- warehouse, which physical Weight_gms doesn't capture (a large, light SKU like a cushion takes
-    -- real shelf space but weighs little). NULL when any one dimension is missing/non-numeric —
-    -- the caller's fallback (physical Weight_gms) covers that case, same pattern as Weight_gms's
-    -- own null-safety.
-    SAFE_DIVIDE(
-      SAFE_CAST(NULLIF(TRIM(ANY_VALUE(Length_mm)), '') AS FLOAT64) / 10
-        * SAFE_CAST(NULLIF(TRIM(ANY_VALUE(Width_mm)), '') AS FLOAT64) / 10
-        * SAFE_CAST(NULLIF(TRIM(ANY_VALUE(Height_mm)), '') AS FLOAT64) / 10,
-      5000
-    ) * 1000 AS Volumetric_Weight_gms
-  FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\`
-  WHERE Product_Code IS NOT NULL AND TRIM(Product_Code) != ''
-  GROUP BY sku_key
+  SELECT sku_key, Category_Name, Sub_category, GST_Rate, Weight_gms, Volumetric_Weight_gms
+  FROM \`frido-429506.production.item_master_cache\`
 )
 SELECT
   u.Country, u.OrderId, u.Channel, u.SubChannel, u.ChannelAccount, u.OrderDate,
