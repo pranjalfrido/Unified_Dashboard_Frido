@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from './supabase.js'
+import { supabase, signOutHard } from './supabase.js'
 import { weakFlag } from './weakFlag.js'
 import { passwordProblem } from './passwordRules.js'
 import FridoNavigatorLogo from './shell/FridoNavigatorLogo.jsx'
@@ -170,7 +170,7 @@ export default function LoginPage({ onLogin, kickedOut }) {
     // Check if user is active
     const { data: profile } = await supabase.from('user_profiles').select('is_active').eq('user_id', data.user.id).single()
     if (profile && !profile.is_active) {
-      await supabase.auth.signOut()
+      await signOutHard()
       setGlobalErr('Your account has been revoked. Contact your admin.')
       setLoading(false)
       return

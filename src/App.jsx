@@ -48,7 +48,7 @@ import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
 import { publishPhoneHeaderExtras } from './shell/phoneHeaderExtras.js'
 import CnReceivedPage from './cn/CnReceivedPage.jsx'
-import { supabase } from './supabase.js'
+import { supabase, signOutHard } from './supabase.js'
 import { overviewSectionsFor, OVERVIEW_ALL_SECTIONS } from './overview/sectionAccess.js'
 import { registerActionRouter, takeActionFilters, subscribeActionNav, navigateAction } from './actions/actionNav.js'
 import { hasPermission, normalizeTabs, productCostSources, PC_KEYS } from './permissionTree.js'
@@ -3999,7 +3999,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
     }
     // Unsubscribe this device so the next user on this phone doesn't get the previous user's alerts.
     unsubscribePush().catch(() => {})
-    await supabase.auth.signOut()
+    await signOutHard()
     onSignOut?.()
   }
   return <>
@@ -21077,7 +21077,7 @@ function AppInner() {
   const loginAtKey = uid => `frido.loginAt.${uid}`
 
   async function forceSignOut() {
-    await supabase.auth.signOut()
+    await signOutHard()
     setSession(null)
   }
 
@@ -21149,7 +21149,7 @@ function AppInner() {
       const errStatus = pr.error?.status || pr.error?.code || ''
       const errMsg = pr.error?.message || ''
       if (errStatus === 401 || String(errStatus).includes('401') || String(errMsg).includes('JWT') || String(errMsg).includes('PGRST301')) {
-        supabase.auth.signOut()
+        signOutHard()
         setSession(null)
         setProfileError(false)
         return
@@ -21181,7 +21181,7 @@ function AppInner() {
       console.error('profile fetch error:', lastErr)
       // If unauthorized after all retries, session is dead — go to login immediately
       if (String(lastErr?.status).includes('401') || String(lastErr?.message).includes('JWT') || String(lastErr).includes('unauthorized')) {
-        supabase.auth.signOut()
+        signOutHard()
         setSession(null)
         setProfileError(false)
         return
@@ -21255,7 +21255,7 @@ function AppInner() {
         style={{ padding: '8px 18px', borderRadius: 8, border: '1px solid #ccc', background: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
         Retry
       </button>
-      <button onClick={() => supabase.auth.signOut().then(() => { setSession(null); setProfileError(false); navigate('/login', { replace: true }) })}
+      <button onClick={() => signOutHard().then(() => { setSession(null); setProfileError(false); navigate('/login', { replace: true }) })}
         style={{ padding: '8px 18px', borderRadius: 8, border: '1px solid #ccc', background: '#fff', cursor: 'pointer', fontSize: 13, color: '#888' }}>
         Sign out
       </button>

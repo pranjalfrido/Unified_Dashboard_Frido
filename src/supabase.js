@@ -17,3 +17,14 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, { auth: { sto
 
 // Saved copies of the data files (src/dataCache.js) never outlive a login.
 supabase.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') clearDataCache() })
+
+// supabase.auth.signOut() first calls the server to revoke the token, and only clears the locally saved
+// session afterwards -- if that network call fails (timeout, the device just went offline, a dropped
+// request), the local session is left untouched and the next render reads it right back, signing the
+// person back in even though they explicitly chose to sign out. Clear the local copy ourselves first, so
+// signing out always works from the user's point of view regardless of what the server call does.
+const sessionStorageKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
+export async function signOutHard() {
+  try { window.sessionStorage.removeItem(sessionStorageKey) } catch { /* ignore */ }
+  try { await supabase.auth.signOut() } catch { /* local copy is already gone; the server call is best effort */ }
+}
