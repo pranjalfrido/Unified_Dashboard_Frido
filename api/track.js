@@ -1,4 +1,4 @@
-import { getAdminClient, requireActiveUser, requireActiveAdmin } from './_auth.js'
+import { getAdminClient, requireActiveUser } from './_auth.js'
 import { pageLabel } from './presence.js'
 
 // Usage analytics: which account used which tab/button/filter (docs: scripts/sql/user-events.sql).
@@ -8,8 +8,9 @@ import { pageLabel } from './presence.js'
 // printable text up to 120 chars, not a strict charset. Only type and page are tightly checked.
 //   POST { action: 'log', events: [{ type, label, page, meta }, ...] }  any signed-in active user,
 //     up to 40 events per call (client batches locally and flushes every ~8s, or on tab hide).
-//   GET  ?action=summary                                                admin only: per-user rollup
-//     (event counts by label) for the last 30 days, plus the most recent 500 raw events.
+//   GET  ?action=summary                                                admin, or anyone granted the
+//     'usage-analytics' permission key (Profile > Team members): per-user rollup (event counts by
+//     label) for the last 30 days, plus the most recent 500 raw events.
 const MAX_EVENTS = 40
 const TYPE_RE = /^[a-z_]{1,24}$/
 // Printable text, no control characters; length is the real guard (applied via slice below).
@@ -44,9 +45,17 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     const admin = getAdminClient()
-    const who = await requireActiveAdmin(req, admin)
+    const who = await requireActiveUser(req, admin)
     if (!who.ok) return res.status(who.status).json({ error: who.error })
     if (req.query?.action !== 'summary') return res.status(400).json({ error: 'Unknown action' })
+
+    const { data: profile, error: profileErr } = await admin.from('user_profiles').select('is_admin').eq('user_id', who.user.id).maybeSingle()
+    if (profileErr) return res.status(500).json({ error: profileErr.message })
+    if (!profile?.is_admin) {
+      const { data: grants, error: grantErr } = await admin.from('user_permissions').select('tab').eq('user_id', who.user.id).eq('tab', 'usage-analytics')
+      if (grantErr) return res.status(500).json({ error: grantErr.message })
+      if (!grants?.length) return res.status(403).json({ error: "You don't have access to Usage Analytics." })
+    }
 
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
     const [{ data: rows, error }, { data: people, error: pErr }] = await Promise.all([

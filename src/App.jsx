@@ -3697,9 +3697,9 @@ function Sidebar({ page, setPage, invTab, setInvTab, allowedTabs, profile, theme
     { id: 'usage-analytics', label: 'Usage Analytics', Icon: ChartLineUp },
   ]
   const items = allItems.filter(i => {
-    // Admin-only, independent of the permission-tree (allowedTabs): same "no permission key, is_admin
-    // gates it directly" pattern as Documents > Scheduled Emails.
-    if (i.id === 'usage-analytics') return !!profile?.is_admin
+    // Admins always have it; anyone else needs the 'usage-analytics' permission key granted explicitly
+    // (Profile > Team members > Permission Panel), same as any other grantable tab.
+    if (i.id === 'usage-analytics') return !!profile?.is_admin || (allowedTabs && allowedTabs.includes('usage-analytics'))
     if (!allowedTabs) return true
     if (i.id === 'sales') return hasSalesAccess(allowedTabs)
     if (i.id === 'ads') return hasAdsAccess(allowedTabs)
@@ -23097,7 +23097,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
               <ProfilePage session={session} profile={profile} onSignOut={onSignOut} onProfileUpdated={onProfileUpdated} theme={theme} setTheme={setTheme} />
             </div>
           )}
-          {page === 'usage-analytics' && !!profile?.is_admin && (
+          {page === 'usage-analytics' && (!!profile?.is_admin || (allowedTabs && allowedTabs.includes('usage-analytics'))) && (
             <div className="page-scroll">
               <UsageAnalyticsPage />
             </div>
