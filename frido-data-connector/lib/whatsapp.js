@@ -161,7 +161,8 @@ export function createWhatsApp(deps = {}) {
     if (waNext && lastFu?.followUps?.length && !/which one/i.test(lastFu.markdown || '')) q = pickFollowUp(q, lastFu.followUps) || q;
     const prior = store.history(e164);
     const priorUser = prior.filter(x => x.role === 'user').map(x => x.content);
-    if (!hasPnl(who.access) && asksPnl(q, priorUser)) { await meta.text(m.from, NO_PNL); return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) }); }
+    // the refused question is kept in the chat, so a short follow-up ("and last month?") is refused the same way (permission audit 26 Dec 2026)
+    if (!hasPnl(who.access) && asksPnl(q, priorUser)) { await meta.text(m.from, NO_PNL); store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: NO_PNL }); return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) }); }
     // "⏳ Checking…" only when the answer is not back quickly (the fast lane and the P&L lane answer within it)
     let checkingSent = false;
     const timer = setTimeout(() => { checkingSent = true; meta.text(m.from, CHECKING).catch(() => {}); }, checkingMs);

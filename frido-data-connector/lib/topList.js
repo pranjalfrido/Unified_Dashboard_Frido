@@ -15,6 +15,7 @@ import { PNL_CHANNELS } from './metricRegistry.js';
 import { istDates, istTime } from './dates.js';
 import { formatRupees, indianInt } from './format.js';
 import { LOSS_RE } from './lossList.js';
+import { needsPnlData } from './permGate.js';
 
 const LIST_OF = /\b(?:products?|items?|sub-?categor(?:y|ies)|categor(?:y|ies))\b/i;
 const OTHER_LIST = /\b(?:states?|cities|city|couriers?|channels?|campaigns?|vendors?|pincodes?|customers?|warehouses?|zones?|platforms?|skus?)\b/i;
@@ -114,7 +115,9 @@ export async function topListAnswer(intent, question, deps) {
   if (!want) return null;
   const tab = TABS[want.channel];
   const acc = deps.access(tab);
-  if (!acc.ok) return { denied: true, text: acc.text || acc.message };
+  // no P&L access: a ranking by a Sales metric ("top D2C products by sales") goes to the agent, which reads the Sales page (its own
+  // access check); only a ranking that needs P&L data (margin, COGS, ROAS, ad spend) is refused (permission audit 26 Dec 2026)
+  if (!acc.ok) return needsPnlData(question, intent) ? { denied: true, text: acc.text || acc.message } : null;
   const notes = [];
   let period = intent?.period;
   if (!period || period.empty) {

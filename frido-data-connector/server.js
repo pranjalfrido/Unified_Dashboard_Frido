@@ -22,7 +22,8 @@ import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
-import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost } from './lib/pageAccess.js';
+import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
+import { gateQuestion, accessNote } from './lib/permGate.js';
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
@@ -45,6 +46,7 @@ import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
 import { startReply, streamWanted, toolLabel, modelCall } from './lib/progress.js';
 import { shadowDraft } from './lib/draftShadow.js';
 import { budgetFrom, withDeadline, TIMED_OUT, partialAnswer } from './lib/budget.js';
+import { costLimits, answerUsd, toInr, costStop, capNote, CAPPED_MAX_TOKENS, ensureAskDetails } from './lib/answerCost.js';
 import { fixFormats, finishAnswer, quantityBackstop, QUANTITY_Q, CHANGE_Q, pnlFacts } from './lib/answerFix.js';
 import { sqlGuard } from './lib/sqlGuard.js';
 import { buildInventoryIndex, inventoryProductsTool, inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, inventoryFinal, hasSkuTable, isTransferQuestion, transferAnswer, stockCodeAnswer } from './lib/inventoryProducts.js';
@@ -66,7 +68,8 @@ import { lossListAnswer } from './lib/lossList.js';
 import { topListAnswer } from './lib/topList.js';
 import { stripInternal } from './lib/internalText.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
-import { fetchEndpoint } from './lib/dashboardApi.js';
+import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
+import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql, typedParams } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
@@ -407,7 +410,7 @@ async function executeCn(user, args, seen) {
 function executePeriodCompare(user, args) {
   const page = checkEndpoint(user, 'bq', { params: {} });
   if (!page.ok) return page;
-  const r = periodCompare({ scope: args?.scope, current: { start: args?.current_start, end: args?.current_end }, previous: { start: args?.previous_start, end: args?.previous_end } }, { today: istDates().today });
+  const r = periodCompare({ scope: args?.scope, current: { start: args?.current_start, end: args?.current_end }, previous: { start: args?.previous_start, end: args?.previous_end } }, { today: istDates().today, ads: mayReadAds(user) });
   log({ user: user.email, role: user.role, target: 'period_compare', command: JSON.stringify(args || {}).slice(0, 300), allowed: true, ok: r.ok, resultSize: r.text.length });
   return { ok: r.ok, text: r.text, ...(r.ok ? {} : { error: r.text.slice(0, 140) }) };
 }
@@ -429,6 +432,21 @@ async function executePnl(user, args, seen) {
   }
 }
 
+// Would this tool call be refused for page access? Checked BEFORE the SQL guard and the metric registry (permission audit 26 Dec
+// 2026: the registry's "use bq ads.* instead" hint came first and pointed the model at data the person cannot open). A refused
+// call skips those hints and goes to its executor, which returns the page refusal naming the tab.
+function toolPageDenied(user, name, input = {}) {
+  if (name === 'run_command') return !checkRawSql(user).ok;
+  if (name === 'dashboard_api') return !checkEndpoint(user, String(input.endpoint || '').replace(/^\/?api\//, '').replace(/\.json$/, ''), input).ok;
+  if (name === 'pnl') return !checkPnl(user, PNL_TAB[String(input.channel || '').trim().toLowerCase()] || 'all').ok;
+  if (name === 'oos_loss') return !checkOos(user).ok;
+  if (name === 'cn_received') return !checkCn(user).ok;
+  if (name === 'inventory_cost' || name === 'inventory_opportunity') return !checkInventoryCost(user).ok;
+  if (name === 'inventory_products') return !checkEndpoint(user, 'inv-data-7d', {}).ok;
+  if (name === 'period_compare') return !checkEndpoint(user, 'bq', { params: {} }).ok;
+  return false;
+}
+
 // Generic read-only access to the dashboard's own /api/* endpoints (see knowledge/ENDPOINT_MAP.md for what is where).
 async function executeDashboardApi(user, args, seen) {
   const start = Date.now();
@@ -437,7 +455,7 @@ async function executeDashboardApi(user, args, seen) {
   const page = checkEndpoint(user, String(args?.endpoint || '').replace(/^\/?api\//, '').replace(/\.json$/, ''), args);
   if (!page.ok) return page;
   try {
-    const { text } = await runDashboardApi(args, seen);
+    const { text } = await runDashboardApi(args, seen, { redact: (ep, data) => redactPayload(user, ep, data) });
     log({ user: user.email, role: user.role, target: 'dashboard_api', command: JSON.stringify({ endpoint: args?.endpoint, params: args?.params, paths: args?.paths }).slice(0, 500), allowed: true, resultSize: text.length, duration: Date.now() - start });
     return { ok: true, text, skus: new Map(), sql: `dashboard_api ${args?.endpoint}` };
   } catch (err) {
@@ -744,6 +762,8 @@ async function handleChat(req, res, inject = null) {
           if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
           // only clearly useful, non-obvious next steps; never what the answer shows, a date hop, or last turn's suggestions
           followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
+          // never suggest a question this person would be refused (permission audit 26 Dec 2026: "CM2?" chip for a Sales-only user)
+          if (Array.isArray(followUps)) followUps = followUps.filter(f => !gateQuestion(user, String(f?.q || f || ''), null));
         } catch { /* never block an answer */ }
       }
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(obj.waText) } : {}), ...(followUps?.length ? { followUps } : {}) });
@@ -790,6 +810,42 @@ async function handleChat(req, res, inject = null) {
     try { intent = flow || isAcknowledgement(lastUserMsg) ? null : parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
     if (intent) T.set('intent', intentLog(intent));
     conv.intent = intent;
+    // Permission gate (lib/permGate.js, 26 Dec 2026): a question whose metric (its own, or the chat's earlier one for a follow-up)
+    // comes from a page this person cannot open is refused here, naming the tab, before any lane, data read or model call.
+    if (!flow && !isAcknowledgement(lastUserMsg)) {
+      const gate = gateQuestion(user, lastUserMsg, intent);
+      if (gate) {
+        sendMeta = { path: 'gate', denied: true };
+        const gTiming = T.finish({ path: 'gate', kind: gate.areas.join(','), ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, areas: gate.areas, channel: user.channel || 'dashboard', intent: intent ? intentLog(intent) : null });
+        if (gTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...gTiming });
+        out.send(200, { text: gate.text, sql: null, model: null, tableKeys: [], fast: true, denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Sales Allocation lane (lib/salesAllocLane.js, 27 Dec 2026): "sales allocation", "allocation for PCP", "allocation BLR" are the
+    // Inventory → Sales Allocation page, answered in code from its own file with the page's formulas (no model). Before this the
+    // agent read "allocation" as a product name and answered gross revenue.
+    if (!flow && !isAcknowledgement(lastUserMsg) && wantsAllocation(lastUserMsg)) {
+      let al = null;
+      const done = out.status('Reading Sales Allocation');
+      try {
+        al = await withDeadline(allocationAnswer(intent, lastUserMsg, {
+          access: () => { const a = checkEndpoint(user, 'sales-alloc-data', {}); return a.ok ? { ok: true } : { ok: false, text: a.text || "You don't have access to Inventory → Sales Allocation on the dashboard. Ask your admin for access to that tab." }; },
+          load: () => loadAllocFile(name => fetchStaticFile(name)),
+        }), B.left() - 1500);
+      } catch (e) { T.set('allocation', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
+      if (al === TIMED_OUT) al = null;
+      if (al?.text) {
+        sendMeta = { path: 'allocation', denied: !!al.denied };
+        conv.meta = { path: 'allocation', kind: al.meta?.kind || null };
+        const alTiming = T.finish({ path: 'allocation', kind: al.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_allocation', allowed: !al.denied, kind: al.meta?.kind || null, intent: intent ? intentLog(intent) : null });
+        if (alTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...alTiming });
+        out.send(200, { text: al.text, sql: null, model: null, tableKeys: [], fast: true, ...(al.denied ? { denied: true } : {}), ...(alTiming && body?.debugTiming === true ? { timing: alTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     // P&L lane (fixes 3 + 5): a product / category / channel P&L question answered in code from the P&L page's own rows (the
     // drawer's numbers), with no model call. Anything it does not cover returns null and the agent answers below.
     const pnlDeps = {
@@ -1097,7 +1153,7 @@ async function handleChat(req, res, inject = null) {
       const pcPlan = isAcknowledgement(latestQ) ? null : planCompare(latestQ, q => resolveDateRange(q), previousPeriod);
       if (pcPlan && checkEndpoint(user, 'bq', { params: {} }).ok) {
         const doneCmp = out.status('Comparing the two periods');
-        const r = periodCompare(pcPlan, { today: istDates().today });
+        const r = periodCompare(pcPlan, { today: istDates().today, ads: mayReadAds(user) });
         doneCmp();
         if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('period_compare_prerun'); }
         else T.count('period_compare_not_covered');
@@ -1132,7 +1188,7 @@ async function handleChat(req, res, inject = null) {
         if (pnlPre === TIMED_OUT) pnlPre = null;
         if (pnlPre?.text) { toolTexts.push(pnlPre.text); T.count('pnl_compare_prerun'); }
       }
-      const preBlock = [intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      const preBlock = [accessNote(user), intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
@@ -1170,6 +1226,11 @@ ${last.content}`;
       const failures = [];      // "tool: reason" for every tool call that failed, shown when nothing could be computed
       let lastStop = '';
       const reuse = new Map();
+      // cost cap per answer (lib/answerCost.js): ₹30 by default; when it trips, no more tools and a short answer
+      const CL = costLimits(process.env);
+      let costCapped = null;    // null | 'cost' | 'tools'
+      let toolCalls = 0;
+      let capNoted = false;
       while (iterations < MAX_STEPS + extraSteps) {
         iterations++;
         T.label(promiseNudged && iterations > 1 ? 'loop_after_promise_nudge' : 'loop');
@@ -1183,13 +1244,13 @@ ${last.content}`;
         }
         const reqParams = {
           model,
-          max_tokens: wantOpus ? 16000 : 8192,
+          max_tokens: costCapped ? CAPPED_MAX_TOKENS : (wantOpus ? 16000 : 8192),
           system: systemBlocks,
           tools,
           tool_choice: forceFinal ? { type: 'none' } : (iterations === 1 && !preCompare && !pnlPre?.text && !whyPre?.text && allowsForcedTool(model) ? { type: 'any' } : { type: 'auto' }),
           messages: withCache(loopMessages),
         };
-        if (wantOpus) reqParams.thinking = { type: 'adaptive' };
+        if (wantOpus && !costCapped) reqParams.thinking = { type: 'adaptive' };
         const doneModel = iterations === 1 ? doneUnderstanding : out.status(forceFinal ? 'Writing the answer' : 'Reading the results');
         // streamed replies: "Writing the answer" as soon as the model starts writing answer text (lib/progress.js modelCall)
         let doneWritingStep = () => {};
@@ -1200,10 +1261,13 @@ ${last.content}`;
         doneWritingStep();
         if (response === TIMED_OUT) { call.abort(); hardStop = true; T.count('budget_hard'); break; }
 
+        const usdBefore = answerUsd(usageBy);
         addUse(model, response.usage);
+        const usdNow = answerUsd(usageBy);
 
         for (const block of response.content) {
           if (block.type === 'text') finalText = block.text;
+          if (block.type === 'tool_use') toolCalls++;
           if (block.type === 'tool_use') usedSql = block.input?.command || (block.name === 'oos_loss' ? 'oos_loss' : block.name === 'cn_received' ? 'cn_received' : block.name === 'pnl' ? 'pnl' : block.name === 'dashboard_api' ? 'dashboard_api' : usedSql);
         }
 
@@ -1227,6 +1291,12 @@ ${last.content}`;
           break;
         }
 
+        // Cost cap: when one more step of this size would pass the cap (or the tool allowance is used up), the tools asked for in
+        // this turn still run, but this is the last tool turn: the next call writes a short answer (capNote) with no tools.
+        if (!forceFinal && !costCapped) {
+          const stop = costStop({ usdSoFar: usdNow, lastStepUsd: usdNow - usdBefore, toolCalls, limits: CL });
+          if (stop) { costCapped = stop; forceFinal = true; T.count(`answer_cap_${stop}`); }
+        }
         // Execute tool calls using the same executeTool() as MCP. All tool calls of one turn run at the same time (plan P2.8:
         // tool time becomes the longest call, not the sum); their results are applied below in the order the model asked.
         const toolResults = [];
@@ -1270,10 +1340,11 @@ ${last.content}`;
           const reuseKey = block.name === 'find_product' || block.name === 'load_knowledge' ? null : `${block.name}:${JSON.stringify(block.input)}`;
           const reusedHit = !!(reuseKey && reuse.has(reuseKey));
           // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
-          let sqlStop = block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          const pageDenied = toolPageDenied(user, block.name, block.input || {});
+          let sqlStop = !pageDenied && block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
           // the metric registry (fix 2): a source the question's metric / level / period may not use is refused with the right one;
           // a like-for-like range or the product of the question is put into the call (lib/metricRegistry.js checkToolSource)
-          const src = sqlStop ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
+          const src = sqlStop || pageDenied ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
           if (src?.block) { sqlStop = src.block; T.count('registry_blocked'); }
           if (src?.input) T.count(`registry_${src.note}`);
           if (block.name === 'run_command' && target === 'bigquery' && !reusedHit && !sqlStop) sqlCount++;
@@ -1295,7 +1366,11 @@ ${last.content}`;
           if (result.denied) {
             denials++;
             lastProblem = `denied: ${String(result.text).slice(0, 120)}`;
-            content = `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
+            // a page-permission refusal (lib/pageAccess.js) must never be worked around (permission audit 26 Dec 2026): no other route to the
+            // same data; the answer names the tab. Other denials (SQL guard, probe queries) keep the "another route" hint.
+            content = /^(?:You don't have access to|Custom analysis isn't enabled|I don't have access to that)/.test(String(result.text || ''))
+              ? `DENIED (no page access): ${result.text} Do not try to get this data any other way (no other tool, table, endpoint or estimate). If the question needs it, say which tab is needed, as above, and give no number from it; answer the rest only from pages this person can open.`
+              : `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
           } else if (!result.ok && !result.guard) {
             queryErrors++;
             lastProblem = result.error || 'query failed';
@@ -1326,6 +1401,7 @@ ${last.content}`;
           toolResults.push({ type: 'text', text: 'Two requests were denied. Stop calling tools and answer now with what you already have. If you must use your own logic, start with "Custom calculation, not from the dashboard:" and the definition in one line.' });
         }
 
+        if (costCapped && !capNoted) { toolResults.push({ type: 'text', text: capNote(costCapped) }); capNoted = true; }
         loopMessages = [
           ...loopMessages,
           { role: 'assistant', content: response.content },
@@ -1340,7 +1416,7 @@ ${last.content}`;
       // (text written between tool calls is not an answer).
       if (!hardStop && (lastStop === 'tool_use' || !finalText) && loopMessages.length > messages.length) {
         const lastMsg = loopMessages[loopMessages.length - 1];
-        const closing = { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
+        const closing = costCapped && !capNoted ? { type: 'text', text: capNote(costCapped) } : { type: 'text', text: 'You have used all your tool steps. Write the answer now from the results you already have (do not call tools). Show everything that was computed; if something is missing, say exactly which data is missing or failed.' };
         const forced = lastMsg.role === 'user' && Array.isArray(lastMsg.content) ? [...loopMessages.slice(0, -1), { ...lastMsg, content: [...lastMsg.content, closing] }] : loopMessages;
         if (lastStop === 'tool_use') finalText = '';
         draftTrace = null; // this closing call is not streamed
@@ -1348,7 +1424,7 @@ ${last.content}`;
         const doneWriting = out.status('Writing the answer');
         let finalResponse = await withDeadline(anthropic.messages.create({
           model,
-          max_tokens: 4096,
+          max_tokens: costCapped ? CAPPED_MAX_TOKENS : 4096,
           system: systemBlocks,
           tools,
           tool_choice: { type: 'none' },
@@ -1444,8 +1520,9 @@ ${last.content}`;
         };
         // the rewrite calls only while the budget allows (plan P2.8): otherwise the unchecked lines are dropped below
         if (odd.length && !B.rewriteOk()) T.count('number_fix_skipped_budget');
-        if (odd.length && B.rewriteOk()) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
-        if (odd.length && model !== OPUS && B.opusRetryOk() && B.rewriteOk()) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
+        if (odd.length && costCapped) T.count('number_fix_skipped_cost');
+        if (odd.length && B.rewriteOk() && !costCapped) { T.label('number_fix'); T.count('number_check_fired'); await rewrite(model); }
+        if (odd.length && model !== OPUS && B.opusRetryOk() && B.rewriteOk() && !costCapped) { T.label('number_fix_opus'); T.count('number_check_opus'); log({ user: user.email, role: user.role, target: 'answer_numbers_opus_retry', allowed: true, unchecked: odd.length, sample: odd.slice(0, 6) }); await rewrite(OPUS); }
         if (odd.length) {
           let replaced = 'none';
           if (computed) { finalText = computed.text; replaced = computed.kind; }
@@ -1509,10 +1586,11 @@ ${last.content}`;
       }
       // item E2: a line written for the model (tool instructions) never reaches the person
       { const si = stripInternal(finalText); if (si !== finalText) { T.count('answer_internal_stripped'); finalText = si; } }
+      if (costCapped && finalText) finalText = ensureAskDetails(finalText);
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.
       for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, cacheWrite1h: u.cache_write_1h, user }).catch(() => {});
-      log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model, models: Object.keys(usageBy), input_tokens: Object.values(usageBy).reduce((x, u) => x + u.input, 0), output_tokens: Object.values(usageBy).reduce((x, u) => x + u.output, 0), cache_read_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_read, 0), cache_write_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_write, 0), steps: iterations, topics: kb.topics.join(','), by_model: usageBy, per_request: stepUse.join(' '), why_opus: wantOpus ? choice.why : (usageBy[OPUS] ? 'number_check_retry' : null) });
+      log({ user: user.email, role: user.role, target: 'chat_usage', allowed: true, model, models: Object.keys(usageBy), usd: Math.round(answerUsd(usageBy) * 1e4) / 1e4, inr: toInr(answerUsd(usageBy), CL.inrPerUsd), cost_capped: costCapped, tool_calls: toolCalls, input_tokens: Object.values(usageBy).reduce((x, u) => x + u.input, 0), output_tokens: Object.values(usageBy).reduce((x, u) => x + u.output, 0), cache_read_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_read, 0), cache_write_tokens: Object.values(usageBy).reduce((x, u) => x + u.cache_write, 0), steps: iterations, topics: kb.topics.join(','), by_model: usageBy, per_request: stepUse.join(' '), why_opus: wantOpus ? choice.why : (usageBy[OPUS] ? 'number_check_retry' : null) });
 
       // Never "nothing usable came back" when something was computed: show the last table the tools returned, and say what is missing.
       if (!finalText && lastTsv) {

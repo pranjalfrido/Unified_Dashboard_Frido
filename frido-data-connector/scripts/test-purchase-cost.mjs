@@ -200,6 +200,35 @@ const ask = (q, user, data) => purchaseCostAnswer(intentOf(q), q, deps(user, dat
   ok(volumeSwing([{ month: '2026-09', qty: 12087 }, { month: '2026-10', qty: 5219 }, { month: '2026-11', qty: 232 }]) === 'Volume swung sharply: 12,087 units in Sep → 232 in Nov (−98.1%), so the month-to-month rate change rests on a small month.', '3d the live case: Sep 12,087 → Nov 232');
   ok(volumeSwing([{ month: '2026-10', qty: 1000 }, { month: '2026-11', qty: 600 }]) === null && volumeSwing([{ month: '2026-10', qty: 60 }, { month: '2026-11', qty: 5 }]) === null, '3d no line for a normal change or tiny volumes');
 }
-
+
+// 3e. several products for the words typed ("insoles purchase rate last month", 26 Dec 2026: "6 products", no number, two
+//     lines and "+3 more"): one family rate first, a row per product bought, the products not bought named
+{
+  const base = intentOf(Q);
+  const fam = { ...base, entity: { level: 'product', several: true, text: 'test items', name: 'Test Neck Pillow', names: ['Test Neck Pillow', 'Test Belt', 'Test Slipper', 'Test Ghost'] } };
+  const cat = { products: [...CATALOG.products, { sub: 'Test Ghost', category: 'Test Pillows', skus: [{ code: 'FR-TGH-1' }] }] };
+  const r = await purchaseCostAnswer(fam, 'test items purchase rate last 3 months', { ...deps(), catalog: async () => cat });
+  const head = r.text.split('\n')[0];
+  // bought Sep–Nov: neck pillow 2,530 units ₹6,59,650; belt 2,000 ₹2,50,000; slipper 1,000 landed ₹2,32,000 → 5,530 units ₹11,41,650
+  ok(/^\*\*Test Items purchase cost, Sep – Nov 2026: ₹206\/unit on average across 3 products bought \(5,530 units, ₹11\.42 L\); lowest Test Belt ₹125, highest Test Neck Pillow ₹261\.\*\*$/.test(head), `3e family headline is one number: ${head}`);
+  ok(!/^\*\*[^*]*: \d+ products\.\*\*/.test(head), '3e the headline is never just "N products"');
+  ok(/\| Test Neck Pillow \| 3 \| 2,530 \| ₹261 \|/.test(r.text) && /\| \*\*Total\*\* \| \| \*\*5,530\*\* \| \*\*₹206\*\* \|/.test(r.text), '3e one row per product bought + Total');
+  ok(/Not bought in Sep – Nov 2026: Test Ghost\./.test(r.text), '3e products not bought are named');
+  const wa = r.waText;
+  const bullets = wa.split('\n').filter(l => l.startsWith('• '));
+  ok(bullets.length === 3 && /^• Test Neck Pillow: ₹261\/unit × 2,530 \(3 vendors\)/.test(bullets[0]) && /Not bought in Sep – Nov 2026: Test Ghost/.test(wa) && !/more products/.test(wa), `3e WhatsApp: a line per product bought, none hidden: ${bullets.join(' / ')}`);
+}
+// 3f. WhatsApp ⊂ dashboard (26 Dec 2026: the preview's parity check flagged the WhatsApp "By month" rates, which the full
+//     answer did not show): every number in the short form is also in the full answer
+{
+  const nums = t => new Set((String(t).replace(/https?:\/\/\S+/g, '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => x.replace(/,/g, '')));
+  for (const q of [Q, 'purchase cost of test belt by vendor in Oct 2026']) {
+    const r = await ask(q);
+    const full = nums(r.text);
+    const extra = [...nums(r.waText)].filter(x => !full.has(x));
+    ok(extra.length === 0, `3f "${q}": WhatsApp numbers all in the full answer (extra: ${extra.join(', ')})`);
+  }
+  ok(/^By month: Oct ₹\d+ × 2,300 · Nov ₹248 × 230\.$/m.test((await ask(Q)).text), '3f the full answer has the By month line');
+}
 if (fails.length) { console.error(`test-purchase-cost: ${fails.length} FAILED of ${n + fails.length}\n- ${fails.join('\n- ')}`); process.exit(1); }
 console.log(`test-purchase-cost: ${n} checks passed`);

@@ -114,5 +114,14 @@ check('"napa" alone still finds it', subs(oneNdr('napa sales')).join() === 'Napa
 check('a real SKU-name word (5+ letters) still matches via the name', subs(oneNdr('wheelchair tip sales')).join() === 'Spare Parts');
 check('"non" never matches via a SKU name; only "slip" can', oneNdr('non slip').mentions.every(m => m.text === 'slip'));
 check('the block never asks to mention a product the person did not name', /Never mention a product match when the person did not name a product/.test(describeMatch(oneNdr('napa sales'))));
+
+// 26 Dec 2026 paraphrase test: "knee cpa" (typo) fell back to "knee" and pulled in Knee Pillow and the knee wrap
+const catKnee = buildCatalog([...R('Active Knee Cap Support', 'Orthotics', 'K1'), ...R('Orthotics Sports Knee Cap Support', 'Orthotics', 'K2'), ...R('Orthotics Bamboo Knee Cap', 'Orthotics', 'K3'), ...R('Knee Pillow', 'Pillows', 'K4'), ...R('Orthotics Knee Support Wrap', 'Orthotics', 'K5'), ...R('Car Neck Rest Pillow', 'Pillows', 'N1')]);
+const kneeSubs = q => matchProducts(catKnee, q).mentions.flatMap(m => m.matches.map(x => x.sub)).sort().join('|');
+const capFamily = 'Active Knee Cap Support|Orthotics Bamboo Knee Cap|Orthotics Sports Knee Cap Support';
+check('"knee cpa" (swapped letters) = the knee cap family, like "knee cap"', kneeSubs('What was knee cpa Amazon CM1 last month?') === capFamily && kneeSubs('knee cap amazon cm1') === capFamily, kneeSubs('knee cpa'));
+check('a short word is fixed only next to a word it sits with in a product name ("cpa" alone stays unmatched)', kneeSubs('cpa') === '');
+check('a swapped-letter fix works for 4-letter words too ("neck rset pillow")', kneeSubs('neck rset pillow') === 'Car Neck Rest Pillow');
+check('"knee" alone still lists every knee product', kneeSubs('knee sales').split('|').length === 5);
 console.log(bad ? `\n${bad} failed` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);

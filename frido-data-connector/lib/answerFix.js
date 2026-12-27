@@ -169,6 +169,7 @@ export function dropHedges(text) {
 }
 
 // ── 3. headline first ────────────────────────────────────────────────────────
+export const NO_DATA_HEAD = /\b(?:no|zero|0)\s+(?:forward\s+|reverse\s+)?(?:shipments?|orders?|sales|data|purchases?|deliveries|units)\b|\b(?:does|did)\s*(?:not|n't)\s+appear\b|\bcan(?:not|'t)\s+be\s+(?:calculated|computed)\b|\bnot\s+(?:available|in the data)\b|\bkoi bhi shipment\b/i;
 const NOT_HEADLINE = l => !l.trim() || isRow(l) || /^\s*#{1,6}\s/.test(l) || /^\s*(?:_?source\b|_?data\s+as\s+of\b|as\s+of\b|\d+\s+more\b)/i.test(l.replace(/[*_>]/g, ''));
 // A headline carries a value: ₹ amount, %, a count with a unit or Indian commas. Not a title: dates and date ranges, years,
 // "Top 5", list numbers ("1. Channel scope") and digits inside names (D2C, CM1) do not count (21 Dec 2026).
@@ -188,6 +189,9 @@ export function headlineFirst(text) {
   if (first < 0) return String(text);
   const L = lines[first];
   if (!NOT_HEADLINE(L) && hasNumber(L)) return String(text);
+  // a first line that says the asked thing has no data ("Xpressbees had no shipments …") IS the headline: never put another
+  // row's number above it (26 Dec 2026: "4.0% — ElasticRun, the largest of 8" over a 0-shipment courier answer)
+  if (!NOT_HEADLINE(L) && NO_DATA_HEAD.test(L)) return String(text);
   // a later prose line with a number becomes the headline (moved up, not duplicated)
   const idx = lines.findIndex((l, i) => i > first && !NOT_HEADLINE(l) && hasNumber(l) && !/^\s*[-*•]\s/.test(l));
   if (idx > 0) {

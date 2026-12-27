@@ -5,12 +5,13 @@
 // api/pulse.js does for the dashboard (user_profiles.is_admin + user_permissions.tab), so every data check in the chat
 // pipeline (lib/pageAccess.js) applies unchanged. No cache: disabling a number takes effect on its next message.
 import { checkEndpoint } from './pageAccess.js';
+import { findMetrics } from './intent.js';
 
 // api/pulse.js: NavAI is open to these two owners, or anyone granted the 'ask' tab. Being an admin alone does not grant it.
 export const PULSE_WHITELIST = ['pranjal.t@myfrido.com', 'suraj.s@myfrido.com'];
 export const NOT_AUTHORISED = 'Not authorised. Ask the admin to add your number.';
 export const NO_NAVAI = "You don't have access to NavAI. Ask the admin for access.";
-export const NO_PNL = "You don't have access to P&L.";
+export const NO_PNL = "You don't have access to P&L → Channel-wise P&L on the dashboard, so NavAI can't answer P&L numbers (margins, CM1 / CM2, COGS, SnD) for you. Ask your admin for access to that tab.";
 
 // WhatsApp sends "919876543210"; the table holds E.164 "+919876543210".
 export function toE164(from) {
@@ -50,5 +51,6 @@ export function asksPnl(text, priorUserTexts = []) {
   if (PNL_RE.test(String(text || ''))) return true;
   const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
   const prev = priorUserTexts.at(-1);
-  return words <= 4 && !!prev && PNL_RE.test(prev);
+  // a short message with its own metric ("Gross revenue yesterday") is a new question, not a follow-up (refused questions now stay in the chat)
+  return words <= 4 && !!prev && PNL_RE.test(prev) && !findMetrics(String(text || '')).ids.length;
 }

@@ -19845,12 +19845,12 @@ var require_use_sync_external_store_shim_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
-    var useState37 = React.useState;
-    var useEffect30 = React.useEffect;
+    var useState36 = React.useState;
+    var useEffect29 = React.useEffect;
     var useLayoutEffect3 = React.useLayoutEffect;
     var useDebugValue = React.useDebugValue;
     function useSyncExternalStore$2(subscribe3, getSnapshot2) {
-      var value = getSnapshot2(), _useState = useState37({ inst: { value, getSnapshot: getSnapshot2 } }), inst = _useState[0].inst, forceUpdate = _useState[1];
+      var value = getSnapshot2(), _useState = useState36({ inst: { value, getSnapshot: getSnapshot2 } }), inst = _useState[0].inst, forceUpdate = _useState[1];
       useLayoutEffect3(
         function() {
           inst.value = value;
@@ -19859,7 +19859,7 @@ var require_use_sync_external_store_shim_production = __commonJS({
         },
         [subscribe3, value, getSnapshot2]
       );
-      useEffect30(
+      useEffect29(
         function() {
           checkIfSnapshotChanged(inst) && forceUpdate({ inst });
           return subscribe3(function() {
@@ -19909,7 +19909,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
             "The result of getSnapshot should be cached to avoid an infinite loop"
           ), didWarnUncachedGetSnapshot = true);
         }
-        cachedValue = useState37({
+        cachedValue = useState36({
           inst: { value, getSnapshot: getSnapshot2 }
         });
         var inst = cachedValue[0].inst, forceUpdate = cachedValue[1];
@@ -19921,7 +19921,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
           },
           [subscribe3, value, getSnapshot2]
         );
-        useEffect30(
+        useEffect29(
           function() {
             checkIfSnapshotChanged(inst) && forceUpdate({ inst });
             return subscribe3(function() {
@@ -19947,7 +19947,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
         return getSnapshot2();
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useState37 = React.useState, useEffect30 = React.useEffect, useLayoutEffect3 = React.useLayoutEffect, useDebugValue = React.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useState36 = React.useState, useEffect29 = React.useEffect, useLayoutEffect3 = React.useLayoutEffect, useDebugValue = React.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
       exports.useSyncExternalStore = void 0 !== React.useSyncExternalStore ? React.useSyncExternalStore : shim;
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
     })();
@@ -19979,12 +19979,12 @@ var require_with_selector_production = __commonJS({
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
     var useSyncExternalStore5 = shim.useSyncExternalStore;
-    var useRef26 = React.useRef;
-    var useEffect30 = React.useEffect;
+    var useRef25 = React.useRef;
+    var useEffect29 = React.useEffect;
     var useMemo18 = React.useMemo;
     var useDebugValue = React.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-      var instRef = useRef26(null);
+      var instRef = useRef25(null);
       if (null === instRef.current) {
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
@@ -20024,7 +20024,7 @@ var require_with_selector_production = __commonJS({
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
       var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
-      useEffect30(
+      useEffect29(
         function() {
           inst.hasValue = true;
           inst.value = value;
@@ -20047,9 +20047,9 @@ var require_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore5 = shim.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore5 = shim.useSyncExternalStore, useRef25 = React.useRef, useEffect29 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-        var instRef = useRef26(null);
+        var instRef = useRef25(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
@@ -20090,7 +20090,7 @@ var require_with_selector_development = __commonJS({
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
         var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
-        useEffect30(
+        useEffect29(
           function() {
             inst.hasValue = true;
             inst.value = value;
@@ -28607,12 +28607,12 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is2;
     var useSyncExternalStore5 = React.useSyncExternalStore;
-    var useRef26 = React.useRef;
-    var useEffect30 = React.useEffect;
+    var useRef25 = React.useRef;
+    var useEffect29 = React.useEffect;
     var useMemo18 = React.useMemo;
     var useDebugValue = React.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-      var instRef = useRef26(null);
+      var instRef = useRef25(null);
       if (null === instRef.current) {
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
@@ -28652,7 +28652,7 @@ var require_use_sync_external_store_with_selector_production = __commonJS({
         [getSnapshot2, getServerSnapshot, selector, isEqual]
       );
       var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
-      useEffect30(
+      useEffect29(
         function() {
           inst.hasValue = true;
           inst.value = value;
@@ -28675,9 +28675,9 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore5 = React.useSyncExternalStore, useRef26 = React.useRef, useEffect30 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
+      var React = __require("react"), objectIs = "function" === typeof Object.is ? Object.is : is2, useSyncExternalStore5 = React.useSyncExternalStore, useRef25 = React.useRef, useEffect29 = React.useEffect, useMemo18 = React.useMemo, useDebugValue = React.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector, isEqual) {
-        var instRef = useRef26(null);
+        var instRef = useRef25(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
@@ -28718,7 +28718,7 @@ var require_use_sync_external_store_with_selector_development = __commonJS({
           [getSnapshot2, getServerSnapshot, selector, isEqual]
         );
         var value = useSyncExternalStore5(subscribe3, instRef[0], instRef[1]);
-        useEffect30(
+        useEffect29(
           function() {
             inst.hasValue = true;
             inst.value = value;
@@ -124656,24 +124656,12 @@ var init_intlSplit = __esm({
   }
 });
 
-// .pnl-src/src/toast.jsx
-import { createContext as createContext3, useCallback, useContext as useContext3, useEffect as useEffect24, useRef as useRef22, useState as useState31 } from "react";
-import { jsx as jsx44, jsxs as jsxs40 } from "react/jsx-runtime";
-var Ctx;
-var init_toast = __esm({
-  ".pnl-src/src/toast.jsx"() {
-    init_define_import_meta_env();
-    Ctx = createContext3(null);
-  }
-});
-
 // .pnl-src/src/errorLogger.js
 var IS_DEV;
 var init_errorLogger = __esm({
   ".pnl-src/src/errorLogger.js"() {
     init_define_import_meta_env();
-    init_toast();
-    IS_DEV = define_import_meta_env_default.DEV;
+    IS_DEV = !!define_import_meta_env_default?.DEV;
   }
 });
 
@@ -124750,9 +124738,20 @@ var init_dataCache = __esm({
 // .pnl-src/src/supabase.js
 var supabase_exports = {};
 __export(supabase_exports, {
+  signOutHard: () => signOutHard,
   supabase: () => supabase
 });
-var supabaseUrl, supabaseAnonKey, supabase;
+async function signOutHard() {
+  try {
+    window.sessionStorage.removeItem(sessionStorageKey);
+  } catch {
+  }
+  try {
+    await supabase.auth.signOut();
+  } catch {
+  }
+}
+var supabaseUrl, supabaseAnonKey, supabase, sessionStorageKey;
 var init_supabase = __esm({
   ".pnl-src/src/supabase.js"() {
     init_define_import_meta_env();
@@ -124760,10 +124759,15 @@ var init_supabase = __esm({
     init_dataCache();
     supabaseUrl = define_import_meta_env_default.VITE_SUPABASE_URL;
     supabaseAnonKey = define_import_meta_env_default.VITE_SUPABASE_ANON_KEY;
-    supabase = createClient(supabaseUrl, supabaseAnonKey);
+    try {
+      Object.keys(window.localStorage).filter((k) => k.startsWith("sb-") && k.includes("-auth-token")).forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+    }
+    supabase = createClient(supabaseUrl, supabaseAnonKey, { auth: { storage: window.sessionStorage } });
     supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") clearDataCache();
     });
+    sessionStorageKey = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
   }
 });
 
@@ -124796,7 +124800,7 @@ init_define_import_meta_env();
 
 // .pnl-src/src/pnl/PnLPage.jsx
 init_define_import_meta_env();
-import { useState as useState36, useMemo as useMemo17, useEffect as useEffect29, useRef as useRef25 } from "react";
+import { useState as useState35, useMemo as useMemo17, useEffect as useEffect28, useRef as useRef24 } from "react";
 
 // .pnl-src/src/pnl/PnLChannelTab.jsx
 init_define_import_meta_env();
@@ -124912,6 +124916,17 @@ var ACTION_PNL = {
   // products named in a sentence
   maxExportRows: 200
 };
+var NON_PUSHABLE_CATEGORIES = [
+  "Sparepart (Chair & Mobility)",
+  "Spare covers",
+  "Raw materials",
+  "Deep Sleep Pillow Cover",
+  "Latex Pillow Cover - Cooling Cover",
+  "Latex Pillow Cover - Organic Cotton Cover",
+  "Wedge Cover",
+  "Wedge Plus Cushion Cover"
+];
+var NP = new Set(NON_PUSHABLE_CATEGORIES.map((s) => s.toLowerCase()));
 
 // .pnl-src/src/permissionTree.js
 init_define_import_meta_env();
@@ -133501,7 +133516,7 @@ function StorePnLTable({ rows = [], stickyFirst = false }) {
 
 // .pnl-src/src/pnl/PriceSimulator.jsx
 init_define_import_meta_env();
-import { useState as useState32, useMemo as useMemo13, useEffect as useEffect25, useRef as useRef23 } from "react";
+import { useState as useState31, useMemo as useMemo13, useEffect as useEffect24, useRef as useRef22 } from "react";
 
 // .pnl-src/src/pnl/ToolIntro.jsx
 init_define_import_meta_env();
@@ -133596,7 +133611,7 @@ function usePnlTool() {
 
 // .pnl-src/src/pnl/PriceSimulator.jsx
 init_authFetch();
-import { jsx as jsx45, jsxs as jsxs41 } from "react/jsx-runtime";
+import { jsx as jsx44, jsxs as jsxs40 } from "react/jsx-runtime";
 var fmtPrice = (v) => v == null || isNaN(v) ? "\u20B90" : `\u20B9${Math.round(v).toLocaleString("en-IN")}`;
 var sndRatesPromise = null;
 function loadSndRates() {
@@ -133609,15 +133624,15 @@ var PICK_MODES = [
   { id: "variant", label: "Product Variant" }
 ];
 function Card3({ children, style }) {
-  return /* @__PURE__ */ jsx45("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx44("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel({ children }) {
-  return /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumberInputField({ label, value, onChange: onChange2, min, max, step, prefix, suffix, accent }) {
-  const [text, setText] = useState32(value == null ? "" : String(value));
-  const inputRef = useRef23(null);
-  useEffect25(() => {
+  const [text, setText] = useState31(value == null ? "" : String(value));
+  const inputRef = useRef22(null);
+  useEffect24(() => {
     setText(value == null ? "" : String(value));
   }, [value]);
   const commit = () => {
@@ -133630,9 +133645,9 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
     onChange2(clamped);
     setText(String(clamped));
   };
-  return /* @__PURE__ */ jsxs41("div", { children: [
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: label }),
-    /* @__PURE__ */ jsxs41(
+  return /* @__PURE__ */ jsxs40("div", { children: [
+    /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: label }),
+    /* @__PURE__ */ jsxs40(
       "div",
       {
         onClick: (e) => {
@@ -133657,8 +133672,8 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
           cursor: "text"
         },
         children: [
-          prefix && /* @__PURE__ */ jsx45("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: prefix }),
-          /* @__PURE__ */ jsx45(
+          prefix && /* @__PURE__ */ jsx44("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: prefix }),
+          /* @__PURE__ */ jsx44(
             "input",
             {
               ref: inputRef,
@@ -133688,8 +133703,8 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
               }
             }
           ),
-          suffix && /* @__PURE__ */ jsx45("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: suffix }),
-          /* @__PURE__ */ jsx45("span", { style: { flex: 1 } })
+          suffix && /* @__PURE__ */ jsx44("span", { style: { fontSize: 13, fontWeight: 700, color: accent || C.acd }, children: suffix }),
+          /* @__PURE__ */ jsx44("span", { style: { flex: 1 } })
         ]
       }
     )
@@ -133697,14 +133712,14 @@ function NumberInputField({ label, value, onChange: onChange2, min, max, step, p
 }
 function SliderField({ label, value, onChange: onChange2, min, max, step, formatValue, accent, valueColor }) {
   const pctOfTrack = (value - min) / (max - min) * 100;
-  return /* @__PURE__ */ jsxs41("div", { children: [
-    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }, children: [
-      /* @__PURE__ */ jsx45("span", { style: { fontSize: 12.5, fontWeight: 600, color: C.t2 }, children: label }),
-      /* @__PURE__ */ jsx45("span", { style: { fontSize: 16, fontWeight: 800, color: valueColor || accent || C.acd, fontVariantNumeric: "tabular-nums" }, children: formatValue(value) })
+  return /* @__PURE__ */ jsxs40("div", { children: [
+    /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }, children: [
+      /* @__PURE__ */ jsx44("span", { style: { fontSize: 12.5, fontWeight: 600, color: C.t2 }, children: label }),
+      /* @__PURE__ */ jsx44("span", { style: { fontSize: 16, fontWeight: 800, color: valueColor || accent || C.acd, fontVariantNumeric: "tabular-nums" }, children: formatValue(value) })
     ] }),
-    /* @__PURE__ */ jsxs41("div", { style: { position: "relative", height: 6, borderRadius: 4, background: C.border2 }, children: [
-      /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${pctOfTrack}%`, borderRadius: 4, background: accent || C.acc, transition: "width 60ms linear" } }),
-      /* @__PURE__ */ jsx45(
+    /* @__PURE__ */ jsxs40("div", { style: { position: "relative", height: 6, borderRadius: 4, background: C.border2 }, children: [
+      /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${pctOfTrack}%`, borderRadius: 4, background: accent || C.acc, transition: "width 60ms linear" } }),
+      /* @__PURE__ */ jsx44(
         "input",
         {
           type: "range",
@@ -133716,7 +133731,7 @@ function SliderField({ label, value, onChange: onChange2, min, max, step, format
           style: { position: "absolute", inset: 0, width: "100%", height: "100%", margin: 0, opacity: 0, cursor: "pointer" }
         }
       ),
-      /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `calc(${pctOfTrack}% - 8px)`, top: -5, width: 16, height: 16, borderRadius: "50%", background: "#fff", border: `2.5px solid ${accent || C.acc}`, boxShadow: "0 1px 3px rgba(0,0,0,0.25)", pointerEvents: "none" } })
+      /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `calc(${pctOfTrack}% - 8px)`, top: -5, width: 16, height: 16, borderRadius: "50%", background: "#fff", border: `2.5px solid ${accent || C.acc}`, boxShadow: "0 1px 3px rgba(0,0,0,0.25)", pointerEvents: "none" } })
     ] })
   ] });
 }
@@ -133742,50 +133757,50 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
   if (phone) {
     const M8 = C.m;
     const w = (v) => `${v !== 0 ? Math.max(2, barLen(v)) : 0}%`;
-    return /* @__PURE__ */ jsxs41("div", { children: [
-      minVal < 0 && /* @__PURE__ */ jsx45("div", { style: { fontSize: 12, fontWeight: 600, color: M8.down, marginBottom: 6 }, children: "Bars left of the line are a loss" }),
+    return /* @__PURE__ */ jsxs40("div", { children: [
+      minVal < 0 && /* @__PURE__ */ jsx44("div", { style: { fontSize: 12, fontWeight: 600, color: M8.down, marginBottom: 6 }, children: "Bars left of the line are a loss" }),
       stages.map((stage) => {
         const b = before[stage.key], a = after[stage.key];
-        return /* @__PURE__ */ jsxs41("div", { style: { padding: "6px 0" }, children: [
-          /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 13 }, children: [
-            /* @__PURE__ */ jsx45("b", { style: { color: M8.ink }, children: stage.label }),
-            /* @__PURE__ */ jsxs41("span", { style: { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }, children: [
-              /* @__PURE__ */ jsx45("b", { style: { color: a < 0 ? M8.down : M8.ink }, children: fmtSigned(a) }),
-              /* @__PURE__ */ jsxs41("span", { style: { fontSize: 12, color: M8.muted }, children: [
+        return /* @__PURE__ */ jsxs40("div", { style: { padding: "6px 0" }, children: [
+          /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 13 }, children: [
+            /* @__PURE__ */ jsx44("b", { style: { color: M8.ink }, children: stage.label }),
+            /* @__PURE__ */ jsxs40("span", { style: { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }, children: [
+              /* @__PURE__ */ jsx44("b", { style: { color: a < 0 ? M8.down : M8.ink }, children: fmtSigned(a) }),
+              /* @__PURE__ */ jsxs40("span", { style: { fontSize: 12, color: M8.muted }, children: [
                 " from ",
                 fmtSigned(b)
               ] })
             ] })
           ] }),
-          [[b, M8.g4 || C.border2], [a, a < 0 ? M8.down : M8.green]].map(([v, color], i) => /* @__PURE__ */ jsxs41("div", { style: { position: "relative", height: 8, marginTop: i ? 3 : 5 }, children: [
-            /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `${zeroPct}%`, top: -2, bottom: -2, width: 1, background: C.border2 } }),
-            /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `${barLeft(v)}%`, width: w(v), top: 0, bottom: 0, background: color, borderRadius: 4 } })
+          [[b, M8.g4 || C.border2], [a, a < 0 ? M8.down : M8.green]].map(([v, color], i) => /* @__PURE__ */ jsxs40("div", { style: { position: "relative", height: 8, marginTop: i ? 3 : 5 }, children: [
+            /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `${zeroPct}%`, top: -2, bottom: -2, width: 1, background: C.border2 } }),
+            /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `${barLeft(v)}%`, width: w(v), top: 0, bottom: 0, background: color, borderRadius: 4 } })
           ] }, i))
         ] }, stage.key);
       }),
-      /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 14, justifyContent: "center", marginTop: 10, fontSize: 12, color: M8.muted }, children: [
-        /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-          /* @__PURE__ */ jsx45("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.g4 || C.border2, display: "inline-block" } }),
+      /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 14, justifyContent: "center", marginTop: 10, fontSize: 12, color: M8.muted }, children: [
+        /* @__PURE__ */ jsxs40("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+          /* @__PURE__ */ jsx44("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.g4 || C.border2, display: "inline-block" } }),
           "Current (mature-normalised)"
         ] }),
-        /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-          /* @__PURE__ */ jsx45("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.green, display: "inline-block" } }),
+        /* @__PURE__ */ jsxs40("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+          /* @__PURE__ */ jsx44("i", { style: { width: 10, height: 10, borderRadius: 3, background: M8.green, display: "inline-block" } }),
           "Planned"
         ] })
       ] })
     ] });
   }
-  return /* @__PURE__ */ jsxs41("div", { children: [
-    minVal < 0 && /* @__PURE__ */ jsx45("div", { style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, marginBottom: 8, textAlign: "right" }, children: "\u25C0 loss zone left of the line" }),
-    /* @__PURE__ */ jsx45("div", { style: { display: "flex", flexDirection: "column", gap: ROW_GAP }, children: stages.map((stage) => {
+  return /* @__PURE__ */ jsxs40("div", { children: [
+    minVal < 0 && /* @__PURE__ */ jsx44("div", { style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, marginBottom: 8, textAlign: "right" }, children: "\u25C0 loss zone left of the line" }),
+    /* @__PURE__ */ jsx44("div", { style: { display: "flex", flexDirection: "column", gap: ROW_GAP }, children: stages.map((stage) => {
       const b = before[stage.key], a = after[stage.key];
       const aNegative = a < 0;
-      return /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center", gap: 14 }, children: [
-        /* @__PURE__ */ jsx45("div", { style: { flex: "0 0 100px", fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: stage.label }),
-        /* @__PURE__ */ jsxs41("div", { style: { flex: 1, position: "relative" }, children: [
-          /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: `${zeroPct}%`, top: 0, bottom: 0, width: 1, background: C.border2, zIndex: 0 } }),
-          /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: BAR_GAP }, children: [
-            /* @__PURE__ */ jsx45("div", { style: { position: "relative", height: BAR_H }, title: `Current ${stage.label}: ${fmtSigned(b)}`, children: /* @__PURE__ */ jsx45("div", { style: {
+      return /* @__PURE__ */ jsxs40("div", { style: { display: "flex", alignItems: "center", gap: 14 }, children: [
+        /* @__PURE__ */ jsx44("div", { style: { flex: "0 0 100px", fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: stage.label }),
+        /* @__PURE__ */ jsxs40("div", { style: { flex: 1, position: "relative" }, children: [
+          /* @__PURE__ */ jsx44("div", { style: { position: "absolute", left: `${zeroPct}%`, top: 0, bottom: 0, width: 1, background: C.border2, zIndex: 0 } }),
+          /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: BAR_GAP }, children: [
+            /* @__PURE__ */ jsx44("div", { style: { position: "relative", height: BAR_H }, title: `Current ${stage.label}: ${fmtSigned(b)}`, children: /* @__PURE__ */ jsx44("div", { style: {
               position: "absolute",
               left: `${barLeft(b)}%`,
               width: `${Math.max(barLen(b), b !== 0 ? 0.6 : 0)}%`,
@@ -133794,7 +133809,7 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
               background: C.border2,
               borderRadius: 4
             } }) }),
-            /* @__PURE__ */ jsx45("div", { style: { position: "relative", height: BAR_H }, title: `Planned ${stage.label}: ${fmtSigned(a)}`, children: /* @__PURE__ */ jsx45("div", { style: {
+            /* @__PURE__ */ jsx44("div", { style: { position: "relative", height: BAR_H }, title: `Planned ${stage.label}: ${fmtSigned(a)}`, children: /* @__PURE__ */ jsx44("div", { style: {
               position: "absolute",
               left: `${barLeft(a)}%`,
               width: `${Math.max(barLen(a), a !== 0 ? 0.6 : 0)}%`,
@@ -133807,22 +133822,22 @@ function WaterfallChart({ before, after, hideGross, phone = false }) {
             } }) })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs41("div", { style: { flex: "0 0 128px", textAlign: "right" }, children: [
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 13.5, fontWeight: 800, color: aNegative ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums" }, children: fmtSigned(a) }),
-          /* @__PURE__ */ jsxs41("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 1 }, children: [
+        /* @__PURE__ */ jsxs40("div", { style: { flex: "0 0 128px", textAlign: "right" }, children: [
+          /* @__PURE__ */ jsx44("div", { style: { fontSize: 13.5, fontWeight: 800, color: aNegative ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums" }, children: fmtSigned(a) }),
+          /* @__PURE__ */ jsxs40("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 1 }, children: [
             "from ",
             fmtSigned(b)
           ] })
         ] })
       ] }, stage.key);
     }) }),
-    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 16, justifyContent: "center", marginTop: 16, fontSize: 11, color: C.t3 }, children: [
-      /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-        /* @__PURE__ */ jsx45("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.border2, display: "inline-block" } }),
+    /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 16, justifyContent: "center", marginTop: 16, fontSize: 11, color: C.t3 }, children: [
+      /* @__PURE__ */ jsxs40("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+        /* @__PURE__ */ jsx44("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.border2, display: "inline-block" } }),
         "Current (mature-normalised)"
       ] }),
-      /* @__PURE__ */ jsxs41("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
-        /* @__PURE__ */ jsx45("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.acc, display: "inline-block" } }),
+      /* @__PURE__ */ jsxs40("span", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+        /* @__PURE__ */ jsx44("span", { style: { width: 10, height: 10, borderRadius: 3, background: C.acc, display: "inline-block" } }),
         "Planned"
       ] })
     ] })
@@ -133833,12 +133848,12 @@ function MiniStatCard({ label, from, to, format, higherIsBetter }) {
   const delta = from != null && to != null ? to - from : null;
   const improved = higherIsBetter == null || delta == null || Math.abs(delta) < 1e-9 ? null : higherIsBetter ? delta > 0 : delta < 0;
   const tone = improved == null ? C.t1 : improved ? C.green.tx : C.red.tx;
-  return /* @__PURE__ */ jsxs41("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 6, alignItems: "baseline", marginTop: 4, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx45("span", { style: { fontSize: 12, color: C.t3 }, children: format(from) }),
-      /* @__PURE__ */ jsx45("span", { style: { fontSize: 12, color: improved == null ? C.t3 : tone }, children: "\u2192" }),
-      /* @__PURE__ */ jsx45("span", { style: { fontSize: 16, fontWeight: 800, color: tone }, children: format(to) })
+  return /* @__PURE__ */ jsxs40("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 6, alignItems: "baseline", marginTop: 4, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx44("span", { style: { fontSize: 12, color: C.t3 }, children: format(from) }),
+      /* @__PURE__ */ jsx44("span", { style: { fontSize: 12, color: improved == null ? C.t3 : tone }, children: "\u2192" }),
+      /* @__PURE__ */ jsx44("span", { style: { fontSize: 16, fontWeight: 800, color: tone }, children: format(to) })
     ] })
   ] });
 }
@@ -133849,7 +133864,7 @@ function Cm2HeroCard({ before, after, beforePct, afterPct }) {
   const improved = delta > 0.5;
   const declined = delta < -0.5;
   const trendPalette = declined ? C.red : improved ? C.green : null;
-  return /* @__PURE__ */ jsxs41("div", { style: {
+  return /* @__PURE__ */ jsxs40("div", { style: {
     background: negative ? "linear-gradient(135deg, #fff 55%, #fef2f2 100%)" : "linear-gradient(135deg, #fff 55%, #f0fdf4 100%)",
     border: `1px solid ${C.border}`,
     borderRadius: 14,
@@ -133860,34 +133875,34 @@ function Cm2HeroCard({ before, after, beforePct, afterPct }) {
     flexWrap: "wrap",
     gap: 16
   }, children: [
-    /* @__PURE__ */ jsxs41("div", { children: [
-      /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
+    /* @__PURE__ */ jsxs40("div", { children: [
+      /* @__PURE__ */ jsxs40("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
         "Planned Contribution Margin 2 (CM2) ",
-        negative && /* @__PURE__ */ jsx45("span", { style: { color: statePalette.tx }, children: "\u2014 LOSS" })
+        negative && /* @__PURE__ */ jsx44("span", { style: { color: statePalette.tx }, children: "\u2014 LOSS" })
       ] }),
-      /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 4 }, children: [
-        /* @__PURE__ */ jsx45("span", { style: { fontSize: 28, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: C.t1 }, children: fmtSigned(after) }),
-        /* @__PURE__ */ jsx45("span", { style: { fontSize: 14, fontWeight: 600, color: statePalette.tx }, children: afterPct != null ? `${afterPct.toFixed(1)}%` : "\u2014" })
+      /* @__PURE__ */ jsxs40("div", { style: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 4 }, children: [
+        /* @__PURE__ */ jsx44("span", { style: { fontSize: 28, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: C.t1 }, children: fmtSigned(after) }),
+        /* @__PURE__ */ jsx44("span", { style: { fontSize: 14, fontWeight: 600, color: statePalette.tx }, children: afterPct != null ? `${afterPct.toFixed(1)}%` : "\u2014" })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs41("div", { style: { textAlign: "right" }, children: [
-      /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11, color: C.t3 }, title: "Current is rebuilt on the product's mature (settled) return rates, so it can differ slightly from the Financial View for a recent range", children: [
+    /* @__PURE__ */ jsxs40("div", { style: { textAlign: "right" }, children: [
+      /* @__PURE__ */ jsxs40("div", { style: { fontSize: 11, color: C.t3 }, title: "Current is rebuilt on the product's mature (settled) return rates, so it can differ slightly from the Financial View for a recent range", children: [
         "Current CM2 (mature-normalised): ",
         fmtSigned(before),
         " (",
         beforePct != null ? `${beforePct.toFixed(1)}%` : "\u2014",
         ")"
       ] }),
-      /* @__PURE__ */ jsxs41("div", { style: { fontSize: 14, fontWeight: 700, color: trendPalette ? trendPalette.tx : C.t2, marginTop: 2 }, children: [
+      /* @__PURE__ */ jsxs40("div", { style: { fontSize: 14, fontWeight: 700, color: trendPalette ? trendPalette.tx : C.t2, marginTop: 2 }, children: [
         trendPalette ? `${improved ? "\u25B2" : "\u25BC"} ${fmtSigned(Math.abs(delta))}` : `${delta >= 0 ? "+" : ""}${fmtSigned(delta)}`,
         " ",
-        trendPalette && /* @__PURE__ */ jsx45("span", { style: { fontWeight: 500 }, children: improved ? "improvement" : "decline" })
+        trendPalette && /* @__PURE__ */ jsx44("span", { style: { fontWeight: 500 }, children: improved ? "improvement" : "decline" })
       ] })
     ] })
   ] });
 }
 function BaselineStat({ label, value, sub, accent, divider = true }) {
-  return /* @__PURE__ */ jsxs41("div", { style: {
+  return /* @__PURE__ */ jsxs40("div", { style: {
     minWidth: 0,
     whiteSpace: "nowrap",
     overflow: "hidden",
@@ -133895,27 +133910,27 @@ function BaselineStat({ label, value, sub, accent, divider = true }) {
     paddingRight: divider ? 14 : 0,
     borderRight: divider ? `1px solid ${C.border}` : "none"
   }, children: [
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.3 }, children: label }),
-    /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: accent || C.t1, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: value }),
-    sub && /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, color: C.t3, marginTop: 1 }, children: sub })
+    /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.3 }, children: label }),
+    /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 800, color: accent || C.t1, marginTop: 2, fontVariantNumeric: "tabular-nums" }, children: value }),
+    sub && /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, color: C.t3, marginTop: 1 }, children: sub })
   ] });
 }
 function PriceSimulator({ variantProducts = [], productGroups = [], initialProductKey = null, phone = false }) {
-  const [pickMode, setPickMode] = useState32("product");
-  const [selectedSku, setSelectedSku] = useState32(() => initialProductKey && productGroups.some((p) => p.sku === initialProductKey) ? initialProductKey : null);
-  const [search, setSearch] = useState32(() => productGroups.find((p) => p.sku === initialProductKey)?.name || "");
-  const [suggestOpen, setSuggestOpen] = useState32(false);
-  const [highlightIdx, setHighlightIdx] = useState32(0);
-  const [listingPriceOverride, setListingPriceOverride] = useState32(null);
-  const [discountPct, setDiscountPct] = useState32(10);
-  const [discountPctIsDefault, setDiscountPctIsDefault] = useState32(true);
-  const [volumeDeltaPct, setVolumeDeltaPct] = useState32(0);
-  const [targetRoas, setTargetRoas] = useState32(4);
-  const [targetRoasIsDefault, setTargetRoasIsDefault] = useState32(true);
-  const [returnRatePct, setReturnRatePct] = useState32(0);
-  const [returnRatePctIsDefault, setReturnRatePctIsDefault] = useState32(true);
-  const [sndRateSlabs, setSndRateSlabs] = useState32(null);
-  useEffect25(() => {
+  const [pickMode, setPickMode] = useState31("product");
+  const [selectedSku, setSelectedSku] = useState31(() => initialProductKey && productGroups.some((p) => p.sku === initialProductKey) ? initialProductKey : null);
+  const [search, setSearch] = useState31(() => productGroups.find((p) => p.sku === initialProductKey)?.name || "");
+  const [suggestOpen, setSuggestOpen] = useState31(false);
+  const [highlightIdx, setHighlightIdx] = useState31(0);
+  const [listingPriceOverride, setListingPriceOverride] = useState31(null);
+  const [discountPct, setDiscountPct] = useState31(10);
+  const [discountPctIsDefault, setDiscountPctIsDefault] = useState31(true);
+  const [volumeDeltaPct, setVolumeDeltaPct] = useState31(0);
+  const [targetRoas, setTargetRoas] = useState31(4);
+  const [targetRoasIsDefault, setTargetRoasIsDefault] = useState31(true);
+  const [returnRatePct, setReturnRatePct] = useState31(0);
+  const [returnRatePctIsDefault, setReturnRatePctIsDefault] = useState31(true);
+  const [sndRateSlabs, setSndRateSlabs] = useState31(null);
+  useEffect24(() => {
     loadSndRates().then(setSndRateSlabs);
   }, []);
   const products = pickMode === "variant" ? variantProducts : productGroups;
@@ -133925,7 +133940,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
     setSelectedSku(null);
     setSearch("");
   };
-  useEffect25(() => {
+  useEffect24(() => {
     if (selectedSku != null && !products.some((p) => p.sku === selectedSku)) setSelectedSku(null);
   }, [products, selectedSku]);
   const resetLevers = (product) => {
@@ -133942,10 +133957,10 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
     setReturnRatePct(Math.round((product.returnRevRate || 0) * 1e3) / 10);
     setReturnRatePctIsDefault(true);
   };
-  useEffect25(() => {
+  useEffect24(() => {
     resetLevers(selectedProduct);
   }, [selectedProduct?.sku]);
-  useEffect25(() => {
+  useEffect24(() => {
     if (!phone) return;
     const snap = { listingPriceOverride, discountPct, discountPctIsDefault, volumeDeltaPct, targetRoas, targetRoasIsDefault, returnRatePct, returnRatePctIsDefault };
     setPnlToolReset(selectedProduct ? () => {
@@ -134095,28 +134110,28 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
   const cm1PctAfter = simulated && simulated.net > 0 ? simulated.cm1 / simulated.net * 100 : null;
   const cm2PctBefore = hasBaseline && baseline.net > 0 ? baseline.cm2 / baseline.net * 100 : null;
   const cm2PctAfter = simulated && simulated.net > 0 ? simulated.cm2 / simulated.net * 100 : null;
-  return /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
-    /* @__PURE__ */ jsx45("style", { children: `
+  return /* @__PURE__ */ jsxs40("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
+    /* @__PURE__ */ jsx44("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsx45(
+    phone ? /* @__PURE__ */ jsx44(
       ToolIntro,
       {
         title: "Price Simulator",
         short: "Change price, discount, volume or ROAS and see CM1 / CM2 update.",
         long: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly, all against its real listing price and cost data. Current is rebuilt on the product's mature (settled) return rates."
       }
-    ) : /* @__PURE__ */ jsxs41("div", { children: [
-      /* @__PURE__ */ jsx45("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Price Simulator" }),
-      /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly \u2014 all against its real listing price and cost data." })
+    ) : /* @__PURE__ */ jsxs40("div", { children: [
+      /* @__PURE__ */ jsx44("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Price Simulator" }),
+      /* @__PURE__ */ jsx44("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Pick a product and adjust its price, discount, volume, and ROAS to see CM1 and CM2 update instantly \u2014 all against its real listing price and cost data." })
     ] }),
-    /* @__PURE__ */ jsxs41(Card3, { style: { padding: "16px 22px", gap: 10 }, children: [
-      /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
-        phone ? /* @__PURE__ */ jsx45(SegmentToggle, { options: PICK_MODES, value: pickMode, onChange: handlePickModeChange, label: "Pick by", full: true, style: { width: "100%" } }) : /* @__PURE__ */ jsx45("div", { style: { display: "flex", gap: 4 }, children: PICK_MODES.map((m, i) => /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center" }, children: [
-          i > 0 && /* @__PURE__ */ jsx45("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
-          /* @__PURE__ */ jsx45(
+    /* @__PURE__ */ jsxs40(Card3, { style: { padding: "16px 22px", gap: 10 }, children: [
+      /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
+        phone ? /* @__PURE__ */ jsx44(SegmentToggle, { options: PICK_MODES, value: pickMode, onChange: handlePickModeChange, label: "Pick by", full: true, style: { width: "100%" } }) : /* @__PURE__ */ jsx44("div", { style: { display: "flex", gap: 4 }, children: PICK_MODES.map((m, i) => /* @__PURE__ */ jsxs40("div", { style: { display: "flex", alignItems: "center" }, children: [
+          i > 0 && /* @__PURE__ */ jsx44("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
+          /* @__PURE__ */ jsx44(
             "button",
             {
               onClick: () => handlePickModeChange(m.id),
@@ -134135,12 +134150,12 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             }
           )
         ] }, m.id)) }),
-        /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: C.t3 }, children: pickMode === "product" ? "A Product blends all its color/size variants, weighted by units sold." : "A Variant is one exact SKU / product-id from the item master." })
+        /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, color: C.t3 }, children: pickMode === "product" ? "A Product blends all its color/size variants, weighted by units sold." : "A Variant is one exact SKU / product-id from the item master." })
       ] }),
-      /* @__PURE__ */ jsx45("div", { style: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }, children: /* @__PURE__ */ jsxs41("div", { style: { position: "relative", flex: "1 1 340px" }, children: [
-        /* @__PURE__ */ jsxs41("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: pickMode === "product" ? "Product" : "Product Variant (SKU)" }),
-          /* @__PURE__ */ jsx45(
+      /* @__PURE__ */ jsx44("div", { style: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }, children: /* @__PURE__ */ jsxs40("div", { style: { position: "relative", flex: "1 1 340px" }, children: [
+        /* @__PURE__ */ jsxs40("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+          /* @__PURE__ */ jsx44("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: pickMode === "product" ? "Product" : "Product Variant (SKU)" }),
+          /* @__PURE__ */ jsx44(
             "input",
             {
               value: search,
@@ -134176,7 +134191,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             }
           )
         ] }),
-        suggestOpen && suggestions.length > 0 && /* @__PURE__ */ jsx45("div", { style: {
+        suggestOpen && suggestions.length > 0 && /* @__PURE__ */ jsx44("div", { style: {
           position: "absolute",
           top: "100%",
           left: 0,
@@ -134189,7 +134204,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
           boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
           maxHeight: 260,
           overflowY: "auto"
-        }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs41(
+        }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs40(
           "div",
           {
             onMouseDown: () => {
@@ -134206,8 +134221,8 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               borderBottom: i < suggestions.length - 1 ? `1px solid ${C.border}` : "none"
             },
             children: [
-              /* @__PURE__ */ jsx45("div", { style: { fontWeight: 700, color: C.t1 }, children: pickMode === "product" ? p.name : p.sku }),
-              /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 1 }, children: [
+              /* @__PURE__ */ jsx44("div", { style: { fontWeight: 700, color: C.t1 }, children: pickMode === "product" ? p.name : p.sku }),
+              /* @__PURE__ */ jsxs40("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 1 }, children: [
                 pickMode === "product" ? `${p.variantCount} variant${p.variantCount === 1 ? "" : "s"}` : p.name,
                 " \xB7 ",
                 fmtN(p.units),
@@ -134220,7 +134235,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         )) })
       ] }) }),
       hasBaseline && phone && // Phone (PNL_REVIEW_FIXES.md §3): 3 × 3 in P&L order, full values, nothing cut
-      /* @__PURE__ */ jsx45("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "10px 8px", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+      /* @__PURE__ */ jsx44("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "10px 8px", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
         ["Gross", fmtSigned(baseline.gross)],
         ["Units", fmtN(baseline.units)],
         ["ASP", fmtPrice(baseline.prepaidAsp ?? baseline.asp)],
@@ -134230,27 +134245,27 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
         ["CM1 %", pct(baseline.cm1, baseline.net)],
         ["CM2 %", pct(baseline.cm2, baseline.net)],
         ["DRR", `${fmtN(Math.round(baseline.drr))}/day`]
-      ].map(([label, value]) => /* @__PURE__ */ jsxs41("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx45("div", { style: { fontSize: 12, fontWeight: 600, color: C.m.muted }, children: label }),
-        /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: value })
+      ].map(([label, value]) => /* @__PURE__ */ jsxs40("div", { style: { minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx44("div", { style: { fontSize: 12, fontWeight: 600, color: C.m.muted }, children: label }),
+        /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }, children: value })
       ] }, label)) }),
-      hasBaseline && !phone && /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: `repeat(${baseline.gross != null ? 9 : 8}, 1fr)`, gap: 10, overflowX: "auto", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-        baseline.gross != null && /* @__PURE__ */ jsx45(BaselineStat, { label: "Gross Revenue", value: fmtSigned(baseline.gross) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "Units Sold", value: fmtN(baseline.units) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "DRR (Units/Day)", value: fmtN(Math.round(baseline.drr)) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "ASP", value: fmtPrice(baseline.prepaidAsp ?? baseline.asp) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "Net Revenue", value: fmtSigned(baseline.net) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "COGS / Unit", value: fmtPrice(selectedProduct.cogsPerUnit) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "GM %", value: pct(baseline.gm, baseline.net) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "CM1 %", value: pct(baseline.cm1, baseline.net) }),
-        /* @__PURE__ */ jsx45(BaselineStat, { label: "CM2 %", value: pct(baseline.cm2, baseline.net), divider: false })
+      hasBaseline && !phone && /* @__PURE__ */ jsxs40("div", { style: { display: "grid", gridTemplateColumns: `repeat(${baseline.gross != null ? 9 : 8}, 1fr)`, gap: 10, overflowX: "auto", paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+        baseline.gross != null && /* @__PURE__ */ jsx44(BaselineStat, { label: "Gross Revenue", value: fmtSigned(baseline.gross) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "Units Sold", value: fmtN(baseline.units) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "DRR (Units/Day)", value: fmtN(Math.round(baseline.drr)) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "ASP", value: fmtPrice(baseline.prepaidAsp ?? baseline.asp) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "Net Revenue", value: fmtSigned(baseline.net) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "COGS / Unit", value: fmtPrice(selectedProduct.cogsPerUnit) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "GM %", value: pct(baseline.gm, baseline.net) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "CM1 %", value: pct(baseline.cm1, baseline.net) }),
+        /* @__PURE__ */ jsx44(BaselineStat, { label: "CM2 %", value: pct(baseline.cm2, baseline.net), divider: false })
       ] })
     ] }),
-    !selectedProduct ? /* @__PURE__ */ jsx45("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Search for a product or variant above to start simulating a discount, volume, and ROAS scenario against its real numbers." }) : !hasBaseline ? /* @__PURE__ */ jsx45("div", { style: { background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.amber.tx }, children: "This product has no S&D coverage for the selected date range, so it can't be simulated yet \u2014 try a different product or widen the date range." }) : /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-      /* @__PURE__ */ jsx45("div", { style: { flex: "1 1 340px", display: "flex" }, children: /* @__PURE__ */ jsxs41(Card3, { style: { flex: 1, gap: 12, padding: 16 }, children: [
-        /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-          /* @__PURE__ */ jsx45(SectionLabel, { children: "Promo Levers" }),
-          !phone && /* @__PURE__ */ jsx45(
+    !selectedProduct ? /* @__PURE__ */ jsx44("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Search for a product or variant above to start simulating a discount, volume, and ROAS scenario against its real numbers." }) : !hasBaseline ? /* @__PURE__ */ jsx44("div", { style: { background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.amber.tx }, children: "This product has no S&D coverage for the selected date range, so it can't be simulated yet \u2014 try a different product or widen the date range." }) : /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
+      /* @__PURE__ */ jsx44("div", { style: { flex: "1 1 340px", display: "flex" }, children: /* @__PURE__ */ jsxs40(Card3, { style: { flex: 1, gap: 12, padding: 16 }, children: [
+        /* @__PURE__ */ jsxs40("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+          /* @__PURE__ */ jsx44(SectionLabel, { children: "Promo Levers" }),
+          !phone && /* @__PURE__ */ jsx44(
             "button",
             {
               onClick: () => resetLevers(selectedProduct),
@@ -134283,15 +134298,15 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               onMouseUp: (e) => {
                 e.currentTarget.style.transform = "rotate(0deg)";
               },
-              children: /* @__PURE__ */ jsxs41("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx45("path", { d: "M3 12a9 9 0 1 1 2.64 6.36" }),
-                /* @__PURE__ */ jsx45("path", { d: "M3 21v-6h6" })
+              children: /* @__PURE__ */ jsxs40("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                /* @__PURE__ */ jsx44("path", { d: "M3 12a9 9 0 1 1 2.64 6.36" }),
+                /* @__PURE__ */ jsx44("path", { d: "M3 21v-6h6" })
               ] })
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx45(
+        /* @__PURE__ */ jsxs40("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx44(
             NumberInputField,
             {
               label: "Listing Price",
@@ -134303,46 +134318,46 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               prefix: "\u20B9"
             }
           ),
-          /* @__PURE__ */ jsx45(NumberInputField, { label: "Discount", value: discountPct, onChange: (v) => {
+          /* @__PURE__ */ jsx44(NumberInputField, { label: "Discount", value: discountPct, onChange: (v) => {
             setDiscountPct(Math.round(v * 100) / 100);
             setDiscountPctIsDefault(false);
           }, min: 0, max: 70, step: 0.01, suffix: "%" })
         ] }),
-        referencePrice == null && /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
+        referencePrice == null && /* @__PURE__ */ jsxs40("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
           "No Listing Price on record for this ",
           pickMode === "product" ? "product" : "variant",
           " in the selected range \u2014 enter one above, or Discount% will apply directly to its current ASP (",
           fmtPrice(baseline?.asp || 0),
           ") instead."
         ] }),
-        currentDiscountPct != null && /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 18, fontSize: 12 }, children: [
-          /* @__PURE__ */ jsxs41("span", { style: { color: C.t3 }, children: [
+        currentDiscountPct != null && /* @__PURE__ */ jsxs40("div", { style: { display: "flex", gap: 18, fontSize: 12 }, children: [
+          /* @__PURE__ */ jsxs40("span", { style: { color: C.t3 }, children: [
             "Current discount ",
-            /* @__PURE__ */ jsxs41("b", { style: { color: C.t1 }, children: [
+            /* @__PURE__ */ jsxs40("b", { style: { color: C.t1 }, children: [
               currentDiscountPct.toFixed(2),
               "%"
             ] })
           ] }),
-          /* @__PURE__ */ jsxs41("span", { style: { color: C.t3 }, children: [
+          /* @__PURE__ */ jsxs40("span", { style: { color: C.t3 }, children: [
             "Planned discount ",
-            /* @__PURE__ */ jsxs41("b", { style: { color: C.acd }, children: [
+            /* @__PURE__ */ jsxs40("b", { style: { color: C.acd }, children: [
               discountPct.toFixed(2),
               "%"
             ] })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center", gap: 10, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px" }, children: [
-          /* @__PURE__ */ jsxs41("div", { style: { flex: 1 }, children: [
-            /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase" }, children: "Current Selling Price" }),
-            /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.t3 }, children: fmtPrice(Math.min(baseline?.prepaidAsp ?? baseline?.asp ?? 0, referencePrice ?? Infinity)) })
+        /* @__PURE__ */ jsxs40("div", { style: { display: "flex", alignItems: "center", gap: 10, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px" }, children: [
+          /* @__PURE__ */ jsxs40("div", { style: { flex: 1 }, children: [
+            /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.t3, textTransform: "uppercase" }, children: "Current Selling Price" }),
+            /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 700, color: C.t3 }, children: fmtPrice(Math.min(baseline?.prepaidAsp ?? baseline?.asp ?? 0, referencePrice ?? Infinity)) })
           ] }),
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 16, color: C.t3 }, children: "\u2192" }),
-          /* @__PURE__ */ jsxs41("div", { style: { flex: 1, textAlign: "right" }, children: [
-            /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.acd, textTransform: "uppercase" }, children: "New Selling Price" }),
-            /* @__PURE__ */ jsx45("div", { style: { fontSize: 17, fontWeight: 800, color: C.acd }, children: fmtPrice(plannedSellingPrice ?? baseline?.prepaidAsp ?? baseline?.asp ?? 0) })
+          /* @__PURE__ */ jsx44("div", { style: { fontSize: 16, color: C.t3 }, children: "\u2192" }),
+          /* @__PURE__ */ jsxs40("div", { style: { flex: 1, textAlign: "right" }, children: [
+            /* @__PURE__ */ jsx44("div", { style: { fontSize: 10, fontWeight: 700, color: C.acd, textTransform: "uppercase" }, children: "New Selling Price" }),
+            /* @__PURE__ */ jsx44("div", { style: { fontSize: 17, fontWeight: 800, color: C.acd }, children: fmtPrice(plannedSellingPrice ?? baseline?.prepaidAsp ?? baseline?.asp ?? 0) })
           ] })
         ] }),
-        /* @__PURE__ */ jsx45(
+        /* @__PURE__ */ jsx44(
           SliderField,
           {
             label: "Volume Change",
@@ -134356,7 +134371,7 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             valueColor: phone ? C.m.ink : void 0
           }
         ),
-        /* @__PURE__ */ jsx45(
+        /* @__PURE__ */ jsx44(
           SliderField,
           {
             label: "Target ROAS (Gross ex GST \xF7 spend)",
@@ -134373,8 +134388,8 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             valueColor: phone ? C.m.ink : void 0
           }
         ),
-        selectedProduct && baseline?.returnRevRate != null && /* @__PURE__ */ jsxs41("div", { children: [
-          /* @__PURE__ */ jsx45(
+        selectedProduct && baseline?.returnRevRate != null && /* @__PURE__ */ jsxs40("div", { children: [
+          /* @__PURE__ */ jsx44(
             SliderField,
             {
               label: "Return Rate",
@@ -134391,9 +134406,9 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               valueColor: phone ? C.m.ink : void 0
             }
           ),
-          /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11, color: C.t3, marginTop: 6 }, children: [
+          /* @__PURE__ */ jsxs40("div", { style: { fontSize: 11, color: C.t3, marginTop: 6 }, children: [
             "Current (mature) Return% ",
-            /* @__PURE__ */ jsxs41("b", { style: { color: C.t1 }, children: [
+            /* @__PURE__ */ jsxs40("b", { style: { color: C.t1 }, children: [
               (baseline.returnRevRate * 100).toFixed(1),
               "%"
             ] }),
@@ -134403,20 +134418,20 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
             "\u2014 heavier discounts often pull in more low-intent, higher-return buyers."
           ] })
         ] }),
-        /* @__PURE__ */ jsxs41("div", { style: { background: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acl : C.red.bg, border: `1px solid ${breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.border2 : C.red.bd}`, borderRadius: 10, padding: "12px 14px" }, children: [
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, textTransform: "uppercase", letterSpacing: 0.3 }, children: "Breakeven Discount" }),
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 24, fontWeight: 800, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, marginTop: 2 }, children: breakevenDiscountPct == null ? "\u2014" : `${breakevenDiscountPct.toFixed(1)}%` }),
-          /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, opacity: 0.85, marginTop: 2 }, children: breakevenDiscountPct == null ? "CM2 cannot reach zero at this Volume Change / Target ROAS combination" : breakevenDiscountPct < 0 ? `Already unprofitable at 0% discount, ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS \u2014 a ${Math.abs(breakevenDiscountPct).toFixed(1)}% price INCREASE would be needed just to break even` : `Max discount before CM2 turns negative, at ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS` })
+        /* @__PURE__ */ jsxs40("div", { style: { background: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acl : C.red.bg, border: `1px solid ${breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.border2 : C.red.bd}`, borderRadius: 10, padding: "12px 14px" }, children: [
+          /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, fontWeight: 700, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, textTransform: "uppercase", letterSpacing: 0.3 }, children: "Breakeven Discount" }),
+          /* @__PURE__ */ jsx44("div", { style: { fontSize: 24, fontWeight: 800, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, marginTop: 2 }, children: breakevenDiscountPct == null ? "\u2014" : `${breakevenDiscountPct.toFixed(1)}%` }),
+          /* @__PURE__ */ jsx44("div", { style: { fontSize: 11.5, color: breakevenDiscountPct != null && breakevenDiscountPct >= 0 ? C.acd : C.red.tx, opacity: 0.85, marginTop: 2 }, children: breakevenDiscountPct == null ? "CM2 cannot reach zero at this Volume Change / Target ROAS combination" : breakevenDiscountPct < 0 ? `Already unprofitable at 0% discount, ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS \u2014 a ${Math.abs(breakevenDiscountPct).toFixed(1)}% price INCREASE would be needed just to break even` : `Max discount before CM2 turns negative, at ${volumeDeltaPct > 0 ? "+" : ""}${volumeDeltaPct}% volume and ${targetRoas.toFixed(1)}x ROAS` })
         ] })
       ] }) }),
-      /* @__PURE__ */ jsxs41("div", { style: { flex: "1 1 460px", display: "flex", flexDirection: "column", gap: 12 }, children: [
-        /* @__PURE__ */ jsx45(Cm2HeroCard, { before: baseline.cm2, after: simulated.cm2, beforePct: cm2PctBefore, afterPct: cm2PctAfter }),
-        /* @__PURE__ */ jsxs41(Card3, { style: { gap: 12, padding: 16 }, children: [
-          /* @__PURE__ */ jsxs41("div", { children: [
-            /* @__PURE__ */ jsx45(SectionLabel, { children: "Contribution Waterfall" }),
-            /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.t1, marginTop: 2 }, children: pickMode === "product" ? selectedProduct.name : selectedProduct.sku })
+      /* @__PURE__ */ jsxs40("div", { style: { flex: "1 1 460px", display: "flex", flexDirection: "column", gap: 12 }, children: [
+        /* @__PURE__ */ jsx44(Cm2HeroCard, { before: baseline.cm2, after: simulated.cm2, beforePct: cm2PctBefore, afterPct: cm2PctAfter }),
+        /* @__PURE__ */ jsxs40(Card3, { style: { gap: 12, padding: 16 }, children: [
+          /* @__PURE__ */ jsxs40("div", { children: [
+            /* @__PURE__ */ jsx44(SectionLabel, { children: "Contribution Waterfall" }),
+            /* @__PURE__ */ jsx44("div", { style: { fontSize: 15, fontWeight: 700, color: C.t1, marginTop: 2 }, children: pickMode === "product" ? selectedProduct.name : selectedProduct.sku })
           ] }),
-          /* @__PURE__ */ jsx45(
+          /* @__PURE__ */ jsx44(
             WaterfallChart,
             {
               before: { gross: baseline.gross || 0, net: baseline.net, gm: baseline.gm, cm1: baseline.cm1, cm2: baseline.cm2 },
@@ -134425,16 +134440,16 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
               phone
             }
           ),
-          /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx45(MiniStatCard, { label: "GM %", from: gmPctBefore, to: gmPctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
-            /* @__PURE__ */ jsx45(MiniStatCard, { label: "S&D %", from: pctNum(baseline.snd, baseline.net), to: pctNum(simulated.snd, simulated.net), format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: false }),
-            /* @__PURE__ */ jsx45(MiniStatCard, { label: "CM1 %", from: cm1PctBefore, to: cm1PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
-            /* @__PURE__ */ jsx45(MiniStatCard, { label: "CM2 %", from: cm2PctBefore, to: cm2PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true })
+          /* @__PURE__ */ jsxs40("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx44(MiniStatCard, { label: "GM %", from: gmPctBefore, to: gmPctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
+            /* @__PURE__ */ jsx44(MiniStatCard, { label: "S&D %", from: pctNum(baseline.snd, baseline.net), to: pctNum(simulated.snd, simulated.net), format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: false }),
+            /* @__PURE__ */ jsx44(MiniStatCard, { label: "CM1 %", from: cm1PctBefore, to: cm1PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true }),
+            /* @__PURE__ */ jsx44(MiniStatCard, { label: "CM2 %", from: cm2PctBefore, to: cm2PctAfter, format: (v) => v != null ? `${v.toFixed(1)}%` : "\u2014", higherIsBetter: true })
           ] })
         ] })
       ] })
     ] }),
-    phone && hasBaseline && simulated && /* @__PURE__ */ jsxs41(ToolResultBar, { tone: simulated.cm2 < 0 ? "bad" : void 0, children: [
+    phone && hasBaseline && simulated && /* @__PURE__ */ jsxs40(ToolResultBar, { tone: simulated.cm2 < 0 ? "bad" : void 0, children: [
       "Planned CM2 ",
       fmtSigned(simulated.cm2),
       " (",
@@ -134447,9 +134462,9 @@ function PriceSimulator({ variantProducts = [], productGroups = [], initialProdu
 
 // .pnl-src/src/pnl/BreakevenRoasCalculator.jsx
 init_define_import_meta_env();
-import { useState as useState33, useMemo as useMemo14, useEffect as useEffect26, Fragment as Fragment19 } from "react";
+import { useState as useState32, useMemo as useMemo14, useEffect as useEffect25, Fragment as Fragment19 } from "react";
 init_authFetch();
-import { Fragment as Fragment20, jsx as jsx46, jsxs as jsxs42 } from "react/jsx-runtime";
+import { Fragment as Fragment20, jsx as jsx45, jsxs as jsxs41 } from "react/jsx-runtime";
 var sndRatesPromise2 = null;
 function loadSndRates2() {
   if (!sndRatesPromise2) sndRatesPromise2 = authFetch("/snd-rates.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : []).catch(() => []);
@@ -134458,25 +134473,25 @@ function loadSndRates2() {
 var GST_PRESETS = [0, 5, 18];
 var LAUNCH_DISCOUNT_DEFAULT = 7;
 function Card4({ children, style }) {
-  return /* @__PURE__ */ jsx46("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 18, ...style }, children });
+  return /* @__PURE__ */ jsx45("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 18, ...style }, children });
 }
 function SectionLabel2({ children }) {
-  return /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function KpiTile2({ label, value, amount, negative }) {
-  return /* @__PURE__ */ jsxs42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", minWidth: 0 }, children: [
-    /* @__PURE__ */ jsx46("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, marginTop: 4 }, children: [
-      /* @__PURE__ */ jsx46("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1 }, children: value }),
-      amount != null && /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: amount })
+  return /* @__PURE__ */ jsxs41("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", minWidth: 0 }, children: [
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, marginTop: 4 }, children: [
+      /* @__PURE__ */ jsx45("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1 }, children: value }),
+      amount != null && /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: amount })
     ] })
   ] });
 }
 function NumField({ label, value, onChange: onChange2, suffix, placeholder, min = 0, step = "any", width, onBlurResolve }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs42("div", { style: {
+  return /* @__PURE__ */ jsxs41("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
+    /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs41("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -134487,7 +134502,7 @@ function NumField({ label, value, onChange: onChange2, suffix, placeholder, min 
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx45(
         "input",
         {
           type: "number",
@@ -134517,16 +134532,16 @@ function NumField({ label, value, onChange: onChange2, suffix, placeholder, min 
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx46("span", { style: { fontSize: 12, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx46("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx45("span", { style: { fontSize: 12, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx45("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function PctField({ label, value, onChange: onChange2, accent }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs42("div", { style: {
+  return /* @__PURE__ */ jsxs41("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs41("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -134537,7 +134552,7 @@ function PctField({ label, value, onChange: onChange2, accent }) {
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx45(
         "input",
         {
           type: "number",
@@ -134564,8 +134579,8 @@ function PctField({ label, value, onChange: onChange2, accent }) {
           }
         }
       ),
-      /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" }),
-      /* @__PURE__ */ jsx46("span", { style: { flex: 1 } })
+      /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" }),
+      /* @__PURE__ */ jsx45("span", { style: { flex: 1 } })
     ] })
   ] });
 }
@@ -134574,21 +134589,21 @@ function WaterfallBar({ label, value, scaleMax, tone, color: colorOverride }) {
   const barPct = value !== 0 ? Math.max(rawPct, 3) : 0;
   const negative = value < 0;
   const color = colorOverride || (negative ? C.red.tx : tone === "total" ? C.acc : C.t3);
-  return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx46("span", { children: label }),
-      /* @__PURE__ */ jsxs42("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: negative ? C.red.tx : C.t1, whiteSpace: "nowrap" }, children: [
+  return /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
+      /* @__PURE__ */ jsx45("span", { children: label }),
+      /* @__PURE__ */ jsxs41("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: negative ? C.red.tx : C.t1, whiteSpace: "nowrap" }, children: [
         negative ? "\u2212" : "",
         fmtSigned(Math.abs(value))
       ] })
     ] }),
-    /* @__PURE__ */ jsx46("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx46("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    /* @__PURE__ */ jsx45("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx45("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ReferenceProductPicker({ productGroups, onApply }) {
-  const [search, setSearch] = useState33("");
-  const [open, setOpen] = useState33(false);
-  const [highlightIdx, setHighlightIdx] = useState33(0);
+  const [search, setSearch] = useState32("");
+  const [open, setOpen] = useState32(false);
+  const [highlightIdx, setHighlightIdx] = useState32(0);
   const suggestions = useMemo14(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
@@ -134600,11 +134615,11 @@ function ReferenceProductPicker({ productGroups, onApply }) {
     setOpen(false);
   };
   if (!productGroups.length) return null;
-  return /* @__PURE__ */ jsxs42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6 }, children: [
-    /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: "Check an already-launched product" }),
-    /* @__PURE__ */ jsx46("div", { style: { fontSize: 10.5, color: C.t3, marginTop: -4 }, children: "Fills Listing Price, Discount, COGS, Weight, and all 4 outcome %s from this product's real figures." }),
-    /* @__PURE__ */ jsxs42("div", { style: { position: "relative" }, children: [
-      /* @__PURE__ */ jsx46(
+  return /* @__PURE__ */ jsxs41("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 6 }, children: [
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t2 }, children: "Check an already-launched product" }),
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 10.5, color: C.t3, marginTop: -4 }, children: "Fills Listing Price, Discount, COGS, Weight, and all 4 outcome %s from this product's real figures." }),
+    /* @__PURE__ */ jsxs41("div", { style: { position: "relative" }, children: [
+      /* @__PURE__ */ jsx45(
         "input",
         {
           value: search,
@@ -134635,22 +134650,22 @@ function ReferenceProductPicker({ productGroups, onApply }) {
           style: { width: "100%", boxSizing: "border-box", padding: "6px 10px", borderRadius: 8, border: `1px solid ${C.border2}`, fontSize: 13, fontWeight: 600, color: C.t1, background: "#fff", outline: "none" }
         }
       ),
-      open && suggestions.length > 0 && /* @__PURE__ */ jsx46("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 220, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs42(
+      open && suggestions.length > 0 && /* @__PURE__ */ jsx45("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 220, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs41(
         "div",
         {
           onMouseDown: () => pick3(p),
           onMouseEnter: () => setHighlightIdx(i),
           style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
           children: [
-            /* @__PURE__ */ jsx46("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
-            /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+            /* @__PURE__ */ jsx45("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+            /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
               p.listingPrice != null ? `\u20B9${Math.round(p.listingPrice).toLocaleString("en-IN")} listing` : "no listing price on record",
               " \xB7 COGS \u20B9",
               Math.round(p.cogsPerUnit).toLocaleString("en-IN"),
               " \xB7 ",
               p.weightGm != null ? `${Math.round(p.weightGm).toLocaleString("en-IN")}g` : "no weight on record"
             ] }),
-            /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+            /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
               "Canc ",
               ((p.cancelPct || 0) * 100).toFixed(1),
               "% \xB7 RTO ",
@@ -134669,22 +134684,22 @@ function ReferenceProductPicker({ productGroups, onApply }) {
   ] });
 }
 function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
-  const [slabs, setSlabs] = useState33(null);
-  useEffect26(() => {
+  const [slabs, setSlabs] = useState32(null);
+  useEffect25(() => {
     loadSndRates2().then(setSlabs);
   }, []);
-  const [mode, setMode] = useState33("new");
-  const [productName, setProductName] = useState33("");
-  const [resetSignal, setResetSignal] = useState33(0);
-  const [listingPrice, setListingPrice] = useState33(1999);
-  const [discountPct, setDiscountPct] = useState33(LAUNCH_DISCOUNT_DEFAULT);
-  const [cogs, setCogs] = useState33(600);
-  const [weightGm, setWeightGm] = useState33(500);
-  const [gstPct, setGstPct] = useState33(18);
-  const [rtoPct, setRtoPct] = useState33(0);
-  const [cancelPct, setCancelPct] = useState33(0);
-  const [cirPct, setCirPct] = useState33(0);
-  const [exchangePct, setExchangePct] = useState33(0);
+  const [mode, setMode] = useState32("new");
+  const [productName, setProductName] = useState32("");
+  const [resetSignal, setResetSignal] = useState32(0);
+  const [listingPrice, setListingPrice] = useState32(1999);
+  const [discountPct, setDiscountPct] = useState32(LAUNCH_DISCOUNT_DEFAULT);
+  const [cogs, setCogs] = useState32(600);
+  const [weightGm, setWeightGm] = useState32(500);
+  const [gstPct, setGstPct] = useState32(18);
+  const [rtoPct, setRtoPct] = useState32(0);
+  const [cancelPct, setCancelPct] = useState32(0);
+  const [cirPct, setCirPct] = useState32(0);
+  const [exchangePct, setExchangePct] = useState32(0);
   const applyReferenceRates = (product) => {
     if (!product) return;
     setProductName(product.name || "");
@@ -134737,7 +134752,7 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
   const totalLossPct = (rtoPct || 0) + (cancelPct || 0) + (cirPct || 0) + (exchangePct || 0);
   const lossOver100 = totalLossPct > 100;
   const waterfallScaleMax = waterfall ? Math.max(waterfall.grossIncGst, 1) : 1;
-  const [savedScenarios, setSavedScenarios] = useState33([]);
+  const [savedScenarios, setSavedScenarios] = useState32([]);
   const saveScenario = () => {
     if (!waterfall) return;
     const netRev = waterfall.netRev;
@@ -134787,7 +134802,7 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
     setExchangePct(0);
     setResetSignal((s) => s + 1);
   };
-  useEffect26(() => {
+  useEffect25(() => {
     if (!phone) return;
     const snap = { savedScenarios, productName, listingPrice, discountPct, cogs, weightGm, gstPct, rtoPct, cancelPct, cirPct, exchangePct };
     setPnlToolReset(() => {
@@ -134810,25 +134825,25 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
   }, [phone, savedScenarios, productName, listingPrice, discountPct, cogs, weightGm, gstPct, rtoPct, cancelPct, cirPct, exchangePct]);
   return (
     // UI: wider max width on desktop so the tool uses the screen instead of leaving the right half empty.
-    /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 12 : 20 }, children: [
-      /* @__PURE__ */ jsx46("style", { children: `
+    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 12 : 20 }, children: [
+      /* @__PURE__ */ jsx45("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-      phone ? /* @__PURE__ */ jsx46(
+      phone ? /* @__PURE__ */ jsx45(
         ToolIntro,
         {
           title: "Breakeven ROAS",
           short: "Find the ROAS a product needs to break even, and to reach 15% CM2.",
           long: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS: the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2."
         }
-      ) : /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
-        /* @__PURE__ */ jsxs42("div", { children: [
-          /* @__PURE__ */ jsx46("div", { style: { fontSize: 20, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Breakeven ROAS Calculator" }),
-          /* @__PURE__ */ jsx46("div", { style: { fontSize: 13, color: C.t3, marginTop: 3 }, children: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS \u2014 find the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2." })
+      ) : /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
+        /* @__PURE__ */ jsxs41("div", { children: [
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 20, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "Breakeven ROAS Calculator" }),
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 13, color: C.t3, marginTop: 3 }, children: "Model a new product's per-unit economics before launch, or check an already-launched product's real breakeven ROAS \u2014 find the ad efficiency it needs to break even, and the efficiency it needs to hit a healthy 15% CM2." })
         ] }),
-        /* @__PURE__ */ jsx46(
+        /* @__PURE__ */ jsx45(
           "button",
           {
             onClick: resetAll,
@@ -134837,9 +134852,9 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-        /* @__PURE__ */ jsx46("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs42(Card4, { style: { flex: 1, gap: 10, padding: 16, minWidth: 0 }, children: [
-          phone ? /* @__PURE__ */ jsx46(SegmentToggle, { options: [{ id: "new", label: "New product" }, { id: "launched", label: "Already launched" }], value: mode, onChange: setMode, label: "Product", full: true }) : /* @__PURE__ */ jsx46("div", { style: { display: "flex", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: 3, gap: 3 }, children: [{ id: "new", label: "New Product" }, { id: "launched", label: "Already Launched" }].map((opt) => /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
+        /* @__PURE__ */ jsx45("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs41(Card4, { style: { flex: 1, gap: 10, padding: 16, minWidth: 0 }, children: [
+          phone ? /* @__PURE__ */ jsx45(SegmentToggle, { options: [{ id: "new", label: "New product" }, { id: "launched", label: "Already launched" }], value: mode, onChange: setMode, label: "Product", full: true }) : /* @__PURE__ */ jsx45("div", { style: { display: "flex", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: 3, gap: 3 }, children: [{ id: "new", label: "New Product" }, { id: "launched", label: "Already Launched" }].map((opt) => /* @__PURE__ */ jsx45(
             "button",
             {
               onClick: () => setMode(opt.id),
@@ -134860,9 +134875,9 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
             },
             opt.id
           )) }),
-          mode === "launched" ? /* @__PURE__ */ jsx46(ReferenceProductPicker, { productGroups, onApply: applyReferenceRates }, resetSignal) : /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-            /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product Name" }),
-            /* @__PURE__ */ jsx46(
+          mode === "launched" ? /* @__PURE__ */ jsx45(ReferenceProductPicker, { productGroups, onApply: applyReferenceRates }, resetSignal) : /* @__PURE__ */ jsxs41("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+            /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product Name" }),
+            /* @__PURE__ */ jsx45(
               "input",
               {
                 value: productName,
@@ -134872,18 +134887,18 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               }
             )
           ] }),
-          /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 6, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx46(SectionLabel2, { children: "Pricing" }),
-            /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 10 }, children: [
-              /* @__PURE__ */ jsx46(NumField, { label: "Listing Price", value: listingPrice, onChange: setListingPrice, suffix: "\u20B9", width: "100%" }),
-              /* @__PURE__ */ jsx46(NumField, { label: "Launch Discount", value: discountPct, onChange: setDiscountPct, suffix: "%", width: "100%" })
+          /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: 6, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx45(SectionLabel2, { children: "Pricing" }),
+            /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 10 }, children: [
+              /* @__PURE__ */ jsx45(NumField, { label: "Listing Price", value: listingPrice, onChange: setListingPrice, suffix: "\u20B9", width: "100%" }),
+              /* @__PURE__ */ jsx45(NumField, { label: "Launch Discount", value: discountPct, onChange: setDiscountPct, suffix: "%", width: "100%" })
             ] })
           ] }),
-          /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx46(SectionLabel2, { children: "Cost Basis" }),
-            /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 10 }, children: [
-              /* @__PURE__ */ jsx46(NumField, { label: "COGS / Unit", value: cogs, onChange: setCogs, suffix: "\u20B9", width: "100%", placeholder: "auto if blank" }),
-              /* @__PURE__ */ jsx46(
+          /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx45(SectionLabel2, { children: "Cost Basis" }),
+            /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: 10 }, children: [
+              /* @__PURE__ */ jsx45(NumField, { label: "COGS / Unit", value: cogs, onChange: setCogs, suffix: "\u20B9", width: "100%", placeholder: "auto if blank" }),
+              /* @__PURE__ */ jsx45(
                 NumField,
                 {
                   label: "Weight",
@@ -134895,11 +134910,11 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
                 }
               )
             ] }),
-            /* @__PURE__ */ jsxs42("div", { children: [
-              /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "GST Rate" }),
-              phone ? /* @__PURE__ */ jsx46(SegmentToggle, { options: GST_PRESETS.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST rate", full: true, style: { marginTop: 4 } }) : /* @__PURE__ */ jsx46("div", { style: { display: "flex", gap: 4, marginTop: 4 }, children: GST_PRESETS.map((g, i) => /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "center" }, children: [
-                i > 0 && /* @__PURE__ */ jsx46("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
-                /* @__PURE__ */ jsxs42(
+            /* @__PURE__ */ jsxs41("div", { children: [
+              /* @__PURE__ */ jsx45("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "GST Rate" }),
+              phone ? /* @__PURE__ */ jsx45(SegmentToggle, { options: GST_PRESETS.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST rate", full: true, style: { marginTop: 4 } }) : /* @__PURE__ */ jsx45("div", { style: { display: "flex", gap: 4, marginTop: 4 }, children: GST_PRESETS.map((g, i) => /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "center" }, children: [
+                i > 0 && /* @__PURE__ */ jsx45("div", { style: { width: 1, height: 14, background: C.border2, margin: "0 4px" } }),
+                /* @__PURE__ */ jsxs41(
                   "button",
                   {
                     onClick: () => setGstPct(g),
@@ -134923,72 +134938,72 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               ] }, g)) })
             ] })
           ] }),
-          /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx46(SectionLabel2, { children: "Expected Order Outcomes" }),
-            /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-              /* @__PURE__ */ jsx46(PctField, { label: "Cancellation %", value: cancelPct, onChange: setCancelPct, accent: C.blue.tx }),
-              /* @__PURE__ */ jsx46(PctField, { label: "RTO %", value: rtoPct, onChange: setRtoPct, accent: C.amber.tx }),
-              /* @__PURE__ */ jsx46(PctField, { label: "CIR %", value: cirPct, onChange: setCirPct, accent: C.t2 }),
-              /* @__PURE__ */ jsx46(PctField, { label: "Exchange %", value: exchangePct, onChange: setExchangePct, accent: C.t2 })
+          /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx45(SectionLabel2, { children: "Expected Order Outcomes" }),
+            /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+              /* @__PURE__ */ jsx45(PctField, { label: "Cancellation %", value: cancelPct, onChange: setCancelPct, accent: C.blue.tx }),
+              /* @__PURE__ */ jsx45(PctField, { label: "RTO %", value: rtoPct, onChange: setRtoPct, accent: C.amber.tx }),
+              /* @__PURE__ */ jsx45(PctField, { label: "CIR %", value: cirPct, onChange: setCirPct, accent: C.t2 }),
+              /* @__PURE__ */ jsx45(PctField, { label: "Exchange %", value: exchangePct, onChange: setExchangePct, accent: C.t2 })
             ] })
           ] }),
-          lossOver100 && /* @__PURE__ */ jsxs42("div", { style: { fontSize: 12, fontWeight: 600, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 8, padding: "8px 12px" }, children: [
+          lossOver100 && /* @__PURE__ */ jsxs41("div", { style: { fontSize: 12, fontWeight: 600, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 8, padding: "8px 12px" }, children: [
             "Cancellation + RTO + CIR + Exchange adds up to ",
             totalLossPct.toFixed(0),
             "%, over 100% \u2014 lower one so the outcomes stay realistic."
           ] })
         ] }) }),
-        /* @__PURE__ */ jsxs42("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: [
-          /* @__PURE__ */ jsxs42(Card4, { style: phone ? { padding: 16, minWidth: 0 } : { flex: 1, minWidth: 0, gap: 0 }, children: [
-            waterfall && /* @__PURE__ */ jsxs42("div", { style: { marginBottom: phone ? 16 : 18 }, children: [
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: 16, fontWeight: 700, color: C.t1, marginBottom: 8 }, children: productName || "Your product" }),
-              /* @__PURE__ */ jsx46("div", { style: { height: 3, marginBottom: 10, borderRadius: 2, background: "linear-gradient(90deg, rgba(27,94,32,0.22) 0%, rgba(27,94,32,0.05) 60%, rgba(27,94,32,0) 100%)" } }),
+        /* @__PURE__ */ jsxs41("div", { style: { width: phone ? "100%" : 600, flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: [
+          /* @__PURE__ */ jsxs41(Card4, { style: phone ? { padding: 16, minWidth: 0 } : { flex: 1, minWidth: 0, gap: 0 }, children: [
+            waterfall && /* @__PURE__ */ jsxs41("div", { style: { marginBottom: phone ? 16 : 18 }, children: [
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: 16, fontWeight: 700, color: C.t1, marginBottom: 8 }, children: productName || "Your product" }),
+              /* @__PURE__ */ jsx45("div", { style: { height: 3, marginBottom: 10, borderRadius: 2, background: "linear-gradient(90deg, rgba(27,94,32,0.22) 0%, rgba(27,94,32,0.05) 60%, rgba(27,94,32,0) 100%)" } }),
               phone ? (
                 // Phone (PNL_REVIEW_FIXES.md §4): the four summary values as 2 × 2 chips
-                /* @__PURE__ */ jsx46("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: [
+                /* @__PURE__ */ jsx45("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }, children: [
                   ["MRP", mrp != null ? `\u20B9${mrp.toLocaleString("en-IN")}` : "\u2014", false],
                   ["Listing", listingPrice !== "" ? `\u20B9${Math.round(listingPrice).toLocaleString("en-IN")}` : "\u2014", false],
                   ["COGS", cogs !== "" ? `\u20B9${Math.round(cogs).toLocaleString("en-IN")}` : "\u2014", false],
                   ["GST", `${gstPct}%`, false],
                   ["Return %", `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`, true]
-                ].map(([label, value, wide]) => /* @__PURE__ */ jsxs42("div", { style: { background: C.m.soft, borderRadius: 10, padding: "8px 10px", minWidth: 0, ...wide ? { gridColumn: "span 2" } : {} }, children: [
-                  /* @__PURE__ */ jsx46("div", { style: { fontSize: 12, color: C.m.muted }, children: label }),
-                  /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums" }, children: value })
+                ].map(([label, value, wide]) => /* @__PURE__ */ jsxs41("div", { style: { background: C.m.soft, borderRadius: 10, padding: "8px 10px", minWidth: 0, ...wide ? { gridColumn: "span 2" } : {} }, children: [
+                  /* @__PURE__ */ jsx45("div", { style: { fontSize: 12, color: C.m.muted }, children: label }),
+                  /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 700, color: C.m.ink, fontVariantNumeric: "tabular-nums" }, children: value })
                 ] }, label)) })
               ) : (
                 // UI: wraps onto a second line instead of being cut off / scrolling sideways.
-                /* @__PURE__ */ jsx46("div", { style: { display: "flex", flexWrap: "nowrap", alignItems: "baseline", columnGap: 8, rowGap: 6, paddingTop: 4, overflow: "hidden" }, children: [
+                /* @__PURE__ */ jsx45("div", { style: { display: "flex", flexWrap: "nowrap", alignItems: "baseline", columnGap: 8, rowGap: 6, paddingTop: 4, overflow: "hidden" }, children: [
                   ["MRP", mrp != null ? `\u20B9${mrp.toLocaleString("en-IN")}` : "\u2014", false],
                   ["Listing", listingPrice !== "" ? `\u20B9${Math.round(listingPrice).toLocaleString("en-IN")}` : "\u2014", true],
                   ["COGS", cogs !== "" ? `\u20B9${Math.round(cogs).toLocaleString("en-IN")}` : "\u2014", false],
                   ["GST", `${gstPct}%`, false],
                   ["Return %", `${((rtoPct || 0) + (cancelPct || 0) + (cirPct || 0)).toFixed(1)}%`, false]
-                ].map(([label, value, isHero], i) => /* @__PURE__ */ jsxs42(Fragment19, { children: [
-                  i > 0 && /* @__PURE__ */ jsx46("span", { style: { display: "inline-flex", alignItems: "center", height: "1em", flexShrink: 0 }, children: /* @__PURE__ */ jsx46("span", { style: { width: 2, height: 16, background: "#d8dce1", borderRadius: 1, display: "inline-block" } }) }),
-                  /* @__PURE__ */ jsxs42("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 3, whiteSpace: "nowrap", flexShrink: 0 }, children: [
-                    /* @__PURE__ */ jsx46("span", { style: { fontSize: 15, fontWeight: 800, color: C.t1, fontVariantNumeric: "tabular-nums" }, children: value }),
-                    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11, fontWeight: 500, color: C.t3 }, children: label })
+                ].map(([label, value, isHero], i) => /* @__PURE__ */ jsxs41(Fragment19, { children: [
+                  i > 0 && /* @__PURE__ */ jsx45("span", { style: { display: "inline-flex", alignItems: "center", height: "1em", flexShrink: 0 }, children: /* @__PURE__ */ jsx45("span", { style: { width: 2, height: 16, background: "#d8dce1", borderRadius: 1, display: "inline-block" } }) }),
+                  /* @__PURE__ */ jsxs41("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 3, whiteSpace: "nowrap", flexShrink: 0 }, children: [
+                    /* @__PURE__ */ jsx45("span", { style: { fontSize: 15, fontWeight: 800, color: C.t1, fontVariantNumeric: "tabular-nums" }, children: value }),
+                    /* @__PURE__ */ jsx45("span", { style: { fontSize: 11, fontWeight: 500, color: C.t3 }, children: label })
                   ] })
                 ] }, label)) })
               )
             ] }),
-            !waterfall ? /* @__PURE__ */ jsx46("div", { style: { fontSize: 13, color: C.t3, padding: "20px 0" }, children: "Enter a listing price to see the breakdown." }) : /* @__PURE__ */ jsxs42(Fragment20, { children: [
-              /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 14 : 18, marginTop: 4, marginBottom: 18 }, children: [
-                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Selling Price (Inc. GST, after discount)", value: waterfall.grossIncGst, scaleMax: waterfallScaleMax, tone: "total", color: C.acc }),
-                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Net Revenue (Ex. GST, after returns)", value: waterfall.netRev, scaleMax: waterfallScaleMax, tone: "total", color: C.acm }),
-                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Gross Margin (GM)", value: waterfall.gm, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.gm >= 0 ? C.acd : void 0 }),
-                /* @__PURE__ */ jsx46(WaterfallBar, { label: "Contribution Margin 1 (CM1)", value: waterfall.cm1, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.cm1 >= 0 ? C.t1 : void 0 })
+            !waterfall ? /* @__PURE__ */ jsx45("div", { style: { fontSize: 13, color: C.t3, padding: "20px 0" }, children: "Enter a listing price to see the breakdown." }) : /* @__PURE__ */ jsxs41(Fragment20, { children: [
+              /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", gap: phone ? 14 : 18, marginTop: 4, marginBottom: 18 }, children: [
+                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Selling Price (Inc. GST, after discount)", value: waterfall.grossIncGst, scaleMax: waterfallScaleMax, tone: "total", color: C.acc }),
+                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Net Revenue (Ex. GST, after returns)", value: waterfall.netRev, scaleMax: waterfallScaleMax, tone: "total", color: C.acm }),
+                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Gross Margin (GM)", value: waterfall.gm, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.gm >= 0 ? C.acd : void 0 }),
+                /* @__PURE__ */ jsx45(WaterfallBar, { label: "Contribution Margin 1 (CM1)", value: waterfall.cm1, scaleMax: waterfallScaleMax, tone: "total", color: waterfall.cm1 >= 0 ? C.t1 : void 0 })
               ] }),
-              /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0,1fr))" : "repeat(4, minmax(0,1fr))", gap: phone ? 8 : 10, paddingTop: 16, borderTop: `1px solid ${C.border}`, marginTop: phone ? 0 : "auto" }, children: [
-                /* @__PURE__ */ jsx46(KpiTile2, { label: "COGS %", value: waterfall.netRev > 0 ? `${(waterfall.cogs / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.cogs) }),
-                /* @__PURE__ */ jsx46(KpiTile2, { label: "GM %", value: waterfall.netRev > 0 ? `${(waterfall.gm / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.gm) }),
-                /* @__PURE__ */ jsx46(KpiTile2, { label: "S&D %", value: waterfall.netRev > 0 ? `${(waterfall.snd / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.snd) }),
-                /* @__PURE__ */ jsx46(KpiTile2, { label: "CM1 %", value: waterfall.netRev > 0 ? `${(waterfall.cm1 / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: `${waterfall.cm1 < 0 ? "\u2212" : ""}${fmtSigned(Math.abs(waterfall.cm1))}`, negative: waterfall.cm1 < 0 })
+              /* @__PURE__ */ jsxs41("div", { style: { display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0,1fr))" : "repeat(4, minmax(0,1fr))", gap: phone ? 8 : 10, paddingTop: 16, borderTop: `1px solid ${C.border}`, marginTop: phone ? 0 : "auto" }, children: [
+                /* @__PURE__ */ jsx45(KpiTile2, { label: "COGS %", value: waterfall.netRev > 0 ? `${(waterfall.cogs / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.cogs) }),
+                /* @__PURE__ */ jsx45(KpiTile2, { label: "GM %", value: waterfall.netRev > 0 ? `${(waterfall.gm / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.gm) }),
+                /* @__PURE__ */ jsx45(KpiTile2, { label: "S&D %", value: waterfall.netRev > 0 ? `${(waterfall.snd / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: fmtSigned(waterfall.snd) }),
+                /* @__PURE__ */ jsx45(KpiTile2, { label: "CM1 %", value: waterfall.netRev > 0 ? `${(waterfall.cm1 / waterfall.netRev * 100).toFixed(1)}%` : "0.0%", amount: `${waterfall.cm1 < 0 ? "\u2212" : ""}${fmtSigned(Math.abs(waterfall.cm1))}`, negative: waterfall.cm1 < 0 })
               ] })
             ] })
           ] }),
-          waterfall && /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: phone ? 8 : 12, flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsxs42("div", { style: {
+          waterfall && /* @__PURE__ */ jsxs41("div", { style: { display: "flex", gap: phone ? 8 : 12, flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsxs41("div", { style: {
               flex: phone ? "1 1 0" : "1 1 240px",
               minWidth: 0,
               background: breakevenRoas2 == null ? C.red.bg : "#fff",
@@ -134996,11 +135011,11 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               borderRadius: 16,
               padding: phone ? "12px 12px" : "14px 22px"
             }, children: [
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Breakeven ROAS" }),
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas2 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas2 != null ? `${breakevenRoas2.toFixed(2)}x` : "\u2014" }),
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas2 != null ? "Minimum ROAS to not lose money" : "Unprofitable even with zero ad spend" })
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Breakeven ROAS" }),
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas2 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas2 != null ? `${breakevenRoas2.toFixed(2)}x` : "\u2014" }),
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas2 != null ? "Minimum ROAS to not lose money" : "Unprofitable even with zero ad spend" })
             ] }),
-            /* @__PURE__ */ jsxs42("div", { style: {
+            /* @__PURE__ */ jsxs41("div", { style: {
               flex: phone ? "1 1 0" : "1 1 240px",
               minWidth: 0,
               background: breakevenRoas15 == null ? C.red.bg : "#fff",
@@ -135008,14 +135023,14 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
               borderRadius: 16,
               padding: phone ? "12px 12px" : "14px 22px"
             }, children: [
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "CM2 @ 15%" }),
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas15 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014" }),
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas15 != null ? "ROAS needed for a healthy 15% CM2" : "Can't hit 15% CM2 even with zero ad spend" })
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 12 : 12.5, fontWeight: 700, color: C.t1, textTransform: "uppercase", letterSpacing: 0.4 }, children: "CM2 @ 15%" }),
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: phone ? 28 : 34, fontWeight: 700, color: breakevenRoas15 == null ? C.red.tx : C.t1, fontVariantNumeric: "tabular-nums", marginTop: 6 }, children: breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014" }),
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: breakevenRoas15 != null ? "ROAS needed for a healthy 15% CM2" : "Can't hit 15% CM2 even with zero ad spend" })
             ] })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx45(
         "button",
         {
           onClick: saveScenario,
@@ -135035,15 +135050,15 @@ function BreakevenRoasCalculator({ productGroups = [], phone = false }) {
           children: "+ Save This Scenario"
         }
       ),
-      savedScenarios.length > 0 && /* @__PURE__ */ jsx46(SavedScenariosTable, { scenarios: savedScenarios, onRemove: removeScenario, onReset: resetAll, phone }),
-      phone && waterfall && /* @__PURE__ */ jsx46(ToolResultBar, { tone: breakevenRoas2 == null ? "bad" : void 0, children: breakevenRoas2 != null ? `Breakeven ${breakevenRoas2.toFixed(2)}x \xB7 Healthy ${breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014"}` : "Unprofitable even with zero ad spend" })
+      savedScenarios.length > 0 && /* @__PURE__ */ jsx45(SavedScenariosTable, { scenarios: savedScenarios, onRemove: removeScenario, onReset: resetAll, phone }),
+      phone && waterfall && /* @__PURE__ */ jsx45(ToolResultBar, { tone: breakevenRoas2 == null ? "bad" : void 0, children: breakevenRoas2 != null ? `Breakeven ${breakevenRoas2.toFixed(2)}x \xB7 Healthy ${breakevenRoas15 != null ? `${breakevenRoas15.toFixed(2)}x` : "\u2014"}` : "Unprofitable even with zero ad spend" })
     ] })
   );
 }
 function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
-  const [openId, setOpenId] = useState33(null);
+  const [openId, setOpenId] = useState32(null);
   const sheetOpen = phone && scenarios.some((x) => x.id === openId);
-  useEffect26(() => {
+  useEffect25(() => {
     if (!sheetOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -135060,9 +135075,9 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
     if (abs >= 1e3) return `${v < 0 ? "\u2212" : ""}\u20B9${(abs / 1e3).toFixed(2)}K`;
     return `${v < 0 ? "\u2212" : ""}\u20B9${Math.round(abs).toLocaleString("en-IN")}`;
   };
-  const ValPct = ({ val, pct: pct3, highlight }) => /* @__PURE__ */ jsxs42("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 6, fontVariantNumeric: "tabular-nums" }, children: [
-    /* @__PURE__ */ jsx46("span", { style: { fontWeight: 800, color: highlight ? C.acd : C.t1 }, children: val }),
-    /* @__PURE__ */ jsx46("span", { style: { fontWeight: 700, color: C.acc, fontSize: 11 }, children: pct3 })
+  const ValPct = ({ val, pct: pct3, highlight }) => /* @__PURE__ */ jsxs41("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 6, fontVariantNumeric: "tabular-nums" }, children: [
+    /* @__PURE__ */ jsx45("span", { style: { fontWeight: 800, color: highlight ? C.acd : C.t1 }, children: val }),
+    /* @__PURE__ */ jsx45("span", { style: { fontWeight: 700, color: C.acc, fontSize: 11 }, children: pct3 })
   ] });
   const enriched = scenarios.map((s) => ({
     ...s,
@@ -135085,23 +135100,23 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
     { section: "UNIT ECONOMICS (PER UNIT)" },
     { key: "sellingPrice", label: "Selling price (inc. GST, after discount)", render: (s) => kFmt(s.sellingPrice) },
     { key: "netRev", bold: true, label: "Net revenue (ex. GST, after returns)", render: (s) => kFmt(s.netRev) },
-    { key: "cogsRow", label: "COGS  \u20B9 \xB7 % of net revenue", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.cogs), pct: pct1(s.netRev > 0 ? s.cogs / s.netRev * 100 : null) }) },
-    { key: "gm", bold: true, highlight: true, label: "Gross margin (GM)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.gm), pct: pct1(s.gmPct), highlight: true }) },
-    { key: "snd", label: "S&D  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.snd), pct: pct1(s.sndPct) }) },
-    { key: "cm1", bold: true, highlight: true, label: "Contribution margin 1 (CM1)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx46(ValPct, { val: kFmt(s.cm1), pct: pct1(s.cm1Pct), highlight: true }) },
+    { key: "cogsRow", label: "COGS  \u20B9 \xB7 % of net revenue", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.cogs), pct: pct1(s.netRev > 0 ? s.cogs / s.netRev * 100 : null) }) },
+    { key: "gm", bold: true, highlight: true, label: "Gross margin (GM)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.gm), pct: pct1(s.gmPct), highlight: true }) },
+    { key: "snd", label: "S&D  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.snd), pct: pct1(s.sndPct) }) },
+    { key: "cm1", bold: true, highlight: true, label: "Contribution margin 1 (CM1)  \u20B9 \xB7 %", render: (s) => /* @__PURE__ */ jsx45(ValPct, { val: kFmt(s.cm1), pct: pct1(s.cm1Pct), highlight: true }) },
     { section: "ROAS" },
     { key: "breakevenRoas", label: "Breakeven ROAS", valueBold: true, render: (s) => roasFmt(s.breakevenRoas) },
     { key: "breakevenRoas15", label: "ROAS for 15% CM2", valueBold: true, render: (s) => roasFmt(s.breakevenRoas15) }
   ];
   if (phone) {
     const openScenario = enriched.find((x) => x.id === openId) ?? null;
-    return /* @__PURE__ */ jsxs42("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 12 }, children: [
-      /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }, children: [
-        /* @__PURE__ */ jsxs42("div", { style: { minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios" }),
-          /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
+    return /* @__PURE__ */ jsxs41("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 12 }, children: [
+      /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }, children: [
+        /* @__PURE__ */ jsxs41("div", { style: { minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios" }),
+          /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
         ] }),
-        /* @__PURE__ */ jsx46(
+        /* @__PURE__ */ jsx45(
           "button",
           {
             onClick: onReset,
@@ -135110,34 +135125,34 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsx46("div", { style: { borderTop: `1px solid ${C.border}`, marginTop: 4 }, children: enriched.map((s) => /* @__PURE__ */ jsxs42(
+      /* @__PURE__ */ jsx45("div", { style: { borderTop: `1px solid ${C.border}`, marginTop: 4 }, children: enriched.map((s) => /* @__PURE__ */ jsxs41(
         "button",
         {
           onClick: () => setOpenId(s.id),
           style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "13px 0", borderTop: "none", borderLeft: "none", borderRight: "none", borderBottom: `1px solid ${C.border}`, background: "transparent", cursor: "pointer", textAlign: "left", width: "100%" },
           children: [
-            /* @__PURE__ */ jsxs42("div", { style: { minWidth: 0, flex: 1 }, children: [
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: 13, fontWeight: 700, color: C.t1, marginBottom: 3 }, children: s.productName }),
-              /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
-                /* @__PURE__ */ jsxs42("span", { children: [
+            /* @__PURE__ */ jsxs41("div", { style: { minWidth: 0, flex: 1 }, children: [
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: 13, fontWeight: 700, color: C.t1, marginBottom: 3 }, children: s.productName }),
+              /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
+                /* @__PURE__ */ jsxs41("span", { children: [
                   "LP ",
                   rupee(s.listingPrice)
                 ] }),
-                /* @__PURE__ */ jsxs42("span", { children: [
+                /* @__PURE__ */ jsxs41("span", { children: [
                   "GM ",
                   kFmt(s.gm),
                   " ",
                   pct1(s.gmPct)
                 ] })
               ] }),
-              /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
-                /* @__PURE__ */ jsxs42("span", { children: [
+              /* @__PURE__ */ jsxs41("div", { style: { fontSize: 11.5, color: C.t3, display: "flex", gap: 10 }, children: [
+                /* @__PURE__ */ jsxs41("span", { children: [
                   "S&D ",
                   kFmt(s.snd),
                   " ",
                   pct1(s.sndPct)
                 ] }),
-                /* @__PURE__ */ jsxs42("span", { children: [
+                /* @__PURE__ */ jsxs41("span", { children: [
                   "CM1 ",
                   kFmt(s.cm1),
                   " ",
@@ -135145,22 +135160,22 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
                 ] })
               ] })
             ] }),
-            /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5, flexShrink: 0 }, children: [
-              /* @__PURE__ */ jsx46("span", { style: { fontSize: 15, fontWeight: 700, color: C.t1 }, children: roasFmt(s.breakevenRoas) }),
-              /* @__PURE__ */ jsx46("div", { style: { background: C.acl, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: C.acd }, children: "BE ROAS" })
+            /* @__PURE__ */ jsxs41("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5, flexShrink: 0 }, children: [
+              /* @__PURE__ */ jsx45("span", { style: { fontSize: 15, fontWeight: 700, color: C.t1 }, children: roasFmt(s.breakevenRoas) }),
+              /* @__PURE__ */ jsx45("div", { style: { background: C.acl, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: C.acd }, children: "BE ROAS" })
             ] })
           ]
         },
         s.id
       )) }),
-      sheetOpen && openScenario && /* @__PURE__ */ jsxs42("div", { style: { position: "fixed", inset: 0, zIndex: 1e3 }, children: [
-        /* @__PURE__ */ jsx46("div", { onClick: () => setOpenId(null), style: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)" } }),
-        /* @__PURE__ */ jsxs42("div", { style: { position: "absolute", bottom: 0, left: 0, right: 0, background: C.card, borderRadius: "20px 20px 0 0", maxHeight: "82vh", display: "flex", flexDirection: "column", overflow: "hidden" }, children: [
-          /* @__PURE__ */ jsxs42("div", { style: { padding: "12px 16px 10px", borderBottom: `1px solid ${C.border}`, flexShrink: 0 }, children: [
-            /* @__PURE__ */ jsx46("div", { style: { width: 36, height: 4, borderRadius: 2, background: C.border2, margin: "0 auto 12px" } }),
-            /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-              /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: openScenario.productName }),
-              /* @__PURE__ */ jsx46(
+      sheetOpen && openScenario && /* @__PURE__ */ jsxs41("div", { style: { position: "fixed", inset: 0, zIndex: 1e3 }, children: [
+        /* @__PURE__ */ jsx45("div", { onClick: () => setOpenId(null), style: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)" } }),
+        /* @__PURE__ */ jsxs41("div", { style: { position: "absolute", bottom: 0, left: 0, right: 0, background: C.card, borderRadius: "20px 20px 0 0", maxHeight: "82vh", display: "flex", flexDirection: "column", overflow: "hidden" }, children: [
+          /* @__PURE__ */ jsxs41("div", { style: { padding: "12px 16px 10px", borderBottom: `1px solid ${C.border}`, flexShrink: 0 }, children: [
+            /* @__PURE__ */ jsx45("div", { style: { width: 36, height: 4, borderRadius: 2, background: C.border2, margin: "0 auto 12px" } }),
+            /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+              /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: openScenario.productName }),
+              /* @__PURE__ */ jsx45(
                 "button",
                 {
                   onClick: () => setOpenId(null),
@@ -135170,18 +135185,18 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
               )
             ] })
           ] }),
-          /* @__PURE__ */ jsxs42("div", { style: { overflowY: "auto", flex: 1, padding: "10px 0" }, children: [
+          /* @__PURE__ */ jsxs41("div", { style: { overflowY: "auto", flex: 1, padding: "10px 0" }, children: [
             ROWS.map((row) => {
               if (row.section) {
-                return /* @__PURE__ */ jsx46("div", { style: { padding: "8px 16px 4px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6 }, children: row.section }, row.section);
+                return /* @__PURE__ */ jsx45("div", { style: { padding: "8px 16px 4px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6 }, children: row.section }, row.section);
               }
               const rowBg = row.highlight ? "#edf7f0" : "transparent";
-              return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 16px", background: rowBg, borderBottom: `1px solid ${C.border}` }, children: [
-                /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, flex: 1, minWidth: 0, paddingRight: 12 }, children: row.label }),
-                /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: row.render(openScenario) })
+              return /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 16px", background: rowBg, borderBottom: `1px solid ${C.border}` }, children: [
+                /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, flex: 1, minWidth: 0, paddingRight: 12 }, children: row.label }),
+                /* @__PURE__ */ jsx45("div", { style: { fontSize: 12.5, fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, flexShrink: 0, fontVariantNumeric: "tabular-nums" }, children: row.render(openScenario) })
               ] }, row.key);
             }),
-            /* @__PURE__ */ jsx46("div", { style: { fontSize: 11, color: C.t3, padding: "10px 16px" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
+            /* @__PURE__ */ jsx45("div", { style: { fontSize: 11, color: C.t3, padding: "10px 16px" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
           ] })
         ] })
       ] })
@@ -135190,13 +135205,13 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
   const thSt = { padding: "11px 16px", fontWeight: 700, fontSize: 12.5, color: "#fff", background: C.acd, whiteSpace: "nowrap", borderRight: `1px solid rgba(255,255,255,0.1)`, boxSizing: "border-box" };
   const tdSt = { padding: "9px 16px", fontSize: 12.5, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", borderBottom: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}`, boxSizing: "border-box" };
   const stickyCol = { position: "sticky", left: 0, boxShadow: `inset -1px 0 0 ${C.border}` };
-  return /* @__PURE__ */ jsxs42("div", { style: { width: "fit-content", alignSelf: "flex-start", background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14, boxSizing: "border-box" }, children: [
-    /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }, children: [
-      /* @__PURE__ */ jsxs42("div", { style: { minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx46("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios \u2014 MRP, Selling Price & Unit Economics" }),
-        /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
+  return /* @__PURE__ */ jsxs41("div", { style: { width: "fit-content", alignSelf: "flex-start", background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14, boxSizing: "border-box" }, children: [
+    /* @__PURE__ */ jsxs41("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }, children: [
+      /* @__PURE__ */ jsxs41("div", { style: { minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx45("div", { style: { fontSize: 15, fontWeight: 800, color: C.t1 }, children: "Saved Scenarios \u2014 MRP, Selling Price & Unit Economics" }),
+        /* @__PURE__ */ jsx45("div", { style: { fontSize: 11.5, color: C.t3, marginTop: 3 }, children: gmSubtitle })
       ] }),
-      /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx45(
         "button",
         {
           onClick: onReset,
@@ -135205,16 +135220,16 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
         }
       )
     ] }),
-    /* @__PURE__ */ jsx46("div", { style: { borderRadius: 10, border: `1px solid ${C.border}` }, children: /* @__PURE__ */ jsxs42("table", { style: { borderCollapse: "collapse", tableLayout: "fixed", width: 230 + scenarios.length * 220, minWidth: "100%" }, children: [
-      /* @__PURE__ */ jsxs42("colgroup", { children: [
-        /* @__PURE__ */ jsx46("col", { style: { width: 230 } }),
-        enriched.map((s) => /* @__PURE__ */ jsx46("col", { style: { width: 220 } }, s.id))
+    /* @__PURE__ */ jsx45("div", { style: { borderRadius: 10, border: `1px solid ${C.border}` }, children: /* @__PURE__ */ jsxs41("table", { style: { borderCollapse: "collapse", tableLayout: "fixed", width: 230 + scenarios.length * 220, minWidth: "100%" }, children: [
+      /* @__PURE__ */ jsxs41("colgroup", { children: [
+        /* @__PURE__ */ jsx45("col", { style: { width: 230 } }),
+        enriched.map((s) => /* @__PURE__ */ jsx45("col", { style: { width: 220 } }, s.id))
       ] }),
-      /* @__PURE__ */ jsx46("thead", { children: /* @__PURE__ */ jsxs42("tr", { children: [
-        /* @__PURE__ */ jsx46("th", { style: { ...thSt, ...stickyCol, background: C.acd, zIndex: 2, textAlign: "left", verticalAlign: "top" }, children: "Line item" }),
-        enriched.map((s) => /* @__PURE__ */ jsx46("th", { style: { ...thSt, textAlign: "right", whiteSpace: "normal", verticalAlign: "top" }, children: /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "flex-end", gap: 6, minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx46("span", { style: { minWidth: 0, flex: "0 1 auto", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.35, textAlign: "left" }, children: s.productName }),
-          /* @__PURE__ */ jsx46(
+      /* @__PURE__ */ jsx45("thead", { children: /* @__PURE__ */ jsxs41("tr", { children: [
+        /* @__PURE__ */ jsx45("th", { style: { ...thSt, ...stickyCol, background: C.acd, zIndex: 2, textAlign: "left", verticalAlign: "top" }, children: "Line item" }),
+        enriched.map((s) => /* @__PURE__ */ jsx45("th", { style: { ...thSt, textAlign: "right", whiteSpace: "normal", verticalAlign: "top" }, children: /* @__PURE__ */ jsxs41("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "flex-end", gap: 6, minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx45("span", { style: { minWidth: 0, flex: "0 1 auto", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.35, textAlign: "left" }, children: s.productName }),
+          /* @__PURE__ */ jsx45(
             "button",
             {
               onClick: () => onRemove(s.id),
@@ -135225,25 +135240,25 @@ function SavedScenariosTable({ scenarios, onRemove, onReset, phone = false }) {
           )
         ] }) }, s.id))
       ] }) }),
-      /* @__PURE__ */ jsx46("tbody", { children: ROWS.map((row) => {
+      /* @__PURE__ */ jsx45("tbody", { children: ROWS.map((row) => {
         if (row.section) {
-          return /* @__PURE__ */ jsx46("tr", { children: /* @__PURE__ */ jsx46("td", { colSpan: enriched.length + 1, style: { padding: "6px 16px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6, background: C.acl, borderBottom: `1px solid ${C.border}` }, children: row.section }) }, row.section);
+          return /* @__PURE__ */ jsx45("tr", { children: /* @__PURE__ */ jsx45("td", { colSpan: enriched.length + 1, style: { padding: "6px 16px", fontSize: 10.5, fontWeight: 700, color: C.acc, textTransform: "uppercase", letterSpacing: 0.6, background: C.acl, borderBottom: `1px solid ${C.border}` }, children: row.section }) }, row.section);
         }
         const rowBg = row.highlight ? "#edf7f0" : "#fff";
-        return /* @__PURE__ */ jsxs42("tr", { style: { background: rowBg }, children: [
-          /* @__PURE__ */ jsx46("td", { style: { ...tdSt, ...stickyCol, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.label }),
-          enriched.map((s) => /* @__PURE__ */ jsx46("td", { style: { ...tdSt, textAlign: "right", fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.render(s) }, s.id))
+        return /* @__PURE__ */ jsxs41("tr", { style: { background: rowBg }, children: [
+          /* @__PURE__ */ jsx45("td", { style: { ...tdSt, ...stickyCol, color: row.bold ? C.t1 : C.t2, fontWeight: row.bold ? 700 : 500, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.label }),
+          enriched.map((s) => /* @__PURE__ */ jsx45("td", { style: { ...tdSt, textAlign: "right", fontWeight: row.valueBold ? 700 : row.bold ? 700 : 500, color: C.t1, background: rowBg, overflow: "hidden", textOverflow: "ellipsis" }, children: row.render(s) }, s.id))
         ] }, row.key);
       }) })
     ] }) }),
-    /* @__PURE__ */ jsx46("div", { style: { fontSize: 11, color: C.t3, width: 0, minWidth: "100%" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
+    /* @__PURE__ */ jsx45("div", { style: { fontSize: 11, color: C.t3, width: 0, minWidth: "100%" }, children: "\u20B9 values in K are rounded as per the pricing calculator. Net revenue, COGS, GM, S&D and CM1 are after returns; % are on net revenue." })
   ] });
 }
 
 // .pnl-src/src/pnl/B2BCostingCalculator.jsx
 init_define_import_meta_env();
-import { useState as useState34, useMemo as useMemo15 } from "react";
-import { Fragment as Fragment21, jsx as jsx47, jsxs as jsxs43 } from "react/jsx-runtime";
+import { useState as useState33, useMemo as useMemo15 } from "react";
+import { Fragment as Fragment21, jsx as jsx46, jsxs as jsxs42 } from "react/jsx-runtime";
 var DEFAULT_ASSUMPTIONS = {
   inboundRatePct: 10,
   // % of COGS
@@ -135268,16 +135283,16 @@ var MODES = [
   { id: "profit", label: "Solve for Profit", sub: "A buyer named a price \u2192 calculate my real profit" }
 ];
 function Card5({ children, style }) {
-  return /* @__PURE__ */ jsx47("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx46("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel3({ children }) {
-  return /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0, step = "any", width }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs43("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs43("div", { style: {
+  return /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
+    /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs42("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -135288,8 +135303,8 @@ function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0,
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      prefix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
-      /* @__PURE__ */ jsx47(
+      prefix && /* @__PURE__ */ jsx46("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
+      /* @__PURE__ */ jsx46(
         "input",
         {
           type: "number",
@@ -135315,33 +135330,33 @@ function NumField2({ label, value, onChange: onChange2, suffix, prefix, min = 0,
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx47("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx46("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function KpiTile3({ label, value, sub, negative }) {
-  return /* @__PURE__ */ jsxs43("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx47("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsx47("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
-    sub && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
+  return /* @__PURE__ */ jsxs42("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsx46("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx46("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
+    sub && /* @__PURE__ */ jsx46("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
   ] });
 }
 function CostBar({ label, value, scaleMax, tone }) {
   const barPct = scaleMax > 0 ? Math.max(value !== 0 ? 3 : 0, Math.min(100, value / scaleMax * 100)) : 0;
   const color = tone === "total" ? C.acc : C.t3;
-  return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx47("span", { children: label }),
-      /* @__PURE__ */ jsx47("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: C.t1 }, children: fmtSigned(value) })
+  return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", fontSize: tone === "total" ? 13 : 12.5, fontWeight: tone === "total" ? 700 : 500, color: tone === "total" ? C.t1 : C.t2 }, children: [
+      /* @__PURE__ */ jsx46("span", { children: label }),
+      /* @__PURE__ */ jsx46("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone === "total" ? 800 : 600, color: C.t1 }, children: fmtSigned(value) })
     ] }),
-    /* @__PURE__ */ jsx47("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx47("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    /* @__PURE__ */ jsx46("div", { style: { position: "relative", height: 12, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx46("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ProductPicker({ productGroups, onApply, initialName = "" }) {
-  const [search, setSearch] = useState34(initialName);
-  const [open, setOpen] = useState34(false);
-  const [highlightIdx, setHighlightIdx] = useState34(0);
+  const [search, setSearch] = useState33(initialName);
+  const [open, setOpen] = useState33(false);
+  const [highlightIdx, setHighlightIdx] = useState33(0);
   const suggestions = useMemo15(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
@@ -135352,10 +135367,10 @@ function ProductPicker({ productGroups, onApply, initialName = "" }) {
     setSearch(p.name);
     setOpen(false);
   };
-  return /* @__PURE__ */ jsxs43("div", { style: { position: "relative" }, children: [
-    /* @__PURE__ */ jsxs43("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-      /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
-      /* @__PURE__ */ jsx47(
+  return /* @__PURE__ */ jsxs42("div", { style: { position: "relative" }, children: [
+    /* @__PURE__ */ jsxs42("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+      /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
+      /* @__PURE__ */ jsx46(
         "input",
         {
           value: search,
@@ -135387,15 +135402,15 @@ function ProductPicker({ productGroups, onApply, initialName = "" }) {
         }
       )
     ] }),
-    open && suggestions.length > 0 && /* @__PURE__ */ jsx47("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs43(
+    open && suggestions.length > 0 && /* @__PURE__ */ jsx46("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs42(
       "div",
       {
         onMouseDown: () => pick3(p),
         onMouseEnter: () => setHighlightIdx(i),
         style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
         children: [
-          /* @__PURE__ */ jsx47("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
-          /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+          /* @__PURE__ */ jsx46("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+          /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
             "COGS \u20B9",
             Math.round(p.cogsPerUnit),
             " \xB7 ",
@@ -135417,8 +135432,8 @@ function newExtraCostRow() {
   return { id: extraCostIdCounter, label: "", value: "", unit: "flat" };
 }
 function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
-  return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 8, alignItems: "center" }, children: [
-    /* @__PURE__ */ jsx47(
+  return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 8, alignItems: "center" }, children: [
+    /* @__PURE__ */ jsx46(
       "input",
       {
         value: row.label,
@@ -135427,9 +135442,9 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
         style: { flex: "1 1 140px", minWidth: 0, boxSizing: "border-box", padding: "6px 10px", borderRadius: 8, border: `1px solid ${C.border2}`, fontSize: 12.5, fontWeight: 600, color: C.t1, background: "#fff", outline: "none" }
       }
     ),
-    /* @__PURE__ */ jsxs43("div", { style: { display: "flex", alignItems: "center", gap: 4, flex: "0 0 auto", border: `1px solid ${C.border2}`, borderRadius: 8, padding: "4px 8px", background: "#fff" }, children: [
-      row.unit === "flat" && /* @__PURE__ */ jsx47("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: "\u20B9" }),
-      /* @__PURE__ */ jsx47(
+    /* @__PURE__ */ jsxs42("div", { style: { display: "flex", alignItems: "center", gap: 4, flex: "0 0 auto", border: `1px solid ${C.border2}`, borderRadius: 8, padding: "4px 8px", background: "#fff" }, children: [
+      row.unit === "flat" && /* @__PURE__ */ jsx46("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: "\u20B9" }),
+      /* @__PURE__ */ jsx46(
         "input",
         {
           type: "number",
@@ -135444,9 +135459,9 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
           style: { width: `${Math.max(2, String(row.value ?? "").length)}ch`, border: "none", outline: "none", fontSize: 12.5, fontWeight: 700, color: C.t1, background: "transparent" }
         }
       ),
-      row.unit === "pctOfSp" && /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" })
+      row.unit === "pctOfSp" && /* @__PURE__ */ jsx46("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: "%" })
     ] }),
-    /* @__PURE__ */ jsx47(
+    /* @__PURE__ */ jsx46(
       "button",
       {
         onClick: () => onChange2({ ...row, unit: row.unit === "flat" ? "pctOfSp" : "flat" }),
@@ -135455,7 +135470,7 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
         children: row.unit === "flat" ? "\u20B9/unit" : "% of SP"
       }
     ),
-    /* @__PURE__ */ jsx47(
+    /* @__PURE__ */ jsx46(
       "button",
       {
         onClick: onRemove,
@@ -135468,33 +135483,33 @@ function ExtraCostRow({ row, onChange: onChange2, onRemove }) {
 }
 function B2BCostingCalculator({ productGroups = [], initialProductKey = null, phone = false }) {
   const initProduct = initialProductKey ? productGroups.find((p) => p.sku === initialProductKey) || null : null;
-  const [mode, setMode] = useState34("price");
-  const [assumptions, setAssumptions] = useState34(DEFAULT_ASSUMPTIONS);
+  const [mode, setMode] = useState33("price");
+  const [assumptions, setAssumptions] = useState33(DEFAULT_ASSUMPTIONS);
   const setAssumption = (key, v) => setAssumptions((prev) => ({ ...prev, [key]: v }));
-  const [productName, setProductName] = useState34(initProduct?.name || "");
-  const [cogsPerUnit, setCogsPerUnit] = useState34(initProduct ? Math.round(initProduct.cogsPerUnit * 100) / 100 : "");
-  const [listingPrice, setListingPrice] = useState34("");
-  const [gstPct, setGstPct] = useState34(5);
-  const [volWeightKg, setVolWeightKg] = useState34(initProduct?.weightKg != null ? Math.round(initProduct.weightKg * 100) / 100 : "");
-  const [ebitdaTargetPct, setEbitdaTargetPct] = useState34(DEFAULT_EBITDA_TARGET_PCT);
-  const [givenSellingPriceExGst, setGivenSellingPriceExGst] = useState34("");
-  const [qty, setQty] = useState34(1);
-  const [extraCosts, setExtraCosts] = useState34([]);
+  const [productName, setProductName] = useState33(initProduct?.name || "");
+  const [cogsPerUnit, setCogsPerUnit] = useState33(initProduct ? Math.round(initProduct.cogsPerUnit * 100) / 100 : "");
+  const [listingPrice, setListingPrice] = useState33("");
+  const [gstPct, setGstPct] = useState33(5);
+  const [volWeightKg, setVolWeightKg] = useState33(initProduct?.weightKg != null ? Math.round(initProduct.weightKg * 100) / 100 : "");
+  const [ebitdaTargetPct, setEbitdaTargetPct] = useState33(DEFAULT_EBITDA_TARGET_PCT);
+  const [givenSellingPriceExGst, setGivenSellingPriceExGst] = useState33("");
+  const [qty, setQty] = useState33(1);
+  const [extraCosts, setExtraCosts] = useState33([]);
   const applyProduct = (p) => {
     setProductName(p.name);
     setCogsPerUnit(Math.round(p.cogsPerUnit * 100) / 100);
     setVolWeightKg(p.weightKg != null ? Math.round(p.weightKg * 100) / 100 : "");
   };
-  const [assumptionsOpen, setAssumptionsOpen] = useState34(false);
+  const [assumptionsOpen, setAssumptionsOpen] = useState33(false);
   const assumptionSummary = `Inbound ${assumptions.inboundRatePct}% \xB7 Fwd \u20B9${assumptions.forwardRatePerKg}/kg \xB7 Incentive ${assumptions.sellingIncentivesPct}% \xB7 T&E ${assumptions.travelEventsPct}% \xB7 Employee ${assumptions.employeeCostPct}% \xB7 Office ${assumptions.officeOverheadsPct}% \xB7 PG ${assumptions.pgFinanceCostPct}%`;
-  const assumptionFields = /* @__PURE__ */ jsxs43(Fragment21, { children: [
-    /* @__PURE__ */ jsx47(NumField2, { label: "Inbound Logistics Rate", value: assumptions.inboundRatePct, onChange: (v) => setAssumption("inboundRatePct", v), suffix: "% of COGS", step: 0.1 }),
-    /* @__PURE__ */ jsx47(NumField2, { label: "Forward Logistics Rate", value: assumptions.forwardRatePerKg, onChange: (v) => setAssumption("forwardRatePerKg", v), prefix: "\u20B9", suffix: "/ kg", step: 0.5 }),
-    /* @__PURE__ */ jsx47(NumField2, { label: "Selling Incentives", value: assumptions.sellingIncentivesPct, onChange: (v) => setAssumption("sellingIncentivesPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx47(NumField2, { label: "Travelling & Events", value: assumptions.travelEventsPct, onChange: (v) => setAssumption("travelEventsPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx47(NumField2, { label: "Employee Cost", value: assumptions.employeeCostPct, onChange: (v) => setAssumption("employeeCostPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx47(NumField2, { label: "Office Overheads", value: assumptions.officeOverheadsPct, onChange: (v) => setAssumption("officeOverheadsPct", v), suffix: "% of SP", step: 0.1 }),
-    /* @__PURE__ */ jsx47(NumField2, { label: "PG / Finance Cost", value: assumptions.pgFinanceCostPct, onChange: (v) => setAssumption("pgFinanceCostPct", v), suffix: "% of SP", step: 0.1 })
+  const assumptionFields = /* @__PURE__ */ jsxs42(Fragment21, { children: [
+    /* @__PURE__ */ jsx46(NumField2, { label: "Inbound Logistics Rate", value: assumptions.inboundRatePct, onChange: (v) => setAssumption("inboundRatePct", v), suffix: "% of COGS", step: 0.1 }),
+    /* @__PURE__ */ jsx46(NumField2, { label: "Forward Logistics Rate", value: assumptions.forwardRatePerKg, onChange: (v) => setAssumption("forwardRatePerKg", v), prefix: "\u20B9", suffix: "/ kg", step: 0.5 }),
+    /* @__PURE__ */ jsx46(NumField2, { label: "Selling Incentives", value: assumptions.sellingIncentivesPct, onChange: (v) => setAssumption("sellingIncentivesPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx46(NumField2, { label: "Travelling & Events", value: assumptions.travelEventsPct, onChange: (v) => setAssumption("travelEventsPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx46(NumField2, { label: "Employee Cost", value: assumptions.employeeCostPct, onChange: (v) => setAssumption("employeeCostPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx46(NumField2, { label: "Office Overheads", value: assumptions.officeOverheadsPct, onChange: (v) => setAssumption("officeOverheadsPct", v), suffix: "% of SP", step: 0.1 }),
+    /* @__PURE__ */ jsx46(NumField2, { label: "PG / Finance Cost", value: assumptions.pgFinanceCostPct, onChange: (v) => setAssumption("pgFinanceCostPct", v), suffix: "% of SP", step: 0.1 })
   ] });
   const addExtraCost = () => setExtraCosts((prev) => [...prev, newExtraCostRow()]);
   const updateExtraCost = (id, next) => setExtraCosts((prev) => prev.map((r) => r.id === id ? next : r));
@@ -135556,14 +135571,14 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
       qty: q
     };
   }, [cogsPerUnit, volWeightKg, listingPrice, gstPct, ebitdaTargetPct, givenSellingPriceExGst, qty, assumptions, extraCosts, mode]);
-  return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
-    /* @__PURE__ */ jsx47("style", { children: `
+  return /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 12, maxWidth: 1220 }, children: [
+    /* @__PURE__ */ jsx46("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsxs43(Fragment21, { children: [
-      /* @__PURE__ */ jsx47(
+    phone ? /* @__PURE__ */ jsxs42(Fragment21, { children: [
+      /* @__PURE__ */ jsx46(
         ToolIntro,
         {
           title: "B2B Costing",
@@ -135571,13 +135586,13 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
           long: "Cost-plus pricing from the business's B2B costing sheet: COGS, inbound and forward logistics, then selling incentives, travel, employee, office and PG / finance costs as % of the selling price. Solve for Price: the price that meets the EBITDA target. Solve for Profit: the EBITDA a named price leaves."
         }
       ),
-      /* @__PURE__ */ jsx47(SegmentToggle, { options: MODES, value: mode, onChange: setMode, label: "Calculation", full: true })
-    ] }) : /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
-      /* @__PURE__ */ jsxs43("div", { children: [
-        /* @__PURE__ */ jsx47("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "B2B Costing Calculator" }),
-        /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: mode === "price" ? "Enter a product's cost and target EBITDA% to work out the Selling Price to quote a B2B/Stockist buyer." : "Enter the Selling Price a buyer has named to see the real EBITDA%/profit it leaves you." })
+      /* @__PURE__ */ jsx46(SegmentToggle, { options: MODES, value: mode, onChange: setMode, label: "Calculation", full: true })
+    ] }) : /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }, children: [
+      /* @__PURE__ */ jsxs42("div", { children: [
+        /* @__PURE__ */ jsx46("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "B2B Costing Calculator" }),
+        /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: mode === "price" ? "Enter a product's cost and target EBITDA% to work out the Selling Price to quote a B2B/Stockist buyer." : "Enter the Selling Price a buyer has named to see the real EBITDA%/profit it leaves you." })
       ] }),
-      /* @__PURE__ */ jsx47("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4 }, children: MODES.map((m) => /* @__PURE__ */ jsx47(
+      /* @__PURE__ */ jsx46("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4 }, children: MODES.map((m) => /* @__PURE__ */ jsx46(
         "button",
         {
           onClick: () => setMode(m.id),
@@ -135598,49 +135613,49 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
         m.id
       )) })
     ] }),
-    phone && /* @__PURE__ */ jsxs43(
+    phone && /* @__PURE__ */ jsxs42(
       "button",
       {
         type: "button",
         onClick: () => setAssumptionsOpen(true),
         style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 56, padding: "10px 14px", border: `1px solid ${C.border}`, borderRadius: 14, background: C.card, textAlign: "left", fontFamily: "var(--font)", cursor: "pointer" },
         children: [
-          /* @__PURE__ */ jsxs43("span", { style: { flex: 1, minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx47("b", { style: { display: "block", fontSize: 13.5, color: C.m.ink }, children: "Assumptions \xB7 7 set" }),
-            /* @__PURE__ */ jsx47("span", { style: { display: "block", fontSize: 12, color: C.m.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: assumptionSummary })
+          /* @__PURE__ */ jsxs42("span", { style: { flex: 1, minWidth: 0 }, children: [
+            /* @__PURE__ */ jsx46("b", { style: { display: "block", fontSize: 13.5, color: C.m.ink }, children: "Assumptions \xB7 7 set" }),
+            /* @__PURE__ */ jsx46("span", { style: { display: "block", fontSize: 12, color: C.m.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: assumptionSummary })
           ] }),
-          /* @__PURE__ */ jsx47("span", { "aria-hidden": "true", style: { color: C.m.muted, fontSize: 16 }, children: "\u203A" })
+          /* @__PURE__ */ jsx46("span", { "aria-hidden": "true", style: { color: C.m.muted, fontSize: 16 }, children: "\u203A" })
         ]
       }
     ),
-    /* @__PURE__ */ jsx47(BottomSheet, { open: phone && assumptionsOpen, onClose: () => setAssumptionsOpen(false), title: "Assumptions", children: /* @__PURE__ */ jsx47("div", { className: "pnl-tool-phone", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12, paddingBottom: 8 }, children: assumptionFields }) }),
-    !phone && /* @__PURE__ */ jsxs43(Card5, { style: { padding: "16px 22px", gap: 12 }, children: [
-      /* @__PURE__ */ jsx47(SectionLabel3, { children: "Shared Assumptions \u2014 adjust to match your business" }),
-      /* @__PURE__ */ jsx47("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }, children: assumptionFields })
+    /* @__PURE__ */ jsx46(BottomSheet, { open: phone && assumptionsOpen, onClose: () => setAssumptionsOpen(false), title: "Assumptions", children: /* @__PURE__ */ jsx46("div", { className: "pnl-tool-phone", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12, paddingBottom: 8 }, children: assumptionFields }) }),
+    !phone && /* @__PURE__ */ jsxs42(Card5, { style: { padding: "16px 22px", gap: 12 }, children: [
+      /* @__PURE__ */ jsx46(SectionLabel3, { children: "Shared Assumptions \u2014 adjust to match your business" }),
+      /* @__PURE__ */ jsx46("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }, children: assumptionFields })
     ] }),
-    /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
-      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs43(Card5, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx47(SectionLabel3, { children: "Product Inputs" }),
-        /* @__PURE__ */ jsx47(ProductPicker, { productGroups, onApply: applyProduct, initialName: initProduct?.name || "" }),
-        productName && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, fontWeight: 700, color: C.t1 }, children: productName }),
-        /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx47(NumField2, { label: "COGS / Unit", value: cogsPerUnit, onChange: setCogsPerUnit, prefix: "\u20B9", step: 0.01 }),
-          /* @__PURE__ */ jsx47(NumField2, { label: "Vol. Weight", value: volWeightKg, onChange: setVolWeightKg, suffix: "kg/unit", step: 0.01 })
+    /* @__PURE__ */ jsxs42("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch" }, children: [
+      /* @__PURE__ */ jsx46("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs42(Card5, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx46(SectionLabel3, { children: "Product Inputs" }),
+        /* @__PURE__ */ jsx46(ProductPicker, { productGroups, onApply: applyProduct, initialName: initProduct?.name || "" }),
+        productName && /* @__PURE__ */ jsx46("div", { style: { fontSize: 12.5, fontWeight: 700, color: C.t1 }, children: productName }),
+        /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx46(NumField2, { label: "COGS / Unit", value: cogsPerUnit, onChange: setCogsPerUnit, prefix: "\u20B9", step: 0.01 }),
+          /* @__PURE__ */ jsx46(NumField2, { label: "Vol. Weight", value: volWeightKg, onChange: setVolWeightKg, suffix: "kg/unit", step: 0.01 })
         ] }),
         phone ? (
           // Phone (§5): Listing Price, then GST as its own full-width segmented row
-          /* @__PURE__ */ jsxs43(Fragment21, { children: [
-            /* @__PURE__ */ jsx47(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
-            /* @__PURE__ */ jsxs43("div", { children: [
-              /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
-              /* @__PURE__ */ jsx47(SegmentToggle, { options: GST_PRESETS2.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST", full: true })
+          /* @__PURE__ */ jsxs42(Fragment21, { children: [
+            /* @__PURE__ */ jsx46(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
+            /* @__PURE__ */ jsxs42("div", { children: [
+              /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
+              /* @__PURE__ */ jsx46(SegmentToggle, { options: GST_PRESETS2.map((g) => ({ id: g, label: `${g}%` })), value: gstPct, onChange: setGstPct, label: "GST", full: true })
             ] })
           ] })
-        ) : /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx47(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
-          /* @__PURE__ */ jsxs43("div", { children: [
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
-            /* @__PURE__ */ jsx47("div", { style: { display: "flex", gap: 4 }, children: GST_PRESETS2.map((g) => /* @__PURE__ */ jsxs43(
+        ) : /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx46(NumField2, { label: "Listing Price (MRP)", value: listingPrice, onChange: setListingPrice, prefix: "\u20B9", step: 1 }),
+          /* @__PURE__ */ jsxs42("div", { children: [
+            /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2, marginBottom: 4 }, children: "GST %" }),
+            /* @__PURE__ */ jsx46("div", { style: { display: "flex", gap: 4 }, children: GST_PRESETS2.map((g) => /* @__PURE__ */ jsxs42(
               "button",
               {
                 onClick: () => setGstPct(g),
@@ -135665,12 +135680,12 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
             )) })
           ] })
         ] }),
-        mode === "price" ? /* @__PURE__ */ jsx47(NumField2, { label: "EBITDA Target", value: ebitdaTargetPct, onChange: setEbitdaTargetPct, suffix: "% of SP", step: 0.5 }) : /* @__PURE__ */ jsx47(NumField2, { label: "Selling Price (ex-GST, as named by buyer)", value: givenSellingPriceExGst, onChange: setGivenSellingPriceExGst, prefix: "\u20B9", step: 1 }),
-        /* @__PURE__ */ jsx47(NumField2, { label: "Qty", value: qty, onChange: setQty, min: 1, step: 1 }),
-        /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 6, borderTop: `1px solid ${C.border}` }, children: [
-          /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsx47(SectionLabel3, { children: "Additional Costs" }),
-            /* @__PURE__ */ jsx47(
+        mode === "price" ? /* @__PURE__ */ jsx46(NumField2, { label: "EBITDA Target", value: ebitdaTargetPct, onChange: setEbitdaTargetPct, suffix: "% of SP", step: 0.5 }) : /* @__PURE__ */ jsx46(NumField2, { label: "Selling Price (ex-GST, as named by buyer)", value: givenSellingPriceExGst, onChange: setGivenSellingPriceExGst, prefix: "\u20B9", step: 1 }),
+        /* @__PURE__ */ jsx46(NumField2, { label: "Qty", value: qty, onChange: setQty, min: 1, step: 1 }),
+        /* @__PURE__ */ jsxs42("div", { style: { display: "flex", flexDirection: "column", gap: 8, paddingTop: 6, borderTop: `1px solid ${C.border}` }, children: [
+          /* @__PURE__ */ jsxs42("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsx46(SectionLabel3, { children: "Additional Costs" }),
+            /* @__PURE__ */ jsx46(
               "button",
               {
                 onClick: addExtraCost,
@@ -135679,17 +135694,17 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
               }
             )
           ] }),
-          extraCosts.length === 0 && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, color: C.t3 }, children: 'No additional costs added \u2014 click "+ Add Cost" for anything not covered above (e.g. Insurance, Special Packaging).' }),
-          extraCosts.map((row) => /* @__PURE__ */ jsx47(ExtraCostRow, { row, onChange: (next) => updateExtraCost(row.id, next), onRemove: () => removeExtraCost(row.id) }, row.id))
+          extraCosts.length === 0 && /* @__PURE__ */ jsx46("div", { style: { fontSize: 11.5, color: C.t3 }, children: 'No additional costs added \u2014 click "+ Add Cost" for anything not covered above (e.g. Insurance, Special Packaging).' }),
+          extraCosts.map((row) => /* @__PURE__ */ jsx46(ExtraCostRow, { row, onChange: (next) => updateExtraCost(row.id, next), onRemove: () => removeExtraCost(row.id) }, row.id))
         ] }),
-        !(parseFloat(cogsPerUnit) > 0) && /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
+        !(parseFloat(cogsPerUnit) > 0) && /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
           "Enter COGS/Unit (or pick a product above) to see the calculated ",
           mode === "price" ? "Selling Price" : "Profit",
           "."
         ] })
       ] }) }),
-      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result && !result.invalid && !result.needsPrice ? /* @__PURE__ */ jsxs43(Fragment21, { children: [
-        /* @__PURE__ */ jsxs43("div", { style: {
+      /* @__PURE__ */ jsx46("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result && !result.invalid && !result.needsPrice ? /* @__PURE__ */ jsxs42(Fragment21, { children: [
+        /* @__PURE__ */ jsxs42("div", { style: {
           background: result.statusOk ? "linear-gradient(135deg, #fff 55%, #f0fdf4 100%)" : "linear-gradient(135deg, #fff 55%, #fef2f2 100%)",
           border: `1px solid ${C.border}`,
           borderRadius: 14,
@@ -135700,50 +135715,50 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
           flexWrap: "wrap",
           gap: 16
         }, children: [
-          /* @__PURE__ */ jsxs43("div", { children: [
-            /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
+          /* @__PURE__ */ jsxs42("div", { children: [
+            /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: [
               mode === "price" ? "Selling Price incl. GST" : "Resulting EBITDA %",
               " ",
-              !result.statusOk && /* @__PURE__ */ jsx47("span", { style: { color: C.red.tx }, children: "\u2014 EXCEEDS MRP" })
+              !result.statusOk && /* @__PURE__ */ jsx46("span", { style: { color: C.red.tx }, children: "\u2014 EXCEEDS MRP" })
             ] }),
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 28, fontWeight: 800, color: mode === "profit" && result.ebitdaPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: mode === "price" ? fmtSigned(result.spInclGst) : result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014" })
+            /* @__PURE__ */ jsx46("div", { style: { fontSize: 28, fontWeight: 800, color: mode === "profit" && result.ebitdaPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: mode === "price" ? fmtSigned(result.spInclGst) : result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014" })
           ] }),
-          /* @__PURE__ */ jsxs43("div", { style: { textAlign: phone ? "left" : "right", ...phone ? { flexBasis: "100%", marginTop: -8 } : {} }, children: [
-            mode === "price" ? /* @__PURE__ */ jsxs43("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
+          /* @__PURE__ */ jsxs42("div", { style: { textAlign: phone ? "left" : "right", ...phone ? { flexBasis: "100%", marginTop: -8 } : {} }, children: [
+            mode === "price" ? /* @__PURE__ */ jsxs42("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
               "SP ex-GST: ",
               fmtPrice2(result.sellingPriceExGst),
               " exact \xB7 ",
               fmtPrice2(result.roundedSp),
               " quoted"
-            ] }) : /* @__PURE__ */ jsxs43("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
+            ] }) : /* @__PURE__ */ jsxs42("div", { style: { fontSize: phone ? 12.5 : 11, color: C.t3 }, children: [
               "SP incl. GST: ",
               fmtSigned(result.spInclGst),
               " \xB7 EBITDA/unit: ",
               fmtSigned(result.ebitdaAmount)
             ] }),
-            /* @__PURE__ */ jsx47("div", { style: { fontSize: 14, fontWeight: 700, color: !result.hasListing ? C.t3 : result.statusOk ? C.green.tx : C.red.tx, marginTop: 2 }, children: !result.hasListing ? "Enter listing price to check" : result.statusOk ? "\u2713 OK \u2014 within Listing Price" : "\u26A0 SP exceeds Listing Price" })
+            /* @__PURE__ */ jsx46("div", { style: { fontSize: 14, fontWeight: 700, color: !result.hasListing ? C.t3 : result.statusOk ? C.green.tx : C.red.tx, marginTop: 2 }, children: !result.hasListing ? "Enter listing price to check" : result.statusOk ? "\u2713 OK \u2014 within Listing Price" : "\u26A0 SP exceeds Listing Price" })
           ] })
         ] }),
-        result.qty > 1 && /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-          /* @__PURE__ */ jsx47(KpiTile3, { label: `Total Order Value (\xD7${result.qty})`, value: fmtSigned(result.totalOrderValue) }),
-          /* @__PURE__ */ jsx47(KpiTile3, { label: `Total Profit (\xD7${result.qty})`, value: fmtSigned(result.totalProfit), negative: result.totalProfit < 0 })
+        result.qty > 1 && /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+          /* @__PURE__ */ jsx46(KpiTile3, { label: `Total Order Value (\xD7${result.qty})`, value: fmtSigned(result.totalOrderValue) }),
+          /* @__PURE__ */ jsx46(KpiTile3, { label: `Total Profit (\xD7${result.qty})`, value: fmtSigned(result.totalProfit), negative: result.totalProfit < 0 })
         ] }),
-        /* @__PURE__ */ jsxs43(Card5, { style: { gap: 12, padding: 16 }, children: [
-          /* @__PURE__ */ jsx47(SectionLabel3, { children: "Cost Build-Up" }),
-          /* @__PURE__ */ jsx47(CostBar, { label: "COGS", value: parseFloat(cogsPerUnit) || 0, scaleMax: result.totalCostCm1 }),
-          /* @__PURE__ */ jsx47(CostBar, { label: "Inbound Logistics", value: result.inboundCost, scaleMax: result.totalCostCm1 }),
-          /* @__PURE__ */ jsx47(CostBar, { label: "Forward Logistics", value: result.forwardLogistics, scaleMax: result.totalCostCm1 }),
-          result.activeExtraCosts.filter((r) => r.unit === "flat").map((r) => /* @__PURE__ */ jsx47(CostBar, { label: r.label || "Additional cost", value: parseFloat(r.value) || 0, scaleMax: result.totalCostCm1 }, r.id)),
-          /* @__PURE__ */ jsx47(CostBar, { label: "Total Cost (CM1 basis)", value: result.totalCostCm1, scaleMax: result.totalCostCm1, tone: "total" }),
-          result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").length > 0 && /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11, color: C.t3 }, children: [
+        /* @__PURE__ */ jsxs42(Card5, { style: { gap: 12, padding: 16 }, children: [
+          /* @__PURE__ */ jsx46(SectionLabel3, { children: "Cost Build-Up" }),
+          /* @__PURE__ */ jsx46(CostBar, { label: "COGS", value: parseFloat(cogsPerUnit) || 0, scaleMax: result.totalCostCm1 }),
+          /* @__PURE__ */ jsx46(CostBar, { label: "Inbound Logistics", value: result.inboundCost, scaleMax: result.totalCostCm1 }),
+          /* @__PURE__ */ jsx46(CostBar, { label: "Forward Logistics", value: result.forwardLogistics, scaleMax: result.totalCostCm1 }),
+          result.activeExtraCosts.filter((r) => r.unit === "flat").map((r) => /* @__PURE__ */ jsx46(CostBar, { label: r.label || "Additional cost", value: parseFloat(r.value) || 0, scaleMax: result.totalCostCm1 }, r.id)),
+          /* @__PURE__ */ jsx46(CostBar, { label: "Total Cost (CM1 basis)", value: result.totalCostCm1, scaleMax: result.totalCostCm1, tone: "total" }),
+          result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").length > 0 && /* @__PURE__ */ jsxs42("div", { style: { fontSize: 11, color: C.t3 }, children: [
             "Plus ",
             result.activeExtraCosts.filter((r) => r.unit === "pctOfSp").map((r) => `${r.label || "Additional cost"} (${r.value}% of SP)`).join(", "),
             " \u2014 applied as a % of Selling Price, not shown to scale above."
           ] }),
-          /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx47(KpiTile3, { label: "Gross Margin %", value: result.grossMarginPct != null ? `${(result.grossMarginPct * 100).toFixed(1)}%` : "\u2014" }),
-            /* @__PURE__ */ jsx47(KpiTile3, { label: "EBITDA / Unit", value: fmtSigned(result.ebitdaAmount), negative: result.ebitdaAmount < 0, sub: mode === "price" ? `${ebitdaTargetPct}% target` : `${result.ebitdaPct?.toFixed(1)}% of SP` }),
-            /* @__PURE__ */ jsx47(
+          /* @__PURE__ */ jsxs42("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx46(KpiTile3, { label: "Gross Margin %", value: result.grossMarginPct != null ? `${(result.grossMarginPct * 100).toFixed(1)}%` : "\u2014" }),
+            /* @__PURE__ */ jsx46(KpiTile3, { label: "EBITDA / Unit", value: fmtSigned(result.ebitdaAmount), negative: result.ebitdaAmount < 0, sub: mode === "price" ? `${ebitdaTargetPct}% target` : `${result.ebitdaPct?.toFixed(1)}% of SP` }),
+            /* @__PURE__ */ jsx46(
               KpiTile3,
               {
                 label: "Discount on Listing",
@@ -135752,21 +135767,21 @@ function B2BCostingCalculator({ productGroups = [], initialProductKey = null, ph
                 negative: result.discountOnListingPct != null && result.discountOnListingPct < 0
               }
             ),
-            /* @__PURE__ */ jsx47(KpiTile3, { label: "Selling Price (ex-GST)", value: fmtSigned(result.sellingPriceExGst), sub: mode === "price" ? "exact, before rounding up to \u20B910" : "as given" })
+            /* @__PURE__ */ jsx46(KpiTile3, { label: "Selling Price (ex-GST)", value: fmtSigned(result.sellingPriceExGst), sub: mode === "price" ? "exact, before rounding up to \u20B910" : "as given" })
           ] })
         ] })
-      ] }) : result?.invalid ? /* @__PURE__ */ jsx47("div", { style: { background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.red.tx }, children: "Selling Incentives% + Travel&Events% + Employee% + Office% + PG% + any % Additional Costs + EBITDA Target% add up to 100% or more \u2014 no Selling Price can cover all of these. Lower one of the rates above or the EBITDA Target." }) : result?.needsPrice ? /* @__PURE__ */ jsx47("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the Selling Price a buyer has named (ex-GST) to see the resulting profit." }) : /* @__PURE__ */ jsx47("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter a product's COGS and Vol. Weight (or pick a real product) to calculate." }) })
+      ] }) : result?.invalid ? /* @__PURE__ */ jsx46("div", { style: { background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 12, padding: "16px 18px", fontSize: 13, fontWeight: 600, color: C.red.tx }, children: "Selling Incentives% + Travel&Events% + Employee% + Office% + PG% + any % Additional Costs + EBITDA Target% add up to 100% or more \u2014 no Selling Price can cover all of these. Lower one of the rates above or the EBITDA Target." }) : result?.needsPrice ? /* @__PURE__ */ jsx46("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the Selling Price a buyer has named (ex-GST) to see the resulting profit." }) : /* @__PURE__ */ jsx46("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter a product's COGS and Vol. Weight (or pick a real product) to calculate." }) })
     ] }),
-    phone && result && !result.invalid && !result.needsPrice && /* @__PURE__ */ jsx47(ToolResultBar, { tone: mode === "profit" && result.ebitdaAmount < 0 ? "bad" : void 0, children: mode === "price" ? `Quote ${fmtSigned(result.spInclGst)} incl. GST (${fmtSigned(result.roundedSp)} ex)` : `Profit ${fmtSigned(result.ebitdaAmount)} \xB7 ${result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014"}` })
+    phone && result && !result.invalid && !result.needsPrice && /* @__PURE__ */ jsx46(ToolResultBar, { tone: mode === "profit" && result.ebitdaAmount < 0 ? "bad" : void 0, children: mode === "price" ? `Quote ${fmtSigned(result.spInclGst)} incl. GST (${fmtSigned(result.roundedSp)} ex)` : `Profit ${fmtSigned(result.ebitdaAmount)} \xB7 ${result.ebitdaPct != null ? `${result.ebitdaPct.toFixed(1)}%` : "\u2014"}` })
   ] });
 }
 
 // .pnl-src/src/pnl/POApprovalChecker.jsx
 init_define_import_meta_env();
 var XLSX = __toESM(require_xlsx(), 1);
-import { useState as useState35, useMemo as useMemo16, useEffect as useEffect27, useRef as useRef24 } from "react";
+import { useState as useState34, useMemo as useMemo16, useEffect as useEffect26, useRef as useRef23 } from "react";
 init_authFetch();
-import { Fragment as Fragment22, jsx as jsx48, jsxs as jsxs44 } from "react/jsx-runtime";
+import { Fragment as Fragment22, jsx as jsx47, jsxs as jsxs43 } from "react/jsx-runtime";
 var sndRatesPromise3 = null;
 function loadSndRates3() {
   if (!sndRatesPromise3) sndRatesPromise3 = authFetch("/snd-rates.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : []).catch(() => []);
@@ -135971,16 +135986,16 @@ function parseBulkPOFile(arrayBuffer) {
   return { good, bad: bad2, headerLine: hIdx + 1 };
 }
 function Card6({ children, style }) {
-  return /* @__PURE__ */ jsx48("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
+  return /* @__PURE__ */ jsx47("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 22, display: "flex", flexDirection: "column", gap: 16, ...style }, children });
 }
 function SectionLabel4({ children }) {
-  return /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
+  return /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.5 }, children });
 }
 function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0, step = "any", width }) {
   const text = value === "" || value == null ? "" : String(value);
-  return /* @__PURE__ */ jsxs44("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
-    /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
-    /* @__PURE__ */ jsxs44("div", { style: {
+  return /* @__PURE__ */ jsxs43("label", { style: { display: "flex", flexDirection: "column", gap: 4, width }, children: [
+    /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: label }),
+    /* @__PURE__ */ jsxs43("div", { style: {
       display: "flex",
       alignItems: "center",
       gap: 4,
@@ -135991,8 +136006,8 @@ function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0,
       border: `1px solid ${C.border2}`,
       background: "#fff"
     }, children: [
-      prefix && /* @__PURE__ */ jsx48("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
-      /* @__PURE__ */ jsx48(
+      prefix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 13, fontWeight: 700, color: C.acd }, children: prefix }),
+      /* @__PURE__ */ jsx47(
         "input",
         {
           type: "number",
@@ -136018,45 +136033,45 @@ function NumField3({ label, value, onChange: onChange2, suffix, prefix, min = 0,
           }
         }
       ),
-      suffix && /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
-      /* @__PURE__ */ jsx48("span", { style: { flex: 1 } })
+      suffix && /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t3 }, children: suffix }),
+      /* @__PURE__ */ jsx47("span", { style: { flex: 1 } })
     ] })
   ] });
 }
 function KpiTile4({ label, value, sub, negative }) {
-  return /* @__PURE__ */ jsxs44("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsx48("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
-    /* @__PURE__ */ jsx48("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
-    sub && /* @__PURE__ */ jsx48("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
+  return /* @__PURE__ */ jsxs43("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsx47("div", { style: { fontSize: 10, fontWeight: 700, color: C.t2, textTransform: "uppercase", letterSpacing: 0.2 }, children: label }),
+    /* @__PURE__ */ jsx47("div", { style: { fontSize: 16, fontWeight: 800, color: negative ? C.red.tx : C.t1, marginTop: 4 }, children: value }),
+    sub && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3, marginTop: 2 }, children: sub })
   ] });
 }
 function CostBar2({ label, sub, value, scaleMax, tone, negative }) {
   const barPct = scaleMax > 0 ? Math.max(value !== 0 ? 3 : 0, Math.min(100, Math.abs(value) / scaleMax * 100)) : 0;
   const pctOfBase = scaleMax > 0 && tone !== "sale" ? Math.abs(value) / scaleMax * 100 : null;
   const color = tone === "total" ? negative ? C.red.tx : C.green.tx : tone === "sale" ? C.acc : C.t3;
-  return /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-    /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: tone ? 13.5 : 12.5, fontWeight: tone ? 800 : 600, color: tone ? C.t1 : C.t2 }, children: [
-      /* @__PURE__ */ jsx48("span", { children: label }),
-      /* @__PURE__ */ jsxs44("span", { style: { display: "flex", alignItems: "baseline", gap: 6 }, children: [
-        pctOfBase != null && /* @__PURE__ */ jsxs44("span", { style: { fontSize: 11, fontWeight: 700, color: negative ? C.red.tx : C.t3, fontVariantNumeric: "tabular-nums" }, children: [
+  return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+    /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: tone ? 13.5 : 12.5, fontWeight: tone ? 800 : 600, color: tone ? C.t1 : C.t2 }, children: [
+      /* @__PURE__ */ jsx47("span", { children: label }),
+      /* @__PURE__ */ jsxs43("span", { style: { display: "flex", alignItems: "baseline", gap: 6 }, children: [
+        pctOfBase != null && /* @__PURE__ */ jsxs43("span", { style: { fontSize: 11, fontWeight: 700, color: negative ? C.red.tx : C.t3, fontVariantNumeric: "tabular-nums" }, children: [
           negative ? "\u2212" : "",
           pctOfBase.toFixed(1),
           "%"
         ] }),
-        /* @__PURE__ */ jsxs44("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone ? 800 : 700, color: negative ? C.red.tx : C.t1 }, children: [
+        /* @__PURE__ */ jsxs43("span", { style: { fontVariantNumeric: "tabular-nums", fontWeight: tone ? 800 : 700, color: negative ? C.red.tx : C.t1 }, children: [
           value < 0 ? "\u2212" : "",
           fmtSigned(Math.abs(value))
         ] })
       ] })
     ] }),
-    sub && /* @__PURE__ */ jsx48("div", { style: { fontSize: 10.5, color: C.t3 }, children: sub }),
-    /* @__PURE__ */ jsx48("div", { style: { position: "relative", height: 10, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx48("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
+    sub && /* @__PURE__ */ jsx47("div", { style: { fontSize: 10.5, color: C.t3 }, children: sub }),
+    /* @__PURE__ */ jsx47("div", { style: { position: "relative", height: 10, background: C.bg, borderRadius: 5, overflow: "hidden" }, children: /* @__PURE__ */ jsx47("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: `${barPct}%`, background: color, borderRadius: 5, transition: "width 120ms ease-out" } }) })
   ] });
 }
 function ProductPicker2({ productGroups, onApply }) {
-  const [search, setSearch] = useState35("");
-  const [open, setOpen] = useState35(false);
-  const [highlightIdx, setHighlightIdx] = useState35(0);
+  const [search, setSearch] = useState34("");
+  const [open, setOpen] = useState34(false);
+  const [highlightIdx, setHighlightIdx] = useState34(0);
   const suggestions = useMemo16(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
@@ -136067,10 +136082,10 @@ function ProductPicker2({ productGroups, onApply }) {
     setSearch(p.name);
     setOpen(false);
   };
-  return /* @__PURE__ */ jsxs44("div", { style: { position: "relative" }, children: [
-    /* @__PURE__ */ jsxs44("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-      /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
-      /* @__PURE__ */ jsx48(
+  return /* @__PURE__ */ jsxs43("div", { style: { position: "relative" }, children: [
+    /* @__PURE__ */ jsxs43("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+      /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Product (optional \u2014 auto-fills COGS & Weight)" }),
+      /* @__PURE__ */ jsx47(
         "input",
         {
           value: search,
@@ -136102,15 +136117,15 @@ function ProductPicker2({ productGroups, onApply }) {
         }
       )
     ] }),
-    open && suggestions.length > 0 && /* @__PURE__ */ jsx48("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs44(
+    open && suggestions.length > 0 && /* @__PURE__ */ jsx47("div", { style: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: `1px solid ${C.border2}`, borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,0.1)", zIndex: 10, maxHeight: 240, overflowY: "auto" }, children: suggestions.map((p, i) => /* @__PURE__ */ jsxs43(
       "div",
       {
         onMouseDown: () => pick3(p),
         onMouseEnter: () => setHighlightIdx(i),
         style: { padding: "8px 12px", cursor: "pointer", fontSize: 12.5, borderBottom: `1px solid ${C.border}`, background: i === highlightIdx ? C.acl : "transparent" },
         children: [
-          /* @__PURE__ */ jsx48("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
-          /* @__PURE__ */ jsxs44("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
+          /* @__PURE__ */ jsx47("div", { style: { fontWeight: 700, color: C.t1 }, children: p.name }),
+          /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11, color: C.t3, marginTop: 1 }, children: [
             "COGS \u20B9",
             Math.round(p.cogsPerUnit),
             " \xB7 ",
@@ -136148,30 +136163,30 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
   const approvedCount = rows.filter((r) => r._result?.approved).length;
   const reviewCount = rows.filter((r) => r._result && !r._result.approved).length;
   const incompleteCount = rows.filter((r) => !r._result).length;
-  return /* @__PURE__ */ jsxs44(Card6, { style: { gap: 12, padding: 16 }, children: [
-    /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
-      /* @__PURE__ */ jsxs44("div", { children: [
-        /* @__PURE__ */ jsx48(SectionLabel4, { children: "Bulk Results" }),
-        /* @__PURE__ */ jsxs44("div", { style: { fontSize: 12, color: C.t3, marginTop: 2 }, children: [
+  return /* @__PURE__ */ jsxs43(Card6, { style: { gap: 12, padding: 16 }, children: [
+    /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }, children: [
+      /* @__PURE__ */ jsxs43("div", { children: [
+        /* @__PURE__ */ jsx47(SectionLabel4, { children: "Bulk Results" }),
+        /* @__PURE__ */ jsxs43("div", { style: { fontSize: 12, color: C.t3, marginTop: 2 }, children: [
           rows.length,
           " PO",
           rows.length === 1 ? "" : "s",
           " checked \u2014 ",
-          /* @__PURE__ */ jsxs44("span", { style: { color: C.green.tx, fontWeight: 700 }, children: [
+          /* @__PURE__ */ jsxs43("span", { style: { color: C.green.tx, fontWeight: 700 }, children: [
             approvedCount,
             " approve"
           ] }),
           ", ",
-          /* @__PURE__ */ jsxs44("span", { style: { color: C.red.tx, fontWeight: 700 }, children: [
+          /* @__PURE__ */ jsxs43("span", { style: { color: C.red.tx, fontWeight: 700 }, children: [
             reviewCount,
             " review"
           ] }),
-          incompleteCount > 0 && /* @__PURE__ */ jsxs44("span", { children: [
+          incompleteCount > 0 && /* @__PURE__ */ jsxs43("span", { children: [
             ", ",
             incompleteCount,
             " incomplete"
           ] }),
-          skipped.length > 0 && /* @__PURE__ */ jsxs44("span", { children: [
+          skipped.length > 0 && /* @__PURE__ */ jsxs43("span", { children: [
             " \xB7 ",
             skipped.length,
             " row",
@@ -136180,8 +136195,8 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 6 }, children: [
-        /* @__PURE__ */ jsx48(
+      /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 6 }, children: [
+        /* @__PURE__ */ jsx47(
           "button",
           {
             onClick: onExport,
@@ -136189,7 +136204,7 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
             children: "\u2B07 Export Results"
           }
         ),
-        /* @__PURE__ */ jsx48(
+        /* @__PURE__ */ jsx47(
           "button",
           {
             onClick: onClear,
@@ -136199,68 +136214,68 @@ function BulkResultsCard({ rows, skipped, onExport, onClear }) {
         )
       ] })
     ] }),
-    /* @__PURE__ */ jsx48("div", { style: { overflowX: "auto" }, children: /* @__PURE__ */ jsxs44("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 }, children: [
-      /* @__PURE__ */ jsx48("thead", { children: /* @__PURE__ */ jsx48("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: BULK_RESULT_COLUMNS.map((c) => /* @__PURE__ */ jsx48("th", { style: { textAlign: c.align || "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap", minWidth: c.key === "customer" ? 160 : c.key === "product" ? 170 : void 0 }, children: c.label }, c.key)) }) }),
-      /* @__PURE__ */ jsx48("tbody", { children: rows.map((r) => {
+    /* @__PURE__ */ jsx47("div", { style: { overflowX: "auto" }, children: /* @__PURE__ */ jsxs43("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 }, children: [
+      /* @__PURE__ */ jsx47("thead", { children: /* @__PURE__ */ jsx47("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: BULK_RESULT_COLUMNS.map((c) => /* @__PURE__ */ jsx47("th", { style: { textAlign: c.align || "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap", minWidth: c.key === "customer" ? 160 : c.key === "product" ? 170 : void 0 }, children: c.label }, c.key)) }) }),
+      /* @__PURE__ */ jsx47("tbody", { children: rows.map((r) => {
         const res = r._result;
-        return /* @__PURE__ */ jsxs44("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
-          /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600, minWidth: 160, maxWidth: 220 }, children: r.customerName || "\u2014" }),
-          /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", color: C.t2, minWidth: 170, maxWidth: 240 }, children: r.productName || "\u2014" }),
-          res ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: res.q }),
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.sp) }),
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.cogs) }),
-            /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+        return /* @__PURE__ */ jsxs43("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
+          /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600, minWidth: 160, maxWidth: 220 }, children: r.customerName || "\u2014" }),
+          /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", color: C.t2, minWidth: 170, maxWidth: 240 }, children: r.productName || "\u2014" }),
+          res ? /* @__PURE__ */ jsxs43(Fragment22, { children: [
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: res.q }),
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.sp) }),
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.cogs) }),
+            /* @__PURE__ */ jsxs43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               "\u2212",
               fmtSigned(res.totalLogistics)
             ] }),
-            /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+            /* @__PURE__ */ jsxs43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               "\u2212",
               fmtSigned(res.totalSoftware)
             ] }),
-            /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+            /* @__PURE__ */ jsxs43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               "\u2212",
               fmtSigned(res.totalSellingIncentive)
             ] }),
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: res.asset > 0 ? `\u2212${fmtSigned(res.asset)}` : "\u2014" }),
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.totalSale) }),
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(res.profit) }),
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.profit / res.q) }),
-            /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profitPct < 0 ? C.red.tx : C.t1 }, children: [
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: res.asset > 0 ? `\u2212${fmtSigned(res.asset)}` : "\u2014" }),
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.totalSale) }),
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(res.profit) }),
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(res.profit / res.q) }),
+            /* @__PURE__ */ jsxs43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: res.profitPct < 0 ? C.red.tx : C.t1 }, children: [
               res.profitPct.toFixed(1),
               "%"
             ] }),
-            /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+            /* @__PURE__ */ jsxs43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
               (parseFloat(r.minProfitPct) || DEFAULT_MIN_PROFIT_PCT).toFixed(0),
               "%"
             ] }),
-            /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", color: C.t3, fontSize: 11 }, children: [
+            /* @__PURE__ */ jsxs43("td", { style: { padding: "7px 8px", textAlign: "right", color: C.t3, fontSize: 11 }, children: [
               r.logisticsMode === "ftlPtl" ? "FTL/PTL" : "Courier",
               res.weight != null && !isNaN(res.weight) ? ` \xB7 ${res.weight}kg` : ""
             ] }),
-            /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right" }, children: /* @__PURE__ */ jsx48("span", { style: { fontSize: 10.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: res.approved ? C.green.bg : C.red.bg, color: res.approved ? C.green.tx : C.red.tx, whiteSpace: "nowrap" }, children: res.approved ? "\u2713 APPROVE" : "\u26A0 REVIEW" }) })
-          ] }) : /* @__PURE__ */ jsx48("td", { colSpan: BULK_RESULT_COLUMNS.length - 2, style: { padding: "7px 8px", textAlign: "right", color: C.amber.tx, fontStyle: "italic" }, children: "Incomplete inputs \u2014 check Qty/SP/COGS" })
+            /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right" }, children: /* @__PURE__ */ jsx47("span", { style: { fontSize: 10.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: res.approved ? C.green.bg : C.red.bg, color: res.approved ? C.green.tx : C.red.tx, whiteSpace: "nowrap" }, children: res.approved ? "\u2713 APPROVE" : "\u26A0 REVIEW" }) })
+          ] }) : /* @__PURE__ */ jsx47("td", { colSpan: BULK_RESULT_COLUMNS.length - 2, style: { padding: "7px 8px", textAlign: "right", color: C.amber.tx, fontStyle: "italic" }, children: "Incomplete inputs \u2014 check Qty/SP/COGS" })
         ] }, r._line);
       }) })
     ] }) }),
-    /* @__PURE__ */ jsx48("div", { style: { fontSize: 10.5, color: C.t3 }, children: `Decision checked against each row's own Minimum Acceptable Profit % (the "Min %" column) \u2014 different rows in the same file can carry different bars.` })
+    /* @__PURE__ */ jsx47("div", { style: { fontSize: 10.5, color: C.t3 }, children: `Decision checked against each row's own Minimum Acceptable Profit % (the "Min %" column) \u2014 different rows in the same file can carry different bars.` })
   ] });
 }
 function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = null }) {
-  const [sndRateSlabs, setSndRateSlabs] = useState35(null);
-  useEffect27(() => {
+  const [sndRateSlabs, setSndRateSlabs] = useState34(null);
+  useEffect26(() => {
     loadSndRates3().then(setSndRateSlabs);
   }, []);
-  const [customerName, setCustomerName] = useState35("");
+  const [customerName, setCustomerName] = useState34("");
   const emptyLine = () => ({ _key: Math.random().toString(36).slice(2), productName: "", productKey: null, qty: "", sellingPrice: "", cogsPerUnit: "", weightKg: "" });
-  const [lines, setLines] = useState35([emptyLine()]);
+  const [lines, setLines] = useState34([emptyLine()]);
   const updateLine = (key, patch) => setLines((ls) => ls.map((l) => l._key === key ? { ...l, ...patch } : l));
   const addLine = () => {
     const l = emptyLine();
     setLines((ls) => [...ls, l]);
     setOpenLine(l._key);
   };
-  const [openLine, setOpenLine] = useState35(null);
+  const [openLine, setOpenLine] = useState34(null);
   const removeLine = (key) => setLines((ls) => ls.length > 1 ? ls.filter((l) => l._key !== key) : ls);
   const applyProductToLine = (key, p) => updateLine(key, {
     productName: p.name,
@@ -136268,12 +136283,12 @@ function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = nul
     cogsPerUnit: Math.round(p.cogsPerUnit * 100) / 100,
     weightKg: p.weightKg != null ? Math.round(p.weightKg * 100) / 100 : ""
   });
-  const [softwareCostPerUnit, setSoftwareCostPerUnit] = useState35(DEFAULT_SOFTWARE_COST_PER_UNIT);
-  const [sellingIncentivePct, setSellingIncentivePct] = useState35(DEFAULT_SELLING_INCENTIVE_PCT);
-  const [assetCost, setAssetCost] = useState35("");
-  const [minProfitPct, setMinProfitPct] = useState35(DEFAULT_MIN_PROFIT_PCT);
-  const [logisticsMode, setLogisticsMode] = useState35("courier");
-  const [ftlPtlTotalCost, setFtlPtlTotalCost] = useState35("");
+  const [softwareCostPerUnit, setSoftwareCostPerUnit] = useState34(DEFAULT_SOFTWARE_COST_PER_UNIT);
+  const [sellingIncentivePct, setSellingIncentivePct] = useState34(DEFAULT_SELLING_INCENTIVE_PCT);
+  const [assetCost, setAssetCost] = useState34("");
+  const [minProfitPct, setMinProfitPct] = useState34(DEFAULT_MIN_PROFIT_PCT);
+  const [logisticsMode, setLogisticsMode] = useState34("courier");
+  const [ftlPtlTotalCost, setFtlPtlTotalCost] = useState34("");
   const resetForm = () => {
     setCustomerName("");
     setLines([emptyLine()]);
@@ -136284,7 +136299,7 @@ function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = nul
     setLogisticsMode("courier");
     setFtlPtlTotalCost("");
   };
-  useEffect27(() => {
+  useEffect26(() => {
     if (!phone) return;
     const snap = { customerName, lines, softwareCostPerUnit, sellingIncentivePct, assetCost, minProfitPct, logisticsMode, ftlPtlTotalCost };
     setPnlToolReset(() => {
@@ -136303,10 +136318,10 @@ function POApprovalChecker({ productGroups = [], phone = false, offlineCm1 = nul
     return () => setPnlToolReset(null);
   }, [phone, customerName, lines, softwareCostPerUnit, sellingIncentivePct, assetCost, minProfitPct, logisticsMode, ftlPtlTotalCost]);
   const isFormDirty = customerName !== "" || lines.length > 1 || lines.some((l) => l.productName || l.qty || l.sellingPrice || l.cogsPerUnit || l.weightKg) || softwareCostPerUnit !== DEFAULT_SOFTWARE_COST_PER_UNIT || sellingIncentivePct !== DEFAULT_SELLING_INCENTIVE_PCT || assetCost !== "" || minProfitPct !== DEFAULT_MIN_PROFIT_PCT || logisticsMode !== "courier" || ftlPtlTotalCost !== "";
-  const bulkFileInput = useRef24(null);
-  const [bulkRows, setBulkRows] = useState35(null);
-  const [bulkSkipped, setBulkSkipped] = useState35([]);
-  const [bulkError, setBulkError] = useState35(null);
+  const bulkFileInput = useRef23(null);
+  const [bulkRows, setBulkRows] = useState34(null);
+  const [bulkSkipped, setBulkSkipped] = useState34([]);
+  const [bulkError, setBulkError] = useState34(null);
   const handleBulkUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -136378,26 +136393,26 @@ Process the other ${good.length} row(s)?`)) return;
     { lines, softwareCostPerUnit, sellingIncentivePct, assetCost, minProfitPct, logisticsMode, ftlPtlTotalCost },
     sndRateSlabs
   ), [lines, softwareCostPerUnit, sellingIncentivePct, assetCost, sndRateSlabs, minProfitPct, logisticsMode, ftlPtlTotalCost]);
-  return /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
-    /* @__PURE__ */ jsx48("style", { children: `
+  return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
+    /* @__PURE__ */ jsx47("style", { children: `
         input.pnl-no-spinner::-webkit-outer-spin-button,
         input.pnl-no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input.pnl-no-spinner { -moz-appearance: textfield; }
       ` }),
-    phone ? /* @__PURE__ */ jsx48(
+    phone ? /* @__PURE__ */ jsx47(
       ToolIntro,
       {
         title: "PO Approval",
         short: "Enter the PO's products and costs to check its profit % against your minimum.",
         long: "Enter a PO's Qty, Selling Price, and costs to check whether its profit % clears your minimum bar before approving. Freight and fulfilment come from each product's weight slab, or one truck cost (FTL / PTL) split by weight."
       }
-    ) : /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10, maxWidth: 1220 }, children: [
-      /* @__PURE__ */ jsxs44("div", { children: [
-        /* @__PURE__ */ jsx48("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "PO Approval Checker" }),
-        /* @__PURE__ */ jsx48("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Enter a PO's Qty, Selling Price, and costs to check whether its profit% clears your minimum bar before approving." })
+    ) : /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10, maxWidth: 1220 }, children: [
+      /* @__PURE__ */ jsxs43("div", { children: [
+        /* @__PURE__ */ jsx47("div", { style: { fontSize: 18, fontWeight: 800, color: C.t1, letterSpacing: -0.2 }, children: "PO Approval Checker" }),
+        /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.t3, marginTop: 2 }, children: "Enter a PO's Qty, Selling Price, and costs to check whether its profit% clears your minimum bar before approving." })
       ] }),
-      /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 6 }, children: [
-        /* @__PURE__ */ jsx48(
+      /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 6 }, children: [
+        /* @__PURE__ */ jsx47(
           "button",
           {
             onClick: downloadBulkPOTemplate,
@@ -136405,7 +136420,7 @@ Process the other ${good.length} row(s)?`)) return;
             children: "\u2B07 Download Bulk Template"
           }
         ),
-        /* @__PURE__ */ jsx48(
+        /* @__PURE__ */ jsx47(
           "button",
           {
             onClick: () => bulkFileInput.current?.click(),
@@ -136413,23 +136428,23 @@ Process the other ${good.length} row(s)?`)) return;
             children: "\u2B06 Upload Bulk POs"
           }
         ),
-        /* @__PURE__ */ jsx48("input", { ref: bulkFileInput, type: "file", accept: ".xlsx,.xls,.csv", onChange: handleBulkUpload, style: { display: "none" } })
+        /* @__PURE__ */ jsx47("input", { ref: bulkFileInput, type: "file", accept: ".xlsx,.xls,.csv", onChange: handleBulkUpload, style: { display: "none" } })
       ] })
     ] }),
-    phone && /* @__PURE__ */ jsx48("div", { style: { fontSize: 12.5, color: C.m.muted }, children: "Bulk upload is available on laptop." }),
-    bulkError && /* @__PURE__ */ jsxs44("div", { style: { fontSize: 12.5, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
+    phone && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.m.muted }, children: "Bulk upload is available on laptop." }),
+    bulkError && /* @__PURE__ */ jsxs43("div", { style: { fontSize: 12.5, color: C.red.tx, background: C.red.bg, border: `1px solid ${C.red.bd}`, borderRadius: 10, padding: "10px 14px" }, children: [
       "Upload failed: ",
       bulkError
     ] }),
-    bulkRows && /* @__PURE__ */ jsx48(BulkResultsCard, { rows: bulkRows, skipped: bulkSkipped, onExport: exportBulkResults, onClear: () => {
+    bulkRows && /* @__PURE__ */ jsx47(BulkResultsCard, { rows: bulkRows, skipped: bulkSkipped, onExport: exportBulkResults, onClear: () => {
       setBulkRows(null);
       setBulkSkipped([]);
     } }),
-    /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch", maxWidth: 1220 }, children: [
-      /* @__PURE__ */ jsx48("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs44(Card6, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
-        /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-          /* @__PURE__ */ jsx48(SectionLabel4, { children: "PO Details" }),
-          isFormDirty && !phone && /* @__PURE__ */ jsx48(
+    /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch", maxWidth: 1220 }, children: [
+      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 340px", display: "flex", minWidth: 0 }, children: /* @__PURE__ */ jsxs43(Card6, { style: { flex: 1, gap: 14, padding: 16, minWidth: 0 }, children: [
+        /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+          /* @__PURE__ */ jsx47(SectionLabel4, { children: "PO Details" }),
+          isFormDirty && !phone && /* @__PURE__ */ jsx47(
             "button",
             {
               onClick: () => {
@@ -136440,9 +136455,9 @@ Process the other ${good.length} row(s)?`)) return;
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs44("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ jsx48("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Customer / Party" }),
-          /* @__PURE__ */ jsx48(
+        /* @__PURE__ */ jsxs43("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+          /* @__PURE__ */ jsx47("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: "Customer / Party" }),
+          /* @__PURE__ */ jsx47(
             "input",
             {
               value: customerName,
@@ -136452,48 +136467,48 @@ Process the other ${good.length} row(s)?`)) return;
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
-          /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsxs44("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
+        /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
+          /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsxs43("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
               "Products ",
               lines.length > 1 ? `(${lines.length} \u2014 sharing one Freight/Asset Cost below)` : ""
             ] }),
-            !phone && /* @__PURE__ */ jsx48("button", { onClick: addLine, style: { fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border2}`, background: "#fff", color: C.acd, cursor: "pointer" }, children: "+ Add Product" })
+            !phone && /* @__PURE__ */ jsx47("button", { onClick: addLine, style: { fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border2}`, background: "#fff", color: C.acd, cursor: "pointer" }, children: "+ Add Product" })
           ] }),
           lines.map((line, i) => {
             const isOpen = !phone || (openLine ?? lines[lines.length - 1]._key) === line._key;
             const summary = [`Product ${i + 1}`, line.productName || null, line.qty && line.sellingPrice ? `${line.qty} \xD7 \u20B9${Number(line.sellingPrice).toLocaleString("en-IN")}` : null].filter(Boolean).join(" \xB7 ");
-            if (!isOpen) return /* @__PURE__ */ jsxs44(
+            if (!isOpen) return /* @__PURE__ */ jsxs43(
               "button",
               {
                 type: "button",
                 onClick: () => setOpenLine(line._key),
                 style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 48, padding: "0 12px", borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg, color: C.m.ink, fontSize: 13.5, fontWeight: 600, fontFamily: "var(--font)", textAlign: "left", cursor: "pointer" },
                 children: [
-                  /* @__PURE__ */ jsx48("span", { style: { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: summary }),
-                  /* @__PURE__ */ jsx48("span", { "aria-hidden": "true", style: { color: C.m.muted }, children: "\u25BE" })
+                  /* @__PURE__ */ jsx47("span", { style: { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: summary }),
+                  /* @__PURE__ */ jsx47("span", { "aria-hidden": "true", style: { color: C.m.muted }, children: "\u25BE" })
                 ]
               },
               line._key
             );
-            return /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg }, children: [
-              /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-                /* @__PURE__ */ jsx48("span", { style: { fontSize: phone ? 12 : 10.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: phone ? summary : `Product ${i + 1}` }),
-                lines.length > 1 && /* @__PURE__ */ jsx48("button", { onClick: () => removeLine(line._key), style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, background: "none", border: "none", cursor: "pointer", padding: "2px 4px" }, children: "\u2715 Remove" })
+            return /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg }, children: [
+              /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+                /* @__PURE__ */ jsx47("span", { style: { fontSize: phone ? 12 : 10.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: phone ? summary : `Product ${i + 1}` }),
+                lines.length > 1 && /* @__PURE__ */ jsx47("button", { onClick: () => removeLine(line._key), style: { fontSize: 10.5, fontWeight: 700, color: C.red.tx, background: "none", border: "none", cursor: "pointer", padding: "2px 4px" }, children: "\u2715 Remove" })
               ] }),
-              /* @__PURE__ */ jsx48(ProductPicker2, { productGroups, onApply: (p) => applyProductToLine(line._key, p) }),
-              line.productName && /* @__PURE__ */ jsx48("div", { style: { fontSize: 12, fontWeight: 700, color: C.t1 }, children: line.productName }),
-              /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-                /* @__PURE__ */ jsx48(NumField3, { label: "Qty", value: line.qty, onChange: (v) => updateLine(line._key, { qty: v }), min: 1, step: 1 }),
-                /* @__PURE__ */ jsx48(NumField3, { label: "Selling Price", value: line.sellingPrice, onChange: (v) => updateLine(line._key, { sellingPrice: v }), prefix: "\u20B9", step: 1 })
+              /* @__PURE__ */ jsx47(ProductPicker2, { productGroups, onApply: (p) => applyProductToLine(line._key, p) }),
+              line.productName && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12, fontWeight: 700, color: C.t1 }, children: line.productName }),
+              /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+                /* @__PURE__ */ jsx47(NumField3, { label: "Qty", value: line.qty, onChange: (v) => updateLine(line._key, { qty: v }), min: 1, step: 1 }),
+                /* @__PURE__ */ jsx47(NumField3, { label: "Selling Price", value: line.sellingPrice, onChange: (v) => updateLine(line._key, { sellingPrice: v }), prefix: "\u20B9", step: 1 })
               ] }),
-              /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
-                /* @__PURE__ */ jsx48(NumField3, { label: "COGS / Unit", value: line.cogsPerUnit, onChange: (v) => updateLine(line._key, { cogsPerUnit: v }), prefix: "\u20B9", step: 0.01 }),
-                /* @__PURE__ */ jsx48(NumField3, { label: "Weight Slab", value: line.weightKg, onChange: (v) => updateLine(line._key, { weightKg: v }), suffix: "kg/unit", step: 0.1 })
+              /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }, children: [
+                /* @__PURE__ */ jsx47(NumField3, { label: "COGS / Unit", value: line.cogsPerUnit, onChange: (v) => updateLine(line._key, { cogsPerUnit: v }), prefix: "\u20B9", step: 0.01 }),
+                /* @__PURE__ */ jsx47(NumField3, { label: "Weight Slab", value: line.weightKg, onChange: (v) => updateLine(line._key, { weightKg: v }), suffix: "kg/unit", step: 0.1 })
               ] })
             ] }, line._key);
           }),
-          phone && /* @__PURE__ */ jsx48(
+          phone && /* @__PURE__ */ jsx47(
             "button",
             {
               type: "button",
@@ -136503,14 +136518,14 @@ Process the other ${good.length} row(s)?`)) return;
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
-          /* @__PURE__ */ jsxs44("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsxs44("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
+        /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
+          /* @__PURE__ */ jsxs43("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsxs43("span", { style: { fontSize: 11.5, fontWeight: 600, color: C.t2 }, children: [
               "Freight ",
               lines.length > 1 ? "(shared across all products)" : ""
             ] }),
-            !phone && /* @__PURE__ */ jsxs44("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3 }, children: [
-              /* @__PURE__ */ jsx48(
+            !phone && /* @__PURE__ */ jsxs43("div", { style: { display: "flex", gap: 4, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: 3 }, children: [
+              /* @__PURE__ */ jsx47(
                 "button",
                 {
                   onClick: () => setLogisticsMode("courier"),
@@ -136518,7 +136533,7 @@ Process the other ${good.length} row(s)?`)) return;
                   children: "Per-Unit Courier"
                 }
               ),
-              /* @__PURE__ */ jsx48(
+              /* @__PURE__ */ jsx47(
                 "button",
                 {
                   onClick: () => setLogisticsMode("ftlPtl"),
@@ -136528,25 +136543,25 @@ Process the other ${good.length} row(s)?`)) return;
               )
             ] })
           ] }),
-          phone && /* @__PURE__ */ jsx48(SegmentToggle, { options: [{ id: "courier", label: "Per-unit courier" }, { id: "ftlPtl", label: "FTL / PTL" }], value: logisticsMode, onChange: setLogisticsMode, label: "Freight", full: true }),
-          logisticsMode === "ftlPtl" ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
-            /* @__PURE__ */ jsx48(NumField3, { label: "Truck Cost (whole shipment, one-time)", value: ftlPtlTotalCost, onChange: setFtlPtlTotalCost, prefix: "\u20B9", step: 100 }),
-            /* @__PURE__ */ jsx48("div", { style: { fontSize: 11, color: C.t3 }, children: lines.length > 1 ? "Split across products by weight share (qty \xD7 weight \xF7 total shipment weight), then divided by each product's own qty for an effective per-unit freight. Fulfilment is still added separately, per product, from the weight-slab rate card." : "Divided evenly across Qty for an effective per-unit freight cost. Fulfilment is still added separately from the weight-slab rate card above." })
-          ] }) : /* @__PURE__ */ jsx48("div", { style: { fontSize: 11, color: C.t3 }, children: "Forward freight + Fulfilment looked up automatically from each product's own Weight Slab." })
+          phone && /* @__PURE__ */ jsx47(SegmentToggle, { options: [{ id: "courier", label: "Per-unit courier" }, { id: "ftlPtl", label: "FTL / PTL" }], value: logisticsMode, onChange: setLogisticsMode, label: "Freight", full: true }),
+          logisticsMode === "ftlPtl" ? /* @__PURE__ */ jsxs43(Fragment22, { children: [
+            /* @__PURE__ */ jsx47(NumField3, { label: "Truck Cost (whole shipment, one-time)", value: ftlPtlTotalCost, onChange: setFtlPtlTotalCost, prefix: "\u20B9", step: 100 }),
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3 }, children: lines.length > 1 ? "Split across products by weight share (qty \xD7 weight \xF7 total shipment weight), then divided by each product's own qty for an effective per-unit freight. Fulfilment is still added separately, per product, from the weight-slab rate card." : "Divided evenly across Qty for an effective per-unit freight cost. Fulfilment is still added separately from the weight-slab rate card above." })
+          ] }) : /* @__PURE__ */ jsx47("div", { style: { fontSize: 11, color: C.t3 }, children: "Forward freight + Fulfilment looked up automatically from each product's own Weight Slab." })
         ] }),
-        /* @__PURE__ */ jsx48(NumField3, { label: "Software Cost", value: softwareCostPerUnit, onChange: setSoftwareCostPerUnit, prefix: "\u20B9", suffix: "/ unit", step: 0.5 }),
-        /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
-          /* @__PURE__ */ jsx48(NumField3, { label: "Selling Incentive", value: sellingIncentivePct, onChange: setSellingIncentivePct, suffix: "% of SP", step: 0.5 }),
-          /* @__PURE__ */ jsx48(NumField3, { label: "Asset Cost (one-time)", value: assetCost, onChange: setAssetCost, prefix: "\u20B9", step: 1 })
+        /* @__PURE__ */ jsx47(NumField3, { label: "Software Cost", value: softwareCostPerUnit, onChange: setSoftwareCostPerUnit, prefix: "\u20B9", suffix: "/ unit", step: 0.5 }),
+        /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }, children: [
+          /* @__PURE__ */ jsx47(NumField3, { label: "Selling Incentive", value: sellingIncentivePct, onChange: setSellingIncentivePct, suffix: "% of SP", step: 0.5 }),
+          /* @__PURE__ */ jsx47(NumField3, { label: "Asset Cost (one-time)", value: assetCost, onChange: setAssetCost, prefix: "\u20B9", step: 1 })
         ] }),
-        /* @__PURE__ */ jsx48(NumField3, { label: "Minimum Acceptable Profit %", value: minProfitPct, onChange: setMinProfitPct, suffix: "%", step: 0.5 }),
-        !result ? /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: "Enter Qty, Selling Price, and COGS/Unit for at least one product to check this PO." }) : null
+        /* @__PURE__ */ jsx47(NumField3, { label: "Minimum Acceptable Profit %", value: minProfitPct, onChange: setMinProfitPct, suffix: "%", step: 0.5 }),
+        !result ? /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 14px" }, children: "Enter Qty, Selling Price, and COGS/Unit for at least one product to check this PO." }) : null
       ] }) }),
-      /* @__PURE__ */ jsx48("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
-        phone ? /* @__PURE__ */ jsxs44("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }, children: [
-          /* @__PURE__ */ jsx48("div", { style: { fontSize: 12, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
-          /* @__PURE__ */ jsx48("div", { style: { fontSize: 30, fontWeight: 800, color: result.profitPct < 0 ? C.m.down : C.m.ink, fontVariantNumeric: "tabular-nums" }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" }),
-          /* @__PURE__ */ jsxs44("div", { role: "status", style: {
+      /* @__PURE__ */ jsx47("div", { style: { flex: phone ? "1 1 100%" : "1 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }, children: result ? /* @__PURE__ */ jsxs43(Fragment22, { children: [
+        phone ? /* @__PURE__ */ jsxs43("div", { style: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }, children: [
+          /* @__PURE__ */ jsx47("div", { style: { fontSize: 12, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
+          /* @__PURE__ */ jsx47("div", { style: { fontSize: 30, fontWeight: 800, color: result.profitPct < 0 ? C.m.down : C.m.ink, fontVariantNumeric: "tabular-nums" }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" }),
+          /* @__PURE__ */ jsxs43("div", { role: "status", style: {
             display: "flex",
             alignItems: "center",
             gap: 8,
@@ -136558,35 +136573,35 @@ Process the other ${good.length} row(s)?`)) return;
             fontSize: 14,
             fontWeight: 700
           }, children: [
-            /* @__PURE__ */ jsx48("span", { "aria-hidden": "true", children: result.approved ? "\u2713" : "\u26A0" }),
-            /* @__PURE__ */ jsx48("span", { children: result.approved ? `APPROVE \xB7 clears ${minProfitPct}% minimum` : `REVIEW \xB7 below ${minProfitPct}% minimum` })
+            /* @__PURE__ */ jsx47("span", { "aria-hidden": "true", children: result.approved ? "\u2713" : "\u26A0" }),
+            /* @__PURE__ */ jsx47("span", { children: result.approved ? `APPROVE \xB7 clears ${minProfitPct}% minimum` : `REVIEW \xB7 below ${minProfitPct}% minimum` })
           ] }),
-          /* @__PURE__ */ jsxs44("div", { style: { fontSize: 13, color: C.m.muted, marginTop: 8, fontVariantNumeric: "tabular-nums" }, children: [
+          /* @__PURE__ */ jsxs43("div", { style: { fontSize: 13, color: C.m.muted, marginTop: 8, fontVariantNumeric: "tabular-nums" }, children: [
             "Profit ",
             fmtSigned(result.profit),
             " on ",
             fmtSigned(result.totalSale),
             " sale"
           ] }),
-          usualCm1.length > 0 && /* @__PURE__ */ jsx48("div", { style: { fontSize: 12.5, color: C.m.muted, marginTop: 4 }, children: usualCm1.length === 1 && lines.length === 1 ? /* @__PURE__ */ jsxs44(Fragment22, { children: [
+          usualCm1.length > 0 && /* @__PURE__ */ jsx47("div", { style: { fontSize: 12.5, color: C.m.muted, marginTop: 4 }, children: usualCm1.length === 1 && lines.length === 1 ? /* @__PURE__ */ jsxs43(Fragment22, { children: [
             "This product's usual CM1 on Offline: ",
-            /* @__PURE__ */ jsxs44("b", { style: { color: C.m.ink }, children: [
+            /* @__PURE__ */ jsxs43("b", { style: { color: C.m.ink }, children: [
               usualCm1[0].pct.toFixed(1),
               "%"
             ] })
-          ] }) : /* @__PURE__ */ jsxs44(Fragment22, { children: [
+          ] }) : /* @__PURE__ */ jsxs43(Fragment22, { children: [
             "Usual CM1 on Offline: ",
-            usualCm1.map((u, i) => /* @__PURE__ */ jsxs44("span", { children: [
+            usualCm1.map((u, i) => /* @__PURE__ */ jsxs43("span", { children: [
               i ? " \xB7 " : "",
               u.name,
               " ",
-              /* @__PURE__ */ jsxs44("b", { style: { color: C.m.ink }, children: [
+              /* @__PURE__ */ jsxs43("b", { style: { color: C.m.ink }, children: [
                 u.pct.toFixed(1),
                 "%"
               ] })
             ] }, u.name))
           ] }) })
-        ] }) : /* @__PURE__ */ jsxs44("div", { style: {
+        ] }) : /* @__PURE__ */ jsxs43("div", { style: {
           background: result.approved ? "linear-gradient(135deg, #fff 55%, #f0fdf4 100%)" : "linear-gradient(135deg, #fff 55%, #fef2f2 100%)",
           border: `1px solid ${C.border}`,
           borderRadius: 14,
@@ -136597,32 +136612,32 @@ Process the other ${good.length} row(s)?`)) return;
           flexWrap: "wrap",
           gap: 16
         }, children: [
-          /* @__PURE__ */ jsxs44("div", { children: [
-            /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
-            /* @__PURE__ */ jsx48("div", { style: { fontSize: 28, fontWeight: 800, color: result.profitPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" })
+          /* @__PURE__ */ jsxs43("div", { children: [
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, fontWeight: 700, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }, children: "Profit %" }),
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 28, fontWeight: 800, color: result.profitPct < 0 ? C.red.tx : C.t1, marginTop: 4 }, children: result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014" })
           ] }),
-          /* @__PURE__ */ jsxs44("div", { style: { textAlign: "right" }, children: [
-            /* @__PURE__ */ jsxs44("div", { style: { fontSize: 11, color: C.t3 }, children: [
+          /* @__PURE__ */ jsxs43("div", { style: { textAlign: "right" }, children: [
+            /* @__PURE__ */ jsxs43("div", { style: { fontSize: 11, color: C.t3 }, children: [
               "Profit: ",
               fmtSigned(result.profit),
               " on Total Sale ",
               fmtSigned(result.totalSale)
             ] }),
-            /* @__PURE__ */ jsx48("div", { style: { fontSize: 15, fontWeight: 800, color: result.approved ? C.green.tx : C.red.tx, marginTop: 2 }, children: result.approved ? `\u2713 APPROVE \u2014 clears ${minProfitPct}% minimum` : `\u26A0 REVIEW \u2014 below ${minProfitPct}% minimum` })
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 15, fontWeight: 800, color: result.approved ? C.green.tx : C.red.tx, marginTop: 2 }, children: result.approved ? `\u2713 APPROVE \u2014 clears ${minProfitPct}% minimum` : `\u26A0 REVIEW \u2014 below ${minProfitPct}% minimum` })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs44(Card6, { style: { gap: 14, padding: 18 }, children: [
-          /* @__PURE__ */ jsxs44("div", { children: [
-            /* @__PURE__ */ jsxs44(SectionLabel4, { children: [
+        /* @__PURE__ */ jsxs43(Card6, { style: { gap: 14, padding: 18 }, children: [
+          /* @__PURE__ */ jsxs43("div", { children: [
+            /* @__PURE__ */ jsxs43(SectionLabel4, { children: [
               "PO Breakdown",
               result.lines.length > 1 ? ` \u2014 ${result.lines.length} products` : ""
             ] }),
-            customerName && /* @__PURE__ */ jsx48("div", { style: { fontSize: 13.5, fontWeight: 700, color: C.t1, marginTop: 4 }, children: customerName })
+            customerName && /* @__PURE__ */ jsx47("div", { style: { fontSize: 13.5, fontWeight: 700, color: C.t1, marginTop: 4 }, children: customerName })
           ] }),
-          /* @__PURE__ */ jsx48(CostBar2, { label: "Total Sale", sub: `${result.q} units across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: result.totalSale, scaleMax: result.totalSale, tone: "sale" }),
-          /* @__PURE__ */ jsxs44("div", { style: { display: "flex", flexDirection: "column", gap: 10, ...phone ? {} : { paddingLeft: 2, borderLeft: `2px solid ${C.border}`, marginLeft: 2 } }, children: [
-            /* @__PURE__ */ jsx48(CostBar2, { label: "COGS", sub: `Across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: -result.totalCogs, scaleMax: result.totalSale }),
-            /* @__PURE__ */ jsx48(
+          /* @__PURE__ */ jsx47(CostBar2, { label: "Total Sale", sub: `${result.q} units across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: result.totalSale, scaleMax: result.totalSale, tone: "sale" }),
+          /* @__PURE__ */ jsxs43("div", { style: { display: "flex", flexDirection: "column", gap: 10, ...phone ? {} : { paddingLeft: 2, borderLeft: `2px solid ${C.border}`, marginLeft: 2 } }, children: [
+            /* @__PURE__ */ jsx47(CostBar2, { label: "COGS", sub: `Across ${result.lines.length} product${result.lines.length === 1 ? "" : "s"}`, value: -result.totalCogs, scaleMax: result.totalSale }),
+            /* @__PURE__ */ jsx47(
               CostBar2,
               {
                 label: "Logistics & Fulfilment",
@@ -136631,42 +136646,42 @@ Process the other ${good.length} row(s)?`)) return;
                 scaleMax: result.totalSale
               }
             ),
-            /* @__PURE__ */ jsx48(CostBar2, { label: "Software Cost", sub: `${result.q} units \xD7 ${fmtSigned(softwareCostPerUnit)}`, value: -result.totalSoftware, scaleMax: result.totalSale }),
-            /* @__PURE__ */ jsx48(CostBar2, { label: "Selling Incentive", sub: `${sellingIncentivePct}% of SP, per product`, value: -result.totalSellingIncentive, scaleMax: result.totalSale }),
-            result.asset > 0 && /* @__PURE__ */ jsx48(CostBar2, { label: "Asset Cost", sub: "one-time, shared across the whole PO", value: -result.asset, scaleMax: result.totalSale })
+            /* @__PURE__ */ jsx47(CostBar2, { label: "Software Cost", sub: `${result.q} units \xD7 ${fmtSigned(softwareCostPerUnit)}`, value: -result.totalSoftware, scaleMax: result.totalSale }),
+            /* @__PURE__ */ jsx47(CostBar2, { label: "Selling Incentive", sub: `${sellingIncentivePct}% of SP, per product`, value: -result.totalSellingIncentive, scaleMax: result.totalSale }),
+            result.asset > 0 && /* @__PURE__ */ jsx47(CostBar2, { label: "Asset Cost", sub: "one-time, shared across the whole PO", value: -result.asset, scaleMax: result.totalSale })
           ] }),
-          /* @__PURE__ */ jsx48(CostBar2, { label: "Profit", value: result.profit, scaleMax: result.totalSale, tone: "total", negative: result.profit < 0 }),
-          !result.hasWeightRate && /* @__PURE__ */ jsx48("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 12px" }, children: logisticsMode === "ftlPtl" ? "Enter the Truck Cost above to include freight \u2014 fulfilment still needs a matching Weight Slab on every product too. Profit shown above excludes logistics until all are entered." : "No weight slab matched on one or more products \u2014 enter Weight (kg/unit) above to include real logistics/fulfilment cost. Profit shown above excludes logistics until then." }),
-          /* @__PURE__ */ jsxs44("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx48(KpiTile4, { label: "Profit / Unit", value: fmtSigned(result.profit / result.q), negative: result.profit < 0 }),
-            /* @__PURE__ */ jsx48(KpiTile4, { label: "Total Cost", value: fmtSigned(result.totalCost) }),
-            /* @__PURE__ */ jsx48(KpiTile4, { label: "Total Sale", value: fmtSigned(result.totalSale) }),
-            /* @__PURE__ */ jsx48(KpiTile4, { label: "Total Units", value: result.q })
+          /* @__PURE__ */ jsx47(CostBar2, { label: "Profit", value: result.profit, scaleMax: result.totalSale, tone: "total", negative: result.profit < 0 }),
+          !result.hasWeightRate && /* @__PURE__ */ jsx47("div", { style: { fontSize: 11.5, color: C.amber.tx, background: C.amber.bg, border: `1px solid ${C.amber.bd}`, borderRadius: 10, padding: "10px 12px" }, children: logisticsMode === "ftlPtl" ? "Enter the Truck Cost above to include freight \u2014 fulfilment still needs a matching Weight Slab on every product too. Profit shown above excludes logistics until all are entered." : "No weight slab matched on one or more products \u2014 enter Weight (kg/unit) above to include real logistics/fulfilment cost. Profit shown above excludes logistics until then." }),
+          /* @__PURE__ */ jsxs43("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx47(KpiTile4, { label: "Profit / Unit", value: fmtSigned(result.profit / result.q), negative: result.profit < 0 }),
+            /* @__PURE__ */ jsx47(KpiTile4, { label: "Total Cost", value: fmtSigned(result.totalCost) }),
+            /* @__PURE__ */ jsx47(KpiTile4, { label: "Total Sale", value: fmtSigned(result.totalSale) }),
+            /* @__PURE__ */ jsx47(KpiTile4, { label: "Total Units", value: result.q })
           ] }),
-          result.lines.length > 1 && /* @__PURE__ */ jsxs44("div", { style: { paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
-            /* @__PURE__ */ jsx48(SectionLabel4, { children: "Per-Product Breakdown" }),
-            /* @__PURE__ */ jsx48("div", { style: { overflowX: "auto", marginTop: 8 }, children: /* @__PURE__ */ jsxs44("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.5 }, children: [
-              /* @__PURE__ */ jsx48("thead", { children: /* @__PURE__ */ jsx48("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: ["Product", "Qty", "SP", "COGS/Unit", logisticsMode === "ftlPtl" ? "Weight Share" : "Weight", "Logistics", "Profit", "Profit %"].map((h) => /* @__PURE__ */ jsx48("th", { style: { textAlign: h === "Product" ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" }, children: h }, h)) }) }),
-              /* @__PURE__ */ jsx48("tbody", { children: result.lines.map((l, i) => /* @__PURE__ */ jsxs44("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
-                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600 }, children: l.productName || `Product ${i + 1}` }),
-                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: l.q }),
-                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.sp) }),
-                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.cogs) }),
-                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: logisticsMode === "ftlPtl" ? l.weightShare != null ? `${(l.weightShare * 100).toFixed(1)}%` : "\u2014" : `${l.weight}kg` }),
-                /* @__PURE__ */ jsxs44("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
+          result.lines.length > 1 && /* @__PURE__ */ jsxs43("div", { style: { paddingTop: 12, borderTop: `1px solid ${C.border}` }, children: [
+            /* @__PURE__ */ jsx47(SectionLabel4, { children: "Per-Product Breakdown" }),
+            /* @__PURE__ */ jsx47("div", { style: { overflowX: "auto", marginTop: 8 }, children: /* @__PURE__ */ jsxs43("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.5 }, children: [
+              /* @__PURE__ */ jsx47("thead", { children: /* @__PURE__ */ jsx47("tr", { style: { borderBottom: `2px solid ${C.border}` }, children: ["Product", "Qty", "SP", "COGS/Unit", logisticsMode === "ftlPtl" ? "Weight Share" : "Weight", "Logistics", "Profit", "Profit %"].map((h) => /* @__PURE__ */ jsx47("th", { style: { textAlign: h === "Product" ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: C.t3, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" }, children: h }, h)) }) }),
+              /* @__PURE__ */ jsx47("tbody", { children: result.lines.map((l, i) => /* @__PURE__ */ jsxs43("tr", { style: { borderBottom: `1px solid ${C.border}` }, children: [
+                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", color: C.t1, fontWeight: 600 }, children: l.productName || `Product ${i + 1}` }),
+                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: l.q }),
+                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.sp) }),
+                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSigned(l.cogs) }),
+                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: logisticsMode === "ftlPtl" ? l.weightShare != null ? `${(l.weightShare * 100).toFixed(1)}%` : "\u2014" : `${l.weight}kg` }),
+                /* @__PURE__ */ jsxs43("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: C.t3 }, children: [
                   "\u2212",
                   fmtSigned(l.totalLogistics)
                 ] }),
-                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(l.lineProfit) }),
-                /* @__PURE__ */ jsx48("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfitPct < 0 ? C.red.tx : C.t1 }, children: l.lineProfitPct != null ? `${l.lineProfitPct.toFixed(1)}%` : "\u2014" })
+                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfit < 0 ? C.red.tx : C.t1 }, children: fmtSigned(l.lineProfit) }),
+                /* @__PURE__ */ jsx47("td", { style: { padding: "7px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: l.lineProfitPct < 0 ? C.red.tx : C.t1 }, children: l.lineProfitPct != null ? `${l.lineProfitPct.toFixed(1)}%` : "\u2014" })
               ] }, i)) })
             ] }) }),
-            /* @__PURE__ */ jsx48("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 6 }, children: "Per-product Profit/Profit% excludes the shared Asset Cost (deducted once at the PO level above, not per product)." })
+            /* @__PURE__ */ jsx47("div", { style: { fontSize: 10.5, color: C.t3, marginTop: 6 }, children: "Per-product Profit/Profit% excludes the shared Asset Cost (deducted once at the PO level above, not per product)." })
           ] })
         ] })
-      ] }) : /* @__PURE__ */ jsx48("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the PO's Qty, Selling Price, and COGS/Unit to check whether it clears your minimum profit bar." }) })
+      ] }) : /* @__PURE__ */ jsx47("div", { style: { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 18px", fontSize: 13, color: C.t3, textAlign: "center" }, children: "Enter the PO's Qty, Selling Price, and COGS/Unit to check whether it clears your minimum profit bar." }) })
     ] }),
-    phone && result && /* @__PURE__ */ jsxs44(ToolResultBar, { tone: result.approved ? void 0 : "bad", children: [
+    phone && result && /* @__PURE__ */ jsxs43(ToolResultBar, { tone: result.approved ? void 0 : "bad", children: [
       result.approved ? "APPROVE" : "REVIEW",
       " \xB7 ",
       result.profitPct != null ? `${result.profitPct.toFixed(1)}%` : "\u2014",
@@ -137051,19 +137066,19 @@ function d2cOverallRows(sh, subCatDataAll, subChannelMap) {
 
 // .pnl-src/src/responsive/UndoToast.jsx
 init_define_import_meta_env();
-import { useEffect as useEffect28 } from "react";
+import { useEffect as useEffect27 } from "react";
 import { createPortal as createPortal8 } from "react-dom";
-import { jsx as jsx49, jsxs as jsxs45 } from "react/jsx-runtime";
+import { jsx as jsx48, jsxs as jsxs44 } from "react/jsx-runtime";
 function UndoToast({ toast, onDone }) {
   const M8 = C.m;
-  useEffect28(() => {
+  useEffect27(() => {
     if (!toast) return;
     const t = setTimeout(onDone, 5e3);
     return () => clearTimeout(t);
   }, [toast, onDone]);
   if (!toast) return null;
   return createPortal8(
-    /* @__PURE__ */ jsxs45(
+    /* @__PURE__ */ jsxs44(
       "div",
       {
         role: "status",
@@ -137087,8 +137102,8 @@ function UndoToast({ toast, onDone }) {
           boxShadow: "0 6px 20px rgba(0,0,0,.2)"
         },
         children: [
-          /* @__PURE__ */ jsx49("span", { style: { flex: 1 }, children: toast.text }),
-          toast.undo && /* @__PURE__ */ jsx49(
+          /* @__PURE__ */ jsx48("span", { style: { flex: 1 }, children: toast.text }),
+          toast.undo && /* @__PURE__ */ jsx48(
             "button",
             {
               type: "button",
@@ -137160,11 +137175,11 @@ init_define_import_meta_env();
 
 // .pnl-src/src/detailPhase.js
 init_define_import_meta_env();
-import { createContext as createContext4, useContext as useContext4 } from "react";
-var DetailPhaseContext = createContext4(null);
+import { createContext as createContext3, useContext as useContext3 } from "react";
+var DetailPhaseContext = createContext3(null);
 var READY = { status: "ready", error: null, retry: null };
 function useDetailPhase(phase) {
-  const ctx = useContext4(DetailPhaseContext);
+  const ctx = useContext3(DetailPhaseContext);
   if (!ctx) return READY;
   if (phase) return ctx.byPhase?.[phase] || READY;
   return ctx;
@@ -137174,17 +137189,17 @@ function useDetailReady(phase) {
 }
 
 // .pnl-src/src/DetailGate.jsx
-import { Fragment as Fragment23, jsx as jsx50, jsxs as jsxs46 } from "react/jsx-runtime";
+import { Fragment as Fragment23, jsx as jsx49, jsxs as jsxs45 } from "react/jsx-runtime";
 function DetailGate({ label = "Loading details", height = 140, children, style, compact = false, phase, shape: shapeProp, stack }) {
   const { status, error, retry } = useDetailPhase(phase);
   if (status === "ready") return children ?? null;
   if (isDesktopNL()) {
-    if (stack && status !== "error") return /* @__PURE__ */ jsx50(SkeletonStack, { layout: stack, label });
+    if (stack && status !== "error") return /* @__PURE__ */ jsx49(SkeletonStack, { layout: stack, label });
     const shape = shapeProp || (compact || height <= 120 ? "tiles" : /matrix|states|cities|reasons|campaign|watch|table/i.test(label) ? "table" : "chart");
-    return /* @__PURE__ */ jsx50(CardState, { loading: status !== "error", error: status === "error" ? error || true : null, retry, shape, height, label, keepHeight: false });
+    return /* @__PURE__ */ jsx49(CardState, { loading: status !== "error", error: status === "error" ? error || true : null, retry, shape, height, label, keepHeight: false });
   }
   if (isPhoneShell()) {
-    return /* @__PURE__ */ jsx50(CardState, { m: true, loading: status !== "error", error: status === "error" ? error || true : null, retry, shape: shapeProp || mShapeFor(label, height, compact), height: compact ? void 0 : height, label, keepHeight: false });
+    return /* @__PURE__ */ jsx49(CardState, { m: true, loading: status !== "error", error: status === "error" ? error || true : null, retry, shape: shapeProp || mShapeFor(label, height, compact), height: compact ? void 0 : height, label, keepHeight: false });
   }
   const box = {
     background: C.card,
@@ -137199,13 +137214,13 @@ function DetailGate({ label = "Loading details", height = 140, children, style, 
     ...style
   };
   if (status === "error") {
-    return /* @__PURE__ */ jsx50("div", { role: "alert", style: { ...box, minHeight: compact ? void 0 : Math.min(height, 96), justifyContent: "center" }, children: /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: C.red.tx }, children: [
-      /* @__PURE__ */ jsxs46("span", { children: [
+    return /* @__PURE__ */ jsx49("div", { role: "alert", style: { ...box, minHeight: compact ? void 0 : Math.min(height, 96), justifyContent: "center" }, children: /* @__PURE__ */ jsxs45("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: C.red.tx }, children: [
+      /* @__PURE__ */ jsxs45("span", { children: [
         "\u26A0 Couldn't load this section",
         error ? ` (${String(error).slice(0, 120)})` : "",
         "."
       ] }),
-      retry && /* @__PURE__ */ jsx50(
+      retry && /* @__PURE__ */ jsx49(
         "button",
         {
           type: "button",
@@ -137216,25 +137231,25 @@ function DetailGate({ label = "Loading details", height = 140, children, style, 
       )
     ] }) });
   }
-  return /* @__PURE__ */ jsxs46("div", { style: box, "aria-busy": "true", children: [
-    /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.t3 }, children: [
-      /* @__PURE__ */ jsx50("span", { style: { width: 12, height: 12, borderRadius: "50%", border: `2px solid ${C.border}`, borderTopColor: C.acc, animation: "spin 0.9s linear infinite", flexShrink: 0 } }),
-      /* @__PURE__ */ jsxs46("span", { children: [
+  return /* @__PURE__ */ jsxs45("div", { style: box, "aria-busy": "true", children: [
+    /* @__PURE__ */ jsxs45("div", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.t3 }, children: [
+      /* @__PURE__ */ jsx49("span", { style: { width: 12, height: 12, borderRadius: "50%", border: `2px solid ${C.border}`, borderTopColor: C.acc, animation: "spin 0.9s linear infinite", flexShrink: 0 } }),
+      /* @__PURE__ */ jsxs45("span", { children: [
         label,
         "\u2026"
       ] })
     ] }),
-    !compact && /* @__PURE__ */ jsxs46(Fragment23, { children: [
-      /* @__PURE__ */ jsx50(Skeleton2, { width: "100%", height: 14, label }),
-      /* @__PURE__ */ jsx50(Skeleton2, { width: "85%", height: 14, label }),
-      /* @__PURE__ */ jsx50(Skeleton2, { width: "70%", height: 14, label })
+    !compact && /* @__PURE__ */ jsxs45(Fragment23, { children: [
+      /* @__PURE__ */ jsx49(Skeleton2, { width: "100%", height: 14, label }),
+      /* @__PURE__ */ jsx49(Skeleton2, { width: "85%", height: 14, label }),
+      /* @__PURE__ */ jsx49(Skeleton2, { width: "70%", height: 14, label })
     ] })
   ] });
 }
 
 // .pnl-src/src/pnl/PnLPage.jsx
 init_authFetch();
-import { Fragment as Fragment24, jsx as jsx51, jsxs as jsxs47 } from "react/jsx-runtime";
+import { Fragment as Fragment24, jsx as jsx50, jsxs as jsxs46 } from "react/jsx-runtime";
 var PNL_TOOLS = [
   { id: "priceSimulator", label: "Price Simulator" },
   { id: "breakevenRoas", label: "Breakeven ROAS" }
@@ -137275,7 +137290,7 @@ var PNL_TABS = [
   // under one Channel by the 2026-08 schema change) — India-scoped D2C/Amazon tabs no longer
   // carry these rows, so International gets its own top-level tab, same depth as every other
   // channel minus Marketing Spend/ROAS/CM2 (ad spend isn't attributable to international sales).
-  { id: "international", label: "International" },
+  { id: "international", label: "International", logo: "/logo-international.svg" },
   { id: "offline", label: "Offline Sales", logo: "/offline-sales.png" }
 ];
 var PNL_EBO_SUBS = [{ id: "", label: "Overall" }, { id: "EBO-MyFrido", label: "MyFrido" }, { id: "EBO-Mobility", label: "Mobility" }];
@@ -137365,13 +137380,13 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const data = useMemo17(() => withD2cChannelNet(dataIn), [dataIn]);
   const PNL_KEY_MAP = { "all": "pnl:all", "shopify": "pnl:shopify", "ebo": "pnl:ebo", "amazon": "pnl:amazon", "flipkart": "pnl:flipkart", "blinkit": "pnl:blinkit", "cred": "pnl:cred", "firstcry": "pnl:firstcry", "instamart": "pnl:instamart", "zepto": "pnl:zepto", "myntra": "pnl:myntra", "international": "pnl:international", "offline": "pnl:offline" };
   const allowedPnlTabs = PNL_TABS.filter((t) => !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[t.id]));
-  const [activeTabLocal, setActiveTabLocal] = useState36("all");
-  const [amzChannelViewLocal, setAmzChannelViewLocal] = useState36("all");
-  const [offlineSubLocal, setOfflineSubLocal] = useState36("all");
-  const [d2cSubChLocal, setD2cSubChLocal] = useState36("all");
-  const [activeTool, setActiveTool] = useState36(null);
-  const exportsRef = useRef25({});
-  const [toolProduct, setToolProduct] = useState36(null);
+  const [activeTabLocal, setActiveTabLocal] = useState35("all");
+  const [amzChannelViewLocal, setAmzChannelViewLocal] = useState35("all");
+  const [offlineSubLocal, setOfflineSubLocal] = useState35("all");
+  const [d2cSubChLocal, setD2cSubChLocal] = useState35("all");
+  const [activeTool, setActiveTool] = useState35(null);
+  const exportsRef = useRef24({});
+  const [toolProduct, setToolProduct] = useState35(null);
   const bp = useBreakpoint();
   const phoneHeader = bp.width <= 768 || bp.isPhoneLandscape;
   const mobileLayout = bp.width < 1024 || bp.isPhoneLandscape;
@@ -137384,7 +137399,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const setOfflineSub = setOfflineSubProp || setOfflineSubLocal;
   const d2cSubCh = d2cSubChProp !== void 0 ? d2cSubChProp : d2cSubChLocal;
   const navSig = `${activeTab}|${d2cSubCh}|${offlineSub}|${amzChannelView}`;
-  const [lastNavSig, setLastNavSig] = useState36(navSig);
+  const [lastNavSig, setLastNavSig] = useState35(navSig);
   if (navSig !== lastNavSig) {
     setLastNavSig(navSig);
     if (activeTool) setActiveTool(null);
@@ -137392,27 +137407,27 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const setD2cSubCh = setD2cSubChProp || setD2cSubChLocal;
   const toolStore = usePnlTool();
   const pnlDetailReady = useDetailReady();
-  useEffect29(() => {
+  useEffect28(() => {
     if (summaryOnly) return;
     const backLabel = activeTab === "offline" ? "Offline" : PNL_TABS.find((t) => t.id === activeTab)?.label || "P&L";
     setPnlTool(phoneHeader && activeTool ? { id: activeTool, title: TOOL_TITLES[activeTool], backLabel, onBack: () => setActiveTool(null) } : null);
   }, [summaryOnly, phoneHeader, activeTool, activeTab]);
-  useEffect29(() => () => {
+  useEffect28(() => () => {
     if (!summaryOnly) setPnlTool(null);
   }, [summaryOnly]);
-  const [sndRates, setSndRates] = useState36(null);
-  const [cogsState, setCogsState] = useState36({ map: null, failed: false });
+  const [sndRates, setSndRates] = useState35(null);
+  const [cogsState, setCogsState] = useState35({ map: null, failed: false });
   const cogsMonthlyMap = cogsState.map;
-  useEffect29(() => {
+  useEffect28(() => {
     loadSndRates4().then(setSndRates);
   }, []);
   const prevPeriodRange = useMemo17(() => prevRange(filters?.start, filters?.end), [filters?.start, filters?.end]);
   const prevKey = !summaryOnly && loadPeriod && prevPeriodRange ? `${prevPeriodRange.start}:${prevPeriodRange.end}:${JSON.stringify({ ...filters, start: void 0, end: void 0 })}` : null;
-  const [prevPayload, setPrevPayload] = useState36({ key: null, data: null, status: "loading" });
+  const [prevPayload, setPrevPayload] = useState35({ key: null, data: null, status: "loading" });
   const viewSig = `${prevKey}|${activeTab}|${amzChannelView}|${offlineSub}|${d2cSubCh}`;
   const cachedPrevSummary = prevKey ? readPrevSummary(viewSig) : null;
   const needPrevPayload = !!prevKey && !cachedPrevSummary;
-  useEffect29(() => {
+  useEffect28(() => {
     if (!needPrevPayload) return;
     let cancelled2 = false;
     loadPnlPrev(loadPeriod, prevKey, prevPeriodRange.start, prevPeriodRange.end).then((d) => {
@@ -137425,9 +137440,9 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     };
   }, [prevKey, needPrevPayload]);
   const prevView = prevPayload.key === prevKey ? prevPayload : { status: "loading", data: null };
-  const [prevSummaryRaw, setPrevSummaryRaw] = useState36(null);
+  const [prevSummaryRaw, setPrevSummaryRaw] = useState35(null);
   const prevSummary2 = !prevKey ? { status: "off" } : cachedPrevSummary ? { status: "ready", ...cachedPrevSummary } : prevView.status === "error" ? { status: "error" } : prevSummaryRaw?.sig === viewSig ? { status: "ready", ...prevSummaryRaw.values } : { status: "loading" };
-  useEffect29(() => {
+  useEffect28(() => {
     if (!filters?.start || !filters?.end) return;
     let off = false;
     loadCogsMonthly(filters.start, filters.end).then((r) => {
@@ -137437,8 +137452,8 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       off = true;
     };
   }, [filters?.start, filters?.end]);
-  const [offlineCostsRaw, setOfflineCostsRaw] = useState36(null);
-  useEffect29(() => {
+  const [offlineCostsRaw, setOfflineCostsRaw] = useState35(null);
+  useEffect28(() => {
     if (!filters?.start || !filters?.end || activeTab !== "offline") return;
     let cancelled2 = false;
     const startMonth = filters.start.slice(0, 7) + "-01";
@@ -138848,7 +138863,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     });
   }, [newFrame, withChannelBE, mobileLayout, summaryOnly, activeTab, channelData, cogsMonthlyMap, data, shSndBySku, eboSndBySku, amzAllSndBySku, amzAdSpendMap, fkAdSpendMap, qcAdSpendMap, offSndBySku, filters.start, filters.end]);
   const chBeSig = withChannelBE && channelKpis && cogsMonthlyMap && sndRates ? JSON.stringify(channelKpis.map((c) => [c.id, c.kpi.cm1, c.kpi.cm1ExcRev, c.margins?.length])) : null;
-  useEffect29(() => {
+  useEffect28(() => {
     if (!chBeSig || !onChannelBE) return;
     onChannelBE({
       channels: Object.fromEntries(channelKpis.map((c) => [c.id, { cm1: c.kpi.cm1 ?? null, cm1ExcRev: c.kpi.cm1ExcRev ?? null }])),
@@ -138862,7 +138877,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       }, {})
     });
   }, [chBeSig]);
-  useEffect29(() => {
+  useEffect28(() => {
     if (!newFrame || activeTab !== "all") return;
     if (d2cSubCh !== "all") setD2cSubCh("all");
     if (amzChannelView !== "all") setAmzChannelView("all");
@@ -138870,7 +138885,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   }, [newFrame, activeTab]);
   const summaryReady = summaryOnly && !!channelData && !!cogsMonthlyMap && !!sndRates && !!activeData;
   const summarySig = summaryReady ? JSON.stringify([activeData.gross, activeData.net, kpiSummary.cogs, kpiSummary.snd, kpiSummary.spend, kpiSummary.cm2]) : null;
-  useEffect29(() => {
+  useEffect28(() => {
     if (!summaryReady || !onSummary) return;
     const rows = {};
     Object.entries(activeData.subCatData || {}).forEach(([cat, scMap]) => Object.entries(scMap).forEach(([sc, d]) => {
@@ -138937,12 +138952,12 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     setActiveTool(null);
     setActiveTab(id);
   } } : null;
-  return /* @__PURE__ */ jsxs47("div", { style: { display: "flex", flexDirection: "column", height: "100%", minWidth: 0 }, children: [
-    newFrame && /* @__PURE__ */ jsx51("style", { children: PNL_V2_CSS }),
-    newFrame && /* @__PURE__ */ jsx51(ScrollTabs, { activeKey: activeTab, right: /* @__PURE__ */ jsx51(PnLStripControls, { filtersNode: filtersSlot, exportItems: activeTab === "all" ? [] : [{ label: "Product P&L (CSV)", onClick: () => exportsRef.current.product?.() }, { label: "Watchlist (CSV)", onClick: () => exportsRef.current.watchlist?.() }, { label: "Full P&L (Excel, 3 sheets)", onClick: () => exportsRef.current.full?.() }] }), children: PNL_TABS.map((tab) => {
+  return /* @__PURE__ */ jsxs46("div", { style: { display: "flex", flexDirection: "column", height: "100%", minWidth: 0 }, children: [
+    newFrame && /* @__PURE__ */ jsx50("style", { children: PNL_V2_CSS }),
+    newFrame && /* @__PURE__ */ jsx50(ScrollTabs, { activeKey: activeTab, right: /* @__PURE__ */ jsx50(PnLStripControls, { filtersNode: filtersSlot, exportItems: activeTab === "all" ? [] : [{ label: "Product P&L (CSV)", onClick: () => exportsRef.current.product?.() }, { label: "Watchlist (CSV)", onClick: () => exportsRef.current.watchlist?.() }, { label: "Full P&L (Excel, 3 sheets)", onClick: () => exportsRef.current.full?.() }] }), children: PNL_TABS.map((tab) => {
       const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id]);
       const isActive = !activeTool && activeTab === tab.id;
-      return /* @__PURE__ */ jsxs47("button", { type: "button", onClick: () => {
+      return /* @__PURE__ */ jsxs46("button", { type: "button", onClick: () => {
         if (!allowed) return;
         setActiveTool(null);
         if (tab.id === "all") {
@@ -138952,38 +138967,38 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
         }
         setActiveTab(tab.id);
       }, className: `stab${isActive ? " active" : ""}`, "aria-selected": isActive, role: "tab", title: allowed ? void 0 : "No access to this tab", style: !allowed ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "auto" } : void 0, children: [
-        tab.logo && /* @__PURE__ */ jsx51("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
+        tab.logo && /* @__PURE__ */ jsx50("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
         tab.label
       ] }, tab.id);
     }) }),
-    newFrame && /* @__PURE__ */ jsx51(PnLSubRow, { opts: subOpts, tools: activeTool ? null : subTools }),
-    !phoneHeader && !newFrame && /* @__PURE__ */ jsx51("div", { className: "sales-tabs", children: PNL_TABS.map((tab) => {
+    newFrame && /* @__PURE__ */ jsx50(PnLSubRow, { opts: subOpts, tools: activeTool ? null : subTools }),
+    !phoneHeader && !newFrame && /* @__PURE__ */ jsx50("div", { className: "sales-tabs", children: PNL_TABS.map((tab) => {
       const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id]);
       const isActive = !activeTool && activeTab === tab.id;
-      return /* @__PURE__ */ jsxs47("button", { onClick: () => {
+      return /* @__PURE__ */ jsxs46("button", { onClick: () => {
         if (!allowed) return;
         setActiveTool(null);
         setActiveTab(tab.id);
       }, className: `stab${isActive ? " active" : ""}`, style: { ...tab.id === "all" ? { fontWeight: isActive ? 800 : 700, fontSize: 13 } : {}, ...!allowed ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "auto" } : {} }, children: [
-        tab.logo && /* @__PURE__ */ jsx51("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
+        tab.logo && /* @__PURE__ */ jsx50("img", { src: tab.logo, alt: "", style: { width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: "contain", filter: tab.id === "cred" ? "invert(1)" : "none" } }),
         tab.label
       ] }, tab.id);
     }) }),
-    !phoneHeader && !newFrame && activeTab === "ebo" && setFilters && /* @__PURE__ */ jsx51("div", { className: "fbar", children: /* @__PURE__ */ jsx51("div", { className: "fbar-inner", children: PNL_EBO_SUBS.map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
-      i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-      /* @__PURE__ */ jsx51("button", { onClick: () => setEboSub(opt.id), style: { fontSize: 12, fontWeight: eboSub === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: eboSub === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
+    !phoneHeader && !newFrame && activeTab === "ebo" && setFilters && /* @__PURE__ */ jsx50("div", { className: "fbar", children: /* @__PURE__ */ jsx50("div", { className: "fbar-inner", children: PNL_EBO_SUBS.map((opt, i) => /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center" }, children: [
+      i > 0 && /* @__PURE__ */ jsx50("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+      /* @__PURE__ */ jsx50("button", { onClick: () => setEboSub(opt.id), style: { fontSize: 12, fontWeight: eboSub === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: eboSub === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
     ] }, opt.id || "all")) }) }),
-    !phoneHeader && !newFrame && (!activeTool || activeTab === "shopify") && /* @__PURE__ */ jsx51("div", { className: "fbar", children: /* @__PURE__ */ jsxs47("div", { className: "fbar-inner", children: [
-      activeTab === "shopify" && [{ id: "all", label: "Overall" }, { id: "MyFrido", label: "MyFrido" }, { id: "Mobility", label: "Mobility" }].map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
-        i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-        /* @__PURE__ */ jsx51("button", { onClick: () => {
+    !phoneHeader && !newFrame && (!activeTool || activeTab === "shopify") && /* @__PURE__ */ jsx50("div", { className: "fbar", children: /* @__PURE__ */ jsxs46("div", { className: "fbar-inner", children: [
+      activeTab === "shopify" && [{ id: "all", label: "Overall" }, { id: "MyFrido", label: "MyFrido" }, { id: "Mobility", label: "Mobility" }].map((opt, i) => /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center" }, children: [
+        i > 0 && /* @__PURE__ */ jsx50("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+        /* @__PURE__ */ jsx50("button", { onClick: () => {
           setActiveTool(null);
           setD2cSubCh(opt.id);
         }, style: { fontSize: 12, fontWeight: !activeTool && d2cSubCh === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: !activeTool && d2cSubCh === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
       ] }, opt.id)),
-      activeTab === "shopify" && /* @__PURE__ */ jsx51("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: PNL_TOOLS.map((tool) => {
+      activeTab === "shopify" && /* @__PURE__ */ jsx50("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: PNL_TOOLS.map((tool) => {
         const isActive = activeTool === tool.id;
-        return /* @__PURE__ */ jsxs47(
+        return /* @__PURE__ */ jsxs46(
           "button",
           {
             onClick: () => {
@@ -138993,20 +139008,20 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
             className: `tool-btn${isActive ? " is-active" : ""}`,
             "aria-pressed": isActive,
             children: [
-              tool.id === "priceSimulator" ? /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx51("line", { x1: "4", y1: "21", x2: "4", y2: "14" }),
-                /* @__PURE__ */ jsx51("line", { x1: "4", y1: "10", x2: "4", y2: "3" }),
-                /* @__PURE__ */ jsx51("line", { x1: "12", y1: "21", x2: "12", y2: "12" }),
-                /* @__PURE__ */ jsx51("line", { x1: "12", y1: "8", x2: "12", y2: "3" }),
-                /* @__PURE__ */ jsx51("line", { x1: "20", y1: "21", x2: "20", y2: "16" }),
-                /* @__PURE__ */ jsx51("line", { x1: "20", y1: "12", x2: "20", y2: "3" }),
-                /* @__PURE__ */ jsx51("line", { x1: "1", y1: "14", x2: "7", y2: "14" }),
-                /* @__PURE__ */ jsx51("line", { x1: "9", y1: "8", x2: "15", y2: "8" }),
-                /* @__PURE__ */ jsx51("line", { x1: "17", y1: "16", x2: "23", y2: "16" })
-              ] }) : /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                /* @__PURE__ */ jsx51("circle", { cx: "12", cy: "12", r: "9" }),
-                /* @__PURE__ */ jsx51("circle", { cx: "12", cy: "12", r: "5" }),
-                /* @__PURE__ */ jsx51("circle", { cx: "12", cy: "12", r: "1" })
+              tool.id === "priceSimulator" ? /* @__PURE__ */ jsxs46("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                /* @__PURE__ */ jsx50("line", { x1: "4", y1: "21", x2: "4", y2: "14" }),
+                /* @__PURE__ */ jsx50("line", { x1: "4", y1: "10", x2: "4", y2: "3" }),
+                /* @__PURE__ */ jsx50("line", { x1: "12", y1: "21", x2: "12", y2: "12" }),
+                /* @__PURE__ */ jsx50("line", { x1: "12", y1: "8", x2: "12", y2: "3" }),
+                /* @__PURE__ */ jsx50("line", { x1: "20", y1: "21", x2: "20", y2: "16" }),
+                /* @__PURE__ */ jsx50("line", { x1: "20", y1: "12", x2: "20", y2: "3" }),
+                /* @__PURE__ */ jsx50("line", { x1: "1", y1: "14", x2: "7", y2: "14" }),
+                /* @__PURE__ */ jsx50("line", { x1: "9", y1: "8", x2: "15", y2: "8" }),
+                /* @__PURE__ */ jsx50("line", { x1: "17", y1: "16", x2: "23", y2: "16" })
+              ] }) : /* @__PURE__ */ jsxs46("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                /* @__PURE__ */ jsx50("circle", { cx: "12", cy: "12", r: "9" }),
+                /* @__PURE__ */ jsx50("circle", { cx: "12", cy: "12", r: "5" }),
+                /* @__PURE__ */ jsx50("circle", { cx: "12", cy: "12", r: "1" })
               ] }),
               tool.label
             ]
@@ -139014,21 +139029,21 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
           tool.id
         );
       }) }),
-      activeTab === "amazon" && [{ id: "all", label: "Overall" }, { id: "sc", label: "Seller Central" }, { id: "vc", label: "Vendor Central" }].map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
-        i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-        /* @__PURE__ */ jsx51("button", { onClick: () => setAmzChannelView(opt.id), style: { fontSize: 12, fontWeight: amzChannelView === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: amzChannelView === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
+      activeTab === "amazon" && [{ id: "all", label: "Overall" }, { id: "sc", label: "Seller Central" }, { id: "vc", label: "Vendor Central" }].map((opt, i) => /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center" }, children: [
+        i > 0 && /* @__PURE__ */ jsx50("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+        /* @__PURE__ */ jsx50("button", { onClick: () => setAmzChannelView(opt.id), style: { fontSize: 12, fontWeight: amzChannelView === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: amzChannelView === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
       ] }, opt.id)),
-      activeTab === "offline" && /* @__PURE__ */ jsxs47(Fragment24, { children: [
-        [{ id: "all", label: "Overall" }, { id: "b2b", label: "B2B" }, { id: "Stockist", label: "Stockist" }, { id: "misc", label: "Miscellaneous" }].map((opt, i) => /* @__PURE__ */ jsxs47("div", { style: { display: "flex", alignItems: "center" }, children: [
-          i > 0 && /* @__PURE__ */ jsx51("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
-          /* @__PURE__ */ jsx51("button", { onClick: () => {
+      activeTab === "offline" && /* @__PURE__ */ jsxs46(Fragment24, { children: [
+        [{ id: "all", label: "Overall" }, { id: "b2b", label: "B2B" }, { id: "Stockist", label: "Stockist" }, { id: "misc", label: "Miscellaneous" }].map((opt, i) => /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center" }, children: [
+          i > 0 && /* @__PURE__ */ jsx50("div", { style: { width: 1, height: 14, background: "#E3E0D8", margin: "0 2px" } }),
+          /* @__PURE__ */ jsx50("button", { onClick: () => {
             setActiveTool(null);
             setOfflineSub(opt.id);
           }, style: { fontSize: 12, fontWeight: !activeTool && offlineSub === opt.id ? 700 : 500, padding: "5px 14px", borderRadius: 7, border: "none", background: !activeTool && offlineSub === opt.id ? C.acs : "transparent", color: C.t1, cursor: "pointer" }, children: opt.label })
         ] }, opt.id)),
-        /* @__PURE__ */ jsx51("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: OFFLINE_TOOLS.map((tool) => {
+        /* @__PURE__ */ jsx50("div", { style: { display: "flex", alignItems: "center", marginLeft: "auto", paddingLeft: 10, borderLeft: `1px solid ${C.border}`, gap: 4 }, children: OFFLINE_TOOLS.map((tool) => {
           const isActive = activeTool === tool.id;
-          return /* @__PURE__ */ jsxs47(
+          return /* @__PURE__ */ jsxs46(
             "button",
             {
               onClick: () => {
@@ -139038,14 +139053,14 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
               className: `tool-btn${isActive ? " is-active" : ""}`,
               "aria-pressed": isActive,
               children: [
-                tool.id === "b2bCosting" ? /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                  /* @__PURE__ */ jsx51("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx51("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx51("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
-                  /* @__PURE__ */ jsx51("rect", { x: "14", y: "14", width: "7", height: "7", rx: "1" })
-                ] }) : /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
-                  /* @__PURE__ */ jsx51("path", { d: "M9 11l3 3L22 4" }),
-                  /* @__PURE__ */ jsx51("path", { d: "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" })
+                tool.id === "b2bCosting" ? /* @__PURE__ */ jsxs46("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                  /* @__PURE__ */ jsx50("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx50("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx50("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
+                  /* @__PURE__ */ jsx50("rect", { x: "14", y: "14", width: "7", height: "7", rx: "1" })
+                ] }) : /* @__PURE__ */ jsxs46("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round", children: [
+                  /* @__PURE__ */ jsx50("path", { d: "M9 11l3 3L22 4" }),
+                  /* @__PURE__ */ jsx50("path", { d: "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" })
                 ] }),
                 tool.label
               ]
@@ -139054,24 +139069,24 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
           );
         }) })
       ] }),
-      !["shopify", "amazon", "offline"].includes(activeTab) && /* @__PURE__ */ jsx51("span", { style: { fontSize: 12, fontWeight: 700, padding: "5px 14px", borderRadius: 7, background: C.acs, color: C.t1, display: "inline-block" }, children: activeTabMeta?.label || "" })
+      !["shopify", "amazon", "offline"].includes(activeTab) && /* @__PURE__ */ jsx50("span", { style: { fontSize: 12, fontWeight: 700, padding: "5px 14px", borderRadius: 7, background: C.acs, color: C.t1, display: "inline-block" }, children: activeTabMeta?.label || "" })
     ] }) }),
-    /* @__PURE__ */ jsxs47("div", { className: newFrame ? "page-scroll pg-strip" : "page-scroll", children: [
+    /* @__PURE__ */ jsxs46("div", { className: newFrame ? "page-scroll pg-strip" : "page-scroll", children: [
       phoneHeader && activeTool && // Phone tools: inputs 16px (no iOS zoom) and in ink (not blue / amber); room for the sticky result bar
-      /* @__PURE__ */ jsx51("style", { children: `${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}` }),
-      newFrame && activeTool && /* @__PURE__ */ jsxs47("div", { className: "pv2-ts", role: "tablist", "aria-label": "Planning tools", children: [
-        /* @__PURE__ */ jsxs47("button", { type: "button", className: "bk", onClick: () => setActiveTool(null), children: [
+      /* @__PURE__ */ jsx50("style", { children: `${toolPhoneCss()}.pnl-tool-phone input,.pnl-tool-phone select,.pnl-tool-phone textarea{font-size:16px!important;color:${C.m.ink}!important}.pnl-tool-phone{padding-bottom:72px}` }),
+      newFrame && activeTool && /* @__PURE__ */ jsxs46("div", { className: "pv2-ts", role: "tablist", "aria-label": "Planning tools", children: [
+        /* @__PURE__ */ jsxs46("button", { type: "button", className: "bk", onClick: () => setActiveTool(null), children: [
           "\u2039 Back to ",
           activeTabMeta?.label
         ] }),
-        /* @__PURE__ */ jsx51("span", { className: "sp" }),
-        subTools.map((t) => /* @__PURE__ */ jsx51("button", { type: "button", role: "tab", "aria-selected": t.active, "aria-pressed": t.active, className: "tt", onClick: () => {
+        /* @__PURE__ */ jsx50("span", { className: "sp" }),
+        subTools.map((t) => /* @__PURE__ */ jsx50("button", { type: "button", role: "tab", "aria-selected": t.active, "aria-pressed": t.active, className: "tt", onClick: () => {
           setToolProduct(null);
           setActiveTool(t.id);
         }, children: t.label }, t.id))
       ] }),
-      phoneHeader && activeTool && /* @__PURE__ */ jsx51(UndoToast, { toast: toolStore.toast, onDone: clearPnlToast }),
-      !pnlDetailReady ? /* @__PURE__ */ jsx51(DetailGate, { stack: "pnl", label: "Loading P&L detail (costs, SnD, margins)", height: 420 }) : activeTool === "priceSimulator" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(PriceSimulator, { variantProducts: d2cProductList, productGroups: d2cProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "breakevenRoas" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(BreakevenRoasCalculator, { productGroups: d2cProductGroups, variantProducts: d2cProductList, phone: phoneHeader }) }) : activeTool === "b2bCosting" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(B2BCostingCalculator, { productGroups: offlineProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "poApproval" ? /* @__PURE__ */ jsx51("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx51(POApprovalChecker, { productGroups: offlineProductGroups, phone: phoneHeader, offlineCm1: offlineCm1ByProduct }) }) : newFrame && activeTab === "all" ? channelKpis ? /* @__PURE__ */ jsx51(PnLOverallV2, { model: overallModel }) : /* @__PURE__ */ jsx51(DetailGate, { stack: "pnl", label: "Loading channel margins", height: 420 }) : /* @__PURE__ */ jsx51(
+      phoneHeader && activeTool && /* @__PURE__ */ jsx50(UndoToast, { toast: toolStore.toast, onDone: clearPnlToast }),
+      !pnlDetailReady ? /* @__PURE__ */ jsx50(DetailGate, { stack: "pnl", label: "Loading P&L detail (costs, SnD, margins)", height: 420 }) : activeTool === "priceSimulator" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(PriceSimulator, { variantProducts: d2cProductList, productGroups: d2cProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "breakevenRoas" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(BreakevenRoasCalculator, { productGroups: d2cProductGroups, variantProducts: d2cProductList, phone: phoneHeader }) }) : activeTool === "b2bCosting" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(B2BCostingCalculator, { productGroups: offlineProductGroups, initialProductKey: toolProduct, phone: phoneHeader }, toolProduct || "none") }) : activeTool === "poApproval" ? /* @__PURE__ */ jsx50("div", { className: phoneHeader ? "pnl-tool-phone" : void 0, children: /* @__PURE__ */ jsx50(POApprovalChecker, { productGroups: offlineProductGroups, phone: phoneHeader, offlineCm1: offlineCm1ByProduct }) }) : newFrame && activeTab === "all" ? channelKpis ? /* @__PURE__ */ jsx50(PnLOverallV2, { model: overallModel }) : /* @__PURE__ */ jsx50(DetailGate, { stack: "pnl", label: "Loading channel margins", height: 420 }) : /* @__PURE__ */ jsx50(
         TabComp,
         {
           exportsRef,
@@ -139140,12 +139155,12 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
               window.scrollTo({ top: 0 });
             },
             storeRows: activeTab === "ebo" ? storePnLRows : null,
-            renderStoreTable: () => /* @__PURE__ */ jsx51(StorePnLTable, { rows: storePnLRows, stickyFirst: true })
+            renderStoreTable: () => /* @__PURE__ */ jsx50(StorePnLTable, { rows: storePnLRows, stickyFirst: true })
           } : null
         }
       ),
-      pnlDetailReady && !activeTool && activeTab === "ebo" && !mobileLayout && /* @__PURE__ */ jsx51(StorePnLTable, { rows: storePnLRows }),
-      needPrevPayload && prevView.data && prevPeriodRange && /* @__PURE__ */ jsx51(
+      pnlDetailReady && !activeTool && activeTab === "ebo" && !mobileLayout && /* @__PURE__ */ jsx50(StorePnLTable, { rows: storePnLRows }),
+      needPrevPayload && prevView.data && prevPeriodRange && /* @__PURE__ */ jsx50(
         PnLPage,
         {
           data: prevView.data,

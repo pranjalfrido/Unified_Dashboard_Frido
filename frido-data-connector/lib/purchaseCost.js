@@ -174,6 +174,26 @@ export function sameSkuGap(lines, va, vb) {
 }
 
 const ROWS = 15, SKU_ROWS = 10;
+
+// Several products for the words typed ("insoles purchase rate", 26 Dec 2026: the answer was "6 products" with no number, two
+// lines and "+3 more"): one family figure (value ÷ qty over every product bought), one row per product bought (most units
+// first), and the products not bought named. items: [{ sub, t: productTable(...) }]
+export function familySummary(items) {
+  const rows = [], notBought = [];
+  for (const { sub, t } of items) {
+    if (!(t.total.qty > 0)) { notBought.push(sub); continue; }
+    rows.push({ sub, qty: t.total.qty, value: t.total.value, rate: t.total.value / t.total.qty, vendors: t.vendors.filter(v => v.qty > 0).length });
+  }
+  rows.sort((a, b) => b.qty - a.qty || a.sub.localeCompare(b.sub));
+  const qty = rows.reduce((a, r) => a + r.qty, 0), value = rows.reduce((a, r) => a + r.value, 0);
+  const byRate = [...rows].sort((a, b) => a.rate - b.rate);
+  return { rows, notBought, qty, value, rate: qty > 0 ? value / qty : null, lo: byRate[0] || null, hi: byRate.at(-1) || null };
+}
+// the words the person typed ("insoles" → "Insoles"), or the category name
+export function familyLabel(entity) {
+  const raw = entity?.level === 'category' ? entity.name : entity?.text || entity?.name || 'These products';
+  return String(raw).replace(/\b[a-z]/g, c => c.toUpperCase());
+}
 function productBlock(p, t, win, many, newest = null) {
   const out = [];
   if (!t.cells.length) {
@@ -201,6 +221,8 @@ function productBlock(p, t, win, many, newest = null) {
   if (t.cells.length > ROWS) out.push(`| … ${t.cells.length - ROWS} more rows | | | | | |`);
   out.push(`| **Total** | | | **${indianInt(t.total.qty)}** | **${rs(t.total.value / t.total.qty)}** | **${rsBig(t.total.value)}** |`);
   if (v.length >= 2) out.push('', `By vendor: ${v.map(x => `${x.vendor} ${rs(rate(x))} × ${indianInt(x.qty)}`).join(' · ')}.`);
+  // the same month line as the WhatsApp short form (26 Dec 2026: WhatsApp showed monthly rates the full answer did not have)
+  if (bought.length >= 2) out.push(`By month: ${bought.map(m => `${mShort(m.month)} ${rs(rate(m))} × ${indianInt(m.qty)}`).join(' · ')}.`);
   const empty = win.months.filter(m => !bought.some(b => b.month === m) && (!newest || `${m}-01` <= newest));   // not-uploaded months: the coverage note
   if (empty.length && bought.length) out.push(`No purchase in ${empty.map(mName).join(', ')}.`);
   if (!many && t.skus.length > 1) {
@@ -220,7 +242,8 @@ export function volumeSwing(bought) {
   return `Volume swung sharply: ${indianInt(f.qty)} units in ${mShort(f.month)} → ${indianInt(t.qty)} in ${mShort(t.month)} (${sgn(pct(t.qty, f.qty))}), so the month-to-month rate change rests on a small month.`;
 }
 // WhatsApp short form: headline + top vendors + month trend (+ volume swing); the table goes to "details"
-function waSummary({ headline, blocks, top, win, cov, src }) {
+const FAMILY_WA = 5;
+function waSummary({ headline, blocks, family, top, win, cov, src }) {
   const out = [`**${headline}**`];
   if (blocks && blocks.length === 1 && blocks[0].vendors?.length) {
     const b = blocks[0];
@@ -228,9 +251,11 @@ function waSummary({ headline, blocks, top, win, cov, src }) {
     out.push('', `Top vendors: ${tv.map(x => `${x.vendor} ${rs(rate(x))} × ${indianInt(x.qty)}`).join(' · ')}${b.vendors.length > 3 ? ` · +${b.vendors.length - 3} more` : ''}.`);
     if (b.bought?.length >= 2) out.push(`By month: ${b.bought.map(m => `${mShort(m.month)} ${rs(rate(m))} × ${indianInt(m.qty)}`).join(' · ')}.`);
     if (b.swing) out.push(b.swing);
-  } else if (blocks && blocks.length > 1) {
-    for (const b of blocks.slice(0, 3)) if (b.headline) out.push('', `• ${b.headline}`);
-    if (blocks.length > 3) out.push(`+${blocks.length - 3} more products`);
+  } else if (family) {
+    const fr = family.rows;
+    out.push('', ...fr.slice(0, FAMILY_WA).map(r => `• ${r.sub}: ${rs(r.rate)}/unit × ${indianInt(r.qty)} (${r.vendors === 1 ? '1 vendor' : `${r.vendors} vendors`})`));
+    if (fr.length > FAMILY_WA) out.push(`+${fr.length - FAMILY_WA} more products bought`);
+    if (family.notBought.length) out.push(`Not bought in ${win.label}: ${family.notBought.join(', ')}.`);
   } else if (top) out.push('', `Largest vendors: ${top.slice(0, 5).map(v => `${v.vendor} ${rsBig(v.value)}`).join(' · ')}.`);
   if (cov) out.push('', cov);
   out.push('', src);
@@ -258,7 +283,7 @@ export async function purchaseCostAnswer(intent, question, deps) {
   if (!allow.domestic) notes.push('Domestic purchases are not shown: no access to Product Cost → Domestic.');
   const how = 'Rate = value ÷ qty, excl. GST; import = landed (goods + duty + freight + CHA). Purchase vouchers only; debit-note re-bookings, stockist buy-backs and sample shipments left out, as on the page.';
   const src = 'Source: P&L → Product Cost Analysis (Tally purchase register), not the P&L COGS rate card.';
-  let body = [], headline, waBlocks = null, waTop = null;
+  let body = [], headline, waBlocks = null, waTop = null, family = null;
   if (!scope) {
     // no product named: vendors across all products in the window
     const inWin = lines.filter(l => l.date >= win.from && l.date <= win.to);
@@ -281,15 +306,29 @@ export async function purchaseCostAnswer(intent, question, deps) {
       if (mt?.cells.length) b.out.push('', `**${win.mtd.label}** (shown separately): ${mt.vendors.map(x => `${x.vendor} ${rs(rate(x))} × ${indianInt(x.qty)}`).join(' · ')}.`);
       return { p, ...b };
     });
-    headline = many ? `Purchase cost by vendor, ${win.label}: ${blocks.length} products.` : blocks[0].headline || blocks[0].out[0].replace(/\*\*/g, '');
-    waBlocks = blocks;
-    body = blocks.flatMap(b => (many ? ['', ...b.out] : b.headline ? b.out : b.out.slice(1)));
+    if (many) {
+      family = familySummary(scope.filter(p => p.keys.length).map(p => ({ sub: p.sub, t: productTable(lines, p.keys, win) })));
+      const label = familyLabel(intent.entity);
+      headline = family.rows.length
+        ? `${label} purchase cost, ${win.label}: ${rs(family.rate)}/unit on average across ${family.rows.length} product${family.rows.length === 1 ? '' : 's'} bought (${indianInt(family.qty)} units, ${rsBig(family.value)})${family.rows.length > 1 ? `; lowest ${family.lo.sub} ${rs(family.lo.rate)}, highest ${family.hi.sub} ${rs(family.hi.rate)}` : ''}.`
+        : `${label}: no purchases in ${win.label} for any of the ${family.notBought.length} products.`;
+      body = ['', '| Product | Vendors | Qty | Rate / unit | Value |', '| --- | ---: | ---: | ---: | ---: |',
+        ...family.rows.map(r => `| ${r.sub} | ${r.vendors} | ${indianInt(r.qty)} | ${rs(r.rate)} | ${rsBig(r.value)} |`),
+        ...(family.rows.length ? [`| **Total** | | **${indianInt(family.qty)}** | **${rs(family.rate)}** | **${rsBig(family.value)}** |`] : []),
+        ...(family.notBought.length ? ['', `Not bought in ${win.label}: ${family.notBought.join(', ')}.`] : []),
+        'The average mixes products (and sizes) by volume: compare one product\'s vendors with "purchase cost of <product> by vendor".',
+        ...blocks.filter(b => b.headline).flatMap(b => ['', ...b.out])];
+    } else {
+      headline = blocks[0].headline || blocks[0].out[0].replace(/\*\*/g, '');
+      waBlocks = blocks;
+      body = blocks[0].headline ? blocks[0].out : blocks[0].out.slice(1);
+    }
   }
   const shown = new Set((scope ? lines.filter(l => scope.some(p => p.keys.includes(l.key))) : lines).filter(l => l.date >= win.from && l.date <= (win.mtd?.to || win.to)).map(l => l.vendor));
   const merged = dv.merged.filter(m => shown.has(m.name));
   if (merged.length) notes.push(`Vendor names grouped: ${merged.map(m => `${m.name} = ${m.raws.map(r => `"${r}"`).join(' + ')}`).join('; ')} (Tally spellings).`);
   const text = [`**${headline}**`, ...body, '', ...[cov, ...notes].filter(Boolean), how, '', src].join('\n').replace(/\n{3,}/g, '\n\n');
-  const waText = waSummary({ headline, blocks: waBlocks, top: waTop, win, cov, src });
+  const waText = waSummary({ headline, blocks: waBlocks, family, top: waTop, win, cov, src });
   return { text, waText, tableKeys: [], meta: { kind: 'purchase_cost', products: scope ? scope.length : 0, months: win.months } };
 }
 

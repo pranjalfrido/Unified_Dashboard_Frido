@@ -9,6 +9,7 @@
 import { buildInventoryIndex } from './inventoryProducts.js';
 import { headlineAov, aovNote } from './aov.js';
 import { overviewSalesMetrics } from './pageMetrics.js';
+import { channelReturns } from './channelReturns.js';
 import { logisticsPageMetrics, courierRows } from './logisticsMetrics.js';
 
 export const SNAPSHOT_VERSION = 1;
@@ -36,6 +37,8 @@ export const METRICS = {
   sales_rto_pct: { label: 'RTO + return % of gross', unit: 'pct', page: 'Overview / Sales' },
   sales_cir_pct: { label: 'CIR % of gross', unit: 'pct', page: 'Overview / Sales' },
   sales_total_return_pct: { label: 'Total return % of gross (cancel + RTO + CIR)', unit: 'pct', page: 'Overview / Sales' },
+  // per channel (27 Dec 2026): the Overview channel table's / the Sales channel tab's Returns % (lib/channelReturns.js); 'all' = the Overview headline
+  returns_pct: { label: 'Returns % (cancelled + RTO + returns + CIR ÷ gross)', unit: 'pct', page: 'Overview channel table / Sales → channel tab (Returns %)' },
   repeat_customer_rate_sales: { label: 'Repeat customer rate (Sales Overall tile)', unit: 'pct', page: 'Sales > Overall' },
   total_ad_spend: { label: 'Total ad spend (all platforms + CRED marketing)', unit: 'inr', page: 'Ads > Overall' },
   // logistics (Logistics > Performance, forward shipments, all couriers unless a courier scope)
@@ -138,6 +141,12 @@ function salesEntries(out, data, file) {
     else if (c.orders) add(out, 'aov', sc, s, e, c.rev / c.orders, src);
   }
   if (data.shopify?.totals?.aspQty) add(out, 'asp', 'd2c', s, e, data.shopify.totals.rev / data.shopify.totals.aspQty, src);
+  // Returns % per channel, the Sales page's own number (a Sales user needs no P&L tab for it); ₹ returned next to every %
+  const cr = channelReturns(data);
+  const crRows = Object.entries(cr).filter(([, x]) => x.gross > 0).sort((a, b) => b[1].pct - a[1].pct).map(([sc, x]) => [channelLabel(sc), r2(x.pct), r2(x.returnRev)]);
+  const young = data.asOf && Date.parse(data.asOf) - Date.parse(`${e}T23:59:59+05:30`) < 15 * 864e5;
+  for (const [sc, x] of Object.entries(cr)) add(out, 'returns_pct', sc, s, e, x.pct, src, { ...(x.returnRev != null ? { amount: r2(x.returnRev) } : {}), ...(young ? { note: 'the latest days use each SKU\'s settled return rate (RTO / returns still arriving)' } : {}) });
+  if (crRows.length) add(out, 'returns_pct', 'all', s, e, m.totalReturnPct, src, { rows: crRows, rowHead: ['Channel', 'Returns %', 'Amount'], note: 'all channels = the Overview headline Return % (cancel + RTO + CIR ÷ gross)' });
   const byCh = metric => ch.map(([k, c]) => [channelLabel(scopeOfDataKey(k)), r2(c[metric])]).filter(r => r[1]).sort((a, b) => b[1] - a[1]);
   for (const [metric, field] of [['gross_revenue', 'rev'], ['net_revenue', 'netRev'], ['orders', 'orders'], ['units', 'qty']]) {
     const k = entryKey(metric, 'all', s, e);

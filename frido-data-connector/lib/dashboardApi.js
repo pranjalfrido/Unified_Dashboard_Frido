@@ -310,7 +310,9 @@ export function normaliseParams(endpoint, params = {}) {
   return { params: p };
 }
 
-export async function runDashboardApi(args = {}, seen) {
+// opts.redact(endpoint, data) → the payload with the parts the person cannot open removed (lib/pageAccess.js redactPayload); run
+// before describe, PAGE METRICS or any path is read.
+export async function runDashboardApi(args = {}, seen, opts = {}) {
   const endpoint = String(args.endpoint || '').replace(/^\/?api\//, '').replace(/\.json$/, '');
   if (!(endpoint in ENDPOINTS)) return { text: `Unknown endpoint "${args.endpoint}". Allowed: ${Object.keys(ENDPOINTS).join(', ')}.` };
   const params = { ...(args.params || {}) };
@@ -326,7 +328,9 @@ export async function runDashboardApi(args = {}, seen) {
   // took the service down ("D2C gross revenue FY26" → 503 after 51 s). The answer is the daily grid's totals by channel, or a
   // partial answer that says what is missing; never a guess.
   if (endpoint === 'bq' && !params.adsMonthly) { const lr = await longRangeGuard(params); if (lr) return lr; }
-  const { data, cached, ageMin } = await fetchEndpoint(endpoint, params);
+  const got = await fetchEndpoint(endpoint, params);
+  const { cached, ageMin } = got;
+  const data = typeof opts.redact === 'function' ? opts.redact(endpoint, got.data) : got.data;
   let head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ` · cached${ageMin ? ` (fetched ${ageMin} min ago)` : ''}` : ''}
 ${verificationLine(endpoint, args)}`;
   head += pageMetricsBlock(endpoint, data, lscope, params, seen);

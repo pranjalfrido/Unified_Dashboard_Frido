@@ -12,7 +12,7 @@
 //   * Nothing matches -> say so and offer the closest names; never answer 0 because a match failed.
 // Pure functions (buildCatalog, matchProducts, describeMatch) are unit-tested with a fixture; loadCatalog reads the master from BigQuery.
 import { getBQ, guardSql } from './bigquery.js';
-import { normalizeText } from './normalize.js';
+import { normalizeText, isCodeToken } from './normalize.js';
 
 const TTL_MS = 60 * 60 * 1000;
 const MANY = 8; // more matching products than this: names only, filter by sub-category, top 10 + total
@@ -123,8 +123,20 @@ export function buildCatalog(rows) {
   }
   const products = [...byName.values()].sort((a, b) => a.sub.localeCompare(b.sub));
   const vocab = new Set();
-  for (const p of products) for (const t of p.toks) vocab.add(t);
-  return { products, codes, vocab };
+  const pairs = new Set(); // two words next to each other in a product name ("knee cap"): context for short-word typo fixes
+  for (const p of products) { for (const t of p.toks) vocab.add(t); const k = p.key.split(' '); for (let i = 1; i < k.length; i++) pairs.add(`${k[i - 1]} ${k[i]}`); }
+  return { products, codes, vocab, pairs };
+}
+
+export function shortFix(catalog, w, prev, next) {
+  if (!catalog.pairs || w.length < 3 || w.length > 4 || isStop(w) || catalog.vocab.has(w) || !/^[a-z]+$/.test(w)) return w;
+  const hits = new Set();
+  for (let i = 0; i + 1 < w.length; i++) {
+    if (w[i] === w[i + 1]) continue;
+    const v = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+    if (catalog.vocab.has(v) && ((prev && catalog.pairs.has(`${prev} ${v}`)) || (next && catalog.pairs.has(`${v} ${next}`)))) hits.add(v);
+  }
+  return hits.size === 1 ? [...hits][0] : w;
 }
 
 // All n-grams (longest first) of the question's words.
@@ -164,6 +176,54 @@ function lev(a, b) {
   return prev[n];
 }
 const sim = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length);
+const CODE_WORD = /(?<![A-Za-z0-9-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?![A-Za-z0-9-])/g;
+// The SKU codes nearest to a code that is not in the master, as "CODE (product)" (27 Dec 2026: "FR-PCP-M1" offered Cuddle Sleep Pillow codes).
+// Product family first: a code segment that names a product, by the short-name aliases ("PCP" = posture corrector pro), as a product word
+// ("INSOLE"), or as letters in a row of a product name's initials ("PCP" in O-P-C-P = Orthotics Posture Corrector Pro; "P-C-N-R-P" does not
+// count), puts that product's codes first, one code per product (the one spelled most like the asked code, so the size carries over).
+// A segment that is a real code family ("FR-OPPC-XXL1": OPPC exists, the size does not) lists that family's other sizes first.
+// Then the other codes of the matched products, then spelling-only matches, which must also be spelled like the middle segment (a shared
+// "FR-" and "-M1" alone made "FR-ZZZQ-M1" offer Active Socks).
+const SIZE_SEG = /^(?:\d*(?:xs|s|m|l|xl|xxl)?\d*|[a-z]\d+)$/i;
+const initialsOf = p => (p.key || '').split(' ').filter(Boolean).map(w => w[0]).join('');
+export function codeFamilyScore(p, segs) {
+  let best = 0;
+  for (const seg of segs) {
+    let sc = 0;
+    const alias = PHRASE_ALIASES.find(([re]) => new RegExp(re.source, 'i').test(seg));
+    if (alias) {
+      const words = tokens(alias[1]);
+      const share = words.filter(w => p.toks.has(w)).length / words.length;
+      if (share >= 2 / 3) sc += 2 * share; // a known short name outranks initials that only happen to match ("PCP" vs Premium Cervical Pillow)
+    }
+    const w = singular(ALIASES[seg] || seg);
+    if (seg.length >= 4 && p.toks.has(w)) sc = Math.max(sc, 1);
+    const ini = initialsOf(p);
+    if (seg.length >= 3 && /^[a-z]+$/.test(seg) && ini.includes(seg)) sc += 0.5 + 0.5 * seg.length / ini.length;
+    best = Math.max(best, sc);
+  }
+  return best;
+}
+export function closestCodes(catalog, code, limit = 3) {
+  const c = cleanCode(code.replace(/_/g, '-')), head = c.split('-')[0];
+  const spell = x => sim(c, cleanCode(x.code)) + (cleanCode(x.code).split('-')[0] === head ? 0.05 : 0);
+  const fmt = x => `${x.code} (${x.sub || x.name || 'no product'})`;
+  const segs = c.toLowerCase().split('-').slice(1).filter(g => g && !SIZE_SEG.test(g));
+  const fam = segs.length ? (catalog.products || []).map(p => ({ p, f: codeFamilyScore(p, segs) })).filter(r => r.f > 0)
+    .sort((a, b) => b.f - a.f || a.p.toks.size - b.p.toks.size || a.p.sub.localeCompare(b.p.sub)) : [];
+  const codesOf = p => p.skus.map(k => catalog.codes.get(cleanCode(k.code))).filter(Boolean).sort((a, b) => spell(b) - spell(a) || a.code.localeCompare(b.code));
+  const familySeg = x => cleanCode(x.code).split('-').slice(1, -1).join('-').toLowerCase();
+  const out = [];
+  const add = x => { if (x && out.length < limit && !out.includes(x)) out.push(x); };
+  const sameFamily = segs.length ? [...catalog.codes.values()].filter(x => segs.includes(familySeg(x))).sort((a, b) => spell(b) - spell(a) || a.code.localeCompare(b.code)) : [];
+  for (const x of sameFamily) add(x);
+  for (const { p } of fam) add(codesOf(p)[0]);
+  for (const { p } of fam) for (const x of codesOf(p)) add(x);
+  const rest = [...catalog.codes.values()].filter(x => !out.includes(x)).map(x => ({ x, s: spell(x) }))
+    .filter(r => r.s >= 0.6 && (!segs.length || segs.some(g => sim(g, familySeg(r.x)) >= 0.5))).sort((a, b) => b.s - a.s || a.x.code.localeCompare(b.x.code));
+  for (const r of rest) add(r.x);
+  return out.map(fmt);
+}
 function closest(catalog, words, limit = 4) {
   const scored = [];
   for (const p of catalog.products) {
@@ -217,7 +277,11 @@ export function matchProducts(catalog, text0) {
   // short forms / Hinglish / typos (lib/normalize.js): "PCP ka stock" = "posture corrector pro stock"
   const text = normalizeText(text0);
   // "right now" / "right away" are time words, not the product word "right" (Right wrist brace)
-  const raw = PHRASE_ALIASES.reduce((t, [re, to]) => t.replace(re, to), stripFacilities(String(text || '').replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text);
+  // a code token (FR-PCP-M, FR-OPC-M1) is never rewritten by the aliases ("pcp" inside it is not the product word; 27 Dec 2026)
+  const held = [];
+  const masked = String(text || '').replace(CODE_WORD, c => (isCodeToken(c) ? `\u0000${held.push(c) - 1}\u0000` : c));
+  const raw = PHRASE_ALIASES.reduce((t, [re, to]) => t.replace(re, to), stripFacilities(masked.replace(/\b(right|just)\s+(now|away)\b/gi, ' $2 ')).text)
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => held[Number(i)]);
   const mentions = [];
   const taken = new Set(); // indexes of question words already explained by a SKU code or a product span
 
@@ -231,6 +295,9 @@ export function matchProducts(catalog, text0) {
     if (hit) { seen.add(c); mentions.push({ text: hit.code, kind: 'sku', matches: [{ sub: hit.sub, category: hit.category, skus: [hit.code], score: 1, exact: true, sku: hit.code, name: hit.name }] }); }
   }
   const codeWords = new Set(mentions.map(m => m.text.toLowerCase()));
+  // a code that is not in the SKU master is "no such SKU" (with the closest codes), never split into product words:
+  // "FR-PCP-M1 stock" used to answer Orthotics Posture Corrector Pro stock
+  const unknownCodes = [...new Set((raw.match(CODE_WORD) || []).filter(c => isCodeToken(c) && /[a-z]/i.test(c) && !catalog.codes.has(cleanCode(c.replace(/_/g, '-').replace(/\.$/, '')))).map(c => c.toUpperCase().replace(/_/g, '-')))];
 
   // 2. product words: longest span first, never overlapping, never made only of question words
   // a word that is not a known word but is one letter or so away from one ("correctr", "sandle") is read as that word
@@ -242,7 +309,11 @@ export function matchProducts(catalog, text0) {
     for (const v of catalog.vocab) { if (v[0] !== w[0] || Math.abs(v.length - w.length) > 2) continue; const x = sim(w, v); if (x > bs) { bs = x; best = v; } }
     return bs >= (w.length >= 7 ? 0.7 : 0.8) ? best : w;
   };
-  const toks = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) ? ' ' : m))).map(fix);
+  const toks0 = tokens(raw.replace(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+/g, m => (catalog.codes.has(cleanCode(m.replace(/_/g, '-'))) || isCodeToken(m) ? ' ' : m)));
+  // a short word (3-4 letters, e.g. "cpa") is read as a product word only by swapping two letters next to each other, and only
+  // when the result sits next to its neighbour in a product name ("knee cpa" → "knee cap"; 26 Dec 2026 paraphrase test: the
+  // typo fell back to "knee" and pulled in Knee Pillow and the knee wrap)
+  const toks = toks0.map(fix).map((w, i, a) => shortFix(catalog, w, a[i - 1], a[i + 1]));
   for (const s of spans(toks)) {
     if (s.words.some(w => isStop(w)) || s.words.every(w => isGeneric(w))) continue;
     if ([...Array(s.n).keys()].some(k => taken.has(s.i + k))) continue;
@@ -263,7 +334,8 @@ export function matchProducts(catalog, text0) {
     const c = closest(catalog, left);
     if (c.length) none.push({ text: left.join(' '), closest: c });
   }
-  return { mentions, none, codeWords: [...codeWords] };
+  for (const c of unknownCodes) none.push({ text: c, code: true, closest: closestCodes(catalog, c) });
+  return { mentions, none, codeWords: [...codeWords], unknownCodes };
 }
 
 // The block that goes in front of the model's question. Empty string = no product in the question.
@@ -290,7 +362,9 @@ export function describeMatch(result, { skuDetail = false } = {}) {
     }
   }
   for (const n of none) {
-    lines.push(`- "${n.text}" matches no product. Say so plainly, do not run data queries for it, never answer 0. Closest names: ${n.closest.join('; ')}. Ask which one they meant.`);
+    lines.push(n.code
+      ? `- "${n.text}" is not a SKU code in the SKU master. Say so plainly, do not run data queries for it, never answer 0 and never answer for a product instead.${n.closest.length ? ` Closest SKU codes: ${n.closest.join('; ')}. Ask which one they meant.` : ''}`
+      : `- "${n.text}" matches no product. Say so plainly, do not run data queries for it, never answer 0. Closest names: ${n.closest.join('; ')}. Ask which one they meant.`);
   }
   if (skuDetail !== null && mentions.some(m => m.kind !== 'sku')) {
     lines.push(skuDetail

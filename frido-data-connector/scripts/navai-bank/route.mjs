@@ -22,6 +22,8 @@ export const NAMES = { products: [
   ['Cloud Comfort Arch Support Slippers', 'Footwear'], ["Men's Comfort Dual Strap Sandals", 'Footwear'], ["Women's Arch Comfort Sandals", 'Footwear'],
   ['Ultimate Car Neck Rest Pillow', 'Pillows'], ['Adjustable Wedge Max Cushion', 'Cushions'], ['Dual Comfort Lumbar Support', 'Cushions'], ['Knee Cap', 'Orthotics'],
   ['Ergo Office Chair', 'Ergo Furniture'], ['Memory Foam Seat Cushion', 'Cushions'], ['Cervical Pillow', 'Pillows'],
+  // look-alike real names (26 Dec 2026): without them a phrasing that names ANOTHER product looked consistent offline
+  ['Cloud Comfort Slippers', 'Footwear'], ['Knee Pillow', 'Pillows'], ['Orthotics Knee Support Wrap', 'Orthotics'], ['Active Knee Cap Support', 'Orthotics'],
 ].map(([sub, category]) => ({ sub, category })) };
 
 // the class of a route (what the bank's expected_route names)

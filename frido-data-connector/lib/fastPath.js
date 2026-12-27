@@ -97,7 +97,9 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     // "How is Bluedart / Amazon doing?" — the entity card (lib/entityCard.js, analyst framework D1): attention, numbers with
     // comparisons, likely reason, action, sources; its own WhatsApp form
     const prevUser = (messages || []).filter(m => m?.role === 'user').slice(-2, -1).map(m => String(m.content ?? m.text ?? ''))[0] || '';
-    const card = entityCardAnswer(snap, cardFollowUp(text, prevUser) || text, { now });
+    // every number on the card is checked against the person's access, not only the card's main metric (permission audit 26 Dec 2026)
+    const canSee = m => { const [ep, args] = accessFor(m); return checkEndpoint(user, ep, args).ok; };
+    const card = entityCardAnswer(snap, cardFollowUp(text, prevUser) || text, { now, canSee });
     if (card.ok) {
       const [ep, args] = accessFor(card.metric);
       if (!checkEndpoint(user, ep, args).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }

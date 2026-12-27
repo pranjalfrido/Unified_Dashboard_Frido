@@ -2,6 +2,8 @@
 // formulas so NavAI quotes them and never divides itself. Logistics lives in logisticsMetrics.js.
 
 import { headlineAov } from './aov.js';
+import { channelReturns } from './channelReturns.js';
+import { channelLabel } from './channels.js';
 
 // ── copy of src/overview/overviewMetrics.js salesMetrics(), unchanged (test-logistics-metrics.mjs checks the copy) ──
 export function overviewSalesMetrics(data) {
@@ -34,9 +36,14 @@ export function salesMetricsText(data, seen) {
   // mistaken for it.
   const hA = headlineAov(data);
   const per = { aov_rs: hA ? r2(hA.value) : null, blended_asp_rs: r2(m.blendedASP), all_channel_blended_aov_rs_not_the_headline: r2(m.blendedAOV) };
-  return ['PAGE METRICS (Overview / Sales Overall headline, all channels, computed by the connector with the page\'s own formulas; quote them, never divide yourself). Per-channel Returns % uses the channel\'s own components (see PULSE_METRICS #2), not these.',
+  // Returns % per channel (27 Dec 2026): the Overview channel table's number = each Sales channel tab's Return % tile, from this
+  // same payload (lib/channelReturns.js). A Sales user gets it from Sales; it never needs the P&L.
+  const cr = Object.entries(channelReturns(data)).sort((a, b) => b[1].pct - a[1].pct);
+  const crLines = cr.map(([sc, x]) => { const v = r2(x.pct), amt = x.returnRev == null ? null : Math.round(x.returnRev); if (seen) { seen.add(String(v)); if (amt != null) seen.add(String(amt)); } return `returns_pct ${channelLabel(sc)}\t${v}%${amt != null ? `\treturned_rs ${amt}` : ''}`; });
+  return ['PAGE METRICS (Overview / Sales Overall headline, all channels, computed by the connector with the page\'s own formulas; quote them, never divide yourself).',
     ...(data.mtdStart ? [`range ${data.mtdStart} to ${data.mtdEnd}`] : []),
-    '-- percentages (%)', ...lines(pct, '%', seen), '-- per unit / order (₹)', ...lines(per, '', seen)].join('\n');
+    '-- percentages (%)', ...lines(pct, '%', seen), '-- per unit / order (₹)', ...lines(per, '', seen),
+    ...(crLines.length ? ['-- Returns % per channel (Sales page: the Overview channel table = each Sales channel tab\'s Return % tile; cancelled + RTO + returns + CIR ÷ gross; Offline = credit notes ÷ gross; Blinkit / Zepto / Instamart / International have none). A Sales question, no P&L tab needed:', ...crLines] : [])].join('\n');
 }
 
 // customer: the server sends rates as fractions (0.306); the page shows them × 100 with 1 decimal.

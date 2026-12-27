@@ -44,7 +44,9 @@ const ENDPOINT_TABS = {
   'pnl-data': ['pnl:*'], 'pnl-data-lastmonth': ['pnl:*'],
   'ads-data': ['ads:*', OV.ads],
   'return-analysis': ['sales:*'], 'returns': ['sales:*'], 'cat-daily': ['sales:*'],
-  'cogs-monthly': ['pnl:*', 'inventory:inward', 'inventory:cost'],
+  // COGS per SKU per month: P&L and the Inventory cost detail card; not Inventory → Inward (Suraj, 26 Dec 2026). Product Cost keys get
+  // COGS through the unit-cost answer (checkProductCost), not this file (test-page-access).
+  'cogs-monthly': ['pnl:*', 'inventory:cost'],
   'logistics': ['logistics'], 'logistics-data': ['logistics'], 'logistics-data-forward': ['logistics'],
   'logistics-data-forward-cod': ['logistics'], 'logistics-data-forward-prepaid': ['logistics'], 'logistics-data-forward-lastmonth': ['logistics'], 'logistics-data-reverse': ['logistics'],
   'logistics-cost-data': ['logistics:cost:*'], 'courier-allocation': ['logistics:cost:*'],
@@ -54,6 +56,22 @@ const ENDPOINT_TABS = {
   'inward': ['inventory:inward'], 'inward-data': ['inventory:inward'],
   'customer': ['customer', OV.customers], 'customer-support': ['customer:support'],
 };
+
+// The dashboard tab each endpoint belongs to, named in every refusal (permission audit, 26 Dec 2026: "the page for \"bq\"" told
+// the person nothing). Ad-spend fields of bq are named separately (checkEndpoint).
+export const ENDPOINT_LABEL = {
+  'bq': 'Sales', 'pnl-data': 'P&L → Channel-wise P&L', 'pnl-data-lastmonth': 'P&L → Channel-wise P&L', 'ads-data': 'Ads',
+  'return-analysis': 'Sales → Return Analysis', 'returns': 'Sales → Return Analysis', 'cat-daily': 'Sales',
+  'cogs-monthly': 'P&L (COGS)', 'logistics': 'Logistics → Performance', 'logistics-data': 'Logistics → Performance',
+  'logistics-data-forward': 'Logistics → Performance', 'logistics-data-forward-cod': 'Logistics → Performance', 'logistics-data-forward-prepaid': 'Logistics → Performance',
+  'logistics-data-forward-lastmonth': 'Logistics → Performance', 'logistics-data-reverse': 'Logistics → Performance',
+  'logistics-cost-data': 'Logistics → Cost Analytics', 'courier-allocation': 'Logistics → Cost Analytics',
+  'inventory': 'Inventory → Health & Overview', 'inventory-oos': 'Inventory → Health & Overview', 'inv-data-7d': 'Inventory → Health & Overview',
+  'inv-data-15d': 'Inventory → Health & Overview', 'inv-data-30d': 'Inventory → Health & Overview',
+  'sales-allocation': 'Inventory → Sales Allocation', 'sales-alloc-data': 'Inventory → Sales Allocation',
+  'inward': 'Inventory → Inward', 'inward-data': 'Inventory → Inward', 'customer': 'Customer Intelligence', 'customer-support': 'Customer Support',
+};
+export const ADS_LABEL = 'Ads (or Overview → Ads, or P&L)';
 
 const PRODUCT_COST = 'pnl:product-cost';
 const isProductCostKey = t => t === PRODUCT_COST || t.startsWith(PRODUCT_COST + ':');
@@ -72,13 +90,31 @@ export function checkEndpoint(user, endpoint, args = {}) {
   const acc = user.access;
   let keys = ENDPOINT_TABS[endpoint];
   if (!keys) return acc.isAdmin ? { ok: true } : refuse(`the "${endpoint}" data`);
+  let label = ENDPOINT_LABEL[endpoint] || `the page for "${endpoint}"`;
   if (endpoint === 'bq') {
     const paths = args.paths || [];
     // Same rule as the dashboard (api/_overviewSections.js mayReadAdsData): an Ads page, a P&L channel key or overview:ads.
-    if (args.params?.adsMonthly || paths.some(p => ADS_BQ_PATH.test(p))) keys = ['ads:*', 'pnl:*', OV.ads];
+    if (args.params?.adsMonthly || paths.some(p => ADS_BQ_PATH.test(p))) { keys = ['ads:*', 'pnl:*', OV.ads]; label = ADS_LABEL; }
     else if (paths.some(p => /^(pnl|flipkart|myntra|ebo|blinkit|zepto|instamart|cred|firstcry|offline|international)/.test(p))) keys = ['pnl:*', 'sales:*'];
   }
-  return anyOf(acc, keys) ? { ok: true } : refuse(`the page for "${endpoint}"`);
+  return anyOf(acc, keys) ? { ok: true } : refuse(label);
+}
+
+// Ad spend (ads.*, pnlAdSpendMap, pnlRawAdSpend of bq; the Ads daily rows inside the Sales data files): an Ads page, a P&L channel
+// key or overview:ads — the dashboard's rule (api/_overviewSections.js mayReadAdsData). MCP callers (no access) pass.
+export function mayReadAds(user) {
+  return !hasAccess(user) || anyOf(user.access, ['ads:*', 'pnl:*', OV.ads]);
+}
+// A payload with the parts the person cannot open removed, before any of it is read (fail closed even for paths like "*" or
+// describe:true, which the path check above cannot see). Same fields the dashboard strips (api/_overviewSections.js stripAdsPayload).
+export const ADS_PAYLOAD_FIELDS = ['ads', 'pnlAdSpendMap', 'pnlRawAdSpend'];
+export function redactPayload(user, endpoint, data) {
+  if (!data || typeof data !== 'object' || mayReadAds(user)) return data;
+  if (!['bq', 'pnl-data', 'pnl-data-lastmonth'].includes(endpoint)) return data;
+  if (!ADS_PAYLOAD_FIELDS.some(k => k in data)) return data;
+  const out = { ...data };
+  for (const k of ADS_PAYLOAD_FIELDS) delete out[k];
+  return out;
 }
 
 // Cost per unit answers (lib/unitCost.js): P&L → Product Cost Analysis, the dashboard's rule (api/_permissionMap.js pcSpecsFor):
@@ -149,12 +185,13 @@ export function checkInventoryCost(user) {
   return anyOf(user.access, ['inventory:cost']) ? { ok: true } : refuse('Inventory Health → Inventory cost detail');
 }
 
-// pnl tool: one channel's P&L tab (or Overall P&L).
+// pnl tool: one channel's P&L tab (or Overall P&L). The tab id → the name the P&L page shows, for the refusal.
+const PNL_TAB_LABEL = { shopify: 'D2C', amazon: 'Amazon', flipkart: 'Flipkart', ebo: 'EBO', offline: 'Offline Sales', blinkit: 'Blinkit', zepto: 'Zepto', instamart: 'Instamart', cred: 'CRED', firstcry: 'Firstcry', myntra: 'Myntra', international: 'International', all: 'Overall' };
 export function checkPnl(user, tab) {
   if (!hasAccess(user)) return { ok: true };
   const hid = checkHidden(user, `pnl:${tab}`);
   if (!hid.ok) return hid;
-  return anyOf(user.access, ['pnl:all', `pnl:${tab}`]) ? { ok: true } : refuse(`the ${tab} P&L tab`);
+  return anyOf(user.access, ['pnl:all', `pnl:${tab}`]) ? { ok: true } : refuse(`P&L → Channel-wise P&L → ${PNL_TAB_LABEL[tab] || tab}`);
 }
 
 // OOS-loss tool: Inventory → Health & Overview.

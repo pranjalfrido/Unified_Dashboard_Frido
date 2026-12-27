@@ -129,6 +129,13 @@ export function parseQuestion(text, now) {
   const hits = taken.map(f => f.id);
   let rest = t;
   for (const f of taken) rest = rest.slice(0, f.i) + ' '.repeat(f.n) + rest.slice(f.i + f.n);
+  // "amazon returns nov" (no % word) = that channel's Returns %, as "amazon returns % in november" (27 Dec 2026, paraphrase
+  // consistency); bare "returns" with D2C or no channel stays with the agent (value vs % is unclear there)
+  if (!hits.length) {
+    const bare = /(?<![\w-])returns?(?![\w])/.exec(rest);
+    const ch = CHANNEL_WORDS.filter(([, re]) => re.test(rest));
+    if (bare && ch.length === 1 && ch[0][0] !== 'd2c') { hits.push('return_pct_d2c'); rest = rest.slice(0, bare.index) + ' '.repeat(bare[0].length) + rest.slice(bare.index + bare[0].length); }
+  }
   const br = takeBreakdown(rest);
   rest = br.rest;
   if (br.breakdown === 'mixed') return { decline: 'more than one breakdown' };
@@ -139,8 +146,8 @@ export function parseQuestion(text, now) {
   if (c) return { decline: `not a single number ("${c[0]}")` };
   if (!hits.length) return { decline: 'no known metric' };
   if (hits.length > 1) return { decline: `more than one metric (${hits.join(', ')})` };
-  const metric = hits[0];
-  const domain = metricDomain(metric);
+  let metric = hits[0];
+  let domain = metricDomain(metric);
   // scope
   let scope = domain === 'logistics' ? 'forward' : domain === 'd2c' ? 'd2c' : domain === 'inventory' ? 'company' : 'all';
   const chans = CHANNEL_WORDS.filter(([, re]) => re.test(rest));
@@ -148,6 +155,9 @@ export function parseQuestion(text, now) {
   const cour = COURIERS.filter(cn => new RegExp(`\\b${cn}\\b`).test(rest.replace(/\s+/g, ' ')) || new RegExp(`\\b${cn.replace(/(shipping|express)$/, ' $1')}\\b`).test(rest));
   for (const cn of cour) rest = rest.replace(new RegExp(`\\b${cn}\\b|\\b${cn.replace(/(shipping|express)$/, ' $1')}\\b`, 'g'), ' ');
   if (chans.length > 1 || cour.length > 1) return { decline: 'more than one channel / courier' };
+  // Returns % of another channel (27 Dec 2026): the Sales page's own number (Overview channel table / Sales → channel tab),
+  // not the D2C Return Analysis and not the P&L; "returns % by channel" = the Overview's table of every channel
+  if (metric === 'return_pct_d2c' && ((chans.length === 1 && chans[0][0] !== 'd2c') || (!chans.length && br.breakdown === 'channel'))) { metric = 'returns_pct'; domain = 'sales'; scope = 'all'; }
   if (chans.length) {
     const ch = chans[0][0];
     if (domain === 'sales') scope = ch;
@@ -157,8 +167,10 @@ export function parseQuestion(text, now) {
     if (domain !== 'logistics') return { decline: 'courier filter on a non-logistics metric' };
     scope = `courier:${cour[0]}`;
   }
-  // range (DRR with no period = this month till yesterday)
-  const range = resolveDateRange(text, now) || (metric === 'drr' ? resolveDateRange('this month', now) : null);
+  // range (DRR with no period = this month till yesterday; a Returns % with no period = this month, as the Sales page opens)
+  const asked = resolveDateRange(text, now);
+  const defaulted = !asked && ['returns_pct', 'return_pct_d2c'].includes(metric);
+  const range = asked || (metric === 'drr' || defaulted ? resolveDateRange('this month', now) : null);
   if (domain === 'inventory') {
     if (range && range.kind !== 'today') return { decline: 'inventory history is not in the snapshot (current stock only)' };
   } else if (!range) return { decline: 'no date range (ask which period, or the agent defaults)' };
@@ -168,7 +180,7 @@ export function parseQuestion(text, now) {
   // nothing left over
   const left = rest.replace(RANGE_WORDS, ' ').replace(FILLER, ' ').replace(/[(),:;'"%&+\-/]/g, ' ').replace(/\s+/g, ' ').trim();
   if (left) return { decline: `unrecognised words: "${left}"` };
-  return { metric, scope, range: domain === 'inventory' ? null : range, ...(br.breakdown ? { breakdown: br.breakdown } : {}), ...(full ? { full } : {}) };
+  return { metric, scope, range: domain === 'inventory' ? null : range, ...(br.breakdown ? { breakdown: br.breakdown } : {}), ...(full ? { full } : {}), ...(defaulted ? { defaulted } : {}) };
 }
 
 // ── answer format (docs/NAVAI_ANSWER_FORMAT.md) ──
@@ -320,6 +332,9 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
     const a = adsRangeAnswer(snap, range, norm.text, now);
     return a.ok ? { ...a, metric, scope, key: `${key}|ads-daily` } : { ...a, metric, scope, range };
   }
+  // a courier missing from a loaded, fresh courier table for this range had 0 forward shipments: said in code, the same way for
+  // every phrasing (26 Dec 2026 scorecard: the agent headlined "4.0% — ElasticRun, the largest of 8" or the all-courier FASR)
+  if (!entry && range && scope.startsWith('courier:')) { const z = zeroCourierAnswer(snap, metric, scope, range, now); if (z) return { ok: true, text: z.text, metric, scope, range, entry: z.entry, key: `${key}|zero`, zeroCourier: true }; }
   if (!entry) return { ok: false, reason: `not in snapshot: ${key}`, metric, scope, range };
   // Carried month-end entries are not served: shipment statuses (delivered, RTO, NDR …) keep moving for weeks after the
   // month closes (Nov NDR: 21.55 % in the 1 Dec file, 22.2 % on the live page later). The agent fetches them live.
@@ -333,7 +348,35 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
     if (!(entry.rows?.length >= 2) || !okDim) return { ok: false, reason: `no ${q.breakdown} table for ${key} in the snapshot`, metric, scope, range };
   }
   if (metric === 'critical_low_skus' && snap.inventory?.rows?.length) return { ok: true, text: criticalLowAnswer(entry, snap.inventory, norm.text, q.full), metric, scope, range, entry, key };
-  return { ok: true, text: formatAnswer(metric, scope, entry), metric, scope, range, entry, key };
+  const answer = formatAnswer(metric, scope, entry);
+  return { ok: true, text: q.defaulted ? `${answer}\n\nNo period named: this is this month so far. Ask "last month" or a month for another period.` : answer, metric, scope, range, entry, key };
+}
+
+const COURIER_NAME = { bluedart: 'Bluedart', delhivery: 'Delhivery', shadowfax: 'Shadowfax', xpressbees: 'Xpressbees', ekart: 'Ekart', dtdc: 'DTDC', ecomexpress: 'Ecom Express', amazonshipping: 'Amazon Shipping', shiprocket: 'Shiprocket', smartr: 'Smartr', porter: 'Porter' };
+// → { text, entry } when the courier table for the range is in the snapshot (2+ couriers, fresh, not a month-end copy) and
+// the asked courier is not in it; else null (the agent answers).
+export function zeroCourierAnswer(snap, metric, scope, range, now = new Date()) {
+  const tail = `|${range.start}..${range.end}`;
+  const all = snap.entries[entryKey(metric, 'forward', range.start, range.end)];
+  if (!all || all.carried || entryAge(snap, all, now).stale) return null;
+  const peers = Object.entries(snap.entries).filter(([k, e]) => k.startsWith('shipments|courier:') && k.endsWith(tail) && e && !e.carried && Number(e.v) > 0)
+    .map(([k, e]) => ({ id: k.split('|')[1].slice(8), name: e.courier || k.split('|')[1].slice(8), n: Number(e.v) }));
+  const id = scope.slice(8);
+  if (peers.length < 2 || peers.some(p => p.id === id)) return null;
+  peers.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const m = METRICS[metric];
+  const name = COURIER_NAME[id] || id;
+  const when = rangeLabel(range.start, range.end);
+  const what = metric === 'shipments' ? '' : `, so its ${m.label} can't be calculated`;
+  const text = [
+    `**${name}: 0 forward shipments** · ${when}${what} — it is not in the courier table on Logistics → Performance for this period.`,
+    '',
+    metric === 'shipments' ? `All couriers: ${fmtValue(all.v, 'count')} forward shipments.` : `All couriers: ${m.label} ${fmtValue(all.v, all.unit || m.unit)}${all.note ? ` (${all.note})` : ''}.`,
+    `Couriers with shipments (${peers.length}): ${peers.slice(0, 8).map(p => `${p.name} ${fmtValue(p.n, 'count')}`).join(' · ')}${peers.length > 8 ? ` · +${peers.length - 8} more` : ''}.`,
+    '',
+    `Source: ${all.page || m.page} · data as of ${istTime(all.asOf)}.`,
+  ].join('\n');
+  return { text, entry: all };
 }
 
 // Ad spend for any range inside the Ads page's rolling file (item B11, 24 Dec 2026): ONE total = Σ platform spend over the
