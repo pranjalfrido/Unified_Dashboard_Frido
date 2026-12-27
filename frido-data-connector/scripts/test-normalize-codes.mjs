@@ -7,7 +7,7 @@
 import { normalizeText, isCodeToken } from '../lib/normalize.js';
 import { resolveDateRange } from '../lib/dateRange.js';
 import { parseIntent } from '../lib/intent.js';
-import { buildCatalog, matchProducts, describeMatch } from '../lib/productMatch.js';
+import { buildCatalog, matchProducts, describeMatch, closestCodes } from '../lib/productMatch.js';
 import { buildInventoryIndex, inventoryAnswer } from '../lib/inventoryProducts.js';
 import { compactAllocFile, entityFromFile } from '../lib/salesAllocLane.js';
 import { detectLookup, lookupFollowUp } from '../lib/lookup/detect.js';
@@ -58,6 +58,44 @@ ok(/is not a SKU code in the SKU master/.test(describeMatch(m2)) && /never answe
 ok(matchProducts(cat, 'fr-acc-arm stock').mentions[0]?.kind === 'sku', 'a lower-case code with no digit is still that SKU');
 ok(matchProducts(cat, 'pcp stock').mentions[0]?.matches[0]?.sub === 'Orthotics Posture Corrector Pro', 'plain "pcp" still the product');
 ok(!matchProducts(cat, 'order 405-2158793-0724333').none.length, 'an order id is not reported as an unknown SKU');
+
+// ── 4b. closest codes: product family / keywords first, then spelling (27 Dec 2026 live: FR-PCP-M1 offered Cuddle Sleep Pillow codes) ──
+const fam = buildCatalog([
+  ...['S1', 'M1', 'L1', 'XL1'].map(z => ({ Product_Code: `FR-OPPC-${z}`, Sub_category: 'Orthotics Posture Corrector Pro', Category_Name: 'Orthotics' })),
+  ...['S1', 'M1', 'L1'].map(z => ({ Product_Code: `FR-OPC-${z}`, Sub_category: 'Orthotics Posture Corrector', Category_Name: 'Orthotics' })),
+  { Product_Code: 'FR-UPPC-G', Sub_category: 'Ultimate Pro Posture Corrector', Category_Name: 'Orthotics' },
+  { Product_Code: 'FR-OPCS-W1', Sub_category: 'Orthotics Posture Corrector Seat', Category_Name: 'Orthotics' },
+  ...['MB1', 'BP1', 'Y1'].map(z => ({ Product_Code: `FR-CP-${z}`, Sub_category: 'Cuddle Sleep Pillow', Category_Name: 'Pillows' })),
+  { Product_Code: 'FR-PCVP-B1', Sub_category: 'Premium Cervical Pillow', Category_Name: 'Pillows' },
+  { Product_Code: 'FR-UCNP-MB1', Sub_category: 'Premium Car Neck Rest Pillow', Category_Name: 'Pillows' },
+  { Product_Code: 'FR-ASPI-L1', Sub_category: 'Arch Sports Insole', Category_Name: 'Insoles' },
+  { Product_Code: 'FR-INS-M', Sub_category: 'Dual Gel Insoles', Category_Name: 'Insoles' },
+  { Product_Code: 'FR-ASC-M1', Sub_category: 'Active Socks', Category_Name: 'Socks' },
+]);
+const cc = c => closestCodes(fam, c).map(x => x.split(' ')[0]);
+const pcp = cc('FR-PCP-M1');
+ok(pcp[0] === 'FR-OPPC-M1', `PCP (alias + initials O-P-C-P) → Posture Corrector Pro first, same size: ${pcp}`);
+ok(pcp.every(x => /^FR-(OPPC|OPC|UPPC)-/.test(x)) && pcp.includes('FR-OPC-M1'), `PCP → posture corrector families only: ${pcp}`);
+ok(!pcp.some(x => /^FR-(CP|PCVP|UCNP)-/.test(x)), `no pillow codes for PCP (the alias outranks Premium Cervical Pillow's P-C-P initials; P-C-N-R-P out of order does not count):${pcp}`);
+ok(cc('FR-PCP-L1')[0] === 'FR-OPPC-L1', 'the asked size carries over (L1)');
+ok(cc('fr_pcp_m1')[0] === 'FR-OPPC-M1', 'lower case / underscores: same ranking');
+const xxl = cc('FR-OPPC-XXL1');
+ok(xxl.length === 3 && xxl.every(x => x.startsWith('FR-OPPC-')) && xxl[0] === 'FR-OPPC-XL1', `a real family with a size that does not exist → that family's sizes: ${xxl}`);
+ok(cc('FR-CP-MB9').every(x => x.startsWith('FR-CP-')), `FR-CP-MB9 → Cuddle Sleep Pillow sizes: ${cc('FR-CP-MB9')}`);
+ok(cc('FR-OPCX-M1')[0] === 'FR-OPC-M1', `a typo in the family segment still finds it by spelling: ${cc('FR-OPCX-M1')}`);
+const ins = cc('FR-INSOLE-9');
+ok(ins.length === 2 && ins.includes('FR-ASPI-L1') && ins.includes('FR-INS-M'), `a product word as a segment (INSOLE) → insole products: ${ins}`);
+ok(cc('FR-ZZZQ-M1').length === 0, `nothing alike → no suggestions (a shared FR- and -M1 is not enough): ${cc('FR-ZZZQ-M1')}`);
+ok(closestCodes(fam, 'FR-PCP-M1')[0] === 'FR-OPPC-M1 (Orthotics Posture Corrector Pro)', 'shown as CODE (product)');
+const famIdx = buildInventoryIndex({ asOf: '2026-12-26T00:00:00Z', skus: [
+  { sku: 'FR-OPPC-M1', subCategory: 'Orthotics Posture Corrector Pro', category: 'Orthotics', avgSale: 10, doi: 30, stockStatus: 'Healthy', locations: [{ location: 'PNQ', totalInvt: 300, avgSale: 10 }] },
+  { sku: 'FR-OPC-M1', subCategory: 'Orthotics Posture Corrector', category: 'Orthotics', avgSale: 5, doi: 30, stockStatus: 'Healthy', locations: [{ location: 'PNQ', totalInvt: 150, avgSale: 5 }] },
+  { sku: 'FR-CP-MB1', subCategory: 'Cuddle Sleep Pillow', category: 'Pillows', avgSale: 5, doi: 30, stockStatus: 'Healthy', locations: [{ location: 'PNQ', totalInvt: 150, avgSale: 5 }] },
+] });
+const famAns = inventoryAnswer(famIdx, 'FR-PCP-M1 stock');
+ok(famAns.kind === 'sku_unknown' && /Closest SKU codes: FR-OPPC-M1 \(Orthotics Posture Corrector Pro\); FR-OPC-M1 /.test(famAns.text), `stock answer lists the posture corrector codes first (spelling matches may follow):${famAns.text}`);
+const zz = inventoryAnswer(famIdx, 'FR-ZZZQ-M1 stock');
+ok(zz.kind === 'sku_unknown' && !/Closest SKU codes/.test(zz.text), 'no close codes → no "Closest SKU codes" line');
 
 // ── 5. stock answer (fast lane / agent pre-compute) ──
 const idx = buildInventoryIndex({ asOf: '2026-12-26T00:00:00Z', skus: [

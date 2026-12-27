@@ -177,11 +177,52 @@ function lev(a, b) {
 }
 const sim = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length);
 const CODE_WORD = /(?<![A-Za-z0-9-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?![A-Za-z0-9-])/g;
-// the SKU codes nearest to a code that is not in the master (same first segment first), as "CODE (product)"
+// The SKU codes nearest to a code that is not in the master, as "CODE (product)" (27 Dec 2026: "FR-PCP-M1" offered Cuddle Sleep Pillow codes).
+// Product family first: a code segment that names a product, by the short-name aliases ("PCP" = posture corrector pro), as a product word
+// ("INSOLE"), or as letters in a row of a product name's initials ("PCP" in O-P-C-P = Orthotics Posture Corrector Pro; "P-C-N-R-P" does not
+// count), puts that product's codes first, one code per product (the one spelled most like the asked code, so the size carries over).
+// A segment that is a real code family ("FR-OPPC-XXL1": OPPC exists, the size does not) lists that family's other sizes first.
+// Then the other codes of the matched products, then spelling-only matches, which must also be spelled like the middle segment (a shared
+// "FR-" and "-M1" alone made "FR-ZZZQ-M1" offer Active Socks).
+const SIZE_SEG = /^(?:\d*(?:xs|s|m|l|xl|xxl)?\d*|[a-z]\d+)$/i;
+const initialsOf = p => (p.key || '').split(' ').filter(Boolean).map(w => w[0]).join('');
+export function codeFamilyScore(p, segs) {
+  let best = 0;
+  for (const seg of segs) {
+    let sc = 0;
+    const alias = PHRASE_ALIASES.find(([re]) => new RegExp(re.source, 'i').test(seg));
+    if (alias) {
+      const words = tokens(alias[1]);
+      const share = words.filter(w => p.toks.has(w)).length / words.length;
+      if (share >= 2 / 3) sc += 2 * share; // a known short name outranks initials that only happen to match ("PCP" vs Premium Cervical Pillow)
+    }
+    const w = singular(ALIASES[seg] || seg);
+    if (seg.length >= 4 && p.toks.has(w)) sc = Math.max(sc, 1);
+    const ini = initialsOf(p);
+    if (seg.length >= 3 && /^[a-z]+$/.test(seg) && ini.includes(seg)) sc += 0.5 + 0.5 * seg.length / ini.length;
+    best = Math.max(best, sc);
+  }
+  return best;
+}
 export function closestCodes(catalog, code, limit = 3) {
-  const c = cleanCode(code), head = c.split('-')[0];
-  return [...catalog.codes.values()].map(x => ({ x, s: sim(c, cleanCode(x.code)) + (cleanCode(x.code).split('-')[0] === head ? 0.05 : 0) }))
-    .filter(r => r.s >= 0.6).sort((a, b) => b.s - a.s || a.x.code.localeCompare(b.x.code)).slice(0, limit).map(r => `${r.x.code} (${r.x.sub || r.x.name || 'no product'})`);
+  const c = cleanCode(code.replace(/_/g, '-')), head = c.split('-')[0];
+  const spell = x => sim(c, cleanCode(x.code)) + (cleanCode(x.code).split('-')[0] === head ? 0.05 : 0);
+  const fmt = x => `${x.code} (${x.sub || x.name || 'no product'})`;
+  const segs = c.toLowerCase().split('-').slice(1).filter(g => g && !SIZE_SEG.test(g));
+  const fam = segs.length ? (catalog.products || []).map(p => ({ p, f: codeFamilyScore(p, segs) })).filter(r => r.f > 0)
+    .sort((a, b) => b.f - a.f || a.p.toks.size - b.p.toks.size || a.p.sub.localeCompare(b.p.sub)) : [];
+  const codesOf = p => p.skus.map(k => catalog.codes.get(cleanCode(k.code))).filter(Boolean).sort((a, b) => spell(b) - spell(a) || a.code.localeCompare(b.code));
+  const familySeg = x => cleanCode(x.code).split('-').slice(1, -1).join('-').toLowerCase();
+  const out = [];
+  const add = x => { if (x && out.length < limit && !out.includes(x)) out.push(x); };
+  const sameFamily = segs.length ? [...catalog.codes.values()].filter(x => segs.includes(familySeg(x))).sort((a, b) => spell(b) - spell(a) || a.code.localeCompare(b.code)) : [];
+  for (const x of sameFamily) add(x);
+  for (const { p } of fam) add(codesOf(p)[0]);
+  for (const { p } of fam) for (const x of codesOf(p)) add(x);
+  const rest = [...catalog.codes.values()].filter(x => !out.includes(x)).map(x => ({ x, s: spell(x) }))
+    .filter(r => r.s >= 0.6 && (!segs.length || segs.some(g => sim(g, familySeg(r.x)) >= 0.5))).sort((a, b) => b.s - a.s || a.x.code.localeCompare(b.x.code));
+  for (const r of rest) add(r.x);
+  return out.map(fmt);
 }
 function closest(catalog, words, limit = 4) {
   const scored = [];
