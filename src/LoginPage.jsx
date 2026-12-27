@@ -141,7 +141,6 @@ export default function LoginPage({ onLogin, kickedOut }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
-  const [remember, setRemember] = useState(true)
   const [loading, setLoading] = useState(false)
   const [emailErr, setEmailErr] = useState('')
   const [passErr, setPassErr] = useState('')
@@ -308,10 +307,7 @@ export default function LoginPage({ onLogin, kickedOut }) {
                   {passErr && <span style={{ fontSize: 12, color: '#C85C4A', marginTop: 4, display: 'block' }}>{passErr}</span>}
                 </div>
 
-                <div className="row-between">
-                  <label className="remember">
-                    <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember me
-                  </label>
+                <div className="row-between" style={{ justifyContent: 'flex-end' }}>
                   <a className="forgot" href="#" onClick={e => { e.preventDefault(); setGlobalErr(''); setForgotMode(true) }}>Forgot password?</a>
                 </div>
 
