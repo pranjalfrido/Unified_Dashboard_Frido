@@ -21278,7 +21278,7 @@ function AppInner() {
     ? (hasPulse ? null : ['overview','sales','sales:all','sales:shopify','sales:ebo','sales:amazon','sales:flipkart','sales:blinkit','sales:cred','sales:firstcry','sales:nykaa','sales:scapia','sales:instamart','sales:zepto','sales:myntra','sales:international','sales:offline','ads','ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred','pnl','pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline','logistics','logistics:cost','logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b','logistics:cost:tpl','inventory','inventory:detail','inventory:sales','inventory:inward','customer','customer:support','customer:agent-activity','documents'])
     : normalizeTabs(allowedTabs) // the old single Product Cost key reads as the four source keys
 
-  return <FeedbackProvider session={session} profile={profile}><Dashboard session={session} profile={profile} allowedTabs={effectiveTabs} onSignOut={() => setSession(null)} onProfileUpdated={() => supabase.from('user_profiles').select('*').eq('user_id', session.user.id).single().then(({ data }) => { if (data) setProfile(data) })} /></FeedbackProvider>
+  return <FeedbackProvider session={session} profile={profile}><Dashboard session={session} profile={profile} allowedTabs={effectiveTabs} onSignOut={() => { setSession(null); navigate('/login', { replace: true }) }} onProfileUpdated={() => supabase.from('user_profiles').select('*').eq('user_id', session.user.id).single().then(({ data }) => { if (data) setProfile(data) })} /></FeedbackProvider>
 }
 
 const EMAIL_JOBS = [

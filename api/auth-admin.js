@@ -77,6 +77,20 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true })
   }
 
+  // Both verify_otp and reset_with_otp share this: one atomic DB round trip (check_password_reset_otp,
+  // docs/sql/otp-password-reset.sql) that re-checks expiry, the attempt cap, and the hash, and only counts
+  // the attempt when it does not match -- all under the row's own lock, so two concurrent guesses against the
+  // same code can't both slip past the cap the way a separate SELECT-then-UPDATE in this function could.
+  async function checkOtp(email, otp) {
+    const { data, error } = await admin.rpc('check_password_reset_otp', { p_email: email, p_otp_hash: otpHash(otp, email), p_max_attempts: OTP_MAX_ATTEMPTS })
+    if (error) throw new Error(error.message)
+    const row = data?.[0]
+    if (!row || row.reason === 'expired') return { ok: false, error: 'That code has expired. Request a new one.' }
+    if (row.reason === 'locked') return { ok: false, error: 'Too many wrong attempts. Request a new code.' }
+    if (row.reason === 'wrong') return { ok: false, error: 'Incorrect code.' }
+    return { ok: true, id: row.out_id }
+  }
+
   // Step 2: check the code without consuming it, so the UI can move to "set new password" before asking
   // for the password too. Wrong codes count against OTP_MAX_ATTEMPTS for that same row.
   if (action === 'verify_otp') {
@@ -84,15 +98,9 @@ export default async function handler(req, res) {
     const email = String(payload.email || '').trim().toLowerCase()
     const otp = String(payload.otp || '').trim()
     if (!email || !/^\d{6}$/.test(otp)) return res.status(400).json({ error: 'Enter the 6-digit code.' })
-    const { data: row, error: selErr } = await admin.from('password_reset_otps').select('id, otp_hash, attempts, expires_at, used')
-      .eq('email', email).eq('used', false).order('created_at', { ascending: false }).limit(1).maybeSingle()
-    if (selErr) return res.status(500).json({ error: selErr.message })
-    if (!row || new Date(row.expires_at) < new Date()) return res.status(400).json({ error: 'That code has expired. Request a new one.' })
-    if (row.attempts >= OTP_MAX_ATTEMPTS) return res.status(400).json({ error: 'Too many wrong attempts. Request a new code.' })
-    if (row.otp_hash !== otpHash(otp, email)) {
-      await admin.from('password_reset_otps').update({ attempts: row.attempts + 1 }).eq('id', row.id)
-      return res.status(400).json({ error: 'Incorrect code.' })
-    }
+    let check
+    try { check = await checkOtp(email, otp) } catch (e) { return res.status(500).json({ error: e.message }) }
+    if (!check.ok) return res.status(400).json({ error: check.error })
     return res.status(200).json({ ok: true })
   }
 
@@ -105,22 +113,16 @@ export default async function handler(req, res) {
     const newPassword = payload.new_password
     if (!email || !/^\d{6}$/.test(otp)) return res.status(400).json({ error: 'Enter the 6-digit code.' })
     { const bad = passwordProblem(newPassword); if (bad) return res.status(400).json({ error: bad }) }
-    const { data: row, error: selErr } = await admin.from('password_reset_otps').select('id, otp_hash, attempts, expires_at, used')
-      .eq('email', email).eq('used', false).order('created_at', { ascending: false }).limit(1).maybeSingle()
-    if (selErr) return res.status(500).json({ error: selErr.message })
-    if (!row || new Date(row.expires_at) < new Date()) return res.status(400).json({ error: 'That code has expired. Request a new one.' })
-    if (row.attempts >= OTP_MAX_ATTEMPTS) return res.status(400).json({ error: 'Too many wrong attempts. Request a new code.' })
-    if (row.otp_hash !== otpHash(otp, email)) {
-      await admin.from('password_reset_otps').update({ attempts: row.attempts + 1 }).eq('id', row.id)
-      return res.status(400).json({ error: 'Incorrect code.' })
-    }
+    let check
+    try { check = await checkOtp(email, otp) } catch (e) { return res.status(500).json({ error: e.message }) }
+    if (!check.ok) return res.status(400).json({ error: check.error })
     const { data: prof, error: profErr } = await admin.from('user_profiles').select('user_id, is_active').eq('email', email).maybeSingle()
     if (profErr) return res.status(500).json({ error: profErr.message })
     if (!prof?.is_active) return res.status(400).json({ error: 'No active account for that email.' })
     const { error: updErr } = await admin.auth.admin.updateUserById(prof.user_id, { password: newPassword })
     if (updErr) return res.status(400).json({ error: updErr.message })
     await admin.from('user_profiles').update({ weak_password: false, weak_skips: 0 }).eq('user_id', prof.user_id)
-    await admin.from('password_reset_otps').update({ used: true }).eq('id', row.id)
+    await admin.from('password_reset_otps').update({ used: true }).eq('id', check.id)
     return res.status(200).json({ ok: true })
   }
 
