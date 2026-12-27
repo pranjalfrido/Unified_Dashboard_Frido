@@ -13,6 +13,7 @@ import CustomerSupportMobile from './customer/CustomerSupportMobile.jsx'
 import { C as BASE_C, fmtN, exportCSV } from './utils.js'
 import { yesterdayStillLoading, latestIsToday, SUPPORT_LOAD_NOTE, orders7Of, per100, reasonLink, GRAINS, chLabel, trimPunct, dur, hrs, pctF, ratio, int, div, periodLabel, buildModel, avg, PCT_DEFAULT, fcr, sections, changeOf, ttrColumns, ttrRows, AGE_BUCKETS, pendencyRows, pendencyCsv, driverRows, detailedCsv, DOW, MAIN, shiftDay } from './customer/supportModel.js'
 import InfoStrip from './responsive/InfoStrip.jsx'
+import { useViewTracked } from './viewTrack.js'
 import { authFetch } from './authFetch.js'
 import { buildSupportActions } from './customer/supportActionRules.js'
 import { usePublishActions } from './actions/useActions.js'
@@ -725,6 +726,8 @@ const row2 = (a, b) => ({ display: 'grid', gridTemplateColumns: `minmax(0, ${a}f
 // bar's Refresh button bumps `refreshTick` to bypass the API's 30-minute cache.
 // v2 = the new desktop layout (App passes newShell): same data, model and exports, laid out by customer/support/SupportDesktopV2.jsx. The phone view is unchanged.
 export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExportReady, onNavigate, onAgentActivity, v2 = false, onStatus }) {
+  const viewCustomerKpiCards = useViewTracked('view_customer_kpi_cards')
+  const viewCustomerAgentTable = useViewTracked('view_customer_agent_table')
   const [grain, setGrain] = useState('day')
   // Stale-number rule (src/staleGate.js): each answer carries the key it was fetched for; the page uses it only while that is the key asked for now.
   const [dataBox, setDataBox] = useState({ d: null, k: null })
@@ -956,7 +959,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
       {data && latest && (
         <>
           {dayLoading && <InfoStrip icon="◔" text={SUPPORT_LOAD_NOTE} detail="The support table rebuilds at 11:00 IST; until then yesterday's numbers are partial, so their changes are shown in grey." />}
-          <div id="cs-top" style={{ display: 'grid', gridTemplateColumns: `repeat(${vw < 760 ? 2 : vw < 1100 ? 3 : vw < 1500 ? 4 : 6}, minmax(0, 1fr))`, gap: 12, scrollMarginTop: 12, ...dim }}>
+          <div id="cs-top" ref={viewCustomerKpiCards} style={{ display: 'grid', gridTemplateColumns: `repeat(${vw < 760 ? 2 : vw < 1100 ? 3 : vw < 1500 ? 4 : 6}, minmax(0, 1fr))`, gap: 12, scrollMarginTop: 12, ...dim }}>
             {kpis.map(k => <KpiCard key={k.label} {...k} back={back} neutral={dayLoading} prevLabel={prev ? `vs ${periodLabel(grain, prev.key)}` : ''} />)}
           </div>
 
@@ -985,7 +988,7 @@ export default function CustomerSupportPage({ dateRange, refreshTick = 0, onExpo
             <Card fill title="Contact heatmap" note={`interactions by weekday × hour (IST), ${data.trendStart || data.start} → ${data.end}`}><ContactHeatmap rows={data.heat} /></Card>
             <Card fill title="Orders vs interactions" note="Shopify D2C orders against support interactions"><OrdersVsInteractions model={trendModel} grain={grain} /></Card>
           </div>
-          <div style={{ ...grid(1, 1), ...dim }}>
+          <div ref={viewCustomerAgentTable} style={{ ...grid(1, 1), ...dim }}>
             <Card fill title="Top volume drivers" note={`dispositions, last 7 days to ${periodLabel('day', data.end)}`}><DriversChart data={data} orders7={orders7} onNavigate={onNavigate} /></Card>
             <Card title="Agent leaderboard" note={`assigned interactions, ${win}`}><AgentBoard rows={data.agentBoard} /></Card>
           </div>

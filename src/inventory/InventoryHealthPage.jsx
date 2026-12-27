@@ -12,6 +12,7 @@ import HealthDesktopV2 from './desktop/health/HealthDesktopV2.jsx'
 import { fmtUnitsShort } from './desktop/shared/ivFormat.js'
 import { statusFor } from '../config/metricTargets.js'
 import { sellableRows, notForSaleRowUnits, notForSaleText } from './notForSale.js'
+import { useViewTracked } from '../viewTrack.js'
 // Inventory history (admin only), at the end of the page. Its code is a separate chunk, fetched (and its data
 // requested) only when the section scrolls into view; if it fails, the section says so and Health is untouched.
 const HistoryDesktop = lazy(() => import('./history/HistoryDesktop.jsx'))
@@ -1023,6 +1024,9 @@ function InvFilterPopover({ filters, setFilters, data, sidebarTop, isMobile, set
 }
 
 const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, filters, setFilters, sidebarTop, sidebarOpen, setSidebarOpen, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile = false, onMenu, v2 = null }) {
+  const viewInventoryKpiSummary = useViewTracked('view_inventory_kpi_summary')
+  const viewInventoryStockStatus = useViewTracked('view_inventory_stock_status')
+  const viewInventoryDoiTable = useViewTracked('view_inventory_doi_table')
   const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
   const searchDebounceRef = useRef(null)
@@ -1416,7 +1420,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         <>
 
         {/* KPI row — desktop: 7-col grid; mobile: swipe carousel */}
-        {!showDetailOnly && <KpiCarousel>
+        {!showDetailOnly && <div ref={viewInventoryKpiSummary}><KpiCarousel>
           <KpiTile compact label="Total Inventory" value={fmtNum(regularSummary.totalInvt)} unit="units" icon="/inv-icon-total.png" />
           <KpiTile compact label="RTD Inventory" value={fmtNum(regularSummary.rtdInvt)} unit="units" icon="/inv-icon-rtd.jpg" />
           <KpiTile compact label="RAW Inventory" value={fmtNum(regularSummary.rawInvt)} unit="units" icon="/inv-icon-raw.png" />
@@ -1424,14 +1428,14 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
           <KpiTile compact label="Avg Sale (B2C)" value={fmtNum(data.summary.avgSaleB2C)} unit="units/day" icon="/inv-icon-avgsale.png" />
           <KpiTile compact label="Total Avg Sale" value={fmtNum(data.summary.totalAvgSale)} unit="units/day" icon="/inv-icon-totalavgsale.png" />
           <KpiTile compact label="Days of Inventory" value={data.summary.doi} unit="days" accent={statusFor('doiTile', data.summary.doi) === 'bad' ? IC.status.Critical.c : IC.positive} icon="/inv-icon-doi.png" />
-        </KpiCarousel>}
+        </KpiCarousel></div>}
 
         {/* Warehouse Health — desktop: GlassCard grid; mobile: swipe carousel */}
-        {!showDetailOnly && <WhCarousel locations={facilityScopedLocations || data.locations} filters={filters} facilityTypes={['Regular']} />}
+        {!showDetailOnly && <div ref={viewInventoryStockStatus}><WhCarousel locations={facilityScopedLocations || data.locations} filters={filters} facilityTypes={['Regular']} /></div>}
 
 
         {/* Main inventory table */}
-        <div className="inv-detail-card"><GlassCard
+        <div className="inv-detail-card" ref={viewInventoryDoiTable}><GlassCard
           title="Inventory Detail"
           note={<span className="inv-detail-desktop-only">{`${fmtInt(detailSkus.length)} of ${fmtInt(data.rawSkuCount ?? data.skus.length)} SKUs`}</span>}
           action={
