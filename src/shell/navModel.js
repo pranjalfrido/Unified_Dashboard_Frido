@@ -7,13 +7,15 @@ import { pathForNav } from './navPaths.js'
 export const NAV_GROUPS = [
   { label: 'Analyse', ids: ['overview', 'sales', 'pnl', 'ads'] },
   { label: 'Operate', ids: ['inventory', 'logistics', 'customer'] },
-  { label: 'Workspace', ids: ['documents', 'ask', 'feedback'] },
+  { label: 'Workspace', ids: ['documents', 'ask', 'feedback', 'usage-analytics'] },
 ]
-const LABELS = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', inventory: 'Inventory', logistics: 'Logistics', customer: 'Customer', documents: 'Documents', ask: 'NavAI', feedback: 'Inbox' }
+const LABELS = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', inventory: 'Inventory', logistics: 'Logistics', customer: 'Customer', documents: 'Documents', ask: 'NavAI', feedback: 'Inbox', 'usage-analytics': 'Usage Analytics' }
 
 export function canSee(id, tabs, d) {
   const { access, canProductCost } = d
   if (id === 'feedback') return true
+  // Admin-only, independent of the permission-tree (same gate App.jsx's render block uses).
+  if (id === 'usage-analytics') return !!d.isAdmin
   if (!tabs) return true
   if (id === 'sales') return access.sales(tabs)
   if (id === 'ads') return access.ads(tabs)
