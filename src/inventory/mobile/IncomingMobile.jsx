@@ -10,6 +10,8 @@ import { CardState } from '../../shell/Skeleton.jsx'
 import { InfoTip } from '../InwardPage.jsx'
 import { useIncomingView } from '../useIncomingView.js'
 import { bookingTrend, facilityBars } from '../incomingModel.js'
+import PoDateFilter from '../PoDateFilter.jsx'
+import { usePoDate } from '../usePoDate.js'
 import { fmtUnits, fmtDayYear, fmtPct, pctChange, addDays } from '../inwardUtils.js'
 
 const M = C.m
@@ -93,11 +95,12 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
   const [vendor, setVendor] = useState(null)
   const [fullFuture, setFullFuture] = useState(false)
   const [fullVendors, setFullVendors] = useState(false)
+  const poDate = usePoDate(data?.today)
 
-  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q: '', vendor })
+  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q: '', vendor, range: poDate.range })
 
 
-  const groupTrend = useMemo(() => (_rows, g) => bookingTrend(booked, GRAN_TO_MODEL[g] || 'month', today), [booked, today])
+  const groupTrend = useMemo(() => (_rows, g) => bookingTrend(booked, GRAN_TO_MODEL[g] || 'month', poDate.trendEnd), [booked, poDate.trendEnd])
   const facRows = useMemo(() => facilityBars({ booked, lines, metric: facMetric, from: today ? addDays(today, -89) : null }), [booked, lines, facMetric, today])
   const facMax = Math.max(1, ...facRows.map(r => r.value))
   const futureTop = useMemo(() => [...futureRows].sort((a, b) => (a.eta < b.eta ? -1 : a.eta > b.eta ? 1 : (b.pending || 0) - (a.pending || 0))).slice(0, 5), [futureRows])
@@ -163,10 +166,11 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
   return (
     <>
       <Chips label="Source" value={source} onChange={setSource} options={[{ id: 'all', label: 'All sources' }, ...sources.map(s => ({ id: s, label: s }))]} />
+      <div style={{ margin: '0 0 8px' }}><PoDateFilter state={poDate} compact /></div>
 
       <MasterTrendCard metrics={openMetrics} layout={layout} summary={<StatusSplit rows={statusRows} />} />
 
-      <MasterTrendCard key={gran} metrics={bookMetrics} rawRows={booked} groupTrend={groupTrend} start={booked.length ? booked.reduce((a, r) => (r.d < a ? r.d : a), today) : today} end={today}
+      <MasterTrendCard key={gran} metrics={bookMetrics} rawRows={booked} groupTrend={groupTrend} start={booked.length ? booked.reduce((a, r) => (r.d < a ? r.d : a), poDate.trendEnd) : poDate.trendEnd} end={poDate.trendEnd}
         layout={layout} fillLast granularity={gran} windowMenu={{ title: 'Show (daily / weekly / monthly)', options: GRAN_OPTIONS, value: gran, onChange: setGran }} />
 
       <Card title="Expected arrivals" sub="Pending pieces by expected week · red = past its expected date">
