@@ -79,6 +79,10 @@ const CSS = `
 .hrv .tm .tpw{overflow-x:auto;scrollbar-width:thin}
 .hrv .tm .lk{font:inherit;font-size:12.5px;font-weight:700;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0;white-space:nowrap}.hrv .tm .lk:hover{text-decoration:underline}
 .hrv .aovt .tl em{display:block;font-style:normal;font-size:11px;color:#76807b;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrv .tpw.scr{overscroll-behavior:contain}
+.hrv .tp .new{font-size:11px;font-weight:700;color:#1f8a4c;background:#e3f2e9;border-radius:6px;padding:2px 7px}
+.hrv .tpw.scr thead th{position:sticky;top:0;z-index:2;background:#fff;box-shadow:inset 0 -1px 0 #e3e9e5}
+.hrv .tpw.scr tr.fold.stick td{position:sticky;bottom:0;z-index:2;background:#f3f6f4;box-shadow:inset 0 1px 0 #e3e9e5}
 .hrv .aovt{margin-top:auto;padding-top:14px}
 .hrv .aovt h4{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b}
 .hrv .aovt .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -276,9 +280,24 @@ function MixTable({ mix, first, pn, extraSub }) {
   )
 }
 
+// "Show all" without growing the card: the list keeps the height it had collapsed and scrolls inside instead.
+function useFixedExpand() {
+  const ref = useRef(null)
+  const [all, setAll] = useState(false)
+  const [h, setH] = useState(null)
+  const toggle = () => {
+    if (!all) setH(ref.current?.offsetHeight || null)
+    else if (ref.current) ref.current.scrollTop = 0
+    setAll(a => !a)
+  }
+  const reset = () => { setAll(false); if (ref.current) ref.current.scrollTop = 0 }
+  const style = all && h ? { maxHeight: h, overflowY: 'auto' } : undefined
+  return { ref, all, toggle, reset, style }
+}
+
 function TrafficMix({ data }) {
   const v = useMemo(() => trafficView(data), [data])
-  const [all, setAll] = useState(false)
+  const { ref: listRef, all, toggle, style: listStyle } = useFixedExpand()
   const pn = prevNameOf(data)
   const shown = all ? v.table : v.table.slice(0, v.rows.length)
   const rest = v.table.slice(v.rows.length)
@@ -289,7 +308,7 @@ function TrafficMix({ data }) {
       <div className="ct"><div><h3>Traffic mix</h3><span className="s">how each source's share of revenue shifted · orders, AOV and ₹ change by source</span></div></div>
       <MixRows prev={v.barPrev} prevLabel={data.isToday ? 'Yesterday' : shortDate(data.prevDate)} cur={v.barCur} curLabel={data.isToday ? 'Today' : shortDate(data.date)} />
       <p className="why">{v.sentence}{v.moverSentence && <> {v.moverSentence}</>}</p>
-      <div className="tpw">
+      <div className={`tpw${all ? ' scr' : ''}`} ref={listRef} style={listStyle}>
         <table className="st">
           <colgroup><col /><col style={{ width: 96 }} /><col style={{ width: 120 }} /><col style={{ width: 110 }} /><col style={{ width: 104 }} /><col style={{ width: 190 }} /><col style={{ width: 104 }} /><col style={{ width: 96 }} /></colgroup>
           <thead><tr>
@@ -312,9 +331,9 @@ function TrafficMix({ data }) {
                 <td className="r">{x.isNew ? <span className="new">new</span> : <Delta value={x.growth} />}</td>
               </tr>
             ))}
-            {rest.length > 0 && <tr className="fold"><td colSpan={8}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            {rest.length > 0 && <tr className={`fold${all ? ' stick' : ''}`}><td colSpan={8}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <span>{all ? `Showing all ${v.table.length} sources` : `${rest.length} smaller sources · ${fmt(v.foldedRev)} (${v.foldedShare.toFixed(1)}%)`}</span>
-              <button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 5' : `Show all ${v.table.length} sources →`}</button>
+              <button type="button" className="lk" onClick={toggle}>{all ? 'Show top 5' : `Show all ${v.table.length} sources →`}</button>
             </div></td></tr>}
           </tbody>
         </table>
@@ -347,7 +366,7 @@ function Spark({ v, pv, now }) {
 // Top products: full-width table (as before the redesign), variants or product families, top 10 with "Show all".
 function TopProducts({ data, onOpenProduct }) {
   const [mode, setMode] = useState('variants')
-  const [all, setAll] = useState(false)
+  const { ref: listRef, all, toggle, reset, style: listStyle } = useFixedExpand()
   const b = useMemo(() => bestView(data), [data])
   const t = useMemo(() => productTable(data, mode), [data, mode])
   const fams = useMemo(() => productTable(data, 'families').rows, [data])
@@ -363,7 +382,7 @@ function TopProducts({ data, onOpenProduct }) {
     <section className="card tp" aria-label="Top products">
       <div className="ct">
         <div><h3>Top products {data.isToday ? 'today' : shortDate(data.date)}</h3><span className="s">share of product sales ({fmt(data.productTotals?.value || 0)} across all products) · change vs {pn}{v ? ' · click a row for hourly sales and stock' : ''}</span></div>
-        <Seg label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Product families']]} />
+        <Seg label="Group" value={mode} onChange={x => { setMode(x); reset() }} options={[['variants', 'Variants'], ['families', 'Product families']]} />
       </div>
       {fams.length > 0 && (
         <div className="fam">
@@ -376,7 +395,7 @@ function TopProducts({ data, onOpenProduct }) {
           ))}
         </div>
       )}
-      <div className="tpw">
+      <div className={`tpw${all ? ' scr' : ''}`} ref={listRef} style={listStyle}>
         <table className="pt">
           <colgroup>
             <col style={{ width: 32 }} /><col /><col style={{ width: 78 }} /><col style={{ width: 72 }} /><col style={{ width: 92 }} />
@@ -418,7 +437,7 @@ function TopProducts({ data, onOpenProduct }) {
       </div>
       <div className="foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <span>Top 10 = <b>{b.topShare.toFixed(0)}%</b> of product sales <Info label="What are product sales?" text={PRODUCT_SALES_TEXT} /> · <b style={{ color: '#c0392b' }}>{b.fell}</b> fell · <b style={{ color: '#1f8a4c' }}>{b.grew}</b> grew</span>
-        {list.length > 10 && <button type="button" className="btn ghost" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${list.length} →`}</button>}
+        {list.length > 10 && <button type="button" className="btn ghost" onClick={toggle}>{all ? 'Show top 10' : `Show all ${list.length} →`}</button>}
       </div>
     </section>
   )
