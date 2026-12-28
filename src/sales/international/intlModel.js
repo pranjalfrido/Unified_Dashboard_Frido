@@ -104,28 +104,42 @@ export function summaryLines(data) {
   return out
 }
 
-// Data hook: one request per date range, kept in memory so switching back is instant.
+// Data hook: one request per date range (and store tab: platform '' | 'Shopify' | 'Amazon', desktop only), kept in memory so
+// switching back is instant. The phone view calls it without a platform, so its request is unchanged.
 const memo = new Map()
-export function useIntlSales(start, end) {
-  const key = `${start}|${end}`
-  const [state, setState] = useState(() => (memo.has(key) ? { loading: false, error: null, data: memo.get(key) } : { loading: true, error: null, data: null }))
+const inflight = new Map()
+const intlKey = (start, end, platform) => `${start}|${end}|${platform || ''}`
+async function fetchIntl(start, end, platform, nocache) {
+  const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase: 'intl_sales', start, end, ...(platform ? { platform } : {}), ...(nocache ? { nocache: true } : {}) }) })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
+  return body
+}
+function remember(key, body) { memo.set(key, body); if (memo.size > 30) memo.delete(memo.keys().next().value) }
+// Background fetch of another tab, so switching to it shows at once. Errors are ignored (the tab loads normally on click).
+export function prefetchIntl(start, end, platform) {
+  const key = intlKey(start, end, platform)
+  if (!start || !end || memo.has(key) || inflight.has(key)) return
+  const p = fetchIntl(start, end, platform).then(b => remember(key, b)).catch(() => {}).finally(() => inflight.delete(key))
+  inflight.set(key, p)
+}
+export function useIntlSales(start, end, platform = '') {
+  const key = intlKey(start, end, platform)
+  const [state, setState] = useState(() => (memo.has(key) ? { loading: false, error: null, data: memo.get(key), key } : { loading: true, error: null, data: null, key }))
   const seq = useRef(0)
   const load = useCallback(async (nocache = false) => {
     const my = ++seq.current
-    if (!nocache && memo.has(key)) { setState({ loading: false, error: null, data: memo.get(key) }); return }
+    if (!nocache && memo.has(key)) { setState({ loading: false, error: null, data: memo.get(key), key }); return }
     setState(s => ({ ...s, loading: true, error: null }))
     try {
-      const res = await authFetch(`${API}/api/bq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase: 'intl_sales', start, end, ...(nocache ? { nocache: true } : {}) }) })
-      const body = await res.json().catch(() => ({}))
+      const body = !nocache && inflight.has(key) ? (await inflight.get(key), memo.get(key) || await fetchIntl(start, end, platform)) : await fetchIntl(start, end, platform, nocache)
       if (my !== seq.current) return
-      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
-      memo.set(key, body)
-      if (memo.size > 20) memo.delete(memo.keys().next().value)
-      setState({ loading: false, error: null, data: body })
+      remember(key, body)
+      setState({ loading: false, error: null, data: body, key })
     } catch (e) {
       if (my === seq.current) setState(s => ({ ...s, loading: false, error: String(e.message || e) }))
     }
-  }, [key, start, end])
+  }, [key, start, end, platform])
   useEffect(() => { if (start && end) load() }, [load, start, end])
   return { ...state, reload: () => load(true) }
 }
