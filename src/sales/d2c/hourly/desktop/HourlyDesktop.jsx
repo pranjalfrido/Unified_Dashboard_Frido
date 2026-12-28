@@ -11,9 +11,10 @@ import { navigateAction } from '../../../../actions/actionNav.js'
 import { SV2_CSS, Delta, Seg, Modal } from '../../../desktop/ui.jsx'
 import { HEADLINE_CSS } from '../../../desktop/HeadlineCard.jsx'
 import { MOVERS_CSS, MoversList } from '../../../desktop/MoversCard.jsx'
-import { WHATSOLD_CSS, MIX_SHADES, MixRows, BestRow } from '../../../desktop/WhatSold.jsx'
+import { WHATSOLD_CSS, MIX_SHADES, MixRows } from '../../../desktop/WhatSold.jsx'
 import { CHANNEL_TAB_CSS } from '../../../desktop/ChannelTabV2.jsx'
 import { istClock, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
+import { productView, familyView } from '../insights.js'
 import {
   rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, topMovers,
   trafficView, paymentMixView, bestView, restOfDay, PROJECTION_TEXT, PRODUCT_SALES_TEXT,
@@ -48,8 +49,20 @@ const CSS = `
 .hrv .ht .rt{white-space:nowrap}.hrv .ht .rt .m{margin-left:2px}
 .hrv .g15{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch}
 @media (max-width:1180px){.hrv .g15{grid-template-columns:minmax(0,1fr)}}
-.hrv .ws .bs.click{cursor:pointer;border-radius:8px}.hrv .ws .bs.click:hover{background:#f6f9f7}
-.hrv .ws .bs .nm .chip{display:inline-block;margin:0 0 0 6px;white-space:nowrap;line-height:15px;font-size:10.5px;font-weight:700;color:#1f5a3d;background:#e6f0ea;border-radius:5px;padding:0 6px;vertical-align:1px}
+.hrv .tp .fam{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+.hrv .tp .fam>div{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;min-width:0}
+.hrv .tp .fam .n{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrv .tp .fam .v{font-size:16px;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:8px}.hrv .tp .fam .v .m{font-size:12px;font-weight:600;color:#76807b}.hrv .tp .fam .v .d{margin-left:auto}
+.hrv .tp .fam .b{height:5px;border-radius:3px;background:#eef1ef;margin-top:8px;position:relative;overflow:hidden}
+.hrv .tp .fam .b i{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d}
+.hrv .tp .pt{table-layout:fixed;width:100%}
+.hrv .tp .pt tr.click{cursor:pointer}.hrv .tp .pt tr.click:hover td{background:#f6f9f7}
+.hrv .tp .pn{font-weight:600;max-width:calc(100% - 120px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
+.hrv .tp .chip{display:inline-block;margin-left:6px;line-height:15px;font-size:10.5px;font-weight:700;color:#1f5a3d;background:#e6f0ea;border-radius:5px;padding:0 6px;vertical-align:2px;white-space:nowrap}
+.hrv .tp .sku{font-size:11.5px;color:#76807b;margin-top:1px}
+.hrv .tp .shb{position:relative;display:inline-block;width:120px;height:6px;border-radius:4px;background:#eef1ef;vertical-align:middle;margin-right:8px;overflow:hidden}
+.hrv .tp .shb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#1f5a3d}
+@media (max-width:1180px){.hrv .tp .fam{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hrv .aovt{margin-top:auto;padding-top:14px}
 .hrv .aovt h4{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b}
 .hrv .aovt .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -266,19 +279,66 @@ function TrafficMix({ data }) {
   )
 }
 
-function BestSellers({ data, onOpenProduct }) {
+// Top products: full-width table (as before the redesign), variants or product families, top 10 with "Show all".
+function TopProducts({ data, onOpenProduct }) {
+  const [mode, setMode] = useState('variants')
+  const [all, setAll] = useState(false)
   const b = useMemo(() => bestView(data), [data])
+  const prods = useMemo(() => productView(data).filter(p => p.value > 0), [data])
+  const fams = useMemo(() => familyView(data).filter(f => f.value > 0), [data])
+  const list = mode === 'variants' ? prods : fams
+  const vis = all ? list : list.slice(0, 10)
+  const max = Math.max(1, ...list.map(r => r.share))
+  const pn = data.isToday ? 'yesterday at this time' : shortDate(data.prevDate)
+  const famMax = Math.max(1, fams[0]?.share || 0)
+  const open = p => onOpenProduct(p)
   return (
-    <section className="card ws" aria-label="Best sellers today">
-      <div className="ct"><div><h3>Best sellers {data.isToday ? 'today' : shortDate(data.date)}</h3><span className="s">top 10 · click for hourly sales and stock</span></div></div>
-      <div className="lst">
-        {b.rows.map((r, i) => <BestRow key={r.sku} rank={i + 1} name={r.name} chip={r.variant ? <span className="chip">{r.variant}</span> : null}
-          sub={`${r.sku} · ${r.share.toFixed(1)}% of product sales`} value={fmt(r.value)} delta={r.delta} isNew={r.isNew} bar={r.bar} onClick={() => onOpenProduct(r)} />)}
-        {b.rows.length === 0 && <div className="empty">No products sold yet.</div>}
+    <section className="card tp" aria-label="Top products">
+      <div className="ct">
+        <div><h3>Top products {data.isToday ? 'today' : shortDate(data.date)}</h3><span className="s">share of product sales ({fmt(data.productTotals?.value || 0)} across all products) · change vs {pn}{mode === 'variants' ? ' · click a row for hourly sales and stock' : ''}</span></div>
+        <Seg label="Group" value={mode} onChange={v => { setMode(v); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Product families']]} />
       </div>
-      <div className="foot" style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <span>Top 10 = <b>{b.topShare.toFixed(0)}%</b> of product sales <Info label="What are product sales?" text={PRODUCT_SALES_TEXT} /></span>
-        <span><b style={{ color: '#c0392b' }}>{b.fell}</b> fell · <b style={{ color: '#1f8a4c' }}>{b.grew}</b> grew</span>
+      {fams.length > 0 && (
+        <div className="fam">
+          {fams.slice(0, 4).map(f => (
+            <div key={f.family}>
+              <div className="n" title={f.family}>{f.family}</div>
+              <div className="v">{fmt(f.value)} <span className="m">{f.share.toFixed(1)}%</span><span className="d"><Delta value={f.delta} /></span></div>
+              <div className="b"><i style={{ width: `${f.share / famMax * 100}%` }} /></div>
+            </div>
+          ))}
+        </div>
+      )}
+      <table className="pt">
+        <colgroup><col style={{ width: 40 }} /><col /><col style={{ width: 90 }} /><col style={{ width: 90 }} /><col style={{ width: 220 }} /><col style={{ width: 110 }} /><col style={{ width: 110 }} /></colgroup>
+        <thead><tr>
+          <th>#</th><th>{mode === 'variants' ? 'Product' : 'Product family'}</th><th className="r">Units</th>
+          <th className="r">{mode === 'variants' ? 'Orders' : 'Variants'}</th><th>Share of product sales</th><th className="r">Product sales</th><th className="r">Vs {data.isToday ? 'yesterday' : shortDate(data.prevDate)}</th>
+        </tr></thead>
+        <tbody>
+          {vis.map((p, i) => {
+            const isNew = !p.prevValue && p.value > 0
+            const cells = <>
+              <td className="m">{i + 1}</td>
+              <td>{mode === 'variants'
+                ? <><span className="pn" title={p.title}>{p.name}</span>{p.variant && <span className="chip">{p.variant}</span>}<div className="sku">{p.sku}</div></>
+                : <span className="pn">{p.family}</span>}</td>
+              <td className="r">{fmtN(p.units)}</td>
+              <td className="r">{mode === 'variants' ? fmtN(p.orders) : p.variants}</td>
+              <td><span className="shb"><i style={{ width: `${p.share / max * 100}%` }} /></span>{p.share.toFixed(1)}%</td>
+              <td className="r b">{fmt(p.value)}</td>
+              <td className="r">{isNew ? <span className="new">new</span> : <Delta value={p.delta} />}</td>
+            </>
+            return mode === 'variants'
+              ? <tr key={p.sku} className="click" tabIndex={0} onClick={() => open(p)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(p) } }} title="Hourly sales and stock">{cells}</tr>
+              : <tr key={p.family}>{cells}</tr>
+          })}
+          {vis.length === 0 && <tr><td colSpan={7} className="empty">No products sold yet.</td></tr>}
+        </tbody>
+      </table>
+      <div className="foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <span>Top 10 = <b>{b.topShare.toFixed(0)}%</b> of product sales <Info label="What are product sales?" text={PRODUCT_SALES_TEXT} /> · <b style={{ color: '#c0392b' }}>{b.fell}</b> fell · <b style={{ color: '#1f8a4c' }}>{b.grew}</b> grew</span>
+        {list.length > 10 && <button type="button" className="btn ghost" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${list.length} →`}</button>}
       </div>
     </section>
   )
@@ -345,10 +405,11 @@ export default function HourlyDesktop({ data, rows, store, setStore, loading, er
         <Hero data={data} rows={rows} error={error} store={store} />
         <HourTable data={data} rows={rows} />
         <Movers data={data} rows={rows} />
-        <div className="g15"><TrafficMix data={data} /><BestSellers data={data} onOpenProduct={onOpenProduct} /></div>
+        <TrafficMix data={data} />
         {data.isToday
           ? <div className="g15"><PaymentMix data={data} /><RestOfToday data={data} rows={rows} /></div>
           : <PaymentMix data={data} />}
+        <TopProducts data={data} onOpenProduct={onOpenProduct} />
         <Footer data={data} />
       </>}
     </div>
