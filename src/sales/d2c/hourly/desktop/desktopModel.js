@@ -220,10 +220,10 @@ export function paymentMixView(data) {
   const allOrders = table.reduce((a, x) => a + x.orders, 0), allPrev = table.reduce((a, x) => a + (x.prevOrders || 0), 0)
   const codShare = allOrders ? codOrders / allOrders * 100 : 0, codShareP = allPrev ? codPrev / allPrev * 100 : null
   const tiles = [
-    { key: 'pre', label: 'Prepaid share of orders', value: `${(pre?.orderShare || 0).toFixed(1)}%`, sub: pre?.prevOrderShare == null ? '' : `was ${pre.prevOrderShare.toFixed(1)}%`, delta: pre?.prevOrderShare == null ? null : pre.orderShare - pre.prevOrderShare, unit: 'pts' },
-    { key: 'cod', label: 'COD + partial COD orders', value: fmtN(codOrders), sub: `${codShare.toFixed(1)}% of orders${codShareP == null ? '' : ` · was ${codShareP.toFixed(1)}%`}`, delta: codShareP == null ? null : codShare - codShareP, unit: 'pts', lower: true },
-    { key: 'aov', label: 'AOV: prepaid vs COD', value: pre && cod && cod.aov ? `${sgn((pre.aov / cod.aov - 1) * 100, v => `${v.toFixed(0)}%`)}` : '—', sub: pre && cod ? `${rupees(pre.aov)} vs ${rupees(cod.aov)}` : '' },
-    { key: 'can', label: 'Cancelled so far', value: fmt(table.reduce((a, x) => a + x.cRev, 0)), sub: table.filter(x => x.cOrders).map(x => `${x.name} ${fmtN(x.cOrders)}`).join(' · ') || 'no cancellations', lower: true },
+    { key: 'pre', label: 'Prepaid orders', value: `${(pre?.orderShare || 0).toFixed(1)}%`, sub: `share of orders${pre?.prevOrderShare == null ? '' : ` · was ${pre.prevOrderShare.toFixed(1)}%`}`, delta: pre?.prevOrderShare == null ? null : pre.orderShare - pre.prevOrderShare, unit: 'pts' },
+    { key: 'cod', label: 'COD orders', value: fmtN(codOrders), sub: `incl. partial · ${codShare.toFixed(1)}% of orders${codShareP == null ? '' : ` (was ${codShareP.toFixed(1)}%)`}`, delta: codShareP == null ? null : codShare - codShareP, unit: 'pts', lower: true },
+    { key: 'aov', label: 'Prepaid vs COD AOV', value: pre && cod && cod.aov ? `${sgn((pre.aov / cod.aov - 1) * 100, v => `${v.toFixed(0)}%`)}` : '—', sub: pre && cod ? `${rupees(pre.aov)} vs ${rupees(cod.aov)}` : '' },
+    { key: 'can', label: 'Cancelled', value: fmt(table.reduce((a, x) => a + x.cRev, 0)), sub: table.filter(x => x.cOrders).map(x => `${x.name} ${fmtN(x.cOrders)}`).join(' · ') || 'no cancellations', lower: true },
   ]
   return { ...mix, sentence: pv.insight, table, tiles, maxShare: Math.max(1, ...table.map(x => x.share)), prevName: p }
 }
