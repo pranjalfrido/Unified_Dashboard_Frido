@@ -16,7 +16,7 @@ import { WHATSOLD_CSS, MIX_SHADES, MixRows } from '../../../desktop/WhatSold.jsx
 import { CHANNEL_TAB_CSS } from '../../../desktop/ChannelTabV2.jsx'
 import { istClock, istHour, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
 import {
-  rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, topMovers,
+  rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, moverMethod, topMovers,
   trafficView, paymentMixView, bestView, productTable, restOfDay, PROJECTION_TEXT, PRODUCT_SALES_TEXT,
 } from './desktopModel.js'
 
@@ -37,6 +37,7 @@ const CSS = `
 .hrv .hp .pl{font-size:11px}
 .hrv .hc .leg i.pj{border-top:3px dotted rgba(31,90,61,.6)}
 .hrv .hc .lab .warn{color:#b7791f;text-transform:none;letter-spacing:0;font-weight:600}
+.hrv .mv .foot2 .btn{white-space:nowrap;flex:none}.hrv .mv .foot2 .m{line-height:1.5}
 .hrv .hc .kpis{margin-top:4px}.hrv .hc .kpi{padding-bottom:4px}
 .hrv .tw{max-height:430px;overflow:auto;scrollbar-width:thin}
 .hrv .ht tbody td,.hrv .ht tfoot td,.hrv .ht thead th{padding-top:6px;padding-bottom:6px}
@@ -269,7 +270,7 @@ function Movers({ data, rows }) {
     <section className="card mv" aria-label="Top movers">
       <div className="ct"><div><h3>Top movers</h3><span className="s">biggest ₹ change vs {cmp}</span></div><Seg label="Movers of" value={kind} onChange={setKind} options={MOVER_KINDS} /></div>
       <div className="cols"><MoversList tone="g" rows={growing} empty={`Nothing grew vs ${cmp}.`} /><MoversList tone="f" rows={falling} empty={`Nothing fell vs ${cmp}.`} /></div>
-      <div className="foot2"><span className="m">Ranked by ₹ change, so small items with big % swings don't crowd the list{kind === 'products' ? ' · products by product sales' : ''}</span>
+      <div className="foot2"><span className="m">{moverMethod(data, kind)}</span>
         <button type="button" className="btn" ref={opener} onClick={() => setOpen(true)}>View all movers →</button></div>
       {open && (
         <Modal title="All movers" sub={`${MOVER_KINDS.find(k => k[0] === kind)[1]} · ₹ change vs ${cmp}`} onClose={() => { setOpen(false); opener.current?.focus() }}>

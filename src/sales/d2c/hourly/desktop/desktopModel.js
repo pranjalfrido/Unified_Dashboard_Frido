@@ -2,7 +2,7 @@
 // the /api/bq d2c_hourly payload + hourRows(). Unit-tested in desktopModel.test.js. The phone layout keeps using insights.js.
 import { fmt, fmtN } from '../../../../overview/desktop/money.js'
 import { HOURLY_THRESHOLDS as T } from '../thresholds.js'
-import { pct, istHour, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
+import { pct, istHour, istClock, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
 import { projection, paceRatio, minutesIn, sourceView, paymentView } from '../insights.js'
 
 export const rupees = v => `₹${Math.round(v || 0).toLocaleString('en-IN')}`
@@ -139,6 +139,16 @@ export function moverItems(data, rows, kind) {
     items = (data.productMovers || data.products || []).map(p => ({ key: p.sku, name: p.family || p.title, sub: [p.variant, p.sku].filter(Boolean).join(' · '), rev: p.value, prev: p.prevValue, sku: p.sku }))
   }
   return items.map(i => ({ ...i, change: i.rev - i.prev, pct: pct(i.rev, i.prev), isNew: !i.prev && i.rev > 0 })).filter(i => i.change !== 0)
+}
+// The footer line under Top movers: how the list is worked out, for the toggle that is on.
+export function moverMethod(data, kind) {
+  const pn = data.isToday ? 'yesterday' : shortDate(data.prevDate)
+  const upTo = data.isToday ? ` till ${istClock(data.cutoff) || 'now'}` : ''
+  const vs = data.isToday ? `${pn} up to the same minute` : `${pn} (full day)`
+  const tail = 'Top 5 rises and top 5 falls by ₹, so small items with big % swings don\'t crowd the list.'
+  if (kind === 'hours') return `Change = each finished hour's revenue minus the same hour ${data.isToday ? pn : `on ${pn}`}${data.isToday ? ' (the hour still filling is left out)' : ''}. ${tail}`
+  if (kind === 'sources') return `Change = revenue by traffic source${upTo} minus ${vs}. ${tail}`
+  return `Change = product sales per variant (SKU)${upTo} minus ${vs}. "new" = no sales ${data.isToday ? `${pn} by this time` : `on ${pn}`}. ${tail}`
 }
 export function topMovers(items, n = 5) {
   const g = items.filter(i => i.change > 0).sort((a, b) => b.change - a.change).slice(0, n)
