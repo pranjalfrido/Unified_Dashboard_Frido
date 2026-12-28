@@ -3,6 +3,7 @@ import { channelReturnStatus } from '../../config/metricTargets.js'
 import { CHANNEL_GROUPS, OTHER_GROUP, getChannelGroup } from '../../config/channelGroups.js'
 
 export const FOLD_UNDER_PCT = 1 // channels with less than 1 % of the total fold into one expandable row
+export const NEVER_FOLD = new Set(['International']) // always its own row, however small its share
 
 export const channelName = ch => (ch === 'offline_sales' ? 'Offline Sales' : ch === 'Shopify' ? 'D2C' : ch)
 
@@ -29,8 +30,9 @@ export function channelRows({ chMap = {}, prevChMap = {}, dailyArr = [], chRetur
       spark: dailyArr.map(d => (typeof d[k] === 'number' ? d[k] * (mode === 'net' ? ratio : 1) : null)),
     }
   }).sort((a, b) => b.value - a.value)
-  const main = rows.filter(r => r.share >= FOLD_UNDER_PCT)
-  const folded = rows.filter(r => r.share < FOLD_UNDER_PCT)
+  const keep = r => r.share >= FOLD_UNDER_PCT || NEVER_FOLD.has(r.key)
+  const main = rows.filter(keep)
+  const folded = rows.filter(r => !keep(r))
   return { rows: main, folded, foldedTotal: folded.reduce((s, r) => s + r.value, 0), foldedShare: folded.reduce((s, r) => s + r.share, 0), total, sum, adjustment: Math.abs(adjustment) >= 1 ? adjustment : 0, adjustmentShare: total > 0 ? adjustment / total * 100 : 0, count: rows.length }
 }
 

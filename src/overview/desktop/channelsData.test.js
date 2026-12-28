@@ -42,6 +42,11 @@ describe('channelRows', () => {
     expect([...n.rows, ...n.folded].reduce((s, r) => s + r.value, 0) + n.adjustment).toBeCloseTo(1107, 6)
     expect(n.adjustment).toBe(0)
   })
+  it('International never folds, even under 1%', () => {
+    const r = channelRows({ chMap: { ...chMap, International: { rev: 4, netRev: 4, orders: 1 } } })
+    expect(r.rows.map(x => x.key)).toEqual(['Shopify', 'Amazon', 'International'])
+    expect(r.folded.map(x => x.key).sort()).toEqual(['CRED', 'Zepto']); expect(r.foldedTotal).toBe(8)
+  })
   it('real cached payload: Σ channel net == Net tile; gross gap is surfaced, not hidden', async () => {
     const fs = await import('node:fs')
     let d; try { d = splitLegacyIntl(JSON.parse(fs.readFileSync('public/sales-data.json', 'utf8'))) } catch { return }
