@@ -69,6 +69,7 @@ import { monthsLabel } from './responsive/monthRange.js'
 import { usePnlTool, runPnlToolReset } from './pnl/pnlToolStore.js'
 import D2CReturnAnalysisTab from './sales/D2CReturnAnalysisTab.jsx'
 import HourlyLink from './sales/d2c/hourly/HourlyLink.jsx'
+import HourlyEntry from './sales/d2c/hourly/HourlyEntry.jsx'
 import { HourlyDatePill, HourlyVs, HourlyPhoneHeader } from './sales/d2c/hourly/HourlyHeaderControls.jsx'
 import { reloadHourly, exportHourly, askHourly, canAskHourly } from './sales/d2c/hourly/hourlyModel.js'
 import { HOURLY_NAV } from './sales/d2c/hourly/hourlyModel.js'
@@ -17642,6 +17643,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     const items = salesDetailReady ? opts.map(([key, label]) => ({ id: `export-${key}`, label, group: 'Export (CSV)', strong: key === 'all', onSelect: () => run(key) })) : []
     if (activeTab === 'shopify' && shopifyView === 'returns') items.unshift({ id: 'back', label: '← Back to D2C overview', onSelect: () => setShopifyView('overview') }, ...(raMenu || []))
     if (activeTab === 'shopify' && shopifyView !== 'returns') items.unshift({ id: 'hourly', label: "Today's hourly sales", group: 'View', onSelect: () => navigateAction(HOURLY_NAV) }, { id: 'returns', label: 'Return analysis', group: 'View', onSelect: openReturns })
+    if (activeTab === 'all') items.unshift({ id: 'hourly', label: "Today's D2C hourly sales", group: 'View', onSelect: () => navigateAction(HOURLY_NAV) })
     onMenu(items)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onMenu, activeTab, channelView, shopifyView, data, filters, raMenu, salesDetailReady])
@@ -17945,6 +17947,8 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
             )}
             <button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [], sku: [], subChannel: '', voucher: '', region: [], tier: [], state: [], city: '', channelGroup: [], productAge: '' }))} className="fclr">✕ Clear</button>
             </FilterIconPopover>
+            {/* Last child: the new layout's .rc2 is row-reverse, so the pill shows left of Filters / Export. */}
+            {activeTab === 'all' && desktopV2 && <HourlyEntry />}
           </div>
   )
   if (!filteredData) return null
