@@ -1,6 +1,6 @@
 import { applyD2cSubChannelNet } from './_d2cNet.js'
 import { splitRollupRows, ROLLUP_KEYS, prevSummaryBySub, prevDailyBySub, catPrevBySub, subCatPrevBySub, skuPrevBySub, stateMapBySub, cityRowsBySub, regionRowsBySub, tierRowsBySub } from './_subChannelRollup.js'
-import { getBQ, buildQuery, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, eboSubChannelCondition, EBO_SUB_CHANNELS, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
+import { getBQ, buildQuery as buildQueryRaw, netRevenueSelectFragment, computeNetRevenueMeasures, vcReturnsSelectFragment, eboSubChannelCondition, EBO_SUB_CHANNELS, runQueriesLimited, buildReturnRateMature, buildFkReturnRateMature, buildOfflineCreditNoteRateMature, offlineNetFromTotals, applyOfflinePrev, requestTimer } from './_bq.js'
 import { buildRollingRateMap, resolveDailySkuComponents, CHANNEL_COMPONENTS } from './_returnComponents.js'
 import { MIRROR_MARKETS, MIRROR_CHANNELS, addMirrorQueries, asFirstcryRows } from '../src/config/mirrorMarkets.js'
 import { getPool } from './_db.js'
@@ -9,6 +9,7 @@ import { getPhaseDef, pickPhaseFields } from './_bqPhases.js'
 import { withAdsSplit, adsDailyByCategorySQL, adsCategoryBreakdownSQL } from './_adsSplit.js'
 import { loadSndRateSlabs, rateForWeight, loadFkSndRatecard, resolveFkRate } from './_sndRates.js'
 import { addLegacyIntlToChMap } from './_intlSplit.js'
+import { shopifyIntlRupeesSQL } from './_intlFx.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -17,6 +18,9 @@ import { mayReadAdsData } from './_overviewSections.js'
 import { d2cHourlyHandler } from './_d2cHourly.js'
 import { intlSalesHandler } from './_intlSales.js'
 import { createRangeCache, rangeKey, isLiveRange } from './_liveRangeCache.js'
+// International rows are stored in $ / AED / £; every query this endpoint runs reads them in ₹ without VAT
+// (api/_intlFx.js), so the International channel adds up with the rest in Overall, the trend and the ads view.
+const buildQuery = (s, e, filters = {}) => buildQueryRaw(s, e, { ...filters, intlRupees: true })
 
 // Query keys that belong to one channel other than EBO (D2C/Shopify, Flipkart, Myntra, Amazon SC/VC, Blinkit,
 // Instamart, Zepto, FirstCry, CRED, Offline, International) — skipped for an EBO MyFrido / Mobility request.
@@ -350,8 +354,9 @@ async function handlerCore(req, res) {
     // Amazon Vendor Central, quick-commerce (Blinkit/Zepto/Instamart, no order-level AOV concept),
     // and Offline (B2B/distributor bulk orders skew AOV/ASP heavily).
     aspAovTotals: `WITH q AS (${base}) SELECT COUNT(DISTINCT OrderId) AS orders, SUM(SellingPrice_Inc_GST) AS rev, SUM(CASE WHEN UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%COUP%' AND UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%DFA%' THEN ItemQty ELSE 0 END) AS asp_qty FROM q WHERE (Channel='Shopify' AND SubChannel != 'Shopify International') OR (Channel='Amazon' AND SubChannel='Amazon Seller Central') OR Channel IN ('Myntra','Flipkart','Firstcry','CRED')`,
-    shopifyIntlTotals: subChannel === 'International' ? `SELECT 0 AS intl_rev, 0 AS intl_exc_rev` : `SELECT SUM(final_total_incl_tax) AS intl_rev, SUM(total_excl_tax) AS intl_exc_rev FROM \`frido-429506.production.fact_shopify_international_orders\` WHERE order_date BETWEEN '${start}' AND '${end}' AND (financial_status IS NULL OR financial_status != 'voided')`,
-    prevShopifyIntlTotals: subChannel === 'International' ? `SELECT 0 AS intl_rev, 0 AS intl_exc_rev` : `SELECT SUM(final_total_incl_tax) AS intl_rev, SUM(total_excl_tax) AS intl_exc_rev FROM \`frido-429506.production.fact_shopify_international_orders\` WHERE order_date BETWEEN '${ps}' AND '${pe}' AND (financial_status IS NULL OR financial_status != 'voided')`,
+    // Shopify International orders in ₹ (api/_intlFx.js): with VAT, without VAT, and without VAT less cancelled orders.
+    shopifyIntlTotals: subChannel === 'International' ? `SELECT 0 AS intl_rev, 0 AS intl_exc_rev, 0 AS intl_net_rev` : shopifyIntlRupeesSQL(start, end),
+    prevShopifyIntlTotals: subChannel === 'International' ? `SELECT 0 AS intl_rev, 0 AS intl_exc_rev, 0 AS intl_net_rev` : shopifyIntlRupeesSQL(ps, pe),
     // Mobility net revenue uses manager-defined filter (FinancialStatus × Order_Status whitelist)
     // instead of the generic retained-share formula. Only SellingPrice_Exc_GST from qualifying
     // rows is summed — no GST, no deduction %, just the exact combinations that count as real sales.
