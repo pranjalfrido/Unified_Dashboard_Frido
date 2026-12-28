@@ -2,7 +2,8 @@
 // the hero card look (HEADLINE_CSS) and its Chart, the Top movers list, the mix bars and best-seller rows (WhatSold), the
 // sub-tab row and the Sales card / table styles. Numbers and sentences come from desktopModel.js (pure, unit-tested).
 // The phone layout (../mobile) is separate and unchanged.
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import ExportButton from '../../../../shell/ExportButton.jsx'
 import { fmt, fmtN } from '../../../../overview/desktop/money.js'
 import { Chart } from '../../../../overview/desktop/SalesTrend.jsx'
 import Info, { INFO_CSS } from '../../../../overview/desktop/InfoTip.jsx'
@@ -36,7 +37,8 @@ const CSS = `
 .hrv .hp .pl{font-size:11px}
 .hrv .hc .leg i.pj{border-top:3px dotted rgba(31,90,61,.6)}
 .hrv .hc .lab .warn{color:#b7791f;text-transform:none;letter-spacing:0;font-weight:600}
-.hrv .tw{max-height:min(760px,72vh);overflow:auto;scrollbar-width:thin}
+.hrv .tw{max-height:430px;overflow:auto;scrollbar-width:thin}
+.hrv .ht tbody td,.hrv .ht tfoot td,.hrv .ht thead th{padding-top:6px;padding-bottom:6px}
 .hrv .ht thead th{position:sticky;top:0;z-index:2}
 .hrv .ht tfoot td{position:sticky;bottom:0;background:#f3f6f4;font-weight:700;border-top:1px solid #e3e9e5;z-index:2}
 .hrv .ht tr.now td{background:#f1f8f4}
@@ -121,7 +123,6 @@ const CSS = `
 `
 const DESKTOP_STORES = [['', 'All D2C'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]
 const prevNameOf = data => (data.isToday ? 'yesterday' : shortDate(data.prevDate))
-const download = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })); a.download = name; a.click(); URL.revokeObjectURL(a.href) }
 
 function SubRow({ store, setStore, data }) {
   const live = !data || data.isToday
@@ -206,21 +207,24 @@ function HourTable({ data, rows }) {
   const t = useMemo(() => hourTable(data, rows), [data, rows])
   const pn = prevNameOf(data)
   const o = by === 'orders'
-  const csv = () => {
-    const head = ['Hour', 'Orders', 'Revenue', `${pn} orders`, `${pn} revenue`, 'AOV', 'Running today', `Running ${pn}`]
-    const body = t.rows.map(r => [hourRange(r.hour), r.orders, Math.round(r.rev), r.prevOrders, Math.round(r.prevRev), Math.round(r.aov), Math.round(r.cumRev), Math.round(r.prevCumRev)])
-    download(`d2c_hourly_${data.date}${data.sub ? `_${data.sub}` : ''}.csv`, [head, ...body].map(l => l.map(c => `"${c}"`).join(',')).join('\n'))
-  }
+  const exportRows = () => ({
+    headers: ['Hour', 'Orders', 'Revenue', `${pn} orders`, `${pn} revenue`, 'AOV', 'Running today', `Running ${pn}`],
+    rows: t.rows.map(r => [hourRange(r.hour), r.orders, Math.round(r.rev), r.prevOrders, Math.round(r.prevRev), Math.round(r.aov), Math.round(r.cumRev), Math.round(r.prevCumRev)]),
+  })
+  // Today: open scrolled to the latest hours (the live hour sits just above the pinned Total row).
+  const tw = useRef(null)
+  const n = t.rows.length
+  useLayoutEffect(() => { if (tw.current) tw.current.scrollTop = data.isToday ? tw.current.scrollHeight : 0 }, [data.date, data.sub, data.isToday, n])
   return (
     <section className="card" aria-label="Hour by hour">
       <div className="ct">
         <div><h3>Hour by hour</h3><span className="s">{data.isToday ? `vs ${pn} at the same hour` : `vs ${pn}`}</span></div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Seg label="Compare by" value={by} onChange={setBy} options={[['rev', 'Revenue'], ['orders', 'Orders']]} />
-          <button type="button" className="btn ghost" onClick={csv}>↓ Export</button>
+          <ExportButton get={exportRows} fileName={`d2c_hourly_${data.date}${data.sub ? `_${data.sub}` : ''}.csv`} sheet="Hour by hour" />
         </div>
       </div>
-      <div className="tw">
+      <div className="tw" ref={tw}>
         <table className="ht">
           <thead><tr>
             <th>Hour</th><th className="r">Orders</th><th className="r">Revenue</th><th>Vs {pn}</th><th className="r">{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</th><th className="r">Change</th><th className="r">AOV</th><th className="r">Running {data.isToday ? 'today' : ''} / {pn}</th>
