@@ -70,6 +70,15 @@ const CSS = `
 .hrv .tp .shb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#1f5a3d}
 .hrv .tp .spk{display:block}
 @media (max-width:1180px){.hrv .tp .fam{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hrv .tm .st{width:100%;min-width:1000px}
+.hrv .tm .st td{vertical-align:middle}
+.hrv .tm .sub,.hrv .tp .sub{font-size:11px;color:#76807b;margin-top:2px;font-weight:500;white-space:nowrap}
+.hrv .tm .shr,.hrv .tp .shr{display:flex;align-items:center;gap:8px}
+.hrv .tm .shb{position:relative;display:inline-block;flex:1;max-width:100px;height:6px;border-radius:4px;background:#eef1ef;overflow:hidden}
+.hrv .tm .shb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#1f5a3d}
+.hrv .tm .tpw{overflow-x:auto;scrollbar-width:thin}
+.hrv .tm .lk{font:inherit;font-size:12.5px;font-weight:700;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0;white-space:nowrap}.hrv .tm .lk:hover{text-decoration:underline}
+.hrv .aovt .tl em{display:block;font-style:normal;font-size:11px;color:#76807b;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hrv .aovt{margin-top:auto;padding-top:14px}
 .hrv .aovt h4{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b}
 .hrv .aovt .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -258,7 +267,7 @@ function MixTable({ mix, first, pn, extraSub }) {
         {mix.rows.map(r => (
           <tr key={r.key}><td><div className="cn"><span className="dot" style={{ background: colour(r.name) }} /><div className="cl"><b title={r.name}>{r.name}</b><span className="m">{extraSub(r)}</span></div></div></td>
             <td className="r b">{fmt(r.rev)}</td><td className="r">{r.share.toFixed(1)}%</td>
-            <td className="r" style={{ color: r.shareChange == null ? '#76807b' : r.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }} title={`${pn} ${r.prevShare.toFixed(1)}%`}>{ptText(r.shareChange)}</td>
+            <td className="r" style={{ color: r.shareChange == null || Math.abs(r.shareChange) < 0.05 ? '#76807b' : r.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }} title={`${pn} ${r.prevShare.toFixed(1)}%`}>{ptText(r.shareChange)}</td>
             <td className="r">{r.prevRev ? <Delta value={r.growth} /> : <span className="new">new</span>}</td></tr>
         ))}
         {mix.folded.length > 0 && <tr className="fold"><td colSpan={5}>{mix.folded.length} smaller {first === 'Source' ? 'sources' : 'types'} · {fmt(mix.foldedRev)} ({mix.foldedShare.toFixed(1)}%)</td></tr>}
@@ -269,17 +278,51 @@ function MixTable({ mix, first, pn, extraSub }) {
 
 function TrafficMix({ data }) {
   const v = useMemo(() => trafficView(data), [data])
+  const [all, setAll] = useState(false)
   const pn = prevNameOf(data)
+  const shown = all ? v.table : v.table.slice(0, v.rows.length)
+  const rest = v.table.slice(v.rows.length)
+  const colour = (name, i) => MIX_SHADES[Math.min(MIX_SHADES.length - 1, v.barCur.findIndex(c => c.name === name))] || (i < v.rows.length ? MIX_SHADES[0] : '#c9d3ce')
+  const tone = x => (x == null || Math.abs(x) < 0.05 ? undefined : x >= 0 ? '#1f8a4c' : '#c0392b')
   return (
-    <section className="card ws" aria-label="Traffic mix">
-      <div className="ct"><div><h3>Traffic mix</h3><span className="s">how each source's share of revenue shifted</span></div></div>
+    <section className="card ws tm" aria-label="Traffic mix">
+      <div className="ct"><div><h3>Traffic mix</h3><span className="s">how each source's share of revenue shifted · orders, AOV and ₹ change by source</span></div></div>
       <MixRows prev={v.barPrev} prevLabel={data.isToday ? 'Yesterday' : shortDate(data.prevDate)} cur={v.barCur} curLabel={data.isToday ? 'Today' : shortDate(data.date)} />
-      <p className="why">{v.sentence}</p>
-      <MixTable mix={v} first="Source" pn={pn} extraSub={r => `${fmtN(r.orders)} orders`} />
+      <p className="why">{v.sentence}{v.moverSentence && <> {v.moverSentence}</>}</p>
+      <div className="tpw">
+        <table className="st">
+          <colgroup><col /><col style={{ width: 96 }} /><col style={{ width: 120 }} /><col style={{ width: 110 }} /><col style={{ width: 104 }} /><col style={{ width: 190 }} /><col style={{ width: 104 }} /><col style={{ width: 96 }} /></colgroup>
+          <thead><tr>
+            <th>Source</th><th className="r">Orders</th><th className="r">Revenue</th>
+            <th className="r">₹ change <Info label="₹ change" text={`Revenue minus ${pn}'s revenue${data.isToday ? ' at the same minute' : ''}. Adds up to the total change across all sources.`} /></th>
+            <th className="r">AOV <Info label="AOV by source" text={`Revenue ÷ orders. Red when more than ${v.lowGap}% below the D2C average of ${rupees(v.d2cAov)} (5+ orders).`} /></th>
+            <th>Share of revenue</th><th className="r">Share of orders</th><th className="r">Growth</th>
+          </tr></thead>
+          <tbody>
+            {shown.map((x, i) => (
+              <tr key={x.key}>
+                <td><div className="cn"><span className="dot" style={{ background: colour(x.name, i) }} /><div className="cl"><b title={x.name}>{x.name}</b><span className="m">{x.kind}</span></div></div></td>
+                <td className="r">{fmtN(x.orders)}<div className="sub">was {fmtN(x.prevOrders || 0)}</div></td>
+                <td className="r b">{fmt(x.rev)}<div className="sub">{fmt(x.prevRev || 0)} {pn}</div></td>
+                <td className="r" style={{ color: tone(x.change), fontWeight: 600 }}>{x.change === 0 ? '—' : `${x.change > 0 ? '+' : '−'}${fmt(Math.abs(x.change))}`}</td>
+                <td className="r"><span style={{ color: x.low ? '#c0392b' : undefined, fontWeight: x.low ? 700 : undefined }}>{x.orders ? rupees(x.aov) : '—'}</span><div className="sub">{x.prevAov ? `was ${rupees(x.prevAov)}` : '\u00a0'}</div></td>
+                <td><div className="shr"><span className="shb"><i style={{ width: `${x.share / v.maxShare * 100}%` }} /></span><span>{x.share.toFixed(1)}%</span></div>
+                  <div className="sub" style={{ color: tone(x.shareChange) }}>{x.shareChange == null ? '\u00a0' : `${ptText(x.shareChange)} vs ${pn}`}</div></td>
+                <td className="r">{x.orderShare.toFixed(1)}%<div className="sub">{x.prevOrderShare == null ? '\u00a0' : `was ${x.prevOrderShare.toFixed(1)}%`}</div></td>
+                <td className="r">{x.isNew ? <span className="new">new</span> : <Delta value={x.growth} />}</td>
+              </tr>
+            ))}
+            {rest.length > 0 && <tr className="fold"><td colSpan={8}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <span>{all ? `Showing all ${v.table.length} sources` : `${rest.length} smaller sources · ${fmt(v.foldedRev)} (${v.foldedShare.toFixed(1)}%)`}</span>
+              <button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 5' : `Show all ${v.table.length} sources →`}</button>
+            </div></td></tr>}
+          </tbody>
+        </table>
+      </div>
       {v.aovTiles.length > 0 && (
         <div className="aovt">
           <h4>Average order by source <Info label="Average order by source" text={`Revenue ÷ orders for each source (5+ orders). Red when more than ${v.lowGap}% below the D2C average of ${rupees(v.d2cAov)}.`} /></h4>
-          <div className="tl">{v.aovTiles.map(x => <div key={x.name} className={x.low ? 'low' : undefined} title={x.gap == null ? '' : `${x.gap >= 0 ? '+' : '−'}${Math.abs(x.gap).toFixed(0)}% vs D2C average`}><span>{x.name}</span><b>{rupees(x.aov)}</b></div>)}</div>
+          <div className="tl">{v.aovTiles.map(x => <div key={x.name} className={x.low ? 'low' : undefined} title={x.gap == null ? '' : `${x.gap >= 0 ? '+' : '−'}${Math.abs(x.gap).toFixed(0)}% vs D2C average`}><span>{x.name}</span><b>{rupees(x.aov)}</b><em>{x.gap == null ? '' : `${x.gap >= 0 ? '+' : '−'}${Math.abs(x.gap).toFixed(0)}% vs D2C avg ${rupees(v.d2cAov)}`}</em></div>)}</div>
         </div>
       )}
     </section>

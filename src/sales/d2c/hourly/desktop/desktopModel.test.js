@@ -202,3 +202,21 @@ describe('top products table', () => {
     expect(t.rows[0]).toMatchObject({ key: 'Posture Corrector', value: 80, spark: null, peak: null })
   })
 })
+
+describe('traffic mix table', () => {
+  it('every source with orders, ₹ change, AOV, order share; ₹ changes add up to the total change', () => {
+    const v = trafficView(data)
+    expect(v.table).toHaveLength(2)
+    const fb = v.table.find(x => x.key === 'facebook')
+    expect(fb).toMatchObject({ orders: 20, prevOrders: 15, change: 10, kind: 'UTM source', isNew: false })
+    expect(fb.aov).toBe(2.5)
+    expect(fb.prevAov).toBeCloseTo(40 / 15)
+    expect(fb.orderShare).toBeCloseTo(20 / 31 * 100)
+    expect(v.table.find(x => x.key !== 'facebook')).toMatchObject({ isNew: true, kind: 'Shopify channel' })
+    expect(v.table.reduce((a, x) => a + x.change, 0)).toBeCloseTo(125 - 40)
+    expect(v.moverSentence).toMatch(/moved revenue the most/)
+  })
+  it('ptText shows no sign on a zero change', () => {
+    expect(ptText(-0.01)).toBe('0.0 pt')
+  })
+})

@@ -8,7 +8,7 @@ import { projection, paceRatio, minutesIn, sourceView, paymentView } from '../in
 export const rupees = v => `₹${Math.round(v || 0).toLocaleString('en-IN')}`
 const pn = data => (data.isToday ? 'yesterday' : shortDate(data.prevDate))
 const sgn = (v, f) => `${v >= 0 ? '+' : '−'}${f(Math.abs(v))}`
-export const ptText = v => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} pt`)
+export const ptText = v => (v == null ? '—' : Math.abs(v) < 0.05 ? '0.0 pt' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} pt`)
 
 // ── Hero ──────────────────────────────────────────────────────────────────────────────────────────────
 export function heroView(data) {
@@ -165,7 +165,7 @@ export function mixView(list, { top = 5, kindPlural = 'sources' } = {}) {
   const gain = moved.length ? moved.reduce((a, x) => (x.shareChange > a.shareChange ? x : a)) : null
   const loss = moved.length ? moved.reduce((a, x) => (x.shareChange < a.shareChange ? x : a)) : null
   return {
-    rows, folded, foldedRev: folded.reduce((a, x) => a + x.rev, 0), foldedShare: folded.reduce((a, x) => a + x.share, 0),
+    rows, all, folded, foldedRev: folded.reduce((a, x) => a + x.rev, 0), foldedShare: folded.reduce((a, x) => a + x.share, 0),
     barCur, barPrev,
     gain: gain && gain.shareChange > 0 ? gain : null, loss: loss && loss.shareChange < 0 ? loss : null,
   }
@@ -179,7 +179,26 @@ export function trafficView(data) {
   const sv = sourceView(data)
   const mix = mixView(sv.rows.map(s => ({ key: s.key, name: s.name, rev: s.rev, prevRev: s.prevRev, orders: s.orders, prevOrders: s.prevOrders })), { top: 5, kindPlural: 'sources' })
   const aovTiles = sv.rows.filter(s => s.orders >= 5).slice(0, 4).map(s => ({ name: s.name, aov: s.aov, low: s.lowAov, gap: sv.d2cAov ? (s.aov / sv.d2cAov - 1) * 100 : null }))
-  return { ...mix, sentence: mixSentence(mix, pn(data)), aovTiles, d2cAov: sv.d2cAov, lowGap: T.aovGapPct }
+  // Full table: every source, ranked by revenue, with orders, ₹ change, AOV and order share.
+  const curOrders = mix.all.reduce((a, x) => a + x.orders, 0), prevOrders = mix.all.reduce((a, x) => a + (x.prevOrders || 0), 0)
+  const lowAt = sv.d2cAov * (1 - T.aovGapPct / 100)
+  const table = mix.all.map(x => {
+    const prevAov = x.prevOrders ? x.prevRev / x.prevOrders : null
+    return {
+      ...x, change: x.rev - x.prevRev, isNew: !x.prevRev && x.rev > 0, ordersDelta: pct(x.orders, x.prevOrders),
+      prevAov, aovDelta: prevAov && x.orders ? pct(x.aov, prevAov) : null, low: x.orders >= 5 && x.aov < lowAt,
+      orderShare: curOrders ? x.orders / curOrders * 100 : 0, prevOrderShare: prevOrders ? (x.prevOrders || 0) / prevOrders * 100 : null,
+      kind: String(x.key).startsWith('~') ? 'Shopify channel' : 'UTM source',
+    }
+  })
+  // Second sentence: which source moved revenue the most in ₹, and how much of the total change that is.
+  const totalChange = table.reduce((a, x) => a + x.change, 0)
+  const big = table.length ? table.reduce((a, x) => (Math.abs(x.change) > Math.abs(a.change) ? x : a)) : null
+  const p = pn(data)
+  const moverSentence = big && big.change !== 0 && sv.rows.some(x => x.prevRev)
+    ? `${big.name} moved revenue the most: ${sgn(big.change, fmt)} vs ${p}${totalChange ? `, against a total change of ${sgn(totalChange, fmt)}` : ''}.`
+    : null
+  return { ...mix, sentence: mixSentence(mix, p), moverSentence, table, maxShare: Math.max(1, ...table.map(x => x.share)), aovTiles, d2cAov: sv.d2cAov, lowGap: T.aovGapPct }
 }
 
 export function paymentMixView(data) {
