@@ -61,6 +61,8 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `phase: "ads_detail"` | `ads*` |
 | `phase: "pnl_margin"` | `ads*`, `pnl-channel` |
 | `phase: "pnl_detail"` | `pnl-channel` |
+| `phase: "d2c_hourly"` | `overview`, `sales*` |
+| `phase: "intl_sales"` | `sales`, `sales:international` |
 | `adsMonthly` | `ads*` |
 | no phase (the full response, which includes the whole P&L) or an unknown phase | `pnl-channel` |
 

@@ -7,8 +7,9 @@ import { BAR_ONE } from '../shell/seriesPalette.js'
 // delta (optional): a ▲/▼ % after the value (e.g. a state's change vs the previous period).
 // valueColor (optional): the page's existing colour rule for the value (e.g. a desktop red threshold).
 // lines (optional, default 1): a long name wraps to at most this many lines (clamped, no third line); 1 = one line with "…" as before.
+// noBar (optional): leave out the bar (lists where the divider alone is enough).
 // sub (optional): one muted line under the name / value row (e.g. Ads: breakeven ROAS), subColor tints it.
-export default function CompactRankRow({ name, value, pct, barPct, onClick, last = false, delta, valueColor, sub, subColor, lines = 1 }) {
+export default function CompactRankRow({ name, value, pct, barPct, onClick, last = false, delta, valueColor, sub, subColor, lines = 1, barColor, noBar = false }) {
   const M = C.m
   const Tag = onClick ? 'button' : 'div'
   return (
@@ -22,9 +23,9 @@ export default function CompactRankRow({ name, value, pct, barPct, onClick, last
       <span style={{ fontSize: 12, color: M.muted, minWidth: 40, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pct}</span>
       {delta !== undefined && <span style={{ minWidth: 52, textAlign: 'right' }}><DeltaBadge delta={delta} size={12} /></span>}
       {sub && <span style={{ gridColumn: '1 / -1', fontSize: 12, color: subColor || M.muted, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums' }}>{sub}</span>}
-      <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 3, background: M.line, borderRadius: 2, overflow: 'hidden', marginTop: 1 }}>
-        <i className="rk-bar" style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: BAR_ONE, borderRadius: 2 }} />
-      </span>
+      {!noBar && <span aria-hidden="true" style={{ gridColumn: '1 / -1', height: 3, background: M.line, borderRadius: 2, overflow: 'hidden', marginTop: 1 }}>
+        <i className="rk-bar" style={{ display: 'block', height: '100%', width: `${Math.max(1, Math.min(100, barPct || 0))}%`, background: barColor || BAR_ONE, borderRadius: 2 }} />
+      </span>}
     </Tag>
   )
 }
