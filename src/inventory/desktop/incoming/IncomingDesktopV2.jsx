@@ -139,7 +139,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
     <div className="iv-in-act-slot">
       {data && <Seg label="Source" value={source} onChange={setSource} options={[['all', 'All sources'], ...sources.map(s => [s, s])]} />}
       {data && <input className="iv-in-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search PO, SKU, product, vendor…" aria-label="Search incoming" title="Filters the Future POs and vendor tables" />}
-      {data && <ExportMenu title="Export · Incoming" items={[{ label: 'Future POs (CSV)', onClick: exFuture }, { label: 'Pendency by vendor (CSV)', onClick: exVendors }]} />}
+      {data && <ExportMenu title="Export · POs" items={[{ label: 'Future POs (CSV)', onClick: exFuture }, { label: 'Pendency by vendor (CSV)', onClick: exVendors }]} />}
       {note && <Info text={note} label="About this data" />}
     </div>
   )
@@ -162,7 +162,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
         {!data && !error && <SkeletonStack layout="inventory" label="Loading open POs" />}
         {data && kpi && (
           <div className={loading ? 'iv-fade' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 16, transition: 'opacity .2s' }}>
-            <section className="iv-card iv-headcard iv-compact" aria-label="Incoming headline">
+            <section className="iv-card iv-headcard iv-compact" aria-label="POs headline">
               <div className="iv-hero">
                 <div>
                   <span className="iv-hl">Pending pieces <Info text="Pieces ordered but not yet received, on open PO lines with a known unit. Lines received in full are left out." label="About Pending pieces" /></span>
