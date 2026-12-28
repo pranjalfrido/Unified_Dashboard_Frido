@@ -2,7 +2,7 @@
 //
 // Reads the raw Shopify order tables directly (Frido_BigQuery.Frido_Dev_Shopify_orders_partitioned and the Mobility
 // one): they are synced every ~30-40 min, while fact_all_platform_sales_report only rebuilds once a day. Both are
-// partitioned by created_at, so a call reads only the chosen day and the day before (~0.01 GB).
+// partitioned by created_at, so a call reads only the chosen day and the day before.
 //
 // Same D2C rule as the D2C tab (reconciled order-for-order and rupee-for-rupee against fact_all_platform_sales_report
 // for 24 Dec 2026): orders named #MF… (MyFrido) / #FM… (Mobility), not Retail Store POS orders (EBO), revenue = the
@@ -12,6 +12,9 @@
 //
 // "So far" comparison: for today, yesterday is cut at the same time of day as today's latest synced order, so a sync
 // lag never reads as a sales drop. For a past date both days are complete.
+//
+// Cost: one query per day for all three store tabs (hourlySnapshotSQL), cached 5 min for today. The store tables hold
+// several copies of each order (one per sync), so even two days is a fair read; reading them once keeps it small.
 import { getBQ } from './_bq.js'
 
 const T_MF = '`frido-429506.Frido_BigQuery.Frido_Dev_Shopify_orders_partitioned`'
@@ -52,47 +55,95 @@ const branch = (table, store) => `
     AND created_at < TIMESTAMP_ADD(TIMESTAMP(@d, '${TZ}'), INTERVAL 1 DAY)
   QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY updated_at DESC, _daton_batch_runtime DESC) = 1`
 
-// w: 'cur' (the chosen day, up to the cutoff), 'cmp' (the day before up to the same time of day), 'rest' (rest of the day before)
-export const hourlyBaseSQL = () => `
+// One query per day for all three store tabs (Overall / MyFrido / Mobility). The two store tables are read once: orders
+// are boiled down in SQL to small groups (store prefix × day × window × hour × payment type × source × cancelled), each
+// carrying its products, and rowsForSub() below adds the groups up into the rows shapeHourly() reads. The earlier version
+// ran six queries per store tab, each re-reading both tables: for one day and all three tabs that was about 7.9 GiB,
+// this is about 0.45 GiB (measured Dec 2026), with the same numbers.
+// day: 'cur' (the chosen day) / 'prev' (the day before). w: 'cur' (the chosen day, up to the cutoff), 'cmp' (the day
+// before up to the same time of day), 'rest' (rest of the day before).
+const dayStart = `TIMESTAMP(@d, '${TZ}')`
+export const hourlySnapshotSQL = () => `
 WITH raw AS (${branch(T_MF, 'MyFrido')}
   UNION ALL ${branch(T_FM, 'Mobility')}
 ),
 o AS (
-  SELECT *, IF(created_at >= TIMESTAMP(@d, '${TZ}'), 'cur', 'prev') AS day, EXTRACT(HOUR FROM created_at AT TIME ZONE '${TZ}') AS hr
+  SELECT *, IF(name LIKE '#MF%', 'MyFrido', 'Mobility') AS pfx,
+    IF(created_at >= ${dayStart}, 'cur', 'prev') AS day, EXTRACT(HOUR FROM created_at AT TIME ZONE '${TZ}') AS hr
   FROM raw
   WHERE (name LIKE '#MF%' OR name LIKE '#FM%') AND COALESCE(source_name, '') != 'Retail Store'
-    AND (@sub = '' OR (@sub = 'MyFrido' AND name LIKE '#MF%') OR (@sub = 'Mobility' AND name LIKE '#FM%'))
 ),
 -- Today's cutoff = the newest order synced in either store (how far the Shopify sync has got), not the newest order of the
--- chosen store: Mobility can go an hour without an order, and yesterday must still be cut at the sync time.
+-- chosen store: Mobility can go an hour without an order, and yesterday must still be cut at the sync time. Every copy of
+-- an order has the same created_at, so this reads that one column of today's partition only.
 cut AS (
-  SELECT IF(@isToday, COALESCE((SELECT MAX(created_at) FROM raw WHERE created_at >= TIMESTAMP(@d, '${TZ}')), TIMESTAMP(@d, '${TZ}')), TIMESTAMP_ADD(TIMESTAMP(@d, '${TZ}'), INTERVAL 1 DAY)) AS c
+  SELECT IF(@isToday, COALESCE((SELECT MAX(created_at) FROM (
+      SELECT created_at FROM ${T_MF} WHERE created_at >= ${dayStart} AND created_at < TIMESTAMP_ADD(${dayStart}, INTERVAL 1 DAY)
+      UNION ALL
+      SELECT created_at FROM ${T_FM} WHERE created_at >= ${dayStart} AND created_at < TIMESTAMP_ADD(${dayStart}, INTERVAL 1 DAY))), ${dayStart}),
+    TIMESTAMP_ADD(${dayStart}, INTERVAL 1 DAY)) AS c
 ),
 ow AS (
   SELECT o.*, CASE WHEN day = 'cur' THEN 'cur' WHEN created_at <= TIMESTAMP_SUB(cut.c, INTERVAL 1 DAY) THEN 'cmp' ELSE 'rest' END AS w
   FROM o CROSS JOIN cut
-)`
+),
+g AS (
+  SELECT pfx, day, w, hr, payment_type, COALESCE(utm_source, CONCAT('~', COALESCE(NULLIF(source_name, ''), 'unknown'))) AS source, cancelled,
+    COUNT(*) AS orders, SUM(rev) AS rev, SUM((SELECT SUM(qty) FROM UNNEST(lines))) AS units, MAX(created_at) AS latest,
+    ARRAY_CONCAT_AGG(ARRAY(SELECT AS STRUCT l.sku, l.title, l.family, l.variant, l.qty, l.value, name FROM UNNEST(lines) l)) AS ls
+  FROM ow GROUP BY pfx, day, w, hr, payment_type, source, cancelled
+)
+SELECT (SELECT c FROM cut) AS cutoff,
+  ARRAY(
+    SELECT AS STRUCT g.* EXCEPT (ls),
+      -- an order sits in exactly one group, so products' order counts can be added across groups. A SKU sold under two
+      -- names takes the same one every time (MAX here and in rowsForSub; it used to be ANY_VALUE, so its family could change).
+      ARRAY(SELECT AS STRUCT x.sku, MAX(x.title) AS title, MAX(x.family) AS family, MAX(x.variant) AS variant,
+              SUM(x.qty) AS units, SUM(x.value) AS value, COUNT(DISTINCT x.name) AS orders
+            FROM UNNEST(g.ls) x GROUP BY x.sku) AS lines
+    FROM g) AS grps`
 
-export const HOURLY_QUERIES = {
-  hourly: `SELECT day, hr, COUNT(*) AS orders, SUM(rev) AS rev, COUNTIF(cancelled) AS c_orders, SUM(IF(cancelled, rev, 0)) AS c_rev,
-      SUM((SELECT SUM(qty) FROM UNNEST(lines))) AS units
-    FROM ow GROUP BY day, hr`,
-  payment: `SELECT w, payment_type, COUNT(*) AS orders, SUM(rev) AS rev, SUM((SELECT SUM(qty) FROM UNNEST(lines))) AS units,
-      COUNTIF(cancelled) AS c_orders, SUM(IF(cancelled, rev, 0)) AS c_rev
-    FROM ow GROUP BY w, payment_type`,
-  sources: `SELECT w, COALESCE(utm_source, CONCAT('~', COALESCE(NULLIF(source_name, ''), 'unknown'))) AS source, COUNT(*) AS orders, SUM(rev) AS rev
-    FROM ow GROUP BY w, source`,
-  products: `SELECT w, l.sku, ANY_VALUE(l.title) AS title, ANY_VALUE(l.family) AS family, ANY_VALUE(l.variant) AS variant,
-      SUM(l.qty) AS units, SUM(l.value) AS value, COUNT(DISTINCT name) AS orders
-    FROM ow, UNNEST(lines) l GROUP BY w, l.sku`,
+// The snapshot's groups → the rows the six old queries returned, for one store tab ('' = both). Pure (unit-tested).
+export function rowsForSub(snap, sub = '') {
+  const gs = (snap?.grps || []).filter(g => !sub || g.pfx === sub)
+  const add = (m, key, init, fn) => { const e = m.get(key) || init(); fn(e); m.set(key, e) }
+  const hourly = new Map(), payment = new Map(), sources = new Map(), products = new Map(), cur = new Map()
+  let latest = null, curOrders = 0
+  for (const g of gs) {
+    const rev = n(g.rev), orders = n(g.orders), units = n(g.units), cx = g.cancelled === true
+    add(hourly, `${g.day}|${g.hr}`, () => ({ day: g.day, hr: n(g.hr), orders: 0, rev: 0, c_orders: 0, c_rev: 0, units: 0 }), e => {
+      e.orders += orders; e.rev += rev; e.units += units; if (cx) { e.c_orders += orders; e.c_rev += rev }
+    })
+    add(payment, `${g.w}|${g.payment_type}`, () => ({ w: g.w, payment_type: g.payment_type, orders: 0, rev: 0, units: 0, c_orders: 0, c_rev: 0 }), e => {
+      e.orders += orders; e.rev += rev; e.units += units; if (cx) { e.c_orders += orders; e.c_rev += rev }
+    })
+    add(sources, `${g.w}|${g.source}`, () => ({ w: g.w, source: g.source, orders: 0, rev: 0 }), e => { e.orders += orders; e.rev += rev })
+    if (g.day === 'cur') {
+      curOrders += orders
+      const t = ts(g.latest)
+      if (t && (!latest || new Date(t) > new Date(latest))) latest = t
+    }
+    for (const l of g.lines || []) {
+      add(products, `${g.w}|${l.sku}`, () => ({ w: g.w, sku: l.sku, title: null, family: null, variant: null, units: 0, value: 0, orders: 0 }), e => {
+        e.units += n(l.units); e.value += n(l.value); e.orders += n(l.orders)
+        for (const f of ['title', 'family', 'variant']) if (l[f] != null && (e[f] == null || l[f] > e[f])) e[f] = l[f]
+      })
+      if (g.w === 'cur') cur.set(l.sku, (cur.get(l.sku) || 0) + n(l.value))
+    }
+  }
   // Hour by hour for today's top 25 SKUs (the product drawer): day = cur / prev, whole days.
-  product_hours: `SELECT day, hr, l.sku, SUM(l.qty) AS units, SUM(l.value) AS value
-    FROM ow, UNNEST(lines) l
-    WHERE l.sku IN (SELECT l2.sku FROM ow o2, UNNEST(o2.lines) l2 WHERE o2.w = 'cur' GROUP BY l2.sku ORDER BY SUM(l2.value) DESC LIMIT 25)
-    GROUP BY day, hr, l.sku`,
-  meta: `SELECT (SELECT c FROM cut) AS cutoff, (SELECT MAX(created_at) FROM o WHERE day = 'cur') AS latest, (SELECT COUNT(*) FROM o WHERE day = 'cur') AS cur_orders`,
+  const top = new Set([...cur.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([s]) => s))
+  const productHours = new Map()
+  for (const g of gs) for (const l of g.lines || []) {
+    if (!top.has(l.sku)) continue
+    add(productHours, `${g.day}|${g.hr}|${l.sku}`, () => ({ day: g.day, hr: n(g.hr), sku: l.sku, units: 0, value: 0 }), e => { e.units += n(l.units); e.value += n(l.value) })
+  }
+  return {
+    hourly: [...hourly.values()], payment: [...payment.values()], sources: [...sources.values()],
+    products: [...products.values()], product_hours: [...productHours.values()],
+    meta: [{ cutoff: ts(snap?.cutoff), latest, cur_orders: curOrders }],
+  }
 }
-
 // Shopify source_name for orders without a UTM source. The numeric ones are sales-channel app ids; labels inferred from the
 // order tags they carry (Dec 2026): frido-checkout / frido-inhouse, Clickpost_ReplacementExchange, agent_EMP… / serv.
 const SOURCE_LABELS = {
@@ -178,30 +229,40 @@ export function shapeHourly({ date, sub, isToday }, r) {
   }
 }
 
-const cache = new Map() // key → { at, ttl, body }
+// Server cache: one snapshot per day serves all three store tabs. Today's is fresh for 5 minutes, a past day's for 6 hours.
+// Requests that arrive while a snapshot is being read share that read.
+const cache = new Map() // date → { at, ttl, snap }
+const inflight = new Map() // date → Promise<snap>
 const TTL_TODAY = 5 * 60 * 1000, TTL_PAST = 6 * 60 * 60 * 1000
+
+async function readSnapshot(v) {
+  const bq = getBQ()
+  const [rows] = await bq.query({ query: hourlySnapshotSQL(), params: { d: v.date, isToday: v.isToday }, location: 'asia-south1', maximumBytesBilled: '5000000000' })
+  return rows[0] || { cutoff: null, grps: [] }
+}
 
 export async function d2cHourlyHandler(req, res, timer) {
   const v = validateHourlyRequest(req.body)
   if (v.error) return res.status(400).json({ error: v.error })
   const key = `${v.date}|${v.sub}`
-  const hit = cache.get(key)
+  const hit = cache.get(v.date)
   if (hit && Date.now() - hit.at < hit.ttl && req.body?.nocache !== true) {
     timer?.markCacheHit?.(`d2cHourly|${key}`); timer?.finish?.(res)
-    return res.json(hit.body)
+    return res.json(shapeHourly(v, rowsForSub(hit.snap, v.sub)))
   }
   timer?.markCacheMiss?.(`d2cHourly|${key}`)
   try {
-    const bq = getBQ()
-    const base = hourlyBaseSQL()
-    const params = { d: v.date, sub: v.sub, isToday: v.isToday }
-    const entries = await Promise.all(Object.entries(HOURLY_QUERIES).map(async ([k, q]) => {
-      const [rows] = await bq.query({ query: `${base}\n${q}`, params, location: 'asia-south1', maximumBytesBilled: '5000000000' })
-      return [k, rows]
-    }))
-    const body = shapeHourly(v, Object.fromEntries(entries))
-    if (cache.size > 200) cache.clear()
-    cache.set(key, { at: Date.now(), ttl: v.isToday ? TTL_TODAY : TTL_PAST, body })
+    let p = req.body?.nocache === true ? null : inflight.get(v.date)
+    if (!p) {
+      p = readSnapshot(v)
+      inflight.set(v.date, p)
+      p.then(snap => {
+        if (cache.size > 60) cache.clear()
+        cache.set(v.date, { at: Date.now(), ttl: v.isToday ? TTL_TODAY : TTL_PAST, snap })
+      }, () => {}).finally(() => { if (inflight.get(v.date) === p) inflight.delete(v.date) })
+    }
+    const snap = await p
+    const body = shapeHourly(v, rowsForSub(snap, v.sub))
     timer?.finish?.(res)
     return res.json(body)
   } catch (e) {
