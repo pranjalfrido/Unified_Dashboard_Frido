@@ -1,69 +1,69 @@
 {
- "generatedAt": "2026-12-27T15:33:40.939Z",
+ "generatedAt": "2026-12-28T04:03:56.069Z",
  "files": {
   "inv-data-7d.json": {
-   "asOf": "2026-12-27T15:18:48.787Z",
+   "asOf": "2026-12-28T03:49:02.159Z",
    "d2cUnits365AsOf": "2026-12-26T21:18:39.801Z",
-   "lastSnapshotUpdated": "2026-12-27T14:44:53.825Z"
+   "lastSnapshotUpdated": "2026-12-28T02:44:53.848Z"
   },
   "inv-data-15d.json": {
-   "asOf": "2026-12-27T15:18:49.235Z",
+   "asOf": "2026-12-28T03:49:02.748Z",
    "d2cUnits365AsOf": "2026-12-26T21:18:39.801Z",
-   "lastSnapshotUpdated": "2026-12-27T14:44:53.825Z"
+   "lastSnapshotUpdated": "2026-12-28T02:44:53.848Z"
   },
   "inv-data-30d.json": {
-   "asOf": "2026-12-27T15:18:49.675Z",
+   "asOf": "2026-12-28T03:49:03.339Z",
    "d2cUnits365AsOf": "2026-12-26T21:18:39.801Z",
-   "lastSnapshotUpdated": "2026-12-27T14:44:53.825Z"
+   "lastSnapshotUpdated": "2026-12-28T02:44:53.848Z"
   },
   "sales-alloc-data.json": {
-   "asOf": "2026-12-27T15:22:38.943Z"
+   "asOf": "2026-12-28T03:52:13.420Z"
   },
   "inward-data.json": {
-   "asOf": "2026-12-27T15:22:59.446Z"
+   "asOf": "2026-12-28T03:52:36.902Z"
   },
   "logistics-data.json": {
-   "asOf": "2026-12-27T15:23:09.872Z"
+   "asOf": "2026-12-28T03:52:51.024Z"
   },
   "logistics-data-cod.json": {
-   "asOf": "2026-12-27T15:23:09.893Z"
+   "asOf": "2026-12-28T03:52:51.050Z"
   },
   "logistics-data-prepaid.json": {
-   "asOf": "2026-12-27T15:23:09.901Z"
+   "asOf": "2026-12-28T03:52:51.060Z"
   },
   "logistics-data-forward.json": {
-   "asOf": "2026-12-27T15:23:09.913Z"
+   "asOf": "2026-12-28T03:52:51.077Z"
   },
   "logistics-data-reverse.json": {
-   "asOf": "2026-12-27T15:23:09.925Z"
+   "asOf": "2026-12-28T03:52:51.093Z"
   },
   "logistics-cost-data.json": {
-   "asOf": "2026-12-27T15:27:54.117Z",
+   "asOf": "2026-12-28T03:57:44.784Z",
    "heavyAsOf": "2026-12-24T21:34:05.333Z"
   },
   "ads-data.json": {
-   "asOf": "2026-12-27T15:28:08.806Z"
+   "asOf": "2026-12-28T03:58:01.649Z"
   },
   "pnl-data.json": {
-   "asOf": "2026-12-27T15:28:28.750Z"
+   "asOf": "2026-12-28T03:58:26.451Z"
   },
   "pnl-data-lastmonth.json": {
-   "asOf": "2026-12-27T15:28:47.706Z"
+   "asOf": "2026-12-28T03:58:50.274Z"
   },
   "sales-data.json": {
-   "asOf": "2026-12-27T15:28:28.750Z"
+   "asOf": "2026-12-28T03:58:26.451Z"
   },
   "sales-data-lastmonth.json": {
-   "asOf": "2026-12-27T15:28:47.706Z"
+   "asOf": "2026-12-28T03:58:50.274Z"
   },
   "sales-data-noads.json": {
-   "asOf": "2026-12-27T15:28:28.750Z"
+   "asOf": "2026-12-28T03:58:26.451Z"
   },
   "sales-data-lastmonth-noads.json": {
-   "asOf": "2026-12-27T15:28:47.706Z"
+   "asOf": "2026-12-28T03:58:50.274Z"
   },
   "alerts-data.json": {
-   "generatedAt": "2026-12-27T15:23:27.686Z"
+   "generatedAt": "2026-12-28T03:53:09.449Z"
   },
   "alerts-phase2.json": {
    "generatedAt": "2026-12-26T21:22:45.089Z",
@@ -71,30 +71,30 @@
    "targetsComputedAt": "2026-12-26T21:22:45.089Z"
   },
   "customer-data.json": {
-   "asOf": "2026-12-27T15:23:15.636Z"
+   "asOf": "2026-12-28T03:52:57.324Z"
   },
   "return-analysis-data.json": {
-   "asOf": "2026-12-27T15:23:23.421Z"
+   "asOf": "2026-12-28T03:53:05.495Z"
   },
   "oos-data.json": {
-   "asOf": "2026-12-27T15:23:27.555Z",
-   "views.{}.generatedAt": "2026-12-27T15:23:27.555Z"
+   "asOf": "2026-12-28T03:53:09.283Z",
+   "views.{}.generatedAt": "2026-12-28T03:53:09.283Z"
   },
   "logistics-data-forward-cod.json": {
-   "asOf": "2026-12-27T15:23:09.930Z"
+   "asOf": "2026-12-28T03:52:51.100Z"
   },
   "logistics-data-forward-prepaid.json": {
-   "asOf": "2026-12-27T15:23:09.936Z"
+   "asOf": "2026-12-28T03:52:51.108Z"
   },
   "logistics-data-reverse-cod.json": {
-   "asOf": "2026-12-27T15:23:09.944Z"
+   "asOf": "2026-12-28T03:52:51.119Z"
   },
   "logistics-data-reverse-prepaid.json": {
-   "asOf": "2026-12-27T15:23:09.945Z"
+   "asOf": "2026-12-28T03:52:51.119Z"
   },
   "actions-summary.json": {
-   "asOf": "2026-12-27T15:28:28.750Z",
-   "generatedAt": "2026-12-27T15:33:39.701Z"
+   "asOf": "2026-12-28T03:58:26.451Z",
+   "generatedAt": "2026-12-28T04:03:54.500Z"
   }
  }
 }
