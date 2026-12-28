@@ -111,7 +111,7 @@ function RestOfToday({ data, rows }) {
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', ...muted, margin: '4px 0 6px' }}><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>
       {r.stretches.map(s => (
-        <Row key={s.key} label={<span style={{ color: s.passed ? M.muted : M.ink, fontWeight: 600 }}>{s.label}</span>} sub={s.passed ? 'behind us' : `${s.share.toFixed(0)}% of its day${s.ahead && s.ahead < s.value ? ` · ${fmt(s.ahead)} still ahead` : ''}`}>
+        <Row key={s.key} label={<span style={{ color: s.passed ? M.muted : M.ink, fontWeight: 600 }}>{s.label}</span>} sub={s.passed ? 'behind us' : `${s.share.toFixed(0)}% of its day${s.ahead && s.ahead < s.value ? ` · ${fmt(s.ahead)} left` : ''}`}>
           {fmt(s.value)}{!s.passed && s.ahead > 0 && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: M.muted }}>≈ {fmt(s.atPace)} at today's pace</span>}
         </Row>
       ))}
@@ -129,14 +129,13 @@ function Hours({ data, rows }) {
   const t = useMemo(() => hourTable(data, rows), [data, rows])
   const list = [...t.rows].reverse()
   const shown = all ? list : list.slice(0, 8)
-  const max = Math.max(1, ...list.map(r => r.rev))
   const pn = data.isToday ? 'yesterday' : shortDate(data.prevDate)
   return (
     <Card title="Hour by hour" sub={`Newest first · vs ${pn}${data.isToday ? ' at the same hour' : ''}`}>
       {shown.map((r, i) => (
         <CompactRankRow key={r.hour} name={<>{hourRange(r.hour)}{r.inProgress && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#0D9E68', borderRadius: 4, padding: '1px 5px', verticalAlign: 1 }}>LIVE</span>}</>}
-          value={fmt(r.rev)} pct={`${fmtN(r.orders)} ord`} delta={r.inProgress ? null : r.deltaRev} barPct={r.rev / max * 100} last={i === shown.length - 1}
-          sub={r.inProgress ? `filling · ${r.minutes ?? 0} of 60 min · ${pn} full hour ${fmt(r.prevRev)}` : `${pn} ${fmt(r.prevRev)} · AOV ${r.orders ? rupees(r.aov) : '—'} · running ${fmt(r.cumRev)}`} />
+          value={fmt(r.rev)} pct={`${fmtN(r.orders)} ord`} delta={r.inProgress ? null : r.deltaRev} noBar last={i === shown.length - 1}
+          sub={r.inProgress ? `${r.minutes ?? 0} of 60 min · ${pn}'s hour ${fmt(r.prevRev)}` : `${pn} ${fmt(r.prevRev)} · running ${fmt(r.cumRev)}`} />
       ))}
       {list.length === 0 && <div style={{ ...muted, padding: '8px 0' }}>No orders yet today.</div>}
       {list.length > 8 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show latest 8' : `Show all ${list.length} hours`}</ShowAllButton>}
@@ -151,7 +150,7 @@ function Movers({ data, rows }) {
   const m = useMemo(() => topMovers(moverItems(data, rows, kind)), [data, rows, kind])
   const pn = data.isToday ? 'yesterday at this time' : shortDate(data.prevDate)
   const list = (items, up) => items.length
-    ? items.map((x, i) => <CompactRankRow key={x.key} name={x.name} value={sgnMoney(x.change)} valueColor={up ? M.up : M.down} pct={x.isNew ? 'new' : x.pct == null ? '' : `${x.pct >= 0 ? '+' : '−'}${Math.abs(x.pct).toFixed(0)}%`} barPct={x.bar * 100} barColor={up ? undefined : M.down} sub={x.sub || undefined} last={i === items.length - 1} />)
+    ? items.map((x, i) => <CompactRankRow key={x.key} name={x.name} value={sgnMoney(x.change)} valueColor={up ? M.up : M.down} pct={x.isNew ? 'new' : x.pct == null ? '' : `${x.pct >= 0 ? '+' : '−'}${Math.abs(x.pct).toFixed(0)}%`} noBar sub={x.sub || undefined} last={i === items.length - 1} />)
     : <div style={{ ...muted, padding: '6px 0' }}>Nothing {up ? 'grew' : 'fell'}.</div>
   return (
     <Card title="Top movers" right={<SegmentToggle label="Movers by" value={kind} onChange={setKind} options={MOVER_KINDS.map(([id, label]) => ({ id, label }))} />} sub={`Biggest ₹ change vs ${pn}`}>
@@ -182,10 +181,10 @@ function Traffic({ data }) {
   return (
     <Card title="Traffic mix" sub="Share of revenue by source">
       <MixPair data={data} prev={v.barPrev} cur={v.barCur} />
-      <div style={{ ...muted, margin: '0 0 6px', lineHeight: 1.4 }}>{v.sentence}{v.moverSentence ? ` ${v.moverSentence}` : ''}</div>
+      <div style={{ ...muted, margin: '0 0 6px', lineHeight: 1.4 }}>{v.sentence}</div>
       {shown.map((x, i) => (
-        <CompactRankRow key={x.key} name={x.name} value={fmt(x.rev)} pct={`${x.share.toFixed(1)}%`} delta={x.isNew ? null : x.growth} barPct={x.share / v.maxShare * 100} last={i === shown.length - 1}
-          sub={<>{fmtN(x.orders)} orders · AOV <span style={{ color: x.low ? M.down : undefined, fontWeight: x.low ? 700 : undefined }}>{rupees(x.aov)}</span> · {x.change >= 0 ? '+' : '−'}{fmt(Math.abs(x.change))} · {ptText(x.shareChange)}</>} />
+        <CompactRankRow key={x.key} name={x.name} value={fmt(x.rev)} pct={`${x.share.toFixed(1)}%`} delta={x.isNew ? null : x.growth} noBar lines={2} last={i === shown.length - 1}
+          sub={<>{fmtN(x.orders)} orders · AOV <span style={{ color: x.low ? M.down : undefined, fontWeight: x.low ? 700 : undefined }}>{rupees(x.aov)}</span> · share {ptText(x.shareChange)}</>} />
       ))}
       {v.table.length > 6 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show top 6' : `Show all ${v.table.length} sources`}</ShowAllButton>}
     </Card>
@@ -201,7 +200,7 @@ function Payment({ data }) {
       <MixPair data={data} prev={v.barPrev} cur={v.barCur} />
       <div style={{ ...muted, margin: '0 0 6px', lineHeight: 1.4 }}>{v.sentence}</div>
       {v.table.map((x, i) => (
-        <CompactRankRow key={x.key} name={x.name} value={fmt(x.rev)} pct={`${x.share.toFixed(1)}%`} delta={x.isNew ? null : x.growth} barPct={x.share / v.maxShare * 100} last={i === v.table.length - 1}
+        <CompactRankRow key={x.key} name={x.name} value={fmt(x.rev)} pct={`${x.share.toFixed(1)}%`} delta={x.isNew ? null : x.growth} noBar last={i === v.table.length - 1}
           sub={`${fmtN(x.orders)} orders · AOV ${x.orders ? rupees(x.aov) : '—'} · ${x.cOrders ? `${fmtN(x.cOrders)} cancelled (${x.cancelRate.toFixed(1)}%)` : 'no cancellations'}`} />
       ))}
     </Card>
