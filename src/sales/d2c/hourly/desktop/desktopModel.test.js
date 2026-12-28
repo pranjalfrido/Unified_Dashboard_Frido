@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { shapeHourly } from '../../../../../api/_d2cHourly.js'
 import { hourRows } from '../hourlyModel.js'
-import { heroView, kpiStrip, chartSeries, hourTable, moverItems, topMovers, mixView, mixSentence, trafficView, bestView, restOfDay, hourlyCsv, ptText } from './desktopModel.js'
+import { heroView, kpiStrip, chartSeries, hourTable, moverItems, topMovers, mixView, mixSentence, trafficView, bestView, productTable, restOfDay, hourlyCsv, ptText } from './desktopModel.js'
 
 // Same fixture as hourlyInsights.test.js: today = 26 Dec, synced up to 13:03 IST. Today so far 125; yesterday at the
 // same minute 100, yesterday full day 300, so pace = 1.25 and the projection is 375.
@@ -31,7 +31,7 @@ const RAW = {
     { w: 'cmp', sku: 'PC-M', title: 'Posture Corrector · M', family: 'Posture Corrector', variant: 'M', units: 4, value: 40, orders: 4 },
     { w: 'cmp', sku: 'OLD', title: 'Old Pillow', family: 'Old Pillow', variant: null, units: 1, value: 25, orders: 1 },
   ],
-  product_hours: [],
+  product_hours: [{ day: 'cur', hr: 12, sku: 'PC-M', units: 2, value: 20 }, { day: 'cur', hr: 10, sku: 'PC-M', units: 1, value: 10 }, { day: 'prev', hr: 12, sku: 'PC-M', units: 1, value: 10 }],
   meta: [{ cutoff: { value: '2026-12-26T07:33:00.000Z' } }],
 }
 const data = shapeHourly({ date: '2026-12-26', sub: '', isToday: true }, RAW)
@@ -178,5 +178,27 @@ describe('CSV', () => {
     const csv = hourlyCsv(data, rows)
     expect(csv.split('\n')[0]).toBe('"D2C hourly sales 2026-12-26"')
     for (const s of ['"Hour"', '"Source"', '"Payment"', '"SKU"']) expect(csv).toContain(s)
+  })
+})
+
+describe('top products table', () => {
+  it('variants: share and point change of all product sales, avg price, peak hour, mini chart; no zero-sale rows', () => {
+    const t = productTable(data, 'variants')
+    expect(t.rows.map(r => r.sku)).toEqual(['PC-M', 'BELT', 'PC-L'])
+    const pc = t.rows[0]
+    expect(pc.share).toBeCloseTo(50 / 120 * 100)
+    expect(pc.shareChange).toBeCloseTo(50 / 120 * 100 - 40 / 65 * 100)
+    expect(pc.price).toBe(10)
+    expect(pc.prevPrice).toBe(10)
+    expect(pc.priceDelta).toBe(0)
+    expect(pc.peak).toBe(12)
+    expect(pc.peakValue).toBe(20)
+    expect(pc.spark.v[12]).toBe(20)
+    expect(pc.spark.pv[12]).toBe(10)
+    expect(t.rows[1]).toMatchObject({ isNew: true, shareChange: null, peak: null, spark: null })
+  })
+  it('families: no hourly columns', () => {
+    const t = productTable(data, 'families')
+    expect(t.rows[0]).toMatchObject({ key: 'Posture Corrector', value: 80, spark: null, peak: null })
   })
 })

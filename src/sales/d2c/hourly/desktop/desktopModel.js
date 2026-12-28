@@ -202,6 +202,31 @@ export function bestView(data) {
   }
 }
 
+// ── Top products table (full width): variants or product families, with the extra columns ───────────────
+// share / prevShare are of all products' product sales; avg price = product sales ÷ units; hours (variants only) =
+// today's product sales per hour and yesterday's, for the mini chart and the peak hour.
+export function productTable(data, mode = 'variants') {
+  const base = data.productTotals?.value || 0, pbase = data.productTotals?.prevValue || 0
+  const src = mode === 'variants'
+    ? (data.products || []).map(p => ({ ...p, key: p.sku, name: p.family || p.title }))
+    : (data.families || []).map(f => ({ ...f, key: f.family, name: f.family }))
+  const rows = src.filter(p => p.value > 0).map(p => {
+    const share = base ? p.value / base * 100 : 0
+    const prevShare = pbase ? (p.prevValue || 0) / pbase * 100 : null
+    const price = p.units ? p.value / p.units : null
+    const prevPrice = p.prevUnits ? p.prevValue / p.prevUnits : null
+    const h = mode === 'variants' && p.hours ? p.hours : null
+    const peak = h && h.v.some(v => v > 0) ? h.v.reduce((a, v, i) => (v > h.v[a] ? i : a), 0) : null
+    return {
+      ...p, share, prevShare, shareChange: prevShare == null || !p.prevValue ? null : share - prevShare,
+      delta: pct(p.value, p.prevValue), isNew: !p.prevValue && p.value > 0,
+      unitsDelta: pct(p.units, p.prevUnits), price, prevPrice, priceDelta: price != null && prevPrice ? pct(price, prevPrice) : null,
+      spark: h ? { v: h.v, pv: h.pv } : null, peak, peakValue: peak == null ? null : h.v[peak],
+    }
+  })
+  return { rows, maxShare: Math.max(1, ...rows.map(r => r.share)) }
+}
+
 // ── Rest of today (today only) ────────────────────────────────────────────────────────────────────────
 export function restOfDay(data, rows) {
   const proj = projection(data)

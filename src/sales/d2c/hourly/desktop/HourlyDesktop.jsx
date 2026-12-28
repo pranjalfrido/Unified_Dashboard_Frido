@@ -13,11 +13,10 @@ import { HEADLINE_CSS } from '../../../desktop/HeadlineCard.jsx'
 import { MOVERS_CSS, MoversList } from '../../../desktop/MoversCard.jsx'
 import { WHATSOLD_CSS, MIX_SHADES, MixRows } from '../../../desktop/WhatSold.jsx'
 import { CHANNEL_TAB_CSS } from '../../../desktop/ChannelTabV2.jsx'
-import { istClock, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
-import { productView, familyView } from '../insights.js'
+import { istClock, istHour, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
 import {
   rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, topMovers,
-  trafficView, paymentMixView, bestView, restOfDay, PROJECTION_TEXT, PRODUCT_SALES_TEXT,
+  trafficView, paymentMixView, bestView, productTable, restOfDay, PROJECTION_TEXT, PRODUCT_SALES_TEXT,
 } from './desktopModel.js'
 
 // Only what the D2C pieces do not already style.
@@ -55,13 +54,21 @@ const CSS = `
 .hrv .tp .fam .v{font-size:16px;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:8px}.hrv .tp .fam .v .m{font-size:12px;font-weight:600;color:#76807b}.hrv .tp .fam .v .d{margin-left:auto}
 .hrv .tp .fam .b{height:5px;border-radius:3px;background:#eef1ef;margin-top:8px;position:relative;overflow:hidden}
 .hrv .tp .fam .b i{position:absolute;left:0;top:0;bottom:0;background:#1f5a3d}
-.hrv .tp .pt{table-layout:fixed;width:100%}
+.hrv .tp .tpw{overflow-x:auto;scrollbar-width:thin}
+.hrv .tp .pt{width:100%;min-width:1040px}
+.hrv .tp .pt td{vertical-align:middle}
 .hrv .tp .pt tr.click{cursor:pointer}.hrv .tp .pt tr.click:hover td{background:#f6f9f7}
-.hrv .tp .pn{font-weight:600;max-width:calc(100% - 120px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
-.hrv .tp .chip{display:inline-block;margin-left:6px;line-height:15px;font-size:10.5px;font-weight:700;color:#1f5a3d;background:#e6f0ea;border-radius:5px;padding:0 6px;vertical-align:2px;white-space:nowrap}
-.hrv .tp .sku{font-size:11.5px;color:#76807b;margin-top:1px}
-.hrv .tp .shb{position:relative;display:inline-block;width:120px;height:6px;border-radius:4px;background:#eef1ef;vertical-align:middle;margin-right:8px;overflow:hidden}
+.hrv .tp .pc{max-width:0}
+.hrv .tp .pl{display:flex;align-items:center;gap:6px;min-width:0}
+.hrv .tp .pn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hrv .tp .chip{flex:none;line-height:15px;font-size:10.5px;font-weight:700;color:#1f5a3d;background:#e6f0ea;border-radius:5px;padding:0 6px;white-space:nowrap}
+.hrv .tp .sku{font-size:11.5px;color:#76807b;margin-top:2px;display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden}
+.hrv .tp .sub{font-size:11px;color:#76807b;margin-top:2px;font-weight:500;white-space:nowrap}
+.hrv .tp .sub .dl{font-size:10.5px;padding:0 5px}
+.hrv .tp .shr{display:flex;align-items:center;gap:8px}
+.hrv .tp .shb{position:relative;display:inline-block;flex:1;max-width:100px;height:6px;border-radius:4px;background:#eef1ef;overflow:hidden}
 .hrv .tp .shb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#1f5a3d}
+.hrv .tp .spk{display:block}
 @media (max-width:1180px){.hrv .tp .fam{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hrv .aovt{margin-top:auto;padding-top:14px}
 .hrv .aovt h4{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#76807b}
@@ -279,63 +286,93 @@ function TrafficMix({ data }) {
   )
 }
 
+// Mini chart of one product's sales by hour: today's bars, yesterday's dashed line (same scale).
+function Spark({ v, pv, now }) {
+  const W = 126, H = 28, bw = W / 24
+  const max = Math.max(1, ...v, ...pv)
+  const y = x => H - 1 - x / max * (H - 3)
+  const line = pv.map((x, i) => `${(i + 0.5) * bw},${y(x)}`).join(' ')
+  return (
+    <svg className="spk" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <line x1="0" x2={W} y1={H - 0.5} y2={H - 0.5} stroke="#e3e9e5" />
+      {v.map((x, i) => x > 0 && <rect key={i} x={i * bw + 0.6} width={bw - 1.2} y={y(x)} height={H - 1 - y(x)} rx="1" fill={now != null && i === now ? '#7fb79a' : '#1f5a3d'} />)}
+      <polyline points={line} fill="none" stroke="#18221d" strokeOpacity=".45" strokeWidth="1.2" strokeDasharray="2 2" />
+    </svg>
+  )
+}
+
 // Top products: full-width table (as before the redesign), variants or product families, top 10 with "Show all".
 function TopProducts({ data, onOpenProduct }) {
   const [mode, setMode] = useState('variants')
   const [all, setAll] = useState(false)
   const b = useMemo(() => bestView(data), [data])
-  const prods = useMemo(() => productView(data).filter(p => p.value > 0), [data])
-  const fams = useMemo(() => familyView(data).filter(f => f.value > 0), [data])
-  const list = mode === 'variants' ? prods : fams
+  const t = useMemo(() => productTable(data, mode), [data, mode])
+  const fams = useMemo(() => productTable(data, 'families').rows, [data])
+  const v = mode === 'variants'
+  const list = t.rows
   const vis = all ? list : list.slice(0, 10)
-  const max = Math.max(1, ...list.map(r => r.share))
+  const pnShort = data.isToday ? 'yesterday' : shortDate(data.prevDate)
   const pn = data.isToday ? 'yesterday at this time' : shortDate(data.prevDate)
   const famMax = Math.max(1, fams[0]?.share || 0)
-  const open = p => onOpenProduct(p)
+  const nowHr = data.isToday && data.cutoff ? istHour(data.cutoff) : null
+  const cols = v ? 11 : 9
   return (
     <section className="card tp" aria-label="Top products">
       <div className="ct">
-        <div><h3>Top products {data.isToday ? 'today' : shortDate(data.date)}</h3><span className="s">share of product sales ({fmt(data.productTotals?.value || 0)} across all products) · change vs {pn}{mode === 'variants' ? ' · click a row for hourly sales and stock' : ''}</span></div>
-        <Seg label="Group" value={mode} onChange={v => { setMode(v); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Product families']]} />
+        <div><h3>Top products {data.isToday ? 'today' : shortDate(data.date)}</h3><span className="s">share of product sales ({fmt(data.productTotals?.value || 0)} across all products) · change vs {pn}{v ? ' · click a row for hourly sales and stock' : ''}</span></div>
+        <Seg label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Product families']]} />
       </div>
       {fams.length > 0 && (
         <div className="fam">
           {fams.slice(0, 4).map(f => (
             <div key={f.family}>
               <div className="n" title={f.family}>{f.family}</div>
-              <div className="v">{fmt(f.value)} <span className="m">{f.share.toFixed(1)}%</span><span className="d"><Delta value={f.delta} /></span></div>
+              <div className="v">{fmt(f.value)} <span className="m">{f.share.toFixed(1)}%</span><span className="d">{f.isNew ? <span className="new">new</span> : <Delta value={f.delta} />}</span></div>
               <div className="b"><i style={{ width: `${f.share / famMax * 100}%` }} /></div>
             </div>
           ))}
         </div>
       )}
-      <table className="pt">
-        <colgroup><col style={{ width: 40 }} /><col /><col style={{ width: 90 }} /><col style={{ width: 90 }} /><col style={{ width: 220 }} /><col style={{ width: 110 }} /><col style={{ width: 110 }} /></colgroup>
-        <thead><tr>
-          <th>#</th><th>{mode === 'variants' ? 'Product' : 'Product family'}</th><th className="r">Units</th>
-          <th className="r">{mode === 'variants' ? 'Orders' : 'Variants'}</th><th>Share of product sales</th><th className="r">Product sales</th><th className="r">Vs {data.isToday ? 'yesterday' : shortDate(data.prevDate)}</th>
-        </tr></thead>
-        <tbody>
-          {vis.map((p, i) => {
-            const isNew = !p.prevValue && p.value > 0
-            const cells = <>
-              <td className="m">{i + 1}</td>
-              <td>{mode === 'variants'
-                ? <><span className="pn" title={p.title}>{p.name}</span>{p.variant && <span className="chip">{p.variant}</span>}<div className="sku">{p.sku}</div></>
-                : <span className="pn">{p.family}</span>}</td>
-              <td className="r">{fmtN(p.units)}</td>
-              <td className="r">{mode === 'variants' ? fmtN(p.orders) : p.variants}</td>
-              <td><span className="shb"><i style={{ width: `${p.share / max * 100}%` }} /></span>{p.share.toFixed(1)}%</td>
-              <td className="r b">{fmt(p.value)}</td>
-              <td className="r">{isNew ? <span className="new">new</span> : <Delta value={p.delta} />}</td>
-            </>
-            return mode === 'variants'
-              ? <tr key={p.sku} className="click" tabIndex={0} onClick={() => open(p)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(p) } }} title="Hourly sales and stock">{cells}</tr>
-              : <tr key={p.family}>{cells}</tr>
-          })}
-          {vis.length === 0 && <tr><td colSpan={7} className="empty">No products sold yet.</td></tr>}
-        </tbody>
-      </table>
+      <div className="tpw">
+        <table className="pt">
+          <colgroup>
+            <col style={{ width: 32 }} /><col /><col style={{ width: 78 }} /><col style={{ width: 72 }} /><col style={{ width: 92 }} />
+            <col style={{ width: 172 }} />{v && <col style={{ width: 144 }} />}{v && <col style={{ width: 98 }} />}<col style={{ width: 112 }} /><col style={{ width: 92 }} />
+          </colgroup>
+          <thead><tr>
+            <th>#</th><th>{v ? 'Product' : 'Product family'}</th>
+            <th className="r">Units</th><th className="r">{v ? 'Orders' : 'Variants'}</th>
+            <th className="r">Avg price <Info label="Avg price" text="Product sales ÷ units: the average price a unit sold for after item discounts. Shows the earlier price underneath only when it moved by 0.5% or more." /></th>
+            <th>Share of product sales</th>
+            {v && <th>Sales by hour <Info label="Sales by hour" text={`Bars: this product's sales in each hour ${data.isToday ? 'today (light bar = hour still filling)' : 'that day'}. Dashed line: ${pnShort}, same scale.`} /></th>}
+            {v && <th className="r">Peak hour</th>}
+            <th className="r">Product sales</th><th className="r">Vs {pnShort}</th>
+          </tr></thead>
+          <tbody>
+            {vis.map((p, i) => {
+              const cells = <>
+                <td className="m">{i + 1}</td>
+                <td className="pc">{v
+                  ? <><div className="pl"><span className="pn" title={p.title}>{p.name}</span></div><div className="sku">{p.variant && <span className="chip">{p.variant}</span>}<span>{p.sku}</span></div></>
+                  : <span className="pn">{p.family}</span>}</td>
+                <td className="r">{fmtN(p.units)}<div className="sub">was {fmtN(p.prevUnits || 0)}</div></td>
+                <td className="r">{v ? fmtN(p.orders) : p.variants}</td>
+                <td className="r">{p.price == null ? '—' : rupees(p.price)}<div className="sub">{p.priceDelta != null && Math.abs(p.priceDelta) >= 0.5 ? `was ${rupees(p.prevPrice)}` : '\u00a0'}</div></td>
+                <td><div className="shr"><span className="shb"><i style={{ width: `${p.share / t.maxShare * 100}%` }} /></span><span>{p.share.toFixed(1)}%</span></div>
+                  <div className="sub" style={{ color: p.shareChange == null ? undefined : p.shareChange >= 0 ? '#1f8a4c' : '#c0392b' }}>{p.shareChange == null ? '\u00a0' : `${ptText(p.shareChange)} vs ${pnShort}`}</div></td>
+                {v && <td>{p.spark ? <Spark v={p.spark.v} pv={p.spark.pv} now={nowHr} /> : <span className="m">—</span>}</td>}
+                {v && <td className="r">{p.peak == null ? '—' : <>{hourRange(p.peak)}<div className="sub">{fmt(p.peakValue)}</div></>}</td>}
+                <td className="r b">{fmt(p.value)}<div className="sub">{fmt(p.prevValue || 0)} {pnShort}</div></td>
+                <td className="r">{p.isNew ? <span className="new">new</span> : <Delta value={p.delta} />}</td>
+              </>
+              return v
+                ? <tr key={p.key} className="click" tabIndex={0} onClick={() => onOpenProduct(p)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenProduct(p) } }} title="Hourly sales and stock">{cells}</tr>
+                : <tr key={p.key}>{cells}</tr>
+            })}
+            {vis.length === 0 && <tr><td colSpan={cols} className="empty">No products sold yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
       <div className="foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <span>Top 10 = <b>{b.topShare.toFixed(0)}%</b> of product sales <Info label="What are product sales?" text={PRODUCT_SALES_TEXT} /> · <b style={{ color: '#c0392b' }}>{b.fell}</b> fell · <b style={{ color: '#1f8a4c' }}>{b.grew}</b> grew</span>
         {list.length > 10 && <button type="button" className="btn ghost" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${list.length} →`}</button>}
