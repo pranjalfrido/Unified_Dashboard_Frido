@@ -1,10 +1,14 @@
-import { supabase } from './supabase.js'
-
 // Usage analytics: queue every click/filter change (auto-captured, see captureClick/captureChange
 // below) plus curated events (tab switches, exports, NavAI questions — still fired explicitly via
 // trackEvent for cleaner labels) and flush them in batches every FLUSH_MS, mirroring presence.js's
 // heartbeat pattern. Never throws — a failed flush just drops that batch.
-const API = import.meta.env.VITE_API_URL || ''
+//
+// './supabase.js' is imported lazily (inside flush(), below) rather than at the top of this file.
+// This file is reached by Node build/cron scripts through src/utils.js's import chain (e.g.
+// generate-alerts-cache.mjs -> src/pnl/pnlUtils.js -> src/utils.js -> here), and supabase.js reads
+// import.meta.env.VITE_SUPABASE_URL, which only exists under Vite's browser build — a static import
+// here would crash any such script immediately on load, even though it never calls trackEvent().
+const API = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || ''
 const FLUSH_MS = 8 * 1000
 const MAX_QUEUE = 40
 const MAX_BATCH_PER_FLUSH = 40
@@ -19,6 +23,7 @@ async function flush() {
   if (!queue.length) return
   const events = queue.splice(0, MAX_BATCH_PER_FLUSH)
   try {
+    const { supabase } = await import('./supabase.js')
     const { data } = await supabase.auth.getSession()
     const token = data?.session?.access_token
     if (!token) return
