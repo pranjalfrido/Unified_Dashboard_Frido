@@ -1,376 +1,257 @@
-// Sales > D2C > Hourly, phones and tablets (< 1024 px). Same sections and numbers as the desktop layout, stacked:
-// controls · live hero (pace bar, live stats) · insights (swipe) · KPI tiles · chart (+ stats) · hour list ·
-// payment mix · traffic sources · top products · footer. The phone header (‹ D2C · Hourly sales) is in App.jsx.
+// Sales > D2C > Hourly sales, phone and tablet (< 1024 px), in the Sales › D2C phone style (SalesMobileView): the green
+// header (App: HourlyPhoneHeader) carries the date, ⋯ and the store sub-tabs; the page is the same card stack as the D2C
+// tab - master trend card (hero + hourly chart + KPI tiles), a pace card, then compact list cards. Every number comes
+// from desktop/desktopModel.js, so the phone and the laptop always agree.
 import { useMemo, useState } from 'react'
-import { ComposedChart, Bar, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
-import { C, fmt, fmtN } from '../../../../utils.js'
-import { HOURLY_STORES, istClock, hourLabel, hourRange, shortDate, tableRows, REFRESH_MS } from '../hourlyModel.js'
-import { projection, liveStats, insightCards, chartRows, chartStats, kpiTiles, paymentView, sourceView, productView, familyView, fmtAov, minutesIn } from '../insights.js'
-import { HOURLY_THRESHOLDS as T } from '../thresholds.js'
-import { Delta, Seg, PaceBar, CompareBars, MiniBars } from '../ui.jsx'
-import { SHARED_CSS, TAG_STYLE_LIGHT, PAY_COLORS, GOOD, BAD } from '../theme.js'
+import { C, fmtN } from '../../../../utils.js'
+import { rsTotal as fmt } from '../../../../responsive/phoneMoney.js'
+import { useBreakpoint } from '../../../../responsive/useBreakpoint.js'
+import MasterTrendCard from '../../../../responsive/MasterTrendCard.jsx'
+import CompactRankRow from '../../../../responsive/CompactRankRow.jsx'
+import SegmentToggle from '../../../../responsive/SegmentToggle.jsx'
+import InfoStrip from '../../../../responsive/InfoStrip.jsx'
+import InfoPopover from '../../../../responsive/InfoPopover.jsx'
+import DeltaBadge from '../../../../responsive/DeltaBadge.jsx'
+import MixBar, { MixLegend } from '../../../../responsive/MixBar.jsx'
+import { Card, ShowAllButton, KV } from '../../../../responsive/CardKit.jsx'
+import { istClock, istHour, hourRange, shortDate } from '../hourlyModel.js'
+import {
+  rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, topMovers,
+  trafficView, paymentMixView, productTable, bestView, restOfDay, PROJECTION_TEXT, PRODUCT_SALES_TEXT,
+} from '../desktop/desktopModel.js'
 
-const CSS = `
-.hrm{display:flex;flex-direction:column;gap:12px;padding:4px 0 24px}
-.hrm .ctl{display:flex;flex-direction:column;gap:8px}
-.hrm .ctl .seg{display:flex}.hrm .ctl .seg button{flex:1}
-.hrm .ctl .row{display:flex;gap:8px}
-.hrm .ctl input{flex:1;font:inherit;font-size:13px;border:1px solid var(--b2,#CBD8D3);border-radius:10px;padding:0 10px;height:36px;background:var(--card,#fff);color:var(--t1,#16211D);min-width:0}
-.hrm .hero{border-radius:18px;padding:16px;color:#fff;background:linear-gradient(140deg,var(--acc,#1F6F5C) 0%,var(--acd,#0E3F34) 100%);display:flex;flex-direction:column;gap:14px;box-shadow:var(--sh2)}
-.hrm .hero .k{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.08em;opacity:.92}
-.hrm .hero .big{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:6px 0}
-.hrm .hero .vs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;opacity:.95}
-.hrm .hero .ls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.hrm .hero .ls>div{background:rgba(255,255,255,.1);border-radius:10px;padding:7px 8px;min-width:0}
-.hrm .hero .ls .t{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.8;line-height:1.25}
-.hrm .hero .ls .v{font-size:14px;font-weight:700;margin-top:3px;white-space:nowrap}
-.hrm .hero .ls .s{font-size:11px;opacity:.85;margin-top:1px}
-.hrm .hero .acts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.hrm .hero .hb{font:inherit;font-size:12.5px;font-weight:700;border-radius:10px;padding:8px 12px;border:0;background:#fff;color:var(--acd,#0E3F34);cursor:pointer}
-.hrm .hero .nx{font-size:11.5px;opacity:.8}
-.hrm .hero .pace .lbl{flex-direction:column;gap:2px}
-.hrm .insw{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -12px;padding:0 12px 4px;scrollbar-width:none}
-.hrm .insw::-webkit-scrollbar{display:none}
-.hrm .ic{flex:0 0 82%;scroll-snap-align:start;padding:12px 14px;display:flex;flex-direction:column;gap:5px}
-.hrm .ic h4{margin:0;font-size:14px;line-height:1.3}
-.hrm .ic p{margin:0;font-size:12.5px;color:var(--t2,#42544E);line-height:1.4}
-.hrm .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.hrm .kpi{padding:12px;display:flex;flex-direction:column;gap:7px;min-width:0}
-.hrm .kpi.wide{grid-column:1/-1}
-.hrm .kpi .h{display:flex;justify-content:space-between;align-items:center;gap:6px}
-.hrm .kpi .l{font-size:11px;font-weight:700;color:var(--t3,#72847E);text-transform:uppercase;letter-spacing:.04em}
-.hrm .kpi .v{font-size:21px;font-weight:700;letter-spacing:-.02em}
-.hrm .kpi .c{font-size:11.5px;color:var(--t2,#42544E);line-height:1.35}
-.hrm .kpi .mini{height:20px}
-.hrm .sec{padding:14px}
-.hrm .sh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-.hrm .sh h3{margin:0;font-size:15px}
-.hrm .sh p{margin:2px 0 0;font-size:11.5px;color:var(--t3,#72847E)}
-.hrm .tg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.hrm .tg .seg button{padding:5px 10px;font-size:12px}
-.hrm .lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--t2,#42544E);margin-bottom:6px}
-.hrm .lg span{display:inline-flex;align-items:center;gap:5px}
-.hrm .sw{width:9px;height:9px;border-radius:3px;display:inline-block}
-.hrm .swd{width:11px;height:9px;border-radius:3px;display:inline-block;border:1.5px dashed var(--acc,#1F6F5C)}
-.hrm .swl{width:14px;border-top:2px dashed var(--t3,#72847E);display:inline-block}
-.hrm .cst{display:flex;flex-direction:column;gap:0;margin-top:8px;border-top:1px solid var(--b1,#E2E9E6)}
-.hrm .cst>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid var(--b1,#E2E9E6)}
-.hrm .cst>div:last-child{border-bottom:0}
-.hrm .cst .t{font-size:12.5px;color:var(--t2,#42544E)}
-.hrm .cst .t small{display:block;color:var(--t3,#72847E);font-size:11.5px}
-.hrm .cst .v{font-size:15px;font-weight:700;white-space:nowrap;text-align:right}
-.hrm table{width:100%;border-collapse:collapse}
-.hrm th{font-size:10px;font-weight:700;color:var(--t3,#72847E);letter-spacing:.05em;text-transform:uppercase;text-align:left;padding:0 6px 6px;border-bottom:1px solid var(--b1,#E2E9E6);white-space:nowrap}
-.hrm td{padding:8px 6px;border-bottom:1px solid var(--b1,#E2E9E6);white-space:nowrap;font-size:12.5px}
-.hrm tr.cur td{background:var(--acl,#E6F2EE)}
-.hrm tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b2,#CBD8D3)}
-.hrm .r{text-align:right}
-.hrm .lv{font-size:9px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--acc,#1F6F5C);border-radius:4px;padding:1px 4px;margin-left:5px;vertical-align:1px}
-.hrm .li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--b1,#E2E9E6);align-items:center}
-.hrm .li:last-child{border-bottom:0}
-.hrm .li .a{font-weight:600;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.hrm .li .s{font-size:11.5px;color:var(--t3,#72847E);grid-column:1}
-.hrm .li .vv{text-align:right;font-weight:700;font-size:13.5px;white-space:nowrap}
-.hrm .li .dd{text-align:right;grid-column:2}
-.hrm .li .bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--hov,#F2F6F4);position:relative;overflow:hidden}
-.hrm .li .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc,#1F6F5C);opacity:.8}
-.hrm .li.click{cursor:pointer}
-.hrm .pst{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
-.hrm .pst>div{background:var(--hov,#F2F6F4);border-radius:10px;padding:8px 10px}
-.hrm .pst .t{font-size:10.5px;font-weight:700;color:var(--t3,#72847E);text-transform:uppercase;letter-spacing:.04em}
-.hrm .pst .v{font-size:15px;font-weight:700;margin-top:2px}
-.hrm .pst .s{font-size:11.5px;color:var(--t2,#42544E)}
-.hrm .famw{display:flex;gap:8px;overflow-x:auto;margin:0 -14px 10px;padding:0 14px 2px;scrollbar-width:none}
-.hrm .famw::-webkit-scrollbar{display:none}
-.hrm .famw>div{flex:0 0 46%;border:1px solid var(--b1,#E2E9E6);border-radius:12px;padding:9px 10px;min-width:0}
-.hrm .famw .n{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hrm .famw .v{font-size:15px;font-weight:700;margin-top:2px}
-.hrm .famw .b{height:4px;border-radius:2px;background:var(--hov,#F2F6F4);margin-top:6px;position:relative;overflow:hidden}
-.hrm .famw .b i{position:absolute;left:0;top:0;bottom:0;background:var(--acc,#1F6F5C)}
-.hrm .lk{font:inherit;font-size:12.5px;font-weight:700;color:var(--acc,#1F6F5C);background:none;border:0;padding:8px 0 0;cursor:pointer}
-.hrm .foot{font-size:11.5px;color:var(--t3,#72847E);line-height:1.55;margin:0}
-.hrm .foot b{color:var(--t2,#42544E);font-weight:600}
-@media (min-width:600px){
-  .hrm .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.hrm .kpi.wide{grid-column:auto}
-  .hrm .ic{flex-basis:46%}.hrm .famw>div{flex-basis:30%}
-  .hrm .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
-  .hrm .hero .big{font-size:40px}
-}
-.hrm .g2{display:flex;flex-direction:column;gap:12px}
-@media (min-width:600px){.hrm .g2{display:grid}}
-`
+const M = C.m
+const SHADES = [M.green, M.g2, M.g3, '#bcd6c6', M.g4, '#c9cfcb']
+const ident = r => r
+const sgnMoney = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v))}`
+const muted = { fontSize: 12, color: M.muted }
 
-function Hero({ data, rows, at, canAsk, onAsk }) {
-  const t = data.totals
-  const proj = projection(data)
-  const ls = liveStats(data, rows)
-  const next = at ? istClock(new Date(at + REFRESH_MS).toISOString()) : null
-  const pn = data.isToday ? 'yesterday' : shortDate(data.prevDate)
-  const tiles = data.isToday
-    ? [
-        ls.lastFull && { t: `Last hour · ${hourLabel(ls.lastFull.hour)}`, v: fmt(ls.lastFull.rev), s: <Delta cur={ls.lastFull.rev} prev={ls.lastFull.prevRev} onDark /> },
-        ls.thisHour && { t: `This hour · ${ls.thisHour.minutes}m`, v: fmt(ls.thisHour.rev), s: `${fmtN(ls.thisHour.orders)} orders` },
-        { t: 'Beating yest.', v: `${ls.beat.n} of ${ls.beat.m}`, s: 'full hours' },
-      ].filter(Boolean)
-    : [
-        ls.peak && { t: 'Best hour', v: fmt(ls.peak.rev), s: hourLabel(ls.peak.hour) },
-        { t: `Beating ${pn}`, v: `${ls.beat.n} of ${ls.beat.m}`, s: 'hours' },
-        { t: 'Orders', v: fmtN(t.cur.orders), s: `vs ${fmtN(t.cmp.orders)}` },
-      ].filter(Boolean)
+function Row({ label, children, sub }) {
   return (
-    <section className="hero">
-      <div>
-        <div className="k">{data.isToday ? <><span className="pulse" aria-hidden="true" />REVENUE SO FAR · TILL {istClock(data.cutoff)}</> : <>DAY TOTAL · {shortDate(data.date).toUpperCase()}</>}</div>
-        <div className="big tn">{fmt(t.cur.rev)}</div>
-        <div className="vs"><Delta cur={t.cur.rev} prev={t.cmp.rev} onDark />vs {fmt(t.cmp.rev)} {data.isToday ? 'yesterday at this time' : `on ${pn}`}</div>
-      </div>
-      {proj && <PaceBar proj={proj} />}
-      <div className="ls">{tiles.map(x => <div key={x.t}><div className="t">{x.t}</div><div className="v tn">{x.v}</div><div className="s">{x.s}</div></div>)}</div>
-      {(canAsk || (data.isToday && next)) && (
-        <div className="acts">
-          {canAsk && <button type="button" className="hb" onClick={() => onAsk(data)}>✦ Ask NavAI</button>}
-          {data.isToday && next && <span className="nx">Next update ≈ {next}</span>}
-        </div>
-      )}
-    </section>
-  )
-}
-
-function Insights({ data, rows }) {
-  const cards = insightCards(data, rows)
-  if (!cards.length) return null
-  return (
-    <div className="insw" role="list" aria-label="Insights">
-      {cards.map(c => (
-        <div key={c.tag} className="card ic" role="listitem">
-          <span><span className="tag" style={TAG_STYLE_LIGHT[c.tone]}>{c.tag}</span></span>
-          <h4>{c.title}</h4>
-          {c.lines.map(l => <p key={l}>{l}</p>)}
-        </div>
-      ))}
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 0', borderTop: `1px solid ${M.line}`, fontSize: M.type.body, color: M.ink }}>
+      <span style={{ color: M.muted, minWidth: 0 }}>{label}{sub && <span style={{ display: 'block', fontSize: 12 }}>{sub}</span>}</span>
+      <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', flexShrink: 0, textAlign: 'right' }}>{children}</span>
     </div>
   )
 }
 
-function Kpis({ data, rows }) {
-  const pn = data.isToday ? 'Yest.' : shortDate(data.prevDate)
+// ── Master trend card: hero + hourly chart (today vs yesterday, ⋯ = hourly / cumulative) + KPI tiles ─────────────
+function Trend({ data, rows, layout }) {
+  const [cum, setCum] = useState(false)
+  const hero = heroView(data)
+  const kpis = kpiStrip(data)
+  const pn = data.isToday ? 'yesterday at this time' : `on ${shortDate(data.prevDate)}`
+  const nowIdx = data.isToday && data.cutoff ? istHour(data.cutoff) : -1
+  // Per hour: each chartable metric today / yesterday. The hour still filling is plotted with what it has so far (faded).
+  const trend = useMemo(() => {
+    const keys = ['rev', 'orders', 'aov', 'units', 'cancel']
+    const S = Object.fromEntries(keys.map(k => [k, chartSeries(data, rows, k, cum).series]))
+    const src = { rev: r => r.rev || 0, orders: r => r.orders || 0, units: r => r.units || 0, cancel: r => r.cRev || 0 }
+    const run = { rev: 0, orders: 0, units: 0, cancel: 0 }
+    return rows.map((r, i) => {
+      const o = { date: i, hour: r.hour }
+      for (const k of keys) { o[k] = S[k][i].cur; o[`p_${k}`] = S[k][i].prev }
+      if (i === nowIdx) {
+        for (const k of Object.keys(src)) o[k] = (cum ? run[k] : 0) + src[k](r)
+        o.aov = o.orders ? o.rev / o.orders : null
+      }
+      if (r.live && !r.inProgress) for (const k of Object.keys(src)) run[k] += src[k](r)
+      return o
+    })
+  }, [data, rows, cum, nowIdx])
+  const fmtFor = { rev: fmt, orders: fmtN, aov: rupees, units: fmtN, cancel: fmt }
+  const metrics = [
+    { key: 'rev', label: data.isToday ? `Revenue till ${istClock(data.cutoff) || '—'}` : `Revenue · ${shortDate(data.date)}`, tileLabel: 'Revenue', value: fmt(hero.rev), delta: hero.delta,
+      sub: `${fmtN(hero.orders)} orders · ${fmt(hero.cmpRev)} ${pn}`, def: 'Revenue so far today (cancelled included, as on the D2C tab), compared with yesterday up to the same minute.' },
+    ...kpis.map(k => ({ key: k.key, label: k.label, value: k.value, delta: k.delta, deltaPts: k.unit === 'pts', lowerIsBetter: !!k.lower, sub: k.was, def: k.tip })),
+  ].map(x => (!fmtFor[x.key] ? x : { ...x, point: r => r[x.key], prevPoint: r => r[`p_${x.key}`], fmtPoint: fmtFor[x.key] }))
+  const note = data.isToday
+    ? <InfoStrip icon="●" text={`Live · synced ${istClock(data.cutoff) || '—'} IST · refreshes every 5 min`} detail={PROJECTION_TEXT} />
+    : <InfoStrip text={`Day total for ${shortDate(data.date)}, compared with ${shortDate(data.prevDate)}`} />
   return (
-    <div className="kpis">
-      {kpiTiles(data, rows).map((k, i, all) => (
-        <div key={k.k} className={`card kpi${i === all.length - 1 && all.length % 2 ? ' wide' : ''}`}>
-          <div className="h"><span className="l">{k.label}</span>{k.deltaPts != null ? <Delta ptsValue={k.deltaPts} /> : <Delta cur={k.cur} prev={k.prev} lowerIsBetter={k.lowerIsBetter} />}</div>
-          <div className="v tn">{k.value}</div>
-          {k.mini && data.isToday && <MiniBars rows={rows} valueOf={k.mini} />}
-          <div className="c">{k.context}</div>
-          <CompareBars cur={k.cur} prev={k.prev} fv={k.fv} curLabel={data.isToday ? 'Today' : shortDate(data.date)} prevLabel={pn} lowerIsBetter={k.lowerIsBetter} />
-        </div>
-      ))}
-    </div>
+    <MasterTrendCard key={`${data.date}|${data.sub}`} metrics={metrics} rawRows={trend} groupTrend={ident} layout={layout} fillLast note={note} granularity="daily"
+      windowMenu={{ title: 'Show as', options: [{ id: 'hourly', label: 'Hourly' }, { id: 'cum', label: 'Cumulative' }], value: cum ? 'cum' : 'hourly', onChange: id => setCum(id === 'cum') }}
+      hourly={{ grainLabel: 'Hourly', names: [data.isToday ? 'Today' : shortDate(data.date), data.isToday ? 'Yesterday' : shortDate(data.prevDate)], partialIdx: nowIdx, pointLabel: r => `${hourRange(r.hour)}${cum ? ' · running total' : ''}` }} />
   )
 }
 
-function Chart({ data, rows }) {
-  const [view, setView] = useState('hourly')
-  const [metric, setMetric] = useState('rev')
-  const cum = view === 'cum'
-  const { rows: cr, peak } = useMemo(() => chartRows(data, rows, metric), [data, rows, metric])
-  const st = chartStats(data, rows)
-  const f = metric === 'rev' ? fmt : fmtN
-  const now = cr.find(r => r.inProgress)
-  const pn = data.isToday ? 'Yesterday' : shortDate(data.prevDate)
+// ── Today's pace (like "December pace") ─────────────────────────────────────────────────────────────────────────────
+function Pace({ data }) {
+  const h = heroView(data), p = h.pace
+  if (!p) return null
   return (
-    <section className="card sec">
-      <div className="sh"><div><h3>{metric === 'rev' ? 'Revenue' : 'Orders'} by hour</h3><p>IST · {pn.toLowerCase()} as the dashed line</p></div></div>
-      <div className="tg">
-        <Seg label="View" value={view} onChange={setView} options={[['hourly', 'Hourly'], ['cum', 'Cumulative']]} />
-        <Seg label="Metric" value={metric} onChange={setMetric} options={[['rev', 'Revenue'], ['orders', 'Orders']]} />
+    <section aria-label="Today's pace" style={{ background: M.card, borderRadius: M.radius.card, padding: 16, boxShadow: M.cardShadow, minWidth: 0 }}>
+      <h2 style={{ margin: 0, fontSize: M.type.cardTitle, fontWeight: 700, color: M.ink, display: 'inline-flex', alignItems: 'center', gap: 6 }}>Today's pace
+        <InfoPopover title="Today's pace" text={`${PROJECTION_TEXT} The marker on the bar is yesterday's close.`} /></h2>
+      <div style={{ fontSize: M.type.hero, fontWeight: 700, color: M.ink, letterSpacing: '-.02em', marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>{fmt(p.projected)}</div>
+      <div style={muted}>projected for today</div>
+      <div role="img" aria-label={`${p.donePct.toFixed(0)}% of the projected day is done`} style={{ position: 'relative', height: 8, borderRadius: 6, background: M.line, margin: '12px 0 6px' }}>
+        <i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${p.fillPct}%`, borderRadius: 6, background: M.green }} />
+        {p.closePct != null && <u style={{ position: 'absolute', top: -3, bottom: -3, width: 2, left: `${p.closePct}%`, background: M.ink, textDecoration: 'none' }} />}
       </div>
-      <div className="lg">
-        <span><i className="sw" style={{ background: C.acc }} />{data.isToday ? 'Today' : shortDate(data.date)}</span>
-        {data.isToday && <span><i className="swd" />Projected</span>}
-        <span><i className="swl" />{pn}</span>
-      </div>
-      <div style={{ width: '100%', height: 220 }}>
-        <ResponsiveContainer>
-          <ComposedChart data={cr} margin={{ top: 18, right: 4, left: -8, bottom: 0 }} barCategoryGap="14%">
-            <defs>
-              <pattern id="hrmHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill={C.acc} fillOpacity="0.06" /><line x1="0" y1="0" x2="0" y2="5" stroke={C.acc} strokeOpacity="0.35" strokeWidth="2" /></pattern>
-              <linearGradient id="hrmArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={C.acc} stopOpacity={0.3} /><stop offset="100%" stopColor={C.acc} stopOpacity={0.02} /></linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke={C.border} strokeDasharray="3 3" />
-            <XAxis dataKey="label" tick={{ fontSize: 10, fill: C.t3 }} interval={0} tickFormatter={(v, i) => (i % 6 === 0 ? v : '')} tickLine={false} axisLine={{ stroke: C.border2 }} />
-            <YAxis tickFormatter={v => (v ? (metric === 'rev' ? fmt(v).replace('₹', '') : fmtN(Math.round(v))) : '0')} tick={{ fontSize: 10, fill: C.t3 }} width={44} tickLine={false} axisLine={false} />
-            <Tooltip formatter={(v, k) => [f(v), { done: 'Today', liveVal: 'This hour so far', liveRest: 'Projected rest of hour', proj: 'Projected', yday: pn, cum: 'Today', projCum: 'Projected', ydayCum: pn }[k] || k]} labelFormatter={(l, p) => (p?.[0] ? hourRange(p[0].payload.hour) : l)} />
-            {now && <ReferenceLine x={now.label} stroke={C.acc} strokeDasharray="2 3" label={{ value: 'Now', position: 'top', fill: C.acc, fontSize: 10, fontWeight: 700 }} />}
-            {cum ? <>
-              <Area dataKey="cum" type="monotone" stroke={C.acc} strokeWidth={2.25} fill="url(#hrmArea)" dot={false} isAnimationActive={false} />
-              {data.isToday && <Line dataKey="projCum" type="monotone" stroke={C.acc} strokeDasharray="5 4" strokeWidth={1.75} dot={false} isAnimationActive={false} connectNulls />}
-              <Line dataKey="ydayCum" type="monotone" stroke={C.t3} strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-            </> : <>
-              <Bar dataKey="done" stackId="h" fill={C.acc} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-              <Bar dataKey="liveVal" stackId="h" fill={C.acc} fillOpacity={0.4} isAnimationActive={false} />
-              <Bar dataKey="liveRest" stackId="h" fill="transparent" stroke={C.acc} strokeDasharray="3 2" strokeWidth={1.25} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-              <Bar dataKey="proj" stackId="h" fill="url(#hrmHatch)" stroke={C.acc} strokeOpacity={0.5} strokeDasharray="3 2" strokeWidth={1} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-              <Line dataKey="yday" type="monotone" stroke={C.t3} strokeDasharray="4 3" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-            </>}
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="cst">
-        <div><span className="t">{st.ahead >= 0 ? 'Ahead of' : 'Behind'} {data.isToday ? 'yesterday' : shortDate(data.prevDate)}<small>{st.beat.n} of {st.beat.m} hours beat it</small></span><span className="v tn" style={{ color: st.ahead >= 0 ? GOOD : BAD }}>{st.ahead >= 0 ? '+' : '−'}{fmt(Math.abs(st.ahead))}</span></div>
-        {st.stretch && <div><span className="t">{data.isToday ? "Yesterday's busiest stretch to come" : 'Busiest stretch'}<small>{fmt(st.stretch.value)} {data.isToday ? 'yesterday' : ''}</small></span><span className="v tn">{hourLabel(st.stretch.from)}–{hourLabel(st.stretch.to)}</span></div>}
-        {data.isToday && st.toCome != null
-          ? <div><span className="t">Still to come today<small>projected day ≈ {fmt(st.projected)}</small></span><span className="v tn">≈ {fmt(st.toCome)}</span></div>
-          : peak && <div><span className="t">Peak hour<small>{f(peak.done)}</small></span><span className="v tn">{hourRange(peak.hour)}</span></div>}
-      </div>
+      <div style={{ ...muted, marginBottom: 6, fontVariantNumeric: 'tabular-nums' }}>{fmt(data.totals.cur.rev)} so far · {p.donePct.toFixed(0)}% of the day · {Math.max(0, p.hoursLeft).toFixed(0)} hrs left</div>
+      <Row label="vs yesterday at this time"><DeltaBadge delta={h.delta} size={13} /></Row>
+      <Row label="vs yesterday's close" sub={`yesterday closed ${fmt(p.prevClose)}`}><DeltaBadge delta={p.vsClose} size={13} /></Row>
+      <Row label="Needed to beat yesterday">{p.toBeat > 0 ? fmt(p.toBeat) : <span style={{ color: M.up }}>Already beaten</span>}</Row>
     </section>
   )
 }
 
+// ── Rest of today: yesterday's hours still ahead, stretches at today's pace, pace needed ───────────────────────────
+function RestOfToday({ data, rows }) {
+  const r = useMemo(() => restOfDay(data, rows), [data, rows])
+  if (!r) return null
+  const max = Math.max(1, ...r.strip.map(x => x.prev))
+  const tone = { past: M.g4, now: M.g3, ahead: M.green }
+  const pace = `${r.pace >= 1 ? '+' : '−'}${Math.abs((r.pace - 1) * 100).toFixed(0)}%`
+  return (
+    <Card title="Rest of today" sub={`What yesterday did from here · ${fmt(r.aheadTotal)} still ahead`}>
+      <div role="img" aria-label={`Yesterday's revenue by hour; ${fmt(r.aheadTotal)} of it is still ahead`} style={{ display: 'grid', gridTemplateColumns: 'repeat(24, minmax(0,1fr))', gap: 2, height: 52, alignItems: 'end', borderBottom: `1px solid ${M.line}` }}>
+        {r.strip.map(x => <i key={x.hour} title={`${hourRange(x.hour)} yesterday: ${fmt(x.prev)}`} style={{ display: 'block', height: `${Math.max(x.prev > 0 ? 3 : 0, x.prev / max * 100)}%`, background: tone[x.state], borderRadius: '2px 2px 0 0' }} />)}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', ...muted, margin: '4px 0 6px' }}><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>
+      {r.stretches.map(s => (
+        <Row key={s.key} label={<span style={{ color: s.passed ? M.muted : M.ink, fontWeight: 600 }}>{s.label}</span>} sub={s.passed ? 'behind us' : `${s.share.toFixed(0)}% of its day${s.ahead && s.ahead < s.value ? ` · ${fmt(s.ahead)} left` : ''}`}>
+          {fmt(s.value)}{!s.passed && s.ahead > 0 && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: M.muted }}>≈ {fmt(s.atPace)} at today's pace</span>}
+        </Row>
+      ))}
+      <Row label={<span style={{ color: M.ink, fontWeight: 600 }}>Pace needed from here</span>} sub={`today is running ${pace} vs yesterday`}>
+        <span style={{ color: r.beaten ? M.up : r.needVsYest != null && r.pace - 1 >= r.needVsYest / 100 ? M.up : M.down }}>{r.beaten || r.needVsYest == null ? 'done' : `${r.needVsYest >= 0 ? '+' : '−'}${Math.abs(r.needVsYest).toFixed(0)}%`}</span>
+      </Row>
+      <InfoStrip icon="💡" text={`${r.tip}${r.bestAhead ? ` Biggest hour still ahead: ${hourRange(r.bestAhead.hour)} (${fmt(r.bestAhead.prev)} yesterday).` : ''}`} style={{ marginTop: 8 }} />
+    </Card>
+  )
+}
+
+// ── Hour by hour: newest first, top 8 + show all ────────────────────────────────────────────────────────────────────
 function Hours({ data, rows }) {
-  const list = tableRows(rows)
-  const t = data.totals
-  const m = minutesIn(data)
+  const [all, setAll] = useState(false)
+  const t = useMemo(() => hourTable(data, rows), [data, rows])
+  const list = [...t.rows].reverse()
+  const shown = all ? list : list.slice(0, 8)
+  const pn = data.isToday ? 'yesterday' : shortDate(data.prevDate)
   return (
-    <section className="card sec">
-      <div className="sh"><div><h3>Hour by hour</h3><p>vs the same hour {data.isToday ? 'yesterday' : `on ${shortDate(data.prevDate)}`}</p></div></div>
-      {list.length === 0 ? <p className="muted" style={{ textAlign: 'center', padding: '20px 0', margin: 0 }}>No orders yet today.</p> : (
-        <table className="tn">
-          <thead><tr><th>Hour</th><th className="r">Orders</th><th className="r">Revenue</th><th className="r">Change</th></tr></thead>
-          <tbody>
-            {list.map(r => (
-              <tr key={r.hour} className={r.inProgress ? 'cur' : undefined}>
-                <td><b>{hourLabel(r.hour)}</b>{r.inProgress && <span className="lv">LIVE</span>}</td>
-                <td className="r">{fmtN(r.orders)}</td>
-                <td className="r"><b>{fmt(r.rev)}</b><div className="muted" style={{ fontSize: 11 }}>{fmt(r.prevRev)}</div></td>
-                <td className="r">{r.inProgress ? <span className="muted" style={{ fontSize: 11.5 }}>{m} of 60 min</span> : <Delta cur={r.rev} prev={r.prevRev} />}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot><tr><td>Total</td><td className="r">{fmtN(t.cur.orders)}</td><td className="r">{fmt(t.cur.rev)}</td><td className="r"><Delta cur={t.cur.rev} prev={t.cmp.rev} /></td></tr></tfoot>
-        </table>
-      )}
-    </section>
+    <Card title="Hour by hour" sub={`Newest first · vs ${pn}${data.isToday ? ' at the same hour' : ''}`}>
+      {shown.map((r, i) => (
+        <CompactRankRow key={r.hour} name={<>{hourRange(r.hour)}{r.inProgress && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, color: '#fff', background: '#0D9E68', borderRadius: 4, padding: '1px 5px', verticalAlign: 1 }}>LIVE</span>}</>}
+          value={fmt(r.rev)} pct={`${fmtN(r.orders)} ord`} delta={r.inProgress ? null : r.deltaRev} noBar last={i === shown.length - 1}
+          sub={r.inProgress ? `${r.minutes ?? 0} of 60 min · ${pn}'s hour ${fmt(r.prevRev)}` : `${pn} ${fmt(r.prevRev)} · running ${fmt(r.cumRev)}`} />
+      ))}
+      {list.length === 0 && <div style={{ ...muted, padding: '8px 0' }}>No orders yet today.</div>}
+      {list.length > 8 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show latest 8' : `Show all ${list.length} hours`}</ShowAllButton>}
+      <div style={{ ...muted, marginTop: 8, display: 'flex', justifyContent: 'space-between' }}><span>Total{data.isToday ? ` till ${istClock(data.cutoff)}` : ''}</span><b style={{ color: M.ink }}>{fmt(t.total.rev)} · {fmtN(t.total.orders)} orders</b></div>
+    </Card>
+  )
+}
+
+// ── Top movers: products / hours / sources, growing and falling by ₹ change ─────────────────────────────────────────
+function Movers({ data, rows }) {
+  const [kind, setKind] = useState('products')
+  const m = useMemo(() => topMovers(moverItems(data, rows, kind)), [data, rows, kind])
+  const pn = data.isToday ? 'yesterday at this time' : shortDate(data.prevDate)
+  const list = (items, up) => items.length
+    ? items.map((x, i) => <CompactRankRow key={x.key} name={x.name} value={sgnMoney(x.change)} valueColor={up ? M.up : M.down} pct={x.isNew ? 'new' : x.pct == null ? '' : `${x.pct >= 0 ? '+' : '−'}${Math.abs(x.pct).toFixed(0)}%`} noBar sub={x.sub || undefined} last={i === items.length - 1} />)
+    : <div style={{ ...muted, padding: '6px 0' }}>Nothing {up ? 'grew' : 'fell'}.</div>
+  return (
+    <Card title="Top movers" right={<SegmentToggle label="Movers by" value={kind} onChange={setKind} options={MOVER_KINDS.map(([id, label]) => ({ id, label }))} />} sub={`Biggest ₹ change vs ${pn}`}>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: M.up, margin: '2px 0' }}>Growing</div>
+      {list(m.growing, true)}
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: M.down, margin: '12px 0 2px' }}>Falling</div>
+      {list(m.falling, false)}
+    </Card>
+  )
+}
+
+// ── Mix bars (yesterday / today) used by Traffic and Payment ────────────────────────────────────────────────────────
+function MixPair({ data, prev, cur }) {
+  const parts = list => list.map((p, i) => ({ key: p.name, label: p.name, value: p.share, color: SHADES[Math.min(i, SHADES.length - 1)] }))
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr)', gap: '6px 10px', alignItems: 'start', margin: '2px 0 8px' }}>
+      {prev && <><span style={muted}>{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</span><MixBar parts={parts(prev)} height={10} label="Earlier mix" style={{ marginTop: 3 }} /></>}
+      <span style={muted}>{data.isToday ? 'Today' : shortDate(data.date)}</span><MixBar parts={parts(cur)} height={10} label="Current mix" style={{ marginTop: 3 }} />
+      <MixLegend parts={parts(cur)} fmt={v => `${v.toFixed(0)}%`} style={{ gridColumn: '1 / -1', marginTop: 2 }} />
+    </div>
+  )
+}
+
+function Traffic({ data }) {
+  const [all, setAll] = useState(false)
+  const v = useMemo(() => trafficView(data), [data])
+  const shown = all ? v.table : v.table.slice(0, 6)
+  return (
+    <Card title="Traffic mix" sub="Share of revenue by source">
+      <MixPair data={data} prev={v.barPrev} cur={v.barCur} />
+      <div style={{ ...muted, margin: '0 0 6px', lineHeight: 1.4 }}>{v.sentence}</div>
+      {shown.map((x, i) => (
+        <CompactRankRow key={x.key} name={x.name} value={fmt(x.rev)} pct={`${x.share.toFixed(1)}%`} delta={x.isNew ? null : x.growth} noBar lines={2} last={i === shown.length - 1}
+          sub={<>{fmtN(x.orders)} orders · AOV <span style={{ color: x.low ? M.down : undefined, fontWeight: x.low ? 700 : undefined }}>{rupees(x.aov)}</span> · share {ptText(x.shareChange)}</>} />
+      ))}
+      {v.table.length > 6 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show top 6' : `Show all ${v.table.length} sources`}</ShowAllButton>}
+    </Card>
   )
 }
 
 function Payment({ data }) {
-  const pv = paymentView(data)
-  const pn = data.isToday ? 'yesterday' : shortDate(data.prevDate)
+  const v = useMemo(() => paymentMixView(data), [data])
   return (
-    <section className="card sec" style={{ display: 'flex', flexDirection: 'column' }}>
-      <div className="sh"><div><h3>Payment mix</h3><p>% of revenue · % of orders</p></div></div>
-      <div className="stk">{pv.rows.map(r => <i key={r.key} style={{ width: `${r.revShare}%`, background: PAY_COLORS[r.key] }} />)}</div>
-      <div>
-        {pv.rows.map(r => (
-          <div key={r.key} className="li">
-            <span className="a"><i className="sw" style={{ background: PAY_COLORS[r.key], marginRight: 7 }} />{r.key}</span>
-            <span className="vv tn">{fmt(r.rev)}</span>
-            <span className="s tn">{r.revShare.toFixed(1)}% of rev · {fmtN(r.orders)} orders ({r.orderShare.toFixed(1)}%)</span>
-            <span className="dd"><Delta cur={r.rev} prev={r.prevRev} /></span>
-          </div>
-        ))}
-      </div>
-      <div className="pst">
-        {pv.codShare && <div><div className="t">COD share of rev</div><div className="v tn">{pv.codShare.cur.toFixed(1)}%</div><div className="s">{pn} {pv.codShare.prev.toFixed(1)}%</div></div>}
-        <div><div className="t">Avg order</div><div className="v tn">{fmtAov(pv.aov.prepaid)}</div><div className="s">prepaid · {fmtAov(pv.aov.cod)} COD</div></div>
-      </div>
-      <div className="ins"><span aria-hidden="true">💡</span><span>{pv.insight}</span></div>
-    </section>
+    <Card title="Payment mix" sub="Share of revenue; orders, AOV and cancellations per type">
+      <KV items={v.tiles.map(t => ({ label: t.label, value: <>{t.value}{t.delta != null && <span style={{ marginLeft: 6 }}><DeltaBadge delta={t.delta} pts lowerIsBetter={t.lower} size={12} /></span>}</> }))} />
+      <div style={{ height: 10 }} />
+      <MixPair data={data} prev={v.barPrev} cur={v.barCur} />
+      <div style={{ ...muted, margin: '0 0 6px', lineHeight: 1.4 }}>{v.sentence}</div>
+      {v.table.map((x, i) => (
+        <CompactRankRow key={x.key} name={x.name} value={fmt(x.rev)} pct={`${x.share.toFixed(1)}%`} delta={x.isNew ? null : x.growth} noBar last={i === v.table.length - 1}
+          sub={`${fmtN(x.orders)} orders · AOV ${x.orders ? rupees(x.aov) : '—'} · ${x.cOrders ? `${fmtN(x.cOrders)} cancelled (${x.cancelRate.toFixed(1)}%)` : 'no cancellations'}`} />
+      ))}
+    </Card>
   )
 }
 
-function Sources({ data }) {
-  const [all, setAll] = useState(false)
-  const sv = sourceView(data)
-  const list = all ? sv.rows : sv.rows.slice(0, T.topSources)
-  const max = Math.max(1, ...sv.rows.map(r => r.share))
-  return (
-    <section className="card sec" style={{ display: 'flex', flexDirection: 'column' }}>
-      <div className="sh"><div><h3>Traffic sources</h3><p>D2C AOV {fmtAov(sv.d2cAov)} · red AOV = {T.aovGapPct}%+ below</p></div></div>
-      <div>
-        {list.map(r => (
-          <div key={r.key} className="li">
-            <span className="a" title={r.raw || r.key}>{r.name}</span>
-            <span className="vv tn">{fmt(r.rev)}</span>
-            <span className="s tn">{fmtN(r.orders)} orders{r.utm ? '' : ' · no UTM'} · AOV <b style={r.lowAov ? { color: BAD } : undefined}>{fmtAov(r.aov)}</b></span>
-            <span className="dd"><Delta cur={r.rev} prev={r.prevRev} /></span>
-            <span className="bar"><i style={{ width: `${r.share / max * 100}%` }} /></span>
-          </div>
-        ))}
-      </div>
-      {sv.rows.length > T.topSources && <button type="button" className="lk" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onClick={() => setAll(a => !a)}>{all ? 'Show top 5' : `All ${sv.rows.length} →`}</button>}
-      {sv.insight && <div className="ins"><span aria-hidden="true">💡</span><span>{sv.insight}</span></div>}
-    </section>
-  )
-}
-
+// ── Top products: variants / families, tap a variant for hourly sales and stock ─────────────────────────────────────
 function Products({ data, onOpenProduct }) {
   const [mode, setMode] = useState('variants')
   const [all, setAll] = useState(false)
-  const prods = productView(data)
-  const fams = familyView(data)
-  const list = mode === 'variants' ? prods : fams
-  const vis = all ? list : list.slice(0, T.topProducts)
-  const max = Math.max(1, ...list.map(r => r.share))
+  const t = useMemo(() => productTable(data, mode), [data, mode])
+  const b = useMemo(() => bestView(data), [data])
+  const shown = all ? t.rows : t.rows.slice(0, 8)
+  const v = mode === 'variants'
   return (
-    <section className="card sec">
-      <div className="sh"><div><h3>Top products</h3><p>Share of product sales ({fmt(data.productTotals?.value || 0)})</p></div></div>
-      <div className="tg"><Seg label="Group" value={mode} onChange={v => { setMode(v); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Families']]} /></div>
-      <div className="famw">
-        {fams.slice(0, 4).map(f => (
-          <div key={f.family}><div className="n">{f.family}</div><div className="v tn">{fmt(f.value)}</div><div className="muted" style={{ fontSize: 11.5 }}>{f.share.toFixed(1)}%</div><div className="b"><i style={{ width: `${f.share / Math.max(1, fams[0].share) * 100}%` }} /></div></div>
-        ))}
-      </div>
-      <div>
-        {vis.map((p, i) => mode === 'variants' ? (
-          <div key={p.sku} className="li click" role="button" tabIndex={0} onClick={() => onOpenProduct(p)} onKeyDown={e => { if (e.key === 'Enter') onOpenProduct(p) }}>
-            <span className="a">{i + 1}. {p.name}{p.variant && <span className="vchip">{p.variant}</span>}</span>
-            <span className="vv tn">{fmt(p.value)}</span>
-            <span className="s tn"><span className="mono">{p.sku}</span> · {fmtN(p.units)} units · {p.share.toFixed(1)}%</span>
-            <span className="dd"><Delta cur={p.value} prev={p.prevValue} /></span>
-            <span className="bar"><i style={{ width: `${p.share / max * 100}%` }} /></span>
-          </div>
-        ) : (
-          <div key={p.family} className="li">
-            <span className="a">{i + 1}. {p.family}</span>
-            <span className="vv tn">{fmt(p.value)}</span>
-            <span className="s tn">{p.variants} variants · {fmtN(p.units)} units · {p.share.toFixed(1)}%</span>
-            <span className="dd"><Delta cur={p.value} prev={p.prevValue} /></span>
-            <span className="bar"><i style={{ width: `${p.share / max * 100}%` }} /></span>
-          </div>
-        ))}
-      </div>
-      {list.length > T.topProducts && <button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${list.length} →`}</button>}
-    </section>
+    <Card title={`Top products${data.isToday ? ' today' : ''}`} right={<SegmentToggle label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[{ id: 'variants', label: 'Variants' }, { id: 'families', label: 'Families' }]} />}
+      sub={<>{fmt(data.productTotals?.value || 0)} product sales · <span style={{ color: M.down }}>{b.fell} fell</span> · <span style={{ color: M.up }}>{b.grew} grew</span> <InfoPopover title="Product sales" text={PRODUCT_SALES_TEXT} /></>}>
+      {shown.map((p, i) => (
+        <CompactRankRow key={p.key} name={v && p.variant ? `${p.name} · ${p.variant}` : p.name} value={fmt(p.value)} pct={`${p.share.toFixed(1)}%`} delta={p.isNew ? null : p.delta} noBar lines={2} last={i === shown.length - 1}
+          onClick={v ? () => onOpenProduct(p) : undefined}
+          sub={v ? `${fmtN(p.units)} units${p.peak != null ? ` · peak ${hourRange(p.peak)}` : ''}` : `${p.variants} variants · ${fmtN(p.units)} units`} />
+      ))}
+      {t.rows.length === 0 && <div style={{ ...muted, padding: '8px 0' }}>No products sold yet.</div>}
+      {t.rows.length > 8 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show top 8' : `Show all ${t.rows.length} ${v ? 'products' : 'families'}`}</ShowAllButton>}
+    </Card>
   )
 }
 
-export default function HourlyMobile({ data, rows, date, today, setDate, store, setStore, loading, error, reload, at, canAsk, onAsk, onOpenProduct }) {
+function Skeleton() {
+  const s = { background: 'linear-gradient(90deg,#f2f6f4 25%,#e6ece9 50%,#f2f6f4 75%)', backgroundSize: '200% 100%', borderRadius: M.radius.card }
+  return <>{[360, 200, 260].map(h => <div key={h} aria-hidden="true" style={{ ...s, height: h }} />)}</>
+}
+
+export default function HourlyMobile({ data, rows, loading, error, onOpenProduct }) {
+  const bp = useBreakpoint()
+  const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   return (
-    <div className="hrx hrm">
-      <style>{SHARED_CSS}{CSS}</style>
-      <div className="ctl">
-        <Seg label="Store" value={store} onChange={setStore} options={HOURLY_STORES} />
-        <div className="row">
-          <input type="date" aria-label="Day" value={date} max={today} min="2024-01-01" onChange={e => e.target.value && setDate(e.target.value)} />
-          {date !== today && <button type="button" className="btn" onClick={() => setDate(today)}>Today</button>}
-          <button type="button" className="btn" onClick={reload} disabled={loading} aria-label="Refresh"><span className={loading ? 'spin' : undefined} aria-hidden="true">↻</span></button>
-        </div>
-      </div>
-      {error && <div className="err">{data ? `Not refreshed: ${error}. Showing the last loaded data.` : `Could not load hourly sales: ${error}`}</div>}
-      {!data && loading && <><div className="skel" style={{ height: 300 }} /><div className="skel" style={{ height: 160 }} /><div className="skel" style={{ height: 300 }} /></>}
+    <div className="sales-mobile ov-mobile hr-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }} aria-busy={!data && loading}>
+      {error && <InfoStrip icon="⚠" text={data ? `Not refreshed: ${error}. Showing the last loaded numbers.` : `Could not load hourly sales: ${error}`} />}
+      {!data && loading && <Skeleton />}
       {data && <>
-        <Hero data={data} rows={rows} at={at} canAsk={canAsk} onAsk={onAsk} />
-        <Insights data={data} rows={rows} />
-        <Kpis data={data} rows={rows} />
-        <Chart data={data} rows={rows} />
+        <Trend data={data} rows={rows} layout={layout} />
+        {data.isToday && <Pace data={data} />}
+        {data.isToday && <RestOfToday data={data} rows={rows} />}
         <Hours data={data} rows={rows} />
-        <div className="g2"><Payment data={data} /><Sources data={data} /></div>
+        <Movers data={data} rows={rows} />
+        <Traffic data={data} />
+        <Payment data={data} />
         <Products data={data} onOpenProduct={onOpenProduct} />
-        <p className="foot">
-          <b>Source:</b> Shopify orders, MyFrido + Mobility stores (POS excluded, cancelled included), synced every 30–40 min{data.isToday && data.cutoff ? `; last sync ${istClock(data.cutoff)} IST` : ''}.
-          {' '}<b>Projection:</b> yesterday's remaining hours × today's pace. <b>Product value:</b> price × qty − item discount; share is out of all products.
+        <p style={{ ...muted, lineHeight: 1.5, margin: '0 4px' }}>
+          <b>Source:</b> Shopify orders from the MyFrido and Mobility stores (POS excluded, cancelled included, as on the D2C tab), synced every 30–40 min{data.isToday && data.cutoff ? `; last sync ${istClock(data.cutoff)} IST` : ''}. Hours are IST.
         </p>
       </>}
     </div>

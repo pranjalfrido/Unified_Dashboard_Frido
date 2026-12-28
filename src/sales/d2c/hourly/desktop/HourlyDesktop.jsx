@@ -2,7 +2,8 @@
 // the hero card look (HEADLINE_CSS) and its Chart, the Top movers list, the mix bars and best-seller rows (WhatSold), the
 // sub-tab row and the Sales card / table styles. Numbers and sentences come from desktopModel.js (pure, unit-tested).
 // The phone layout (../mobile) is separate and unchanged.
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import ExportButton from '../../../../shell/ExportButton.jsx'
 import { fmt, fmtN } from '../../../../overview/desktop/money.js'
 import { Chart } from '../../../../overview/desktop/SalesTrend.jsx'
 import Info, { INFO_CSS } from '../../../../overview/desktop/InfoTip.jsx'
@@ -15,7 +16,7 @@ import { WHATSOLD_CSS, MIX_SHADES, MixRows } from '../../../desktop/WhatSold.jsx
 import { CHANNEL_TAB_CSS } from '../../../desktop/ChannelTabV2.jsx'
 import { istClock, istHour, hourLabel, hourRange, shortDate } from '../hourlyModel.js'
 import {
-  rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, topMovers,
+  rupees, ptText, heroView, kpiStrip, chartSeries, hourTable, MOVER_KINDS, moverItems, moverMethod, topMovers,
   trafficView, paymentMixView, bestView, productTable, restOfDay, PROJECTION_TEXT, PRODUCT_SALES_TEXT,
 } from './desktopModel.js'
 
@@ -36,7 +37,10 @@ const CSS = `
 .hrv .hp .pl{font-size:11px}
 .hrv .hc .leg i.pj{border-top:3px dotted rgba(31,90,61,.6)}
 .hrv .hc .lab .warn{color:#b7791f;text-transform:none;letter-spacing:0;font-weight:600}
-.hrv .tw{max-height:min(760px,72vh);overflow:auto;scrollbar-width:thin}
+.hrv .mv .foot2 .btn{white-space:nowrap;flex:none}.hrv .mv .foot2 .m{line-height:1.5}
+
+.hrv .tw{max-height:404px;overflow:auto;scrollbar-width:thin}
+
 .hrv .ht thead th{position:sticky;top:0;z-index:2}
 .hrv .ht tfoot td{position:sticky;bottom:0;background:#f3f6f4;font-weight:700;border-top:1px solid #e3e9e5;z-index:2}
 .hrv .ht tr.now td{background:#f1f8f4}
@@ -121,7 +125,6 @@ const CSS = `
 `
 const DESKTOP_STORES = [['', 'All D2C'], ['MyFrido', 'MyFrido'], ['Mobility', 'Mobility']]
 const prevNameOf = data => (data.isToday ? 'yesterday' : shortDate(data.prevDate))
-const download = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })); a.download = name; a.click(); URL.revokeObjectURL(a.href) }
 
 function SubRow({ store, setStore, data }) {
   const live = !data || data.isToday
@@ -188,7 +191,7 @@ function Hero({ data, rows, error, store }) {
         <span>Charting <b>{metric.label} by hour</b> · click any number above to chart it</span>
         <Seg label="Chart view" value={cum ? 'cum' : 'hourly'} onChange={v => setCum(v === 'cum')} options={[['hourly', 'Hourly'], ['cum', 'Cumulative']]} />
       </div>
-      <Chart rows={series} metric={metric} groupBy="hourly" partialLast={false} height={vw >= 1440 ? 260 : 200} shade={false} marks={marks}
+      <Chart rows={series} metric={metric} groupBy="hourly" partialLast={false} height={vw >= 1440 ? 210 : 170} shade={false} marks={marks}
         xLabel={r => hourLabel(r.hour)} tipLabel={r => hourRange(r.hour)} prevName={pn} now={now != null ? { i: now, label: `Now ${istClock(data.cutoff)}` } : null} />
       <div className="leg">
         <span><i />{data.isToday ? 'Today' : shortDate(data.date)}</span><span><i className="p" />{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</span>
@@ -206,21 +209,24 @@ function HourTable({ data, rows }) {
   const t = useMemo(() => hourTable(data, rows), [data, rows])
   const pn = prevNameOf(data)
   const o = by === 'orders'
-  const csv = () => {
-    const head = ['Hour', 'Orders', 'Revenue', `${pn} orders`, `${pn} revenue`, 'AOV', 'Running today', `Running ${pn}`]
-    const body = t.rows.map(r => [hourRange(r.hour), r.orders, Math.round(r.rev), r.prevOrders, Math.round(r.prevRev), Math.round(r.aov), Math.round(r.cumRev), Math.round(r.prevCumRev)])
-    download(`d2c_hourly_${data.date}${data.sub ? `_${data.sub}` : ''}.csv`, [head, ...body].map(l => l.map(c => `"${c}"`).join(',')).join('\n'))
-  }
+  const exportRows = () => ({
+    headers: ['Hour', 'Orders', 'Revenue', `${pn} orders`, `${pn} revenue`, 'AOV', 'Running today', `Running ${pn}`],
+    rows: t.rows.map(r => [hourRange(r.hour), r.orders, Math.round(r.rev), r.prevOrders, Math.round(r.prevRev), Math.round(r.aov), Math.round(r.cumRev), Math.round(r.prevCumRev)]),
+  })
+  // Today: open scrolled to the latest hours (the live hour sits just above the pinned Total row).
+  const tw = useRef(null)
+  const n = t.rows.length
+  useLayoutEffect(() => { if (tw.current) tw.current.scrollTop = data.isToday ? tw.current.scrollHeight : 0 }, [data.date, data.sub, data.isToday, n])
   return (
     <section className="card" aria-label="Hour by hour">
       <div className="ct">
         <div><h3>Hour by hour</h3><span className="s">{data.isToday ? `vs ${pn} at the same hour` : `vs ${pn}`}</span></div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Seg label="Compare by" value={by} onChange={setBy} options={[['rev', 'Revenue'], ['orders', 'Orders']]} />
-          <button type="button" className="btn ghost" onClick={csv}>↓ Export</button>
+          <ExportButton get={exportRows} fileName={`d2c_hourly_${data.date}${data.sub ? `_${data.sub}` : ''}.csv`} sheet="Hour by hour" />
         </div>
       </div>
-      <div className="tw">
+      <div className="tw" ref={tw}>
         <table className="ht">
           <thead><tr>
             <th>Hour</th><th className="r">Orders</th><th className="r">Revenue</th><th>Vs {pn}</th><th className="r">{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</th><th className="r">Change</th><th className="r">AOV</th><th className="r">Running {data.isToday ? 'today' : ''} / {pn}</th>
@@ -264,7 +270,7 @@ function Movers({ data, rows }) {
     <section className="card mv" aria-label="Top movers">
       <div className="ct"><div><h3>Top movers</h3><span className="s">biggest ₹ change vs {cmp}</span></div><Seg label="Movers of" value={kind} onChange={setKind} options={MOVER_KINDS} /></div>
       <div className="cols"><MoversList tone="g" rows={growing} empty={`Nothing grew vs ${cmp}.`} /><MoversList tone="f" rows={falling} empty={`Nothing fell vs ${cmp}.`} /></div>
-      <div className="foot2"><span className="m">Ranked by ₹ change, so small items with big % swings don't crowd the list{kind === 'products' ? ' · products by product sales' : ''}</span>
+      <div className="foot2"><span className="m">{moverMethod(data, kind)}</span>
         <button type="button" className="btn" ref={opener} onClick={() => setOpen(true)}>View all movers →</button></div>
       {open && (
         <Modal title="All movers" sub={`${MOVER_KINDS.find(k => k[0] === kind)[1]} · ₹ change vs ${cmp}`} onClose={() => { setOpen(false); opener.current?.focus() }}>

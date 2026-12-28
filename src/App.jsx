@@ -66,8 +66,8 @@ import { monthsLabel } from './responsive/monthRange.js'
 import { usePnlTool, runPnlToolReset } from './pnl/pnlToolStore.js'
 import D2CReturnAnalysisTab from './sales/D2CReturnAnalysisTab.jsx'
 import HourlyLink from './sales/d2c/hourly/HourlyLink.jsx'
-import { HourlyDatePill, HourlyVs } from './sales/d2c/hourly/HourlyHeaderControls.jsx'
-import { reloadHourly, exportHourly } from './sales/d2c/hourly/hourlyModel.js'
+import { HourlyDatePill, HourlyVs, HourlyPhoneHeader } from './sales/d2c/hourly/HourlyHeaderControls.jsx'
+import { reloadHourly, exportHourly, askHourly, canAskHourly } from './sales/d2c/hourly/hourlyModel.js'
 import { HOURLY_NAV } from './sales/d2c/hourly/hourlyModel.js'
 import AskFridoPage from './ask/AskFridoPage.jsx'
 import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
@@ -5562,8 +5562,11 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const date = datePill(filters, setFilters, onRefresh, loading)
       const filter = <SalesFilterButton data={salesData} filters={filters} setFilters={setFilters} activeTab={tab} subCatFirstOrderMap={subCatFirstOrderMap} />
       if (tab === 'shopify' && salesHourly) {
-        // Sales → D2C → Today's hourly sales: ‹ back to D2C; the page has its own date picker and store toggle.
-        return H({ onBack: () => goToSalesSub?.('overall'), backLabel: 'D2C', title: 'Hourly sales', sub: 'D2C · vs yesterday same time' })
+        // Sales → D2C → Hourly sales: the D2C phone header (date pill, ⋯, channel chips with D2C active); the sub-tabs pick
+        // the store. A chip opens that channel's overview (D2C → the D2C overview).
+        return <HourlyPhoneHeader H={H} chips={chips}
+          onChip={id => { setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })); navigateAction({ page: 'sales', sub: id, sub2: 'overall' }) }}
+          menuItems={[{ id: 'hr-refresh', label: 'Refresh', onSelect: reloadHourly }, { id: 'hr-export', label: 'Export CSV', onSelect: exportHourly }, ...(canAskHourly() ? [{ id: 'hr-ask', label: 'Ask NavAI about today', onSelect: askHourly }] : [])]} />
       }
       if (tab === 'shopify' && shopifyView === 'returns') {
         // Sales → D2C → Return Analysis: ‹ back to D2C, no channel chips or sub-tabs (D2C only).

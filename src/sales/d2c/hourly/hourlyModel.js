@@ -64,22 +64,63 @@ export const withShare = (list, key = 'rev') => {
   return (list || []).map(x => ({ ...x, share: tot ? (x[key] || 0) / tot * 100 : 0 }))
 }
 
+// Browser-side cache of d2c_hourly answers, keyed date|store. Switching Overall / MyFrido / Mobility reads from here, so it
+// is instant like the D2C tab: once the shown store has loaded, the other two are fetched in the background. Today's
+// answers count as fresh for REFRESH_MS (the API caches for the same time); an older one is shown at once and refreshed.
+const hourlyCache = new Map() // key -> { data, at }
+const inflight = new Map() // key -> Promise<data>
+const cacheKey = (date, sub) => `${date}|${sub || ''}`
+const isFresh = (hit, date) => !!hit && (date !== todayIST() || Date.now() - hit.at < REFRESH_MS)
+
+function fetchHourly(date, sub, nocache = false) {
+  const key = cacheKey(date, sub)
+  if (!nocache && inflight.has(key)) return inflight.get(key)
+  const p = (async () => {
+    const res = await authFetch(`${API}/api/bq`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phase: 'd2c_hourly', date, sub, ...(nocache ? { nocache: true } : {}) }),
+    })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
+    hourlyCache.set(key, { data: body, at: Date.now() })
+    if (hourlyCache.size > 30) hourlyCache.delete(hourlyCache.keys().next().value)
+    return body
+  })()
+  inflight.set(key, p)
+  p.then(() => {}, () => {}).finally(() => { if (inflight.get(key) === p) inflight.delete(key) })
+  return p
+}
+
+// Fetch the other stores for this day in the background (skips any already fresh or on the way).
+function prefetchStores(date, sub) {
+  for (const [s] of HOURLY_STORES) {
+    if (s === (sub || '')) continue
+    const key = cacheKey(date, s)
+    if (!isFresh(hourlyCache.get(key), date) && !inflight.has(key)) fetchHourly(date, s).catch(() => {})
+  }
+}
+
 export function useD2CHourly(date, sub) {
-  const [state, setState] = useState({ loading: true, error: null, data: null })
+  const [state, setState] = useState(() => {
+    const hit = hourlyCache.get(cacheKey(date, sub))
+    return hit ? { loading: false, error: null, data: hit.data, at: hit.at } : { loading: true, error: null, data: null }
+  })
   const seq = useRef(0)
-  const load = useCallback(async (nocache = false) => {
+  // force: skip the browser cache (auto-refresh); nocache: also skip the API cache (Refresh button).
+  const load = useCallback(async ({ force = false, nocache = false } = {}) => {
     const my = ++seq.current
+    const hit = hourlyCache.get(cacheKey(date, sub))
+    if (hit && !nocache) {
+      setState({ loading: false, error: null, data: hit.data, at: hit.at })
+      if (!force && isFresh(hit, date)) { prefetchStores(date, sub); return }
+    }
     setState(s => ({ ...s, loading: true, error: null }))
     try {
-      const res = await authFetch(`${API}/api/bq`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phase: 'd2c_hourly', date, sub, ...(nocache ? { nocache: true } : {}) }),
-      })
-      const body = await res.json().catch(() => ({}))
+      const body = await fetchHourly(date, sub, nocache)
       if (my !== seq.current) return
-      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
-      setState({ loading: false, error: null, data: body, at: Date.now() })
+      setState({ loading: false, error: null, data: body, at: hourlyCache.get(cacheKey(date, sub))?.at || Date.now() })
+      prefetchStores(date, sub)
     } catch (e) {
       if (my === seq.current) setState(s => ({ ...s, loading: false, error: String(e.message || e) }))
     }
@@ -91,11 +132,11 @@ export function useD2CHourly(date, sub) {
   const isToday = date === todayIST()
   useEffect(() => {
     if (!isToday) return undefined
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, REFRESH_MS)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load({ force: true }) }, REFRESH_MS)
     return () => clearInterval(t)
   }, [isToday, load])
 
-  return { ...state, reload: () => load(true) }
+  return { ...state, reload: () => load({ nocache: true }) }
 }
 
 // Today only: where the day lands if the rest of it runs at yesterday's pattern (yesterday's full day × today/yesterday so far).
@@ -141,7 +182,9 @@ export function publishHourlyStatus(next) {
 export const useHourlyStatus = () => useSyncExternalStore(f => { statusSubs.add(f); return () => statusSubs.delete(f) }, () => status)
 
 // The app header's Refresh and the channel strip's Export (desktop) act on the page that is open: it registers its handlers here.
-let actions = { reload: null, exportCsv: null }
-export function registerHourlyActions(next) { actions = { ...actions, ...next }; return () => { actions = { reload: null, exportCsv: null } } }
+let actions = { reload: null, exportCsv: null, ask: null }
+export function registerHourlyActions(next) { actions = { ...actions, ...next }; return () => { actions = { reload: null, exportCsv: null, ask: null } } }
 export const reloadHourly = () => actions.reload?.()
 export const exportHourly = () => actions.exportCsv?.()
+export const askHourly = () => actions.ask?.()
+export const canAskHourly = () => !!actions.ask

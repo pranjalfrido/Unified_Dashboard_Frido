@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { shapeHourly } from '../../../../../api/_d2cHourly.js'
 import { hourRows } from '../hourlyModel.js'
-import { heroView, kpiStrip, chartSeries, hourTable, moverItems, topMovers, mixView, mixSentence, trafficView, paymentMixView, bestView, productTable, restOfDay, hourlyCsv, ptText } from './desktopModel.js'
+import { heroView, kpiStrip, chartSeries, hourTable, moverItems, moverMethod, topMovers, mixView, mixSentence, trafficView, paymentMixView, bestView, productTable, restOfDay, hourlyCsv, ptText } from './desktopModel.js'
 
 // Same fixture as hourlyInsights.test.js: today = 26 Dec, synced up to 13:03 IST. Today so far 125; yesterday at the
 // same minute 100, yesterday full day 300, so pace = 1.25 and the projection is 375.
@@ -117,6 +117,13 @@ describe('top movers', () => {
     expect(m.growing[0].isNew).toBe(true)
     expect(m.falling.map(x => x.key)).toEqual(['OLD'])
     expect(m.growing[0].bar).toBe(1)
+  })
+  it('footer line says how each list is worked out', () => {
+    expect(moverMethod(data, 'products')).toMatch(/^Change = product sales per variant \(SKU\) till 1:03 PM minus yesterday up to the same minute\. "new" = no sales yesterday by this time\. Top 5 rises/)
+    expect(moverMethod(data, 'hours')).toMatch(/finished hour's revenue minus the same hour yesterday \(the hour still filling is left out\)/)
+    expect(moverMethod(data, 'sources')).toMatch(/^Change = revenue by traffic source till 1:03 PM minus yesterday up to the same minute/)
+    expect(moverMethod(past, 'products')).toMatch(/per variant \(SKU\) minus 23 Dec \(full day\)\. "new" = no sales on 23 Dec\./)
+    expect(moverMethod(past, 'hours')).toMatch(/the same hour on 23 Dec\. Top 5/)
   })
   it('hours use finished hours only', () => {
     expect(moverItems(data, rows, 'hours').some(x => x.key === 13)).toBe(false)
