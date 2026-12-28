@@ -49,3 +49,32 @@ export function HourlyStatus() {
   if (!s.cutoff) return null
   return <span className="hrh-st live" title="Shopify syncs every 30–40 minutes; this page refreshes every 5 minutes"><style>{CSS}</style><i />Live · {istClock(s.cutoff)}</span>
 }
+
+// ── Phone header (MobilePageHeader via the app's H()), same as Sales › D2C on a phone: "Sales · D2C", the date pill,
+// ⋯ (Refresh / Export / Ask NavAI), channel chips with D2C active and the Overall / MyFrido / Mobility sub-tabs (the store).
+export function HourlyPhoneDatePill() {
+  const { date, today, isToday, setDate } = useHourlyParams()
+  const ref = useRef(null)
+  return (
+    <label className="mph-pill" title="Pick a day" style={{ position: 'relative', cursor: 'pointer' }}>
+      {isToday ? `Today · ${shortDate(date)}` : shortDate(date)}
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      <input ref={ref} type="date" aria-label="Day" value={date} max={today} min="2024-01-01"
+        onClick={() => { try { ref.current?.showPicker?.() } catch { /* older browsers open on focus */ } }}
+        onChange={e => e.target.value && setDate(e.target.value)}
+        style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer' }} />
+    </label>
+  )
+}
+
+export function HourlyPhoneHeader({ H, chips, onChip, menuItems = [] }) {
+  const { store, setStore } = useHourlyParams()
+  const sub = store ? `D2C · ${store}` : 'D2C'
+  return H({
+    title: 'Sales', sub, date: <div className="tnav-right"><HourlyPhoneDatePill /></div>,
+    menu: { title: 'Hourly sales', items: menuItems },
+    chips, activeChip: 'shopify', onChip,
+    subTabs: [{ id: 'overall', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }],
+    activeSub: store || 'overall', onSub: id => setStore(id === 'overall' ? '' : id),
+  })
+}
