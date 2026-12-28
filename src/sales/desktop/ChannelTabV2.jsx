@@ -14,6 +14,7 @@ import DetailSection from './DetailSection.jsx'
 import SalesActions from '../SalesActions.jsx'
 import { useSalesActions } from '../useSalesActions.js'
 import HourlyLink from '../d2c/hourly/HourlyLink.jsx'
+import IntlDesktop from '../international/desktop/IntlDesktopV2.jsx'
 import { SV2_CSS, Delta } from './ui.jsx'
 import { pctChange } from '../../responsive/format.js'
 import { titleCase } from './overallV2Data.js'
@@ -112,8 +113,7 @@ export default function ChannelTabV2({ id, data, filters, prevState, logos, subT
       <div className="sv2 page">
         <style>{SV2_CSS}{CSS}</style>
         <SubRow subTabs={subTabs} onOpenAnalysis={onOpenAnalysis} />
-        <section className="card pend" aria-label="International sales"><h3>International sales · calculation pending</h3>
-          <p>International orders are {fmt(data.international?.totals?.rev || 0)} in this range ({(data.international?.totals?.orders || 0).toLocaleString('en-IN')} orders). They are not part of the D2C total; the revenue, return and cost rules for them are still being decided, so no analysis is shown yet.</p></section>
+        <IntlDesktop start={filters.start} end={filters.end} />
       </div>
     )
   }

@@ -77,6 +77,7 @@ export const PHASE_RULES = {
     pnl_margin:   [ ADS, PNL ],
     pnl_detail:   [ PNL ],
     d2c_hourly:   [ 'overview', SALES ],   // Sales > D2C > Today's hourly sales (linked from the Overview D2C row)
+    intl_sales:   [ 'sales', 'sales:international' ],   // Sales > International (its own tab key)
   },
 }
 export const BQ_NO_PHASE = [ PNL ]

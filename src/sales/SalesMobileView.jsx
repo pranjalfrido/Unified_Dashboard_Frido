@@ -18,6 +18,7 @@ import GrossFlowMobile from './GrossFlowMobile.jsx'
 import { rsTotal as fmtD } from '../responsive/phoneMoney.js'
 import SalesActions from './SalesActions.jsx'
 import { useSalesActionsContext } from './useSalesActions.js'
+import IntlMobile from './international/IntlMobile.jsx'
 
 // Sales tab below 1024px (docs/responsive/SALES_MOBILE_REDESIGN_PROMPT.md). Display only: every
 // value comes in from the channel tab, which computes it exactly as its desktop view does; this
@@ -266,6 +267,7 @@ export default function SalesMobileView({ channel, metrics, trendRows, start, en
   const actions = useSalesActionsContext()
   const cfg = SALES_MOBILE[channel]
   if (!cfg) return null
+  if (channel === 'international') return <IntlMobile start={start} end={end} />
   if (cfg.placeholder) {
     return (
       <div className="sales-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
