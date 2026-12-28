@@ -1,69 +1,69 @@
 {
- "generatedAt": "2026-12-28T07:33:16.377Z",
+ "generatedAt": "2026-12-28T08:32:55.456Z",
  "files": {
   "inv-data-7d.json": {
-   "asOf": "2026-12-28T07:18:51.025Z",
+   "asOf": "2026-12-28T08:18:38.970Z",
    "d2cUnits365AsOf": "2026-12-26T21:18:39.801Z",
-   "lastSnapshotUpdated": "2026-12-28T06:44:53.874Z"
+   "lastSnapshotUpdated": "2026-12-28T07:44:53.795Z"
   },
   "inv-data-15d.json": {
-   "asOf": "2026-12-28T07:18:51.682Z",
+   "asOf": "2026-12-28T08:18:39.489Z",
    "d2cUnits365AsOf": "2026-12-26T21:18:39.801Z",
-   "lastSnapshotUpdated": "2026-12-28T06:44:53.874Z"
+   "lastSnapshotUpdated": "2026-12-28T07:44:53.795Z"
   },
   "inv-data-30d.json": {
-   "asOf": "2026-12-28T07:18:52.270Z",
+   "asOf": "2026-12-28T08:18:39.968Z",
    "d2cUnits365AsOf": "2026-12-26T21:18:39.801Z",
-   "lastSnapshotUpdated": "2026-12-28T06:44:53.874Z"
+   "lastSnapshotUpdated": "2026-12-28T07:44:53.795Z"
   },
   "sales-alloc-data.json": {
-   "asOf": "2026-12-28T07:21:50.776Z"
+   "asOf": "2026-12-28T08:21:36.087Z"
   },
   "inward-data.json": {
-   "asOf": "2026-12-28T07:22:11.524Z"
+   "asOf": "2026-12-28T08:21:56.295Z"
   },
   "logistics-data.json": {
-   "asOf": "2026-12-28T07:22:23.907Z"
+   "asOf": "2026-12-28T08:22:07.493Z"
   },
   "logistics-data-cod.json": {
-   "asOf": "2026-12-28T07:22:23.928Z"
+   "asOf": "2026-12-28T08:22:07.513Z"
   },
   "logistics-data-prepaid.json": {
-   "asOf": "2026-12-28T07:22:23.938Z"
+   "asOf": "2026-12-28T08:22:07.520Z"
   },
   "logistics-data-forward.json": {
-   "asOf": "2026-12-28T07:22:23.955Z"
+   "asOf": "2026-12-28T08:22:07.533Z"
   },
   "logistics-data-reverse.json": {
-   "asOf": "2026-12-28T07:22:23.969Z"
+   "asOf": "2026-12-28T08:22:07.545Z"
   },
   "logistics-cost-data.json": {
    "asOf": "2026-12-28T03:57:44.784Z",
    "heavyAsOf": "2026-12-24T21:34:05.333Z"
   },
   "ads-data.json": {
-   "asOf": "2026-12-28T07:27:29.697Z"
+   "asOf": "2026-12-28T08:27:14.022Z"
   },
   "pnl-data.json": {
-   "asOf": "2026-12-28T07:27:47.031Z"
+   "asOf": "2026-12-28T08:27:36.836Z"
   },
   "pnl-data-lastmonth.json": {
-   "asOf": "2026-12-28T07:28:10.036Z"
+   "asOf": "2026-12-28T08:28:00.495Z"
   },
   "sales-data.json": {
-   "asOf": "2026-12-28T07:27:47.031Z"
+   "asOf": "2026-12-28T08:27:36.836Z"
   },
   "sales-data-lastmonth.json": {
-   "asOf": "2026-12-28T07:28:10.036Z"
+   "asOf": "2026-12-28T08:28:00.495Z"
   },
   "sales-data-noads.json": {
-   "asOf": "2026-12-28T07:27:47.031Z"
+   "asOf": "2026-12-28T08:27:36.836Z"
   },
   "sales-data-lastmonth-noads.json": {
-   "asOf": "2026-12-28T07:28:10.036Z"
+   "asOf": "2026-12-28T08:28:00.495Z"
   },
   "alerts-data.json": {
-   "generatedAt": "2026-12-28T07:22:43.295Z"
+   "generatedAt": "2026-12-28T08:22:30.705Z"
   },
   "alerts-phase2.json": {
    "generatedAt": "2026-12-26T21:22:45.089Z",
@@ -71,30 +71,30 @@
    "targetsComputedAt": "2026-12-26T21:22:45.089Z"
   },
   "customer-data.json": {
-   "asOf": "2026-12-28T07:22:29.586Z"
+   "asOf": "2026-12-28T08:22:16.792Z"
   },
   "return-analysis-data.json": {
-   "asOf": "2026-12-28T07:22:38.424Z"
+   "asOf": "2026-12-28T08:22:25.664Z"
   },
   "oos-data.json": {
-   "asOf": "2026-12-28T07:22:43.139Z",
-   "views.{}.generatedAt": "2026-12-28T07:22:43.139Z"
+   "asOf": "2026-12-28T08:22:30.577Z",
+   "views.{}.generatedAt": "2026-12-28T08:22:30.577Z"
   },
   "logistics-data-forward-cod.json": {
-   "asOf": "2026-12-28T07:22:23.976Z"
+   "asOf": "2026-12-28T08:22:07.550Z"
   },
   "logistics-data-forward-prepaid.json": {
-   "asOf": "2026-12-28T07:22:23.985Z"
+   "asOf": "2026-12-28T08:22:07.556Z"
   },
   "logistics-data-reverse-cod.json": {
-   "asOf": "2026-12-28T07:22:23.997Z"
+   "asOf": "2026-12-28T08:22:07.563Z"
   },
   "logistics-data-reverse-prepaid.json": {
-   "asOf": "2026-12-28T07:22:23.997Z"
+   "asOf": "2026-12-28T08:22:07.564Z"
   },
   "actions-summary.json": {
-   "asOf": "2026-12-28T07:27:47.031Z",
-   "generatedAt": "2026-12-28T07:33:14.705Z"
+   "asOf": "2026-12-28T08:27:36.836Z",
+   "generatedAt": "2026-12-28T08:32:54.111Z"
   }
  }
 }
