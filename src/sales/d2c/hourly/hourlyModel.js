@@ -139,3 +139,9 @@ export function publishHourlyStatus(next) {
   statusSubs.forEach(f => f())
 }
 export const useHourlyStatus = () => useSyncExternalStore(f => { statusSubs.add(f); return () => statusSubs.delete(f) }, () => status)
+
+// The app header's Refresh and the channel strip's Export (desktop) act on the page that is open: it registers its handlers here.
+let actions = { reload: null, exportCsv: null }
+export function registerHourlyActions(next) { actions = { ...actions, ...next }; return () => { actions = { reload: null, exportCsv: null } } }
+export const reloadHourly = () => actions.reload?.()
+export const exportHourly = () => actions.exportCsv?.()
