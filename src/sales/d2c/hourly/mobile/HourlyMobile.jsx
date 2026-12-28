@@ -207,24 +207,24 @@ function Payment({ data }) {
   )
 }
 
-// ── Top products: variants / families, tap a variant for hourly sales and stock ─────────────────────────────────────
+// ── Top products: Products (= product families, the default) / Variants, tap a variant for hourly sales and stock ───
 function Products({ data, onOpenProduct }) {
-  const [mode, setMode] = useState('variants')
+  const [mode, setMode] = useState('families')
   const [all, setAll] = useState(false)
   const t = useMemo(() => productTable(data, mode), [data, mode])
   const b = useMemo(() => bestView(data), [data])
   const shown = all ? t.rows : t.rows.slice(0, 8)
   const v = mode === 'variants'
   return (
-    <Card title={`Top products${data.isToday ? ' today' : ''}`} right={<SegmentToggle label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[{ id: 'variants', label: 'Variants' }, { id: 'families', label: 'Families' }]} />}
+    <Card title={`Top products${data.isToday ? ' today' : ''}`} right={<SegmentToggle label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[{ id: 'families', label: 'Products' }, { id: 'variants', label: 'Variants' }]} />}
       sub={<>{fmt(data.productTotals?.value || 0)} product sales · <span style={{ color: M.down }}>{b.fell} fell</span> · <span style={{ color: M.up }}>{b.grew} grew</span> <InfoPopover title="Product sales" text={PRODUCT_SALES_TEXT} /></>}>
       {shown.map((p, i) => (
         <CompactRankRow key={p.key} name={v && p.variant ? `${p.name} · ${p.variant}` : p.name} value={fmt(p.value)} pct={`${p.share.toFixed(1)}%`} delta={p.isNew ? null : p.delta} noBar lines={2} last={i === shown.length - 1}
           onClick={v ? () => onOpenProduct(p) : undefined}
-          sub={v ? `${fmtN(p.units)} units${p.peak != null ? ` · peak ${hourRange(p.peak)}` : ''}` : `${p.variants} variants · ${fmtN(p.units)} units`} />
+          sub={v ? `${fmtN(p.units)} units${p.peak != null ? ` · peak ${hourRange(p.peak)}` : ''}` : `${p.variants} ${p.variants === 1 ? 'variant' : 'variants'} · ${fmtN(p.units)} units`} />
       ))}
       {t.rows.length === 0 && <div style={{ ...muted, padding: '8px 0' }}>No products sold yet.</div>}
-      {t.rows.length > 8 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show top 8' : `Show all ${t.rows.length} ${v ? 'products' : 'families'}`}</ShowAllButton>}
+      {t.rows.length > 8 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show top 8' : `Show all ${t.rows.length} ${v ? 'variants' : 'products'}`}</ShowAllButton>}
     </Card>
   )
 }
