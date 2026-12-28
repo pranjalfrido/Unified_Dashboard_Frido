@@ -18,7 +18,6 @@ import GrossFlowMobile from './GrossFlowMobile.jsx'
 import { rsTotal as fmtD } from '../responsive/phoneMoney.js'
 import SalesActions from './SalesActions.jsx'
 import { useSalesActionsContext } from './useSalesActions.js'
-import HourlyEntry from './d2c/hourly/HourlyEntry.jsx'
 
 // Sales tab below 1024px (docs/responsive/SALES_MOBILE_REDESIGN_PROMPT.md). Display only: every
 // value comes in from the channel tab, which computes it exactly as its desktop view does; this
@@ -294,7 +293,6 @@ export default function SalesMobileView({ channel, metrics, trendRows, start, en
   // One column at every width below 1024px; tablets get wider cards and a 4-up tile grid.
   return (
     <div className="sales-mobile ov-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      {channel === 'all' && <HourlyEntry variant="row" />}
       <MasterTrendCard key={channel} metrics={tiles} rawRows={trendRows || []} groupTrend={groupSumTrend} start={start} end={end} layout={layout} fillLast
         note={data.note || par?.partialNote || par?.mobNote || par?.cfg?.cmpNote ? <div style={{ display: 'grid', gap: 6 }}>
           {data.note && <InfoStrip text={data.note} detail={data.noteDetail} />}
