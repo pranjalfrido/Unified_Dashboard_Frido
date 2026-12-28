@@ -38,9 +38,9 @@ const CSS = `
 .hrv .hc .leg i.pj{border-top:3px dotted rgba(31,90,61,.6)}
 .hrv .hc .lab .warn{color:#b7791f;text-transform:none;letter-spacing:0;font-weight:600}
 .hrv .mv .foot2 .btn{white-space:nowrap;flex:none}.hrv .mv .foot2 .m{line-height:1.5}
-.hrv .hc .kpis{margin-top:4px}.hrv .hc .kpi{padding-bottom:4px}
-.hrv .tw{max-height:430px;overflow:auto;scrollbar-width:thin}
-.hrv .ht tbody td,.hrv .ht tfoot td,.hrv .ht thead th{padding-top:6px;padding-bottom:6px}
+
+.hrv .tw{max-height:404px;overflow:auto;scrollbar-width:thin}
+
 .hrv .ht thead th{position:sticky;top:0;z-index:2}
 .hrv .ht tfoot td{position:sticky;bottom:0;background:#f3f6f4;font-weight:700;border-top:1px solid #e3e9e5;z-index:2}
 .hrv .ht tr.now td{background:#f1f8f4}
