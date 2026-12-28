@@ -8,7 +8,7 @@ import Info, { INFO_CSS } from '../../../overview/desktop/InfoTip.jsx'
 import ExportButton from '../../../shell/ExportButton.jsx'
 import { Delta, Seg, Modal } from '../../desktop/ui.jsx'
 import { useIntlSales, prefetchIntl, storeColour, shareOf } from '../intlModel.js'
-import { heroModel, insights, countryPanel, monthlyModel, statTiles, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1 } from './model.js'
+import { heroModel, insights, countryPanel, monthlyModel, dailyModel, DAILY_MAX_DAYS, daysBetween, statTiles, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1 } from './model.js'
 import { T } from './thresholds.js'
 import { IX_CSS } from './css.js'
 
@@ -46,7 +46,7 @@ function Page({ data, attRef, stale }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: stale ? 0.6 : 1, transition: 'opacity .15s' }}>
       <Hero data={data} today={today} />
-      <Monthly data={data} />
+      <Monthly data={data} today={today} />
       <Stores data={data} />
       <div className="g16">
         <Products data={data} />
@@ -104,23 +104,38 @@ function Hero({ data, today }) {
 }
 
 // ── 2. Monthly sales by store ────────────────────────────────────────────────────────────────────────────────────────
-function Monthly({ data }) {
+function Monthly({ data, today }) {
   const [metric, setMetric] = useState('ex')
-  const [months, setMonths] = useState(18)
+  // Daily (the selected period, like the other channel tabs) is the default for ranges up to ~3 months, e.g. MTD.
+  const rangeKey = `${data.start}|${data.end}`
+  const canDaily = daysBetween(data.start, data.end) + 1 <= DAILY_MAX_DAYS
+  const [pick, setPick] = useState({ key: rangeKey, v: null })
+  const view = pick.key === rangeKey && pick.v && (pick.v !== 'daily' || canDaily) ? pick.v : canDaily ? 'daily' : '18'
+  const setView = v => setPick({ key: rangeKey, v })
+  const months = view === 'daily' ? 18 : Number(view)
   const [hover, setHover] = useState(null)
   const m = useMemo(() => monthlyModel(data, { metric, months }), [data, metric, months])
   const tiles = useMemo(() => statTiles(data), [data])
   const val = v => (metric === 'orders' ? fmtN(v) : fmt(v))
+  const toggles = (
+    <div className="tg">
+      <Seg label="Measure" value={metric} onChange={setMetric} options={[['ex', 'Revenue'], ['orders', 'Orders']]} />
+      <Seg label="View" value={view} onChange={setView} options={[...(canDaily ? [['daily', 'Daily']] : []), ['18', '18 months'], ['12', '12 months']]} />
+    </div>
+  )
+  const tileRow = tiles.length > 0 && (
+    <div className="tiles">{tiles.map(t => (
+      <div className="tile" key={t.key}><div className={`tv ${t.tone}`}>{t.value}</div><div className="tt" title={t.title}>{t.title}</div><div className="ts" title={t.sub}>{t.sub}</div></div>
+    ))}</div>
+  )
+  if (view === 'daily') return <DailyChart data={data} today={today} metric={metric} val={val} toggles={toggles} tileRow={tileRow} />
   const lastIn = [...m.rows].reverse().find(r => r.inRange)
   const hv = hover && m.rows.find(r => r.mon === hover)
   return (
     <section className="card" aria-label="Monthly sales by store">
       <div className="ct">
         <div><h3>Monthly sales by store</h3><span className="s">without VAT, each month at its own rate · the selected period in full colour</span></div>
-        <div className="tg">
-          <Seg label="Measure" value={metric} onChange={setMetric} options={[['ex', 'Revenue'], ['orders', 'Orders']]} />
-          <Seg label="Months" value={String(months)} onChange={v => setMonths(Number(v))} options={[['18', '18 months'], ['12', '12 months']]} />
-        </div>
+        {toggles}
       </div>
       <div className="ch" role="img" aria-label={`Monthly ${metric === 'orders' ? 'orders' : 'revenue'} by store, ${m.rows[0]?.label} to ${m.rows[m.rows.length - 1]?.label}`} onMouseLeave={() => setHover(null)}>
         {m.rows.map((r, idx) => {
@@ -146,11 +161,56 @@ function Monthly({ data }) {
         {m.peak && m.peak.total > 0 && <span>Peak {m.peak.label} · {fmt(m.peak.ex)} · {fmtN(m.peak.orders)} orders</span>}
       </div>
       <div className="hov" aria-live="polite">{hv ? <><b>{hv.label}{hv.partial ? ' (so far)' : ''}</b> · {fmt(hv.ex)} · {fmtN(hv.orders)} orders{m.stores.filter(s => hv.by[s] > 0).map(s => ` · ${s} ${val(hv.by[s])}`).join('')}</> : <span className="m">Hover a month for its stores.</span>}</div>
-      {tiles.length > 0 && (
-        <div className="tiles">{tiles.map(t => (
-          <div className="tile" key={t.key}><div className={`tv ${t.tone}`}>{t.value}</div><div className="tt" title={t.title}>{t.title}</div><div className="ts" title={t.sub}>{t.sub}</div></div>
-        ))}</div>
-      )}
+      {tileRow}
+    </section>
+  )
+}
+
+// Daily view: one stacked bar per day of the selected period; the dashed line is the previous period, day by day.
+function DailyChart({ data, today, metric, val, toggles, tileRow }) {
+  const [hover, setHover] = useState(null)
+  const m = useMemo(() => dailyModel(data, { metric, today }), [data, metric, today])
+  const n = m.rows.length
+  const step = Math.max(1, Math.ceil(n / 16))
+  const last = m.rows[n - 1]
+  const hv = hover && m.rows.find(r => r.d === hover)
+  const prevName = rangeText(data.prevStart, data.prevEnd)
+  const pts = m.rows.map((r, i) => (r.prev == null ? null : `${((i + 0.5) / n * 100).toFixed(2)},${(100 - r.prev / m.max * 100).toFixed(2)}`)).filter(Boolean).join(' ')
+  return (
+    <section className="card" aria-label="Daily sales by store">
+      <div className="ct">
+        <div><h3>Daily sales by store</h3><span className="s">without VAT, each day at its month&apos;s rate · {rangeText(data.start, data.end)}{m.hasPrev ? ` · dashed line: ${prevName}` : ''}</span></div>
+        {toggles}
+      </div>
+      <div className="ch" role="img" aria-label={`Daily ${metric === 'orders' ? 'orders' : 'revenue'} by store, ${rangeText(data.start, data.end)}, with ${prevName} as a dashed line`} onMouseLeave={() => setHover(null)}>
+        {m.rows.map((r, idx) => {
+          const edge = idx >= n - 2 ? { left: 'auto', right: 0, transform: 'none' } : idx <= 1 ? { left: 0, transform: 'none' } : null
+          const hPct = r.total / m.max * 100
+          const label = (r === m.peak || r === last) && r.total > 0
+          return (
+            <div key={r.d} className={`c${r.partial ? ' mu' : ''}`} onMouseEnter={() => setHover(r.d)}>
+              {label && <span className="vl" style={{ bottom: `calc(${hPct}% + 4px)`, ...edge }}>{val(r.total)}{r.partial ? ' so far' : ''}</span>}
+              <div className="st" style={{ height: `${hPct}%` }}>
+                {m.stores.map(s => r.by[s] > 0 && <i key={s} style={{ height: `${r.by[s] / (r.total || 1) * 100}%`, background: storeColour(s) }} />)}
+              </div>
+            </div>
+          )
+        })}
+        {m.hasPrev && pts && (
+          <svg className="pv" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={pts} fill="none" stroke="#9aa39e" strokeWidth="2" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          </svg>
+        )}
+      </div>
+      <div className="xl" aria-hidden="true">{m.rows.map((r, i) => <span key={r.d}>{i % step === 0 || i === n - 1 ? (n > 20 ? Number(r.d.slice(8)) : r.label) : ''}</span>)}</div>
+      <div className="lg">
+        {m.stores.map(s => <span key={s}><i style={{ background: storeColour(s) }} />{s}</span>)}
+        {m.hasPrev && <span><i className="pl" />{prevName}</span>}
+        <span className="sp" />
+        {m.peak && m.peak.total > 0 && <span>Best day {m.peak.label} · {fmt(m.peak.ex)} · {fmtN(m.peak.orders)} orders</span>}
+      </div>
+      <div className="hov" aria-live="polite">{hv ? <><b>{hv.label}{hv.partial ? ' (so far)' : ''}</b> · {fmt(hv.ex)} · {fmtN(hv.orders)} orders{m.stores.filter(s => hv.by[s] > 0).map(s => ` · ${s} ${val(hv.by[s])}`).join('')}{hv.prev != null && m.hasPrev ? ` · ${dayLabel(hv.prevD)}: ${val(hv.prev)}` : ''}</> : <span className="m">Hover a day for its stores and the same day of {prevName}.</span>}</div>
+      {tileRow}
     </section>
   )
 }

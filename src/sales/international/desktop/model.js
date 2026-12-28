@@ -122,6 +122,32 @@ export function monthlyModel(data, { metric = 'ex', months = 18 } = {}) {
   const peak = rows.reduce((a, r) => (r.total > (a?.total || 0) ? r : a), null)
   return { rows, stores: storesSeen, max, peak, live: liveTags(data, all, storesSeen) }
 }
+// Daily view of the same chart (the selected period, one bar per day, stacked by store), like the other channel tabs'
+// daily chart. prev = the previous period's total on the matching day (day 1 with day 1 …), drawn as a dashed line.
+export const DAILY_MAX_DAYS = 92
+const addDaysIso = (iso, k) => new Date(utc(iso) + k * 86400000).toISOString().slice(0, 10)
+export function dailyModel(data, { metric = 'ex', today = null } = {}) {
+  const cur = data.daily || [], prv = data.prevDaily || []
+  const nDays = daysBetween(data.start, data.end) + 1
+  const v = x => (metric === 'orders' ? x.orders : x.ex)
+  const stores = [...STORE_ORDER, ...cur.map(x => x.store)].filter((s, i, a) => a.indexOf(s) === i && cur.some(x => x.store === s && v(x) > 0))
+  const prevTot = d => prv.filter(x => x.d === d).reduce((a, x) => a + v(x), 0)
+  const rows = Array.from({ length: Math.max(0, nDays) }, (_, i) => {
+    const d = addDaysIso(data.start, i)
+    const day = cur.filter(x => x.d === d)
+    const by = Object.fromEntries(stores.map(s => [s, day.filter(x => x.store === s).reduce((a, x) => a + v(x), 0)]))
+    const prevD = data.prevStart ? addDaysIso(data.prevStart, i) : null
+    return {
+      d, label: dayLabel(d), by, total: Object.values(by).reduce((a, x) => a + x, 0),
+      ex: day.reduce((a, x) => a + x.ex, 0), orders: day.reduce((a, x) => a + x.orders, 0),
+      prevD, prev: prevD && prevD <= (data.prevEnd || prevD) ? prevTot(prevD) : null, partial: !!today && d >= today,
+    }
+  })
+  const max = Math.max(1, ...rows.map(r => r.total), ...rows.map(r => r.prev || 0))
+  const peak = rows.reduce((a, r) => (!r.partial && r.total > (a?.total || 0) ? r : a), null)
+  return { rows, stores, max, peak, hasPrev: prv.some(x => v(x) > 0) }
+}
+
 // "<store> live": the store's first month with sales after liveGapMonths+ empty months (or its first sale ever), in the window.
 export function liveTags(data, months, stores) {
   const tags = {}

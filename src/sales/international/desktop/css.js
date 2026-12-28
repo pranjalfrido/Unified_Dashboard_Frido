@@ -40,6 +40,8 @@ export const IX_CSS = `
 .ix .lg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:var(--mu)}.ix .lg .sp{flex:1}
 .ix .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .ix .hov{min-height:18px;font-size:12px;color:var(--tx);margin-top:4px}
+.ix .ch .pv{position:absolute;left:0;right:0;top:26px;bottom:0;width:100%;height:calc(100% - 26px);pointer-events:none;overflow:visible}
+.ix .lg i.pl{width:16px;height:0;border-radius:0;border-top:2px dashed #9aa39e;background:none}
 .ix .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
 .ix .tile{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;min-width:0}
 .ix .tile .tv{font-size:20px;font-weight:700;letter-spacing:-.02em}.ix .tile .tv.good{color:var(--up)}.ix .tile .tv.bad{color:var(--dn)}.ix .tile .tv.warn{color:var(--am)}

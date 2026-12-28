@@ -109,7 +109,8 @@ export const INTL_QUERIES = {
     FROM l WHERE p IS NOT NULL GROUP BY 1, 2, 3, 4`,
   monthly: `SELECT FORMAT_DATE('%Y-%m', d) AS mon, store, SUM(IF(${ACTIVE}, ex_inr, 0)) AS ex, COUNT(DISTINCT IF(${ACTIVE}, oid, NULL)) AS orders
     FROM l WHERE d >= @ts AND d <= @e GROUP BY 1, 2`,
-  daily: `SELECT d, store, SUM(IF(${ACTIVE}, ex_inr, 0)) AS ex, COUNT(DISTINCT IF(${ACTIVE}, oid, NULL)) AS orders FROM l WHERE p = 'cur' GROUP BY 1, 2`,
+  // Both periods, so the daily chart can draw the previous period as a dashed line.
+  daily: `SELECT p, d, store, SUM(IF(${ACTIVE}, ex_inr, 0)) AS ex, COUNT(DISTINCT IF(${ACTIVE}, oid, NULL)) AS orders FROM l WHERE p IS NOT NULL GROUP BY 1, 2, 3`,
   products: `, names AS (SELECT UPPER(TRIM(sku)) AS sku, ARRAY_AGG(item_name ORDER BY order_date DESC LIMIT 1)[OFFSET(0)] AS nm FROM ${SHOP} WHERE sku IS NOT NULL AND TRIM(sku) != '' GROUP BY 1)
     SELECT COALESCE(l.sku, l.nm, '(no SKU)') AS k, ANY_VALUE(l.sku) AS sku, COALESCE(ANY_VALUE(l.nm), ANY_VALUE(n.nm)) AS nm, ANY_VALUE(im.Category_Name) AS cat,
       STRING_AGG(DISTINCT l.store, ', ') AS stores,
@@ -182,7 +183,8 @@ export function shapeIntl(v, r) {
     totals: { cur: tot('cur'), prev: tot('prev') },
     stores,
     monthly: (r.monthly || []).map(x => ({ mon: x.mon, store: x.store, ex: n(x.ex), orders: n(x.orders) })),
-    daily: (r.daily || []).map(x => ({ d: day(x.d), store: x.store, ex: n(x.ex), orders: n(x.orders) })),
+    daily: (r.daily || []).filter(x => x.p == null || x.p === 'cur').map(x => ({ d: day(x.d), store: x.store, ex: n(x.ex), orders: n(x.orders) })),
+    prevDaily: (r.daily || []).filter(x => x.p === 'prev').map(x => ({ d: day(x.d), store: x.store, ex: n(x.ex), orders: n(x.orders) })),
     products: (r.products || []).map(x => ({ key: x.k, sku: x.sku || null, name: x.nm || x.sku || '(no name)', category: x.cat || null, stores: x.stores || '', units: n(x.units), orders: n(x.orders), ex: n(x.ex), prevEx: n(x.prev_ex), prevUnits: n(x.prev_units) })),
     sources: mergeSources(r.sources || []),
     unfulfilled: (r.unfulfilled || []).map(x => ({ store: x.store, orders: n(x.orders), oldest: day(x.oldest), ex: n(x.ex) })),

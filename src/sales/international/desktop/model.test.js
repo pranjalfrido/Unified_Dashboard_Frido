@@ -84,4 +84,23 @@ describe('international desktop model', () => {
   it('names the source that brings most Shopify orders', () => {
     expect(M.sourcesModel(fixture()).insight).toMatch(/^facebook brings 95\.\d% of Shopify sales \(279 of 287 orders\)/)
   })
+
+  it('daily view: one bar per day, stacked by store, previous period matched day by day', () => {
+    const d = M.dailyModel(fixture({
+      daily: [{ d: '2026-12-01', store: 'Shopify US', ex: 50000, orders: 10 }, { d: '2026-12-01', store: 'Shopify UAE', ex: 5000, orders: 1 }, { d: '2026-12-27', store: 'Shopify US', ex: 80000, orders: 16 }],
+      prevDaily: [{ d: '2026-11-04', store: 'Shopify US', ex: 20000, orders: 4 }, { d: '2026-11-30', store: 'Shopify US', ex: 9000, orders: 2 }],
+    }), { today })
+    expect(d.rows).toHaveLength(27)
+    expect(d.stores).toEqual(['Shopify US', 'Shopify UAE'])
+    expect(d.rows[0]).toMatchObject({ d: '2026-12-01', total: 55000, orders: 11, prevD: '2026-11-04', prev: 20000, partial: false })
+    expect(d.rows[0].by).toEqual({ 'Shopify US': 50000, 'Shopify UAE': 5000 })
+    expect(d.rows[1]).toMatchObject({ total: 0, prev: 0 })
+    expect(d.rows[26]).toMatchObject({ prevD: '2026-11-30', prev: 9000 })
+    expect(d.peak.d).toBe('2026-12-27'); expect(d.max).toBe(80000); expect(d.hasPrev).toBe(true)
+    expect(M.dailyModel(fixture({ daily: [{ d: '2026-12-01', store: 'Shopify US', ex: 50000, orders: 10 }] }), { metric: 'orders' }).rows[0].total).toBe(10)
+  })
+  it('daily view: today is marked partial and never the best day', () => {
+    const d = M.dailyModel(fixture({ end: '2026-12-28', daily: [{ d: '2026-12-02', store: 'Shopify US', ex: 100, orders: 1 }, { d: '2026-12-28', store: 'Shopify US', ex: 999, orders: 3 }] }), { today })
+    expect(d.rows.at(-1).partial).toBe(true); expect(d.peak.d).toBe('2026-12-02'); expect(d.hasPrev).toBe(false)
+  })
 })
