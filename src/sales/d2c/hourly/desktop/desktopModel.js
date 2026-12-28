@@ -175,22 +175,25 @@ export function mixSentence(mix, prevNameText) {
   return `${mix.gain ? `${mix.gain.name} gained the most share (${ptText(mix.gain.shareChange)})` : ''}${mix.gain && mix.loss ? '; ' : ''}${mix.loss ? `${mix.loss.name} lost the most (${ptText(mix.loss.shareChange)})` : ''} vs ${prevNameText}.`
 }
 
-export function trafficView(data) {
-  const sv = sourceView(data)
-  const mix = mixView(sv.rows.map(s => ({ key: s.key, name: s.name, rev: s.rev, prevRev: s.prevRev, orders: s.orders, prevOrders: s.prevOrders })), { top: 5, kindPlural: 'sources' })
-  const aovTiles = sv.rows.filter(s => s.orders >= 5).slice(0, 4).map(s => ({ name: s.name, aov: s.aov, low: s.lowAov, gap: sv.d2cAov ? (s.aov / sv.d2cAov - 1) * 100 : null }))
-  // Full table: every source, ranked by revenue, with orders, ₹ change, AOV and order share.
+// Every row of a mix (not just the top N) with orders, ₹ change, AOV (and yesterday's), order share and a low-AOV flag.
+function mixRowsFull(mix, d2cAov) {
   const curOrders = mix.all.reduce((a, x) => a + x.orders, 0), prevOrders = mix.all.reduce((a, x) => a + (x.prevOrders || 0), 0)
-  const lowAt = sv.d2cAov * (1 - T.aovGapPct / 100)
-  const table = mix.all.map(x => {
+  const lowAt = d2cAov * (1 - T.aovGapPct / 100)
+  return mix.all.map(x => {
     const prevAov = x.prevOrders ? x.prevRev / x.prevOrders : null
     return {
       ...x, change: x.rev - x.prevRev, isNew: !x.prevRev && x.rev > 0, ordersDelta: pct(x.orders, x.prevOrders),
       prevAov, aovDelta: prevAov && x.orders ? pct(x.aov, prevAov) : null, low: x.orders >= 5 && x.aov < lowAt,
       orderShare: curOrders ? x.orders / curOrders * 100 : 0, prevOrderShare: prevOrders ? (x.prevOrders || 0) / prevOrders * 100 : null,
-      kind: String(x.key).startsWith('~') ? 'Shopify channel' : 'UTM source',
     }
   })
+}
+
+export function trafficView(data) {
+  const sv = sourceView(data)
+  const mix = mixView(sv.rows.map(s => ({ key: s.key, name: s.name, rev: s.rev, prevRev: s.prevRev, orders: s.orders, prevOrders: s.prevOrders })), { top: 5, kindPlural: 'sources' })
+  const aovTiles = sv.rows.filter(s => s.orders >= 5).slice(0, 4).map(s => ({ name: s.name, aov: s.aov, low: s.lowAov, gap: sv.d2cAov ? (s.aov / sv.d2cAov - 1) * 100 : null }))
+  const table = mixRowsFull(mix, sv.d2cAov).map(x => ({ ...x, kind: String(x.key).startsWith('~') ? 'Shopify channel' : 'UTM source' }))
   // Second sentence: which source moved revenue the most in ₹, and how much of the total change that is.
   const totalChange = table.reduce((a, x) => a + x.change, 0)
   const big = table.length ? table.reduce((a, x) => (Math.abs(x.change) > Math.abs(a.change) ? x : a)) : null
@@ -203,8 +206,26 @@ export function trafficView(data) {
 
 export function paymentMixView(data) {
   const pv = paymentView(data)
-  const mix = mixView(pv.rows.map(p => ({ key: p.key, name: p.key, rev: p.rev, prevRev: p.prevRev, orders: p.orders, prevOrders: p.prevOrders })), { top: 3, kindPlural: 'types' })
-  return { ...mix, sentence: pv.insight }
+  const mix = mixView(pv.rows.map(p => ({ key: p.key, name: p.key, rev: p.rev, prevRev: p.prevRev, orders: p.orders, prevOrders: p.prevOrders, cRev: p.cRev || 0, cOrders: p.cOrders || 0, prevCRev: p.prevCRev || 0, prevCOrders: p.prevCOrders || 0 })), { top: 3, kindPlural: 'types' })
+  const table = mixRowsFull(mix, data.totals.cur.aov).map(x => ({
+    ...x,
+    cancelRate: x.orders ? x.cOrders / x.orders * 100 : null,
+    prevCancelRate: x.prevOrders ? x.prevCOrders / x.prevOrders * 100 : null,
+  }))
+  const get = k => table.find(x => x.key === k)
+  const pre = get('Prepaid'), cod = get('COD'), pcod = get('Partial COD')
+  const p = pn(data)
+  const codLike = [cod, pcod].filter(Boolean)
+  const codOrders = codLike.reduce((a, x) => a + x.orders, 0), codPrev = codLike.reduce((a, x) => a + (x.prevOrders || 0), 0)
+  const allOrders = table.reduce((a, x) => a + x.orders, 0), allPrev = table.reduce((a, x) => a + (x.prevOrders || 0), 0)
+  const codShare = allOrders ? codOrders / allOrders * 100 : 0, codShareP = allPrev ? codPrev / allPrev * 100 : null
+  const tiles = [
+    { key: 'pre', label: 'Prepaid share of orders', value: `${(pre?.orderShare || 0).toFixed(1)}%`, sub: pre?.prevOrderShare == null ? '' : `was ${pre.prevOrderShare.toFixed(1)}%`, delta: pre?.prevOrderShare == null ? null : pre.orderShare - pre.prevOrderShare, unit: 'pts' },
+    { key: 'cod', label: 'COD + partial COD orders', value: fmtN(codOrders), sub: `${codShare.toFixed(1)}% of orders${codShareP == null ? '' : ` · was ${codShareP.toFixed(1)}%`}`, delta: codShareP == null ? null : codShare - codShareP, unit: 'pts', lower: true },
+    { key: 'aov', label: 'AOV: prepaid vs COD', value: pre && cod && cod.aov ? `${sgn((pre.aov / cod.aov - 1) * 100, v => `${v.toFixed(0)}%`)}` : '—', sub: pre && cod ? `${rupees(pre.aov)} vs ${rupees(cod.aov)}` : '' },
+    { key: 'can', label: 'Cancelled so far', value: fmt(table.reduce((a, x) => a + x.cRev, 0)), sub: table.filter(x => x.cOrders).map(x => `${x.name} ${fmtN(x.cOrders)}`).join(' · ') || 'no cancellations', lower: true },
+  ]
+  return { ...mix, sentence: pv.insight, table, tiles, maxShare: Math.max(1, ...table.map(x => x.share)), prevName: p }
 }
 
 // ── Best sellers: top 10 products by product sales (price × qty − item discount), share of all product sales ──
@@ -252,22 +273,39 @@ export function restOfDay(data, rows) {
   if (!proj) return null
   const now = istHour(data.cutoff)
   const r = paceRatio(data)
+  const prevClose = proj.prevClose
   const sum = (a, b) => rows.filter(x => x.hour >= a && x.hour < b).reduce((s, x) => s + x.prevRev, 0)
-  const stretches = [
+  const end = h => (h === 24 ? 'midnight' : hourLabel(h))
+  // Stretches of yesterday from here: the rest of the morning (if any), 12–6 PM and 6 PM–midnight.
+  const defs = [
+    ...(now + 1 < 12 ? [{ key: 'morn', label: `Yesterday ${hourLabel(now + 1)}–12 PM`, from: now + 1, to: 12 }] : []),
     { key: 'aft', label: 'Yesterday 12–6 PM', from: 12, to: 18 },
     { key: 'eve', label: 'Yesterday 6 PM–midnight', from: 18, to: 24 },
-  ].map(s => ({ ...s, value: sum(s.from, s.to), passed: now >= s.to, ahead: sum(Math.max(s.from, now + 1), s.to) }))
-  const prevClose = proj.prevClose
+  ]
+  const stretches = defs.map(s => {
+    const value = sum(s.from, s.to), ahead = sum(Math.max(s.from, now + 1), s.to)
+    return { ...s, value, passed: now >= s.to, ahead, share: prevClose ? value / prevClose * 100 : 0, atPace: ahead * r, range: `${hourLabel(Math.max(s.from, now + 1))}–${end(s.to)}` }
+  })
   const toBeat = Math.max(0, prevClose - data.totals.cur.rev)
-  // Tip: the stretch still ahead that held the most of yesterday's day.
+  // 24 hours of yesterday for the strip: hours behind us, the hour filling now, hours still ahead.
+  const strip = rows.map(x => ({ hour: x.hour, prev: x.prevRev, state: x.hour < now ? 'past' : x.hour === now ? 'now' : 'ahead' }))
+  const aheadHours = strip.filter(x => x.state === 'ahead' && x.prev > 0)
+  const bestAhead = aheadHours.length ? aheadHours.reduce((a, x) => (x.prev > a.prev ? x : a)) : null
+  const aheadTotal = aheadHours.reduce((a, x) => a + x.prev, 0)
   const open = stretches.filter(s => !s.passed && s.ahead > 0).sort((a, b) => b.ahead - a.ahead)[0]
   let tip
   if (open) {
     const share = prevClose ? open.ahead / prevClose * 100 : 0
-    const range = `${hourLabel(Math.max(open.from, now + 1))}–${open.to === 24 ? 'midnight' : hourLabel(open.to)}`
-    tip = `${range} brought ${fmt(open.ahead)} yesterday (${share.toFixed(0)}% of its day). At today's pace (${sgn((r - 1) * 100, v => `${v.toFixed(0)}%`)}) that stretch is worth about ${fmt(open.ahead * r)}: it decides whether today beats ${fmt(prevClose)}.`
+    tip = `${open.range} brought ${fmt(open.ahead)} yesterday (${share.toFixed(0)}% of its day). At today's pace (${sgn((r - 1) * 100, v => `${v.toFixed(0)}%`)}) that stretch is worth about ${fmt(open.ahead * r)}: it decides whether today beats ${fmt(prevClose)}.`
   } else tip = `Most of yesterday's sales are already behind us; the projection mostly rests on the hours already in.`
-  return { stretches, toCome: proj.toCome, toBeat, beaten: toBeat === 0, tip }
+  // What pace today needs from here to beat yesterday: needed ÷ what yesterday did in the remaining time.
+  const remainingPrev = Math.max(0, prevClose - data.totals.cmp.rev)
+  const needPace = remainingPrev > 0 ? toBeat / remainingPrev : null
+  return {
+    stretches, strip, bestAhead, aheadTotal, toCome: proj.toCome, toBeat, beaten: toBeat === 0, tip,
+    projected: proj.projected, prevClose, vsClose: pct(proj.projected, prevClose), hoursLeft: proj.hoursLeft, pace: r,
+    needPace, needVsYest: needPace == null ? null : (needPace - 1) * 100,
+  }
 }
 
 // ── Footer ────────────────────────────────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { shapeHourly } from '../../../../../api/_d2cHourly.js'
 import { hourRows } from '../hourlyModel.js'
-import { heroView, kpiStrip, chartSeries, hourTable, moverItems, topMovers, mixView, mixSentence, trafficView, bestView, productTable, restOfDay, hourlyCsv, ptText } from './desktopModel.js'
+import { heroView, kpiStrip, chartSeries, hourTable, moverItems, topMovers, mixView, mixSentence, trafficView, paymentMixView, bestView, productTable, restOfDay, hourlyCsv, ptText } from './desktopModel.js'
 
 // Same fixture as hourlyInsights.test.js: today = 26 Dec, synced up to 13:03 IST. Today so far 125; yesterday at the
 // same minute 100, yesterday full day 300, so pace = 1.25 and the projection is 375.
@@ -218,5 +218,34 @@ describe('traffic mix table', () => {
   })
   it('ptText shows no sign on a zero change', () => {
     expect(ptText(-0.01)).toBe('0.0 pt')
+  })
+})
+
+describe('payment mix (richer)', () => {
+  it('per-type cancellations, AOV and order share; tiles', () => {
+    const v = paymentMixView(data)
+    const pre = v.table.find(x => x.key === 'Prepaid')
+    expect(pre).toMatchObject({ orders: 24, prevOrders: 18, cOrders: 1, cRev: 5, change: 30 })
+    expect(pre.cancelRate).toBeCloseTo(100 / 24)
+    expect(pre.orderShare).toBeCloseTo(24 / 31 * 100)
+    expect(v.tiles.map(t => t.key)).toEqual(['pre', 'cod', 'aov', 'can'])
+    expect(v.tiles[1].value).toBe('7')
+    expect(v.tiles[3].sub).toBe('Prepaid 1')
+  })
+})
+
+describe('rest of today (richer)', () => {
+  it('projection, pace needed, yesterday strip and biggest hour ahead', () => {
+    const r = restOfDay(data, rows)
+    expect(r.projected).toBeCloseTo(375)
+    expect(r.vsClose).toBeCloseTo(25)
+    expect(r.needPace).toBeCloseTo(175 / 200)
+    expect(r.strip).toHaveLength(24)
+    expect(r.strip[12].state).toBe('past')
+    expect(r.strip[13].state).toBe('now')
+    expect(r.strip[19].state).toBe('ahead')
+    expect(r.bestAhead).toMatchObject({ hour: 19, prev: 70 })
+    expect(r.aheadTotal).toBe(180)
+    expect(r.stretches[1]).toMatchObject({ share: 60, atPace: 225 })
   })
 })

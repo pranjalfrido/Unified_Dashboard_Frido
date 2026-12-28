@@ -135,6 +135,14 @@ export function shapeHourly({ date, sub, isToday }, r) {
   }
   const ORDER = ['Prepaid', 'COD', 'Partial COD']
   const payment = by(r.payment, x => x.payment_type).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
+  // Cancelled orders per payment type (today / comparison window), for the desktop Payment mix.
+  for (const p of payment) {
+    Object.assign(p, { cRev: 0, cOrders: 0, prevCRev: 0, prevCOrders: 0 })
+    for (const x of r.payment || []) {
+      if (x.payment_type !== p.key) continue
+      if (x.w === 'cur') { p.cRev += n(x.c_rev); p.cOrders += n(x.c_orders) } else if (x.w === 'cmp') { p.prevCRev += n(x.c_rev); p.prevCOrders += n(x.c_orders) }
+    }
+  }
   const sources = by(r.sources, x => x.source).sort((a, b) => b.rev - a.rev || b.prevRev - a.prevRev).map(e => ({ ...e, ...sourceLabel(e.key) }))
   const allProducts = by(r.products, x => x.sku, x => ({ title: x.title || x.sku, family: x.family || x.title || x.sku, variant: x.variant || null, units: 0, prevUnits: 0 }))
   // Share base for products = line value of every product sold (not just the top 25).
