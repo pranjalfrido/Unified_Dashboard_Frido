@@ -50,6 +50,7 @@ const CSS = `
 .hrv .ht .vb u{position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:1px;background:#18221d;opacity:.55}
 .hrv .ht .fill{font-size:11.5px;color:#76807b;white-space:nowrap}
 .hrv .ht .rt{white-space:nowrap}.hrv .ht .rt .m{margin-left:2px}
+.hrv .tp .ct>div:first-child{flex:1 1 auto;min-width:0}
 .hrv .tp .fam{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 14px}
 .hrv .tp .fam>div{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;min-width:0}
 .hrv .tp .fam .n{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -370,9 +371,9 @@ function Spark({ v, pv, now }) {
   )
 }
 
-// Top products: full-width table (as before the redesign), variants or product families, top 10 with "Show all".
+// Top products: full-width table (as before the redesign), products (families, the default) or variants, top 10 with "Show all".
 function TopProducts({ data, onOpenProduct }) {
-  const [mode, setMode] = useState('variants')
+  const [mode, setMode] = useState('families')
   const { ref: listRef, all, toggle, reset, style: listStyle } = useFixedExpand()
   const b = useMemo(() => bestView(data), [data])
   const t = useMemo(() => productTable(data, mode), [data, mode])
@@ -389,7 +390,7 @@ function TopProducts({ data, onOpenProduct }) {
     <section className="card tp" aria-label="Top products">
       <div className="ct">
         <div><h3>Top products {data.isToday ? 'today' : shortDate(data.date)}</h3><span className="s">share of product sales ({fmt(data.productTotals?.value || 0)} across all products) · change vs {pn}{v ? ' · click a row for hourly sales and stock' : ''}</span></div>
-        <Seg label="Group" value={mode} onChange={x => { setMode(x); reset() }} options={[['variants', 'Variants'], ['families', 'Product families']]} />
+        <Seg label="Group" value={mode} onChange={x => { setMode(x); reset() }} options={[['families', 'Products'], ['variants', 'Variants']]} />
       </div>
       {fams.length > 0 && (
         <div className="fam">
@@ -409,7 +410,7 @@ function TopProducts({ data, onOpenProduct }) {
             <col style={{ width: 172 }} />{v && <col style={{ width: 144 }} />}{v && <col style={{ width: 98 }} />}<col style={{ width: 112 }} /><col style={{ width: 92 }} />
           </colgroup>
           <thead><tr>
-            <th>#</th><th>{v ? 'Product' : 'Product family'}</th>
+            <th>#</th><th>Product</th>
             <th className="r">Units</th><th className="r">{v ? 'Orders' : 'Variants'}</th>
             <th className="r">Avg price <Info label="Avg price" text="Product sales ÷ units: the average price a unit sold for after item discounts. Shows the earlier price underneath only when it moved by 0.5% or more." /></th>
             <th>Share of product sales</th>
