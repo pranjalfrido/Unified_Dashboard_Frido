@@ -37,6 +37,7 @@ const CSS = `
 .hrv .hp .pl{font-size:11px}
 .hrv .hc .leg i.pj{border-top:3px dotted rgba(31,90,61,.6)}
 .hrv .hc .lab .warn{color:#b7791f;text-transform:none;letter-spacing:0;font-weight:600}
+.hrv .hc .kpis{margin-top:4px}.hrv .hc .kpi{padding-bottom:4px}
 .hrv .tw{max-height:430px;overflow:auto;scrollbar-width:thin}
 .hrv .ht tbody td,.hrv .ht tfoot td,.hrv .ht thead th{padding-top:6px;padding-bottom:6px}
 .hrv .ht thead th{position:sticky;top:0;z-index:2}
@@ -189,7 +190,7 @@ function Hero({ data, rows, error, store }) {
         <span>Charting <b>{metric.label} by hour</b> · click any number above to chart it</span>
         <Seg label="Chart view" value={cum ? 'cum' : 'hourly'} onChange={v => setCum(v === 'cum')} options={[['hourly', 'Hourly'], ['cum', 'Cumulative']]} />
       </div>
-      <Chart rows={series} metric={metric} groupBy="hourly" partialLast={false} height={vw >= 1440 ? 260 : 200} shade={false} marks={marks}
+      <Chart rows={series} metric={metric} groupBy="hourly" partialLast={false} height={vw >= 1440 ? 210 : 170} shade={false} marks={marks}
         xLabel={r => hourLabel(r.hour)} tipLabel={r => hourRange(r.hour)} prevName={pn} now={now != null ? { i: now, label: `Now ${istClock(data.cutoff)}` } : null} />
       <div className="leg">
         <span><i />{data.isToday ? 'Today' : shortDate(data.date)}</span><span><i className="p" />{data.isToday ? 'Yesterday' : shortDate(data.prevDate)}</span>
