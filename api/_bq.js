@@ -3,6 +3,7 @@ import { writeFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { tmpdir } from 'os'
 import { fileURLToPath } from 'url'
+import { INTL_FX_CTES, rupeeRateSQL, vatSQL } from './_intlFx.js'
 
 let bq
 export function getBQ() {
@@ -363,6 +364,13 @@ export function eboSubChannelCondition(subChannel, { prefix = 'u.', categoryCol 
 
 export function buildQuery(s, e, filters = {}) {
   const { category, subCategory, state, sku, subChannel, voucher, region, tier, city, country, paymentType, channelGroup } = filters
+  // filters.intlRupees: International rows (stored in $ / AED / £) come out in ₹ without VAT, by the rules in
+  // api/_intlFx.js. Off by default, so callers that store or export raw rows (syncRange …) are unchanged.
+  const intl = !!filters.intlRupees
+  const isIntl = `u.Channel = 'International'`
+  const rate = rupeeRateSQL('u.Country', 'u.OrderDate')
+  const incSQL = intl ? `IF(${isIntl}, u.SellingPrice_Inc_GST * ${rate}, u.SellingPrice_Inc_GST)` : 'u.SellingPrice_Inc_GST'
+  const excSQL = intl ? `IF(${isIntl}, u.SellingPrice_Inc_GST / (1 + ${vatSQL('u.Country')}) * ${rate}, u.SellingPrice_Exc_GST)` : 'u.SellingPrice_Exc_GST'
   // Filters now reference the dbt fact table columns directly (u.Category, u.SubCategory, u.masterskucode).
   // Region/Tier still come from pincode_city_master join (pm/cm).
   const whereClauses = []
@@ -506,6 +514,7 @@ export function buildQuery(s, e, filters = {}) {
 -- changed, so no output changes. A change to the raw item master or pincode master tables
 -- shows up here within at most ~1 hour (next hourly refresh). See that script for the exact
 -- CREATE OR REPLACE TABLE logic mirrored here.
+${intl ? INTL_FX_CTES : ''}
 pincode_master AS (
   SELECT pincode, City_L1, City_L2, State, Region, City_Tier, Tier_Label, Is_Metro_City
   FROM \`frido-429506.production.pincode_master_cache\`
@@ -530,8 +539,8 @@ SELECT
   COALESCE(pm.Is_Metro_City, cm.Is_Metro_City, FALSE) AS Is_Metro_City,
   u.ProductId, u.ChannelSKUCode,
   CAST(u.ItemQty AS FLOAT64) AS ItemQty,
-  u.SellingPrice_Inc_GST,
-  u.SellingPrice_Exc_GST,
+  ${incSQL} AS SellingPrice_Inc_GST,
+  ${excSQL} AS SellingPrice_Exc_GST,
   u.OrderTrackingStatus, u.FulfilmentStatus, u.FinancialStatus,
   u.Tax,
   u.fulfillment_channel, u.RefundStatus,
@@ -546,10 +555,10 @@ SELECT
   -- falling back to the fact table's own rate when the SKU isn't in item master) applied to the
   -- GST-inclusive selling price. Only meaningful for non-cancelled/RTO/Return/CIR lines — callers
   -- that want "GST on completed orders only" should filter Order_Status before summing this.
-  ROUND(u.SellingPrice_Inc_GST * SAFE_DIVIDE(
+  ${intl ? `IF(${isIntl}, ROUND(${incSQL} - ${excSQL}, 2), ` : ''}ROUND(u.SellingPrice_Inc_GST * SAFE_DIVIDE(
     COALESCE(im.GST_Rate, SAFE_CAST(NULLIF(TRIM(u.GST_Tax_Type_Code), '') AS FLOAT64)),
     100 + COALESCE(im.GST_Rate, SAFE_CAST(NULLIF(TRIM(u.GST_Tax_Type_Code), '') AS FLOAT64))
-  ), 2) AS GST_Amount,
+  ), 2)${intl ? ')' : ''} AS GST_Amount,
   -- MasterSKU backfill (2026-10-23): a real, ongoing ingestion bug — some Shopify/MyFrido rows
   -- land with masterskucode genuinely NULL, their ChannelSKUCode/ProductId corrupted by an
   -- invisible Unicode word-joiner (U+2060) glued to the front (e.g. raw hex e281a0 prefixing an
@@ -587,7 +596,9 @@ LEFT JOIN item_master im ON COALESCE(
     NULLIF(REGEXP_REPLACE(UPPER(TRIM(u.masterskucode)), r'[^A-Z0-9-]', ''), ''),
     NULLIF(REGEXP_REPLACE(UPPER(TRIM(u.ChannelSKUCode)), r'[^A-Z0-9-]', ''), ''),
     NULLIF(REGEXP_REPLACE(UPPER(TRIM(u.ProductId)), r'[^A-Z0-9-]', ''), '')
-  ) = im.sku_key
+  ) = im.sku_key${intl ? `
+CROSS JOIN intl_fx_edge fxe
+LEFT JOIN intl_fx fx ON ${isIntl} AND fx.mon = FORMAT_DATE('%Y-%m', u.OrderDate)` : ''}
 WHERE u.OrderDate BETWEEN '${s}' AND '${e}'
   -- NOT (... = 'x') evaluates to NULL (not TRUE) whenever Order_Status IS NULL, and a WHERE
   -- clause drops any row whose condition isn't TRUE — so an unguarded NOT(...) here silently

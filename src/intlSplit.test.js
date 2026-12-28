@@ -60,6 +60,10 @@ describe('addLegacyIntlToChMap (api/bq.js)', () => {
     const p = {}; addLegacyIntlToChMap(p, { intl_rev: 50, intl_exc_rev: 40 })
     expect(p.International).toEqual({ rev: 50, excRev: 40, netRev: 40 })
   })
+  it('net revenue leaves cancelled orders out when the row carries intl_net_rev', () => {
+    const m = {}; addLegacyIntlToChMap(m, { intl_rev: 100, intl_exc_rev: 90, intl_net_rev: 80 })
+    expect(m.International).toEqual({ rev: 100, excRev: 90, netRev: 80 })
+  })
 })
 
 describe('pages read the split chMap', () => {

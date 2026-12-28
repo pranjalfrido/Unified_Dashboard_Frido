@@ -23,9 +23,9 @@ const SHOP = '`frido-429506.production.fact_shopify_international_orders`'
 const FACT = '`frido-429506.production.fact_all_platform_sales_report`'
 const FX = '`frido-429506.Frido_BigQuery.fx_usd_inr_daily`'
 const IM = '`frido-429506.production.item_master_cache`'
-export const AED_PER_USD = 3.6725
-export const GBP_IN_USD = 1.30
-export const VAT = { UAE: 0.05, UK: 0.20, US: 0 }
+// Currency and VAT rules are shared with Overall / the Sales tabs (api/_intlFx.js).
+import { AED_PER_USD, GBP_IN_USD, VAT } from './_intlFx.js'
+export { AED_PER_USD, GBP_IN_USD, VAT }
 export const TREND_MONTHS = 18
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
