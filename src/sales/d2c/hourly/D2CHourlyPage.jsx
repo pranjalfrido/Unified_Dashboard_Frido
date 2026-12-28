@@ -36,7 +36,8 @@ export default function D2CHourlyPage({ canAsk = false }) {
       a.download = `d2c_hourly_full_${shown.date}${shown.sub ? `_${shown.sub}` : ''}.csv`
       a.click(); URL.revokeObjectURL(a.href)
     },
-  }), [reload, shown, rows])
+    ask: canAsk && shown ? () => navigateAction({ page: 'ask' }, { q: askQuestion(shown) }) : null,
+  }), [reload, shown, rows, canAsk])
 
   const onAsk = useCallback(d => navigateAction({ page: 'ask' }, { q: askQuestion(d) }), [])
   const onOpenInventory = useCallback(() => { setProduct(null); navigateAction({ page: 'inventory', sub: 'health' }) }, [])
