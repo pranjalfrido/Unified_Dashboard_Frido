@@ -9,7 +9,8 @@ import Info, { INFO_CSS } from '../../overview/desktop/InfoTip.jsx'
 const CSS = `
 .et2 .nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .et2 .ty{color:#76807b;font-size:12px}
-.et2 tr.tot td{position:sticky;bottom:0;background:#f6f8f7;font-weight:700;border-top:1px solid #d6e3db;z-index:1}
+/* z-index above the body rows' first cells, which the shared sticky-first-column rule (index.css, data-stk) lifts to 2 */
+.et2 tr.tot td{position:sticky;bottom:0;background:#f6f8f7;font-weight:700;border-top:1px solid #d6e3db;z-index:3}.et2 tr.tot td:first-child{z-index:5}
 .et2 tr.um td{color:#76807b;font-size:12.5px;background:#fbfcfb}.et2 tr.um .ph{background:#eef1ef;color:#76807b}
 .et2 .empty{padding:18px 4px;color:#76807b;font-size:13px}
 `
