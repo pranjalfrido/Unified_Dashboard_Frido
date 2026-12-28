@@ -218,11 +218,11 @@ function Products({ data, onOpenProduct }) {
   const v = mode === 'variants'
   return (
     <Card title={`Top products${data.isToday ? ' today' : ''}`} right={<SegmentToggle label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[{ id: 'variants', label: 'Variants' }, { id: 'families', label: 'Families' }]} />}
-      sub={<>Share of product sales ({fmt(data.productTotals?.value || 0)}) · top 10 = {b.topShare.toFixed(0)}% · <span style={{ color: M.down }}>{b.fell} fell</span> · <span style={{ color: M.up }}>{b.grew} grew</span> <InfoPopover title="Product sales" text={PRODUCT_SALES_TEXT} /></>}>
+      sub={<>{fmt(data.productTotals?.value || 0)} product sales · <span style={{ color: M.down }}>{b.fell} fell</span> · <span style={{ color: M.up }}>{b.grew} grew</span> <InfoPopover title="Product sales" text={PRODUCT_SALES_TEXT} /></>}>
       {shown.map((p, i) => (
-        <CompactRankRow key={p.key} name={v && p.variant ? `${p.name} · ${p.variant}` : p.name} value={fmt(p.value)} pct={`${p.share.toFixed(1)}%`} delta={p.isNew ? null : p.delta} barPct={p.share / t.maxShare * 100} last={i === shown.length - 1}
+        <CompactRankRow key={p.key} name={v && p.variant ? `${p.name} · ${p.variant}` : p.name} value={fmt(p.value)} pct={`${p.share.toFixed(1)}%`} delta={p.isNew ? null : p.delta} noBar lines={2} last={i === shown.length - 1}
           onClick={v ? () => onOpenProduct(p) : undefined}
-          sub={v ? `${p.sku} · ${fmtN(p.units)} units (was ${fmtN(p.prevUnits || 0)})${p.peak != null ? ` · peak ${hourRange(p.peak)}` : ''}` : `${p.variants} variants · ${fmtN(p.units)} units · avg ${p.price == null ? '—' : rupees(p.price)}`} />
+          sub={v ? `${fmtN(p.units)} units${p.peak != null ? ` · peak ${hourRange(p.peak)}` : ''}` : `${p.variants} variants · ${fmtN(p.units)} units`} />
       ))}
       {t.rows.length === 0 && <div style={{ ...muted, padding: '8px 0' }}>No products sold yet.</div>}
       {t.rows.length > 8 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show top 8' : `Show all ${t.rows.length} ${v ? 'products' : 'families'}`}</ShowAllButton>}
