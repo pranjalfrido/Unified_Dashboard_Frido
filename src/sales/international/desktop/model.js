@@ -3,6 +3,7 @@
 import { fmt } from '../../../overview/desktop/money.js'
 import { STORE_ORDER, storeColour, COUNTRY_NAME, localMoney, pctChange, shareOf, monLabel } from '../intlModel.js'
 import { T } from './thresholds.js'
+import { monthPace } from '../../../overview/desktop/paceData.js'
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const n0 = v => Math.round(v || 0).toLocaleString('en-IN')
@@ -89,6 +90,39 @@ export function collapses(data) {
   return [...cs, ...ss]
 }
 
+// Hero chart rows, like the D2C hero: one row per day (or week / month) of the range, with the previous period matched by
+// position (day 1 with day 1 …), as the other channel tabs do. Weeks are 7-day blocks from the start; months are calendar months.
+const addDaysIso = (iso, k) => new Date(utc(iso) + k * 86400000).toISOString().slice(0, 10)
+export function heroTrend(data, { groupBy = 'daily' } = {}) {
+  const sumDay = (rows, d) => rows.filter(x => x.d === d).reduce((a, x) => ({ ex: a.ex + x.ex, orders: a.orders + x.orders, units: a.units + (x.units || 0) }), { ex: 0, orders: 0, units: 0 })
+  const nDays = Math.max(0, daysBetween(data.start, data.end) + 1)
+  const hasPrev = !!data.prevStart && (data.prevDaily || []).length > 0
+  const out = []
+  for (let i = 0; i < nDays; i++) {
+    const date = addDaysIso(data.start, i)
+    const c = sumDay(data.daily || [], date)
+    const pd = data.prevStart ? addDaysIso(data.prevStart, i) : null
+    const p = hasPrev && pd <= data.prevEnd ? sumDay(data.prevDaily, pd) : null
+    const key = groupBy === 'weekly' ? Math.floor(i / 7) : groupBy === 'monthly' ? date.slice(0, 7) : date
+    let r = out[out.length - 1]
+    if (!r || r.key !== key) { r = { key, date, revenue: 0, orders: 0, units: 0, prevRevenue: null, prevOrders: null, prevUnits: null }; out.push(r) }
+    r.revenue += c.ex; r.orders += c.orders; r.units += c.units
+    if (p) { r.prevRevenue = (r.prevRevenue || 0) + p.ex; r.prevOrders = (r.prevOrders || 0) + p.orders; r.prevUnits = (r.prevUnits || 0) + p.units }
+  }
+  return out
+}
+
+// Month pace (the D2C hero's box): only for a range from the 1st inside the current month. Last month at this point = its
+// first k days, from lastMonthDaily (every day of the month before the range).
+export function heroPace(data, today) {
+  const rows = heroTrend(data).map(r => ({ date: r.date, revenue: r.revenue }))
+  const lm = data.lastMonthDaily || []
+  const pm = addMonths(data.start.slice(0, 7), -1)
+  const lastDaily = Array.from({ length: daysIn(pm) }, (_, i) => lm.filter(x => x.d === `${pm}-${String(i + 1).padStart(2, '0')}`).reduce((a, x) => a + x.ex, 0))
+  const lastTotal = lm.reduce((a, x) => a + x.ex, 0)
+  return monthPace({ start: data.start, end: data.end, rows, today, totalRev: data.totals.cur.ex, momRev: null, lastTotal, lastDaily: lm.length ? lastDaily : null })
+}
+
 export function countryPanel(data) {
   const total = data.totals.cur.ex
   const m = new Map()
@@ -106,22 +140,6 @@ export function countryPanel(data) {
 const COUNTRY_COLOURS = ['#1f5a3d', '#5e9a78', '#8fb8a0', '#c4dccd']
 
 // ── Monthly chart and its stat tiles ─────────────────────────────────────────────────────────────────────────────────
-export function monthlyModel(data, { metric = 'ex', months = 18 } = {}) {
-  const all = monthsBetween(data.trendStart.slice(0, 7), data.end.slice(0, 7))
-  const shown = all.slice(-months)
-  const storesSeen = [...STORE_ORDER, ...new Set(data.monthly.map(x => x.store))].filter((s, i, a) => a.indexOf(s) === i && data.monthly.some(x => x.store === s && x.ex > 0))
-  const val = (mon, s) => data.monthly.filter(x => x.mon === mon && x.store === s).reduce((a, x) => a + (metric === 'orders' ? x.orders : x.ex), 0)
-  const s0 = data.start.slice(0, 7), e0 = data.end.slice(0, 7)
-  const rows = shown.map(mon => {
-    const by = Object.fromEntries(storesSeen.map(s => [s, val(mon, s)]))
-    const ex = storesSeen.reduce((a, s) => a + data.monthly.filter(x => x.mon === mon && x.store === s).reduce((b, x) => b + x.ex, 0), 0)
-    const orders = data.monthly.filter(x => x.mon === mon).reduce((a, x) => a + x.orders, 0)
-    return { mon, label: monLabel(mon), by, total: Object.values(by).reduce((a, v) => a + v, 0), ex, orders, inRange: mon >= s0 && mon <= e0, partial: mon === e0 && Number(data.end.slice(8)) < daysIn(mon) }
-  })
-  const max = Math.max(1, ...rows.map(r => r.total))
-  const peak = rows.reduce((a, r) => (r.total > (a?.total || 0) ? r : a), null)
-  return { rows, stores: storesSeen, max, peak, live: liveTags(data, all, storesSeen) }
-}
 // "<store> live": the store's first month with sales after liveGapMonths+ empty months (or its first sale ever), in the window.
 export function liveTags(data, months, stores) {
   const tags = {}
@@ -138,60 +156,38 @@ export function liveTags(data, months, stores) {
   return tags
 }
 
-export function statTiles(data) {
-  const tiles = []
-  const mm = monthlyModel(data, { metric: 'ex', months: 18 })
-  const days = daysBetween(data.start, data.end) + 1
-  const curMonthly = data.totals.cur.ex / days * 30.4375
-  const peak = mm.peak
-  const oneMonth = data.start.slice(0, 7) === data.end.slice(0, 7)
-  const label = oneMonth ? monLabel(data.end.slice(0, 7)) : 'This period'
-  if (peak && peak.total > 0) {
-    if (oneMonth && peak.mon === data.end.slice(0, 7)) tiles.push({ key: 'peak', value: 'Peak', tone: 'good', title: `${label} is the best month`, sub: `of the last 18 · ${fmt(peak.total)}${peak.partial ? ' so far' : ''}` })
-    else tiles.push({ key: 'peak', value: `${Math.round(curMonthly / peak.total * 100)}%`, tone: curMonthly < peak.total * 0.5 ? 'bad' : 'nu', title: `${label} vs the ${peak.label} peak`, sub: `≈${fmt(curMonthly)} a month vs ${fmt(peak.total)}` })
-  }
-  const falls = [...collapses(data), ...fallers(data)].filter((r, i, a) => a.findIndex(x => x.name === r.name) === i).sort((a, b) => (b.ly - b.curMonthly) - (a.ly - a.curMonthly))
-  const f = falls[0]
-  if (f) tiles.push({ key: 'fall', value: `−${Math.abs(f.pct != null ? Math.round(f.pct - 100) : -100)}%`, tone: 'bad', title: `${f.name} vs ${f.monthsText}`, sub: `≈${fmt(f.curMonthly)} a month vs ${fmt(f.ly)}` })
-  const g = fastestGrowing(data, mm)
-  if (g) tiles.push({ key: 'grow', value: `×${g.multiple >= 10 ? Math.round(g.multiple) : g.multiple.toFixed(1)}`, tone: 'good', title: `${g.store} since ${g.fromLabel}`, sub: `${fmt(g.from)} in ${g.fromLabel} → ${fmt(g.to)} in ${g.toLabel}${g.partial ? ' so far' : ''}` })
-  const st = stuckStores(data, mm)[0]
-  if (st) tiles.push({ key: 'stuck', value: `${st.months} mo`, tone: 'warn', title: `${st.store} under ${fmt(T.stuckUnder)} a month`, sub: `since ${st.sinceLabel} · was ${fmt(st.before)} in ${st.beforeLabel}` })
-  return tiles
-}
-function fallers(data) {
-  const sc = storeCountry(data)
-  const rows = [
-    ...[...new Set(data.stores.map(s => s.country))].map(c => ({ name: COUNTRY_NAME[c] || c, ...vsLastYear(data, st => sc[st] === c, data.stores.filter(s => s.country === c).reduce((a, s) => a + s.cur.ex, 0)) })),
-    ...data.stores.map(s => ({ name: s.store, ...vsLastYear(data, st => st === s.store, s.cur.ex) })),
-  ]
-  return rows.filter(r => r.ly > 0 && r.curMonthly < r.ly)
-}
-export function fastestGrowing(data, mm) {
+// ── Stores, month by month ───────────────────────────────────────────────────────────────────────────────────────────
+// One row per store: its last 12 months (to the end date's month), that month so far, the month at the current pace (so far
+// ÷ days done × days in the month, only when the month is not complete), and that pace vs last month and the same month
+// last year. A store with no sales this month and last month is 'quiet' (no sales since …); a store that went live in the
+// window carries its live month.
+export function storeMonths(data, { metric = 'ex' } = {}) {
   const end = data.end.slice(0, 7)
-  const cands = mm.stores.map(s => {
-    const liveMon = Object.entries(mm.live).filter(([, ss]) => ss.includes(s)).map(([m]) => m).sort().pop()
-    const withSales = mm.rows.filter(r => r.by[s] > 0)
-    const fromMon = liveMon && liveMon < end ? liveMon : withSales[0]?.mon
-    const fromRow = mm.rows.find(r => r.mon === fromMon), toRow = mm.rows.find(r => r.mon === end)
-    if (!fromRow || !toRow || fromMon === end) return null
-    const from = fromRow.by[s], to = toRow.by[s]
-    return from > 0 && to > from ? { store: s, from, to, multiple: to / from, fromLabel: fromRow.label, toLabel: toRow.label, partial: toRow.partial } : null
-  }).filter(Boolean)
-  return cands.sort((a, b) => b.multiple - a.multiple)[0] || null
-}
-export function stuckStores(data, mm) {
-  const end = data.end.slice(0, 7)
-  const out = []
-  for (const s of mm.stores) {
-    const rows = mm.rows.filter(r => r.mon <= end)
-    let i = rows.length - 1
-    while (i >= 0 && rows[i].by[s] < T.stuckUnder) i--
-    const run = rows.length - 1 - i
-    if (i < 0 || run < T.stuckMonths) continue
-    out.push({ store: s, months: run, sinceLabel: rows[i + 1].label, before: rows[i].by[s], beforeLabel: rows[i].label })
+  const months = monthsBetween(addMonths(end, -11), end)
+  const k = Number(data.end.slice(8, 10)), dim = daysIn(end)
+  const partial = k < dim
+  const factor = partial ? dim / k : 1
+  const prevMon = addMonths(end, -1), lyMon = addMonths(end, -12)
+  const val = (mon, s) => data.monthly.filter(x => x.mon === mon && (!s || x.store === s)).reduce((a, x) => a + (metric === 'orders' ? x.orders : x.ex), 0)
+  const allMonths = monthsBetween(data.trendStart.slice(0, 7), end)
+  const seen = [...STORE_ORDER, ...data.monthly.map(x => x.store)].filter((s, i, a) => a.indexOf(s) === i && data.monthly.some(x => x.store === s && x.mon >= months[0] && x.mon <= end && x.ex > 0))
+  const live = liveTags(data, allMonths, seen)
+  const build = s => {
+    const series = months.map(mon => ({ mon, label: monLabel(mon), v: val(mon, s) }))
+    const soFar = val(end, s), pace = soFar * factor, last = val(prevMon, s), ly = val(lyMon, s)
+    const best = series.reduce((a, x) => (x.v > (a?.v || 0) ? x : a), null)
+    const lastSale = [...allMonths].reverse().find(m => val(m, s) > 0)
+    const liveMon = s ? months.filter(m => (live[m] || []).includes(s)).pop() || null : null
+    return {
+      store: s || 'Total', colour: s ? storeColour(s) : '#18221d', series, max: Math.max(1, ...series.map(x => x.v), pace),
+      soFar, pace, last, ly, vsLast: last > 0 ? pctChange(pace, last) : null, vsLy: ly > 0 ? pctChange(pace, ly) : null,
+      newVsLast: !(last > 0) && pace > 0, newVsLy: !(ly > 0) && pace > 0,
+      best: best && best.v > 0 ? best : null, isBest: !!best && best.mon === end && best.v > 0,
+      quiet: !!s && soFar === 0 && last === 0, lastSale: lastSale ? monLabel(lastSale) : null, liveLabel: liveMon ? monLabel(liveMon) : null,
+    }
   }
-  return out.sort((a, b) => b.months - a.months || b.before - a.before)
+  const rows = seen.map(build).sort((a, b) => b.soFar - a.soFar || b.series.reduce((x, y) => x + y.v, 0) - a.series.reduce((x, y) => x + y.v, 0))
+  return { rows, total: build(null), end, endLabel: monLabel(end), prevLabel: monLabel(prevMon), lyLabel: monLabel(lyMon), partial, k, dim, months }
 }
 
 // ── Stores table ─────────────────────────────────────────────────────────────────────────────────────────────────────

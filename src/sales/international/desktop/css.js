@@ -25,6 +25,19 @@ export const IX_CSS = `
 .ix .kpi .vr{display:flex;align-items:center;gap:8px;margin-top:4px;white-space:nowrap}
 .ix .kpi .v{font-size:clamp(18px,1.45vw,23px);font-weight:700;letter-spacing:-.02em}
 .ix .kpi .w{font-size:11.5px;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ix .rcx{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ix .pace{background:#f6f8f7;border-radius:12px;padding:10px 14px}
+.ix .pace .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.ix .pace .h span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);display:inline-flex;gap:6px;align-items:center}
+.ix .pace .h b{font-size:22px;letter-spacing:-.02em;white-space:nowrap}
+.ix .pbar{height:8px;background:#e3e9e5;border-radius:6px;position:relative;margin:8px 0 6px}.ix .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--g)}.ix .pbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#18221d}
+.ix .pl{display:flex;justify-content:space-between;gap:4px 6px;font-size:11px;color:var(--mu);white-space:nowrap}.ix .pl em{font-style:normal;display:inline-flex;gap:4px;align-items:center}
+.ix .kpi.ck{cursor:pointer;position:relative;padding-bottom:10px}.ix .kpi.ck:hover .l{color:var(--tx)}
+.ix .kpi.ck[aria-pressed=true] .l{color:var(--g)}.ix .kpi.ck[aria-pressed=true]:after{content:'';position:absolute;left:14px;bottom:0;width:34px;height:3px;border-radius:3px;background:var(--g)}.ix .kpi.ck:first-child[aria-pressed=true]:after{left:0}
+.ix .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-size:12px;color:var(--mu)}.ix .cl b{color:var(--g)}
+.ix .cl select{font:inherit;font-size:12.5px;font-weight:600;color:var(--tx);border:0;background:none;cursor:pointer}
+.ix .hl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--mu);margin-top:4px}.ix .hl .sp{flex:1}
+.ix .hl i{display:inline-block;width:18px;height:0;border-top:2.5px solid var(--g);vertical-align:middle;margin-right:6px}.ix .hl i.p{border-top:2px dashed #9aa39e}
+.ix .hl .dt{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
 .ix .chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;background:#eef0ef;color:#5d6762;white-space:nowrap}
 .ix .tg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ix .ch{display:flex;align-items:flex-end;gap:clamp(3px,.5vw,8px);height:190px;padding-top:26px;position:relative}
@@ -46,6 +59,15 @@ export const IX_CSS = `
 .ix .tile .tt{font-size:12.5px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ix .tile .ts{font-size:11.5px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ix .rc{font-size:11.5px;color:var(--mu);background:#f6f8f7;border-radius:8px;padding:4px 9px;white-space:nowrap}
 .ix .stt{table-layout:fixed}
+.ix .smt td{vertical-align:middle;padding-top:9px;padding-bottom:9px}
+.ix .smt .spk{display:flex;align-items:flex-end;gap:3px;height:30px;max-width:260px}
+.ix .smt .spk .b{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;cursor:default}
+.ix .smt .spk .b i{display:block;width:100%;border-radius:2px 2px 0 0;min-height:1px}
+.ix .smt .spk .b i.pc{position:absolute;left:0;right:0;bottom:0;background:none;border:1.5px dashed;border-bottom:0;box-sizing:border-box;min-height:0}
+.ix .smt .spk .b:hover i:not(.pc){opacity:1!important;filter:brightness(.9)}
+.ix .smt .mx{display:flex;justify-content:space-between;max-width:260px;font-weight:700}
+.ix .smt .sub.g{color:var(--up);font-weight:600}.ix .smt .sub.lvt{color:var(--g);font-weight:600}
+.ix .smt tr.qt td{color:var(--mu)}.ix .smt tr.qt .spk{opacity:.6}
 .ix .stt th,.ix .stt td{padding-left:6px;padding-right:6px}
 .ix .stt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ix .stt .sn{display:flex;gap:7px;align-items:center;font-weight:600;min-width:0}.ix .stt .sn .k{width:9px;height:9px;border-radius:2px;flex:none}.ix .stt .sn span{overflow:hidden;text-overflow:ellipsis}

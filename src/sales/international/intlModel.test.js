@@ -68,6 +68,9 @@ describe('shaping', () => {
     expect(mergeSources(RAW.sources)[0]).toMatchObject({ src: 'facebook', orders: 66 })
     expect(data.unfulfilled[0].oldest).toBe('2026-11-01')
     expect(data.daily[0].d).toBe('2026-11-26')
+    expect(data.prevDaily).toEqual([])
+    const both = shapeIntl(v, { ...RAW, daily: [{ p: 'cur', d: '2026-11-26', store: 'Shopify US', ex: 1, orders: 1 }, { p: 'prev', d: { value: '2026-10-26' }, store: 'Shopify US', ex: 2, orders: 1 }] })
+    expect(both.daily.map(x => x.d)).toEqual(['2026-11-26']); expect(both.prevDaily).toEqual([{ d: '2026-10-26', store: 'Shopify US', ex: 2, orders: 1, units: 0 }]); expect(both.lastMonthDaily).toEqual([])
   })
   it('rates give AED and GBP from USD', () => {
     expect(data.rates[0].aed).toBeCloseTo(93.5814 / 3.6725)
