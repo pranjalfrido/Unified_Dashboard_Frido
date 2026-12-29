@@ -1,12 +1,13 @@
-// Sales > International, phone / tablet (<1024 px). Same numbers as the desktop page (./desktop/model.js builds both), laid
-// out like the other channels' phone views: store tabs, the shared trend card (tap a tile to chart it, previous period dashed),
-// the month pace card, then highlights, stores month by month, stores this period, products, fulfilment and traffic sources.
+// Sales > International, phone / tablet (<1024 px). Same numbers as the desktop page (./desktop/model.js builds both), in the
+// D2C phone format: store sub-tabs in the phone header (./intlPlatform.js; a toggle on tablets, which have no phone header),
+// the shared trend card and pace card, then ranked cards (numbered rows with a bar, Show all, tap for details).
 import { useMemo, useState } from 'react'
 import { C, fmtN } from '../../utils.js'
 import { rsTotal as fmt, rsUnit } from '../../responsive/phoneMoney.js'
 import { Card, ShowAllButton } from '../../responsive/CardKit.jsx'
 import CompactRankRow from '../../responsive/CompactRankRow.jsx'
-import MixBar from '../../responsive/MixBar.jsx'
+import MobileRankedList from '../../responsive/MobileRankedList.jsx'
+import BottomSheet from '../../responsive/BottomSheet.jsx'
 import MiniBars from '../../responsive/MiniBars.jsx'
 import DeltaBadge from '../../responsive/DeltaBadge.jsx'
 import InfoStrip from '../../responsive/InfoStrip.jsx'
@@ -17,12 +18,40 @@ import { useBreakpoint } from '../../responsive/useBreakpoint.js'
 import PaceCardMobile from '../PaceCardMobile.jsx'
 import { todayIST } from '../../overview/desktop/salesTrendData.js'
 import { useIntlSales, productRows, rangeLabel, monLabel, RULES_TEXT } from './intlModel.js'
+import { useIntlPlatform, setIntlPlatform } from './intlPlatform.js'
 import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, storesTable, attentionModel, sourcesModel, dayLabel } from './desktop/model.js'
 
 const M = C.m
 const muted = { fontSize: 12.5, color: M.muted, lineHeight: 1.45 }
 const count = (v, one, many = `${one}s`) => `${fmtN(v)} ${v === 1 ? one : many}`
 const TABS = [{ id: '', label: 'Overall' }, { id: 'Shopify', label: 'Shopify' }, { id: 'Amazon', label: 'Amazon' }]
+const pctText = v => (v == null || !isFinite(v) ? '—' : `${v.toFixed(1)}%`)
+const vsText = v => (v == null ? '—' : `${v >= 0 ? '▲' : '▼'}${Math.abs(v).toFixed(1)}%`)
+const Swatch = ({ c }) => <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: c, marginRight: 6, verticalAlign: 'middle' }} />
+// Numbered rows with a bar (the D2C Top states look), "Show all N" grows the list in place.
+function RankRows({ rows, top = 8, noun, onSelect }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? rows : rows.slice(0, top)
+  const max = Math.max(...rows.map(r => r.raw || 0), 0) || 1
+  if (!rows.length) return <div style={{ fontSize: 13, color: M.muted, padding: '8px 0' }}>No data for this period</div>
+  return (
+    <>
+      {shown.map((r, i) => <CompactRankRow key={r.key} name={r.name} value={r.value} pct={r.pct} delta={r.delta} barPct={((r.raw || 0) / max) * 100} barColor={r.barColor}
+        last={i === shown.length - 1} onClick={onSelect ? () => onSelect(r) : undefined} />)}
+      {rows.length > top && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? `Show top ${top}` : `Show all ${rows.length} ${noun}`}</ShowAllButton>}
+    </>
+  )
+}
+const Tiles = ({ items }) => (
+  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
+    {items.map(([k, v]) => (
+      <div key={k} style={{ background: M.soft, borderRadius: M.radius.tile, padding: '10px 12px', minWidth: 0 }}>
+        <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.03em', color: M.muted }}>{k}</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: M.ink, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{v}</div>
+      </div>
+    ))}
+  </div>
+)
 const TONE = { good: M.up, bad: M.down, warn: M.amber, nu: M.muted }
 const Dot = ({ tone }) => <i aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: TONE[tone] || M.muted, flex: 'none', marginTop: 6 }} />
 const Chg = ({ v, isNew }) => (isNew ? <span style={{ fontSize: 11.5, fontWeight: 700, color: M.up }}>new</span> : v == null ? <span style={{ color: M.muted }}>—</span> : <DeltaBadge delta={v} size={11.5} />)
@@ -50,22 +79,35 @@ function Trend({ data, layout }) {
   return <MasterTrendCard key={`${data.start}|${data.end}|${data.platform}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={data.start} end={data.end} layout={layout} fillLast />
 }
 
-// ── 2. Highlights: the desktop hero's bullets and the country split ─────────────────────────────────────────────────────
+// ── 2. Highlights: the desktop hero's bullets ───────────────────────────────────────────────────────────────────────
 function Highlights({ data, today }) {
   const ins = useMemo(() => insights(data, today), [data, today])
-  const cp = useMemo(() => countryPanel(data), [data])
-  if (!ins.length && !cp.rows.length) return null
+  if (!ins.length) return null
   return (
     <Card title="Highlights" sub={`${rangeLabel(data.start, data.end)} vs ${rangeLabel(data.prevStart, data.prevEnd)}`}>
       {ins.map(x => <div key={x.key} style={{ display: 'flex', gap: 8, fontSize: 13, color: M.ink, lineHeight: 1.45, marginTop: 6 }}><Dot tone={x.tone} /><span>{x.text}</span></div>)}
-      {cp.rows.length > 0 && <>
-        <MixBar parts={cp.rows.map(r => ({ key: r.country, label: r.name, value: r.share, color: r.colour }))} height={10} fmt={v => `${v.toFixed(0)}%`} label="Revenue by country" style={{ marginTop: 14, marginBottom: 4 }} />
-        {cp.rows.map((r, i) => (
-          <CompactRankRow key={r.country} name={<><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: r.colour, marginRight: 6 }} />{r.name}</>}
-            value={fmt(r.ex)} pct={`${r.share.toFixed(0)}%`} delta={r.prevEx ? r.delta : null} sub={r.prevEx ? `was ${fmt(r.prevEx)}` : 'new this period'} noBar last={i === cp.rows.length - 1} />
-        ))}
-        {cp.note && <div style={{ ...muted, color: M.amber, marginTop: 6 }}>{cp.note}</div>}
-      </>}
+    </Card>
+  )
+}
+
+// ── 3. Store / country share (the D2C Channel share look; tap a store for its numbers) ──────────────────────────────────
+function ShareCard({ data }) {
+  const [view, setView] = useState('store')
+  const [sel, setSel] = useState(null)
+  const st = useMemo(() => storesTable(data), [data])
+  const cp = useMemo(() => countryPanel(data), [data])
+  const stores = st.rows.filter(r => r.ex > 0 || r.gone).map((r, i) => ({ key: r.store, name: <><Swatch c={r.colour} />{`${i + 1}. ${r.store}`}</>, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.isNew || r.gone ? null : r.delta, item: r }))
+  const countries = cp.rows.map((r, i) => ({ key: r.country, name: <><Swatch c={r.colour} />{`${i + 1}. ${r.name}`}</>, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.prevEx ? r.delta : null }))
+  const s = sel
+  return (
+    <Card title={view === 'store' ? 'Store share' : 'Country share'} sub="₹ without VAT · share · ▲/▼ vs previous period"
+      right={<SegmentToggle label="Show" value={view} onChange={setView} options={[{ id: 'store', label: 'Store' }, { id: 'country', label: 'Country' }]} />}>
+      {view === 'store' ? <RankRows rows={stores} noun="stores" onSelect={r => setSel(r.item)} /> : <RankRows rows={countries} noun="countries" />}
+      {view === 'country' && cp.note && <div style={{ ...muted, color: M.amber, marginTop: 6 }}>{cp.note}</div>}
+      <BottomSheet open={!!s} onClose={() => setSel(null)} title={s?.store || ''} subtitle={rangeLabel(data.start, data.end)}>
+        {s && <Tiles items={[['Revenue', fmt(s.ex)], ['With VAT', fmt(s.inv)], ['Local currency', s.local], ['Share', pctText(s.share)], ['Orders', fmtN(s.orders)], ['AOV', rsUnit(s.aov)],
+          ['Units', fmtN(s.units)], ['vs Prev', s.isNew ? 'new' : vsText(s.delta)], ['Cancelled', fmtN(s.cxl)], ['Refunded', fmt(s.refund)]]} />}
+      </BottomSheet>
     </Card>
   )
 }
@@ -102,34 +144,42 @@ function StoreMonths({ data }) {
   )
 }
 
-// ── 4. Stores this period ───────────────────────────────────────────────────────────────────────────────────────────────
-function Stores({ data }) {
-  const st = useMemo(() => storesTable(data), [data])
-  if (!st.rows.length) return null
-  return (
-    <Card title="Stores this period" sub="Own currency · ₹ without VAT · share · change vs before">
-      {st.rows.map((s, i) => (
-        <CompactRankRow key={s.store} name={<><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: s.colour, marginRight: 6 }} />{s.store}</>}
-          value={fmt(s.ex)} pct={`${s.share.toFixed(0)}%`} delta={s.isNew || s.gone ? null : s.delta} noBar last={i === st.rows.length - 1}
-          sub={s.gone ? `no sales now` : `${s.local} · ${count(s.orders, 'order')} · AOV ${rsUnit(s.aov)}${s.isNew ? ' · new' : ''}${s.cxl ? ` · ${fmtN(s.cxl)} cancelled` : ''}${s.refund > 0 ? ` · ${fmt(s.refund)} refunded` : ''}`} />
-      ))}
-    </Card>
-  )
+// ── 5. Products (the D2C Categories card: Product / Category, sort chips, Show all, tap for details) ──────────────────
+const PROD_SORTS = [
+  { key: 'ex', label: 'Revenue', value: r => r.ex, format: r => fmt(r.ex) },
+  { key: 'vsPrev', label: 'vs Prev', value: r => r.delta, format: r => (r.isNew ? 'new' : vsText(r.delta)) },
+  { key: 'units', label: 'Units', value: r => r.units, format: r => fmtN(r.units) },
+  { key: 'orders', label: 'Orders', value: r => r.orders, format: r => fmtN(r.orders) },
+]
+function categoryRows(rows) {
+  const by = new Map()
+  for (const p of rows) {
+    const k = p.category || 'Uncategorised'
+    const c = by.get(k) || { cat: k, n: 0, ex: 0, prevEx: 0, units: 0, orders: 0 }
+    c.n++; c.ex += p.ex; c.prevEx += p.prevEx || 0; c.units += p.units; c.orders += p.orders
+    by.set(k, c)
+  }
+  const total = rows.reduce((a, p) => a + p.ex, 0)
+  return [...by.values()].map(c => ({ ...c, share: total ? c.ex / total * 100 : 0, delta: c.prevEx ? (c.ex / c.prevEx - 1) * 100 : null, isNew: !c.prevEx }))
 }
-
-// ── 5. Top products ─────────────────────────────────────────────────────────────────────────────────────────────────────
 function Products({ data }) {
+  const [view, setView] = useState('product')
   const rows = useMemo(() => productRows(data), [data])
-  const [all, setAll] = useState(false)
-  const shown = all ? rows : rows.slice(0, 6)
+  const cats = useMemo(() => categoryRows(rows), [rows])
+  const period = rangeLabel(data.start, data.end)
   return (
-    <Card title="Top products" sub="₹ without VAT · share · change vs before">
-      {rows.length === 0 && <div style={{ ...muted, padding: '8px 0' }}>No products sold in this period.</div>}
-      {shown.map((p, i) => (
-        <CompactRankRow key={p.key} name={p.name} lines={2} value={fmt(p.ex)} pct={`${p.share.toFixed(0)}%`} delta={p.isNew ? null : p.delta} noBar last={i === shown.length - 1}
-          sub={`${count(p.units, 'unit')} · ${p.stores}${p.isNew ? ' · new' : ''}`} />
-      ))}
-      {rows.length > 6 && <ShowAllButton onClick={() => setAll(a => !a)}>{all ? 'Show top 6' : `Show all ${rows.length} products`}</ShowAllButton>}
+    <Card title={view === 'product' ? 'Products' : 'Categories'} right={<SegmentToggle label="Show" value={view} onChange={setView} options={[{ id: 'product', label: 'Product' }, { id: 'category', label: 'Category' }]} />}>
+      {view === 'product' ? (
+        <MobileRankedList title={null} noun="products" items={rows} itemKey={r => r.key} name={r => r.name} sub={r => `${r.stores}${r.sku ? ` · ${r.sku}` : ''}`}
+          groupOf={r => r.category || 'Uncategorised'} searchText={r => `${r.name} ${r.sku || ''} ${r.category || ''}`} sorts={PROD_SORTS} sheetSubtitle={period} topN={8}
+          secondary={(r, k) => (k === 'ex' ? `${pctText(r.share)}${r.isNew ? ' · new' : ''}` : `Revenue ${fmt(r.ex)}`)}
+          details={PROD_SORTS.map(x => ({ label: x.label, value: x.format })).concat([{ label: 'Share', value: r => pctText(r.share) }, { label: 'Category', value: r => r.category || '—' }, { label: 'Stores', value: r => r.stores }])} />
+      ) : (
+        <MobileRankedList title={null} noun="categories" items={cats} itemKey={r => r.cat} name={r => r.cat} sub={r => `${r.n} product${r.n === 1 ? '' : 's'}`}
+          searchText={r => r.cat} sorts={PROD_SORTS} sheetSubtitle={period} topN={8} compact
+          secondary={(r, k) => (k === 'ex' ? pctText(r.share) : `Revenue ${fmt(r.ex)}`)}
+          details={PROD_SORTS.map(x => ({ label: x.label, value: x.format })).concat([{ label: 'Products', value: r => fmtN(r.n) }])} />
+      )}
     </Card>
   )
 }
@@ -162,35 +212,32 @@ function Fulfilment({ data, today }) {
   )
 }
 
-// ── 7. Traffic sources + rates ──────────────────────────────────────────────────────────────────────────────────────────
+// ── 7. Traffic sources (the D2C Return reasons look) ────────────────────────────────────────────────────────────────
 function Sources({ data }) {
   const s = useMemo(() => sourcesModel(data), [data])
   if (data.platform === 'Amazon') return null
-  const rows = s.rows.slice(0, 5)
+  const orders = s.rows.reduce((a, r) => a + r.orders, 0)
+  const rows = s.rows.map(r => ({ key: r.src, name: r.src, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share) }))
   return (
-    <Card title="Where Shopify orders come from" sub="UTM source or referring site · ₹ without VAT · share">
-      {s.insight && <div style={{ ...muted, color: M.ink, marginBottom: 4 }}>{s.insight}</div>}
-      {rows.map((r, i) => <CompactRankRow key={r.src} name={r.src} value={fmt(r.ex)} pct={`${r.share.toFixed(0)}%`} noBar sub={count(r.orders, 'order')} last={i === rows.length - 1} />)}
-      {rows.length === 0 && <div style={muted}>No Shopify orders in this period.</div>}
+    <Card title="Where Shopify orders come from" sub={`${s.rows.length} sources · ${count(orders, 'order')} · ₹ without VAT`}>
+      <RankRows rows={rows} top={6} noun="sources" />
       {data.rates.length > 0 && <div style={{ ...muted, marginTop: 10 }}>Rates used: {data.rates.map(r => `${monLabel(r.mon)} USD ₹${r.usd.toFixed(2)} · AED ₹${r.aed.toFixed(2)} · GBP ₹${r.gbp.toFixed(2)}`).join(' | ')}</div>}
     </Card>
   )
 }
 
 export default function IntlMobile({ start, end }) {
-  const [pf, setPf] = useState('')
+  const pf = useIntlPlatform()
   const { data, loading, error, reload } = useIntlSales(start, end, pf)
   const bp = useBreakpoint()
+  const phoneHeader = bp.width <= 768 || bp.isPhoneLandscape // the phone header carries the store tabs (App.jsx Topnav)
   const layout = bp.isPhoneLandscape ? 'landscape' : bp.width >= 768 ? 'tablet' : 'phone'
   const today = todayIST()
   const pace = useMemo(() => (data ? heroPace(data, today) : null), [data, today])
   const sk = { background: 'linear-gradient(90deg,#f2f6f4 25%,#e6ece9 50%,#f2f6f4 75%)', backgroundSize: '200% 100%', borderRadius: M.radius.card }
   return (
     <div className="sales-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <SegmentToggle label="Store" options={TABS} value={pf} onChange={setPf} full style={{ flex: '1 1 auto' }} />
-      </div>
-      <div style={{ ...muted, fontSize: 12, marginTop: -4 }}>Amounts in ₹ at each month&apos;s average rate · US has no VAT</div>
+      {!phoneHeader && <SegmentToggle label="Store" options={TABS} value={pf} onChange={setIntlPlatform} full />}
       {error && !data && <Card title="International sales could not load"><div style={muted}>{error}</div><ShowAllButton onClick={reload}>Retry</ShowAllButton></Card>}
       {!data && !error && [320, 200, 240].map(h => <div key={h} aria-hidden="true" style={{ ...sk, height: h }} />)}
       {data && (
@@ -198,12 +245,12 @@ export default function IntlMobile({ start, end }) {
           <Trend data={data} layout={layout} />
           {pace && <PaceCardMobile pace={pace} note="Revenue without VAT, in ₹." />}
           <Highlights data={data} today={today} />
-          <StoreMonths data={data} />
-          <Stores data={data} />
+          <ShareCard data={data} />
           <Products data={data} />
+          <StoreMonths data={data} />
           <Fulfilment data={data} today={today} />
           <Sources data={data} />
-          <InfoStrip text="How these numbers are worked out" detail={RULES_TEXT} />
+          <InfoStrip text="Amounts in ₹ at each month's average rate · US has no VAT" detail={RULES_TEXT} />
         </div>
       )}
     </div>

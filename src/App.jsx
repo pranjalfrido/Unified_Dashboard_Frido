@@ -175,6 +175,7 @@ import { rsTotal, rsUnit } from './responsive/phoneMoney.js'
 import { useSalesParity, applyParity, flowCard, dailyNetTile } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
 import MobilePageHeader from './responsive/MobilePageHeader.jsx'
+import { INTL_SUB_TABS, intlSubId, setIntlSub, useIntlPlatform } from './sales/international/intlPlatform.js'
 import ActionMenu from './responsive/ActionMenu.jsx'
 import BottomSheet from './responsive/BottomSheet.jsx'
 import MixBar from './responsive/MixBar.jsx'
@@ -5368,6 +5369,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   const bp = useBreakpoint()
   const pnlTool = usePnlTool()
   const raBasis = useRaBasis()
+  const intlPf = useIntlPlatform() // Sales › International store sub-tab (src/sales/international/intlPlatform.js)
   // Phones (≤768px and phone landscape): every page uses the shared Ivory MobilePageHeader
   // (HEADER_MOBILE_PROMPT.md): title · context, then always date · filter · ⋯ (notifications are the
   // first ⋯ item, a red dot on ⋯ while there are any), optional chips / sub-tabs / "Filtered:" strip,
@@ -5571,9 +5573,10 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         : tab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }]
         : tab === 'offline' ? OFFLINE_SUB_OPTIONS
         : tab === 'ebo' ? EBO_SUB_OPTIONS.map(o => ({ id: o.url, label: o.label }))
+        : tab === 'international' ? INTL_SUB_TABS.map(o => ({ id: o.id, label: o.label }))
         : null
-      const activeSub = tab === 'shopify' ? (d2cActive ? d2cActive.toLowerCase() : 'overall') : tab === 'amazon' ? salesChannelView : tab === 'offline' ? salesOfflineSub : tab === 'ebo' ? eboSubOf(filters.subChannel).url : null
-      const onSub = id => { if (tab === 'shopify' || tab === 'ebo') goToSalesSub?.(id); else if (tab === 'amazon') setSalesChannelView(id); else if (tab === 'offline') setSalesOfflineSub(id) }
+      const activeSub = tab === 'shopify' ? (d2cActive ? d2cActive.toLowerCase() : 'overall') : tab === 'amazon' ? salesChannelView : tab === 'offline' ? salesOfflineSub : tab === 'ebo' ? eboSubOf(filters.subChannel).url : tab === 'international' ? intlSubId(intlPf) : null
+      const onSub = id => { if (tab === 'shopify' || tab === 'ebo') goToSalesSub?.(id); else if (tab === 'amazon') setSalesChannelView(id); else if (tab === 'offline') setSalesOfflineSub(id); else if (tab === 'international') setIntlSub(id) }
       // The sub-channel is the D2C sub-tab, not a filter, so it stays out of the "Filtered:" strip.
       const strip = { items: activeSalesFilters(filters).filter(i => i.key !== 'subChannel'), onRemove: key => setFilters(setSalesFilter(key, [])), onClear: () => setFilters(clearAllSalesFilters) }
       const date = datePill(filters, setFilters, onRefresh, loading)
