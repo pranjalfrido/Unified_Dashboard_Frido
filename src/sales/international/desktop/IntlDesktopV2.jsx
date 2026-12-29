@@ -357,11 +357,12 @@ function Products({ data, rcolRef }) {
   const pm = useMemo(() => productsModel(data), [data])
   const v = mode === 'variants'
   const list = v ? pm.variants : pm.families
-  // The list scrolls inside the card, and the card ends level with the right-hand column, so there
-  // is no empty band under the rows. With few products the card simply ends after its last row.
+  // The list scrolls inside the card, and the card ends level with the right-hand column (which keeps its
+  // own height, so no card there stretches), showing as many rows as fit, at least 5. With few products
+  // the card simply ends after its last row.
   const cardRef = useRef(null)
   const boxRef = useRef(null)
-  const floor = 34 + Math.min(list.length, 10) * PROW
+  const floor = 34 + Math.min(list.length, 5) * PROW
   const [maxH, setMaxH] = useState(null)
   useEffect(() => { // after commit, so the right column (a later sibling) has its ref
     const rc = rcolRef?.current, card = cardRef.current, box = boxRef.current
@@ -499,7 +500,7 @@ function Sources({ data }) {
   if (data.platform === 'Amazon') return null
   const max = Math.max(1, ...s.rows.map(r => r.share))
   return (
-    <section className="card grow" aria-label="Traffic sources" data-xauto-skip="1">
+    <section className="card" aria-label="Traffic sources" data-xauto-skip="1">
       <div className="ct" style={{ marginBottom: 6 }}><div><h3>Traffic sources</h3><span className="s">Shopify orders</span></div></div>
       {s.rows.length === 0 ? <div className="empty">No Shopify orders in this period.</div> : s.rows.slice(0, 7).map(r => (
         <div className="srw" key={r.src}>
