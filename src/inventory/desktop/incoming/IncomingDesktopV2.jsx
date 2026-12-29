@@ -26,7 +26,7 @@ const TREND_METRICS = [['pos', 'POs'], ['lines', 'Order lines'], ['pcs', 'Pieces
 const TREND_GRAINS = [['mtd', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
 const FAC_METRICS = [['booked', 'POs booked'], ['open', 'Open POs'], ['pending', 'Pending pcs']]
 const FAC_PERIODS = [['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['all', 'All']]
-const GROUPS_MIN = 3, GROUPS_MAX = 6, GROUP_LINES = 5
+const GROUPS_MIN = 10, GROUPS_MAX = 10, GROUP_LINES = 5
 
 const POS_CSS = `
 .iv-in-t tr.sel td{background:#eaf2ed}
@@ -81,7 +81,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const [facPeriod, setFacPeriod] = useState('90')
   const [nextView, setNextView] = useState('po')
   const [allGroups, setAllGroups] = useState(false)
-  const [shut, setShut] = useState(() => new Set())
+  const [opened, setOpened] = useState(() => new Set()) // POs start collapsed
   const [wide, setWide] = useState(() => new Set())
   const [vendorQ, setVendorQ] = useState('')
   const [vendor, setVendor] = useState(null)
@@ -132,7 +132,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const shownGroups = allGroups ? groups : groups.slice(0, Math.min(GROUPS_MAX, Math.max(GROUPS_MIN, dueThisWeek)))
   const closable = shownGroups.filter(g => g.canClose)
   const flip = set => po => set(s => { const n = new Set(s); if (n.has(po)) n.delete(po); else n.add(po); return n })
-  const toggleGroup = flip(setShut), toggleWide = flip(setWide)
+  const toggleGroup = flip(setOpened), toggleWide = flip(setWide)
 
   // ── Insights ──
   const insights = useMemo(() => (today ? posInsights({
@@ -258,12 +258,13 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
         </tr></thead>
         <tbody>
           {shownGroups.map(g => {
-            const open = !shut.has(g.po)
+            const open = opened.has(g.po)
+            const many = g.lines.length > GROUP_LINES + 1
             return [
               <tr key={`h-${g.po}`} className="iv-pos-grp" onClick={() => toggleGroup(g.po)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGroup(g.po) } }} tabIndex={0} aria-expanded={open}>
                 <td colSpan={8}>
                   <div className="iv-pos-gh">
-                    <b>{open ? '▾' : '▸'} {g.po}</b>
+                    <b>{open ? '▾' : '▸'} {g.po}</b><em className="iv-mu2" style={{ fontStyle: 'normal', fontWeight: 500 }}>{g.lines.length} line{g.lines.length > 1 ? 's' : ''}</em>
                     <span>{g.vendor} · {g.sourceType} · {warehouseName(g.facility)} · raised {fmtDay(g.raised)} ({agoDays(g.raised, today)})</span>
                     <span className="iv-pos-chips" style={{ flex: 'none' }}>
                       {g.eta && <span className="iv-pos-chip">due {fmtDay(g.eta)} · {g.daysToGo === 0 ? 'today' : `in ${g.daysToGo} d`}</span>}
@@ -273,7 +274,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
                   </div>
                 </td>
               </tr>,
-              ...(open ? (wide.has(g.po) ? g.lines : g.lines.slice(0, GROUP_LINES)).map(r => (
+              ...(open ? (wide.has(g.po) || !many ? g.lines : g.lines.slice(0, GROUP_LINES)).map(r => (
                 <tr key={r._key} className={r.stock === 0 ? 'oos' : undefined}>
                   <td className="iv-pos-sku"><b className="iv-in-sku">{r.sku}</b></td>
                   <td title={r.name}><span className="iv-mu2">{r.name}</span></td>
@@ -285,7 +286,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
                   <td className="r">{doiText(r)}</td>
                 </tr>
               )) : []),
-              ...(open && g.lines.length > GROUP_LINES ? [
+              ...(open && many ? [
                 <tr key={`m-${g.po}`}><td colSpan={8} className="iv-pos-sku">
                   <button type="button" className="iv-link" onClick={() => toggleWide(g.po)}>{wide.has(g.po) ? 'Show the top 5 lines only' : `+ ${g.lines.length - GROUP_LINES} more lines`}</button>
                 </td></tr>,
