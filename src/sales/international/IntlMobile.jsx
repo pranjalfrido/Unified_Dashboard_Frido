@@ -27,7 +27,6 @@ const count = (v, one, many = `${one}s`) => `${fmtN(v)} ${v === 1 ? one : many}`
 const TABS = [{ id: '', label: 'Overall' }, { id: 'Shopify', label: 'Shopify' }, { id: 'Amazon', label: 'Amazon' }]
 const pctText = v => (v == null || !isFinite(v) ? '—' : `${v.toFixed(1)}%`)
 const vsText = v => (v == null ? '—' : `${v >= 0 ? '▲' : '▼'}${Math.abs(v).toFixed(1)}%`)
-const Swatch = ({ c }) => <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: c, marginRight: 6, verticalAlign: 'middle' }} />
 // Numbered rows with a bar (the D2C Top states look), "Show all N" grows the list in place.
 function RankRows({ rows, top = 8, noun, onSelect }) {
   const [all, setAll] = useState(false)
@@ -52,14 +51,16 @@ const Tiles = ({ items }) => (
     ))}
   </div>
 )
-const TONE = { good: M.up, bad: M.down, warn: M.amber, nu: M.muted }
+// Theme: up / down only for good / bad and alerts (an unfulfilled order is an alert); no amber, no per-store colours.
+const TONE = { good: M.up, bad: M.down, warn: M.down, nu: M.muted }
 const Dot = ({ tone }) => <i aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: TONE[tone] || M.muted, flex: 'none', marginTop: 6 }} />
-const Chg = ({ v, isNew }) => (isNew ? <span style={{ fontSize: 11.5, fontWeight: 700, color: M.up }}>new</span> : v == null ? <span style={{ color: M.muted }}>—</span> : <DeltaBadge delta={v} size={11.5} />)
+const Chg = ({ v, isNew }) => (isNew ? <span style={{ fontSize: 12, fontWeight: 700, color: M.up }}>new</span> : v == null ? <span style={{ color: M.muted }}>—</span> : <DeltaBadge delta={v} size={12} />)
 
 // ── 1. Trend card: the desktop hero's numbers as the shared phone KPI + chart card ──────────────────────────────────────
 function Trend({ data, layout }) {
   const h = useMemo(() => heroModel(data), [data])
-  const rows = useMemo(() => heroTrend(data, { groupBy: 'daily' }), [data])
+  const rows = useMemo(() => heroTrend(data, { groupBy: 'daily' }).map(r => ({ ...r, days: 1 })), [data])
+  const nDays = Math.max(1, Math.round((Date.parse(data.end) - Date.parse(data.start)) / 86400000) + 1)
   const c = data.totals.cur, p = data.totals.prev
   const k = Object.fromEntries(h.kpis.map(x => [x.key, x]))
   const metrics = [
@@ -72,11 +73,13 @@ function Trend({ data, layout }) {
       point: r => (r.orders ? r.revenue / r.orders : null), prevPoint: r => (r.prevOrders ? r.prevRevenue / r.prevOrders : null), fmtPoint: rsUnit },
     { key: 'units', label: 'Units', value: fmtN(c.units), delta: k.units.delta, sub: `was ${fmtN(p.units)}`, def: 'Units in orders that were not cancelled.',
       point: r => r.units, prevPoint: r => r.prevUnits, fmtPoint: fmtN },
+    { key: 'perDay', label: 'Revenue per day', tileLabel: 'Avg / day', value: fmt(h.ex / nDays), delta: h.delta, sub: `${nDays} days · was ${fmt(h.prevEx / nDays)}`, def: 'Revenue without VAT ÷ days in the period.',
+      point: r => r.revenue / (r.days || 1), prevPoint: r => (r.prevRevenue == null ? null : r.prevRevenue / (r.days || 1)), fmtPoint: fmt },
     { key: 'custs', label: 'Customers', value: k.custs.value, delta: k.custs.delta ?? undefined, deltasHidden: k.custs.delta == null, sub: k.custs.was, def: k.custs.tip || 'Distinct buyers in the period.', point: () => null },
     { key: 'cxl', label: 'Cancelled', value: k.cxl.value, sub: `${k.cxl.chip} · ${k.cxl.was}`, deltasHidden: true, def: k.cxl.tip, point: () => null },
     { key: 'ref', label: 'Refunded', value: k.ref.value, sub: `${k.ref.chip} of revenue · ${k.ref.was}`, deltasHidden: true, def: k.ref.tip, point: () => null },
   ]
-  return <MasterTrendCard key={`${data.start}|${data.end}|${data.platform}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={data.start} end={data.end} layout={layout} fillLast />
+  return <MasterTrendCard key={`${data.start}|${data.end}|${data.platform}`} metrics={metrics} rawRows={rows} groupTrend={groupSumTrend} start={data.start} end={data.end} layout={layout} />
 }
 
 // ── 2. Highlights: the desktop hero's bullets ───────────────────────────────────────────────────────────────────────
@@ -96,14 +99,14 @@ function ShareCard({ data }) {
   const [sel, setSel] = useState(null)
   const st = useMemo(() => storesTable(data), [data])
   const cp = useMemo(() => countryPanel(data), [data])
-  const stores = st.rows.filter(r => r.ex > 0 || r.gone).map((r, i) => ({ key: r.store, name: <><Swatch c={r.colour} />{`${i + 1}. ${r.store}`}</>, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.isNew || r.gone ? null : r.delta, item: r }))
-  const countries = cp.rows.map((r, i) => ({ key: r.country, name: <><Swatch c={r.colour} />{`${i + 1}. ${r.name}`}</>, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.prevEx ? r.delta : null }))
+  const stores = st.rows.filter(r => r.ex > 0 || r.gone).map((r, i) => ({ key: r.store, name: `${i + 1}. ${r.store}`, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.isNew || r.gone ? null : r.delta, item: r }))
+  const countries = cp.rows.map((r, i) => ({ key: r.country, name: `${i + 1}. ${r.name}`, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.prevEx ? r.delta : null }))
   const s = sel
   return (
     <Card title={view === 'store' ? 'Store share' : 'Country share'} sub="₹ without VAT · share · ▲/▼ vs previous period"
       right={<SegmentToggle label="Show" value={view} onChange={setView} options={[{ id: 'store', label: 'Store' }, { id: 'country', label: 'Country' }]} />}>
       {view === 'store' ? <RankRows rows={stores} noun="stores" onSelect={r => setSel(r.item)} /> : <RankRows rows={countries} noun="countries" />}
-      {view === 'country' && cp.note && <div style={{ ...muted, color: M.amber, marginTop: 6 }}>{cp.note}</div>}
+      {view === 'country' && cp.note && <InfoStrip text={cp.note} style={{ marginTop: 8 }} />}
       <BottomSheet open={!!s} onClose={() => setSel(null)} title={s?.store || ''} subtitle={rangeLabel(data.start, data.end)}>
         {s && <Tiles items={[['Revenue', fmt(s.ex)], ['With VAT', fmt(s.inv)], ['Local currency', s.local], ['Share', pctText(s.share)], ['Orders', fmtN(s.orders)], ['AOV', rsUnit(s.aov)],
           ['Units', fmtN(s.units)], ['vs Prev', s.isNew ? 'new' : vsText(s.delta)], ['Cancelled', fmtN(s.cxl)], ['Refunded', fmt(s.refund)]]} />}
@@ -122,16 +125,16 @@ function StoreMonths({ data }) {
     <div key={r.store} style={{ padding: '12px 0', borderBottom: last ? 'none' : `1px solid ${M.line}`, opacity: r.quiet ? 0.6 : 1 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: M.ink, display: 'flex', alignItems: 'center', gap: 6 }}>{!tot && <i style={{ width: 8, height: 8, borderRadius: 2, background: r.colour, flex: 'none' }} />}{r.store}</div>
-          <div style={{ fontSize: 12, color: r.liveLabel && !r.quiet ? M.green : M.muted, fontWeight: r.liveLabel && !r.quiet ? 600 : 400 }}>{r.quiet ? `no sales since ${r.lastSale || 'the start'}` : r.liveLabel ? `live since ${r.liveLabel}` : r.isBest && !tot ? 'best month of the 12' : `best ${r.best ? `${r.best.label} · ${val(r.best.v)}` : '—'}`}</div>
+          <div style={{ fontSize: M.type.listValue, fontWeight: 700, color: M.ink }}>{r.store}</div>
+          <div style={{ fontSize: 12, color: M.muted }}>{r.quiet ? `no sales since ${r.lastSale || 'the start'}` : r.liveLabel ? `live since ${r.liveLabel}` : r.isBest && !tot ? 'best month of the 12' : `best ${r.best ? `${r.best.label} · ${val(r.best.v)}` : '—'}`}</div>
         </div>
         <MiniBars values={r.series.map(x => x.v)} labels={r.series.map(x => `${x.label} ${val(x.v)}`)} width={96} height={28} label={`${r.store}, last 12 months`} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: sm.partial ? 'repeat(4,minmax(0,1fr))' : 'repeat(3,minmax(0,1fr))', gap: 6, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-        <div><div style={{ fontSize: 11, color: M.muted }}>{sm.endLabel}{sm.partial ? ' so far' : ''}</div><div style={{ fontSize: 13.5, fontWeight: 700, color: M.ink }}>{val(r.soFar)}</div></div>
-        {sm.partial && <div><div style={{ fontSize: 11, color: M.muted }}>At pace</div><div style={{ fontSize: 13.5, fontWeight: 700, color: M.ink }}>{r.pace > 0 ? val(r.pace) : '—'}</div></div>}
-        <div><div style={{ fontSize: 11, color: M.muted }}>vs {sm.prevLabel}</div><div style={{ fontSize: 13 }}><Chg v={r.vsLast} isNew={r.newVsLast} /></div></div>
-        <div><div style={{ fontSize: 11, color: M.muted }}>vs {sm.lyLabel}</div><div style={{ fontSize: 13 }}><Chg v={r.vsLy} isNew={r.newVsLy} /></div></div>
+        <div><div style={{ fontSize: 12, color: M.muted }}>{sm.endLabel}{sm.partial ? ' so far' : ''}</div><div style={{ fontSize: M.type.listValue, fontWeight: 700, color: M.ink }}>{val(r.soFar)}</div></div>
+        {sm.partial && <div><div style={{ fontSize: 12, color: M.muted }}>At pace</div><div style={{ fontSize: M.type.listValue, fontWeight: 700, color: M.ink }}>{r.pace > 0 ? val(r.pace) : '—'}</div></div>}
+        <div><div style={{ fontSize: 12, color: M.muted }}>vs {sm.prevLabel}</div><div style={{ fontSize: 13 }}><Chg v={r.vsLast} isNew={r.newVsLast} /></div></div>
+        <div><div style={{ fontSize: 12, color: M.muted }}>vs {sm.lyLabel}</div><div style={{ fontSize: 13 }}><Chg v={r.vsLy} isNew={r.newVsLy} /></div></div>
       </div>
     </div>
   )
@@ -192,16 +195,13 @@ function Fulfilment({ data, today }) {
   const unf = a.rows.filter(r => r.kind === 'unf'), other = a.rows.filter(r => r.kind !== 'unf')
   const list = a.list.slice().sort((x, y) => (x.d < y.d ? -1 : 1))
   return (
-    <Card title="Fulfilment" sub="Shopify orders in this period not shipped yet">
-      {a.allFulfilled && <div style={{ display: 'flex', gap: 8, fontSize: 13, color: M.ink, marginTop: 4 }}><Dot tone="good" /><span>All orders in this period are fulfilled.</span></div>}
-      {unf.map(r => (
-        <div key={r.key} style={{ display: 'flex', gap: 8, fontSize: 13, color: M.ink, lineHeight: 1.45, marginTop: 6 }}><Dot tone={r.tone} />
-          <span><b>{r.store}: {count(r.orders, 'order')}</b> not fulfilled ({r.share.toFixed(0)}% of its orders) · oldest {dayLabel(r.oldest)}, {count(r.age, 'day')} ago</span></div>
+    <Card title="Fulfilment" sub="Shopify orders not shipped yet · % of the store's orders">
+      {a.allFulfilled && <InfoStrip text="All Shopify orders in this period are fulfilled." />}
+      {unf.map((r, i) => (
+        <CompactRankRow key={r.key} name={r.store} value={count(r.orders, 'order')} pct={`${r.share.toFixed(0)}%`} valueColor={r.tone === 'nu' ? undefined : M.down} noBar
+          sub={`not fulfilled · oldest ${dayLabel(r.oldest)}, ${count(r.age, 'day')} ago`} last={i === unf.length - 1 && !other.length} />
       ))}
-      {other.map(r => (
-        <div key={r.key} style={{ display: 'flex', gap: 8, fontSize: 13, color: M.ink, lineHeight: 1.45, marginTop: 8 }}><Dot tone={r.tone} />
-          <span><b>{r.title}</b><span style={{ display: 'block', ...muted }}>{r.sub}</span></span></div>
-      ))}
+      {other.map((r, i) => <CompactRankRow key={r.key} name={r.title} lines={2} value="" pct="" sub={r.sub} noBar last={i === other.length - 1} />)}
       {list.length > 0 && <>
         {open && <div style={{ marginTop: 10 }}>{list.map((o, i) => (
           <CompactRankRow key={`${o.store}-${o.order}`} name={`${o.order} · ${o.store}`} value={fmt(o.ex)} sub={`${dayLabel(o.d)} · ${count(o.units, 'unit')} · ${count(Math.max(0, Math.round((Date.parse(today) - Date.parse(o.d)) / 86400000)), 'day')} old`} noBar last={i === list.length - 1} />
