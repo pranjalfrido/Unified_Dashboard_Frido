@@ -10,6 +10,8 @@ import { IW_CSS } from '../inward/iwCss.js'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import { useIncomingView } from '../../useIncomingView.js'
 import { GRAINS, bucketLabel, bookingTrend, facilityBars } from '../../incomingModel.js'
+import PoDateFilter from '../../PoDateFilter.jsx'
+import { usePoDate } from '../../usePoDate.js'
 
 // Inventory → Incoming, new desktop layout (≥ 1024 px). Same data and numbers as IncomingPage (both read useIncomingView);
 // drawn with the Inventory desktop kit, so it matches Health / Sales & allocation / Inward: green chart palette, framed tables, Export menu.
@@ -42,18 +44,19 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const [facMetric, setFacMetric] = useState('booked')
   const [facPeriod, setFacPeriod] = useState('90')
   const [vendor, setVendor] = useState(null)
+  const poDate = usePoDate(data?.today)
 
-  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
+  const { today, labelOf, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor, range: poDate.range })
 
 
   // Booking trend: stacked by source when every source is shown, else one bar. The current bucket is still filling, so it is faded.
-  const trend = useMemo(() => bookingTrend(booked, grain, today), [booked, grain, today])
+  const trend = useMemo(() => bookingTrend(booked, grain, poDate.trendEnd), [booked, grain, poDate.trendEnd])
   const trendSources = useMemo(() => sources.filter(s => trend.some(p => p.bySource[s]?.[trendMetric] > 0)), [sources, trend, trendMetric])
   const stacked = source === 'all' && trendSources.length > 1
   const trendData = useMemo(() => trend.map((p, i, a) => ({
-    label: bucketLabel(p.date, grain), value: p[trendMetric], partial: i === a.length - 1,
+    label: bucketLabel(p.date, grain), value: p[trendMetric], partial: i === a.length - 1 && poDate.trendEnd === today,
     ...Object.fromEntries(trendSources.map(s => [s, p.bySource[s]?.[trendMetric] || 0])),
-  })), [trend, grain, trendMetric, trendSources])
+  })), [trend, grain, trendMetric, trendSources, poDate.trendEnd, today])
   const trendBars = stacked ? trendSources.map(s => ({ key: s, name: s, color: SOURCE_SHADE[s] || G.g3 })) : [{ key: 'value', name: TREND_METRICS.find(m => m[0] === trendMetric)[1] }]
 
   const facFrom = facPeriod === 'all' || !today ? null : addDays(today, -Number(facPeriod) + 1)
@@ -138,8 +141,9 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const controls = (
     <div className="iv-in-act-slot">
       {data && <Seg label="Source" value={source} onChange={setSource} options={[['all', 'All sources'], ...sources.map(s => [s, s])]} />}
+      {data && <PoDateFilter state={poDate} />}
       {data && <input className="iv-in-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search PO, SKU, product, vendor…" aria-label="Search incoming" title="Filters the Future POs and vendor tables" />}
-      {data && <ExportMenu title="Export · Incoming" items={[{ label: 'Future POs (CSV)', onClick: exFuture }, { label: 'Pendency by vendor (CSV)', onClick: exVendors }]} />}
+      {data && <ExportMenu title="Export · POs" items={[{ label: 'Future POs (CSV)', onClick: exFuture }, { label: 'Pendency by vendor (CSV)', onClick: exVendors }]} />}
       {note && <Info text={note} label="About this data" />}
     </div>
   )
@@ -162,7 +166,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
         {!data && !error && <SkeletonStack layout="inventory" label="Loading open POs" />}
         {data && kpi && (
           <div className={loading ? 'iv-fade' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 16, transition: 'opacity .2s' }}>
-            <section className="iv-card iv-headcard iv-compact" aria-label="Incoming headline">
+            <section className="iv-card iv-headcard iv-compact" aria-label="POs headline">
               <div className="iv-hero">
                 <div>
                   <span className="iv-hl">Pending pieces <Info text="Pieces ordered but not yet received, on open PO lines with a known unit. Lines received in full are left out." label="About Pending pieces" /></span>

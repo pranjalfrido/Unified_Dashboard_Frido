@@ -91,7 +91,7 @@ function SubTabSwitcher({ tab, setTab, isMobile, showInward }) {
         <MobileTab icon="📦" label="Health" active={tab === 'health'} onClick={() => setTab('health')} />
         <MobileTab icon="📊" label="Sales & Alloc" active={tab === 'sales'} onClick={() => setTab('sales')} />
         {showInward && <MobileTab icon="📥" label="Inward" active={tab === 'inward'} onClick={() => setTab('inward')} />}
-        {showInward && <MobileTab icon="🚚" label="Incoming" active={tab === 'incoming'} onClick={() => setTab('incoming')} />}
+        {showInward && <MobileTab icon="🚚" label="POs" active={tab === 'incoming'} onClick={() => setTab('incoming')} />}
       </div>
     )
   }
@@ -100,7 +100,7 @@ function SubTabSwitcher({ tab, setTab, isMobile, showInward }) {
       <IconTab icon="📦" label="Inventory Health" active={tab === 'health'} onClick={() => setTab('health')} />
       <IconTab icon="📊" label="Sales & Allocation" active={tab === 'sales'} onClick={() => setTab('sales')} />
       {showInward && <IconTab icon="📥" label="Inward" active={tab === 'inward'} onClick={() => setTab('inward')} />}
-      {showInward && <IconTab icon="🚚" label="Incoming (open POs)" active={tab === 'incoming'} onClick={() => setTab('incoming')} />}
+      {showInward && <IconTab icon="🚚" label="POs" active={tab === 'incoming'} onClick={() => setTab('incoming')} />}
     </div>
   )
 }
@@ -500,7 +500,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     : tab === 'sales'
       ? (sales.data?.lastSalesDateConsidered ? `Sales to ${fmtDay(sales.data.lastSalesDateConsidered)}${sales.data.asOf ? ` · updated ${fmtIstTime(sales.data.asOf)}` : ''}${inv.data?.asOf ? ` · stock check ${fmtIstTime(inv.data.asOf)}` : ''}` : 'Sales & allocation')
       : tab === 'incoming'
-        ? (incoming.data?.asOf ? `Open POs, data as of ${String(incoming.data.asOf).slice(0, 16)}` : 'Incoming (open POs)')
+        ? (incoming.data?.asOf ? `Open POs, data as of ${String(incoming.data.asOf).slice(0, 16)}` : 'POs')
         : (inward.data?.meta?.end ? `Inward to ${fmtDay(inward.data.meta.end)}` : 'Inward')
   const statusText = statusText0 + staleText
   const headerLoading = tab === 'inward' ? !!inward.loading : tab === 'incoming' ? !!incoming.loading : !!active.loading
@@ -806,7 +806,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       {/* Tablets: the phone header's controls (sub-tabs, filters, "⋯") as a row above the content. */}
       {invMobile && bp.width > 768 && !bp.isPhoneLandscape && tab !== 'inward' && tab !== 'incoming' && (
         <InvTabletBar tab={tab === 'sales' ? 'sales' : 'health'} setTab={setTab}
-          tabs={[(!allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) && { id: 'health', label: 'Inventory Health' }, (!allowedTabs || allowedTabs.includes('inventory:sales')) && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'Incoming' }].filter(Boolean)}
+          tabs={[(!allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) && { id: 'health', label: 'Inventory Health' }, (!allowedTabs || allowedTabs.includes('inventory:sales')) && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }].filter(Boolean)}
           ctrl={{
             invHealthFilters: healthFilters, setInvHealthFilters: setHealthFilters, invHealthOpts: (inv.dataAny || inv.data)?.filterOptions || null,
             invHealthAsOf: inv.data?.asOf || null, invHealthLastSales: invLastSales,
@@ -849,7 +849,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     (!allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) && ['health', 'Health'],
     (!allowedTabs || allowedTabs.includes('inventory:sales')) && ['sales', 'Sales & allocation'],
     hasInward && ['inward', 'Inward'],
-    hasInward && ['incoming', 'Incoming'],
+    hasInward && ['incoming', 'POs'],
   ].filter(Boolean)
   return (
     <InventoryFrameV2 tab={tab} setTab={t => { setOosOpen(false); setTab(t) }} tabs={tabs} oosOpen={tab === 'health' && oosOpen} onBack={() => setOosOpen(false)}>
