@@ -5,7 +5,8 @@ export const rsWhole = v => (v == null || !Number.isFinite(+v) ? '—' : `${Math
 // ---- App-wide number rule (owner decision, Dec 2026) -------------------------------------------------------------------------
 // TOTALS (revenue, spend, cost, profit, value ...): Cr / L / K, e.g. ₹1.86 Cr, ₹12.4 L, ₹45.2 K, ₹840.
 // PER-UNIT values (AOV, ASP, CAC, cost per order / trip / shipment / unit, per-unit rates, avg ticket): whole rupees, ₹1,245.
-// One format per column: a column of totals uses ONE unit chosen from its largest value (rsTotalCol), a per-unit column is always whole rupees.
+// Each total picks its own unit (owner, Dec 2026: ₹14.9 L reads better than ₹0.15 Cr next to ₹31.43 Cr); a per-unit column is
+// always whole rupees.
 const NB = '\u202f' // narrow no-break space, same as fmt() in utils.js
 const sgn = v => (v < 0 ? '−' : '')
 const bad = v => v == null || !Number.isFinite(+v)
@@ -25,10 +26,8 @@ export function totalUnit(values) {
   for (const v of values || []) if (!bad(v)) m = Math.max(m, Math.abs(+v))
   return m >= 1e7 ? 'Cr' : m >= 1e5 ? 'L' : m >= 1e3 ? 'K' : ''
 }
-// Returns a formatter that writes every value of the column in the same unit (₹0.45 L next to ₹12.4 L, never ₹45 K next to ₹12.4 L).
-export function rsTotalCol(values, { dash = '—' } = {}) {
-  const u = totalUnit(values)
-  if (!u) return v => (bad(v) ? dash : `${sgn(v)}₹${Math.round(Math.abs(+v)).toLocaleString('en-IN')}`)
-  const div = UNITS[u], dp = u === 'Cr' ? 2 : 1
-  return v => (bad(v) ? dash : `${sgn(v)}₹${(Math.abs(+v) / div).toFixed(dp)}${NB}${u}`)
+// Formatter for a column of totals. It used to force one unit on the whole column (₹0.15 Cr next to ₹31.43 Cr); now every value
+// picks its own unit (₹14.9 L next to ₹31.43 Cr), as rsTotal does. The column values are still accepted so the callers stay the same.
+export function rsTotalCol(_values, { dash = '—' } = {}) {
+  return v => rsTotal(v, { dash })
 }
