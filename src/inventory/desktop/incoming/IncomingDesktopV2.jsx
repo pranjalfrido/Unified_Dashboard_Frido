@@ -58,6 +58,9 @@ const POS_CSS = `
 .iv-in-t tr.ptot td{background:#fff;font-weight:700;border-top:2px solid var(--g);height:34px}
 .iv-in-t th.on{color:var(--g)}
 .iv-po .iv-in-tw.sc .iv-tbl{overflow:visible}.iv-po .iv-in-tw.sc th{z-index:3}
+.iv-pos-two{display:flex;flex-direction:column;line-height:1.25;min-width:0}.iv-pos-two>span,.iv-pos-two>em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iv-in-t td .iv-pos-two>em{margin-left:0;font-size:11.5px}
+.iv-po .iv-in-t td:has(.iv-pos-two){height:48px}
 .iv-pos-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mu)}
 .iv-po .iv-ins-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:1700px){.iv-po .iv-ins-g{grid-template-columns:repeat(3,minmax(0,1fr))}.iv-po .iv-ins:last-child:nth-child(odd){grid-column:auto}}
@@ -180,18 +183,18 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
     { key: 'overdueDays', label: 'Days late', num: true, w: 5, text: r => days(r.overdueDays) },
     { key: 'lastGrn', label: 'Last GRN', num: true, w: 5, render: r => (r.lastGrn ? fmtDay(r.lastGrn) : '—'), sort: r => r.lastGrn },
   ]
+  // By line: PO with its vendor and SKU with its product share a cell (two lines), so every column fits from 1280 px up.
+  const two = (top, sub, title) => <span className="iv-pos-two" title={title}><span>{top}</span><em>{sub}</em></span>
   const futureCols = [
-    { key: 'eta', label: 'Expected', num: true, w: 7, render: r => fmtDay(r.eta), sort: r => r.eta },
-    { key: 'po', label: 'PO', w: 12, render: r => <b>{r.po}</b>, text: r => r.po },
-    { key: 'vendor', label: 'Vendor', w: 11, text: r => r.vendor },
-    { key: 'sku', label: 'SKU', w: 11, render: r => <b className="iv-in-sku">{r.sku}</b>, text: r => r.sku },
-    { key: 'name', label: 'Product', w: 16, render: r => <span className="iv-mu2">{r.name}</span>, text: r => r.name },
+    { key: 'eta', label: 'Expected', w: 9, sort: r => r.eta, text: r => fmtDay(r.eta), render: r => two(fmtDay(r.eta), r.daysToGo === 0 ? 'today' : `in ${r.daysToGo} d`) },
+    { key: 'po', label: 'PO · vendor', w: 18, text: r => r.po, render: r => two(<b>{r.po}</b>, r.vendor, `${r.po} · ${r.vendor}`) },
+    { key: 'sku', label: 'SKU · product', w: 26, text: r => r.sku, render: r => two(<b className="iv-in-sku">{r.sku}</b>, r.name, `${r.sku} · ${r.name}`) },
     { key: 'facility', label: 'Warehouse', w: 9, text: r => warehouseName(r.facility) },
-    { key: 'ordered', label: 'Ordered', num: true, w: 6, render: r => qty(r, 'ordered') },
-    { key: 'received', label: 'Received', num: true, w: 6, text: r => u(r.received) },
-    { key: 'pending', label: 'Pending', num: true, w: 6, render: r => (r.unit === 'unclear' ? qty(r, 'pending') : <b>{u(r.pending)}</b>) },
-    { key: 'stock', label: 'Stock now', num: true, w: 9, render: stockCell, title: 'Current stock, Inventory Health 7-day feed' },
-    { key: 'doi', label: 'DOI', num: true, w: 7, render: doiText, sort: r => (r.avgSale > 0 && r.doi != null ? r.doi : null), title: 'Days of inventory (no sales in the last 7 days: no DOI)' },
+    { key: 'ordered', label: 'Ordered', num: true, w: 7, render: r => qty(r, 'ordered') },
+    { key: 'received', label: 'Received', num: true, w: 7, text: r => u(r.received) },
+    { key: 'pending', label: 'Pending', num: true, w: 7, render: r => (r.unit === 'unclear' ? qty(r, 'pending') : <b>{u(r.pending)}</b>) },
+    { key: 'stock', label: 'Stock now', num: true, w: 10, render: r => (r.stock === 0 ? <span className="iv-pos-oos" title="0 in stock">Out of stock</span> : stockCell(r)), title: 'Current stock, Inventory Health 7-day feed' },
+    { key: 'doi', label: 'DOI', num: true, w: 7, render: r => (doiText(r) === 'no sales 7d' ? <span className="iv-mu2" title="No sales in the last 7 days, so no DOI">no sales</span> : doiText(r)), sort: r => (r.avgSale > 0 && r.doi != null ? r.doi : null), title: 'Days of inventory (no sales in the last 7 days: no DOI)' },
   ]
 
   // ── Exports ──
