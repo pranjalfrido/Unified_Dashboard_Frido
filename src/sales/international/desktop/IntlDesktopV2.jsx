@@ -278,22 +278,23 @@ function Stores({ data }) {
 }
 
 // ── 3b. By state and city (shipping address) ─────────────────────────────────────────────────────────────────────────
-function PlaceTable({ rows, label, sel, onPick, showCountry, sub }) {
-  const [all, setAll] = useState(false)
-  const shown = all ? rows : rows.slice(0, 10)
+// Every row sits in one fixed-height box (10 rows visible, scroll for the rest, header stays put), so the card never grows
+// or leaves a gap, and both lists line up.
+function PlaceTable({ rows, label, noun, sel, onPick, showCountry, sub }) {
   const max = Math.max(1, ...rows.map(r => r.share))
   return (
     <div style={{ minWidth: 0 }}>
-      <div className={all ? 'scr' : undefined} style={all ? { maxHeight: 460 } : undefined}>
+      <div className="scr plw">
         <table className="stt plt">
-          <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: '12%' }} /><col style={{ width: '15%' }} /><col style={{ width: '20%' }} /><col style={{ width: '18%' }} /></colgroup>
+          <colgroup><col style={{ width: 30 }} /><col /><col style={{ width: 64 }} /><col style={{ width: 86 }} /><col style={{ width: 112 }} /><col style={{ width: 92 }} /></colgroup>
           <thead><tr><th>#</th><th>{label}</th><th className="r">Orders</th><th className="r">₹ ex VAT</th><th>Share</th><th className="r">Change</th></tr></thead>
           <tbody>
-            {shown.map((r, i) => {
+            {rows.map((r, i) => {
               const on = sel === r.key
+              const tag = sub(r, showCountry)
               const cells = <>
                 <td className="m">{i + 1}</td>
-                <td title={r.name}><span className={r.city === null || r.region === null ? 'm' : 'pnm'}>{r.name}</span>{sub(r, showCountry) && <span className="sub">{sub(r, showCountry)}</span>}</td>
+                <td title={tag ? `${r.name} · ${tag}` : r.name}><span className={r.city === null || r.region === null ? 'pnm m' : 'pnm'}>{r.name}</span>{tag && <span className="ptg">{tag}</span>}</td>
                 <td className="r">{fmtN(r.orders)}</td>
                 <td className="r b">{fmt(r.ex)}</td>
                 <td className="nw"><span className="shb"><i style={{ width: `${r.share / max * 100}%`, background: 'var(--g)' }} /></span>{pct1(r.share)}</td>
@@ -306,7 +307,7 @@ function PlaceTable({ rows, label, sel, onPick, showCountry, sub }) {
           </tbody>
         </table>
       </div>
-      {rows.length > 10 && <div className="pf" style={{ justifyContent: 'flex-end' }}><button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${rows.length}`}</button></div>}
+      <div className="plc">{fmtN(rows.length)} {noun}{rows.length > 10 ? ' · scroll for more' : ''}</div>
     </div>
   )
 }
@@ -335,11 +336,11 @@ function Places({ data }) {
         <div className="plg">
           <div style={{ minWidth: 0 }}>
             <h4 className="plh">{word === 'State / emirate' ? 'States and emirates' : `${word}s`} <span>click one to see its cities</span></h4>
-            <PlaceTable key={`s${country}`} rows={pm.states} label={word} sel={pm.pick} onPick={setRegion} showCountry={!country} sub={(r, sc) => (sc ? COUNTRY_NAME[r.country] || r.country : '')} />
+            <PlaceTable key={`s${country}`} rows={pm.states} label={word} noun={country === 'UK' ? 'nations' : country === 'UAE' ? 'emirates' : country === 'US' ? 'states' : 'states and emirates'} sel={pm.pick} onPick={setRegion} showCountry={!country} sub={(r, sc) => (sc && r.region !== 'outside' ? r.country : '')} />
           </div>
           <div style={{ minWidth: 0 }}>
             <h4 className="plh">Cities{pickName && <> in {pickName} <button type="button" className="lk" onClick={() => setRegion(null)} aria-label="Show every city">× all cities</button></>}</h4>
-            <PlaceTable key={`c${country}${pm.pick}`} rows={pm.cities} label="City" showCountry={!country} sub={(r, sc) => (pm.pick ? '' : [r.regionName === r.name ? '' : r.regionName, sc ? r.country : ''].filter(Boolean).join(' · '))} />
+            <PlaceTable key={`c${country}${pm.pick}`} rows={pm.cities} label="City" noun="cities" showCountry={!country} sub={(r, sc) => (pm.pick ? '' : [r.regionName === r.name ? '' : r.regionName, sc ? r.country : ''].filter(Boolean).join(' · '))} />
           </div>
         </div>
       </>}
