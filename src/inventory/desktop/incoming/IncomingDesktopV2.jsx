@@ -26,7 +26,7 @@ const TREND_METRICS = [['pos', 'POs'], ['lines', 'Order lines'], ['pcs', 'Pieces
 const TREND_GRAINS = [['mtd', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
 const FAC_METRICS = [['booked', 'POs booked'], ['open', 'Open POs'], ['pending', 'Pending pcs']]
 const FAC_PERIODS = [['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['all', 'All']]
-const GROUPS_MIN = 10, GROUPS_MAX = 10, GROUP_LINES = 5
+const GROUP_LINES = 5, TABLE_MAX_H = 440 // Arriving next: fixed-height box (about 10 collapsed POs), scrolls inside
 
 const POS_CSS = `
 .iv-in-t tr.sel td{background:#eaf2ed}
@@ -57,6 +57,7 @@ const POS_CSS = `
 .iv-in-t tr.oos td{background:#fdf6f4}
 .iv-in-t tr.ptot td{background:#f4f8f5;font-weight:700;border-top:2px solid var(--g);height:34px}
 .iv-in-t th.on{color:var(--g)}
+.iv-po .iv-in-tw.sc .iv-tbl{overflow:visible}.iv-po .iv-in-tw.sc th{z-index:3}
 .iv-pos-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mu)}
 .iv-po .iv-ins-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:1700px){.iv-po .iv-ins-g{grid-template-columns:repeat(3,minmax(0,1fr))}.iv-po .iv-ins:last-child:nth-child(odd){grid-column:auto}}
@@ -80,7 +81,6 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const [facMetric, setFacMetric] = useState('booked')
   const [facPeriod, setFacPeriod] = useState('90')
   const [nextView, setNextView] = useState('po')
-  const [allGroups, setAllGroups] = useState(false)
   const [opened, setOpened] = useState(() => new Set()) // POs start collapsed
   const [wide, setWide] = useState(() => new Set())
   const [vendorQ, setVendorQ] = useState('')
@@ -129,8 +129,8 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const groups = useMemo(() => (today ? arrivingGroups(future, today) : []), [future, today])
   const weekEnd = today ? addDays(today, 6) : ''
   const dueThisWeek = groups.filter(g => g.eta && g.eta <= weekEnd).length
-  const shownGroups = allGroups ? groups : groups.slice(0, Math.min(GROUPS_MAX, Math.max(GROUPS_MIN, dueThisWeek)))
-  const closable = shownGroups.filter(g => g.canClose)
+  const shownGroups = groups
+  const closable = groups.filter(g => g.canClose && g.eta && g.eta <= weekEnd)
   const flip = set => po => set(s => { const n = new Set(s); if (n.has(po)) n.delete(po); else n.add(po); return n })
   const toggleGroup = flip(setOpened), toggleWide = flip(setWide)
 
@@ -250,7 +250,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
 
   // By-PO table of Arriving next.
   const nextTable = (
-    <div className={`iv-in-tw${allGroups ? ' sc' : ''}`} style={allGroups ? { maxHeight: 640 } : undefined}>
+    <div className="iv-in-tw sc" style={{ maxHeight: TABLE_MAX_H }}>
       <table className="iv-tbl iv-in-t" aria-label="Arriving next, by PO">
         <colgroup>{[16, 25, 8, 8, 12, 9, 13, 9].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <thead><tr>
@@ -383,8 +383,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
                   {groups.length > 0 && (
                     <div className="iv-pos-foot">
                       <span>
-                        {allGroups ? `All ${fmtUnits(groups.length)} POs` : `${shownGroups.length} of ${fmtUnits(groups.length)} POs`} · {fmtUnits(dueThisWeek)} due this week
-                        {groups.length > shownGroups.length || allGroups ? <> · <button type="button" className="iv-link" onClick={() => setAllGroups(a => !a)}>{allGroups ? 'Show fewer' : 'Show all'}</button></> : null}
+                        {fmtUnits(groups.length)} POs · {fmtUnits(dueThisWeek)} due this week · click a PO to open its lines, scroll for more
                       </span>
                       {closable.length > 0 && <span>{closable[0].po}{closable.length > 1 ? ` and ${closable.length - 1} more` : ''} can close after this GRN: {Math.round(T.closeAfterGrn * 100)}% or less left to receive.</span>}
                     </div>
