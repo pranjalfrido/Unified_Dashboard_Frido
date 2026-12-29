@@ -178,6 +178,14 @@ function WhCarousel({ locations, filters, facilityTypes }) {
   )
 }
 
+// Hover text for DOI cells: DOI divides stock by max(B2C avg sale, all-channel order allocation), not by the
+// Avg Sale column alone — so show the actual per-day demand used. Mirrors scripts/generate-inv-cache.mjs.
+function doiBasisTip(totalInvt, avgSale, orderAllocation) {
+  const basis = Math.ceil(Math.max(avgSale || 0, orderAllocation || 0))
+  if (!(basis > 0)) return 'No sale in the window, so DOI does not apply'
+  return `DOI = Total ${Math.round(totalInvt).toLocaleString('en-IN')} ÷ ${basis}/day demand. Demand = the higher of B2C Avg sale (${Math.round(avgSale || 0)}) and all-channel order allocation (B2C + B2B + PO, ${Math.round(orderAllocation || 0)}/day), so it can be above the Avg sale column.`
+}
+
 // DOI bands — must match _inventory_shared.js DOI_BANDS + stockStatus logic.
 const REG_DOI_BANDS = { critical: 2, low: 15, sufficient: 45 }
 function regStockStatus(doi, avgSale, totalInvt) {
@@ -1513,7 +1521,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
                         if (key === 'rawBlockedInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.status.Low.c }}>{fmtInt(s.rawBlockedInvt)}</td>
                         if (key === 'totalInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmtInt(s.totalInvt)}</td>
                         if (key === 'avgSale') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(s.avgSale)}</td>
-                        if (key === 'doi') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{fmtDays(s.doi)}d</td>
+                        if (key === 'doi') return <td key={key} title={doiBasisTip(s.totalInvt, s.avgSale, s.orderAllocation)} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{fmtDays(s.doi)}d</td>
                         if (key === 'stockStatus') return <td key={key} style={cellStyle}><StatusChip status={s.stockStatus} /></td>
                         if (key === 'websiteStatus') return <td key={key} style={cellStyle}><WebsiteStatusBadge status={s.websiteStatus} stockStatus={s.stockStatus} /></td>
                         return null
@@ -1579,7 +1587,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
                   if (key === 'rawBlockedInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.rawBlockedInvt)}</td>
                   if (key === 'totalInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.totalInvt)}</td>
                   if (key === 'avgSale') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.avgSale)}</td>
-                  if (key === 'doi') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtDays(tableTotals.doi)}d</td>
+                  if (key === 'doi') return <td key={key} title={doiBasisTip(tableTotals.totalInvt, tableTotals.avgSale, tableTotals.orderAllocation)} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtDays(tableTotals.doi)}d</td>
                   if (key === 'stockStatus') return <td key={key} style={cellStyle} />
                   if (key === 'websiteStatus') return <td key={key} style={cellStyle} />
                   return null
