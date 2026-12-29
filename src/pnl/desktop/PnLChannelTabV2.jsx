@@ -35,12 +35,59 @@ const pctChg = (cur, prev) => (cur > 0 && prev > 0 ? (cur - prev) / prev * 100 :
 const MERGE_INTO_SAVIO = sc => sc === 'Shopify B2B'
 const displayName = sc => MERGE_INTO_SAVIO(sc) ? 'Savio' : sc.replace(/^(Offline_B2B_|Stockist_)/, '')
 
+// Sub-channel display name → offline_sales_cost_mapping `team` key, for the cost-type breakdown.
+const NAME_TO_TEAM = { Savio: 'savio', Sayball: 'sayball', 'Ravi Shetty': 'ravi' }
+const LEVEL_LABEL = { cm2: 'CM2', cm3: 'CM3', ebitda: 'EBITDA' }
+
 const pctColor = v => v == null ? '#76807b' : v >= 20 ? '#1f5a3d' : v >= 0 ? '#b45309' : '#c0392b'
 const fmtPctVal = v => v != null ? `${v.toFixed(1)}%` : '—'
 
+const SC_COLS_CSS = `.sc-cols{position:relative}.sc-cols button.btn{font:600 12px var(--font),system-ui,sans-serif;color:#1a2820!important;background:#fff!important;border:1px solid #e3e9e5;border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}.sc-cols button.btn:hover{background:#f6f8f7!important;color:#1a2820!important}.sc-cols .pop{position:absolute;top:100%;right:0;margin-top:4px;background:#fff;border:1px solid #e3e9e5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:8px;z-index:30;min-width:200px;max-height:520px;overflow:auto;text-align:left}.sc-cols .pop label{display:flex;gap:8px;align-items:center;font-size:12px;color:#1a2820;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}.sc-cols .pop label:hover{background:#f0f3f1}`
+
+// Base metric columns, always shown by default, toggleable in the same "Cost columns" dropdown as the cost types
+const BASE_METRIC_COLS = [
+  { key: 'units', label: 'Units' },
+  { key: 'netRev', label: 'Net Rev' },
+  { key: 'revenue', label: 'Revenue' },
+  { key: 'gm', label: 'GM%' },
+  { key: 'cm1', label: 'CM1%' },
+  { key: 'cm2', label: 'CM2%' },
+  { key: 'cm3', label: 'CM3%' },
+  { key: 'ebitda', label: 'EBITDA%' },
+]
+
 function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub, offlineCosts }) {
+  const [colsOpen, setColsOpen] = useState(false)
+  const [selectedCostTypes, setSelectedCostTypes] = useState(new Set())
+  const [hiddenMetrics, setHiddenMetrics] = useState(new Set())
+  const popRef = useRef(null)
+  useEffect(() => {
+    if (!colsOpen) return
+    const onDown = e => { if (popRef.current && !popRef.current.contains(e.target)) setColsOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [colsOpen])
   const prev = Object.fromEntries((prevBySub || []).map(r => [r.subChannel, r]))
   const costs = offlineCosts && !offlineCosts.noData ? offlineCosts : null
+  const costDetail = costs?.detail || null
+
+  // All distinct cost types across every team, for the Columns dropdown (level kept for grouping/labelling)
+  const allCostTypes = useMemo(() => {
+    if (!costDetail) return []
+    const byType = new Map()
+    for (const team of Object.keys(costDetail)) {
+      for (const d of costDetail[team] || []) {
+        const key = d.cost_type || '—'
+        if (!byType.has(key)) byType.set(key, d.level)
+      }
+    }
+    return [...byType.entries()].map(([costType, level]) => ({ costType, level }))
+      .sort((a, b) => (a.level === b.level ? a.costType.localeCompare(b.costType) : ['cm2', 'cm3', 'ebitda'].indexOf(a.level) - ['cm2', 'cm3', 'ebitda'].indexOf(b.level)))
+  }, [costDetail])
+  const toggleCostType = ct => setSelectedCostTypes(prev => { const n = new Set(prev); n.has(ct) ? n.delete(ct) : n.add(ct); return n })
+  const costTypeCols = allCostTypes.filter(c => selectedCostTypes.has(c.costType))
+  const toggleMetric = key => setHiddenMetrics(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n })
+  const metricOn = key => !hiddenMetrics.has(key)
 
   // Accumulate per display-name bucket so Shopify B2B folds into Savio
   const buckets = {}
@@ -49,7 +96,8 @@ function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub, offline
       if (offlineSub === 'b2b') return isB2BSub(r.subChannel)
       if (offlineSub === 'Stockist') return isStockistSub(r.subChannel)
       if (offlineSub === 'misc') return !isB2BSub(r.subChannel) && !isStockistSub(r.subChannel)
-      return true
+      if (offlineSub === 'all') return true
+      return r.subChannel === offlineSub
     })
     .forEach(r => {
       const sc = r.subChannel
@@ -104,50 +152,188 @@ function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub, offline
   const th = { fontSize: 11, fontWeight: 600, color: '#76807b', textTransform: 'uppercase', letterSpacing: '.04em', padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #eef2f0', whiteSpace: 'nowrap' }
   const td = { padding: '10px 12px', fontSize: 13, color: '#1a2820', textAlign: 'right', borderBottom: '1px solid #f5f7f6' }
   const tdf = { ...td, fontWeight: 700 }
+
+  // Cost of one cost type for one row's team(s): Stockist rows split the Stockist-level team total by net-rev share,
+  // same basis as the CM2/CM3/EBITDA split above, so the extra columns reconcile with those percentages.
+  const costTypeValueFor = (row, costType) => {
+    if (!costDetail) return null
+    const sumFor = team => (costDetail[team] || []).filter(d => (d.cost_type || '—') === costType).reduce((s, d) => s + (d.cost || 0), 0)
+    if (row.type === 'B2B') return sumFor('savio')
+    if (row.type === 'Stockist') {
+      const team = NAME_TO_TEAM[row.name] === 'sayball' ? 'sayball' : NAME_TO_TEAM[row.name] === 'ravi' ? 'ravi' : null
+      return team ? sumFor(team) : null
+    }
+    return null
+  }
+
   return (
-    <div className="kpi-card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '12px 16px 10px', fontWeight: 700, fontSize: 14, color: '#1a2820', borderBottom: '1px solid #eef2f0' }}>Sub-channels · {rows.length} rows</div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+    <div className="kpi-card" style={{ padding: 0, overflow: 'visible', borderRadius: 16 }}>
+      <style>{SC_COLS_CSS}</style>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 10px', borderBottom: '1px solid #eef2f0', borderRadius: '16px 16px 0 0' }}>
+        <div style={{ fontWeight: 700, fontSize: 14, color: '#1a2820' }}>Sub-channels · {rows.length} rows</div>
+        <div className="sc-cols" ref={popRef}>
+          <button type="button" className="btn" onClick={() => setColsOpen(o => !o)}>Cost columns{selectedCostTypes.size > 0 ? ` (${selectedCostTypes.size})` : ''} ▾</button>
+          {colsOpen && (
+            <div className="pop" role="menu">
+              {BASE_METRIC_COLS.map(m => (
+                <label key={m.key}>
+                  <input type="checkbox" checked={metricOn(m.key)} onChange={() => toggleMetric(m.key)} />{m.label}
+                </label>
+              ))}
+              {allCostTypes.length === 0 && <div className="it off">No cost data for this period</div>}
+              {allCostTypes.map(c => (
+                <label key={c.costType}>
+                  <input type="checkbox" checked={selectedCostTypes.has(c.costType)} onChange={() => toggleCostType(c.costType)} />{c.costType}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div style={{ overflowX: 'auto', borderRadius: '0 0 16px 16px' }}>
+        <table style={costTypeCols.length ? { borderCollapse: 'collapse', fontSize: 13, tableLayout: 'fixed' } : { width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr>
-              <th style={{ ...th, textAlign: 'left' }}>Sub-channel</th>
-              <th style={th}>Units</th>
-              <th style={th}>Net Rev</th>
-              <th style={th}>Revenue</th>
-              <th style={th}>GM%</th>
-              <th style={th}>CM1%</th>
-              <th style={th}>CM2%</th>
-              <th style={th}>CM3%</th>
-              <th style={th}>EBITDA%</th>
+              <th style={{ ...th, textAlign: 'left', width: costTypeCols.length ? 140 : undefined }}>Sub-channel</th>
+              {metricOn('units') && <th style={{ ...th, width: costTypeCols.length ? 90 : undefined }}>Units</th>}
+              {metricOn('netRev') && <th style={{ ...th, width: costTypeCols.length ? 100 : undefined }}>Net Rev</th>}
+              {metricOn('revenue') && <th style={{ ...th, width: costTypeCols.length ? 100 : undefined }}>Revenue</th>}
+              {metricOn('gm') && <th style={{ ...th, width: costTypeCols.length ? 70 : undefined }}>GM%</th>}
+              {metricOn('cm1') && <th style={{ ...th, width: costTypeCols.length ? 70 : undefined }}>CM1%</th>}
+              {metricOn('cm2') && <th style={{ ...th, width: costTypeCols.length ? 70 : undefined }}>CM2%</th>}
+              {metricOn('cm3') && <th style={{ ...th, width: costTypeCols.length ? 70 : undefined }}>CM3%</th>}
+              {metricOn('ebitda') && <th style={{ ...th, width: costTypeCols.length ? 80 : undefined }}>EBITDA%</th>}
+              {costTypeCols.map(c => <th key={c.costType} style={{ ...th, width: 150 }}>{c.costType}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.name}>
-                <td style={{ ...td, textAlign: 'left', fontWeight: 600 }}><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: TYPE_COLOR[r.type] || '#64748b', marginRight: 8 }} />{r.name}</td>
-                <td style={td}>{r.units > 0 ? r.units.toLocaleString('en-IN') : '—'}</td>
-                <td style={td}>{fmtRs(r.netRev)}</td>
-                <td style={{ ...td, fontWeight: 600 }}>{fmtRs(r.gross)}</td>
-                <td style={{ ...td, color: pctColor(r.gmPct), fontWeight: 600 }}>{fmtPctVal(r.gmPct)}</td>
-                <td style={{ ...td, color: pctColor(r.cm1Pct), fontWeight: 600 }}>{fmtPctVal(r.cm1Pct)}</td>
-                <td style={{ ...td, color: pctColor(r.cm2Pct), fontWeight: 600 }}>{fmtPctVal(r.cm2Pct)}</td>
-                <td style={{ ...td, color: pctColor(r.cm3Pct), fontWeight: 600 }}>{fmtPctVal(r.cm3Pct)}</td>
-                <td style={{ ...td, color: pctColor(r.ebitdaPct), fontWeight: 600 }}>{fmtPctVal(r.ebitdaPct)}</td>
+                <td style={{ ...td, textAlign: 'left', fontWeight: 600 }}>
+                  <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: TYPE_COLOR[r.type] || '#64748b', marginRight: 8 }} />{r.name}
+                </td>
+                {metricOn('units') && <td style={td}>{r.units > 0 ? r.units.toLocaleString('en-IN') : '—'}</td>}
+                {metricOn('netRev') && <td style={td}>{fmtRs(r.netRev)}</td>}
+                {metricOn('revenue') && <td style={{ ...td, fontWeight: 600 }}>{fmtRs(r.gross)}</td>}
+                {metricOn('gm') && <td style={{ ...td, color: pctColor(r.gmPct), fontWeight: 600 }}>{fmtPctVal(r.gmPct)}</td>}
+                {metricOn('cm1') && <td style={{ ...td, color: pctColor(r.cm1Pct), fontWeight: 600 }}>{fmtPctVal(r.cm1Pct)}</td>}
+                {metricOn('cm2') && <td style={{ ...td, color: pctColor(r.cm2Pct), fontWeight: 600 }}>{fmtPctVal(r.cm2Pct)}</td>}
+                {metricOn('cm3') && <td style={{ ...td, color: pctColor(r.cm3Pct), fontWeight: 600 }}>{fmtPctVal(r.cm3Pct)}</td>}
+                {metricOn('ebitda') && <td style={{ ...td, color: pctColor(r.ebitdaPct), fontWeight: 600 }}>{fmtPctVal(r.ebitdaPct)}</td>}
+                {costTypeCols.map(c => {
+                  const v = costTypeValueFor(r, c.costType)
+                  return <td key={c.costType} style={td}>{v != null && v !== 0 ? fmtRs(v) : '—'}</td>
+                })}
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr style={{ background: '#f5f7f6' }}>
               <td style={{ ...tdf, textAlign: 'left' }}>Total</td>
-              <td style={tdf}>{total.units > 0 ? total.units.toLocaleString('en-IN') : '—'}</td>
-              <td style={tdf}>{fmtRs(total.netRev)}</td>
-              <td style={tdf}>{fmtRs(total.gross)}</td>
-              <td style={tdf} /><td style={tdf} /><td style={tdf} /><td style={tdf} /><td style={tdf} />
+              {metricOn('units') && <td style={tdf}>{total.units > 0 ? total.units.toLocaleString('en-IN') : '—'}</td>}
+              {metricOn('netRev') && <td style={tdf}>{fmtRs(total.netRev)}</td>}
+              {metricOn('revenue') && <td style={tdf}>{fmtRs(total.gross)}</td>}
+              {metricOn('gm') && <td style={tdf} />}
+              {metricOn('cm1') && <td style={tdf} />}
+              {metricOn('cm2') && <td style={tdf} />}
+              {metricOn('cm3') && <td style={tdf} />}
+              {metricOn('ebitda') && <td style={tdf} />}
+              {costTypeCols.map(c => {
+                const sum = rows.reduce((s, r) => s + (costTypeValueFor(r, c.costType) || 0), 0)
+                return <td key={c.costType} style={tdf}>{fmtRs(sum)}</td>
+              })}
             </tr>
           </tfoot>
         </table>
       </div>
+    </div>
+  )
+}
+
+const TEAM_LABEL = { savio: 'Savio', ravi: 'Ravi Shetty', sayball: 'Sayball' }
+
+const TEAMS_ORDER = ['savio', 'sayball', 'ravi']
+
+// Raw offline_sales_cost_mapping, pivoted: rows = cost_type, columns = team, summed across the
+// selected date range's months (the page's own date picker already sets the range — no month column
+// here). A Level dropdown (CM2 / CM3 / EBITDA) filters which cost types show, same control pattern
+// as the Product P&L table's "Columns" dropdown.
+// Which cost-mapping teams apply to the selected sub-channel tab (Overall / B2B / Stockist / Misc) —
+// same split as Sub-channels: Savio = b2b, Sayball + Ravi = Stockist, Misc has no team costs at all.
+const TEAMS_FOR_SUB = { b2b: ['savio'], Stockist: ['sayball', 'ravi'], misc: [], Stockist_Sayball: ['sayball'], 'Stockist_Ravi Shetty': ['ravi'] }
+
+function OfflineCostRawTable({ offlineCosts, offlineSub }) {
+  const teamsOrder = TEAMS_FOR_SUB[offlineSub] || TEAMS_ORDER
+  const costDetail = offlineCosts && !offlineCosts.noData ? offlineCosts.detail : null
+  const { byCostType, allTypes } = useMemo(() => {
+    const byCostType = new Map()
+    if (costDetail) {
+      for (const team of teamsOrder) {
+        for (const d of costDetail[team] || []) {
+          const ct = d.cost_type || '—'
+          if (!byCostType.has(ct)) byCostType.set(ct, { costType: ct, level: d.level, byTeam: {} })
+          const r = byCostType.get(ct)
+          r.byTeam[team] = (r.byTeam[team] || 0) + (d.cost || 0)
+        }
+      }
+    }
+    const levelOrder = ['cm2', 'cm3', 'ebitda']
+    const allTypes = [...byCostType.values()].sort((a, b) =>
+      levelOrder.indexOf(a.level) - levelOrder.indexOf(b.level) || a.costType.localeCompare(b.costType))
+    return { byCostType, allTypes }
+  }, [costDetail, teamsOrder])
+
+  const rows = allTypes
+
+  const th = { fontSize: 11, fontWeight: 600, color: '#76807b', textTransform: 'uppercase', letterSpacing: '.04em', padding: '8px 12px', textAlign: 'center', borderBottom: '1px solid #eef2f0', whiteSpace: 'nowrap' }
+  const td = { padding: '8px 12px', fontSize: 13, color: '#1a2820', textAlign: 'center', borderBottom: '1px solid #f5f7f6' }
+  const tdf = { ...td, fontWeight: 700 }
+  const grandTotal = rows.reduce((s, r) => s + teamsOrder.reduce((s2, t) => s2 + (r.byTeam[t] || 0), 0), 0)
+
+  return (
+    <div className="kpi-card" style={{ padding: 0, overflow: 'visible', borderRadius: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 10px', borderBottom: '1px solid #eef2f0', borderRadius: '16px 16px 0 0' }}>
+        <div style={{ fontWeight: 700, fontSize: 14, color: '#1a2820' }}>Cost mapping · {rows.length} cost types</div>
+      </div>
+      {rows.length === 0 ? (
+        <div style={{ padding: '16px', fontSize: 13, color: '#76807b' }}>No cost data for this period.</div>
+      ) : (
+      <div style={{ overflowX: 'auto', borderRadius: '0 0 16px 16px' }}>
+        {/* Transposed: one row per team, one column per cost type — with only 3 teams and up to 8
+            cost types, this fills the card width naturally instead of 8 rows x 3 narrow columns. */}
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead>
+            <tr>
+              <th style={{ ...th, textAlign: 'left' }}>Team</th>
+              {rows.map(r => <th key={r.costType} style={th}>{r.costType}</th>)}
+              <th style={th}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {teamsOrder.map(t => {
+              const rowTotal = rows.reduce((s, r) => s + (r.byTeam[t] || 0), 0)
+              return (
+                <tr key={t}>
+                  <td style={{ ...td, textAlign: 'left', fontWeight: 600 }}>{TEAM_LABEL[t]}</td>
+                  {rows.map(r => <td key={r.costType} style={td}>{r.byTeam[t] ? fmtRs(r.byTeam[t]) : '—'}</td>)}
+                  <td style={tdf}>{fmtRs(rowTotal)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot>
+            <tr style={{ background: '#f5f7f6' }}>
+              <td style={{ ...tdf, textAlign: 'left' }}>Total</td>
+              {rows.map(r => {
+                const colTotal = teamsOrder.reduce((s, t) => s + (r.byTeam[t] || 0), 0)
+                return <td key={r.costType} style={tdf}>{fmtRs(colTotal)}</td>
+              })}
+              <td style={tdf}>{fmtRs(grandTotal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      )}
     </div>
   )
 }
@@ -280,6 +466,7 @@ export default function PnLChannelTabV2(p) {
       <PnLHeadlineV2 h={h} />
       <PnLBridgeV2 steps={steps} prevLabel={prevLabel} estDays={estimatedDays} />
       {offlineSubRows && <OfflineSubTable {...offlineSubRows} />}
+      {offlineSubRows && <OfflineCostRawTable offlineCosts={offlineSubRows.offlineCosts} offlineSub={offlineSubRows.offlineSub} />}
       {margin && !inProgress && <WatchlistV2 m={{ ...m, flags: { returnsNotCaptured } }} />}
       {margin && !inProgress && <MatrixFixesV2 m={m} />}
       <ProductTableV2 key={tab} m={m} rowsRef={productRowsRef} />

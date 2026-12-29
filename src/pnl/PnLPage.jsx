@@ -49,6 +49,9 @@ const OFFLINE_TOOLS = [
   { id: 'b2bCosting', label: 'B2B Costing Calculator' },
   { id: 'poApproval', label: 'PO Approval Checker' },
 ]
+// Stockist sub-tab plus its per-person drilldown (Sayball / Ravi Shetty) — any of these three offlineSub
+// values should keep the "Stockist" pill highlighted and show the person-toggle beside it.
+const STOCKIST_GROUP = ['Stockist', 'Stockist_Sayball', 'Stockist_Ravi Shetty']
 // Mobile Tools card (PNL_MASTER_PLAN.md Part B §4): the same tools, with a one-line description.
 const MOBILE_TOOLS = {
   shopify: [
@@ -337,7 +340,10 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       all: build('savio', 'ravi', 'sayball'),
       b2b: build('savio'),
       Stockist: build('ravi', 'sayball'),
+      Stockist_Sayball: build('sayball'),
+      'Stockist_Ravi Shetty': build('ravi'),
       misc: { cm2: 0, cm3: 0, ebitda: 0 },
+      detail: offlineCostsRaw.detail || null,
     }
   }, [offlineCostsRaw])
 
@@ -2193,8 +2199,11 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   const setEboSub = id => setFilters?.(f => ((f.subChannel || '') === id ? f : { ...f, subChannel: id }))
   const subOpts = activeTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }].map(o => ({ ...o, active: !activeTool && d2cSubCh === o.id, onPick: () => { setActiveTool(null); setD2cSubCh(o.id) } }))
     : activeTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }].map(o => ({ ...o, active: amzChannelView === o.id, onPick: () => setAmzChannelView(o.id) }))
-    : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
+    : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && (o.id === 'Stockist' ? STOCKIST_GROUP.includes(offlineSub) : offlineSub === o.id), onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
     : activeTab === 'ebo' && setFilters ? PNL_EBO_SUBS.map(o => ({ ...o, active: eboSub === o.id, onPick: () => setEboSub(o.id) }))
+    : null
+  const subExtra = activeTab === 'offline' && !activeTool && STOCKIST_GROUP.includes(offlineSub)
+    ? [{ id: 'Stockist', label: 'All' }, { id: 'Stockist_Sayball', label: 'Sayball' }, { id: 'Stockist_Ravi Shetty', label: 'Ravi Shetty' }].map(o => ({ ...o, active: offlineSub === o.id, onPick: () => setOfflineSub(o.id) }))
     : null
   const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
   const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
@@ -2218,7 +2227,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           })}
         </ScrollTabs>
       )}
-      {newFrame && <PnLSubRow opts={subOpts} tools={activeTool ? null : subTools} />}
+      {newFrame && <PnLSubRow opts={subOpts} tools={activeTool ? null : subTools} extra={subExtra} />}
       {!phoneHeader && !newFrame && <div className="sales-tabs">
         {PNL_TABS.map(tab => {
           const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
@@ -2295,9 +2304,16 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
               {[{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map((opt, i) => (
                 <div key={opt.id} style={{ display: 'flex', alignItems: 'center' }}>
                   {i > 0 && <div style={{ width: 1, height: 14, background: '#E3E0D8', margin: '0 2px' }} />}
-                  <button onClick={() => { setActiveTool(null); setOfflineSub(opt.id) }} style={{ fontSize: 12, fontWeight: !activeTool && offlineSub === opt.id ? 700 : 500, padding: '5px 14px', borderRadius: 7, border: 'none', background: !activeTool && offlineSub === opt.id ? C.acs : 'transparent', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
+                  <button onClick={() => { setActiveTool(null); setOfflineSub(opt.id) }} style={{ fontSize: 12, fontWeight: !activeTool && STOCKIST_GROUP.includes(offlineSub) ? (opt.id === 'Stockist' ? 700 : 500) : (!activeTool && offlineSub === opt.id ? 700 : 500), padding: '5px 14px', borderRadius: 7, border: 'none', background: !activeTool && (offlineSub === opt.id || (opt.id === 'Stockist' && STOCKIST_GROUP.includes(offlineSub))) ? C.acs : 'transparent', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
                 </div>
               ))}
+              {!activeTool && STOCKIST_GROUP.includes(offlineSub) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 8, paddingLeft: 8, borderLeft: `1px solid ${C.border}` }}>
+                  {[{ id: 'Stockist', label: 'All' }, { id: 'Stockist_Sayball', label: 'Sayball' }, { id: 'Stockist_Ravi Shetty', label: 'Ravi Shetty' }].map(opt => (
+                    <button key={opt.id} onClick={() => setOfflineSub(opt.id)} style={{ fontSize: 11, fontWeight: offlineSub === opt.id ? 700 : 500, padding: '4px 10px', borderRadius: 6, border: `1px solid ${offlineSub === opt.id ? C.acs : C.border}`, background: offlineSub === opt.id ? C.acs : '#fff', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
+                  ))}
+                </div>
+              )}
               {/* Offline's own planning tool — same gold-brown pill treatment as D2C's tools,
                   pushed to the right (marginLeft: auto) since it's a forward pricing calculator
                   unrelated to the B2B/Stockist/Misc sub-channel toggle to its left. */}
@@ -2359,7 +2375,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           exportsRef={exportsRef}
           cogs={{ loading: cogsMonthlyMap == null, failed: cogsState.failed }}
           title={activeTabMeta?.label || 'PnL'}
-          note={activeTab === 'amazon' ? (amzChannelView === 'all' ? 'SC + VC' : amzChannelView === 'sc' ? 'Seller Central' : 'Vendor Central') : activeTab === 'offline' ? (offlineSub === 'all' ? undefined : offlineSub === 'misc' ? 'Miscellaneous' : offlineSub) : activeTab === 'shopify' ? (d2cSubCh === 'all' ? undefined : d2cSubCh) : undefined}
+          note={activeTab === 'amazon' ? (amzChannelView === 'all' ? 'SC + VC' : amzChannelView === 'sc' ? 'Seller Central' : 'Vendor Central') : activeTab === 'offline' ? (offlineSub === 'all' ? undefined : offlineSub === 'misc' ? 'Miscellaneous' : offlineSub === 'Stockist_Sayball' ? 'Stockist · Sayball' : offlineSub === 'Stockist_Ravi Shetty' ? 'Stockist · Ravi Shetty' : offlineSub) : activeTab === 'shopify' ? (d2cSubCh === 'all' ? undefined : d2cSubCh) : undefined}
           gross={activeData.gross}
           excRev={activeData.excRev}
           net={activeData.net}
