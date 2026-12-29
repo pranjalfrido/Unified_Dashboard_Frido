@@ -6,19 +6,19 @@ import { C } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
 import { Card, ShowAllButton, Chips } from '../../responsive/CardKit.jsx'
+import FilterSheet from '../../responsive/FilterSheet.jsx'
 import { CardState } from '../../shell/Skeleton.jsx'
 import { InfoTip } from '../InwardPage.jsx'
 import { usePosView } from '../desktop/incoming/usePosView.js'
-import { posInsights, warehouseRows, arrivingGroups, fillTone, warehouseName } from '../desktop/incoming/posModel.js'
+import { posInsights, warehouseRows, arrivingGroups, fillTone, warehouseName, poRangeLabel } from '../desktop/incoming/posModel.js'
 import { fmtUnitsShort } from '../desktop/shared/ivFormat.js'
 import { bookingTrend, facilityBars } from '../incomingModel.js'
-import PoDateFilter from '../PoDateFilter.jsx'
-import { usePoDate } from '../usePoDate.js'
 import { fmtUnits, fmtDay, fmtDayYear, fmtPct, pctChange, addDays, dayDiff } from '../inwardUtils.js'
 
 const M = C.m
 // Status colours on phone: greens for "on time", amber / red for late (the phone kit's own tokens).
 const STATUS_COLOR = { due30: M.green, later: M.g3, arriving: M.amber, stale: M.down, noeta: M.g4, full: M.g2 }
+const NONE = []
 const TONE_COLOR = { bad: M.down, watch: M.amber, good: M.green }
 const FILL_COLOR = { good: M.green, watch: M.amber, bad: M.down }
 const GRAN_TO_MODEL = { weekly: 'week', monthly: 'month' }
@@ -107,28 +107,37 @@ function ArrivalBars({ buckets }) {
   )
 }
 
-export default function IncomingMobile({ data, loading, error, invData, invLoading, onRetry, layout = 'phone' }) {
-  const [source, setSource] = useState('all')
-  const [status, setStatus] = useState(null)
+// phoneCtl (from InventoryPage): the PO date range from the header date pill ({ start, end }), the filters from the header
+// filter icon ({ source: [], warehouse: [], status: [one] }) and that sheet's open state. Without it (tests) the page keeps
+// its own state and opens on month to date.
+export default function IncomingMobile({ data, loading, error, invData, invLoading, onRetry, layout = 'phone', phoneCtl = null }) {
+  const [ownFilters, setOwnFilters] = useState({})
+  const [ownSheet, setOwnSheet] = useState(false)
+  const filters = phoneCtl?.filters || ownFilters, setFilters = phoneCtl?.setFilters || setOwnFilters
+  const sheetOpen = phoneCtl ? phoneCtl.sheetOpen : ownSheet, setSheetOpen = phoneCtl?.setSheetOpen || setOwnSheet
+  const status = filters.status?.[0] || null
+  const setStatus = id => setFilters(f => { const n = { ...f }; if (id) n.status = [id]; else delete n.status; return n })
   const [gran, setGran] = useState('daily')
   const [facMetric, setFacMetric] = useState('booked')
   const [vendor, setVendor] = useState(null)
   const [poOpen, setPoOpen] = useState(null)
   const [fullFuture, setFullFuture] = useState(false)
   const [fullVendors, setFullVendors] = useState(false)
-  const poDate = usePoDate(data?.today, 'mtd') // opens on month to date, like the desktop page
-
-  const sources = useMemo(() => (source === 'all' ? [] : [source]), [source])
-  const v = usePosView({ data, invData, sources, warehouses: [], range: poDate.range, status })
-  const { today, labelOf, sourceOpts, lines, booked, totals, close, pace, shift, arrivals, vendors, future } = v
+  const dToday = data?.today
+  const dStart = phoneCtl?.dates?.start, dEnd = phoneCtl?.dates?.end
+  const range = useMemo(() => (dStart ? { from: dStart, to: dEnd || dToday } : dToday ? { from: `${dToday.slice(0, 7)}-01`, to: dToday } : null), [dStart, dEnd, dToday])
+  const trendEnd = range?.to && dToday && range.to < dToday ? range.to : dToday
+  const sources = filters.source || NONE, warehouses = filters.warehouse || NONE
+  const v = usePosView({ data, invData, sources, warehouses, range, status })
+  const { today, labelOf, sourceOpts, warehouseOpts, lines, booked, totals, close, pace, shift, arrivals, vendors, future } = v
 
   // Booking chart. Daily = one bar per day from the 1st of the chart's last month (or every day of a PO date range up to 92 days).
-  const rangeFrom = poDate.range?.from
-  const dailyRange = !!rangeFrom && !!poDate.trendEnd && dayDiff(rangeFrom, poDate.trendEnd) < 92
-  const monthStart = !poDate.trendEnd ? '' : dailyRange ? rangeFrom : `${poDate.trendEnd.slice(0, 7)}-01`
+  const rangeFrom = range?.from
+  const dailyRange = !!rangeFrom && !!trendEnd && dayDiff(rangeFrom, trendEnd) < 92
+  const monthStart = !trendEnd ? '' : dailyRange ? rangeFrom : `${trendEnd.slice(0, 7)}-01`
   const groupTrend = useMemo(() => (_rows, g) => (g === 'daily'
-    ? bookingTrend(booked, 'day', poDate.trendEnd).filter(p => p.date >= monthStart)
-    : bookingTrend(booked, GRAN_TO_MODEL[g] || 'month', poDate.trendEnd)), [booked, poDate.trendEnd, monthStart])
+    ? bookingTrend(booked, 'day', trendEnd).filter(p => p.date >= monthStart)
+    : bookingTrend(booked, GRAN_TO_MODEL[g] || 'month', trendEnd)), [booked, trendEnd, monthStart])
   const fac = useMemo(() => warehouseRows(facilityBars({ booked, lines, metric: facMetric, from: facMetric === 'booked' && today ? addDays(today, -89) : null })), [booked, lines, facMetric, today])
   const facMax = Math.max(1, ...fac.rows.map(r => r.value))
   const groups = useMemo(() => (today ? arrivingGroups(future, today) : []), [future, today])
@@ -143,9 +152,18 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
   if (error && !data) return <CardState m error={error} retry={onRetry} shape="hero" />
   if (!data || !today) return loading || !data ? <CardState m loading shape="hero" height={300} label="Loading open POs" /> : null
 
-  const sourceLabel = source === 'all' ? 'all sources' : source
+  const sourceLabel = sources.length ? sources.join(' + ') : 'all sources'
   const statusName = status ? (labelOf[status] || status) : ''
-  const scopeText = `${sourceLabel}${status ? ` · ${statusName}` : ''}`
+  const scopeText = `PO date ${poRangeLabel(range, today)} · ${sourceLabel}${warehouses.length ? ` · ${warehouses.length === 1 ? warehouseName(warehouses[0]) : `${warehouses.length} warehouses`}` : ''}${status ? ` · ${statusName}` : ''}`
+  const STATUS_IDS = ['due30', 'later', 'arriving', 'stale', 'noeta']
+  const sheetRows = [
+    { key: 'source', label: 'Source', noun: 'sources', options: sourceOpts.map(x => ({ value: x })), selected: sources },
+    { key: 'warehouse', label: 'Warehouse', noun: 'warehouses', options: warehouseOpts.map(x => ({ value: x, label: warehouseName(x) })), selected: warehouses },
+    { key: 'status', label: 'Status', noun: 'statuses', multi: false, options: STATUS_IDS.map(x => ({ value: x, label: labelOf[x] || x })), selected: filters.status || [] },
+  ].map(r => ({ ...r, set: r.selected.length > 0, summary: !r.selected.length ? 'All' : r.options.find(o => o.value === r.selected[0])?.label || r.selected[0],
+    onApply: vals => setFilters(f => { const n = { ...f }; if (vals?.length) n[r.key] = vals; else delete n[r.key]; return n }) }))
+  if (sheetRows[0].selected.length > 1) sheetRows[0].summary = `${sources[0]} +${sources.length - 1}`
+  if (sheetRows[1].selected.length > 1) sheetRows[1].summary = `${warehouseName(warehouses[0])} +${warehouses.length - 1}`
   const statusRows = [
     { id: 'due30', label: labelOf.due30 || 'Due in 30 days', value: totals.due30 },
     { id: 'later', label: labelOf.later || 'Due later', value: totals.later },
@@ -157,7 +175,7 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
 
   const openMetrics = [
     { key: 'pending', label: 'Pending pieces', value: fmtUnits(totals.pending),
-      sub: `${totals.pending > 0 ? `${pct0(overdueShare)} overdue · ` : ''}${fmtUnits(totals.openPos)} open POs · ${sourceLabel}${totals.unclear ? ` · + ${fmtUnits(totals.unclear)} lines unit unclear` : ''}`,
+      sub: `${totals.pending > 0 ? `${pct0(overdueShare)} overdue · ` : ''}${fmtUnits(totals.openPos)} open POs · PO date ${poRangeLabel(range, today)}${totals.unclear ? ` · + ${fmtUnits(totals.unclear)} lines unit unclear` : ''}`,
       def: 'Pieces ordered but not yet received, on open PO lines with a known unit. Tap a status below to filter the lists.' },
     { key: 'open', label: 'Open POs', value: fmtUnits(totals.openPos), sub: `${fmtUnits(totals.openLines)} order lines`, def: 'POs with at least one line not yet received in full.' },
     { key: 'due30', label: 'Due in 30 days', value: fmtUnits(totals.due30), sub: `pieces · ${fmtUnits(totals.due30Lines)} lines`, def: 'Pending pieces expected in the next 30 days.' },
@@ -173,7 +191,7 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
     { key: 'pcs', label: 'Pieces booked this month', tileLabel: 'Pieces booked', value: fmtUnits(mtd.pcs), delta: pctChange(mtd.pcs, prev.pcs), deltaNeutral: true,
       sub: `${fmtUnits(prev.pcs)} same days last month`, point: r => r.pcs, fmtPoint: fmtUnits, def: 'Pieces on POs booked this month (lines with a known unit).' },
   ]
-  const trendStart = gran === 'daily' ? monthStart : booked.length ? booked.reduce((a, r) => (r.d < a ? r.d : a), poDate.trendEnd) : poDate.trendEnd
+  const trendStart = gran === 'daily' ? monthStart : booked.length ? booked.reduce((a, r) => (r.d < a ? r.d : a), trendEnd) : trendEnd
 
   const note = (
     <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -221,20 +239,9 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
 
   return (
     <>
-      <Chips label="Source" value={source} onChange={setSource} options={[{ id: 'all', label: 'All sources' }, ...sourceOpts.map(s => ({ id: s, label: s }))]} />
-      <div style={{ margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <PoDateFilter state={poDate} compact />
-        {status && (
-          <button type="button" onClick={() => setStatus(null)} aria-label={`Clear status filter ${statusName}`}
-            style={{ height: 32, padding: '0 10px', border: `1px solid ${M.line}`, borderRadius: 16, background: M.soft, color: M.ink, fontFamily: 'var(--font)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-            {statusName} ✕
-          </button>
-        )}
-      </div>
-
       <MasterTrendCard metrics={openMetrics} layout={layout} summary={<StatusSplit rows={statusRows} value={status} onChange={setStatus} />} />
 
-      <MasterTrendCard key={gran} metrics={bookMetrics} rawRows={booked} groupTrend={groupTrend} start={trendStart} end={poDate.trendEnd}
+      <MasterTrendCard key={gran} metrics={bookMetrics} rawRows={booked} groupTrend={groupTrend} start={trendStart} end={trendEnd}
         layout={layout} fillLast granularity={gran} windowMenu={{ title: 'Show', options: GRAN_OPTIONS, value: gran, onChange: setGran }} />
 
       {insights.length > 0 && (
@@ -295,6 +302,8 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
         name={l => `${l.sku} · ${l.name}`} searchText={l => `${l.sku} ${l.name} ${l.po}`}
         sub={l => `${labelOf[l.status] || l.status}${l.overdueDays ? ` · ${l.overdueDays} d late` : ''} · due ${dm(l.eta)} · ${l.po} · ${warehouseName(l.facility)}`}
         valueColor={l => (l.status === 'stale' ? M.down : l.status === 'arriving' ? M.amber : undefined)} />
+      <FilterSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="PO filters" rows={sheetRows} resetLabel="Reset all" doneLabel="Show results"
+        onReset={() => { setFilters({}); setSheetOpen(false) }} />
     </>
   )
 }
