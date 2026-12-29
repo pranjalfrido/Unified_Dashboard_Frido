@@ -23,7 +23,7 @@ const STATUS_ORDER = ['due30', 'later', 'arriving', 'stale', 'noeta']
 const MIX = ['due30', 'later', 'arriving', 'stale']
 const SOURCE_SHADE = { Domestic: G.g, Import: G.g3, Inhouse: G.g4, Unmapped: G.g5 }
 const TREND_METRICS = [['pos', 'POs'], ['lines', 'Order lines'], ['pcs', 'Pieces']]
-const TREND_GRAINS = [['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
+const TREND_GRAINS = [['mtd', 'Daily (MTD)'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
 const FAC_METRICS = [['booked', 'POs booked'], ['open', 'Open POs'], ['pending', 'Pending pcs']]
 const FAC_PERIODS = [['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['all', 'All']]
 const GROUPS_MIN = 3, GROUPS_MAX = 6, GROUP_LINES = 5
@@ -74,7 +74,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const [sources, setSources] = useState([])
   const [warehouses, setWarehouses] = useState([])
   const [status, setStatus] = useState(null)
-  const [grain, setGrain] = useState('month')
+  const [grain, setGrain] = useState('mtd')
   const [trendMetric, setTrendMetric] = useState('pos')
   const [arrMode, setArrMode] = useState('pcs')
   const [facMetric, setFacMetric] = useState('booked')
@@ -92,18 +92,22 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const { today, labelOf, lines, booked, totals, close, pace, shift, arrivals, vendors, future } = v
 
   // ── Booking chart ──
-  const trend = useMemo(() => bookingTrend(booked, grain, poDate.trendEnd), [booked, grain, poDate.trendEnd])
+  // Daily (MTD): one bar per day from the 1st of the chart's last month (this month, or the PO date range's last month) to its last day.
+  const monthStart = poDate.trendEnd ? `${poDate.trendEnd.slice(0, 7)}-01` : ''
+  const trend = useMemo(() => (grain === 'mtd'
+    ? bookingTrend(booked, 'day', poDate.trendEnd).filter(p => p.date >= monthStart)
+    : bookingTrend(booked, grain, poDate.trendEnd)), [booked, grain, poDate.trendEnd, monthStart])
   const trendSources = useMemo(() => v.sourceOpts.filter(s => trend.some(p => p.bySource[s]?.[trendMetric] > 0)), [v.sourceOpts, trend, trendMetric])
   const filling = poDate.trendEnd === today
   const trendData = useMemo(() => trend.map((p, i, a) => ({
-    label: bucketLabel(p.date, grain), total: p[trendMetric], partial: filling && i === a.length - 1,
+    label: bucketLabel(p.date, grain === 'mtd' ? 'day' : grain), total: p[trendMetric], partial: filling && i === a.length - 1,
     ...Object.fromEntries(trendSources.map(s => [s, p.bySource[s]?.[trendMetric] || 0])),
   })), [trend, grain, trendMetric, trendSources, filling])
   const trendSeries = trendSources.map(s => ({ key: s, name: s, color: SOURCE_SHADE[s] || G.g3 }))
   const metricLabel = TREND_METRICS.find(m => m[0] === trendMetric)[1]
   const sourceLabel = sources.length ? sources.join(' + ') : 'all sources'
-  const grainWord = { week: 'week', month: 'month', year: 'financial year' }[grain]
-  const since = trend.length ? (grain === 'week' ? 'last 26 weeks' : `since ${bucketLabel(trend[0].date, 'month')}`) : ''
+  const grainWord = { mtd: 'day', week: 'week', month: 'month', year: 'financial year' }[grain]
+  const since = trend.length ? (grain === 'mtd' ? `${fmtDay(monthStart)} – ${fmtDay(poDate.trendEnd)}, month to date` : grain === 'week' ? 'last 26 weeks' : `since ${bucketLabel(trend[0].date, 'month')}`) : ''
 
   // ── Arrivals ──
   const arrData = useMemo(() => arrivals.map(b => ({
@@ -330,7 +334,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
                 <Tile label="POs to close" value={fmtUnits(close.pos)} delta={close.lines > 0 ? <span className="iv-delta amb">{fmtUnits(close.lines)} lines</span> : null} sub="fully received" info="Every line of the PO has been received in full, but the PO is still open in Unicommerce." />
               </div>
               <div className="iv-chartbar">
-                <span>Charting <b>{metricLabel} booked</b> per {grainWord}, {since} · {sourceLabel}{trendSeries.length > 1 ? ', by source' : ''}{filling ? ` · the latest ${grainWord} is still filling` : ''}</span>
+                <span>Charting <b>{metricLabel} booked</b> per {grainWord}, {since} · {sourceLabel}{trendSeries.length > 1 ? ', by source' : ''}{filling ? (grain === 'mtd' ? ' · today is still filling' : ` · the latest ${grainWord} is still filling`) : ''}</span>
                 <div className="iv-pos-ctl">
                   <Seg label="Metric" value={trendMetric} onChange={setTrendMetric} options={TREND_METRICS} />
                   <Seg label="Grain" value={grain} onChange={setGrain} options={TREND_GRAINS} />
