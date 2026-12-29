@@ -1,7 +1,7 @@
 // Sales › International, desktop (≥ 1024 px): docs/desktop/mockups/international.png. Rendered inside the Sales page's .sv2
 // shell (ChannelTabV2), so the shared card / table / pill / sub-tab looks apply. Display only: every number and sentence
 // comes from ./model.js, which builds it from /api/bq { phase: 'intl_sales' }. The phone view (../IntlMobile.jsx) is separate.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fmt, fmtN } from '../../../overview/desktop/money.js'
 import { todayIST } from '../../../overview/desktop/salesTrendData.js'
 import Info, { INFO_CSS } from '../../../overview/desktop/InfoTip.jsx'
@@ -45,6 +45,7 @@ function Skeleton() {
 
 function Page({ data, attRef, stale }) {
   const today = todayIST()
+  const rcolRef = useRef(null)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: stale ? 0.6 : 1, transition: 'opacity .15s' }}>
       <Hero data={data} today={today} />
@@ -52,8 +53,8 @@ function Page({ data, attRef, stale }) {
       <Stores data={data} />
       <Places data={data} />
       <div className="g16">
-        <Products data={data} />
-        <div className="rcol">
+        <Products data={data} rcolRef={rcolRef} />
+        <div className="rcol" ref={rcolRef}>
           <Attention data={data} today={today} attRef={attRef} />
           <IndiaLink data={data} />
           <Sources data={data} />
@@ -351,20 +352,38 @@ function Places({ data }) {
 }
 
 // ── 4a. Top products ─────────────────────────────────────────────────────────────────────────────────────────────────
-function Products({ data }) {
-  const [mode, setMode] = useState('variants')
-  const [all, setAll] = useState(false)
+function Products({ data, rcolRef }) {
+  const [mode, setMode] = useState('families')
   const pm = useMemo(() => productsModel(data), [data])
   const v = mode === 'variants'
   const list = v ? pm.variants : pm.families
-  const shown = all ? list : list.slice(0, 10)
+  // The list scrolls inside the card, and the card ends level with the right-hand column, so there
+  // is no empty band under the rows. With few products the card simply ends after its last row.
+  const cardRef = useRef(null)
+  const boxRef = useRef(null)
+  const floor = 34 + Math.min(list.length, 10) * PROW
+  const [maxH, setMaxH] = useState(null)
+  useEffect(() => { // after commit, so the right column (a later sibling) has its ref
+    const rc = rcolRef?.current, card = cardRef.current, box = boxRef.current
+    if (!rc || !card || !box) return
+    const fit = () => {
+      const stacked = rc.offsetTop > card.offsetTop + 8
+      const other = card.offsetHeight - box.offsetHeight
+      setMaxH(stacked ? null : Math.max(floor, rc.offsetHeight - other))
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(rc)
+    return () => ro.disconnect()
+  }, [rcolRef, floor, list, pm.sizes])
   const cnt = pm.counts[mode]
   const max = Math.max(1, ...list.map(r => r.share))
   return (
-    <section className="card" aria-label="Top products" data-xauto-skip="1">
+    <section ref={cardRef} className="card pcd" aria-label="Top products" data-xauto-skip="1">
       <div className="ct">
         <div><h3>Top products</h3><span className="s">share of product sales · change vs {rangeText(data.prevStart, data.prevEnd)}</span></div>
-        <div className="tg">{pm.noSkuNote && <span className="amb">{pm.noSkuNote}</span>}<Seg label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Products']]} /></div>
+        <div className="tg">{pm.noSkuNote && <span className="amb">{pm.noSkuNote}</span>}<Seg label="Group" value={mode} onChange={setMode} options={[['families', 'Products'], ['variants', 'Variants']]} /></div>
       </div>
       {pm.sizes && (
         <div className="sz">
@@ -376,12 +395,12 @@ function Products({ data }) {
         </div>
       )}
       {list.length === 0 ? <div className="empty">No products sold in this period.</div> : (
-        <div className={all ? 'scr' : undefined} style={all ? { maxHeight: 520 } : undefined}>
+        <div ref={boxRef} className="scr pbx" style={{ maxHeight: maxH ?? 34 + 10 * PROW }}>
           <table className="pt" style={{ tableLayout: 'fixed' }}>
             <colgroup><col style={{ width: 28 }} /><col /><col style={{ width: '14%' }} /><col style={{ width: '7%' }} /><col style={{ width: '8%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: '11%' }} /></colgroup>
             <thead><tr><th>#</th><th>{v ? 'Product · variant' : 'Product'}</th><th>Store</th><th className="r">Units</th><th className="r">{v ? 'Orders' : 'Variants'}</th><th className="r">₹ ex VAT</th><th>Share</th><th className="r">Change</th></tr></thead>
             <tbody>
-              {shown.map((r, i) => (
+              {list.map((r, i) => (
                 <tr key={r.key}>
                   <td className="m">{i + 1}</td>
                   <td style={{ minWidth: 0 }}>
@@ -402,11 +421,12 @@ function Products({ data }) {
       )}
       <div className="pf">
         <span>{pm.footLeft}</span>
-        <span>{fmtN(cnt.grew)} grew · {fmtN(cnt.isNew)} new · {fmtN(cnt.fell)} fell{list.length > 10 && <> · <button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${list.length}`}</button></>}</span>
+        <span>{fmtN(cnt.grew)} grew · {fmtN(cnt.isNew)} new · {fmtN(cnt.fell)} fell{list.length > 10 && <> · {fmtN(list.length)} {v ? 'variants' : 'products'}, scroll for more</>}</span>
       </div>
     </section>
   )
 }
+const PROW = 64 // approx. height of one two-line product row, px
 const SIZE_SHADES = ['#1f5a3d', '#2f7a55', '#4c9a6a', '#6fb184', '#93c6a3', '#b6dabf', '#cfe7d5']
 
 // ── 4b. Needs attention ──────────────────────────────────────────────────────────────────────────────────────────────

@@ -88,6 +88,7 @@ export const IX_CSS = `
 .ix .pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ix .vc{font-size:11px;font-weight:700;background:var(--gl);color:var(--g);border-radius:5px;padding:1px 6px;flex:none}
 .ix .ps{font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center;margin-top:2px}.ix .ps>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.ix .pcd{align-self:start}.ix .pbx{overflow:auto;border-bottom:1px solid var(--ln2)}.ix .pbx thead th{position:sticky;top:0;background:#fff;z-index:2}
 .ix .pf{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mu)}
 .ix .ar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-bottom:1px solid var(--ln2);align-items:center}
 .ix .ar:last-of-type{border-bottom:0}
