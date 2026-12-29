@@ -23,6 +23,9 @@ export const PNL_V2_CSS = `
 .pv2-ts .tt{height:32px;padding:0 14px;border:1px solid #e1e8e4;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#18221d;cursor:pointer;font-family:var(--font)}
 .pv2-ts .tt[aria-selected=true]{background:#1f5a3d;border-color:#1f5a3d;color:#fff}
 .pv2-sr .tlh{font-size:11px;font-weight:700;color:#76807b;letter-spacing:.04em;text-transform:uppercase;margin-right:4px}
+.pv2-sr .pb{height:26px;padding:0 10px;border:1px solid #cfd9d3;border-radius:999px;background:#fff;font-size:11.5px;font-weight:600;color:#18221d;cursor:pointer;font-family:var(--font)}
+.pv2-sr .pb[aria-pressed=true]{background:#1f5a3d;color:#fff;border-color:#1f5a3d}
+.pv2-sr .pdiv{width:1px;height:16px;background:#cfd9d3;margin:0 2px}
 `
 
 export function PnLStripControls({ exportItems, filtersNode = null }) {
@@ -54,13 +57,17 @@ export function PnLStripControls({ exportItems, filtersNode = null }) {
   )
 }
 
-// opts: [{id,label,active,onPick}]; tools: [{id,label,active,onPick}]
-export function PnLSubRow({ opts, tools }) {
+// opts: [{id,label,active,onPick}]; tools: [{id,label,active,onPick}]; extra (optional): [{id,label,active,onPick}]
+// — a small pill-group rendered right after opts, for a drilldown within one opt (e.g. Stockist's
+// Sayball / Ravi Shetty person toggle).
+export function PnLSubRow({ opts, tools, extra }) {
   if (!opts?.length && !tools?.length) return null
   return (
     <div className="pv2-sr" role="tablist" aria-label="Sub-view">
       {opts?.map(o => <button key={o.id} type="button" role="tab" className="tb" aria-pressed={!!o.active} aria-selected={!!o.active} onClick={o.onPick}>{o.label}</button>)}
       <span className="sp" />
+      {extra?.map(e => <button key={e.id} type="button" className="pb" aria-pressed={!!e.active} onClick={e.onPick}>{e.label}</button>)}
+      {extra?.length > 0 && <span className="pdiv" />}
       {tools?.length > 0 && <span className="tlh">Planning tools</span>}
       {tools?.map(t => <button key={t.id} type="button" className="tl" aria-pressed={!!t.active} onClick={t.onPick}>{t.label}</button>)}
     </div>
