@@ -59,6 +59,15 @@ export const IX_CSS = `
 .ix .tile .tt{font-size:12.5px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ix .tile .ts{font-size:11.5px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ix .rc{font-size:11.5px;color:var(--mu);background:#f6f8f7;border-radius:8px;padding:4px 9px;white-space:nowrap}
 .ix .stt{table-layout:fixed}
+.ix .smt td{vertical-align:middle;padding-top:9px;padding-bottom:9px}
+.ix .smt .spk{display:flex;align-items:flex-end;gap:3px;height:30px;max-width:260px}
+.ix .smt .spk .b{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;cursor:default}
+.ix .smt .spk .b i{display:block;width:100%;border-radius:2px 2px 0 0;min-height:1px}
+.ix .smt .spk .b i.pc{position:absolute;left:0;right:0;bottom:0;background:none;border:1.5px dashed;border-bottom:0;box-sizing:border-box;min-height:0}
+.ix .smt .spk .b:hover i:not(.pc){opacity:1!important;filter:brightness(.9)}
+.ix .smt .mx{display:flex;justify-content:space-between;max-width:260px;font-weight:700}
+.ix .smt .sub.g{color:var(--up);font-weight:600}.ix .smt .sub.lvt{color:var(--g);font-weight:600}
+.ix .smt tr.qt td{color:var(--mu)}.ix .smt tr.qt .spk{opacity:.6}
 .ix .stt th,.ix .stt td{padding-left:6px;padding-right:6px}
 .ix .stt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ix .stt .sn{display:flex;gap:7px;align-items:center;font-weight:600;min-width:0}.ix .stt .sn .k{width:9px;height:9px;border-radius:2px;flex:none}.ix .stt .sn span{overflow:hidden;text-overflow:ellipsis}

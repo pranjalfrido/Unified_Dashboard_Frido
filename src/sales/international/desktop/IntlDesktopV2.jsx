@@ -7,8 +7,8 @@ import { todayIST } from '../../../overview/desktop/salesTrendData.js'
 import Info, { INFO_CSS } from '../../../overview/desktop/InfoTip.jsx'
 import ExportButton from '../../../shell/ExportButton.jsx'
 import { Delta, Seg, Modal } from '../../desktop/ui.jsx'
-import { useIntlSales, prefetchIntl, storeColour, shareOf } from '../intlModel.js'
-import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, monthlyModel, statTiles, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1 } from './model.js'
+import { useIntlSales, prefetchIntl, shareOf } from '../intlModel.js'
+import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1 } from './model.js'
 import { T } from './thresholds.js'
 import { Chart } from '../../../overview/desktop/SalesTrend.jsx'
 import { useViewportWidth } from '../../../responsive/useBreakpoint.js'
@@ -48,7 +48,7 @@ function Page({ data, attRef, stale }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: stale ? 0.6 : 1, transition: 'opacity .15s' }}>
       <Hero data={data} today={today} />
-      <Monthly data={data} />
+      <StoreMonths data={data} />
       <Stores data={data} />
       <div className="g16">
         <Products data={data} />
@@ -160,54 +160,70 @@ function Hero({ data, today }) {
   )
 }
 
-// ── 2. Monthly sales by store ────────────────────────────────────────────────────────────────────────────────────────
-function Monthly({ data }) {
-  const [metric, setMetric] = useState('ex')
-  const [months, setMonths] = useState(18)
-  const [hover, setHover] = useState(null)
-  const m = useMemo(() => monthlyModel(data, { metric, months }), [data, metric, months])
-  const tiles = useMemo(() => statTiles(data), [data])
-  const val = v => (metric === 'orders' ? fmtN(v) : fmt(v))
-  const lastIn = [...m.rows].reverse().find(r => r.inRange)
-  const hv = hover && m.rows.find(r => r.mon === hover)
+// ── 2. Stores, month by month ────────────────────────────────────────────────────────────────────────────────────────
+const Chg = ({ v, isNew }) => (isNew ? <span className="dl nu">new</span> : v == null ? <span className="m">—</span> : <Delta value={v} />)
+function Spark({ r, sm, val }) {
   return (
-    <section className="card" aria-label="Monthly sales by store">
+    <div className="spk" role="img" aria-label={`${r.store}, last 12 months: ${r.series.map(x => `${x.label} ${val(x.v)}`).join(', ')}`}>
+      {r.series.map(x => {
+        const cur = x.mon === sm.end
+        return (
+          <span key={x.mon} className="b" title={`${x.label}${cur && sm.partial ? ' so far' : ''} · ${val(x.v)}${cur && sm.partial ? ` · pace ${val(r.pace)}` : ''}`}>
+            {cur && sm.partial && r.pace > 0 && <i className="pc" style={{ height: `${r.pace / r.max * 100}%`, borderColor: r.colour }} />}
+            <i style={{ height: `${x.v / r.max * 100}%`, background: r.colour, opacity: cur ? 1 : 0.45 }} />
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+function StoreMonths({ data }) {
+  const [metric, setMetric] = useState('ex')
+  const sm = useMemo(() => storeMonths(data, { metric }), [data, metric])
+  const val = v => (metric === 'orders' ? fmtN(v) : fmt(v))
+
+  const row = (r, tot = false) => (
+    <tr key={r.store} className={`${tot ? 'tot' : ''}${r.quiet ? ' qt' : ''}`}>
+      <td>
+        <span className="sn">{!tot && <i className="k" style={{ background: r.colour }} />}<span>{r.store}</span></span>
+        {r.quiet ? <span className="sub">no sales since {r.lastSale || 'the start'}</span> : r.liveLabel ? <span className="sub lvt">live since {r.liveLabel}</span> : null}
+      </td>
+      <td><Spark r={r} sm={sm} val={val} /></td>
+      <td className="r"><b>{val(r.soFar)}</b>{r.isBest && !tot && <span className="sub g">best month</span>}</td>
+      {sm.partial && <td className="r">{r.pace > 0 ? val(r.pace) : <span className="m">—</span>}</td>}
+      <td className="r"><Chg v={r.vsLast} isNew={r.newVsLast} /><span className="sub">{val(r.last)}</span></td>
+      <td className="r"><Chg v={r.vsLy} isNew={r.newVsLy} /><span className="sub">{val(r.ly)}</span></td>
+      <td className="r">{r.best ? <>{val(r.best.v)}<span className="sub">{r.best.label}</span></> : <span className="m">—</span>}</td>
+    </tr>
+  )
+  const paceWord = sm.partial ? `${sm.endLabel} pace` : sm.endLabel
+  return (
+    <section className="card" aria-label="Stores, month by month">
       <div className="ct">
-        <div><h3>Monthly sales by store</h3><span className="s">without VAT, each month at its own rate · the selected period in full colour</span></div>
-        <div className="tg">
-          <Seg label="Measure" value={metric} onChange={setMetric} options={[['ex', 'Revenue'], ['orders', 'Orders']]} />
-          <Seg label="Months" value={String(months)} onChange={v => setMonths(Number(v))} options={[['18', '18 months'], ['12', '12 months']]} />
+        <div><h3>Stores, month by month</h3><span className="s">{metric === 'orders' ? 'orders' : 'revenue without VAT, ₹ at each month\u2019s rate'} · last 12 months to {sm.endLabel}</span></div>
+        <div className="tg"><Seg label="Measure" value={metric} onChange={setMetric} options={[['ex', 'Revenue'], ['orders', 'Orders']]} /></div>
+      </div>
+      {sm.rows.length === 0 ? <div className="empty">No international sales in the last 12 months.</div> : (
+        <div className="scr">
+          <table className="stt smt">
+            <colgroup><col style={{ width: '19%' }} /><col style={{ width: '27%' }} /><col style={{ width: '11%' }} />{sm.partial && <col style={{ width: '11%' }} />}<col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col style={{ width: '10%' }} /></colgroup>
+            <thead><tr>
+              <th>Store</th>
+              <th><span className="mx"><span>{sm.rows[0].series[0].label}</span><span>{sm.endLabel}</span></span></th>
+              <th className="r">{sm.endLabel}{sm.partial ? ' so far' : ''}</th>
+              {sm.partial && <th className="r">{paceWord} <Info label="What is the pace?" text={`${sm.endLabel} so far ÷ ${sm.k} days × ${sm.dim} days. The changes compare this pace with the full month before and the same month last year. In the trend, the outline on the last bar is the pace.`} /></th>}
+              <th className="r">vs {sm.prevLabel}</th>
+              <th className="r">vs {sm.lyLabel}</th>
+              <th className="r">Best month</th>
+            </tr></thead>
+            <tbody>
+              {sm.rows.map(r => row(r))}
+              {sm.rows.length > 1 && row(sm.total, true)}
+            </tbody>
+          </table>
         </div>
-      </div>
-      <div className="ch" role="img" aria-label={`Monthly ${metric === 'orders' ? 'orders' : 'revenue'} by store, ${m.rows[0]?.label} to ${m.rows[m.rows.length - 1]?.label}`} onMouseLeave={() => setHover(null)}>
-        {m.rows.map((r, idx) => {
-          const edge = idx >= m.rows.length - 2 ? { left: 'auto', right: 0, transform: 'none' } : null
-          const hPct = r.total / m.max * 100
-          const label = r === m.peak || r === lastIn
-          const live = m.live[r.mon]
-          return (
-            <div key={r.mon} className={`c${r.inRange ? '' : ' mu'}`} onMouseEnter={() => setHover(r.mon)}>
-              {live && <span className="lv" style={{ bottom: `calc(${hPct}% + ${label ? 24 : 6}px)`, ...edge }}>{live.join(', ')} live</span>}
-              {label && r.total > 0 && <span className="vl" style={{ bottom: `calc(${hPct}% + 4px)`, ...edge }}>{val(r.total)}{r.partial ? ' so far' : ''}</span>}
-              <div className="st" style={{ height: `${hPct}%` }}>
-                {m.stores.map(s => r.by[s] > 0 && <i key={s} style={{ height: `${r.by[s] / (r.total || 1) * 100}%`, background: storeColour(s) }} />)}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      <div className="xl" aria-hidden="true">{m.rows.map(r => <span key={r.mon} className={r.inRange ? 'on' : ''}>{r.label}</span>)}</div>
-      <div className="lg">
-        {m.stores.map(s => <span key={s}><i style={{ background: storeColour(s) }} />{s}</span>)}
-        <span className="sp" />
-        {m.peak && m.peak.total > 0 && <span>Peak {m.peak.label} · {fmt(m.peak.ex)} · {fmtN(m.peak.orders)} orders</span>}
-      </div>
-      <div className="hov" aria-live="polite">{hv ? <><b>{hv.label}{hv.partial ? ' (so far)' : ''}</b> · {fmt(hv.ex)} · {fmtN(hv.orders)} orders{m.stores.filter(s => hv.by[s] > 0).map(s => ` · ${s} ${val(hv.by[s])}`).join('')}</> : <span className="m">Hover a month for its stores.</span>}</div>
-      {tiles.length > 0 && (
-        <div className="tiles">{tiles.map(t => (
-          <div className="tile" key={t.key}><div className={`tv ${t.tone}`}>{t.value}</div><div className="tt" title={t.title}>{t.title}</div><div className="ts" title={t.sub}>{t.sub}</div></div>
-        ))}</div>
       )}
+      <div className="lg"><span>Each trend is on its own scale · the last bar is {sm.endLabel}{sm.partial ? ', with its pace as an outline' : ''} · hover a bar for its value</span></div>
     </section>
   )
 }

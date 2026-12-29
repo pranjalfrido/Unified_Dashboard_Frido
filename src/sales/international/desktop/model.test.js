@@ -61,9 +61,27 @@ describe('international desktop model', () => {
   })
 
   it('tags a relaunched store as live', () => {
-    const live = M.monthlyModel(fixture()).live
+    const live = M.liveTags(fixture(), months, ['Shopify UAE', 'Shopify US'])
     expect(live['2026-11']).toEqual(['Shopify US'])
     expect(live['2026-12']).toBeUndefined()
+  })
+
+  it('stores month by month: so far, pace, vs last month and last year, best month, live and quiet', () => {
+    const f = fixture({ monthly: [...monthly, { mon: '2025-09', store: 'Shopify UK', ex: 300000, orders: 40 }, { mon: '2026-01', store: 'Shopify UK', ex: 5000, orders: 1 }] })
+    const sm = M.storeMonths(f)
+    expect(sm.months).toHaveLength(12); expect(sm.months[0]).toBe('2026-01'); expect(sm.partial).toBe(true)
+    expect(sm.rows.map(r => r.store)).toEqual(['Shopify US', 'Shopify UAE', 'Shopify UK'])
+    const us = sm.rows[0]
+    expect(us.soFar).toBe(1350000); expect(us.pace).toBeCloseTo(1350000 * 31 / 27)
+    expect(us.vsLast).toBeCloseTo((1350000 * 31 / 27 / 250000 - 1) * 100); expect(us.newVsLy).toBe(true); expect(us.vsLy).toBe(null)
+    expect(us.isBest).toBe(true); expect(us.liveLabel).toBe('Nov 26')
+    const uae = sm.rows[1]
+    expect(uae.vsLy).toBeCloseTo((20000 * 31 / 27 / 2000000 - 1) * 100); expect(uae.best).toMatchObject({ mon: '2026-01', v: 2000000 })
+    const uk = sm.rows[2]
+    expect(uk.quiet).toBe(true); expect(uk.lastSale).toBe('Jan 26')
+    expect(sm.total.soFar).toBe(1370000); expect(sm.total.store).toBe('Total')
+    expect(M.storeMonths(fixture({ end: '2026-12-31' })).partial).toBe(false)
+    expect(M.storeMonths(f, { metric: 'orders' }).rows[0].soFar).toBe(286)
   })
 
   it('shows All orders fulfilled when nothing is open', () => {
