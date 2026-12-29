@@ -43,8 +43,8 @@ const POS_CSS = `
 .iv-pos-sum{font-size:12px;color:#3f4944;white-space:nowrap}.iv-pos-sum b{font-weight:700}
 .iv-pos-sum .bad{color:var(--bad)}
 .iv-pos-take{font-size:12px;color:var(--mu);margin-top:auto;padding-top:12px}.iv-pos-take b{color:#3f4944}
-.iv-pos-grp td{background:#eef6f1!important;cursor:pointer;border-bottom:1px solid #dfeae3!important}
-.iv-pos-grp:hover td{background:#e5f1ea!important}
+.iv-pos-grp td{background:#fff!important;cursor:pointer;border-bottom:1px solid #eef2f0!important}
+.iv-pos-grp:hover td{background:#f7faf8!important}
 .iv-pos-gh{display:flex;align-items:center;gap:10px;min-width:0}
 .iv-pos-gh>b{font-weight:700;white-space:nowrap}.iv-pos-gh>span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
 .iv-pos-chips{display:flex;gap:6px;flex:none}
@@ -55,7 +55,7 @@ const POS_CSS = `
 .iv-pos-prog i{display:block;height:100%;background:var(--g3)}.iv-pos-prog em{font-style:normal;font-size:11px;color:var(--mu);width:34px;text-align:right}
 .iv-pos-oos{background:#fbe5e2;color:#c0392b;border-radius:6px;padding:2px 7px;font-weight:700;font-size:11px;white-space:nowrap}
 .iv-in-t tr.oos td{background:#fdf6f4}
-.iv-in-t tr.ptot td{background:#f4f8f5;font-weight:700;border-top:2px solid var(--g);height:34px}
+.iv-in-t tr.ptot td{background:#fff;font-weight:700;border-top:2px solid var(--g);height:34px}
 .iv-in-t th.on{color:var(--g)}
 .iv-po .iv-in-tw.sc .iv-tbl{overflow:visible}.iv-po .iv-in-tw.sc th{z-index:3}
 .iv-pos-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mu)}
