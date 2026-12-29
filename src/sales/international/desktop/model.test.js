@@ -85,22 +85,30 @@ describe('international desktop model', () => {
     expect(M.sourcesModel(fixture()).insight).toMatch(/^facebook brings 95\.\d% of Shopify sales \(279 of 287 orders\)/)
   })
 
-  it('daily view: one bar per day, stacked by store, previous period matched day by day', () => {
-    const d = M.dailyModel(fixture({
-      daily: [{ d: '2026-12-01', store: 'Shopify US', ex: 50000, orders: 10 }, { d: '2026-12-01', store: 'Shopify UAE', ex: 5000, orders: 1 }, { d: '2026-12-27', store: 'Shopify US', ex: 80000, orders: 16 }],
-      prevDaily: [{ d: '2026-11-04', store: 'Shopify US', ex: 20000, orders: 4 }, { d: '2026-11-30', store: 'Shopify US', ex: 9000, orders: 2 }],
-    }), { today })
-    expect(d.rows).toHaveLength(27)
-    expect(d.stores).toEqual(['Shopify US', 'Shopify UAE'])
-    expect(d.rows[0]).toMatchObject({ d: '2026-12-01', total: 55000, orders: 11, prevD: '2026-11-04', prev: 20000, partial: false })
-    expect(d.rows[0].by).toEqual({ 'Shopify US': 50000, 'Shopify UAE': 5000 })
-    expect(d.rows[1]).toMatchObject({ total: 0, prev: 0 })
-    expect(d.rows[26]).toMatchObject({ prevD: '2026-11-30', prev: 9000 })
-    expect(d.peak.d).toBe('2026-12-27'); expect(d.max).toBe(80000); expect(d.hasPrev).toBe(true)
-    expect(M.dailyModel(fixture({ daily: [{ d: '2026-12-01', store: 'Shopify US', ex: 50000, orders: 10 }] }), { metric: 'orders' }).rows[0].total).toBe(10)
+  it('hero trend: one row per day, previous period matched by position; weekly and monthly add up', () => {
+    const f = fixture({
+      daily: [{ d: '2026-12-01', store: 'Shopify US', ex: 50000, orders: 10, units: 12 }, { d: '2026-12-01', store: 'Shopify UAE', ex: 5000, orders: 1, units: 1 }, { d: '2026-12-27', store: 'Shopify US', ex: 80000, orders: 16, units: 18 }],
+      prevDaily: [{ d: '2026-11-04', store: 'Shopify US', ex: 20000, orders: 4, units: 4 }, { d: '2026-11-30', store: 'Shopify US', ex: 9000, orders: 2, units: 2 }],
+    })
+    const d = M.heroTrend(f)
+    expect(d).toHaveLength(27)
+    expect(d[0]).toMatchObject({ date: '2026-12-01', revenue: 55000, orders: 11, units: 13, prevRevenue: 20000, prevOrders: 4 })
+    expect(d[1]).toMatchObject({ revenue: 0, prevRevenue: 0 })
+    expect(d[26]).toMatchObject({ revenue: 80000, prevRevenue: 9000 })
+    const w = M.heroTrend(f, { groupBy: 'weekly' })
+    expect(w).toHaveLength(4); expect(w[0]).toMatchObject({ date: '2026-12-01', revenue: 55000, prevRevenue: 20000 }); expect(w[3]).toMatchObject({ date: '2026-12-22', revenue: 80000, prevRevenue: 9000 })
+    expect(M.heroTrend(f, { groupBy: 'monthly' })).toMatchObject([{ date: '2026-12-01', revenue: 135000, prevRevenue: 29000 }])
+    expect(M.heroTrend(fixture({ daily: f.daily }))[0].prevRevenue).toBe(null) // no previous-period rows: no dashed line
   })
-  it('daily view: today is marked partial and never the best day', () => {
-    const d = M.dailyModel(fixture({ end: '2026-12-28', daily: [{ d: '2026-12-02', store: 'Shopify US', ex: 100, orders: 1 }, { d: '2026-12-28', store: 'Shopify US', ex: 999, orders: 3 }] }), { today })
-    expect(d.rows.at(-1).partial).toBe(true); expect(d.peak.d).toBe('2026-12-02'); expect(d.hasPrev).toBe(false)
+  it('hero pace: month-to-date only, last month at the same point from lastMonthDaily', () => {
+    const f = fixture({
+      end: '2026-12-28', totals: { cur: tot(280000, 28), prev: tot(0, 0) },
+      daily: Array.from({ length: 28 }, (_, i) => ({ d: `2026-12-${String(i + 1).padStart(2, '0')}`, store: 'Shopify US', ex: 10000, orders: 1, units: 1 })),
+      lastMonthDaily: [{ d: '2026-11-01', store: 'Shopify US', ex: 70000, orders: 7, units: 7 }, { d: '2026-11-30', store: 'Shopify US', ex: 30000, orders: 3, units: 3 }],
+    })
+    const p = M.heroPace(f, '2026-12-29')
+    expect(p.projected).toBeCloseTo(310000); expect(p.lastTotal).toBe(100000); expect(p.atPoint).toBe(70000)
+    expect(p.vsAtPoint).toBeCloseTo(300); expect(p.vsLast).toBeCloseTo(210)
+    expect(M.heroPace(f, '2027-01-05')).toBe(null) // not the current month
   })
 })

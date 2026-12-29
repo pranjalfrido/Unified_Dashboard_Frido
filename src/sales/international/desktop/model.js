@@ -3,6 +3,7 @@
 import { fmt } from '../../../overview/desktop/money.js'
 import { STORE_ORDER, storeColour, COUNTRY_NAME, localMoney, pctChange, shareOf, monLabel } from '../intlModel.js'
 import { T } from './thresholds.js'
+import { monthPace } from '../../../overview/desktop/paceData.js'
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const n0 = v => Math.round(v || 0).toLocaleString('en-IN')
@@ -89,6 +90,39 @@ export function collapses(data) {
   return [...cs, ...ss]
 }
 
+// Hero chart rows, like the D2C hero: one row per day (or week / month) of the range, with the previous period matched by
+// position (day 1 with day 1 …), as the other channel tabs do. Weeks are 7-day blocks from the start; months are calendar months.
+const addDaysIso = (iso, k) => new Date(utc(iso) + k * 86400000).toISOString().slice(0, 10)
+export function heroTrend(data, { groupBy = 'daily' } = {}) {
+  const sumDay = (rows, d) => rows.filter(x => x.d === d).reduce((a, x) => ({ ex: a.ex + x.ex, orders: a.orders + x.orders, units: a.units + (x.units || 0) }), { ex: 0, orders: 0, units: 0 })
+  const nDays = Math.max(0, daysBetween(data.start, data.end) + 1)
+  const hasPrev = !!data.prevStart && (data.prevDaily || []).length > 0
+  const out = []
+  for (let i = 0; i < nDays; i++) {
+    const date = addDaysIso(data.start, i)
+    const c = sumDay(data.daily || [], date)
+    const pd = data.prevStart ? addDaysIso(data.prevStart, i) : null
+    const p = hasPrev && pd <= data.prevEnd ? sumDay(data.prevDaily, pd) : null
+    const key = groupBy === 'weekly' ? Math.floor(i / 7) : groupBy === 'monthly' ? date.slice(0, 7) : date
+    let r = out[out.length - 1]
+    if (!r || r.key !== key) { r = { key, date, revenue: 0, orders: 0, units: 0, prevRevenue: null, prevOrders: null, prevUnits: null }; out.push(r) }
+    r.revenue += c.ex; r.orders += c.orders; r.units += c.units
+    if (p) { r.prevRevenue = (r.prevRevenue || 0) + p.ex; r.prevOrders = (r.prevOrders || 0) + p.orders; r.prevUnits = (r.prevUnits || 0) + p.units }
+  }
+  return out
+}
+
+// Month pace (the D2C hero's box): only for a range from the 1st inside the current month. Last month at this point = its
+// first k days, from lastMonthDaily (every day of the month before the range).
+export function heroPace(data, today) {
+  const rows = heroTrend(data).map(r => ({ date: r.date, revenue: r.revenue }))
+  const lm = data.lastMonthDaily || []
+  const pm = addMonths(data.start.slice(0, 7), -1)
+  const lastDaily = Array.from({ length: daysIn(pm) }, (_, i) => lm.filter(x => x.d === `${pm}-${String(i + 1).padStart(2, '0')}`).reduce((a, x) => a + x.ex, 0))
+  const lastTotal = lm.reduce((a, x) => a + x.ex, 0)
+  return monthPace({ start: data.start, end: data.end, rows, today, totalRev: data.totals.cur.ex, momRev: null, lastTotal, lastDaily: lm.length ? lastDaily : null })
+}
+
 export function countryPanel(data) {
   const total = data.totals.cur.ex
   const m = new Map()
@@ -122,32 +156,6 @@ export function monthlyModel(data, { metric = 'ex', months = 18 } = {}) {
   const peak = rows.reduce((a, r) => (r.total > (a?.total || 0) ? r : a), null)
   return { rows, stores: storesSeen, max, peak, live: liveTags(data, all, storesSeen) }
 }
-// Daily view of the same chart (the selected period, one bar per day, stacked by store), like the other channel tabs'
-// daily chart. prev = the previous period's total on the matching day (day 1 with day 1 …), drawn as a dashed line.
-export const DAILY_MAX_DAYS = 92
-const addDaysIso = (iso, k) => new Date(utc(iso) + k * 86400000).toISOString().slice(0, 10)
-export function dailyModel(data, { metric = 'ex', today = null } = {}) {
-  const cur = data.daily || [], prv = data.prevDaily || []
-  const nDays = daysBetween(data.start, data.end) + 1
-  const v = x => (metric === 'orders' ? x.orders : x.ex)
-  const stores = [...STORE_ORDER, ...cur.map(x => x.store)].filter((s, i, a) => a.indexOf(s) === i && cur.some(x => x.store === s && v(x) > 0))
-  const prevTot = d => prv.filter(x => x.d === d).reduce((a, x) => a + v(x), 0)
-  const rows = Array.from({ length: Math.max(0, nDays) }, (_, i) => {
-    const d = addDaysIso(data.start, i)
-    const day = cur.filter(x => x.d === d)
-    const by = Object.fromEntries(stores.map(s => [s, day.filter(x => x.store === s).reduce((a, x) => a + v(x), 0)]))
-    const prevD = data.prevStart ? addDaysIso(data.prevStart, i) : null
-    return {
-      d, label: dayLabel(d), by, total: Object.values(by).reduce((a, x) => a + x, 0),
-      ex: day.reduce((a, x) => a + x.ex, 0), orders: day.reduce((a, x) => a + x.orders, 0),
-      prevD, prev: prevD && prevD <= (data.prevEnd || prevD) ? prevTot(prevD) : null, partial: !!today && d >= today,
-    }
-  })
-  const max = Math.max(1, ...rows.map(r => r.total), ...rows.map(r => r.prev || 0))
-  const peak = rows.reduce((a, r) => (!r.partial && r.total > (a?.total || 0) ? r : a), null)
-  return { rows, stores, max, peak, hasPrev: prv.some(x => v(x) > 0) }
-}
-
 // "<store> live": the store's first month with sales after liveGapMonths+ empty months (or its first sale ever), in the window.
 export function liveTags(data, months, stores) {
   const tags = {}

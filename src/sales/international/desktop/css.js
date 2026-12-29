@@ -25,6 +25,19 @@ export const IX_CSS = `
 .ix .kpi .vr{display:flex;align-items:center;gap:8px;margin-top:4px;white-space:nowrap}
 .ix .kpi .v{font-size:clamp(18px,1.45vw,23px);font-weight:700;letter-spacing:-.02em}
 .ix .kpi .w{font-size:11.5px;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ix .rcx{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ix .pace{background:#f6f8f7;border-radius:12px;padding:10px 14px}
+.ix .pace .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.ix .pace .h span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);display:inline-flex;gap:6px;align-items:center}
+.ix .pace .h b{font-size:22px;letter-spacing:-.02em;white-space:nowrap}
+.ix .pbar{height:8px;background:#e3e9e5;border-radius:6px;position:relative;margin:8px 0 6px}.ix .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--g)}.ix .pbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#18221d}
+.ix .pl{display:flex;justify-content:space-between;gap:4px 6px;font-size:11px;color:var(--mu);white-space:nowrap}.ix .pl em{font-style:normal;display:inline-flex;gap:4px;align-items:center}
+.ix .kpi.ck{cursor:pointer;position:relative;padding-bottom:10px}.ix .kpi.ck:hover .l{color:var(--tx)}
+.ix .kpi.ck[aria-pressed=true] .l{color:var(--g)}.ix .kpi.ck[aria-pressed=true]:after{content:'';position:absolute;left:14px;bottom:0;width:34px;height:3px;border-radius:3px;background:var(--g)}.ix .kpi.ck:first-child[aria-pressed=true]:after{left:0}
+.ix .cl{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-size:12px;color:var(--mu)}.ix .cl b{color:var(--g)}
+.ix .cl select{font:inherit;font-size:12.5px;font-weight:600;color:var(--tx);border:0;background:none;cursor:pointer}
+.ix .hl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--mu);margin-top:4px}.ix .hl .sp{flex:1}
+.ix .hl i{display:inline-block;width:18px;height:0;border-top:2.5px solid var(--g);vertical-align:middle;margin-right:6px}.ix .hl i.p{border-top:2px dashed #9aa39e}
+.ix .hl .dt{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
 .ix .chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;background:#eef0ef;color:#5d6762;white-space:nowrap}
 .ix .tg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ix .ch{display:flex;align-items:flex-end;gap:clamp(3px,.5vw,8px);height:190px;padding-top:26px;position:relative}
@@ -40,8 +53,6 @@ export const IX_CSS = `
 .ix .lg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:var(--mu)}.ix .lg .sp{flex:1}
 .ix .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .ix .hov{min-height:18px;font-size:12px;color:var(--tx);margin-top:4px}
-.ix .ch .pv{position:absolute;left:0;right:0;top:26px;bottom:0;width:100%;height:calc(100% - 26px);pointer-events:none;overflow:visible}
-.ix .lg i.pl{width:16px;height:0;border-radius:0;border-top:2px dashed #9aa39e;background:none}
 .ix .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
 .ix .tile{border:1px solid #e3e9e5;border-radius:12px;padding:10px 12px;min-width:0}
 .ix .tile .tv{font-size:20px;font-weight:700;letter-spacing:-.02em}.ix .tile .tv.good{color:var(--up)}.ix .tile .tv.bad{color:var(--dn)}.ix .tile .tv.warn{color:var(--am)}

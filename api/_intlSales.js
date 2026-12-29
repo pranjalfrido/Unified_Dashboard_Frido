@@ -109,8 +109,13 @@ export const INTL_QUERIES = {
     FROM l WHERE p IS NOT NULL GROUP BY 1, 2, 3, 4`,
   monthly: `SELECT FORMAT_DATE('%Y-%m', d) AS mon, store, SUM(IF(${ACTIVE}, ex_inr, 0)) AS ex, COUNT(DISTINCT IF(${ACTIVE}, oid, NULL)) AS orders
     FROM l WHERE d >= @ts AND d <= @e GROUP BY 1, 2`,
-  // Both periods, so the daily chart can draw the previous period as a dashed line.
-  daily: `SELECT p, d, store, SUM(IF(${ACTIVE}, ex_inr, 0)) AS ex, COUNT(DISTINCT IF(${ACTIVE}, oid, NULL)) AS orders FROM l WHERE p IS NOT NULL GROUP BY 1, 2, 3`,
+  // Both periods (the hero chart draws the previous one dashed), plus 'pm' = every day of the month before @s, for the
+  // month pace ("vs last month at this point"). A 'pm' day can also be a 'prev' day: they are separate rows.
+  daily: `SELECT p, d, store, SUM(IF(${ACTIVE}, ex_inr, 0)) AS ex, COUNT(DISTINCT IF(${ACTIVE}, oid, NULL)) AS orders, SUM(IF(${ACTIVE}, qty, 0)) AS units
+    FROM l WHERE p IS NOT NULL GROUP BY 1, 2, 3
+    UNION ALL
+    SELECT 'pm', d, store, SUM(IF(${ACTIVE}, ex_inr, 0)), COUNT(DISTINCT IF(${ACTIVE}, oid, NULL)), SUM(IF(${ACTIVE}, qty, 0))
+    FROM l WHERE d BETWEEN DATE_TRUNC(DATE_SUB(@s, INTERVAL 1 MONTH), MONTH) AND LAST_DAY(DATE_SUB(@s, INTERVAL 1 MONTH)) GROUP BY 1, 2, 3`,
   products: `, names AS (SELECT UPPER(TRIM(sku)) AS sku, ARRAY_AGG(item_name ORDER BY order_date DESC LIMIT 1)[OFFSET(0)] AS nm FROM ${SHOP} WHERE sku IS NOT NULL AND TRIM(sku) != '' GROUP BY 1)
     SELECT COALESCE(l.sku, l.nm, '(no SKU)') AS k, ANY_VALUE(l.sku) AS sku, COALESCE(ANY_VALUE(l.nm), ANY_VALUE(n.nm)) AS nm, ANY_VALUE(im.Category_Name) AS cat,
       STRING_AGG(DISTINCT l.store, ', ') AS stores,
@@ -141,6 +146,7 @@ export const INTL_QUERIES = {
 
 const n = v => (v == null ? 0 : typeof v === 'object' && 'value' in v ? Number(v.value) : Number(v)) || 0
 const day = v => (v == null ? null : typeof v === 'object' && 'value' in v ? v.value : String(v).slice(0, 10))
+const dailyOf = (rows, keep) => (rows || []).filter(x => keep(x.p)).map(x => ({ d: day(x.d), store: x.store, ex: n(x.ex), orders: n(x.orders), units: n(x.units) }))
 const totalsOf = r => {
   const t = { ex: n(r?.ex), inv: n(r?.inv), orders: n(r?.orders), units: n(r?.units), cxlOrders: n(r?.cxl_orders), cxlEx: n(r?.cxl_ex), refundEx: n(r?.refund_ex), custs: n(r?.custs) }
   t.aov = t.orders ? t.ex / t.orders : 0
@@ -183,8 +189,9 @@ export function shapeIntl(v, r) {
     totals: { cur: tot('cur'), prev: tot('prev') },
     stores,
     monthly: (r.monthly || []).map(x => ({ mon: x.mon, store: x.store, ex: n(x.ex), orders: n(x.orders) })),
-    daily: (r.daily || []).filter(x => x.p == null || x.p === 'cur').map(x => ({ d: day(x.d), store: x.store, ex: n(x.ex), orders: n(x.orders) })),
-    prevDaily: (r.daily || []).filter(x => x.p === 'prev').map(x => ({ d: day(x.d), store: x.store, ex: n(x.ex), orders: n(x.orders) })),
+    daily: dailyOf(r.daily, p => p == null || p === 'cur'),
+    prevDaily: dailyOf(r.daily, p => p === 'prev'),
+    lastMonthDaily: dailyOf(r.daily, p => p === 'pm'),
     products: (r.products || []).map(x => ({ key: x.k, sku: x.sku || null, name: x.nm || x.sku || '(no name)', category: x.cat || null, stores: x.stores || '', units: n(x.units), orders: n(x.orders), ex: n(x.ex), prevEx: n(x.prev_ex), prevUnits: n(x.prev_units) })),
     sources: mergeSources(r.sources || []),
     unfulfilled: (r.unfulfilled || []).map(x => ({ store: x.store, orders: n(x.orders), oldest: day(x.oldest), ex: n(x.ex) })),
