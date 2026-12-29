@@ -178,3 +178,31 @@ export function posInsights({ totals, vendors, arrivals, pace, close, shift, fmt
   }
   return out
 }
+
+// ── PO date control ──
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const dLabel = (d, withYear) => `${Number(d.slice(8, 10))} ${MON3[Number(d.slice(5, 7)) - 1]}${withYear ? ` ${d.slice(2, 4)}` : ''}`
+// "1 Dec – 28 Dec", with the year when the range is not all in the current year.
+export function poRangeLabel(range, today) {
+  if (!range) return 'All dates'
+  const from = range.from, to = range.to || today
+  if (!from) return `Until ${dLabel(to, true)}`
+  const yr = from.slice(0, 4) !== to.slice(0, 4) || to.slice(0, 4) !== today?.slice(0, 4)
+  return from === to ? dLabel(from, yr) : `${dLabel(from, yr)} – ${dLabel(to, yr)}`
+}
+// Presets, as explicit ranges (financial year = April to March).
+export function poPresets(today) {
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), fy = m >= 4 ? y : y - 1
+  const back = n => addDays(today, -n)
+  const lmEnd = addDays(`${today.slice(0, 7)}-01`, -1)
+  return [
+    ['MTD', { from: `${today.slice(0, 7)}-01`, to: today }],
+    ['Last month', { from: `${lmEnd.slice(0, 7)}-01`, to: lmEnd }],
+    ['Last 7 days', { from: back(6), to: today }],
+    ['Last 30 days', { from: back(29), to: today }],
+    ['Last 90 days', { from: back(89), to: today }],
+    ['This FY', { from: `${fy}-04-01`, to: today }],
+    ['Last FY', { from: `${fy - 1}-04-01`, to: `${fy}-03-31` }],
+  ]
+}
+

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { SkeletonStack, CardError } from '../../../shell/Skeleton.jsx'
-import { fmtUnits, fmtDay, fmtDayYear, addDays } from '../../inwardUtils.js'
+import { fmtUnits, fmtDay, fmtDayYear, addDays, dayDiff } from '../../inwardUtils.js'
 import { Card, Seg, Tile, Info, ExportMenu, HBars, Legend, Stands, StatusDot, G } from '../shared/ivKit.jsx'
 import { fmtUnitsShort } from '../shared/ivFormat.js'
 import IwTable from '../inward/IwTable.jsx'
@@ -10,9 +10,9 @@ import { IW_CSS } from '../inward/iwCss.js'
 import { SALES_CSS } from '../sales/salesCss.js'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
 import { bucketLabel, bookingTrend, facilityBars } from '../../incomingModel.js'
-import { usePoDate, poRangeText } from '../../usePoDate.js'
+import { usePoDate } from '../../usePoDate.js'
 import { usePosView } from './usePosView.js'
-import { posInsights, warehouseRows, warehouseTakeaway, arrivingGroups, fillTone, warehouseName, pctText, MISSPELT_WAREHOUSES } from './posModel.js'
+import { posInsights, warehouseRows, warehouseTakeaway, arrivingGroups, fillTone, warehouseName, pctText, poRangeLabel, MISSPELT_WAREHOUSES } from './posModel.js'
 import { PoDateControl, PosFilters, StatusPanel, BookedChart, ArrivalsChart, MixBar } from './PosBits.jsx'
 import { T } from './thresholds.js'
 
@@ -23,7 +23,7 @@ const STATUS_ORDER = ['due30', 'later', 'arriving', 'stale', 'noeta']
 const MIX = ['due30', 'later', 'arriving', 'stale']
 const SOURCE_SHADE = { Domestic: G.g, Import: G.g3, Inhouse: G.g4, Unmapped: G.g5 }
 const TREND_METRICS = [['pos', 'POs'], ['lines', 'Order lines'], ['pcs', 'Pieces']]
-const TREND_GRAINS = [['mtd', 'Daily (MTD)'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
+const TREND_GRAINS = [['mtd', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
 const FAC_METRICS = [['booked', 'POs booked'], ['open', 'Open POs'], ['pending', 'Pending pcs']]
 const FAC_PERIODS = [['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['all', 'All']]
 const GROUPS_MIN = 3, GROUPS_MAX = 6, GROUP_LINES = 5
@@ -58,8 +58,8 @@ const POS_CSS = `
 .iv-in-t tr.ptot td{background:#f4f8f5;font-weight:700;border-top:2px solid var(--g);height:34px}
 .iv-in-t th.on{color:var(--g)}
 .iv-pos-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mu)}
-.iv-pos .iv-ins-g{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media (min-width:1700px){.iv-pos .iv-ins-g{grid-template-columns:repeat(3,minmax(0,1fr))}.iv-pos .iv-ins:last-child:nth-child(odd){grid-column:auto}}
+.iv-po .iv-ins-g{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:1700px){.iv-po .iv-ins-g{grid-template-columns:repeat(3,minmax(0,1fr))}.iv-po .iv-ins:last-child:nth-child(odd){grid-column:auto}}
 `
 
 const u = v => (v == null || Number.isNaN(v) ? '' : fmtUnits(v))
@@ -93,7 +93,10 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
 
   // ── Booking chart ──
   // Daily (MTD): one bar per day from the 1st of the chart's last month (this month, or the PO date range's last month) to its last day.
-  const monthStart = poDate.trendEnd ? `${poDate.trendEnd.slice(0, 7)}-01` : ''
+  // With a PO date range of up to 92 days, the daily view shows every day of that range instead.
+  const rangeFrom = poDate.range?.from
+  const dailyRange = !!rangeFrom && !!poDate.trendEnd && dayDiff(rangeFrom, poDate.trendEnd) < 92
+  const monthStart = !poDate.trendEnd ? '' : dailyRange ? rangeFrom : `${poDate.trendEnd.slice(0, 7)}-01`
   const trend = useMemo(() => (grain === 'mtd'
     ? bookingTrend(booked, 'day', poDate.trendEnd).filter(p => p.date >= monthStart)
     : bookingTrend(booked, grain, poDate.trendEnd)), [booked, grain, poDate.trendEnd, monthStart])
@@ -107,7 +110,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const metricLabel = TREND_METRICS.find(m => m[0] === trendMetric)[1]
   const sourceLabel = sources.length ? sources.join(' + ') : 'all sources'
   const grainWord = { mtd: 'day', week: 'week', month: 'month', year: 'financial year' }[grain]
-  const since = trend.length ? (grain === 'mtd' ? `${fmtDay(monthStart)} – ${fmtDay(poDate.trendEnd)}, month to date` : grain === 'week' ? 'last 26 weeks' : `since ${bucketLabel(trend[0].date, 'month')}`) : ''
+  const since = trend.length ? (grain === 'mtd' ? `${fmtDay(monthStart)} – ${fmtDay(poDate.trendEnd)}${dailyRange ? '' : poDate.range ? ' (last month of the PO date range; pick Monthly for all of it)' : ', month to date'}` : grain === 'week' ? 'last 26 weeks' : `since ${bucketLabel(trend[0].date, 'month')}`) : ''
 
   // ── Arrivals ──
   const arrData = useMemo(() => arrivals.map(b => ({
@@ -143,7 +146,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const mixParts = r => MIX.map(k => ({ key: k, value: r[k] || 0, color: STATUS_COLOR[k] }))
   const mixTitle = r => MIX.map(k => `${labelOf[k] || k}: ${fmtUnits(r[k] || 0)}`).join(' · ')
   const vendorCols = [
-    { key: 'vendor', label: 'Vendor', w: 20, text: r => r.vendor, render: r => (
+    { key: 'vendor', label: 'Vendor', w: 21, text: r => r.vendor, render: r => (
       <span className="iv-pos-vn"><b title={r.vendor}>{r.vendor}</b>
         {r.staleTag && <span className="iv-pos-tag bad">{Math.round(r.staleShare * 100)}% of all stale</span>}
         {r.likelyOpen && <span className="iv-pos-tag watch" title={`12-month fill ${pctText(r.fill)}, ${pctText(r.stale / r.pending)} of pending is stale`}>likely just open</span>}
@@ -152,14 +155,14 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
     { key: 'openPos', label: 'POs', title: 'Open POs', num: true, w: 4, text: r => u(r.openPos) },
     { key: 'lines', label: 'Lines', title: 'Open order lines', num: true, w: 5, text: r => u(r.lines) },
     { key: 'pending', label: 'Pending', title: 'Pending pieces', num: true, w: 8, render: r => <b>{u(r.pending)}</b>, text: r => u(r.pending) },
-    { key: 'mix', label: 'Status mix', w: 13, sort: r => (r.pending ? r.stale / r.pending : null), render: r => <MixBar parts={mixParts(r)} title={mixTitle(r)} />, text: () => '', title: 'Share of pending pieces: due ≤30d / later / late, arriving / late, stale (hover a bar for the numbers)' },
-    { key: 'stale', label: 'Late, stale', num: true, w: 7, cls: r => (r.stale > 0 ? 'red' : ''), text: r => u(r.stale), title: 'Overdue, no GRN in 30 days' },
-    { key: 'maxOverdue', label: 'Max late', num: true, w: 6, text: r => days(r.maxOverdue), title: 'Most days overdue' },
-    { key: 'nextEta', label: 'Next due', title: 'Next expected date', num: true, w: 6, render: r => (r.nextEta ? fmtDay(r.nextEta) : '—'), sort: r => r.nextEta },
-    { key: 'lastGrn', label: 'Last GRN', num: true, w: 6, render: r => (r.lastGrn ? fmtDay(r.lastGrn) : '—'), sort: r => r.lastGrn },
-    { key: 'unclear', label: 'Unclear', num: true, w: 5, text: r => u(r.unclear), title: 'Open lines with no confirmed piece count' },
-    { key: 'closePos', label: 'To close', num: true, w: 5, text: r => u(r.closePos), title: 'POs with every line received in full, still open' },
-    { key: 'fill', label: 'Fill 12m', num: true, w: 6, cls: r => (r.fill == null ? '' : `f-${fillTone(r.fill)}`), text: r => (r.fill == null ? '—' : pctText(r.fill).replace('.0%', '%')), title: 'Pieces received ÷ ordered on POs closed in the last 12 months. Red under 30%, amber 30–79%, green 80%+' },
+    { key: 'mix', label: 'Status mix', w: 9, sort: r => (r.pending ? r.stale / r.pending : null), render: r => <MixBar parts={mixParts(r)} title={mixTitle(r)} />, text: () => '', title: 'Share of pending pieces: due ≤30d / later / late, arriving / late, stale (hover a bar for the numbers)' },
+    { key: 'stale', label: 'Stale', num: true, w: 7, cls: r => (r.stale > 0 ? 'red' : ''), text: r => u(r.stale), title: 'Late, stale: overdue with no GRN in 30 days' },
+    { key: 'maxOverdue', label: 'Oldest', num: true, w: 6, text: r => days(r.maxOverdue), title: 'Max late: most days overdue on an open line' },
+    { key: 'nextEta', label: 'Next due', title: 'Next expected date', num: true, w: 7, render: r => (r.nextEta ? fmtDay(r.nextEta) : '—'), sort: r => r.nextEta },
+    { key: 'lastGrn', label: 'Last GRN', num: true, w: 7, render: r => (r.lastGrn ? fmtDay(r.lastGrn) : '—'), sort: r => r.lastGrn },
+    { key: 'unclear', label: 'Unclear', num: true, w: 6, text: r => u(r.unclear), title: 'Open lines with no confirmed piece count' },
+    { key: 'closePos', label: 'Close', num: true, w: 6, text: r => u(r.closePos), title: 'POs to close: every line received in full, still open' },
+    { key: 'fill', label: 'Fill 12m', num: true, w: 7, cls: r => (r.fill == null ? '' : `f-${fillTone(r.fill)}`), text: r => (r.fill == null ? '—' : pctText(r.fill).replace('.0%', '%')), title: 'Pieces received ÷ ordered on POs closed in the last 12 months. Red under 30%, amber 30–79%, green 80%+' },
   ]
   const sumOf = (fr, k) => fr.reduce((a, r) => a + (r[k] || 0), 0)
   const vendorTotal = fr => ({ vendor: `Total · ${fr.length}`, mix: 1, ...Object.fromEntries(['openPos', 'lines', 'pending', 'due30', 'later', 'arriving', 'stale', 'unclear', 'closePos'].map(k => [k, sumOf(fr, k)])) })
@@ -232,7 +235,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
 
   const controls = (
     <div className="iv-in-act-slot">
-      {data && <PoDateControl state={poDate} />}
+      {data && <PoDateControl state={poDate} today={today} />}
       {data && <PosFilters sourceOpts={v.sourceOpts} warehouseOpts={v.warehouseOpts} sources={sources} setSources={setSources} warehouses={warehouses} setWarehouses={setWarehouses} status={status} setStatus={setStatus} labelOf={labelOf} />}
       {data && <ExportMenu title="Export · POs" items={[{ label: 'Arriving next (CSV)', onClick: exFuture }, { label: 'Pendency by vendor (CSV)', onClick: exVendors }, { label: 'All open lines in view (CSV)', onClick: exLines }]} />}
       {note && <Info text={note} label="About this data" />}
@@ -242,7 +245,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const statusRows = STATUS_ORDER.map(id => ({ id, label: labelOf[id] || id, value: totals[id], lines: totals[`${id}Lines`], color: STATUS_COLOR[id], showLines: id === 'due30' }))
     .filter(r => r.value > 0 || r.lines > 0)
   const share = x => (totals.pending ? x / totals.pending : null)
-  const scopeText = [sourceLabel, warehouses.length ? `${warehouses.length} warehouse${warehouses.length > 1 ? 's' : ''}` : '', poDate.range ? `PO date ${poRangeText(poDate.range)}` : ''].filter(Boolean).join(' · ')
+  const scopeText = [sourceLabel, warehouses.length ? `${warehouses.length} warehouse${warehouses.length > 1 ? 's' : ''}` : '', poDate.range ? `PO date ${poRangeLabel(poDate.range, today)}` : ''].filter(Boolean).join(' · ')
   const statusNote = status ? ` · showing ${labelOf[status] || status}` : ''
 
   // By-PO table of Arriving next.
@@ -307,7 +310,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
     <>
       <style>{IW_CSS}{SALES_CSS}{POS_CSS}</style>
       <TabControls active={v2?.active !== false}>{controls}</TabControls>
-      <div className="iv-wrap iv-pos">
+      <div className="iv-wrap iv-po">
         {error && !data && <CardError retry={v2?.refresh} detail={error} />}
         {error && data && <div role="alert" className="iv-note" style={{ color: 'var(--bad)' }}>⚠ Couldn't refresh: {error} (showing the last result)</div>}
         {!data && !error && <SkeletonStack layout="inventory" label="Loading open POs" />}

@@ -7,17 +7,16 @@ import { SearchableMultiSelect } from '../../theme.jsx'
 import { kGap, BAR_MAX } from '../../../shell/seriesPalette.js'
 import { fmtUnits } from '../../inwardUtils.js'
 import { fmtUnitsShort } from '../shared/ivFormat.js'
-import { PO_DATE_PRESETS } from '../../incomingModel.js'
-import { poRangeText } from '../../usePoDate.js'
-import { warehouseName, pctText } from './posModel.js'
+import { warehouseName, pctText, poRangeLabel, poPresets } from './posModel.js'
 
 const AXIS = { fontSize: 11, fill: '#76807b' }
 const axisUnits = n => (n >= 1e5 ? `${+(n / 1e5).toFixed(2)} L` : n >= 1000 ? `${+(n / 1000).toFixed(1)}K` : String(n))
 
-// "Open POs · PO date: <range>" button with the presets and a custom range (the PO's raised date).
-export function PoDateControl({ state }) {
-  const { preset, setPreset, custom, setCustom, range } = state
+// "Open POs · PO date: <range>" (the date each PO was raised). Presets apply at once; a custom range applies with Apply.
+export function PoDateControl({ state, today }) {
+  const { preset, setPreset, setCustom, range } = state
   const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState({ from: '', to: '' })
   const ref = useRef(null)
   useEffect(() => {
     if (!open) return undefined
@@ -26,23 +25,32 @@ export function PoDateControl({ state }) {
     document.addEventListener('mousedown', on); document.addEventListener('keydown', key)
     return () => { document.removeEventListener('mousedown', on); document.removeEventListener('keydown', key) }
   }, [open])
-  const label = preset === 'all' ? 'all' : preset === 'custom' ? poRangeText(range) : PO_DATE_PRESETS.find(p => p[0] === preset)?.[1]
+  const presets = today ? poPresets(today) : []
+  const active = preset === 'all' ? 'All dates' : presets.find(([, r]) => range && r.from === range.from && r.to === (range.to || today))?.[0]
+  const pick = r => { if (r) { setCustom({ from: r.from, to: r.to }); setPreset('custom') } else setPreset('all'); setOpen(false) }
+  const toggle = () => setOpen(o => { if (!o) setDraft({ from: range?.from || '', to: range?.to || '' }); return !o })
+  const ok = draft.from && draft.to && draft.from <= draft.to
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button type="button" className="iv-dp" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)} title="Filters the page by the date each PO was raised">
+      <button type="button" className="iv-dp" aria-haspopup="dialog" aria-expanded={open} onClick={toggle} title="Filters the page by the date each PO was raised">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-        Open POs<em>· PO date: {label}</em>
+        Open POs<em>· PO date: {poRangeLabel(range, today)}</em>
       </button>
       {open && (
         <div className="iv-pop" role="dialog" aria-label="PO date">
-          <b>PO date (raised)</b>
-          <div className="iv-pre">{PO_DATE_PRESETS.filter(p => p[0] !== 'custom').map(([v, l]) => <button key={v} type="button" className={preset === v ? 'on' : ''} onClick={() => { setPreset(v); setOpen(false) }}>{l}</button>)}</div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <input type="date" aria-label="PO date from" value={custom.from} max={custom.to || undefined} onChange={e => { setCustom(c => ({ ...c, from: e.target.value })); setPreset('custom') }} />
-            <span className="iv-mu">→</span>
-            <input type="date" aria-label="PO date to" value={custom.to} min={custom.from || undefined} onChange={e => { setCustom(c => ({ ...c, to: e.target.value })); setPreset('custom') }} />
+          <b>PO date (the day the PO was raised)</b>
+          <div className="iv-pre">
+            <button type="button" className={active === 'All dates' ? 'on' : ''} onClick={() => pick(null)}>All dates</button>
+            {presets.map(([l, r]) => <button key={l} type="button" className={active === l ? 'on' : ''} onClick={() => pick(r)}>{l}</button>)}
           </div>
-          {range && <span className="iv-note">{poRangeText(range)}</span>}
+          <span className="iv-note">Custom range</span>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input type="date" aria-label="PO date from" value={draft.from} max={draft.to || today || undefined} onChange={e => setDraft(d => ({ ...d, from: e.target.value }))} />
+            <span className="iv-mu">→</span>
+            <input type="date" aria-label="PO date to" value={draft.to} min={draft.from || undefined} max={today || undefined} onChange={e => setDraft(d => ({ ...d, to: e.target.value }))} />
+          </div>
+          <button type="button" className="iv-btn" disabled={!ok} onClick={() => pick(draft)} style={{ justifyContent: 'center', background: ok ? 'var(--g)' : undefined, color: ok ? '#fff' : undefined, borderColor: ok ? 'var(--g)' : undefined }}>Apply</button>
+          <span className="iv-note">Hero, tables and charts follow this. "POs booked" (this month vs last) does not.</span>
         </div>
       )}
     </div>
