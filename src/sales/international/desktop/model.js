@@ -160,7 +160,8 @@ export function liveTags(data, months, stores) {
 // One row per store: its last 12 months (to the end date's month), that month so far, the month at the current pace (so far
 // ÷ days done × days in the month, only when the month is not complete), and that pace vs last month and the same month
 // last year. A store with no sales this month and last month is 'quiet' (no sales since …); a store that went live in the
-// window carries its live month.
+// window carries its live month. Quiet stores (closed, e.g. Amazon UK, Shopify US) are left out of rows and listed in
+// closed; the total still counts their earlier months.
 export function storeMonths(data, { metric = 'ex' } = {}) {
   const end = data.end.slice(0, 7)
   const months = monthsBetween(addMonths(end, -11), end)
@@ -186,9 +187,14 @@ export function storeMonths(data, { metric = 'ex' } = {}) {
       quiet: !!s && soFar === 0 && last === 0, lastSale: lastSale ? monLabel(lastSale) : null, liveLabel: liveMon ? monLabel(liveMon) : null,
     }
   }
-  const rows = seen.map(build).sort((a, b) => b.soFar - a.soFar || b.series.reduce((x, y) => x + y.v, 0) - a.series.reduce((x, y) => x + y.v, 0))
-  return { rows, total: build(null), end, endLabel: monLabel(end), prevLabel: monLabel(prevMon), lyLabel: monLabel(lyMon), partial, k, dim, months }
+  const all = seen.map(build).sort((a, b) => b.soFar - a.soFar || b.series.reduce((x, y) => x + y.v, 0) - a.series.reduce((x, y) => x + y.v, 0))
+  const rows = all.filter(r => !r.quiet)
+  const closed = all.filter(r => r.quiet).map(r => ({ store: r.store, lastSale: r.lastSale }))
+  return { rows, closed, total: build(null), end, endLabel: monLabel(end), prevLabel: monLabel(prevMon), lyLabel: monLabel(lyMon), partial, k, dim, months }
 }
+
+// "Not shown, no sales since: Amazon UK (Mar 25), Shopify US (Aug 25) · the total still counts their earlier months"
+export const closedNote = closed => `Not shown, no sales since: ${closed.map(c => `${c.store} (${c.lastSale || 'the start'})`).join(', ')} · the total still counts their earlier months`
 
 // ── Stores table ─────────────────────────────────────────────────────────────────────────────────────────────────────
 export function storesTable(data) {
@@ -302,6 +308,82 @@ export function sourcesModel(data) {
   const shopOrders = rows.reduce((a, s) => a + s.orders, 0)
   return { rows: out, insight: top && top.share >= T.sourceShare ? `${top.src} brings ${pct1(top.share)} of Shopify sales (${n0(top.orders)} of ${plural(shopOrders, 'order')}).` : '' }
 }
+
+// ── By state and city ────────────────────────────────────────────────────────────────────────────────────────────────
+// data.places: one row per country × region × city (shipping address, cleaned in api/_intlPlaces.js; keys are lower case).
+// region null = the order gave none (Amazon UK gives counties, so its region is always null); 'outside' = an Amazon UAE
+// order shipped to Oman, Bahrain or Saudi Arabia.
+export const titleCase = s => String(s || '').replace(/(^|[\s(/-])([a-z])/g, (_, a, b) => a + b.toUpperCase())
+export const placeName = k => (k == null ? 'Not given' : k === 'outside' ? 'Outside UAE' : titleCase(k))
+export const REGION_WORD = { UAE: 'Emirate', US: 'State', UK: 'Nation' }
+export function placesModel(data, { country = '', region = null } = {}) {
+  const all = data.places || []
+  const byCountry = new Map()
+  for (const r of all) byCountry.set(r.country, (byCountry.get(r.country) || 0) + r.ex + r.prevEx / 1e6)
+  const countries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c)
+  const scope = all.filter(r => !country || r.country === country)
+  const finish = (m, total) => [...m.values()]
+    .filter(r => r.orders > 0) // only places that sold in the period
+    .map(r => ({ ...r, aov: r.orders ? r.ex / r.orders : 0, share: shareOf(r.ex, total), delta: r.prevEx ? pctChange(r.ex, r.prevEx) : null, isNew: !r.prevEx && r.ex > 0, gone: !r.ex && r.prevEx > 0 }))
+    .sort((a, b) => b.ex - a.ex || b.orders - a.orders || b.prevEx - a.prevEx)
+  const add = (m, key, r, base) => {
+    const a = m.get(key) || { key, ...base, ex: 0, orders: 0, prevEx: 0, prevOrders: 0, regions: new Map() }
+    a.ex += r.ex; a.orders += r.orders; a.prevEx += r.prevEx; a.prevOrders += r.prevOrders
+    a.regions.set(r.region, (a.regions.get(r.region) || 0) + r.ex + r.prevEx / 1e6)
+    m.set(key, a)
+  }
+  const total = scope.reduce((a, r) => a + r.ex, 0)
+  const sm = new Map()
+  for (const r of scope) add(sm, `${r.country}|${r.region}`, r, { country: r.country, region: r.region, name: placeName(r.region) })
+  const states = finish(sm, total).map(r => { delete r.regions; return r })
+  const pick = region && states.find(s => s.key === region) ? region : null
+  const inCities = pick ? scope.filter(r => `${r.country}|${r.region}` === pick) : scope
+  const cityTotal = inCities.reduce((a, r) => a + r.ex, 0)
+  const cm = new Map()
+  for (const r of inCities) add(cm, `${r.country}|${r.city}`, r, { country: r.country, city: r.city, name: placeName(r.city) })
+  const cities = finish(cm, cityTotal).map(r => {
+    const reg = [...r.regions.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+    delete r.regions
+    return { ...r, region: reg ?? null, regionName: reg == null ? '' : placeName(reg) }
+  })
+  const orders = scope.reduce((a, r) => a + r.orders, 0)
+  const noRegion = scope.filter(r => r.region == null).reduce((a, r) => a + r.orders, 0)
+  const outside = scope.filter(r => r.region === 'outside').reduce((a, r) => a + r.orders, 0)
+  const named = cities.filter(c => c.city != null && c.ex > 0)
+  const top = states.find(s => s.region != null && s.region !== 'outside' && s.ex > 0)
+  const top3 = named.slice(0, 3).reduce((a, c) => a + c.ex, 0)
+  const where = pick ? ` of ${placeName(pick.split('|')[1])}` : country ? ` in ${COUNTRY_NAME[country] || country}` : ''
+  const insight = [
+    !pick && top && states.length > 1 ? `${top.name} is ${pct1(top.share)} of sales${where}` : '',
+    named.length <= 3 ? '' : shareOf(top3, cityTotal) >= 25
+      ? `the top 3 cities (${listText(named.slice(0, 3).map(c => c.name))}) are ${pct1(shareOf(top3, cityTotal))}${pick ? where : ''}`
+      : `sales are spread over ${plural(named.length, 'city', 'cities')}, none above ${pct1(named[0].share)}`,
+  ].filter(Boolean).join('; ')
+  const notes = [
+    noRegion > 0 ? `${plural(noRegion, 'order')} with no ${country ? (REGION_WORD[country] || 'state').toLowerCase() : 'state'}${scope.some(r => r.country === 'UK' && r.region == null) ? ' (Amazon UK gives counties, not nations)' : ''}` : '',
+    outside > 0 ? `${plural(outside, 'Amazon UAE order')} shipped outside the UAE (Oman, Bahrain, Saudi Arabia)` : '',
+  ].filter(Boolean)
+  return { countries, states, cities, total, orders, pick, insight: insight ? insight.charAt(0).toUpperCase() + insight.slice(1) + '.' : '', notes }
+}
+
+// ── India link (NRI check) ───────────────────────────────────────────────────────────────────────────────────────────
+// data.nri: per period × Shopify store, orders and how many have an India link (api/_intlNri.js). Amazon has no contact data.
+export function nriModel(data) {
+  const rows = data.nri || []
+  const sum = p => rows.filter(r => r.p === p).reduce((a, r) => ({ orders: a.orders + r.orders, flagged: a.flagged + r.flagged, ex: a.ex + r.ex, flaggedEx: a.flaggedEx + r.flaggedEx,
+    email: a.email + r.email, phone: a.phone + r.phone, addr: a.addr + r.addr, locale: a.locale + r.locale }), { orders: 0, flagged: 0, ex: 0, flaggedEx: 0, email: 0, phone: 0, addr: 0, locale: 0 })
+  const cur = sum('cur'), prev = sum('prev')
+  const share = shareOf(cur.flagged, cur.orders), prevShare = prev.orders ? shareOf(prev.flagged, prev.orders) : null
+  const stores = rows.filter(r => r.p === 'cur' && r.orders > 0).map(r => ({ store: r.store, orders: r.orders, flagged: r.flagged, share: shareOf(r.flagged, r.orders), flaggedEx: r.flaggedEx }))
+    .sort((a, b) => b.orders - a.orders)
+  const signals = [['email', 'Email has ordered in India', cur.email], ['phone', '+91 phone', cur.phone], ['addr', 'India address', cur.addr], ['locale', 'Indian browser', cur.locale]]
+    .filter(x => x[2] > 0).map(([key, label, n]) => ({ key, label, n }))
+  return {
+    has: cur.orders > 0, orders: cur.orders, flagged: cur.flagged, share, flaggedEx: cur.flaggedEx, exShare: shareOf(cur.flaggedEx, cur.ex),
+    prevShare, ptsChange: prevShare == null || !prev.flagged && !cur.flagged ? null : share - prevShare, prevFlagged: prev.flagged, prevOrders: prev.orders, stores, signals,
+  }
+}
+export const NRI_TIP = 'There is no NRI field. A Shopify order is flagged when it has at least one India link: its email has ordered on an Indian Frido store, an Indian +91 phone number, an India billing or shipping address, or an Indian browser locale. Names are not used, and no email or phone leaves BigQuery. Treat it as a floor: an NRI with a local number and a new email is not caught; a gift sent abroad by an Indian customer is. Amazon shares no contact data, so it cannot be checked.'
 
 // ── Footer ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function footerText(data) {

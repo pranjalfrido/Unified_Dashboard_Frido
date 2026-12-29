@@ -16,8 +16,11 @@
 //   ₹0 Shopify draft orders (e.g. a free "12-Week Posture Plan") are not sales: left out of every total, listed in `drafts`.
 //   Shopify lines with no SKU get the SKU of the same item name (the US store's 3XL/4XL variant has none on web orders);
 //   `noSku` lists them, matched or not.
+//   Shipping city / state feed `places` (api/_intlPlaces.js has the clean-up rules).
 //   pf ('' | 'Shopify' | 'Amazon') limits everything to one platform (the desktop page's store tabs).
 import { getBQ } from './_bq.js'
+import { placesSQL, shapePlaces } from './_intlPlaces.js'
+import { nriSQL, shapeNri } from './_intlNri.js'
 
 const SHOP = '`frido-429506.production.fact_shopify_international_orders`'
 const FACT = '`frido-429506.production.fact_all_platform_sales_report`'
@@ -75,12 +78,14 @@ raw AS (
     CAST(IFNULL(refunded_total_incl_tax, 0) AS FLOAT64) * IFNULL(SAFE_DIVIDE(CAST(total_excl_tax AS FLOAT64), CAST(final_total_incl_tax AS FLOAT64)), 1) AS refund,
     customer_id AS cust,
     COALESCE(NULLIF(LOWER(utm_source), ''), REGEXP_EXTRACT(LOWER(referring_site), r'https?://(?:www\\.|l\\.|m\\.)?([^/]+)'), NULLIF(source_name, ''), '(direct)') AS src,
-    IFNULL(order_fulfillment_status, '') AS ful, order_name AS oname
+    IFNULL(order_fulfillment_status, '') AS ful, order_name AS oname,
+    shipping_city AS city_raw, shipping_state AS state_raw
   FROM ${SHOP}
   WHERE order_date BETWEEN @lo AND @hi AND (financial_status IS NULL OR financial_status != 'voided') AND NOT ${DRAFT0}
   UNION ALL
   SELECT 'Amazon', Country, OrderId, OrderDate, NULLIF(REGEXP_REPLACE(UPPER(TRIM(masterskucode)), r'[^A-Z0-9-]', ''), ''), CAST(NULL AS STRING), CAST(ItemQty AS FLOAT64),
-    CAST(SellingPrice_Inc_GST AS FLOAT64), IFNULL(Order_Status, '') = 'Cancelled', 0, CustomerId, CAST(NULL AS STRING), '', CAST(OrderId AS STRING)
+    CAST(SellingPrice_Inc_GST AS FLOAT64), IFNULL(Order_Status, '') = 'Cancelled', 0, CustomerId, CAST(NULL AS STRING), '', CAST(OrderId AS STRING),
+    CAST(City AS STRING), CAST(State AS STRING)
   FROM ${FACT}
   WHERE Channel = 'International' AND SubChannel = 'Amazon International' AND OrderDate BETWEEN @lo AND @hi
 ),
@@ -138,6 +143,10 @@ export const INTL_QUERIES = {
   olderOpen: `SELECT ${SHOP_STORE} AS store, COUNT(DISTINCT order_id) AS orders, MIN(order_date) AS oldest
     FROM ${SHOP} WHERE @pf IN ('', 'Shopify') AND order_date < @s AND IFNULL(order_fulfillment_status, '') != 'fulfilled' AND cancelled_at IS NULL
       AND IFNULL(financial_status, '') NOT IN ('voided', 'refunded') AND NOT ${DRAFT0} GROUP BY 1`,
+  // By state and city (shipping address, cleaned in api/_intlPlaces.js).
+  places: placesSQL(),
+  // India link (NRI proxy) on Shopify orders: counts only (api/_intlNri.js).
+  nri: nriSQL(),
   firstSale: `SELECT store, MIN(d) AS d FROM (
       SELECT ${SHOP_STORE} AS store, 'Shopify' AS pf, order_date AS d FROM ${SHOP} WHERE NOT ${DRAFT0}
       UNION ALL SELECT CONCAT('Amazon ', Country), 'Amazon', OrderDate FROM ${FACT} WHERE Channel = 'International' AND SubChannel = 'Amazon International')
@@ -201,6 +210,8 @@ export function shapeIntl(v, r) {
     noSku: (r.noSku || []).map(x => ({ name: x.nm || '(no name)', matched: !!x.matched, units: n(x.units), lines: n(x.line_count) })),
     drafts: (r.drafts || []).map(x => ({ store: x.store, order: x.oname || '', d: day(x.d), item: x.item || '', cancelled: !!x.cxl })),
     olderOpen: (r.olderOpen || []).map(x => ({ store: x.store, orders: n(x.orders), oldest: day(x.oldest) })),
+    places: shapePlaces(r.places),
+    nri: shapeNri(r.nri),
     firstSale: Object.fromEntries((r.firstSale || []).map(x => [x.store, day(x.d)])),
   }
 }

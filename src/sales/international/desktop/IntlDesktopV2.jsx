@@ -1,14 +1,14 @@
 // Sales › International, desktop (≥ 1024 px): docs/desktop/mockups/international.png. Rendered inside the Sales page's .sv2
 // shell (ChannelTabV2), so the shared card / table / pill / sub-tab looks apply. Display only: every number and sentence
 // comes from ./model.js, which builds it from /api/bq { phase: 'intl_sales' }. The phone view (../IntlMobile.jsx) is separate.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fmt, fmtN } from '../../../overview/desktop/money.js'
 import { todayIST } from '../../../overview/desktop/salesTrendData.js'
 import Info, { INFO_CSS } from '../../../overview/desktop/InfoTip.jsx'
 import ExportButton from '../../../shell/ExportButton.jsx'
 import { Delta, Seg, Modal } from '../../desktop/ui.jsx'
-import { useIntlSales, prefetchIntl, shareOf } from '../intlModel.js'
-import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1 } from './model.js'
+import { useIntlSales, prefetchIntl, shareOf, COUNTRY_NAME } from '../intlModel.js'
+import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1, closedNote, placesModel, placeName, REGION_WORD, nriModel, NRI_TIP } from './model.js'
 import { T } from './thresholds.js'
 import { Chart } from '../../../overview/desktop/SalesTrend.jsx'
 import { useViewportWidth } from '../../../responsive/useBreakpoint.js'
@@ -45,15 +45,18 @@ function Skeleton() {
 
 function Page({ data, attRef, stale }) {
   const today = todayIST()
+  const rcolRef = useRef(null)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: stale ? 0.6 : 1, transition: 'opacity .15s' }}>
       <Hero data={data} today={today} />
       <StoreMonths data={data} />
       <Stores data={data} />
+      <Places data={data} />
       <div className="g16">
-        <Products data={data} />
-        <div className="rcol">
+        <Products data={data} rcolRef={rcolRef} />
+        <div className="rcol" ref={rcolRef}>
           <Attention data={data} today={today} attRef={attRef} />
+          <IndiaLink data={data} />
           <Sources data={data} />
         </div>
       </div>
@@ -218,12 +221,12 @@ function StoreMonths({ data }) {
             </tr></thead>
             <tbody>
               {sm.rows.map(r => row(r))}
-              {sm.rows.length > 1 && row(sm.total, true)}
+              {(sm.rows.length > 1 || sm.closed.length > 0) && row(sm.total, true)}
             </tbody>
           </table>
         </div>
       )}
-      <div className="lg"><span>Each trend is on its own scale · the last bar is {sm.endLabel}{sm.partial ? ', with its pace as an outline' : ''} · hover a bar for its value</span></div>
+      <div className="lg"><span>Each trend is on its own scale · the last bar is {sm.endLabel}{sm.partial ? ', with its pace as an outline' : ''} · hover a bar for its value</span>{sm.closed.length > 0 && <span>{closedNote(sm.closed)}</span>}</div>
     </section>
   )
 }
@@ -276,21 +279,112 @@ function Stores({ data }) {
   )
 }
 
+// ── 3b. By state and city (shipping address) ─────────────────────────────────────────────────────────────────────────
+// Every row sits in one fixed-height box (8 rows visible, scroll for the rest, header stays put), so the card never grows
+// or leaves a gap, and both lists line up.
+function PlaceTable({ rows, label, noun, sel, onPick, showCountry, sub }) {
+  const max = Math.max(1, ...rows.map(r => r.share))
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div className="scr plw">
+        <table className="stt plt">
+          <colgroup><col style={{ width: 30 }} /><col /><col style={{ width: 64 }} /><col style={{ width: 86 }} /><col style={{ width: 112 }} /><col style={{ width: 92 }} /></colgroup>
+          <thead><tr><th>#</th><th>{label}</th><th className="r">Orders</th><th className="r">₹ ex VAT</th><th>Share</th><th className="r">Change</th></tr></thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const on = sel === r.key
+              const tag = sub(r, showCountry)
+              const cells = <>
+                <td className="m">{i + 1}</td>
+                <td title={tag ? `${r.name} · ${tag}` : r.name}><span className={r.city === null || r.region === null ? 'pnm m' : 'pnm'}>{r.name}</span>{tag && <span className="ptg">{tag}</span>}</td>
+                <td className="r">{fmtN(r.orders)}</td>
+                <td className="r b">{fmt(r.ex)}</td>
+                <td className="nw"><span className="shb"><i style={{ width: `${r.share / max * 100}%`, background: 'var(--g)' }} /></span>{pct1(r.share)}</td>
+                <td className="r"><NewOrDelta isNew={r.isNew} gone={r.gone} value={r.delta} /></td>
+              </>
+              if (!onPick) return <tr key={r.key}>{cells}</tr>
+              const go = () => onPick(on ? null : r.key)
+              return <tr key={r.key} className={`ck${on ? ' on' : ''}`} tabIndex={0} aria-pressed={on} title={on ? 'Show every city' : `Show the cities in ${r.name}`} onClick={go} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go() } }}>{cells}</tr>
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="plc">{fmtN(rows.length)} {noun}{rows.length > 8 ? ' · scroll for more' : ''}</div>
+    </div>
+  )
+}
+function Places({ data }) {
+  const [country, setCountry] = useState('')
+  const [region, setRegion] = useState(null)
+  const pm = useMemo(() => placesModel(data, { country, region }), [data, country, region])
+  if (!(data.places || []).length) return null
+  const word = country ? REGION_WORD[country] || 'State' : 'State / emirate'
+  const pickName = pm.pick ? pm.states.find(s => s.key === pm.pick)?.name : ''
+  const get = () => ({
+    headers: ['Country', 'State / emirate', 'City', 'Orders', '₹ without VAT', 'Previous orders', 'Previous ₹ without VAT'],
+    rows: (data.places || []).map(r => [COUNTRY_NAME[r.country] || r.country, r.region ? placeName(r.region) : '', r.city ? placeName(r.city) : '', r.orders, Math.round(r.ex), r.prevOrders, Math.round(r.prevEx)]),
+  })
+  return (
+    <section className="card" aria-label="By state and city">
+      <div className="ct">
+        <div><h3>By state and city</h3><span className="s">shipping address · revenue without VAT · change vs {rangeText(data.prevStart, data.prevEnd)}</span></div>
+        <div className="tg">
+          {pm.countries.length > 1 && <Seg label="Country" value={country} onChange={c => { setCountry(c); setRegion(null) }} options={[['', 'All'], ...pm.countries.map(c => [c, c])]} />}
+          <ExportButton get={get} fileName={`international_places_${data.start}_${data.end}`} sheet="Places" />
+        </div>
+      </div>
+      {pm.states.length === 0 ? <div className="empty">No international orders in this period.</div> : <>
+        {pm.insight && <div className="si" style={{ marginTop: 0, marginBottom: 12 }}>{pm.insight}</div>}
+        <div className="plg">
+          <div style={{ minWidth: 0 }}>
+            <h4 className="plh">{word === 'State / emirate' ? 'States and emirates' : `${word}s`} <span>click one to see its cities</span></h4>
+            <PlaceTable key={`s${country}`} rows={pm.states} label={word} noun={country === 'UK' ? 'nations' : country === 'UAE' ? 'emirates' : country === 'US' ? 'states' : 'states and emirates'} sel={pm.pick} onPick={setRegion} showCountry={!country} sub={(r, sc) => (sc && r.region !== 'outside' ? r.country : '')} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <h4 className="plh">Cities{pickName && <> in {pickName} <button type="button" className="lk" onClick={() => setRegion(null)} aria-label="Show every city">× all cities</button></>}</h4>
+            <PlaceTable key={`c${country}${pm.pick}`} rows={pm.cities} label="City" noun="cities" showCountry={!country} sub={(r, sc) => (pm.pick ? '' : [r.regionName === r.name ? '' : r.regionName, sc ? r.country : ''].filter(Boolean).join(' · '))} />
+          </div>
+        </div>
+      </>}
+      <div className="lg"><span>Cities are cleaned up: spelling, case and Arabic names are merged (Abu-Dhabi, abudhabi and أبوظبي are Abu Dhabi). Shopify UAE buyers often type a neighbourhood (Deira, Al Nahda), which is kept.{pm.notes.length > 0 && ` ${pm.notes.join(' · ')}.`}</span></div>
+    </section>
+  )
+}
+
 // ── 4a. Top products ─────────────────────────────────────────────────────────────────────────────────────────────────
-function Products({ data }) {
-  const [mode, setMode] = useState('variants')
-  const [all, setAll] = useState(false)
+function Products({ data, rcolRef }) {
+  const [mode, setMode] = useState('families')
   const pm = useMemo(() => productsModel(data), [data])
   const v = mode === 'variants'
   const list = v ? pm.variants : pm.families
-  const shown = all ? list : list.slice(0, 10)
+  // The list scrolls inside the card, and the card ends level with the right-hand column (which keeps its
+  // own height, so no card there stretches), showing as many rows as fit, at least 5. With few products
+  // the card simply ends after its last row.
+  const cardRef = useRef(null)
+  const boxRef = useRef(null)
+  const floor = 34 + Math.min(list.length, 5) * PROW
+  const [maxH, setMaxH] = useState(null)
+  useEffect(() => { // after commit, so the right column (a later sibling) has its ref
+    const rc = rcolRef?.current, card = cardRef.current, box = boxRef.current
+    if (!rc || !card || !box) return
+    const fit = () => {
+      const stacked = rc.offsetTop > card.offsetTop + 8
+      const other = card.offsetHeight - box.offsetHeight
+      setMaxH(stacked ? null : Math.max(floor, rc.offsetHeight - other))
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(rc)
+    return () => ro.disconnect()
+  }, [rcolRef, floor, list, pm.sizes])
   const cnt = pm.counts[mode]
   const max = Math.max(1, ...list.map(r => r.share))
   return (
-    <section className="card" aria-label="Top products" data-xauto-skip="1">
+    <section ref={cardRef} className="card pcd" aria-label="Top products" data-xauto-skip="1">
       <div className="ct">
         <div><h3>Top products</h3><span className="s">share of product sales · change vs {rangeText(data.prevStart, data.prevEnd)}</span></div>
-        <div className="tg">{pm.noSkuNote && <span className="amb">{pm.noSkuNote}</span>}<Seg label="Group" value={mode} onChange={x => { setMode(x); setAll(false) }} options={[['variants', 'Variants'], ['families', 'Products']]} /></div>
+        <div className="tg">{pm.noSkuNote && <span className="amb">{pm.noSkuNote}</span>}<Seg label="Group" value={mode} onChange={setMode} options={[['families', 'Products'], ['variants', 'Variants']]} /></div>
       </div>
       {pm.sizes && (
         <div className="sz">
@@ -302,12 +396,12 @@ function Products({ data }) {
         </div>
       )}
       {list.length === 0 ? <div className="empty">No products sold in this period.</div> : (
-        <div className={all ? 'scr' : undefined} style={all ? { maxHeight: 520 } : undefined}>
+        <div ref={boxRef} className="scr pbx" style={{ maxHeight: maxH ?? 34 + 10 * PROW }}>
           <table className="pt" style={{ tableLayout: 'fixed' }}>
             <colgroup><col style={{ width: 28 }} /><col /><col style={{ width: '14%' }} /><col style={{ width: '7%' }} /><col style={{ width: '8%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: '11%' }} /></colgroup>
             <thead><tr><th>#</th><th>{v ? 'Product · variant' : 'Product'}</th><th>Store</th><th className="r">Units</th><th className="r">{v ? 'Orders' : 'Variants'}</th><th className="r">₹ ex VAT</th><th>Share</th><th className="r">Change</th></tr></thead>
             <tbody>
-              {shown.map((r, i) => (
+              {list.map((r, i) => (
                 <tr key={r.key}>
                   <td className="m">{i + 1}</td>
                   <td style={{ minWidth: 0 }}>
@@ -328,11 +422,12 @@ function Products({ data }) {
       )}
       <div className="pf">
         <span>{pm.footLeft}</span>
-        <span>{fmtN(cnt.grew)} grew · {fmtN(cnt.isNew)} new · {fmtN(cnt.fell)} fell{list.length > 10 && <> · <button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${list.length}`}</button></>}</span>
+        <span>{fmtN(cnt.grew)} grew · {fmtN(cnt.isNew)} new · {fmtN(cnt.fell)} fell{list.length > 10 && <> · {fmtN(list.length)} {v ? 'variants' : 'products'}, scroll for more</>}</span>
       </div>
     </section>
   )
 }
+const PROW = 64 // approx. height of one two-line product row, px
 const SIZE_SHADES = ['#1f5a3d', '#2f7a55', '#4c9a6a', '#6fb184', '#93c6a3', '#b6dabf', '#cfe7d5']
 
 // ── 4b. Needs attention ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -370,13 +465,42 @@ function Attention({ data, today, attRef }) {
   )
 }
 
-// ── 4c. Traffic sources ──────────────────────────────────────────────────────────────────────────────────────────────
+// ── 4c. India link (NRI check) ───────────────────────────────────────────────────────────────────────────────────────
+function IndiaLink({ data }) {
+  const n = useMemo(() => nriModel(data), [data])
+  if (data.platform === 'Amazon' || !n.has) return null
+  const pts = n.ptsChange
+  const amazon = data.stores.some(s => s.platform === 'Amazon' && s.cur.orders > 0)
+  return (
+    <section className="card" aria-label="India link" data-xauto-skip="1">
+      <div className="ct" style={{ marginBottom: 6 }}><div><h3>India link <span className="m" style={{ fontWeight: 500 }}>· NRI check</span> <Info label="How is this worked out?" text={NRI_TIP} /></h3><span className="s">Shopify orders with at least one link to India</span></div></div>
+      <div className="nri">
+        <b>{pct1(n.share)}</b>
+        <span>{fmtN(n.flagged)} of {fmtN(n.orders)} orders{n.flaggedEx > 0 && <> · {fmt(n.flaggedEx)} ({pct1(n.exShare)} of Shopify revenue)</>}
+          {pts != null && <em className={pts > 0 ? 'up' : pts < 0 ? 'dn' : ''}>{pts > 0 ? '+' : pts < 0 ? '−' : '±'}{Math.abs(pts).toFixed(1)} pts vs before</em>}</span>
+      </div>
+      {n.stores.length > 1 && n.stores.map(r => (
+        <div className="srw" key={r.store}>
+          <span className="n">{r.store}</span>
+          <span className="bb" title="Full bar = 25% of the store's orders"><i style={{ width: `${Math.min(100, r.share * 4)}%` }} /></span>
+          <span className="r m">{fmtN(r.flagged)} of {fmtN(r.orders)}</span>
+          <span className="r b">{pct1(r.share)}</span>
+          <span />
+        </div>
+      ))}
+      {n.signals.length > 0 && <div className="nsg">{n.signals.map(x => <span key={x.key}>{x.label} <b>{fmtN(x.n)}</b></span>)}</div>}
+      <div className="nft">A floor, not a full count{amazon ? ' · Amazon can’t be checked (no contact data)' : ''}</div>
+    </section>
+  )
+}
+
+// ── 4d. Traffic sources ──────────────────────────────────────────────────────────────────────────────────────────────
 function Sources({ data }) {
   const s = useMemo(() => sourcesModel(data), [data])
   if (data.platform === 'Amazon') return null
   const max = Math.max(1, ...s.rows.map(r => r.share))
   return (
-    <section className="card grow" aria-label="Traffic sources" data-xauto-skip="1">
+    <section className="card" aria-label="Traffic sources" data-xauto-skip="1">
       <div className="ct" style={{ marginBottom: 6 }}><div><h3>Traffic sources</h3><span className="s">Shopify orders</span></div></div>
       {s.rows.length === 0 ? <div className="empty">No Shopify orders in this period.</div> : s.rows.slice(0, 7).map(r => (
         <div className="srw" key={r.src}>

@@ -19,7 +19,7 @@ import PaceCardMobile from '../PaceCardMobile.jsx'
 import { todayIST } from '../../overview/desktop/salesTrendData.js'
 import { useIntlSales, productRows, rangeLabel, monLabel, RULES_TEXT } from './intlModel.js'
 import { useIntlPlatform, setIntlPlatform } from './intlPlatform.js'
-import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, storesTable, attentionModel, sourcesModel, dayLabel } from './desktop/model.js'
+import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, closedNote, storesTable, attentionModel, sourcesModel, dayLabel, placesModel, REGION_WORD, nriModel, NRI_TIP } from './desktop/model.js'
 
 const M = C.m
 const muted = { fontSize: 12.5, color: M.muted, lineHeight: 1.45 }
@@ -115,6 +115,42 @@ function ShareCard({ data }) {
   )
 }
 
+// ── 4. By state and city (the desktop card: State / City toggle, a country toggle, tap a state for its cities) ─────────
+function Places({ data }) {
+  const [view, setView] = useState('state')
+  const [country, setCountry] = useState('')
+  const [sel, setSel] = useState(null)
+  const pm = useMemo(() => placesModel(data, { country }), [data, country])
+  const inSel = useMemo(() => (sel ? placesModel(data, { country, region: sel }) : null), [data, country, sel])
+  if (!(data.places || []).length || !pm.states.length) return null
+  const word = country ? REGION_WORD[country] || 'State' : 'State'
+  const row = (r, i, sub) => ({ key: r.key, name: `${i + 1}. ${r.name}${sub ? ` · ${sub}` : ''}`, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.isNew || r.gone ? null : r.delta, item: r })
+  const states = pm.states.map((r, i) => row(r, i, country ? '' : r.country))
+  const cities = pm.cities.map((r, i) => row(r, i, [r.regionName === r.name ? '' : r.regionName, country ? '' : r.country].filter(Boolean).join(', ')))
+  const s = sel ? pm.states.find(x => x.key === sel) : null
+  return (
+    <Card title={view === 'state' ? `By ${word.toLowerCase()}` : 'By city'} sub="Shipping address · ₹ without VAT · share · ▲/▼ vs previous period"
+      right={<SegmentToggle label="Show" value={view} onChange={setView} options={[{ id: 'state', label: word === 'State' ? 'State' : word }, { id: 'city', label: 'City' }]} />}>
+      {pm.countries.length > 1 && (
+        <div style={{ marginBottom: 8 }}>
+          <SegmentToggle label="Country" value={country} onChange={c => { setCountry(c); setSel(null) }} options={[{ id: '', label: 'All' }, ...pm.countries.map(c => ({ id: c, label: c }))]} />
+        </div>
+      )}
+      {pm.insight && <div style={{ ...muted, marginBottom: 6 }}>{pm.insight}</div>}
+      {view === 'state'
+        ? <RankRows key={`s${country}`} rows={states} noun="states" onSelect={r => setSel(r.key)} />
+        : <RankRows key={`c${country}`} rows={cities} noun="cities" />}
+      {pm.notes.length > 0 && <InfoStrip text={pm.notes.join(' · ')} detail="Cities are cleaned up: spelling, case and Arabic names are merged (Abu-Dhabi, abudhabi and أبوظبي are Abu Dhabi). Shopify UAE buyers often type a neighbourhood (Deira, Al Nahda), which is kept." style={{ marginTop: 8 }} />}
+      <BottomSheet open={!!s} onClose={() => setSel(null)} title={s?.name || ''} subtitle={`${rangeLabel(data.start, data.end)} · cities`}>
+        {s && <>
+          <Tiles items={[['Revenue', fmt(s.ex)], ['Share', pctText(s.share)], ['Orders', fmtN(s.orders)], ['vs Prev', s.isNew ? 'new' : vsText(s.delta)]]} />
+          <div style={{ marginTop: 12 }}><RankRows rows={(inSel?.cities || []).map((r, i) => row(r, i, ''))} noun="cities" /></div>
+        </>}
+      </BottomSheet>
+    </Card>
+  )
+}
+
 // ── 3. Stores, month by month (the desktop card, one block per store) ───────────────────────────────────────────────────
 function StoreMonths({ data }) {
   const [metric, setMetric] = useState('ex')
@@ -142,7 +178,8 @@ function StoreMonths({ data }) {
     <Card title="Stores, month by month" sub={`Last 12 months to ${sm.endLabel}${sm.partial ? ` · pace = so far ÷ ${sm.k} days × ${sm.dim}` : ''}`}
       right={<SegmentToggle label="Measure" value={metric} onChange={setMetric} options={[{ id: 'ex', label: '₹' }, { id: 'orders', label: 'Orders' }]} />}>
       {sm.rows.map((r, i) => block(r, i === sm.rows.length - 1 && sm.rows.length < 2))}
-      {sm.rows.length > 1 && block(sm.total, true, true)}
+      {(sm.rows.length > 1 || sm.closed.length > 0) && block(sm.total, true, true)}
+      {sm.closed.length > 0 && <div style={{ fontSize: 12, color: M.muted, marginTop: 4 }}>{closedNote(sm.closed)}</div>}
     </Card>
   )
 }
@@ -212,7 +249,27 @@ function Fulfilment({ data, today }) {
   )
 }
 
-// ── 7. Traffic sources (the D2C Return reasons look) ────────────────────────────────────────────────────────────────
+// ── 7. India link (NRI check): the desktop card, store rows as ranked rows ──────────────────────────────────────────
+function IndiaLink({ data }) {
+  const n = useMemo(() => nriModel(data), [data])
+  if (data.platform === 'Amazon' || !n.has) return null
+  const pts = n.ptsChange
+  return (
+    <Card title="India link · NRI check" sub="Shopify orders with at least one link to India">
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 24, fontWeight: 700, color: M.ink, fontVariantNumeric: 'tabular-nums' }}>{pctText(n.share)}</span>
+        <span style={muted}>{count(n.flagged, 'order')} of {fmtN(n.orders)}{n.flaggedEx > 0 ? ` · ${fmt(n.flaggedEx)}` : ''}{pts != null ? ` · ${pts > 0 ? '+' : pts < 0 ? '−' : '±'}${Math.abs(pts).toFixed(1)} pts vs before` : ''}</span>
+      </div>
+      {n.stores.length > 1 && <div style={{ marginTop: 6 }}>{n.stores.map((r, i) => (
+        <CompactRankRow key={r.store} name={r.store} value={`${fmtN(r.flagged)} of ${fmtN(r.orders)}`} pct={pctText(r.share)} barPct={Math.min(100, r.share * 4)} last={i === n.stores.length - 1} />
+      ))}</div>}
+      {n.signals.length > 0 && <div style={{ ...muted, marginTop: 8 }}>{n.signals.map(x => `${x.label} ${fmtN(x.n)}`).join(' · ')}</div>}
+      <InfoStrip text="A floor, not a full count · Amazon can’t be checked" detail={NRI_TIP} style={{ marginTop: 8 }} />
+    </Card>
+  )
+}
+
+// ── 8. Traffic sources (the D2C Return reasons look) ────────────────────────────────────────────────────────────────
 function Sources({ data }) {
   const s = useMemo(() => sourcesModel(data), [data])
   if (data.platform === 'Amazon') return null
@@ -255,9 +312,11 @@ export default function IntlMobile({ start, end }) {
           {pace && <PaceCardMobile pace={pace} note="Revenue without VAT, in ₹." />}
           <Highlights data={data} today={today} />
           <ShareCard data={data} />
+          <Places data={data} />
           <Products data={data} />
           <StoreMonths data={data} />
           <Fulfilment data={data} today={today} />
+          <IndiaLink data={data} />
           <Sources data={data} />
           <InfoStrip text="Amounts in ₹ at each month's average rate · US has no VAT" detail={RULES_TEXT} />
         </div>

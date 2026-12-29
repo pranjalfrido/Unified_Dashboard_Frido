@@ -70,15 +70,15 @@ describe('international desktop model', () => {
     const f = fixture({ monthly: [...monthly, { mon: '2025-09', store: 'Shopify UK', ex: 300000, orders: 40 }, { mon: '2026-01', store: 'Shopify UK', ex: 5000, orders: 1 }] })
     const sm = M.storeMonths(f)
     expect(sm.months).toHaveLength(12); expect(sm.months[0]).toBe('2026-01'); expect(sm.partial).toBe(true)
-    expect(sm.rows.map(r => r.store)).toEqual(['Shopify US', 'Shopify UAE', 'Shopify UK'])
+    expect(sm.rows.map(r => r.store)).toEqual(['Shopify US', 'Shopify UAE'])
     const us = sm.rows[0]
     expect(us.soFar).toBe(1350000); expect(us.pace).toBeCloseTo(1350000 * 31 / 27)
     expect(us.vsLast).toBeCloseTo((1350000 * 31 / 27 / 250000 - 1) * 100); expect(us.newVsLy).toBe(true); expect(us.vsLy).toBe(null)
     expect(us.isBest).toBe(true); expect(us.liveLabel).toBe('Nov 26')
     const uae = sm.rows[1]
     expect(uae.vsLy).toBeCloseTo((20000 * 31 / 27 / 2000000 - 1) * 100); expect(uae.best).toMatchObject({ mon: '2026-01', v: 2000000 })
-    const uk = sm.rows[2]
-    expect(uk.quiet).toBe(true); expect(uk.lastSale).toBe('Jan 26')
+    expect(sm.closed).toEqual([{ store: 'Shopify UK', lastSale: 'Jan 26' }])
+    expect(M.closedNote(sm.closed)).toBe('Not shown, no sales since: Shopify UK (Jan 26) · the total still counts their earlier months')
     expect(sm.total.soFar).toBe(1370000); expect(sm.total.store).toBe('Total')
     expect(M.storeMonths(fixture({ end: '2026-12-31' })).partial).toBe(false)
     expect(M.storeMonths(f, { metric: 'orders' }).rows[0].soFar).toBe(286)
@@ -128,5 +128,53 @@ describe('international desktop model', () => {
     expect(p.projected).toBeCloseTo(310000); expect(p.lastTotal).toBe(100000); expect(p.atPoint).toBe(70000)
     expect(p.vsAtPoint).toBeCloseTo(300); expect(p.vsLast).toBeCloseTo(210)
     expect(M.heroPace(f, '2027-01-05')).toBe(null) // not the current month
+  })
+})
+
+describe('by state and city', () => {
+  const pl = (country, region, city, ex, orders, prevEx = 0, prevOrders = 0) => ({ country, region, city, ex, orders, prevEx, prevOrders })
+  const places = [
+    pl('US', 'texas', 'fort worth', 300, 3, 100, 1), pl('US', 'texas', 'austin', 100, 1), pl('US', 'florida', 'miami', 350, 4, 400, 4),
+    pl('US', null, null, 50, 1), pl('UAE', 'dubai', 'dubai', 900, 9, 0, 0), pl('UAE', 'outside', 'muscat', 10, 1), pl('UK', null, 'london', 0, 0, 20, 1),
+  ]
+  const f = fixture({ places })
+  it('ranks states across countries, with share, change and new / gone', () => {
+    const m = M.placesModel(f)
+    expect(m.countries).toEqual(['UAE', 'US', 'UK'])
+    expect(m.states.map(s => s.name)).toEqual(['Dubai', 'Texas', 'Florida', 'Not given', 'Outside UAE']) // UK sold nothing: dropped
+    const tx = m.states.find(s => s.key === 'US|texas')
+    expect(tx.ex).toBe(400); expect(tx.orders).toBe(4); expect(tx.delta).toBeCloseTo(300); expect(tx.share).toBeCloseTo(400 / 1710 * 100)
+    expect(m.states[0].isNew).toBe(true)
+    expect(m.states.find(s => s.key === 'UK|null')).toBe(undefined)
+    expect(m.cities.some(c => c.city === 'london')).toBe(false)
+    expect(m.notes.join(' ')).toMatch(/Amazon UK gives counties/)
+    expect(m.notes.join(' ')).toMatch(/1 Amazon UAE order shipped outside the UAE/)
+  })
+  it('a country filter and a picked state narrow the cities', () => {
+    const us = M.placesModel(f, { country: 'US' })
+    expect(us.states.map(s => s.key)).toEqual(['US|texas', 'US|florida', 'US|null'])
+    expect(us.insight).toMatch(/^Texas is 50\.0% of sales in United States/)
+    const tx = M.placesModel(f, { country: 'US', region: 'US|texas' })
+    expect(tx.pick).toBe('US|texas')
+    expect(tx.cities.map(c => [c.name, c.regionName, Math.round(c.share)])).toEqual([['Fort Worth', 'Texas', 75], ['Austin', 'Texas', 25]])
+    expect(M.placesModel(f, { country: 'US', region: 'UAE|dubai' }).pick).toBe(null)
+  })
+  it('no places, no rows', () => {
+    const m = M.placesModel(fixture())
+    expect(m.states).toEqual([]); expect(m.cities).toEqual([]); expect(m.insight).toBe('')
+  })
+})
+
+describe('India link (NRI check)', () => {
+  const r = (p, store, orders, flagged, extra = {}) => ({ p, store, orders, ex: orders * 1000, flagged, flaggedEx: flagged * 1000, email: flagged, phone: 0, addr: 0, locale: 0, ...extra })
+  it('adds the stores up, with the share, the change in points and the signals', () => {
+    const n = M.nriModel(fixture({ nri: [r('cur', 'Shopify UAE', 100, 4, { phone: 1 }), r('cur', 'Shopify US', 300, 2), r('prev', 'Shopify UAE', 200, 2)] }))
+    expect(n.has).toBe(true); expect(n.orders).toBe(400); expect(n.flagged).toBe(6)
+    expect(n.share).toBeCloseTo(1.5); expect(n.prevShare).toBeCloseTo(1); expect(n.ptsChange).toBeCloseTo(0.5)
+    expect(n.stores.map(s => [s.store, s.share])).toEqual([['Shopify US', 2 / 300 * 100], ['Shopify UAE', 4]])
+    expect(n.signals.map(s => [s.key, s.n])).toEqual([['email', 6], ['phone', 1]])
+  })
+  it('nothing to check without Shopify orders', () => {
+    expect(M.nriModel(fixture()).has).toBe(false)
   })
 })
