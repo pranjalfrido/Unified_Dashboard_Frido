@@ -188,8 +188,8 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const futureCols = [
     { key: 'eta', label: 'Expected', w: 9, sort: r => r.eta, text: r => fmtDay(r.eta), render: r => two(fmtDay(r.eta), r.daysToGo === 0 ? 'today' : `in ${r.daysToGo} d`) },
     { key: 'po', label: 'PO · vendor', w: 18, text: r => r.po, render: r => two(<b>{r.po}</b>, r.vendor, `${r.po} · ${r.vendor}`) },
-    { key: 'sku', label: 'SKU · product', w: 26, text: r => r.sku, render: r => two(<b className="iv-in-sku">{r.sku}</b>, r.name, `${r.sku} · ${r.name}`) },
-    { key: 'facility', label: 'Warehouse', w: 9, text: r => warehouseName(r.facility) },
+    { key: 'sku', label: 'SKU · product', w: 25, text: r => r.sku, render: r => two(<b className="iv-in-sku">{r.sku}</b>, r.name, `${r.sku} · ${r.name}`) },
+    { key: 'facility', label: 'Warehouse', w: 10, text: r => warehouseName(r.facility) },
     { key: 'ordered', label: 'Ordered', num: true, w: 7, render: r => qty(r, 'ordered') },
     { key: 'received', label: 'Received', num: true, w: 7, text: r => u(r.received) },
     { key: 'pending', label: 'Pending', num: true, w: 7, render: r => (r.unit === 'unclear' ? qty(r, 'pending') : <b>{u(r.pending)}</b>) },
