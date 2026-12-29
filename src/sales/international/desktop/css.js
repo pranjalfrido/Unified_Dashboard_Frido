@@ -103,5 +103,10 @@ export const IX_CSS = `
 @keyframes ixsk{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.ix .sk{animation:none}}
 .ix .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;padding:0;cursor:pointer}.ix .lk:hover{text-decoration:underline}
-@media (max-width:1180px){.ix .g16{grid-template-columns:minmax(0,1fr)}.ix .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ix .plg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.ix .plh{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.ix .plh span{font-weight:500;letter-spacing:0;text-transform:none}.ix .plh .lk{font-size:12px;text-transform:none;letter-spacing:0}
+.ix .plt td{vertical-align:middle}.ix .plt .pnm{font-weight:600}
+.ix .plt tr.ck{cursor:pointer}.ix .plt tr.ck:hover td{background:#f6f8f7}.ix .plt tr.ck.on td{background:var(--gl)}.ix .plt tr.ck.on td:nth-child(2){box-shadow:inset 3px 0 0 var(--g)}
+.ix .plt tr.ck:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
+@media (max-width:1180px){.ix .g16{grid-template-columns:minmax(0,1fr)}.ix .plg{grid-template-columns:minmax(0,1fr)}.ix .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `

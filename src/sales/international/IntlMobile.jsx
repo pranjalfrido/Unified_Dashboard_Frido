@@ -19,7 +19,7 @@ import PaceCardMobile from '../PaceCardMobile.jsx'
 import { todayIST } from '../../overview/desktop/salesTrendData.js'
 import { useIntlSales, productRows, rangeLabel, monLabel, RULES_TEXT } from './intlModel.js'
 import { useIntlPlatform, setIntlPlatform } from './intlPlatform.js'
-import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, storesTable, attentionModel, sourcesModel, dayLabel } from './desktop/model.js'
+import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, storesTable, attentionModel, sourcesModel, dayLabel, placesModel, REGION_WORD } from './desktop/model.js'
 
 const M = C.m
 const muted = { fontSize: 12.5, color: M.muted, lineHeight: 1.45 }
@@ -110,6 +110,42 @@ function ShareCard({ data }) {
       <BottomSheet open={!!s} onClose={() => setSel(null)} title={s?.store || ''} subtitle={rangeLabel(data.start, data.end)}>
         {s && <Tiles items={[['Revenue', fmt(s.ex)], ['With VAT', fmt(s.inv)], ['Local currency', s.local], ['Share', pctText(s.share)], ['Orders', fmtN(s.orders)], ['AOV', rsUnit(s.aov)],
           ['Units', fmtN(s.units)], ['vs Prev', s.isNew ? 'new' : vsText(s.delta)], ['Cancelled', fmtN(s.cxl)], ['Refunded', fmt(s.refund)]]} />}
+      </BottomSheet>
+    </Card>
+  )
+}
+
+// ── 4. By state and city (the desktop card: State / City toggle, a country toggle, tap a state for its cities) ─────────
+function Places({ data }) {
+  const [view, setView] = useState('state')
+  const [country, setCountry] = useState('')
+  const [sel, setSel] = useState(null)
+  const pm = useMemo(() => placesModel(data, { country }), [data, country])
+  const inSel = useMemo(() => (sel ? placesModel(data, { country, region: sel }) : null), [data, country, sel])
+  if (!(data.places || []).length || !pm.states.length) return null
+  const word = country ? REGION_WORD[country] || 'State' : 'State'
+  const row = (r, i, sub) => ({ key: r.key, name: `${i + 1}. ${r.name}${sub ? ` · ${sub}` : ''}`, raw: r.ex, value: fmt(r.ex), pct: pctText(r.share), delta: r.isNew || r.gone ? null : r.delta, item: r })
+  const states = pm.states.map((r, i) => row(r, i, country ? '' : r.country))
+  const cities = pm.cities.map((r, i) => row(r, i, [r.regionName === r.name ? '' : r.regionName, country ? '' : r.country].filter(Boolean).join(', ')))
+  const s = sel ? pm.states.find(x => x.key === sel) : null
+  return (
+    <Card title={view === 'state' ? `By ${word.toLowerCase()}` : 'By city'} sub="Shipping address · ₹ without VAT · share · ▲/▼ vs previous period"
+      right={<SegmentToggle label="Show" value={view} onChange={setView} options={[{ id: 'state', label: word === 'State' ? 'State' : word }, { id: 'city', label: 'City' }]} />}>
+      {pm.countries.length > 1 && (
+        <div style={{ marginBottom: 8 }}>
+          <SegmentToggle label="Country" value={country} onChange={c => { setCountry(c); setSel(null) }} options={[{ id: '', label: 'All' }, ...pm.countries.map(c => ({ id: c, label: c }))]} />
+        </div>
+      )}
+      {pm.insight && <div style={{ ...muted, marginBottom: 6 }}>{pm.insight}</div>}
+      {view === 'state'
+        ? <RankRows key={`s${country}`} rows={states} noun="states" onSelect={r => setSel(r.key)} />
+        : <RankRows key={`c${country}`} rows={cities} noun="cities" />}
+      {pm.notes.length > 0 && <InfoStrip text={pm.notes.join(' · ')} detail="Cities are cleaned up: spelling, case and Arabic names are merged (Abu-Dhabi, abudhabi and أبوظبي are Abu Dhabi). Shopify UAE buyers often type a neighbourhood (Deira, Al Nahda), which is kept." style={{ marginTop: 8 }} />}
+      <BottomSheet open={!!s} onClose={() => setSel(null)} title={s?.name || ''} subtitle={`${rangeLabel(data.start, data.end)} · cities`}>
+        {s && <>
+          <Tiles items={[['Revenue', fmt(s.ex)], ['Share', pctText(s.share)], ['Orders', fmtN(s.orders)], ['vs Prev', s.isNew ? 'new' : vsText(s.delta)]]} />
+          <div style={{ marginTop: 12 }}><RankRows rows={(inSel?.cities || []).map((r, i) => row(r, i, ''))} noun="cities" /></div>
+        </>}
       </BottomSheet>
     </Card>
   )
@@ -255,6 +291,7 @@ export default function IntlMobile({ start, end }) {
           {pace && <PaceCardMobile pace={pace} note="Revenue without VAT, in ₹." />}
           <Highlights data={data} today={today} />
           <ShareCard data={data} />
+          <Places data={data} />
           <Products data={data} />
           <StoreMonths data={data} />
           <Fulfilment data={data} today={today} />

@@ -303,6 +303,63 @@ export function sourcesModel(data) {
   return { rows: out, insight: top && top.share >= T.sourceShare ? `${top.src} brings ${pct1(top.share)} of Shopify sales (${n0(top.orders)} of ${plural(shopOrders, 'order')}).` : '' }
 }
 
+// ── By state and city ────────────────────────────────────────────────────────────────────────────────────────────────
+// data.places: one row per country × region × city (shipping address, cleaned in api/_intlPlaces.js; keys are lower case).
+// region null = the order gave none (Amazon UK gives counties, so its region is always null); 'outside' = an Amazon UAE
+// order shipped to Oman, Bahrain or Saudi Arabia.
+export const titleCase = s => String(s || '').replace(/(^|[\s(/-])([a-z])/g, (_, a, b) => a + b.toUpperCase())
+export const placeName = k => (k == null ? 'Not given' : k === 'outside' ? 'Outside UAE' : titleCase(k))
+export const REGION_WORD = { UAE: 'Emirate', US: 'State', UK: 'Nation' }
+export function placesModel(data, { country = '', region = null } = {}) {
+  const all = data.places || []
+  const byCountry = new Map()
+  for (const r of all) byCountry.set(r.country, (byCountry.get(r.country) || 0) + r.ex + r.prevEx / 1e6)
+  const countries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c)
+  const scope = all.filter(r => !country || r.country === country)
+  const finish = (m, total) => [...m.values()]
+    .filter(r => r.orders > 0 || r.prevOrders > 0)
+    .map(r => ({ ...r, aov: r.orders ? r.ex / r.orders : 0, share: shareOf(r.ex, total), delta: r.prevEx ? pctChange(r.ex, r.prevEx) : null, isNew: !r.prevEx && r.ex > 0, gone: !r.ex && r.prevEx > 0 }))
+    .sort((a, b) => b.ex - a.ex || b.orders - a.orders || b.prevEx - a.prevEx)
+  const add = (m, key, r, base) => {
+    const a = m.get(key) || { key, ...base, ex: 0, orders: 0, prevEx: 0, prevOrders: 0, regions: new Map() }
+    a.ex += r.ex; a.orders += r.orders; a.prevEx += r.prevEx; a.prevOrders += r.prevOrders
+    a.regions.set(r.region, (a.regions.get(r.region) || 0) + r.ex + r.prevEx / 1e6)
+    m.set(key, a)
+  }
+  const total = scope.reduce((a, r) => a + r.ex, 0)
+  const sm = new Map()
+  for (const r of scope) add(sm, `${r.country}|${r.region}`, r, { country: r.country, region: r.region, name: placeName(r.region) })
+  const states = finish(sm, total).map(r => { delete r.regions; return r })
+  const pick = region && states.find(s => s.key === region) ? region : null
+  const inCities = pick ? scope.filter(r => `${r.country}|${r.region}` === pick) : scope
+  const cityTotal = inCities.reduce((a, r) => a + r.ex, 0)
+  const cm = new Map()
+  for (const r of inCities) add(cm, `${r.country}|${r.city}`, r, { country: r.country, city: r.city, name: placeName(r.city) })
+  const cities = finish(cm, cityTotal).map(r => {
+    const reg = [...r.regions.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+    delete r.regions
+    return { ...r, region: reg ?? null, regionName: reg == null ? '' : placeName(reg) }
+  })
+  const orders = scope.reduce((a, r) => a + r.orders, 0)
+  const noRegion = scope.filter(r => r.region == null).reduce((a, r) => a + r.orders, 0)
+  const outside = scope.filter(r => r.region === 'outside').reduce((a, r) => a + r.orders, 0)
+  const named = cities.filter(c => c.city != null && c.ex > 0)
+  const top = states.find(s => s.region != null && s.region !== 'outside' && s.ex > 0)
+  const top3 = named.slice(0, 3).reduce((a, c) => a + c.ex, 0)
+  const where = pick ? ` of ${placeName(pick.split('|')[1])}` : country ? ` in ${COUNTRY_NAME[country] || country}` : ''
+  const insight = [
+    !pick && top && states.length > 1 ? `${top.name} is ${pct1(top.share)} of sales${where}` : '',
+    named.length <= 3 ? '' : shareOf(top3, cityTotal) >= 25
+      ? `the top 3 cities (${listText(named.slice(0, 3).map(c => c.name))}) are ${pct1(shareOf(top3, cityTotal))}${pick ? where : ''}`
+      : `sales are spread over ${plural(named.length, 'city', 'cities')}, none above ${pct1(named[0].share)}`,
+  ].filter(Boolean).join('; ')
+  const notes = [
+    noRegion > 0 ? `${plural(noRegion, 'order')} with no ${country ? (REGION_WORD[country] || 'state').toLowerCase() : 'state'}${scope.some(r => r.country === 'UK' && r.region == null) ? ' (Amazon UK gives counties, not nations)' : ''}` : '',
+    outside > 0 ? `${plural(outside, 'Amazon UAE order')} shipped outside the UAE (Oman, Bahrain, Saudi Arabia)` : '',
+  ].filter(Boolean)
+  return { countries, states, cities, total, orders, pick, insight: insight ? insight.charAt(0).toUpperCase() + insight.slice(1) + '.' : '', notes }
+}
+
 // ── Footer ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function footerText(data) {
   const stores = data.stores.map(s => `${s.store} (${s.ccy})`)

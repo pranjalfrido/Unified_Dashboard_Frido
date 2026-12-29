@@ -7,8 +7,8 @@ import { todayIST } from '../../../overview/desktop/salesTrendData.js'
 import Info, { INFO_CSS } from '../../../overview/desktop/InfoTip.jsx'
 import ExportButton from '../../../shell/ExportButton.jsx'
 import { Delta, Seg, Modal } from '../../desktop/ui.jsx'
-import { useIntlSales, prefetchIntl, shareOf } from '../intlModel.js'
-import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1 } from './model.js'
+import { useIntlSales, prefetchIntl, shareOf, COUNTRY_NAME } from '../intlModel.js'
+import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1, placesModel, placeName, REGION_WORD } from './model.js'
 import { T } from './thresholds.js'
 import { Chart } from '../../../overview/desktop/SalesTrend.jsx'
 import { useViewportWidth } from '../../../responsive/useBreakpoint.js'
@@ -50,6 +50,7 @@ function Page({ data, attRef, stale }) {
       <Hero data={data} today={today} />
       <StoreMonths data={data} />
       <Stores data={data} />
+      <Places data={data} />
       <div className="g16">
         <Products data={data} />
         <div className="rcol">
@@ -272,6 +273,77 @@ function Stores({ data }) {
           </table>
         </div>
       )}
+    </section>
+  )
+}
+
+// ── 3b. By state and city (shipping address) ─────────────────────────────────────────────────────────────────────────
+function PlaceTable({ rows, label, sel, onPick, showCountry, sub }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? rows : rows.slice(0, 10)
+  const max = Math.max(1, ...rows.map(r => r.share))
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div className={all ? 'scr' : undefined} style={all ? { maxHeight: 460 } : undefined}>
+        <table className="stt plt">
+          <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: '12%' }} /><col style={{ width: '15%' }} /><col style={{ width: '20%' }} /><col style={{ width: '18%' }} /></colgroup>
+          <thead><tr><th>#</th><th>{label}</th><th className="r">Orders</th><th className="r">₹ ex VAT</th><th>Share</th><th className="r">Change</th></tr></thead>
+          <tbody>
+            {shown.map((r, i) => {
+              const on = sel === r.key
+              const cells = <>
+                <td className="m">{i + 1}</td>
+                <td title={r.name}><span className={r.city === null || r.region === null ? 'm' : 'pnm'}>{r.name}</span>{sub(r, showCountry) && <span className="sub">{sub(r, showCountry)}</span>}</td>
+                <td className="r">{fmtN(r.orders)}</td>
+                <td className="r b">{fmt(r.ex)}</td>
+                <td className="nw"><span className="shb"><i style={{ width: `${r.share / max * 100}%`, background: 'var(--g)' }} /></span>{pct1(r.share)}</td>
+                <td className="r"><NewOrDelta isNew={r.isNew} gone={r.gone} value={r.delta} /></td>
+              </>
+              if (!onPick) return <tr key={r.key}>{cells}</tr>
+              const go = () => onPick(on ? null : r.key)
+              return <tr key={r.key} className={`ck${on ? ' on' : ''}`} tabIndex={0} aria-pressed={on} title={on ? 'Show every city' : `Show the cities in ${r.name}`} onClick={go} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go() } }}>{cells}</tr>
+            })}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 10 && <div className="pf" style={{ justifyContent: 'flex-end' }}><button type="button" className="lk" onClick={() => setAll(a => !a)}>{all ? 'Show top 10' : `Show all ${rows.length}`}</button></div>}
+    </div>
+  )
+}
+function Places({ data }) {
+  const [country, setCountry] = useState('')
+  const [region, setRegion] = useState(null)
+  const pm = useMemo(() => placesModel(data, { country, region }), [data, country, region])
+  if (!(data.places || []).length) return null
+  const word = country ? REGION_WORD[country] || 'State' : 'State / emirate'
+  const pickName = pm.pick ? pm.states.find(s => s.key === pm.pick)?.name : ''
+  const get = () => ({
+    headers: ['Country', 'State / emirate', 'City', 'Orders', '₹ without VAT', 'Previous orders', 'Previous ₹ without VAT'],
+    rows: (data.places || []).map(r => [COUNTRY_NAME[r.country] || r.country, r.region ? placeName(r.region) : '', r.city ? placeName(r.city) : '', r.orders, Math.round(r.ex), r.prevOrders, Math.round(r.prevEx)]),
+  })
+  return (
+    <section className="card" aria-label="By state and city">
+      <div className="ct">
+        <div><h3>By state and city</h3><span className="s">shipping address · revenue without VAT · change vs {rangeText(data.prevStart, data.prevEnd)}</span></div>
+        <div className="tg">
+          {pm.countries.length > 1 && <Seg label="Country" value={country} onChange={c => { setCountry(c); setRegion(null) }} options={[['', 'All'], ...pm.countries.map(c => [c, c])]} />}
+          <ExportButton get={get} fileName={`international_places_${data.start}_${data.end}`} sheet="Places" />
+        </div>
+      </div>
+      {pm.states.length === 0 ? <div className="empty">No international orders in this period.</div> : <>
+        {pm.insight && <div className="si" style={{ marginTop: 0, marginBottom: 12 }}>{pm.insight}</div>}
+        <div className="plg">
+          <div style={{ minWidth: 0 }}>
+            <h4 className="plh">{word === 'State / emirate' ? 'States and emirates' : `${word}s`} <span>click one to see its cities</span></h4>
+            <PlaceTable key={`s${country}`} rows={pm.states} label={word} sel={pm.pick} onPick={setRegion} showCountry={!country} sub={(r, sc) => (sc ? COUNTRY_NAME[r.country] || r.country : '')} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <h4 className="plh">Cities{pickName && <> in {pickName} <button type="button" className="lk" onClick={() => setRegion(null)} aria-label="Show every city">× all cities</button></>}</h4>
+            <PlaceTable key={`c${country}${pm.pick}`} rows={pm.cities} label="City" showCountry={!country} sub={(r, sc) => (pm.pick ? '' : [r.regionName === r.name ? '' : r.regionName, sc ? r.country : ''].filter(Boolean).join(' · '))} />
+          </div>
+        </div>
+      </>}
+      <div className="lg"><span>Cities are cleaned up: spelling, case and Arabic names are merged (Abu-Dhabi, abudhabi and أبوظبي are Abu Dhabi). Shopify UAE buyers often type a neighbourhood (Deira, Al Nahda), which is kept.{pm.notes.length > 0 && ` ${pm.notes.join(' · ')}.`}</span></div>
     </section>
   )
 }

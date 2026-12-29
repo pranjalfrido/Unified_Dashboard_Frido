@@ -130,3 +130,36 @@ describe('international desktop model', () => {
     expect(M.heroPace(f, '2027-01-05')).toBe(null) // not the current month
   })
 })
+
+describe('by state and city', () => {
+  const pl = (country, region, city, ex, orders, prevEx = 0, prevOrders = 0) => ({ country, region, city, ex, orders, prevEx, prevOrders })
+  const places = [
+    pl('US', 'texas', 'fort worth', 300, 3, 100, 1), pl('US', 'texas', 'austin', 100, 1), pl('US', 'florida', 'miami', 350, 4, 400, 4),
+    pl('US', null, null, 50, 1), pl('UAE', 'dubai', 'dubai', 900, 9, 0, 0), pl('UAE', 'outside', 'muscat', 10, 1), pl('UK', null, 'london', 0, 0, 20, 1),
+  ]
+  const f = fixture({ places })
+  it('ranks states across countries, with share, change and new / gone', () => {
+    const m = M.placesModel(f)
+    expect(m.countries).toEqual(['UAE', 'US', 'UK'])
+    expect(m.states.map(s => s.name)).toEqual(['Dubai', 'Texas', 'Florida', 'Not given', 'Outside UAE', 'Not given'])
+    const tx = m.states.find(s => s.key === 'US|texas')
+    expect(tx.ex).toBe(400); expect(tx.orders).toBe(4); expect(tx.delta).toBeCloseTo(300); expect(tx.share).toBeCloseTo(400 / 1710 * 100)
+    expect(m.states[0].isNew).toBe(true)
+    expect(m.states.find(s => s.key === 'UK|null').gone).toBe(true)
+    expect(m.notes.join(' ')).toMatch(/Amazon UK gives counties/)
+    expect(m.notes.join(' ')).toMatch(/1 Amazon UAE order shipped outside the UAE/)
+  })
+  it('a country filter and a picked state narrow the cities', () => {
+    const us = M.placesModel(f, { country: 'US' })
+    expect(us.states.map(s => s.key)).toEqual(['US|texas', 'US|florida', 'US|null'])
+    expect(us.insight).toMatch(/^Texas is 50\.0% of sales in United States/)
+    const tx = M.placesModel(f, { country: 'US', region: 'US|texas' })
+    expect(tx.pick).toBe('US|texas')
+    expect(tx.cities.map(c => [c.name, c.regionName, Math.round(c.share)])).toEqual([['Fort Worth', 'Texas', 75], ['Austin', 'Texas', 25]])
+    expect(M.placesModel(f, { country: 'US', region: 'UAE|dubai' }).pick).toBe(null)
+  })
+  it('no places, no rows', () => {
+    const m = M.placesModel(fixture())
+    expect(m.states).toEqual([]); expect(m.cities).toEqual([]); expect(m.insight).toBe('')
+  })
+})
