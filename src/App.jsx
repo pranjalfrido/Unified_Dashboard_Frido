@@ -192,6 +192,7 @@ import { seriesFor, buildDailyByChannel, computeAdsRules, OVERALL_CHANNELS, TOTA
 import { adsOrders, tabBreakeven, channelBreakevens, overallBeByProd, beLine, credView, pctChange as adsPctChange } from './ads/adsParityMobile.js'
 import { SalesFilterButton } from './sales/SalesFilters.jsx'
 import { InvFilterButton } from './inventory/mobile/InvFilters.jsx'
+import { warehouseName } from './inventory/desktop/incoming/posModel.js'
 import { invStripItems, invRemoveFilter, invClearFilters } from './inventory/mobile/invFilterState.js'
 import { invCaption } from './inventory/mobile/invCaption.js'
 import LogPerfFilterButton from './logistics/mobile/LogPerfFilters.jsx'
@@ -5396,6 +5397,8 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   )
   if (phone) {
     const notifications = { count: combinedAlerts.length, onOpen: () => setTimeout(() => setAlertsOpen(true), 350) }
+    const PO_STATUS_LABEL = { due30: 'Due in 30 days', later: 'Due later', arriving: 'Late, still arriving', stale: 'Late, no GRN 30d+', noeta: 'No expected date' }
+    const poWh = (k, v) => (k === 'warehouse' ? warehouseName(v) : v)
     const datePill = (f, setF, refresh, busy) => <div className="tnav-right"><DateRangePicker filters={f} setFilters={setF} onRefresh={refresh} loading={busy} /></div>
     // Admins: "Live users (N)" is the last ⋯ item on every page (not in the green header itself).
     const liveItem = isAdmin ? { id: 'live-users', label: liveCount == null ? 'Live users' : `Live users (${liveCount})`, onSelect: () => setTimeout(() => setLiveOpen(true), 350) } : null
@@ -5417,9 +5420,16 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const hasInward = hasInwardAccess(allowedTabs)
       const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }].filter(Boolean)
       if (invTab === 'incoming') {
-        // Inventory → Incoming (open POs): no date or filter (status + search are in the page body).
+        // Inventory → POs: PO date pill (1st of month → today by default; filters by the date each PO was raised, no
+        // refetch) and a filter icon opening the POs filter sheet (source / warehouse / status), like Inward.
         const ic = ctrl?.invIncoming
+        const pf = ic?.filters || {}
+        const poStrip = [['source', 'Source'], ['warehouse', 'Warehouse'], ['status', 'Status']].filter(([k]) => pf[k]?.length)
+          .map(([k, label]) => ({ key: k, label, text: k === 'status' ? (PO_STATUS_LABEL[pf[k][0]] || pf[k][0]) : pf[k].length > 1 ? `${poWh(k, pf[k][0])} +${pf[k].length - 1}` : poWh(k, pf[k][0]) }))
         return H({ title: 'Inventory',
+          date: ctrl?.filters && datePill(ctrl.filters, ctrl.setFilters, undefined, false),
+          filter: ic?.openFilters && <HeaderFilterIcon count={ic.filterCount} onClick={ic.openFilters} label="PO filters" />,
+          strip: ic?.setFilters ? { items: poStrip, onRemove: key => ic.setFilters(f => { const n = { ...f }; delete n[key]; return n }), onClear: () => ic.setFilters({}) } : undefined,
           menu: { items: ctrl?.onRefresh ? [{ id: 'refresh', label: 'Refresh data', onSelect: ctrl.onRefresh }] : [], title: 'Inventory · POs', note: ic?.note || 'Open POs from Unicommerce · stock as on Inventory Health' },
           subTabs: subTabs.length > 1 ? subTabs : null, activeSub: 'incoming', onSub: setInvTab })
       }

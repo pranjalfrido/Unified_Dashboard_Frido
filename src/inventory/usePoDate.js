@@ -3,8 +3,9 @@ import { useMemo, useState } from 'react'
 import { poDateRange } from './incomingModel.js'
 import { fmtDay } from './inwardUtils.js'
 
-export function usePoDate(today) {
-  const [preset, setPreset] = useState('all')
+// initialPreset: the desktop POs page opens on 'mtd'; the phone and old layouts keep 'all'.
+export function usePoDate(today, initialPreset = 'all') {
+  const [preset, setPreset] = useState(initialPreset)
   const [custom, setCustom] = useState({ from: '', to: '' })
   const range = useMemo(() => poDateRange(preset, today, custom), [preset, today, custom])
   // Charts that end "today" (booking trend) end at the range's last day instead when it lies in the past (e.g. Last FY).

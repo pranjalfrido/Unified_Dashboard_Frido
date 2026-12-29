@@ -427,6 +427,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // (INVENTORY_MOBILE_REDESIGN_PROMPT.md); mobile is locked to Regular facilities.
   const bp = useBreakpoint()
   const invMobile = bp.width < 1024 || bp.isPhoneLandscape
+  const poPhone = bp.width <= 768 || bp.isPhoneLandscape // the POs page's phone view (IncomingPage → IncomingMobile)
   // New desktop layout (admin "Use new layout", >= 1024 px). Phone and tablet never get it.
   const v2on = !!v2 && !invMobile
   const [oosOpen, setOosOpen] = useState(false) // Out-of-stock loss opens from Health (page state, no route)
@@ -460,6 +461,11 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   const [inwardFilters, setInwardFilters] = useState({})
   const [inwardDates, setInwardDates] = useState(() => thisMonthRange())
   const [inwardSheetOpen, setInwardSheetOpen] = useState(false)
+  // POs on phone: the PO date range (header date pill, opens on this month) and the filter sheet (header filter icon).
+  const [poDates, setPoDates] = useState(() => thisMonthRange())
+  const [poFilters, setPoFilters] = useState({})
+  const [poSheetOpen, setPoSheetOpen] = useState(false)
+  const poFilterCount = ['source', 'warehouse', 'status'].reduce((n, k) => n + (poFilters[k]?.length || 0), 0)
   // A member who may only see Inward lands on /inventory (default sub-tab "health"): send them to Inward.
   useEffect(() => {
     if (!allowedTabs || tab !== 'health' || !hasInward) return
@@ -583,9 +589,12 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       onTopbarDateControl({
         ...extra,
         invMenu: [],
-        invFilterCount: 0,
+        invFilterCount: poPhone ? poFilterCount : 0,
         onRefresh: incoming.refresh, loading: incoming.loading,
-        invIncoming: { hasAccess: hasInward, note: incoming.data?.asOf ? `Open POs from Unicommerce, data as of ${incoming.data.asOf.slice(0, 16)}` : null },
+        // Phone only: the PO date pill and filter icon in the green header (the desktop page has its own controls).
+        ...(poPhone ? { filters: poDates, setFilters: setPoDates } : {}),
+        invIncoming: { hasAccess: hasInward, note: incoming.data?.asOf ? `Open POs from Unicommerce, data as of ${incoming.data.asOf.slice(0, 16)}` : null,
+          ...(poPhone ? { filterCount: poFilterCount, openFilters: () => setPoSheetOpen(true), filters: poFilters, setFilters: setPoFilters } : {}) },
       })
     } else if (tab === 'sales') {
       onTopbarDateControl({
@@ -599,7 +608,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     }
     return () => onTopbarDateControl(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, healthMenu, salesMenu, sales.dateFilters, sales.setDateFilters, sales.fetchData, sales.loading, onTopbarDateControl, healthFilters, setHealthFilters, inv.data?.filterOptions, inv.data?.asOf, invLastSales, salesFilters, setSalesFilters, sales.data?.filterOptions, sales.data?.asOf, sales.data?.lastSalesDateConsidered, inwardDates, inwardFilters, inward.loading, hasInward, incoming.loading, incoming.data?.asOf])
+  }, [tab, healthMenu, salesMenu, sales.dateFilters, sales.setDateFilters, sales.fetchData, sales.loading, onTopbarDateControl, healthFilters, setHealthFilters, inv.data?.filterOptions, inv.data?.asOf, invLastSales, salesFilters, setSalesFilters, sales.data?.filterOptions, sales.data?.asOf, sales.data?.lastSalesDateConsidered, inwardDates, inwardFilters, inward.loading, hasInward, incoming.loading, incoming.data?.asOf, poPhone, poDates, poFilters, poFilterCount])
 
   // Rendered at the top of each sub-page's own FilterSidebar (see SubTabSwitcher comment) —
   // holds the Health/Sales/Inward switcher plus whatever per-tab info/date-control used to
@@ -838,7 +847,8 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
               sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} v2={v2on ? { active: true, dates: inwardDates, setDates: setInwardDates, refresh: inward.refresh, loading: !!inward.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Inward.</div>)}
         {tab === 'incoming' && (hasInward
-          ? <IncomingPage data={incoming.data} loading={incoming.loading} error={incoming.error} invData={inv.data} invLoading={inv.loading} onRetry={incoming.refresh}
+          ? <IncomingPage data={incoming.data} loading={incoming.loading} error={incoming.error} invData={inv.data} invLoading={inv.loading} isAdmin={isAdmin} onRetry={incoming.refresh}
+              phoneCtl={{ dates: poDates, filters: poFilters, setFilters: setPoFilters, sheetOpen: poSheetOpen, setSheetOpen: setPoSheetOpen }}
               v2={v2on ? { active: true, refresh: incoming.refresh, loading: !!incoming.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Incoming.</div>)}
       </div>
