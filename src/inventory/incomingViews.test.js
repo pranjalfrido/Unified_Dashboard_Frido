@@ -30,18 +30,19 @@ describe('Incoming views render the same numbers', () => {
   const phone = text(renderToString(h(IncomingMobile, { data, loading: false, error: null, invData: null, invLoading: false })))
   const desk = text(renderToString(h(IncomingDesktopV2, { data, loading: false, error: null, invData: null, invLoading: false, v2: { active: true } })))
 
-  it('phone: pending pieces, open POs, due in 30 days, overdue, POs to close, booked this month', () => {
-    expect(phone).toMatch(/Pending pieces[^0-9]*780/)       // 500 + 200 + 80; the fully received line carries none
-    expect(phone).toMatch(/Open POs[^0-9]*3/)
+  // Both views open on PO date = month to date (POs raised 1–24 Dec here: only PO-1) and use the same rules.
+  it('phone: opens on MTD, same numbers as the desktop', () => {
+    expect(phone).toMatch(/Pending pieces[^0-9]*500/)       // PO-1 only
+    expect(phone).toMatch(/Open POs[^0-9]*1/)
     expect(phone).toMatch(/Due in 30 days[^0-9]*500/)
-    expect(phone).toMatch(/Overdue pieces[^0-9]*280/)
-    expect(phone).toMatch(/POs to close[^0-9]*1/)
-    expect(phone).toMatch(/POs booked this month[^0-9]*2/)
-    expect(phone).toContain('Vendor Two')                    // pendency list
-    expect(phone).toContain('SKU-A · Alpha Cushion')         // future POs list
+    expect(phone).toMatch(/Overdue pieces[^0-9]*0/)
+    expect(phone).toMatch(/POs to close[^0-9]*0/)
+    expect(phone).toMatch(/POs booked this month[^0-9]*2/)   // this month vs last month: not filtered by the PO date
+    expect(phone).toContain('Vendor One')                    // pendency list
+    expect(phone).toMatch(/Arriving next.*PO-1 Vendor One · due 30 Dec \(in 6 d\) · 1 line · 0% received/) // grouped by PO
+    expect(phone).toContain('What stands out')
   })
 
-  // The desktop page opens on PO date = month to date (POs raised 1–24 Dec here: only PO-1); the phone shows all dates.
   it('desktop: opens on MTD, so only POs raised this month count', () => {
     expect(desk).toMatch(/PO date 1 Dec – 24 Dec/)                // hero context line
     expect(desk).toMatch(/Pending pieces[^0-9]*500/)

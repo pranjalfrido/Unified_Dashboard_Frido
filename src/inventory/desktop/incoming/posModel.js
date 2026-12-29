@@ -169,7 +169,7 @@ export function posInsights({ totals, vendors, arrivals, pace, close, shift, fmt
   if (close.pos > 0 || likely.length) {
     const a = close.pos > 0 ? `**${n(close.pos)} POs** are received in full but still open (${n(close.lines)} lines): close them in Unicommerce.` : ''
     const likelyPcs = likely.reduce((s, v) => s + v.stale, 0)
-    const b = likely.length ? `${a ? ' ' : ''}**${n(likely.length)} vendor${likely.length === 1 ? '' : 's'}** look likely just open: 12-month fill ${pct(T.likelyOpenFill)} or more, but most pending is stale (**${short(likelyPcs)}** pcs).` : ''
+    const b = likely.length ? `${a ? ' ' : ''}**${n(likely.length)} vendor${likely.length === 1 ? '' : 's'}** ${likely.length === 1 ? 'looks' : 'look'} likely just open: 12-month fill ${pct(T.likelyOpenFill)} or more, but most pending is stale (**${short(likelyPcs)}** pcs).` : ''
     out.push({ id: 'close', tone: 'watch', text: a + b })
   }
   if (shift) {
