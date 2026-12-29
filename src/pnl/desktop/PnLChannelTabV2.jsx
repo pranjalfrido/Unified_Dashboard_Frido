@@ -42,7 +42,7 @@ const LEVEL_LABEL = { cm2: 'CM2', cm3: 'CM3', ebitda: 'EBITDA' }
 const pctColor = v => v == null ? '#76807b' : v >= 20 ? '#1f5a3d' : v >= 0 ? '#b45309' : '#c0392b'
 const fmtPctVal = v => v != null ? `${v.toFixed(1)}%` : '—'
 
-const SC_COLS_CSS = `.sc-cols{position:relative}.sc-cols button.btn{font:600 12px var(--font),system-ui,sans-serif;color:#1a2820!important;background:#fff!important;border:1px solid #e3e9e5;border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}.sc-cols button.btn:hover{background:#f6f8f7!important;color:#1a2820!important}.sc-cols .pop{position:absolute;top:100%;right:0;margin-top:4px;background:#fff;border:1px solid #e3e9e5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:8px;z-index:30;min-width:200px;max-height:520px;overflow:auto;text-align:left}.sc-cols .pop label{display:flex;gap:8px;align-items:center;font-size:12px;color:#1a2820;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}.sc-cols .pop label:hover{background:#f0f3f1}`
+const SC_COLS_CSS = `.sc-cols{position:relative}.sc-cols button.btn{font:600 12px var(--font),system-ui,sans-serif;color:#1a2820!important;background:#fff!important;border:1px solid #e3e9e5;border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}.sc-cols button.btn:hover{background:#f6f8f7!important;color:#1a2820!important}.sc-cols .pop{position:absolute;top:100%;right:0;margin-top:4px;background:#fff;border:1px solid #e3e9e5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:8px;z-index:1000;min-width:200px;max-height:520px;overflow:auto;text-align:left}.sc-cols .pop label{display:flex;gap:8px;align-items:center;font-size:12px;color:#1a2820;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}.sc-cols .pop label:hover{background:#f0f3f1}`
 
 // Base metric columns, always shown by default, toggleable in the same "Cost columns" dropdown as the cost types
 const BASE_METRIC_COLS = [
@@ -167,7 +167,7 @@ function OfflineSubTable({ totalsBySub, prevBySub, offlineSub, cm1BySub, offline
   }
 
   return (
-    <div className="kpi-card" style={{ padding: 0, overflow: 'visible', borderRadius: 16 }}>
+    <div className="kpi-card" style={{ padding: 0, overflow: 'visible', borderRadius: 16, position: 'relative', zIndex: colsOpen ? 50 : 'auto' }}>
       <style>{SC_COLS_CSS}</style>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 10px', borderBottom: '1px solid #eef2f0', borderRadius: '16px 16px 0 0' }}>
         <div style={{ fontWeight: 700, fontSize: 14, color: '#1a2820' }}>Sub-channels · {rows.length} rows</div>
