@@ -237,7 +237,16 @@ export default function IntlMobile({ start, end }) {
   const sk = { background: 'linear-gradient(90deg,#f2f6f4 25%,#e6ece9 50%,#f2f6f4 75%)', backgroundSize: '200% 100%', borderRadius: M.radius.card }
   return (
     <div className="sales-mobile" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
-      {!phoneHeader && <SegmentToggle label="Store" options={TABS} value={pf} onChange={setIntlPlatform} full />}
+      {!phoneHeader && (
+        // Tablets have no phone header: the same green sub-tab strip (MobilePageHeader's .mph-r3 / .mph-tab), as a rounded band.
+        <div className="mph" style={{ borderRadius: M.radius.tile, overflow: 'hidden' }}>
+          <div className="mph-bar" style={{ paddingTop: 0 }}>
+            <div role="tablist" aria-label="Store" className="mph-r3 mph-even" style={{ background: 'none', boxShadow: 'none' }}>
+              {TABS.map(t => <button key={t.label} type="button" role="tab" className="mph-tab" aria-selected={t.id === pf} onClick={() => setIntlPlatform(t.id)} style={{ height: 40 }}>{t.label}</button>)}
+            </div>
+          </div>
+        </div>
+      )}
       {error && !data && <Card title="International sales could not load"><div style={muted}>{error}</div><ShowAllButton onClick={reload}>Retry</ShowAllButton></Card>}
       {!data && !error && [320, 200, 240].map(h => <div key={h} aria-hidden="true" style={{ ...sk, height: h }} />)}
       {data && (
