@@ -70,15 +70,15 @@ describe('international desktop model', () => {
     const f = fixture({ monthly: [...monthly, { mon: '2025-09', store: 'Shopify UK', ex: 300000, orders: 40 }, { mon: '2026-01', store: 'Shopify UK', ex: 5000, orders: 1 }] })
     const sm = M.storeMonths(f)
     expect(sm.months).toHaveLength(12); expect(sm.months[0]).toBe('2026-01'); expect(sm.partial).toBe(true)
-    expect(sm.rows.map(r => r.store)).toEqual(['Shopify US', 'Shopify UAE', 'Shopify UK'])
+    expect(sm.rows.map(r => r.store)).toEqual(['Shopify US', 'Shopify UAE'])
     const us = sm.rows[0]
     expect(us.soFar).toBe(1350000); expect(us.pace).toBeCloseTo(1350000 * 31 / 27)
     expect(us.vsLast).toBeCloseTo((1350000 * 31 / 27 / 250000 - 1) * 100); expect(us.newVsLy).toBe(true); expect(us.vsLy).toBe(null)
     expect(us.isBest).toBe(true); expect(us.liveLabel).toBe('Nov 26')
     const uae = sm.rows[1]
     expect(uae.vsLy).toBeCloseTo((20000 * 31 / 27 / 2000000 - 1) * 100); expect(uae.best).toMatchObject({ mon: '2026-01', v: 2000000 })
-    const uk = sm.rows[2]
-    expect(uk.quiet).toBe(true); expect(uk.lastSale).toBe('Jan 26')
+    expect(sm.closed).toEqual([{ store: 'Shopify UK', lastSale: 'Jan 26' }])
+    expect(M.closedNote(sm.closed)).toBe('Not shown, no sales since: Shopify UK (Jan 26) · the total still counts their earlier months')
     expect(sm.total.soFar).toBe(1370000); expect(sm.total.store).toBe('Total')
     expect(M.storeMonths(fixture({ end: '2026-12-31' })).partial).toBe(false)
     expect(M.storeMonths(f, { metric: 'orders' }).rows[0].soFar).toBe(286)

@@ -19,7 +19,7 @@ import PaceCardMobile from '../PaceCardMobile.jsx'
 import { todayIST } from '../../overview/desktop/salesTrendData.js'
 import { useIntlSales, productRows, rangeLabel, monLabel, RULES_TEXT } from './intlModel.js'
 import { useIntlPlatform, setIntlPlatform } from './intlPlatform.js'
-import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, storesTable, attentionModel, sourcesModel, dayLabel, placesModel, REGION_WORD, nriModel, NRI_TIP } from './desktop/model.js'
+import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, closedNote, storesTable, attentionModel, sourcesModel, dayLabel, placesModel, REGION_WORD, nriModel, NRI_TIP } from './desktop/model.js'
 
 const M = C.m
 const muted = { fontSize: 12.5, color: M.muted, lineHeight: 1.45 }
@@ -178,7 +178,8 @@ function StoreMonths({ data }) {
     <Card title="Stores, month by month" sub={`Last 12 months to ${sm.endLabel}${sm.partial ? ` · pace = so far ÷ ${sm.k} days × ${sm.dim}` : ''}`}
       right={<SegmentToggle label="Measure" value={metric} onChange={setMetric} options={[{ id: 'ex', label: '₹' }, { id: 'orders', label: 'Orders' }]} />}>
       {sm.rows.map((r, i) => block(r, i === sm.rows.length - 1 && sm.rows.length < 2))}
-      {sm.rows.length > 1 && block(sm.total, true, true)}
+      {(sm.rows.length > 1 || sm.closed.length > 0) && block(sm.total, true, true)}
+      {sm.closed.length > 0 && <div style={{ fontSize: 12, color: M.muted, marginTop: 4 }}>{closedNote(sm.closed)}</div>}
     </Card>
   )
 }

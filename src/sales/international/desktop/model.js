@@ -160,7 +160,8 @@ export function liveTags(data, months, stores) {
 // One row per store: its last 12 months (to the end date's month), that month so far, the month at the current pace (so far
 // ÷ days done × days in the month, only when the month is not complete), and that pace vs last month and the same month
 // last year. A store with no sales this month and last month is 'quiet' (no sales since …); a store that went live in the
-// window carries its live month.
+// window carries its live month. Quiet stores (closed, e.g. Amazon UK, Shopify US) are left out of rows and listed in
+// closed; the total still counts their earlier months.
 export function storeMonths(data, { metric = 'ex' } = {}) {
   const end = data.end.slice(0, 7)
   const months = monthsBetween(addMonths(end, -11), end)
@@ -186,9 +187,14 @@ export function storeMonths(data, { metric = 'ex' } = {}) {
       quiet: !!s && soFar === 0 && last === 0, lastSale: lastSale ? monLabel(lastSale) : null, liveLabel: liveMon ? monLabel(liveMon) : null,
     }
   }
-  const rows = seen.map(build).sort((a, b) => b.soFar - a.soFar || b.series.reduce((x, y) => x + y.v, 0) - a.series.reduce((x, y) => x + y.v, 0))
-  return { rows, total: build(null), end, endLabel: monLabel(end), prevLabel: monLabel(prevMon), lyLabel: monLabel(lyMon), partial, k, dim, months }
+  const all = seen.map(build).sort((a, b) => b.soFar - a.soFar || b.series.reduce((x, y) => x + y.v, 0) - a.series.reduce((x, y) => x + y.v, 0))
+  const rows = all.filter(r => !r.quiet)
+  const closed = all.filter(r => r.quiet).map(r => ({ store: r.store, lastSale: r.lastSale }))
+  return { rows, closed, total: build(null), end, endLabel: monLabel(end), prevLabel: monLabel(prevMon), lyLabel: monLabel(lyMon), partial, k, dim, months }
 }
+
+// "Not shown, no sales since: Amazon UK (Mar 25), Shopify US (Aug 25) · the total still counts their earlier months"
+export const closedNote = closed => `Not shown, no sales since: ${closed.map(c => `${c.store} (${c.lastSale || 'the start'})`).join(', ')} · the total still counts their earlier months`
 
 // ── Stores table ─────────────────────────────────────────────────────────────────────────────────────────────────────
 export function storesTable(data) {

@@ -8,7 +8,7 @@ import Info, { INFO_CSS } from '../../../overview/desktop/InfoTip.jsx'
 import ExportButton from '../../../shell/ExportButton.jsx'
 import { Delta, Seg, Modal } from '../../desktop/ui.jsx'
 import { useIntlSales, prefetchIntl, shareOf, COUNTRY_NAME } from '../intlModel.js'
-import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1, placesModel, placeName, REGION_WORD, nriModel, NRI_TIP } from './model.js'
+import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1, closedNote, placesModel, placeName, REGION_WORD, nriModel, NRI_TIP } from './model.js'
 import { T } from './thresholds.js'
 import { Chart } from '../../../overview/desktop/SalesTrend.jsx'
 import { useViewportWidth } from '../../../responsive/useBreakpoint.js'
@@ -221,12 +221,12 @@ function StoreMonths({ data }) {
             </tr></thead>
             <tbody>
               {sm.rows.map(r => row(r))}
-              {sm.rows.length > 1 && row(sm.total, true)}
+              {(sm.rows.length > 1 || sm.closed.length > 0) && row(sm.total, true)}
             </tbody>
           </table>
         </div>
       )}
-      <div className="lg"><span>Each trend is on its own scale · the last bar is {sm.endLabel}{sm.partial ? ', with its pace as an outline' : ''} · hover a bar for its value</span></div>
+      <div className="lg"><span>Each trend is on its own scale · the last bar is {sm.endLabel}{sm.partial ? ', with its pace as an outline' : ''} · hover a bar for its value</span>{sm.closed.length > 0 && <span>{closedNote(sm.closed)}</span>}</div>
     </section>
   )
 }
