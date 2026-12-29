@@ -164,3 +164,17 @@ describe('by state and city', () => {
     expect(m.states).toEqual([]); expect(m.cities).toEqual([]); expect(m.insight).toBe('')
   })
 })
+
+describe('India link (NRI check)', () => {
+  const r = (p, store, orders, flagged, extra = {}) => ({ p, store, orders, ex: orders * 1000, flagged, flaggedEx: flagged * 1000, email: flagged, phone: 0, addr: 0, locale: 0, ...extra })
+  it('adds the stores up, with the share, the change in points and the signals', () => {
+    const n = M.nriModel(fixture({ nri: [r('cur', 'Shopify UAE', 100, 4, { phone: 1 }), r('cur', 'Shopify US', 300, 2), r('prev', 'Shopify UAE', 200, 2)] }))
+    expect(n.has).toBe(true); expect(n.orders).toBe(400); expect(n.flagged).toBe(6)
+    expect(n.share).toBeCloseTo(1.5); expect(n.prevShare).toBeCloseTo(1); expect(n.ptsChange).toBeCloseTo(0.5)
+    expect(n.stores.map(s => [s.store, s.share])).toEqual([['Shopify US', 2 / 300 * 100], ['Shopify UAE', 4]])
+    expect(n.signals.map(s => [s.key, s.n])).toEqual([['email', 6], ['phone', 1]])
+  })
+  it('nothing to check without Shopify orders', () => {
+    expect(M.nriModel(fixture()).has).toBe(false)
+  })
+})

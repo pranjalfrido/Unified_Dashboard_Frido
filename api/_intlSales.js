@@ -20,6 +20,7 @@
 //   pf ('' | 'Shopify' | 'Amazon') limits everything to one platform (the desktop page's store tabs).
 import { getBQ } from './_bq.js'
 import { placesSQL, shapePlaces } from './_intlPlaces.js'
+import { nriSQL, shapeNri } from './_intlNri.js'
 
 const SHOP = '`frido-429506.production.fact_shopify_international_orders`'
 const FACT = '`frido-429506.production.fact_all_platform_sales_report`'
@@ -144,6 +145,8 @@ export const INTL_QUERIES = {
       AND IFNULL(financial_status, '') NOT IN ('voided', 'refunded') AND NOT ${DRAFT0} GROUP BY 1`,
   // By state and city (shipping address, cleaned in api/_intlPlaces.js).
   places: placesSQL(),
+  // India link (NRI proxy) on Shopify orders: counts only (api/_intlNri.js).
+  nri: nriSQL(),
   firstSale: `SELECT store, MIN(d) AS d FROM (
       SELECT ${SHOP_STORE} AS store, 'Shopify' AS pf, order_date AS d FROM ${SHOP} WHERE NOT ${DRAFT0}
       UNION ALL SELECT CONCAT('Amazon ', Country), 'Amazon', OrderDate FROM ${FACT} WHERE Channel = 'International' AND SubChannel = 'Amazon International')
@@ -208,6 +211,7 @@ export function shapeIntl(v, r) {
     drafts: (r.drafts || []).map(x => ({ store: x.store, order: x.oname || '', d: day(x.d), item: x.item || '', cancelled: !!x.cxl })),
     olderOpen: (r.olderOpen || []).map(x => ({ store: x.store, orders: n(x.orders), oldest: day(x.oldest) })),
     places: shapePlaces(r.places),
+    nri: shapeNri(r.nri),
     firstSale: Object.fromEntries((r.firstSale || []).map(x => [x.store, day(x.d)])),
   }
 }

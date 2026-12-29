@@ -360,6 +360,25 @@ export function placesModel(data, { country = '', region = null } = {}) {
   return { countries, states, cities, total, orders, pick, insight: insight ? insight.charAt(0).toUpperCase() + insight.slice(1) + '.' : '', notes }
 }
 
+// ── India link (NRI check) ───────────────────────────────────────────────────────────────────────────────────────────
+// data.nri: per period × Shopify store, orders and how many have an India link (api/_intlNri.js). Amazon has no contact data.
+export function nriModel(data) {
+  const rows = data.nri || []
+  const sum = p => rows.filter(r => r.p === p).reduce((a, r) => ({ orders: a.orders + r.orders, flagged: a.flagged + r.flagged, ex: a.ex + r.ex, flaggedEx: a.flaggedEx + r.flaggedEx,
+    email: a.email + r.email, phone: a.phone + r.phone, addr: a.addr + r.addr, locale: a.locale + r.locale }), { orders: 0, flagged: 0, ex: 0, flaggedEx: 0, email: 0, phone: 0, addr: 0, locale: 0 })
+  const cur = sum('cur'), prev = sum('prev')
+  const share = shareOf(cur.flagged, cur.orders), prevShare = prev.orders ? shareOf(prev.flagged, prev.orders) : null
+  const stores = rows.filter(r => r.p === 'cur' && r.orders > 0).map(r => ({ store: r.store, orders: r.orders, flagged: r.flagged, share: shareOf(r.flagged, r.orders), flaggedEx: r.flaggedEx }))
+    .sort((a, b) => b.orders - a.orders)
+  const signals = [['email', 'Email has ordered in India', cur.email], ['phone', '+91 phone', cur.phone], ['addr', 'India address', cur.addr], ['locale', 'Indian browser', cur.locale]]
+    .filter(x => x[2] > 0).map(([key, label, n]) => ({ key, label, n }))
+  return {
+    has: cur.orders > 0, orders: cur.orders, flagged: cur.flagged, share, flaggedEx: cur.flaggedEx, exShare: shareOf(cur.flaggedEx, cur.ex),
+    prevShare, ptsChange: prevShare == null || !prev.flagged && !cur.flagged ? null : share - prevShare, prevFlagged: prev.flagged, prevOrders: prev.orders, stores, signals,
+  }
+}
+export const NRI_TIP = 'There is no NRI field. A Shopify order is flagged when it has at least one India link: its email has ordered on an Indian Frido store, an Indian +91 phone number, an India billing or shipping address, or an Indian browser locale. Names are not used, and no email or phone leaves BigQuery. Treat it as a floor: an NRI with a local number and a new email is not caught; a gift sent abroad by an Indian customer is. Amazon shares no contact data, so it cannot be checked.'
+
 // ── Footer ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function footerText(data) {
   const stores = data.stores.map(s => `${s.store} (${s.ccy})`)

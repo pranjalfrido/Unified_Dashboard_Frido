@@ -111,5 +111,9 @@ export const IX_CSS = `
 .ix .plc{font-size:11.5px;color:var(--mu);margin-top:6px;text-align:right}
 .ix .plt tr.ck{cursor:pointer}.ix .plt tr.ck:hover td{background:#f6f8f7}.ix .plt tr.ck.on td{background:var(--gl)}.ix .plt tr.ck.on td:nth-child(2){box-shadow:inset 3px 0 0 var(--g)}
 .ix .plt tr.ck:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
+.ix .nri{display:flex;gap:12px;align-items:baseline;padding:2px 0 8px}.ix .nri b{font-size:26px;letter-spacing:-.02em;line-height:1}.ix .nri span{font-size:12.5px;color:var(--mu);display:flex;flex-wrap:wrap;gap:2px 8px}
+.ix .nri em{font-style:normal;font-weight:600}.ix .nri em.up{color:var(--tx)}.ix .nri em.dn{color:var(--tx)}
+.ix .nsg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ix .nsg span{font-size:11.5px;color:var(--mu);background:#f6f8f7;border-radius:7px;padding:3px 8px}.ix .nsg b{color:var(--tx)}
+.ix .nft{font-size:11.5px;color:var(--mu);margin-top:8px}
 @media (max-width:1180px){.ix .g16{grid-template-columns:minmax(0,1fr)}.ix .plg{grid-template-columns:minmax(0,1fr)}.ix .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `

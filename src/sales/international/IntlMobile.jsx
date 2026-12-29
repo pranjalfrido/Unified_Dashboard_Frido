@@ -19,7 +19,7 @@ import PaceCardMobile from '../PaceCardMobile.jsx'
 import { todayIST } from '../../overview/desktop/salesTrendData.js'
 import { useIntlSales, productRows, rangeLabel, monLabel, RULES_TEXT } from './intlModel.js'
 import { useIntlPlatform, setIntlPlatform } from './intlPlatform.js'
-import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, storesTable, attentionModel, sourcesModel, dayLabel, placesModel, REGION_WORD } from './desktop/model.js'
+import { heroModel, heroTrend, heroPace, insights, countryPanel, storeMonths, storesTable, attentionModel, sourcesModel, dayLabel, placesModel, REGION_WORD, nriModel, NRI_TIP } from './desktop/model.js'
 
 const M = C.m
 const muted = { fontSize: 12.5, color: M.muted, lineHeight: 1.45 }
@@ -248,7 +248,27 @@ function Fulfilment({ data, today }) {
   )
 }
 
-// ── 7. Traffic sources (the D2C Return reasons look) ────────────────────────────────────────────────────────────────
+// ── 7. India link (NRI check): the desktop card, store rows as ranked rows ──────────────────────────────────────────
+function IndiaLink({ data }) {
+  const n = useMemo(() => nriModel(data), [data])
+  if (data.platform === 'Amazon' || !n.has) return null
+  const pts = n.ptsChange
+  return (
+    <Card title="India link · NRI check" sub="Shopify orders with at least one link to India">
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 24, fontWeight: 700, color: M.ink, fontVariantNumeric: 'tabular-nums' }}>{pctText(n.share)}</span>
+        <span style={muted}>{count(n.flagged, 'order')} of {fmtN(n.orders)}{n.flaggedEx > 0 ? ` · ${fmt(n.flaggedEx)}` : ''}{pts != null ? ` · ${pts > 0 ? '+' : pts < 0 ? '−' : '±'}${Math.abs(pts).toFixed(1)} pts vs before` : ''}</span>
+      </div>
+      {n.stores.length > 1 && <div style={{ marginTop: 6 }}>{n.stores.map((r, i) => (
+        <CompactRankRow key={r.store} name={r.store} value={`${fmtN(r.flagged)} of ${fmtN(r.orders)}`} pct={pctText(r.share)} barPct={Math.min(100, r.share * 4)} last={i === n.stores.length - 1} />
+      ))}</div>}
+      {n.signals.length > 0 && <div style={{ ...muted, marginTop: 8 }}>{n.signals.map(x => `${x.label} ${fmtN(x.n)}`).join(' · ')}</div>}
+      <InfoStrip text="A floor, not a full count · Amazon can’t be checked" detail={NRI_TIP} style={{ marginTop: 8 }} />
+    </Card>
+  )
+}
+
+// ── 8. Traffic sources (the D2C Return reasons look) ────────────────────────────────────────────────────────────────
 function Sources({ data }) {
   const s = useMemo(() => sourcesModel(data), [data])
   if (data.platform === 'Amazon') return null
@@ -295,6 +315,7 @@ export default function IntlMobile({ start, end }) {
           <Products data={data} />
           <StoreMonths data={data} />
           <Fulfilment data={data} today={today} />
+          <IndiaLink data={data} />
           <Sources data={data} />
           <InfoStrip text="Amounts in ₹ at each month's average rate · US has no VAT" detail={RULES_TEXT} />
         </div>

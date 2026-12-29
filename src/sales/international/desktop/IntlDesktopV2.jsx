@@ -8,7 +8,7 @@ import Info, { INFO_CSS } from '../../../overview/desktop/InfoTip.jsx'
 import ExportButton from '../../../shell/ExportButton.jsx'
 import { Delta, Seg, Modal } from '../../desktop/ui.jsx'
 import { useIntlSales, prefetchIntl, shareOf, COUNTRY_NAME } from '../intlModel.js'
-import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1, placesModel, placeName, REGION_WORD } from './model.js'
+import { heroModel, heroTrend, heroPace, daysBetween, insights, countryPanel, storeMonths, storesTable, ratesChip, productsModel, attentionModel, sourcesModel, footerText, dayLabel, rangeText, pct1, placesModel, placeName, REGION_WORD, nriModel, NRI_TIP } from './model.js'
 import { T } from './thresholds.js'
 import { Chart } from '../../../overview/desktop/SalesTrend.jsx'
 import { useViewportWidth } from '../../../responsive/useBreakpoint.js'
@@ -55,6 +55,7 @@ function Page({ data, attRef, stale }) {
         <Products data={data} />
         <div className="rcol">
           <Attention data={data} today={today} attRef={attRef} />
+          <IndiaLink data={data} />
           <Sources data={data} />
         </div>
       </div>
@@ -443,7 +444,36 @@ function Attention({ data, today, attRef }) {
   )
 }
 
-// ── 4c. Traffic sources ──────────────────────────────────────────────────────────────────────────────────────────────
+// ── 4c. India link (NRI check) ───────────────────────────────────────────────────────────────────────────────────────
+function IndiaLink({ data }) {
+  const n = useMemo(() => nriModel(data), [data])
+  if (data.platform === 'Amazon' || !n.has) return null
+  const pts = n.ptsChange
+  const amazon = data.stores.some(s => s.platform === 'Amazon' && s.cur.orders > 0)
+  return (
+    <section className="card" aria-label="India link" data-xauto-skip="1">
+      <div className="ct" style={{ marginBottom: 6 }}><div><h3>India link <span className="m" style={{ fontWeight: 500 }}>· NRI check</span> <Info label="How is this worked out?" text={NRI_TIP} /></h3><span className="s">Shopify orders with at least one link to India</span></div></div>
+      <div className="nri">
+        <b>{pct1(n.share)}</b>
+        <span>{fmtN(n.flagged)} of {fmtN(n.orders)} orders{n.flaggedEx > 0 && <> · {fmt(n.flaggedEx)} ({pct1(n.exShare)} of Shopify revenue)</>}
+          {pts != null && <em className={pts > 0 ? 'up' : pts < 0 ? 'dn' : ''}>{pts > 0 ? '+' : pts < 0 ? '−' : '±'}{Math.abs(pts).toFixed(1)} pts vs before</em>}</span>
+      </div>
+      {n.stores.length > 1 && n.stores.map(r => (
+        <div className="srw" key={r.store}>
+          <span className="n">{r.store}</span>
+          <span className="bb" title="Full bar = 25% of the store's orders"><i style={{ width: `${Math.min(100, r.share * 4)}%` }} /></span>
+          <span className="r m">{fmtN(r.flagged)} of {fmtN(r.orders)}</span>
+          <span className="r b">{pct1(r.share)}</span>
+          <span />
+        </div>
+      ))}
+      {n.signals.length > 0 && <div className="nsg">{n.signals.map(x => <span key={x.key}>{x.label} <b>{fmtN(x.n)}</b></span>)}</div>}
+      <div className="nft">A floor, not a full count{amazon ? ' · Amazon can’t be checked (no contact data)' : ''}</div>
+    </section>
+  )
+}
+
+// ── 4d. Traffic sources ──────────────────────────────────────────────────────────────────────────────────────────────
 function Sources({ data }) {
   const s = useMemo(() => sourcesModel(data), [data])
   if (data.platform === 'Amazon') return null
