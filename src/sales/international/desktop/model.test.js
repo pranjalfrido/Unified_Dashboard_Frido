@@ -141,11 +141,12 @@ describe('by state and city', () => {
   it('ranks states across countries, with share, change and new / gone', () => {
     const m = M.placesModel(f)
     expect(m.countries).toEqual(['UAE', 'US', 'UK'])
-    expect(m.states.map(s => s.name)).toEqual(['Dubai', 'Texas', 'Florida', 'Not given', 'Outside UAE', 'Not given'])
+    expect(m.states.map(s => s.name)).toEqual(['Dubai', 'Texas', 'Florida', 'Not given', 'Outside UAE']) // UK sold nothing: dropped
     const tx = m.states.find(s => s.key === 'US|texas')
     expect(tx.ex).toBe(400); expect(tx.orders).toBe(4); expect(tx.delta).toBeCloseTo(300); expect(tx.share).toBeCloseTo(400 / 1710 * 100)
     expect(m.states[0].isNew).toBe(true)
-    expect(m.states.find(s => s.key === 'UK|null').gone).toBe(true)
+    expect(m.states.find(s => s.key === 'UK|null')).toBe(undefined)
+    expect(m.cities.some(c => c.city === 'london')).toBe(false)
     expect(m.notes.join(' ')).toMatch(/Amazon UK gives counties/)
     expect(m.notes.join(' ')).toMatch(/1 Amazon UAE order shipped outside the UAE/)
   })

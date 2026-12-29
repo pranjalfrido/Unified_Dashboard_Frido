@@ -278,7 +278,7 @@ function Stores({ data }) {
 }
 
 // ── 3b. By state and city (shipping address) ─────────────────────────────────────────────────────────────────────────
-// Every row sits in one fixed-height box (10 rows visible, scroll for the rest, header stays put), so the card never grows
+// Every row sits in one fixed-height box (8 rows visible, scroll for the rest, header stays put), so the card never grows
 // or leaves a gap, and both lists line up.
 function PlaceTable({ rows, label, noun, sel, onPick, showCountry, sub }) {
   const max = Math.max(1, ...rows.map(r => r.share))
@@ -307,7 +307,7 @@ function PlaceTable({ rows, label, noun, sel, onPick, showCountry, sub }) {
           </tbody>
         </table>
       </div>
-      <div className="plc">{fmtN(rows.length)} {noun}{rows.length > 10 ? ' · scroll for more' : ''}</div>
+      <div className="plc">{fmtN(rows.length)} {noun}{rows.length > 8 ? ' · scroll for more' : ''}</div>
     </div>
   )
 }

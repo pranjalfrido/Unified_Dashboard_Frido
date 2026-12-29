@@ -317,7 +317,7 @@ export function placesModel(data, { country = '', region = null } = {}) {
   const countries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c)
   const scope = all.filter(r => !country || r.country === country)
   const finish = (m, total) => [...m.values()]
-    .filter(r => r.orders > 0 || r.prevOrders > 0)
+    .filter(r => r.orders > 0) // only places that sold in the period
     .map(r => ({ ...r, aov: r.orders ? r.ex / r.orders : 0, share: shareOf(r.ex, total), delta: r.prevEx ? pctChange(r.ex, r.prevEx) : null, isNew: !r.prevEx && r.ex > 0, gone: !r.ex && r.prevEx > 0 }))
     .sort((a, b) => b.ex - a.ex || b.orders - a.orders || b.prevEx - a.prevEx)
   const add = (m, key, r, base) => {

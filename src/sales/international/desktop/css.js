@@ -105,7 +105,7 @@ export const IX_CSS = `
 .ix .lk{font:inherit;font-size:12.5px;font-weight:600;color:var(--g);background:none;border:0;padding:0;cursor:pointer}.ix .lk:hover{text-decoration:underline}
 .ix .plg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
 .ix .plh{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.ix .plh span{font-weight:500;letter-spacing:0;text-transform:none}.ix .plh .lk{font-size:12px;text-transform:none;letter-spacing:0}
-.ix .plw .shb{width:46px}.ix .plw{max-height:372px;border-bottom:1px solid var(--ln2)}.ix .plw thead th{position:sticky;top:0;background:#fff;z-index:2;height:30px;padding-top:0;padding-bottom:0}
+.ix .plw .shb{width:46px}.ix .plw{max-height:304px;border-bottom:1px solid var(--ln2)}.ix .plw thead th{position:sticky;top:0;background:#fff;z-index:2;height:30px;padding-top:0;padding-bottom:0}
 .ix .plt td{vertical-align:middle;height:34px;padding-top:0;padding-bottom:0}.ix .plt .pnm{font-weight:600}.ix .plt .pnm.m{font-weight:500}
 .ix .plt .ptg{font-size:11.5px;color:var(--mu);margin-left:7px;font-weight:500}
 .ix .plc{font-size:11.5px;color:var(--mu);margin-top:6px;text-align:right}
