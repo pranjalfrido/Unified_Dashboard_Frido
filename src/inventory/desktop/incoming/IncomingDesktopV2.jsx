@@ -89,7 +89,7 @@ export default function IncomingDesktopV2({ data, loading, error, invData, invLo
   const [vendorQ, setVendorQ] = useState('')
   const [vendor, setVendor] = useState(null)
   const [dqOpen, setDqOpen] = useState(false)
-  const poDate = usePoDate(data?.today)
+  const poDate = usePoDate(data?.today, 'mtd') // opens on month to date
 
   const v = usePosView({ data, invData, sources, warehouses, range: poDate.range, status })
   const { today, labelOf, lines, booked, totals, close, pace, shift, arrivals, vendors, future } = v

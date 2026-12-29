@@ -41,10 +41,13 @@ describe('Incoming views render the same numbers', () => {
     expect(phone).toContain('SKU-A · Alpha Cushion')         // future POs list
   })
 
-  it('desktop: the same headline numbers', () => {
-    expect(desk).toMatch(/Pending pieces[^0-9]*780/)
-    expect(desk).toMatch(/Open POs[^0-9]*3/)
-    expect(desk).toMatch(/Overdue pieces[^0-9]*280/)
+  // The desktop page opens on PO date = month to date (POs raised 1–24 Dec here: only PO-1); the phone shows all dates.
+  it('desktop: opens on MTD, so only POs raised this month count', () => {
+    expect(desk).toMatch(/PO date 1 Dec – 24 Dec/)                // hero context line
+    expect(desk).toMatch(/Pending pieces[^0-9]*500/)
+    expect(desk).toMatch(/Open POs[^0-9]*1/)
+    expect(desk).toMatch(/Overdue pieces[^0-9]*0/)
+    expect(desk).toMatch(/POs booked[^0-9]*2/)           // this month vs last month: not filtered by the PO date
     expect(desk).toContain('Pendency by vendor')
   })
 })
