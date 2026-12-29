@@ -150,7 +150,7 @@ function Hero({ data, today }) {
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select>
       </div>
-      <Chart rows={series} metric={metric} groupBy={groupBy} partialLast={partialLast} prevStart={data.prevStart} height={vw >= 1440 ? 240 : 200} shade={false} marks={marks} />
+      <Chart rows={series} metric={metric} groupBy={groupBy} partialLast={partialLast} prevStart={data.prevStart} height={vw >= 1440 ? 190 : 165} shade={false} marks={marks} />
       <div className="hl">
         <span><i />{rangeText(data.start, data.end)}</span>{(data.prevDaily || []).length > 0 && <span><i className="p" />{h.prevLabel}</span>}<span className="sp" />
         {marks.best && <span><span className="dt" style={{ background: '#1f8a4c' }} />{dn(marks.best.i)} best day · {signed(marks.best.pct)} vs average</span>}
