@@ -5,14 +5,14 @@ import { useMemo, useState } from 'react'
 import { C } from '../../utils.js'
 import MasterTrendCard from '../../responsive/MasterTrendCard.jsx'
 import FullScreenList from '../../responsive/FullScreenList.jsx'
-import { Card, ShowAllButton, Chips } from '../../responsive/CardKit.jsx'
+import { Card, ShowAllButton, Chips, ChipRow } from '../../responsive/CardKit.jsx'
 import FilterSheet from '../../responsive/FilterSheet.jsx'
 import { CardState } from '../../shell/Skeleton.jsx'
 import { InfoTip } from '../InwardPage.jsx'
 import { usePosView } from '../desktop/incoming/usePosView.js'
 import { posInsights, warehouseRows, arrivingGroups, fillTone, warehouseName, poRangeLabel } from '../desktop/incoming/posModel.js'
 import { fmtUnitsShort } from '../desktop/shared/ivFormat.js'
-import { bookingTrend, facilityBars } from '../incomingModel.js'
+import { bookingTrend, facilityBars, bucketLabel } from '../incomingModel.js'
 import { fmtUnits, fmtDay, fmtDayYear, fmtPct, pctChange, addDays, dayDiff } from '../inwardUtils.js'
 
 const M = C.m
@@ -21,8 +21,8 @@ const STATUS_COLOR = { due30: M.green, later: M.g3, arriving: M.amber, stale: M.
 const NONE = []
 const TONE_COLOR = { bad: M.down, watch: M.amber, good: M.green }
 const FILL_COLOR = { good: M.green, watch: M.amber, bad: M.down }
-const GRAN_TO_MODEL = { weekly: 'week', monthly: 'month' }
-const GRAN_OPTIONS = [{ id: 'daily', label: 'This month' }, { id: 'weekly', label: 'Last 26 weeks' }, { id: 'monthly', label: 'Since Apr 25' }]
+const GRAN_OPTIONS = [{ id: 'day', label: 'Daily' }, { id: 'week', label: 'Weekly' }, { id: 'month', label: 'Monthly' }]
+const BOOK_METRICS = [{ id: 'pos', label: 'POs' }, { id: 'lines', label: 'Lines' }, { id: 'pcs', label: 'Pieces' }]
 const FAC_OPTIONS = [{ id: 'booked', label: 'Booked · 90 days' }, { id: 'open', label: 'Open POs' }, { id: 'pending', label: 'Pending pcs' }]
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dm = d => (d ? `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]}` : '—')
@@ -110,6 +110,40 @@ function ArrivalBars({ buckets }) {
 // phoneCtl (from InventoryPage): the PO date range from the header date pill ({ start, end }), the filters from the header
 // filter icon ({ source: [], warehouse: [], status: [one] }) and that sheet's open state. Without it (tests) the page keeps
 // its own state and opens on month to date.
+// Booked over time: one bar per day / week / month (the bucket still filling drawn lighter). Tap a bar for its value.
+function BookedBars({ points, metric, grain, partialLast }) {
+  const [sel, setSel] = useState(null)
+  const n = points.length
+  if (!n) return <div style={{ fontSize: 13, color: M.muted, padding: '8px 0' }}>No POs booked in this view.</div>
+  const vals = points.map(p => p[metric] || 0)
+  const max = Math.max(1, ...vals)
+  const total = vals.reduce((a, b) => a + b, 0)
+  const unit = metric === 'pos' ? 'POs' : metric === 'lines' ? 'lines' : 'pieces'
+  const i = sel != null && sel < n ? sel : null
+  const ticks = [...new Set([0, Math.floor(n / 2), n - 1])]
+  return (
+    <div>
+      <div style={{ fontSize: 13, color: M.muted, minHeight: 20, marginBottom: 6 }} aria-live="polite">
+        {i != null
+          ? <><b style={{ color: M.ink }}>{bucketLabel(points[i].date, grain)}</b> · <b style={{ color: M.ink }}>{fmtUnits(vals[i])}</b> {unit}{partialLast && i === n - 1 ? ' so far' : ''}</>
+          : <><b style={{ color: M.ink }}>{fmtUnits(total)}</b> {unit} in {n} {grain === 'day' ? 'day' : grain === 'week' ? 'week' : 'month'}{n === 1 ? '' : 's'} · tap a bar</>}
+      </div>
+      <div role="img" aria-label={`${unit} booked per ${grain}`} style={{ display: 'flex', alignItems: 'flex-end', gap: n > 40 ? 1 : 3, height: 110 }}>
+        {points.map((p, k) => (
+          <button key={p.date} type="button" onClick={() => setSel(k === i ? null : k)} aria-label={`${bucketLabel(p.date, grain)}: ${fmtUnits(vals[k])} ${unit}`}
+            style={{ flex: '1 1 0', minWidth: 0, height: '100%', padding: 0, border: 'none', background: 'transparent', display: 'flex', alignItems: 'flex-end', cursor: 'pointer' }}>
+            <i style={{ display: 'block', width: '100%', height: `${vals[k] > 0 ? Math.max(3, (vals[k] / max) * 100) : 1.5}%`, borderRadius: '3px 3px 0 0',
+              background: vals[k] > 0 ? (k === i ? M.greenDark : M.green) : M.line, opacity: partialLast && k === n - 1 && k !== i ? 0.45 : 1 }} />
+          </button>
+        ))}
+      </div>
+      <div aria-hidden="true" style={{ position: 'relative', height: 16, marginTop: 4, fontSize: 12, color: M.muted }}>
+        {ticks.map(k => <span key={k} style={{ position: 'absolute', whiteSpace: 'nowrap', ...(k === 0 ? { left: 0 } : k === n - 1 ? { right: 0 } : { left: `${((k + 0.5) / n) * 100}%`, transform: 'translateX(-50%)' }) }}>{bucketLabel(points[k].date, grain)}</span>)}
+      </div>
+    </div>
+  )
+}
+
 export default function IncomingMobile({ data, loading, error, invData, invLoading, onRetry, layout = 'phone', phoneCtl = null }) {
   const [ownFilters, setOwnFilters] = useState({})
   const [ownSheet, setOwnSheet] = useState(false)
@@ -117,7 +151,8 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
   const sheetOpen = phoneCtl ? phoneCtl.sheetOpen : ownSheet, setSheetOpen = phoneCtl?.setSheetOpen || setOwnSheet
   const status = filters.status?.[0] || null
   const setStatus = id => setFilters(f => { const n = { ...f }; if (id) n.status = [id]; else delete n.status; return n })
-  const [gran, setGran] = useState('daily')
+  const [gran, setGran] = useState('day')
+  const [bookMetric, setBookMetric] = useState('pos')
   const [facMetric, setFacMetric] = useState('booked')
   const [vendor, setVendor] = useState(null)
   const [poOpen, setPoOpen] = useState(null)
@@ -135,9 +170,9 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
   const rangeFrom = range?.from
   const dailyRange = !!rangeFrom && !!trendEnd && dayDiff(rangeFrom, trendEnd) < 92
   const monthStart = !trendEnd ? '' : dailyRange ? rangeFrom : `${trendEnd.slice(0, 7)}-01`
-  const groupTrend = useMemo(() => (_rows, g) => (g === 'daily'
+  const trend = useMemo(() => (gran === 'day'
     ? bookingTrend(booked, 'day', trendEnd).filter(p => p.date >= monthStart)
-    : bookingTrend(booked, GRAN_TO_MODEL[g] || 'month', trendEnd)), [booked, trendEnd, monthStart])
+    : bookingTrend(booked, gran, trendEnd)), [booked, gran, trendEnd, monthStart])
   const fac = useMemo(() => warehouseRows(facilityBars({ booked, lines, metric: facMetric, from: facMetric === 'booked' && today ? addDays(today, -89) : null })), [booked, lines, facMetric, today])
   const facMax = Math.max(1, ...fac.rows.map(r => r.value))
   const groups = useMemo(() => (today ? arrivingGroups(future, today) : []), [future, today])
@@ -173,6 +208,13 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
   ].map(r => ({ ...r, color: STATUS_COLOR[r.id] }))
   const overdueShare = totals.pending > 0 ? totals.overdue / totals.pending : 0
 
+  const mtd = pace?.mtd || { pos: 0, lines: 0, pcs: 0 }, prev = pace?.prev || { pos: 0, lines: 0, pcs: 0 }
+  // Booked tiles: this month to date, with the change vs the same days last month next to the value.
+  const bookTile = (k, label, tileLabel, def) => {
+    const d = pctChange(mtd[k], prev[k])
+    return { key: `book-${k}`, label, tileLabel, value: fmtUnits(mtd[k]), def: `${def} Same days last month: ${fmtUnits(prev[k])}.`,
+      tileValue: <>{fmtUnits(mtd[k])}{d != null && Number.isFinite(d) && <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 600, color: M.muted }}>{d >= 0 ? '▲' : '▼'}{Math.abs(d).toFixed(Math.abs(d) < 1 ? 1 : 0)}%</span>}</> }
+  }
   const openMetrics = [
     { key: 'pending', label: 'Pending pieces', value: fmtUnits(totals.pending),
       sub: `${totals.pending > 0 ? `${pct0(overdueShare)} overdue · ` : ''}${fmtUnits(totals.openPos)} open POs · PO date ${poRangeLabel(range, today)}${totals.unclear ? ` · + ${fmtUnits(totals.unclear)} lines unit unclear` : ''}`,
@@ -181,17 +223,9 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
     { key: 'due30', label: 'Due in 30 days', value: fmtUnits(totals.due30), sub: `pieces · ${fmtUnits(totals.due30Lines)} lines`, def: 'Pending pieces expected in the next 30 days.' },
     { key: 'overdue', label: 'Overdue pieces', value: fmtUnits(totals.overdue), valueColor: totals.overdue > 0 ? M.down : undefined, sub: `${fmtUnits(totals.stale)} no GRN in 30 days`, def: 'Pending pieces past their expected date.' },
     { key: 'close', label: 'POs to close', value: fmtUnits(close.pos), sub: `${fmtUnits(close.lines)} lines, all received in full`, def: 'Every line of the PO has been received in full, but the PO is still open in Unicommerce.' },
+    bookTile('pos', 'POs booked this month', 'POs booked MTD', 'POs raised from the 1st of this month to today, vs the same days last month (not filtered by the PO date).'),
+    bookTile('pcs', 'Pieces booked this month', 'Pieces booked MTD', 'Pieces on POs raised this month to date (lines with a known unit), vs the same days last month.'),
   ]
-  const mtd = pace?.mtd || { pos: 0, lines: 0, pcs: 0 }, prev = pace?.prev || { pos: 0, lines: 0, pcs: 0 }
-  const bookMetrics = [
-    { key: 'pos', label: 'POs booked this month', tileLabel: 'POs booked', value: fmtUnits(mtd.pos), delta: pctChange(mtd.pos, prev.pos), deltaNeutral: true, sub: `${fmtUnits(prev.pos)} same days last month`,
-      point: r => r.pos, fmtPoint: fmtUnits, def: 'POs raised from the 1st of this month to today, vs the same days last month. Chart: POs booked per period, in the PO date range.' },
-    { key: 'lines', label: 'Order lines booked this month', tileLabel: 'Lines booked', value: fmtUnits(mtd.lines), delta: pctChange(mtd.lines, prev.lines), deltaNeutral: true,
-      sub: `${fmtUnits(prev.lines)} same days last month`, point: r => r.lines, fmtPoint: fmtUnits, def: 'Order lines on POs booked this month.' },
-    { key: 'pcs', label: 'Pieces booked this month', tileLabel: 'Pieces booked', value: fmtUnits(mtd.pcs), delta: pctChange(mtd.pcs, prev.pcs), deltaNeutral: true,
-      sub: `${fmtUnits(prev.pcs)} same days last month`, point: r => r.pcs, fmtPoint: fmtUnits, def: 'Pieces on POs booked this month (lines with a known unit).' },
-  ]
-  const trendStart = gran === 'daily' ? monthStart : booked.length ? booked.reduce((a, r) => (r.d < a ? r.d : a), trendEnd) : trendEnd
 
   const note = (
     <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -241,8 +275,6 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
     <>
       <MasterTrendCard metrics={openMetrics} layout={layout} summary={<StatusSplit rows={statusRows} value={status} onChange={setStatus} />} />
 
-      <MasterTrendCard key={gran} metrics={bookMetrics} rawRows={booked} groupTrend={groupTrend} start={trendStart} end={trendEnd}
-        layout={layout} fillLast granularity={gran} windowMenu={{ title: 'Show', options: GRAN_OPTIONS, value: gran, onChange: setGran }} />
 
       {insights.length > 0 && (
         <Card title="What stands out" sub={scopeText}>
@@ -256,6 +288,14 @@ export default function IncomingMobile({ data, loading, error, invData, invLoadi
           </ul>
         </Card>
       )}
+
+      <Card title="POs booked" sub={gran === 'day' ? `${fmtDay(monthStart)} – ${fmtDay(trendEnd)}${dailyRange ? '' : ', month to date'}` : gran === 'week' ? 'Last 26 weeks, in the PO date range' : 'By month, in the PO date range'}>
+        <ChipRow>
+          <Chips label="Grain" inline value={gran} onChange={setGran} options={GRAN_OPTIONS} />
+          <Chips label="Measure" inline value={bookMetric} onChange={setBookMetric} options={BOOK_METRICS} />
+        </ChipRow>
+        <BookedBars key={`${gran}|${bookMetric}`} points={trend} metric={bookMetric} grain={gran} partialLast={trendEnd === today} />
+      </Card>
 
       <Card title="Expected arrivals" sub={`Pending pieces by expected week · red = past its expected date${status ? ` · ${statusName}` : ''}`}>
         <ArrivalBars buckets={arrivals} />

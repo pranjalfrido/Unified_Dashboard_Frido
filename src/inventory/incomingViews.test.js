@@ -27,7 +27,8 @@ const data = {
 const text = html => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
 
 describe('Incoming views render the same numbers', () => {
-  const phone = text(renderToString(h(IncomingMobile, { data, loading: false, error: null, invData: null, invLoading: false })))
+  const phoneHtml = renderToString(h(IncomingMobile, { data, loading: false, error: null, invData: null, invLoading: false }))
+  const phone = text(phoneHtml)
   const desk = text(renderToString(h(IncomingDesktopV2, { data, loading: false, error: null, invData: null, invLoading: false, v2: { active: true } })))
 
   // Both views open on PO date = month to date (POs raised 1–24 Dec here: only PO-1) and use the same rules.
@@ -37,7 +38,8 @@ describe('Incoming views render the same numbers', () => {
     expect(phone).toMatch(/Due in 30 days[^0-9]*500/)
     expect(phone).toMatch(/Overdue pieces[^0-9]*0/)
     expect(phone).toMatch(/POs to close[^0-9]*0/)
-    expect(phone).toMatch(/POs booked this month[^0-9]*2/)   // this month vs last month: not filtered by the PO date
+    expect(phone).toMatch(/POs booked MTD[^0-9]*2/)   // hero tile: this month vs last month, not filtered by the PO date
+    expect((phoneHtml.match(/master-card/g) || []).length).toBe(1)          // one hero card
     expect(phone).toContain('Vendor One')                    // pendency list
     expect(phone).toMatch(/Arriving next.*PO-1 Vendor One · due 30 Dec \(in 6 d\) · 1 line · 0% received/) // grouped by PO
     expect(phone).toContain('What stands out')
