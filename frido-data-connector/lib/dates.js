@@ -37,8 +37,8 @@ export function istDates(now = nowInstant()) {
     month_start: iso(monthStart),
     last_month_start: iso(lastMonthStart),
     last_month_end: iso(lastMonthEnd),
-    last_7_start: iso(addDays(today, -6)),
-    last_30_start: iso(addDays(today, -29)),
+    last_7_start: iso(addDays(today, -7)),   // last N days = N complete days, today−N → yesterday (31 Dec 2026)
+    last_30_start: iso(addDays(today, -30)),
     mature_start: iso(addDays(today, -43)),
     mature_end: iso(addDays(today, -14)),
   };
@@ -56,8 +56,8 @@ Now: ${d.now_ist}
 | last week (Mon–Sun) | ${d.last_week_start} (${weekdayName(d.last_week_start)}) | ${d.last_week_end} (${weekdayName(d.last_week_end)}) |
 | this month (to date) | ${d.month_start} (${weekdayName(d.month_start)}) | ${d.today} (${weekdayName(d.today)}) |
 | last month | ${d.last_month_start} (${weekdayName(d.last_month_start)}) | ${d.last_month_end} (${weekdayName(d.last_month_end)}) |
-| last 7 days | ${d.last_7_start} (${weekdayName(d.last_7_start)}) | ${d.today} (${weekdayName(d.today)}) |
-| last 30 days | ${d.last_30_start} (${weekdayName(d.last_30_start)}) | ${d.today} (${weekdayName(d.today)}) |
+| last 7 days (complete days, today excluded) | ${d.last_7_start} (${weekdayName(d.last_7_start)}) | ${d.yesterday} (${weekdayName(d.yesterday)}) |
+| last 30 days (complete days, today excluded) | ${d.last_30_start} (${weekdayName(d.last_30_start)}) | ${d.yesterday} (${weekdayName(d.yesterday)}) |
 | mature window (return rates) | ${d.mature_start} (${weekdayName(d.mature_start)}) | ${d.mature_end} (${weekdayName(d.mature_end)}) |
 Weekday names are shown above in brackets: copy them, never work out or guess a weekday yourself.
 If a query needs the current date inside SQL, use CURRENT_DATE('Asia/Kolkata') (BigQuery) — the connector also rewrites a bare CURRENT_DATE().`;

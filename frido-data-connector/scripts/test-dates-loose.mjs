@@ -34,9 +34,10 @@ eq('D2C sales this month', 'mtd', '2026-12-01', '2026-12-22');
 eq('D2C sales MTD', 'mtd', '2026-12-01', '2026-12-22');
 eq('D2C sales yesterday', 'yesterday', '2026-12-22', '2026-12-22');
 eq('D2C sales last week', 'last_week', '2026-12-14', '2026-12-20');
-eq('D2C sales last 7 days', 'last_n_days', '2026-12-17', '2026-12-23');
-eq('D2C sales last 30 days', 'last_n_days', '2026-11-24', '2026-12-23');
-eq('D2C sales last 90 days', 'last_n_days', '2026-09-25', '2026-12-23');
+// last N days = the last N complete days, today excluded (31 Dec 2026)
+eq('D2C sales last 7 days', 'last_n_days', '2026-12-16', '2026-12-22');
+eq('D2C sales last 30 days', 'last_n_days', '2026-11-23', '2026-12-22');
+eq('D2C sales last 90 days', 'last_n_days', '2026-09-24', '2026-12-22');
 eq('D2C sales Q3', 'qtd', '2026-10-01', '2026-12-22');
 eq('D2C sales Q2', 'quarter', '2026-07-01', '2026-09-30');
 eq('D2C sales FY26', 'fy', '2025-04-01', '2026-03-31');

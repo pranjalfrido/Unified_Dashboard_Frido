@@ -22,6 +22,7 @@ import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
+import { checkSalesChannel } from './lib/pageAccess.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
 import { gateQuestion, accessNote } from './lib/permGate.js';
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
@@ -78,6 +79,8 @@ import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
+import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
+import { currentGrid } from './lib/salesGrid.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
 import { startSnapshotSchedule, setPayloadHook, setUnchangedHook } from './lib/snapshotLive.js';
 import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
@@ -878,6 +881,38 @@ async function handleChat(req, res, inject = null) {
       }
     }
     // Cost per unit ("actual cost of slippers", "unit cost FR-OPC-L1"): the COGS rate card per SKU, Product Cost permission
+    // Product sales lane (lib/productSales.js, 31 Dec 2026): product(s) / SKU(s) / category × channel(s) × any period → units, gross
+    // revenue, orders and DRR with the previous equal period, from one fixed read-only query on the Sales page's own rows (no
+    // model, no free SQL). Live miss: "Last 15 days drr on amazon for nasal strip and nasal strip pro" → the agent's SQL failed on
+    // a column name and the person saw the error. Sales permission per channel; anything it cannot answer goes on unchanged.
+    if (intent && !flow && wantsProductSales(intent, lastUserMsg)) {
+      let ps = null;
+      const psDeps = {
+        // the product set: the question's own words, or for a follow-up ("and on flipkart?") the latest earlier question that named products
+        match: async () => {
+          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
+        },
+        access: scope => checkSalesChannel(user, scope),
+        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { cs: 'DATE', ce: 'DATE', ps: 'DATE', pe: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PS_MAX_BYTES, jobTimeoutMs: 20000 }))[0],
+        grid: () => currentGrid(),
+        today: istDates().today,
+        status: label => out.status(label),
+        skuDetail: wantsSkuDetail(lastUserMsg),
+      };
+      try { ps = await withDeadline(productSalesAnswer(intent, lastUserMsg, psDeps), B.left() - 1500); } catch (e) { T.set('product_sales', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (ps === TIMED_OUT) { ps = null; T.count('product_sales_timeout'); }
+      if (ps?.text) {
+        sendMeta = { path: 'product_sales', denied: !!ps.denied };
+        conv.meta = { path: 'product_sales', denied: !!ps.denied, kind: ps.meta?.kind || null };
+        if (!ps.denied) conv.used = { channel: intent?.channel || null, period: intent?.period || null, metric: intent?.metrics?.[0] || null };
+        const psTiming = T.finish({ path: 'product_sales', kind: ps.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_product_sales', allowed: !ps.denied, kind: ps.meta?.kind || null, items: ps.meta?.items || null, channels: ps.meta?.channels || null, rows: ps.meta?.rows ?? null, intent: intentLog(intent) });
+        if (psTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...psTiming });
+        out.send(200, { text: ps.text, ...(ps.waText ? { waText: ps.waText } : {}), sql: null, model: null, tableKeys: [], fast: true, ...(ps.denied ? { denied: true } : {}), ...(psTiming && body?.debugTiming === true ? { timing: psTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     // (lib/unitCost.js). Answered in code; anything it cannot answer goes on to the agent unchanged.
     if (intent && !flow && wantsUnitCost(intent)) {
       let uc = null;
