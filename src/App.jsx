@@ -21203,15 +21203,23 @@ function AppInner() {
     const uid = session.user.id
     let cancelled = false
     const cached = readProfileCache(uid)
-    const tryLoad = async () => {
+    const isAuthError = (status, msg) => status === 401 || String(status).includes('401') || String(msg).includes('JWT') || String(msg).includes('PGRST301')
+    const tryLoad = async (allowRefresh = true) => {
       const [pr, perm] = await Promise.all([
         supabase.from('user_profiles').select('*').eq('user_id', uid).single().then(r => r, e => ({ error: e })),
         supabase.from('user_permissions').select('tab').eq('user_id', uid).then(r => r, e => ({ error: e })),
       ])
-      // 401 / PGRST301 means the JWT is invalid or expired — force sign-out immediately
       const errStatus = pr.error?.status || pr.error?.code || ''
       const errMsg = pr.error?.message || ''
-      if (errStatus === 401 || String(errStatus).includes('401') || String(errMsg).includes('JWT') || String(errMsg).includes('PGRST301')) {
+      if (isAuthError(errStatus, errMsg)) {
+        // The access token may have simply gone stale while the tab was backgrounded (its
+        // background refresh timer doesn't run while hidden) even though the refresh token --
+        // and the actual login -- is still good. Try one real refresh before giving up on the
+        // session, so returning to a long-backgrounded tab doesn't force a needless re-login.
+        if (allowRefresh) {
+          const { data, error } = await supabase.auth.refreshSession()
+          if (!error && data?.session) return tryLoad(false)
+        }
         signOutHard()
         setSession(null)
         setProfileError(false)
@@ -21269,6 +21277,10 @@ function AppInner() {
     if (import.meta.env.DEV && isLocalSession(session)) return
     const refresh = () => {
       if (document.visibilityState !== 'visible') return
+      // Proactively ask Supabase to refresh the access token on tab-resume, since its own
+      // background refresh timer is paused while hidden and a long-backgrounded tab otherwise
+      // wakes up with a stale token and gets an avoidable 401 on the very next query.
+      supabase.auth.getSession()
       supabase.from('user_profiles').select('*').eq('user_id', session.user.id).single()
         .then(({ data }) => { if (data) setProfile(p => (p && JSON.stringify(p) === JSON.stringify(data) ? p : data)) }, () => {})
       supabase.from('user_permissions').select('tab').eq('user_id', session.user.id)
