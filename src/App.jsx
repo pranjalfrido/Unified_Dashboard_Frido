@@ -22,7 +22,6 @@ import CapView from './shell/CapView.jsx'
 import { rsTotalCol } from './shell/rupees.js'
 import { C, fmt, fmtUnit, fmtN, fmtBig, pct, processData, detectAlerts, computeCombinedAlerts, exportCSV, getDefaultDates, getMaturityAdjustedRange, rangeTouchesImmatureWindow, COURIER_COLORS, COURIER_LOGOS, daysInRange, loadAlertsCache} from './utils.js'
 import { loadAlertsPhase2, getAlertsPhase2, computePhase2Alerts } from './alerts/phase2Rules.js'
-import PushPrompt from './push/PushPrompt.jsx'
 import NotificationSettingsPage from './push/NotificationSettingsPage.jsx'
 import { unsubscribePush } from './push/pushClient.js'
 import { ChartTooltip, KPICard, AlertCard, DataTable, Card, Badge, Dropdown, SmallDropdown, returnBadge, CategoryRevenueCard, RevTrendChart, AreaTrendChart, MultiLineChart, useSortableTable, useReorderableColumns, GROUP_OPTS, getGroupKey, TrendAnalysisCard, BarChart, Bar, LineChart, Line, AreaChart, Area, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, Treemap, chartLegendProps, BarGradient } from './components.jsx'
@@ -23169,7 +23168,6 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
         </div>
       </div>
       <BottomNav page={page} setPage={setPage} setInvTab={setInvTab} allowedTabs={allowedTabs} canProductCost={canProductCost} profile={profile} userId={session?.user?.id} theme={theme} setTheme={setTheme} onSignOut={onSignOut} />
-      <PushPrompt onSubscribed={() => {}} />
     </div>
   )
 }
