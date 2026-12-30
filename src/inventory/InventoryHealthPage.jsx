@@ -1082,7 +1082,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   const [colOrder, setColOrder] = useState(DEFAULT_COL_ORDER)
   const hiddenCols = useMemo(() => new Set(colOrder.filter(k => (colWidths[k] ?? DEFAULT_COL_WIDTHS[k]) === 0)), [colOrder, colWidths])
   const [dragCol, setDragCol] = useState(null)
-  const [sort, setSort] = useState({ key: 'avgSale', dir: 'desc' })
+  const [sort, setSort] = useState({ key: 'avgSaleAll', dir: 'desc' })
   const [pivotSearch, setPivotSearch] = useState('')
   const [slowSearch, setSlowSearch] = useState('')
   const [deadSearch, setDeadSearch] = useState('')
