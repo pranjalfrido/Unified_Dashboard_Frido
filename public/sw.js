@@ -20,12 +20,15 @@ self.addEventListener('message', e => {
   if (e.data?.type === 'SKIP_WAITING') self.skipWaiting()
 })
 
+// Forcing every open tab to c.navigate(c.url) here used to cause a reload storm on iPhone: Safari can
+// re-run activate (re-detecting an "update") on a normal page load, each time force-reloading the tab,
+// which re-registers the SW and can re-trigger activate again - an infinite refresh loop landing back
+// on /login. Clearing old caches and claiming clients is enough; silentUpdate.js already reloads the
+// page itself, but only at a safe moment (a page switch, or 5+ minutes in the background).
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k !== SHELL && k !== ASSETS).map(k => caches.delete(k))))
-    .then(() => self.clients.claim())
-    .then(() => self.clients.matchAll({ type: 'window' }))
-    .then(clients => clients.forEach(c => c.navigate(c.url))))
+    .then(() => self.clients.claim()))
 })
 
 async function trim(cache) {
