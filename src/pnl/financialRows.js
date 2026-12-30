@@ -89,7 +89,10 @@ export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBy
         spendPct: belowFloor ? 0 : (r.net > 0 ? (spend / r.net * 100) : 0),
         roas: belowFloor ? null : (spend > 0 ? r.excRev / spend : null),
         netRoas: belowFloor ? null : (spend > 0 ? r.net / spend : null),
-        asp: r.units > 0 ? r.gross / r.units : 0,
+        // ASP = Gross Revenue ÷ Sold (gross) units — r.grossUnits defaults to r.units for every
+        // channel except Offline (where units is already net of Credit Notes), so this is a no-op
+        // everywhere but Offline.
+        asp: r.grossUnits > 0 ? r.gross / r.grossUnits : 0,
         cogsPct: !belowFloor && netCovered > MIN_REV_FOR_RATIOS ? pctOfFloored(cogs, netCovered) : null,
         gmPct: !belowFloor && gm != null && netCovered > MIN_REV_FOR_RATIOS ? pctOfFloored(gm, netCovered) : null,
         sndPct: !belowFloor && sndNetCovered > MIN_REV_FOR_RATIOS ? pctOfFloored(snd, sndNetCovered) : null,

@@ -77,7 +77,11 @@ export function netRevenueOf(d, scName, mobilityNetBySubCat = {}, catName, netSc
   // returnedUnits, else gross units where neither is tracked yet.
   const units = d.units || 0
   const netUnits = returnUnits > 0 ? Math.max(units - returnUnits, 0) : (d.returnedUnits != null ? Math.max(units - d.returnedUnits, 0) : units)
-  return { gross, excRev, net, units, netUnits, totalReturnRev }
+  // grossUnits: Offline-only passthrough (Sales-only ItemQty, pre-Credit-Note) for display
+  // ("Sold Units" vs "Net Units") — defaults to `units` for every other caller that never sets it,
+  // so existing consumers see no change. Does not affect COGS, which stays on netUnits.
+  const grossUnits = d.grossUnits || units
+  return { gross, excRev, net, units, netUnits, grossUnits, totalReturnRev }
 }
 
 // Fallback COGS-per-unit estimate for any SKU missing a real cogs-data.json entry, so no product

@@ -102,7 +102,11 @@ const PNL_EBO_SUBS = [{ id: '', label: 'Overall' }, { id: 'EBO-MyFrido', label: 
 
 // Same shared per-row pick used by every existing FlatCategoryProductMatrix caller — kept
 // local (not imported) since it's a 2-line pure function, not worth a shared-module trip.
-const pick = v => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 })
+// grossUnits: Offline-only (Sales-only ItemQty, pre-Credit-Note) — carried through alongside the
+// standard `units` (already Sales − Credit Note for Offline) purely for display ("Sold Units" vs
+// "Net Units" in the Offline tables), same pairing as Gross Revenue/Net Revenue. Not consumed by
+// netRevenueOf()/COGS — those correctly keep using `units` (net) as before.
+const pick = v => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, grossUnits: v.grossUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 })
 
 // Aggregates every {category: {subCategory: d}} row's Net Revenue via the shared netRevenueOf()
 // formula (see ./pnlUtils.js) — no scName/mobility override passed here, since the Mobility
@@ -1566,10 +1570,11 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const offSubCatData = {}
     filterOffSub(off.subCategoryRows || []).forEach(x => {
       if (!offSubCatData[x.category]) offSubCatData[x.category] = {}
-      if (!offSubCatData[x.category][x.subCategory]) offSubCatData[x.category][x.subCategory] = { rev: 0, excRev: 0, units: 0, returnRev: 0 }
+      if (!offSubCatData[x.category][x.subCategory]) offSubCatData[x.category][x.subCategory] = { rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 }
       offSubCatData[x.category][x.subCategory].rev += x.rev || 0
       offSubCatData[x.category][x.subCategory].excRev += x.excRev || 0
       offSubCatData[x.category][x.subCategory].units += x.units || 0
+      offSubCatData[x.category][x.subCategory].grossUnits += x.grossUnits || 0
       offSubCatData[x.category][x.subCategory].returnRev += Math.abs(x.cnRev || 0)
     })
     Object.keys(offSubCatData).forEach(cat => Object.keys(offSubCatData[cat]).forEach(sc => { offSubCatData[cat][sc] = pick(offSubCatData[cat][sc]) }))
@@ -1584,10 +1589,11 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     filterOffSub(off.skuRows || []).forEach(x => {
       const tab = offSubTabOf(x.subChannel)
       const k = `${tab}|${x.category}|${x.subCategory}|${x.sku}`
-      if (!offSkuAgg[k]) offSkuAgg[k] = { tab, cat: x.category, sc: x.subCategory, sku: x.sku, rev: 0, excRev: 0, units: 0, returnRev: 0 }
+      if (!offSkuAgg[k]) offSkuAgg[k] = { tab, cat: x.category, sc: x.subCategory, sku: x.sku, rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 }
       offSkuAgg[k].rev += x.rev || 0
       offSkuAgg[k].excRev += x.excRev || 0
       offSkuAgg[k].units += x.units || 0
+      offSkuAgg[k].grossUnits += x.grossUnits || 0
     })
     const offSkuList = Object.values(offSkuAgg)
     const offRevByGroup = {}, offRevByTab = {}
@@ -1615,8 +1621,8 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     offSkuList.forEach(r => {
       if (!offSkuData[r.cat]) offSkuData[r.cat] = {}
       if (!offSkuData[r.cat][r.sc]) offSkuData[r.cat][r.sc] = {}
-      const d = offSkuData[r.cat][r.sc][r.sku] || (offSkuData[r.cat][r.sc][r.sku] = { rev: 0, excRev: 0, units: 0, returnRev: 0 })
-      d.rev += r.rev; d.excRev += r.excRev; d.units += r.units; d.returnRev += r.returnRev
+      const d = offSkuData[r.cat][r.sc][r.sku] || (offSkuData[r.cat][r.sc][r.sku] = { rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 })
+      d.rev += r.rev; d.excRev += r.excRev; d.units += r.units; d.grossUnits += r.grossUnits; d.returnRev += r.returnRev
     })
     const offDaily = filterOffSub(off.daily || [])
 
