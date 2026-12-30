@@ -1,0 +1,63 @@
+// Plain-word logic shown in every (i) on the Demand planning page. Source: DEMAND_PLAN.md. Keep texts short.
+export const STATUS_INFO = {
+  Critical: 'A or B class item that runs out before a new order could arrive (stock + planning rate is shorter than lead time + safety days). Counted per product.',
+  'Order now': 'The order-by date is today or already past. Order-by = run-out date (including inbound) minus lead time minus safety days.',
+  'Order soon': 'The order-by date falls within the next 14 days.',
+  Watch: 'A fallen star (was strong, in stock, now selling 40% or more below normal), or cover is under 1.5 times the lead time.',
+  OK: 'Enough cover for the lead time and no order needed yet.',
+  Overstock: 'Cover is over 180 days for imports, over 120 days for other sources.',
+  'Not for sale': 'Excluded from planning: spare parts, raw material or items marked not for sale.',
+}
+export const KPI_INFO = {
+  criticalNow: 'Products where an A or B class variant runs out before a new order could arrive.',
+  salesAtRisk30: 'Forecast units per day x days without stock before the next arrival (within 30 days) x average selling price, summed over all products.',
+  lost90: 'Sales lost in the last 90 days on days with zero stock (estimated from Normal demand x days out of stock x selling price). Supply-limited sales.',
+  toOrderNow: 'Order quantity x unit cost for every SKU whose status is Critical or Order now. Order qty = planning rate x (lead time + review) + safety stock - available, rounded up to the carton.',
+  overstock: 'Stock value at cost for SKUs with more than 180 days of cover (imports) or 120 days (others).',
+  forecast90: 'Expected sales in the next 90 days: Normal rate x the month seasonality index x damped trend, for every product. Growth compares with the same period last year.',
+  healthMatrix: 'Each product sits in one box by stock cover and demand trend. Click a box to see those products in the Order planner.',
+  topCritical: 'Critical products ranked by rupees of sales at risk in the next 30 days.',
+  whyBelow: 'Supply-limited: out of stock or stock in the wrong warehouse. Demand-limited: in stock but selling far below normal, needs marketing or category action. Both: a bit of each. Rupees = sales below normal.',
+  fallenStars: 'Was strong, in stock now, selling 40% or more below its normal rate.',
+  calendar: 'Next 9 weeks of order-by dates, coloured by source (Import, Domestic, In-house). Overdue orders are shown first.',
+  stockoutBefore: 'Products whose stock runs out before the inbound (putaway and open POs) is available.',
+  supplyList: 'Out of stock, or stock is not where the demand is. Owner: Supply team.',
+  demandList: 'In stock but selling well below normal. Owner: Marketing / Category. Best vs Now shows the gap a push could close.',
+  bothList: 'Both stock and demand are short.',
+}
+export const RATE_INFO = {
+  now: 'What it is selling right now: average of the last 30 in-stock days.',
+  normal: 'A typical day without spikes: the last 90 in-stock days with the top and bottom 10% of days removed.',
+  best: 'What it can do when stocked and pushed: the 80th percentile of all 15-day in-stock windows in the last 12 months.',
+  forecast: 'What we expect for the coming weeks: Normal x the month seasonality index x trend (Now vs Normal, damped).',
+  planning: 'The number used for ordering. Pick the method for all products or per product; Custom lets you type a number.',
+}
+export const COL_INFO = {
+  product: 'Product (category and sub-category). Open the row to see its variants (size / colour) and then warehouses.',
+  src: 'Source: Import, Domestic or In-house. It sets the default lead time, review period and safety floor.',
+  class: 'ABC = share of last 12-month revenue (A top 80%, B next 15%, C last 5%). XYZ = how steady demand is: X steady, Y variable, Z erratic.',
+  lifecycle: 'New, Growing, Stable, Seasonal, Declining, Fallen star or Dormant, from Now vs Normal, year-on-year and days since first sale.',
+  now: RATE_INFO.now, normal: RATE_INFO.normal, best: RATE_INFO.best, forecast: RATE_INFO.forecast, planningRate: RATE_INFO.planning,
+  targetDoi: 'Days of cover we aim to hold = lead time + review period + safety days (or a fixed number if you set one).',
+  cover: 'Days the available stock lasts at the planning rate: (stock + putaway + open POs - backlog) / planning rate.',
+  orderBy: 'Run-out date (with inbound) minus lead time minus safety days. Overdue means that date has passed.',
+  orderQty: 'Planning rate x (lead time + review) + safety stock - available, never below 0, rounded up to the carton. Editable; edits go into the PO draft.',
+  cost: 'Order quantity x unit cost. Shown only if you have Inventory cost access.',
+  status: 'Critical, Order now, Order soon, Watch, OK, Overstock or Not for sale. Hover a status for its rule.',
+  stock: 'Units in live warehouses.',
+  atRisk: 'Forecast x days without stock before arrival x selling price, next 30 days.',
+  availability: 'Share of the product\'s Normal demand that sits in variants with cover over 7 days. Under 50% with stock > 0 = effectively out of stock.',
+  runsOut: 'Today + (stock - backlog) / planning rate.',
+  lastPush: 'The most recent ad push window found in history, with its ad spend.',
+}
+export const CONTROL_INFO = {
+  method: 'Which rate the whole table plans on. Forecast is the default. Per-row choices (marked with a dot) override this.',
+  doi: 'Days of cover to order for: lead time + review + safety (default), or a fixed 60 or 90 days.',
+  safety: 'By class: z x demand spread x square root of lead time (95% for A, 90% for B, 85% for C), never below a floor of 30 / 10 / 7 days by source. Or a fixed number of days.',
+}
+// Every key that must have text (used by the coverage test).
+export const REQUIRED_INFO = [
+  ...Object.keys(STATUS_INFO).map(k => ['status', k]),
+  ...['criticalNow', 'salesAtRisk30', 'lost90', 'toOrderNow', 'overstock', 'forecast90', 'healthMatrix', 'topCritical', 'whyBelow'].map(k => ['kpi', k]),
+]
+export const infoFor = (group, key) => ({ status: STATUS_INFO, kpi: KPI_INFO, rate: RATE_INFO, col: COL_INFO, control: CONTROL_INFO })[group]?.[key] || ''

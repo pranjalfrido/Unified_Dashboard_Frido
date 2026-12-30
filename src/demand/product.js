@@ -1,0 +1,181 @@
+// Product roll-up, health matrix, KPIs, calendar, lists, trends. Pure; reads plan rows (plan.js) and payload skus.
+import { RULES, STATUS_ORDER, HEALTH_BUCKETS } from './rules.js'
+import { addDays, daysBetween, toDateStr } from './plan.js'
+
+const idxCache = new WeakMap()
+const skuIndex = summary => {
+  let m = idxCache.get(summary)
+  if (!m) { m = new Map((summary?.skus || []).map(s => [s.sku, s])); idxCache.set(summary, m) }
+  return m
+}
+const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0)
+const sellable = rows => rows.filter(r => !r.notForSale)
+
+// Demand-weighted availability = Normal demand of variants in stock with cover > 7 days / Normal demand of all variants.
+export function productAvailability(skus, rules = RULES) {
+  const live = (skus || []).filter(s => !s.notForSale)
+  const total = sum(live, s => s.rates?.normal)
+  const stock = sum(live, s => s.stock)
+  if (total <= 0) return { availability: null, effectivelyOos: false, inStockNormal: 0, totalNormal: 0 }
+  const ok = sum(live.filter(s => (s.rates?.normal || 0) > 0 && (s.stock || 0) / s.rates.normal > rules.coverOkDays), s => s.rates.normal)
+  const availability = ok / total
+  return { availability, effectivelyOos: stock > 0 && availability < rules.effectivelyOosAvailability, inStockNormal: ok, totalNormal: total }
+}
+
+export function healthBucket(p) {
+  if (p.status === 'Not for sale') return null
+  if (p.status === 'Critical' || p.effectivelyOos) return 'critical'
+  if (p.rows.some(r => r.lifecycle === 'Fallen star' && !r.notForSale)) return 'fallenStar'
+  if (p.status === 'Order now' || p.status === 'Order soon' || p.status === 'Watch') return 'watch'
+  if (p.status === 'Overstock') return 'overstock'
+  return p.lifecycle === 'Stable' ? 'stable' : 'healthy'
+}
+
+export function rollupProducts(plan, summary) {
+  const idx = skuIndex(summary)
+  const groups = new Map()
+  for (const r of plan.rows) { if (!groups.has(r.product)) groups.set(r.product, []); groups.get(r.product).push(r) }
+  const meta = new Map((summary?.products || []).map(p => [p.key, p]))
+  const out = []
+  for (const [key, rows] of groups) {
+    const live = sellable(rows)
+    const skus = rows.map(r => idx.get(r.sku)).filter(Boolean)
+    const av = productAvailability(skus)
+    const statuses = (live.length ? live : rows).map(r => r.status)
+    const status = statuses.reduce((b, s) => (STATUS_ORDER.indexOf(s) < STATUS_ORDER.indexOf(b) ? s : b), statuses[0])
+    const top = [...(live.length ? live : rows)].sort((a, b) => (idx.get(b.sku)?.rev12m || 0) - (idx.get(a.sku)?.rev12m || 0))[0]
+    const m = meta.get(key)
+    const p = {
+      key, name: m?.name ?? rows[0].subCategory, category: rows[0].category, source: rows[0].source, rows, variants: rows.length > 1 ? rows : [],
+      status, lifecycle: top.lifecycle, abc: top.abc, why: top.why,
+      availability: av.availability, effectivelyOos: av.effectivelyOos,
+      stock: sum(live, r => r.stock), normalDemand: av.totalNormal, planRate: sum(live, r => r.rate),
+      orderCost: sum(live, r => r.orderCost), orderUnits: sum(live, r => r.orderQty), costMissing: live.some(r => r.orderQty > 0 && r.orderCost == null),
+      salesAtRisk30: sum(live, r => r.salesAtRisk30), salesAtRisk: sum(live, r => r.salesAtRisk),
+      flags: [...new Set(rows.flatMap(r => r.flags))],
+    }
+    if (av.effectivelyOos) p.flags.unshift('Effectively out of stock')
+    p.bucket = healthBucket(p)
+    out.push(p)
+  }
+  return out
+}
+
+export function healthMatrix(products) {
+  return HEALTH_BUCKETS.map(b => {
+    const list = products.filter(p => p.bucket === b.bucket)
+    return { ...b, count: list.length, salesAtRisk30: sum(list, p => p.salesAtRisk30), orderCost: sum(list, p => p.orderCost), keys: list.map(p => p.key) }
+  })
+}
+
+export function topCritical(products, n = 5) {
+  return products.filter(p => p.bucket === 'critical').sort((a, b) => b.salesAtRisk30 - a.salesAtRisk30 || b.salesAtRisk - a.salesAtRisk).slice(0, n).map(p => {
+    const worst = [...p.rows].sort((a, b) => (a.availableDays ?? 1e9) - (b.availableDays ?? 1e9))[0]
+    return { key: p.key, name: p.name, source: p.source, salesAtRisk30: p.salesAtRisk30, runsOutDate: worst.runsOutDate, orderBy: worst.orderBy, coverDays: worst.coverDays, lt: worst.lt, availability: p.availability, effectivelyOos: p.effectivelyOos, sku: worst.sku }
+  })
+}
+
+export function summaryKpis(plan, products, summary, today) {
+  const idx = skuIndex(summary)
+  const live = sellable(plan.rows)
+  const nowRows = live.filter(r => (r.status === 'Critical' || r.status === 'Order now') && r.orderQty > 0)
+  const over = live.filter(r => r.status === 'Overstock')
+  const overUnits = r => {
+    const limit = r.source === 'Import' ? RULES.overstockDays.Import : RULES.overstockDays.other
+    return Math.max(0, r.stock + r.putaway - r.rate * limit)
+  }
+  const why = { supply: 0, demand: 0, both: 0 }
+  let lost = 0, lostUnits = 0, f90 = 0, f90Rev = 0
+  for (const r of live) {
+    const s = idx.get(r.sku)
+    if (!s) continue
+    const asp = s.asp || 0
+    lost += (s.lostUnits90 || 0) * asp; lostUnits += s.lostUnits90 || 0
+    f90 += (s.rates?.forecast || 0) * RULES.forecastHorizonDays; f90Rev += (s.rates?.forecast || 0) * RULES.forecastHorizonDays * asp
+    if (s.why) {
+      const sup = ((s.lostUnits90 || 0) / 3) * asp
+      const dem = Math.max(0, (s.rates?.normal || 0) - (s.rates?.now || 0)) * 30 * asp
+      if (s.why === 'supply') why.supply += sup
+      else if (s.why === 'demand') why.demand += dem
+      else why.both += sup + dem
+    }
+  }
+  return {
+    criticalCount: products.filter(p => p.bucket === 'critical').length, criticalSkus: live.filter(r => r.status === 'Critical').length,
+    salesAtRisk30: sum(live, r => r.salesAtRisk30),
+    lostToStockouts90: lost, lostUnits90: lostUnits,
+    toOrderNow: { cost: sum(nowRows, r => r.orderCost), skus: nowRows.length, units: sum(nowRows, r => r.orderQty), costMissing: nowRows.filter(r => r.orderCost == null).length },
+    overstock: { cost: sum(over, r => overUnits(r) * (r.unitCost || 0)), count: over.length, units: sum(over, overUnits) },
+    forecast90: { units: f90, revenue: f90Rev, growthVsLY: summary?.growth?.lastQuarterVsLY ?? null },
+    whyBelowNormal: why,
+    asOf: summary?.asOf ?? null, today: toDateStr(today ?? summary?.asOf ?? new Date()),
+  }
+}
+
+const mondayOf = s => { const d = new Date(Date.parse(toDateStr(s))); const k = (d.getUTCDay() + 6) % 7; return addDays(s, -k) }
+const SOURCES = ['Import', 'Domestic', 'In-house']
+// Order-by calendar: Overdue bucket + the next N weeks (Mon-Sun, starting this week) grouped by source.
+export function orderCalendar(rows, today, weeks = RULES.calendarWeeks) {
+  const start = mondayOf(today)
+  const blank = (weekStart, weekEnd) => ({ weekStart, weekEnd, bySource: { Import: [], Domestic: [], 'In-house': [] }, count: 0, cost: 0 })
+  const overdue = blank(null, null)
+  const cal = Array.from({ length: weeks }, (_, i) => blank(addDays(start, i * 7), addDays(start, i * 7 + 6)))
+  for (const r of rows) {
+    if (r.notForSale || !(r.orderQty > 0) || !r.orderBy) continue
+    const it = { sku: r.sku, product: r.product, name: r.name, source: r.source, orderBy: r.orderBy, qty: r.orderQty, cost: r.orderCost, status: r.status }
+    let slot = null
+    if (r.orderBy < toDateStr(today)) slot = overdue
+    else { const w = Math.floor(daysBetween(start, r.orderBy) / 7); if (w >= 0 && w < weeks) slot = cal[w] }
+    if (!slot) continue
+    ;(slot.bySource[SOURCES.includes(r.source) ? r.source : 'Domestic']).push(it)
+    slot.count++; slot.cost += r.orderCost || 0
+  }
+  return { overdue, weeks: cal }
+}
+
+export function supplyDemandLists(rows, summary) {
+  const idx = skuIndex(summary)
+  const out = { supply: [], demand: [], both: [] }
+  for (const r of sellable(rows)) {
+    const s = idx.get(r.sku)
+    const why = s?.why ?? r.why
+    if (!why || !out[why]) continue
+    out[why].push({
+      sku: r.sku, product: r.product, name: r.name, source: r.source, why, status: r.status, now: s?.rates?.now ?? null, normal: s?.rates?.normal ?? null, best: s?.rates?.best ?? null,
+      stock: r.stock, stockByWh: s?.stockByWh ?? null, lostUnits90: s?.lostUnits90 ?? 0, salesAtRisk30: r.salesAtRisk30, lastAdPush: s?.lastAdPush ?? null,
+      gapRs: Math.max(0, (s?.rates?.normal || 0) - (s?.rates?.now || 0)) * 30 * (s?.asp || 0),
+    })
+  }
+  const key = w => (w === 'supply' ? 'salesAtRisk30' : 'gapRs')
+  for (const w of Object.keys(out)) out[w].sort((a, b) => (b[key(w)] || 0) - (a[key(w)] || 0))
+  return out
+}
+
+export function trendsView(summary, plan, n = 10) {
+  const idx = skuIndex(summary)
+  const heatmap = Object.entries(summary?.seasonality || {}).map(([category, months]) => ({ category, months, amp: Math.max(...months) - Math.min(...months), yoy: summary.seasonalityYoY?.[category] ?? null }))
+  const by = new Map()
+  for (const r of plan?.rows || []) {
+    if (r.notForSale) continue
+    const s = idx.get(r.sku)
+    if (!s || s.yoy30 == null) continue
+    const p = by.get(r.product) || { key: r.product, name: r.name, category: r.category, w: 0, yoyW: 0, rev12m: 0 }
+    const w = Math.max(1, s.rev12m || 0)
+    p.w += w; p.yoyW += s.yoy30 * w; p.rev12m += s.rev12m || 0
+    by.set(r.product, p)
+  }
+  const list = [...by.values()].map(p => ({ key: p.key, name: p.name, category: p.category, yoy30: p.yoyW / p.w, rev12m: p.rev12m })).filter(p => p.rev12m > 0)
+  return {
+    heatmap, growth: summary?.growth ?? null,
+    fastestGrowing: [...list].sort((a, b) => b.yoy30 - a.yoy30).slice(0, n),
+    fastestFalling: [...list].sort((a, b) => a.yoy30 - b.yoy30).slice(0, n),
+  }
+}
+
+export function filterRows(rows, f = {}) {
+  const q = f.search ? String(f.search).toLowerCase() : null
+  return rows.filter(r =>
+    (!f.source || r.source === f.source) && (!f.category || r.category === f.category) && (!f.abc || r.abc === f.abc) &&
+    (!f.lifecycle || r.lifecycle === f.lifecycle) && (!f.status || r.status === f.status) &&
+    (!q || r.sku.toLowerCase().includes(q) || (r.name || '').toLowerCase().includes(q)))
+}

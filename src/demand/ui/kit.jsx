@@ -1,0 +1,256 @@
+/* eslint-disable react-refresh/only-export-components */
+// Shared building blocks for Inventory > Demand planning (all tabs import from here).
+//
+// PROPS CONTRACT
+//   Tab components: default export, props `{ d, phone }`; d = useDemandPlan() (see useDemandPlan.js).
+//   <DpStyle />                         inject the page CSS once (DemandPlanPage already does it).
+//   <Card title sub ctl info className>  white rounded card, equal height inside .dp-grid (stretch). `info` = plain-word text.
+//   <Kpi label value sub tone info onClick sel />  tone: 'bad'|'good'|'warn'|'' ; value is a string/node.
+//   <Info text label />                 round "i": hover (laptop) / tap (phone) shows the plain-word logic.
+//   <Seg value options onChange label /> segmented control; options = [[value,label],...].
+//   <StatusPill status /> / <Pill tone>  status colours: Critical, Order now, Order soon, Watch, OK, Overstock, Not for sale.
+//   <SourceChip source />               Import / Domestic / In-house chip. SOURCE_COL = { Import, Domestic, 'In-house' } colours.
+//   <Skel w h /> <SkelCard rows />      skeleton blocks. useLazyCompute(fn, deps) -> value | null (null until computed after first paint).
+//   <VirtualRows rows rowH height header renderRow minWidth cols />  windowing table body; only visible rows render.
+//                                       windowRange(...) is the pure maths (tested). First column cells use className "dp-sticky".
+//   <ProductLink d k>name</ProductLink> opens the deep-dive for product key k.
+//   <Sheet open onClose title>          phone bottom sheet.
+//   fmt helpers: n0, n1, dateShort, inrShort / inrUnit (re-exported).
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { inrShort, inrUnit, pctText } from '../format.js'
+
+export { inrShort, inrUnit, pctText }
+export const n0 = v => (v == null || !Number.isFinite(Number(v)) ? '–' : Math.round(Number(v)).toLocaleString('en-IN'))
+export const n1 = v => (v == null || !Number.isFinite(Number(v)) ? '–' : (Math.round(Number(v) * 10) / 10).toLocaleString('en-IN'))
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const dateShort = s => { if (!s) return '–'; const [, m, d] = String(s).slice(0, 10).split('-'); return `${Number(d)} ${MON[Number(m) - 1]}` }
+
+export const STATUS_COL = {
+  Critical: ['#b5483b', '#fbeceb'], 'Order now': ['#b4590f', '#fdf0e1'], 'Order soon': ['#8a6d0b', '#fbf5da'],
+  Watch: ['#a8602f', '#fbeee4'], OK: ['#1f5a3d', '#e4f1e9'], Overstock: ['#52606a', '#e9edf0'], 'Not for sale': ['#76807b', '#f0f2f1'],
+}
+export const SOURCE_COL = { Import: ['#2b5fa6', '#e5eefb'], Domestic: ['#a8601a', '#fbeedd'], 'In-house': ['#1f5a3d', '#e4f1e9'] }
+
+export const DP_CSS = `
+.dp{--g:#1f5a3d;--g2:#2f7a55;--g5:#c4dccd;--bad:#b5483b;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;--bg:#f3f6f4;color:var(--tx);font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
+.dp *{box-sizing:border-box}
+.dp-wrap{padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px;max-width:1700px;margin:0 auto}
+.dp.phone .dp-wrap{padding:10px 12px 90px;gap:12px}
+.dp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dp-head h2{margin:0;font-size:22px;font-weight:700}
+.dp-head .sub{font-size:12px;color:var(--mu)}
+.dp-btn{border:1px solid var(--ln);background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--tx)}
+.dp-btn:hover{background:#f6f9f7}.dp-btn.pri{background:var(--g);color:#fff;border-color:var(--g)}
+.dp-btn:focus-visible,.dp-tab:focus-visible,.dp-sel:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.dp-tabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);overflow-x:auto}
+.dp-tab{border:0;background:none;padding:10px 14px;font:inherit;font-size:13.5px;color:#4a5750;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.dp-tab.on{color:var(--g);font-weight:700;border-bottom-color:var(--g)}
+.dp-pills{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.dp-pills .dp-tab{border:1px solid var(--ln);border-radius:999px;padding:6px 14px;background:#fff;font-size:13px}
+.dp-pills .dp-tab.on{background:var(--g);color:#fff;border-color:var(--g)}
+.dp-card{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:18px 20px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
+.dp.phone .dp-card{padding:14px;border-radius:16px}
+.dp-card>.dp-ct{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.dp-card h3{margin:0;font-size:15px;font-weight:700;display:inline}.dp-card .s{font-size:11.5px;color:var(--mu);margin-left:8px}
+.dp-grid{display:grid;gap:16px;align-items:stretch}
+.dp-g3{grid-template-columns:1fr 1.1fr 1fr}.dp-g2{grid-template-columns:1fr 1fr}
+.dp.phone .dp-grid{grid-template-columns:1fr;gap:12px}
+.dp-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:16px 8px;box-shadow:0 8px 24px rgba(15,42,29,.04)}
+.dp.phone .dp-kpis{grid-template-columns:1fr 1fr;gap:10px;background:none;border:0;padding:0;box-shadow:none}
+.dp-kpi{padding:0 16px;border-left:1px solid var(--ln);min-width:0;background:none;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:3px;border-top:0;border-right:0;border-bottom:0}
+.dp-kpi:first-child{border-left:0}
+.dp.phone .dp-kpi{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:12px}
+.dp-kpi .l{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:4px}
+.dp-kpi .v{font-size:24px;font-weight:700;line-height:1.15}.dp.phone .dp-kpi .v{font-size:20px}
+.dp-kpi .sb{font-size:11.5px;color:var(--mu)}
+.dp-kpi.bad .v{color:var(--bad)}.dp-kpi.good .v{color:var(--g)}.dp-kpi.warn .v{color:#b4590f}
+.dp-kpi[role=button]{cursor:pointer}
+.dp-info{display:inline-flex;width:15px;height:15px;border-radius:50%;border:1px solid var(--mu);color:var(--mu);font-size:10px;font-weight:700;font-style:italic;align-items:center;justify-content:center;cursor:help;background:none;padding:0;flex-shrink:0;vertical-align:middle;margin-left:3px;font-family:inherit}
+.dp-tip{position:fixed;z-index:1000;max-width:280px;background:#18221d;color:#fff;border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none}
+.dp-seg{display:inline-flex;background:#eef2ef;border-radius:10px;padding:2px;gap:2px}
+.dp-seg button{border:0;background:none;padding:5px 11px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;color:#4a5750}
+.dp-seg button.on{background:#fff;color:var(--g);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.dp-seg.dark button.on{background:var(--g);color:#fff}
+.dp-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.dp-chip{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700}
+.dp-sk{background:linear-gradient(90deg,#eef2ef,#f7faf8,#eef2ef);background-size:200% 100%;animation:dpsk 1.2s infinite;border-radius:8px}
+@keyframes dpsk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.dp-vs{overflow:auto;border:1px solid var(--ln);border-radius:14px;position:relative;background:#fff}
+.dp-vh{position:sticky;top:0;z-index:3;background:#f8faf9;border-bottom:1px solid var(--ln);display:grid;align-items:center;font-size:11px;letter-spacing:.02em;text-transform:uppercase;color:var(--mu);height:38px}
+.dp-vr{display:grid;align-items:center;border-bottom:1px solid #eef2ef;position:absolute;left:0;right:0;background:#fff}
+.dp-vr:hover{background:#fafcfb}
+.dp-vh>div,.dp-vr>div{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dp-sticky{position:sticky;left:0;background:inherit;z-index:2;border-right:1px solid #eef2ef}
+.dp-vh .dp-sticky{background:#f8faf9}
+.dp-r{text-align:right}
+.dp-list{display:flex;flex-direction:column}
+.dp-li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ef}.dp-li:last-child{border-bottom:0}
+.dp-li .n{font-weight:600;font-size:13px}.dp-li .m{font-size:11.5px;color:var(--mu)}
+.dp-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;text-align:left}.dp-link:hover{color:var(--g);text-decoration:underline}
+.dp-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:900}
+.dp-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;z-index:901;max-height:85vh;overflow:auto}
+.dp-sheet h4{margin:0 0 10px;font-size:15px}
+.dp-in{border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;width:70px;text-align:right;background:#fff;color:inherit}
+.dp-in.ed,.dp-sel.ed{border-color:var(--g);background:#f1f8f4}
+.dp-sel{border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;background:#fff;color:inherit}
+.dp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--g);margin-right:4px;vertical-align:middle}
+.dp-bar{height:9px;border-radius:5px;background:#eef2ef;overflow:hidden}.dp-bar>i{display:block;height:100%;border-radius:5px}
+.dp-note{background:#eef6f1;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.dp-vr.dp-sub{background:#fafcfb}
+.dp-mut{color:var(--mu)}.dp-bad{color:var(--bad)}.dp-good{color:var(--g)}
+`
+
+export function DpStyle() { return <style>{DP_CSS}</style> }
+
+// ── ⓘ ──
+export function Info({ text, label = 'Definition' }) {
+  const [pos, setPos] = useState(null)
+  const ref = useRef(null)
+  const show = useCallback(() => {
+    const r = ref.current?.getBoundingClientRect(); if (!r) return
+    const w = Math.min(280, window.innerWidth - 24)
+    const left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), window.innerWidth - w - 12)
+    const flip = r.bottom + 130 > window.innerHeight
+    setPos({ left, w, top: flip ? null : r.bottom + 6, bottom: flip ? window.innerHeight - r.top + 6 : null })
+  }, [])
+  const hide = useCallback(() => setPos(null), [])
+  useEffect(() => {
+    if (!pos) return undefined
+    const close = e => { if (!ref.current?.contains(e.target)) setPos(null) }
+    const key = e => { if (e.key === 'Escape') setPos(null) }
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', key); window.addEventListener('scroll', hide, true)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key); window.removeEventListener('scroll', hide, true) }
+  }, [pos, hide])
+  if (!text) return null
+  return (
+    <>
+      <button ref={ref} type="button" className="dp-info" aria-label={label} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
+        onClick={e => { e.stopPropagation(); pos ? hide() : show() }}>i</button>
+      {pos && createPortal(<div role="tooltip" className="dp-tip" style={{ left: pos.left, width: pos.w, top: pos.top ?? undefined, bottom: pos.bottom ?? undefined }}>{text}</div>, document.body)}
+    </>
+  )
+}
+
+export function Card({ title, sub, ctl, info, className = '', children, style }) {
+  return (
+    <section className={`dp-card ${className}`} style={style}>
+      {(title || ctl) && <div className="dp-ct"><div><h3>{title}</h3>{info && <Info text={info} label={`About ${title}`} />}{sub && <span className="s">{sub}</span>}</div>{ctl && <div>{ctl}</div>}</div>}
+      {children}
+    </section>
+  )
+}
+
+export function Kpi({ label, value, sub, tone = '', info, onClick, sel }) {
+  const body = (
+    <>
+      <span className="l">{label}{info && <Info text={info} label={`About ${label}`} />}</span>
+      <span className="v">{value}</span>
+      {sub != null && <span className="sb">{sub}</span>}
+    </>
+  )
+  return onClick
+    ? <div className={`dp-kpi ${tone}`} role="button" tabIndex={0} aria-pressed={sel} onClick={onClick} onKeyDown={e => { if (e.key === 'Enter') onClick() }}>{body}</div>
+    : <div className={`dp-kpi ${tone}`}>{body}</div>
+}
+
+export function Seg({ value, options, onChange, label, dark }) {
+  return (
+    <span className={`dp-seg${dark ? ' dark' : ''}`} role="group" aria-label={label}>
+      {options.map(([v, l]) => <button key={String(v)} type="button" className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>)}
+    </span>
+  )
+}
+
+export function Pill({ children, color = '#18221d', bg = '#eef2ef', title }) { return <span className="dp-pill" title={title} style={{ color, background: bg }}>{children}</span> }
+export function StatusPill({ status }) { const [c, b] = STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b}>{status}</Pill> }
+export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-chip" style={{ color: c, background: b }}>{source}</span> }
+
+export function Skel({ w = '100%', h = 14, style }) { return <div className="dp-sk" aria-hidden="true" style={{ width: w, height: h, ...style }} /> }
+export function SkelCard({ rows = 4, title = true }) {
+  return (
+    <section className="dp-card" aria-busy="true" aria-label="Loading">
+      {title && <Skel w="40%" h={16} style={{ marginBottom: 14 }} />}
+      {Array.from({ length: rows }, (_, i) => <Skel key={i} h={14} w={`${95 - i * 8}%`} style={{ marginBottom: 10 }} />)}
+    </section>
+  )
+}
+
+// Runs fn after the first paint (so a skeleton shows), memoised on deps. Returns null until ready.
+export function useLazyCompute(fn, deps) {
+  const [v, setV] = useState(null)
+  const fnRef = useRef(fn)
+  useEffect(() => { fnRef.current = fn })
+  useEffect(() => {
+    const t = setTimeout(() => setV(fnRef.current()), 0)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return v
+}
+
+// ── windowing maths (pure) ──
+export function windowRange({ scrollTop = 0, viewport = 400, rowH = 44, count = 0, overscan = 6 }) {
+  const last = Math.min(count, Math.ceil((scrollTop + viewport) / rowH) + overscan)
+  const first = Math.min(last, Math.max(0, Math.floor(scrollTop / rowH) - overscan))
+  return { first, last, total: count * rowH }
+}
+
+// cols = CSS grid-template-columns string. header = array of nodes (one per column). renderRow(row, index) -> array of nodes (one per column).
+export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, renderRow, minWidth = 900, rowKey, rowClass }) {
+  const ref = useRef(null)
+  const [st, setSt] = useState({ top: 0, vp: height })
+  useLayoutEffect(() => { if (ref.current) setSt(s => ({ ...s, vp: ref.current.clientHeight || height })) }, [height])
+  const onScroll = useCallback(e => { const top = e.currentTarget.scrollTop; setSt(s => (Math.abs(s.top - top) < 1 ? s : { ...s, top })) }, [])
+  const { first, last, total } = windowRange({ scrollTop: st.top, viewport: st.vp, rowH, count: rows.length })
+  const out = []
+  for (let i = first; i < last; i++) {
+    const r = rows[i]
+    out.push(<div key={rowKey ? rowKey(r, i) : i} className={`dp-vr ${rowClass ? rowClass(r, i) : ''}`} style={{ top: i * rowH, height: rowH, gridTemplateColumns: cols }}>
+      {renderRow(r, i).map((c, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{c}</div>)}</div>)
+  }
+  return (
+    <div className="dp-vs" ref={ref} style={{ height }} onScroll={onScroll} role="table">
+      <div style={{ minWidth }}>
+        <div className="dp-vh" role="row" style={{ gridTemplateColumns: cols }}>{header.map((h, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{h}</div>)}</div>
+        <div style={{ position: 'relative', height: total }}>{out}</div>
+      </div>
+    </div>
+  )
+}
+
+export function ProductLink({ d, k, children }) { return <button type="button" className="dp-link" onClick={() => d.openProduct(k)}>{children}</button> }
+
+export function Sheet({ open, onClose, title, children }) {
+  if (!open) return null
+  return createPortal(
+    <>
+      <div className="dp-sheet-bg" onClick={onClose} />
+      <div className="dp dp-sheet phone" role="dialog" aria-label={title}><DpStyle /><h4>{title}</h4>{children}</div>
+    </>, document.body)
+}
+
+
+// Simple read-only table. cols = [{ h, info, w:'minmax(80px,1fr)', align:'r', render(row,i) }]. Desktop = VirtualRows, phone = list of phoneRow(row) (first `limit`, then "Show more").
+export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 25, minWidth, rowKey, empty = 'Nothing here.' }) {
+  const [more, setMore] = useState(limit)
+  if (!rows.length) return <div className="dp-mut" style={{ padding: '14px 0' }}>{empty}</div>
+  if (phone && phoneRow) {
+    return (
+      <div className="dp-list">
+        {rows.slice(0, more).map((r, i) => <div key={rowKey ? rowKey(r, i) : i} className="dp-li">{phoneRow(r, i)}</div>)}
+        {rows.length > more && <button type="button" className="dp-btn" style={{ marginTop: 10 }} onClick={() => setMore(m => m + limit)}>Show more ({rows.length - more})</button>}
+      </div>
+    )
+  }
+  const h = height || Math.min(rows.length * rowH + 40, 420)
+  return (
+    <VirtualRows rows={rows} rowH={rowH} height={h} rowKey={rowKey} minWidth={minWidth || cols.length * 90}
+      cols={cols.map(c => c.w || 'minmax(80px,1fr)').join(' ')}
+      header={cols.map((c, j) => <span key={j} className={c.align === 'r' ? 'dp-r' : ''} style={{ display: 'block' }}>{c.h}{c.info && <Info text={c.info} label={`About ${c.h}`} />}</span>)}
+      renderRow={(r, i) => cols.map((c, j) => <span key={j} className={c.align === 'r' ? 'dp-r' : ''} style={{ display: 'block' }}>{c.render(r, i)}</span>)} />
+  )
+}
+
+export const DemandCtx = createContext(null)
+export const useD = () => useContext(DemandCtx)

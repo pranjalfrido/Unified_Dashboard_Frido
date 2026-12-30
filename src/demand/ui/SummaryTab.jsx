@@ -1,0 +1,88 @@
+// View 1: Summary (management). KPIs, health matrix, top critical products, why sales are below normal.
+import { useMemo } from 'react'
+import { summaryKpis, healthMatrix, topCritical } from '../index.js'
+import { Card, Kpi, ProductLink, SourceChip, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
+import { KPI_INFO } from './infoText.js'
+
+const BOX = { critical: ['#fbeceb', '#b5483b'], watch: ['#fbf1e1', '#b4590f'], healthy: ['#e4f1e9', '#1f5a3d'], fallenStar: ['#fbeee4', '#a8602f'], stable: ['#eef2ef', '#33423a'], overstock: ['#e9edf0', '#52606a'] }
+const HINT = { critical: 'falling cover · rising demand', watch: 'low cover · steady demand', healthy: 'cover in range', fallenStar: 'in stock · demand dropped >40%', stable: 'steady demand · good cover', overstock: '>180 days cover' }
+
+function WhyBar({ label, sub, v, max, color }) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b>{label}</b><b>{inrShort(v)}</b></div>
+      <div className="dp-bar" style={{ margin: '4px 0' }}><i style={{ width: `${max > 0 ? Math.max(2, (v / max) * 100) : 0}%`, background: color }} /></div>
+      <div className="dp-mut" style={{ fontSize: 11.5 }}>{sub}</div>
+    </div>
+  )
+}
+
+export default function SummaryTab({ d, phone }) {
+  const { plan, products, summary, today, access } = d
+  const k = useMemo(() => summaryKpis(plan, products, summary, today), [plan, products, summary, today])
+  const matrix = useMemo(() => healthMatrix(products), [products])
+  const top = useMemo(() => topCritical(products, phone ? 3 : 5, today), [products, today, phone])
+  const fallen = useMemo(() => {
+    const list = products.filter(p => p.bucket === 'fallenStar')
+    const ex = list.map(p => p.rows.find(r => r.lifecycle === 'Fallen star')).filter(Boolean)[0]
+    const s = ex && summary.skus.find(x => x.sku === ex.sku)
+    return { n: list.length, ex, s }
+  }, [products, summary])
+  const why = k.whyBelowNormal
+  const wmax = Math.max(why.supply, why.demand, why.both, 1)
+  const open = bucket => { d.setPlannerFilter({ bucket }); d.goTab('planner') }
+  const gr = k.forecast90.growthVsLY
+  const cost = access.cost
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <div className="dp-kpis">
+        <Kpi tone="bad" label="Critical now" value={`${n0(k.criticalCount)} products`} sub="A/B items that run out before a new order can arrive" info={KPI_INFO.criticalNow} onClick={() => open('critical')} />
+        <Kpi label="Sales at risk · next 30 days" value={inrShort(k.salesAtRisk30)} sub="forecast × days without stock" info={KPI_INFO.salesAtRisk30} />
+        <Kpi label="Lost to stock-outs · last 90 days" value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" info={KPI_INFO.lost90} />
+        <Kpi tone="warn" label="To order now" value={cost ? inrShort(k.toOrderNow.cost) : `${n0(k.toOrderNow.units)} units`} sub={`${n0(k.toOrderNow.skus)} SKUs${cost ? ` · ${n0(k.toOrderNow.units)} units at cost` : ''}`} info={KPI_INFO.toOrderNow} />
+        <Kpi label="Overstock" value={cost ? inrShort(k.overstock.cost) : `${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days of cover`} info={KPI_INFO.overstock} />
+        <Kpi tone="good" label="Forecast · next 90 days" value={inrShort(k.forecast90.revenue)} sub={`gross${gr != null ? ` · ${gr >= 0 ? '+' : ''}${pctText(gr)} vs same quarter LY` : ''}`} info={KPI_INFO.forecast90} />
+      </div>
+      <div className="dp-grid dp-g3">
+        <Card title="Health matrix" sub="products by stock cover and demand trend" info={KPI_INFO.healthMatrix}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, flex: 1 }}>
+            {matrix.map(m => {
+              const [bg, fg] = BOX[m.bucket] || BOX.stable
+              return (
+                <button key={m.bucket} type="button" onClick={() => open(m.bucket)} style={{ background: bg, border: 0, borderRadius: 12, padding: '10px 12px', textAlign: 'left', cursor: 'pointer', color: '#18221d', font: 'inherit', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 92 }}>
+                  <span><b style={{ color: fg, fontSize: 12.5 }}>{m.label}</b><br /><span className="dp-mut" style={{ fontSize: 11 }}>{HINT[m.bucket] || m.hint}</span></span>
+                  <span style={{ fontSize: 26, fontWeight: 700, color: fg }}>{n0(m.count)}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>Click a box to filter the Order planner.</div>
+        </Card>
+        <Card title="Top critical products" ctl={<button type="button" className="dp-link dp-good" onClick={() => d.goTab('critical')}>All {k.criticalCount} →</button>} info={KPI_INFO.topCritical}>
+          {top.length === 0 && <div className="dp-mut">No critical products.</div>}
+          <div className="dp-list">
+            {top.map(t => (
+              <div key={t.key} className="dp-li">
+                <div style={{ minWidth: 0 }}>
+                  <div className="n"><ProductLink d={d} k={t.key}>{t.name}</ProductLink></div>
+                  <div className="m"><SourceChip source={t.source} /> {t.effectivelyOos ? 'effectively out of stock' : `runs out ${dateShort(t.runsOutDate)}`} · order by {t.orderBy ? dateShort(t.orderBy) : '–'}</div>
+                </div>
+                <b className="dp-bad">{inrShort(t.salesAtRisk30)}</b>
+              </div>
+            ))}
+          </div>
+          <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 'auto', paddingTop: 8 }}>₹ = sales at risk in the next 30 days</div>
+        </Card>
+        <Card title="Why sales are below normal" sub="last 30 days" info={KPI_INFO.whyBelow}>
+          <WhyBar label="Supply-limited" sub="no stock, or stock in the wrong warehouse → Supply team" v={why.supply} max={wmax} color="#b5483b" />
+          <WhyBar label="Demand-limited" sub="in stock but selling below normal → Marketing / Category" v={why.demand} max={wmax} color="#d4a017" />
+          <WhyBar label="Both" sub="short on stock and demand" v={why.both} max={wmax} color="#76807b" />
+          <div className="dp-note" style={{ marginTop: 'auto' }}>
+            {fallen.n} “fallen star{fallen.n === 1 ? '' : 's'}” {fallen.n === 1 ? 'is' : 'are'} in stock but selling 40%+ below normal{fallen.ex && fallen.s ? `, e.g. ${fallen.ex.name} (now ${(fallen.s.rates.now ?? 0).toFixed(1)}/day, normal ${(fallen.s.rates.normal ?? 0).toFixed(1)}).` : '.'} Not a stock problem: they need a push.
+          </div>
+        </Card>
+      </div>
+      {summary.warnings?.length > 0 && <div className="dp-mut" style={{ fontSize: 11.5 }}><Info text={summary.warnings.join(' · ')} label="Data notes" /> {summary.warnings.length} data note{summary.warnings.length > 1 ? 's' : ''}: {summary.warnings[0]}</div>}
+    </div>
+  )
+}

@@ -1,0 +1,61 @@
+# Demand plan payload (contract between scripts/generate-demand-plan.mjs, /api/demand-plan and src/demand/*)
+
+Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product=<productKey>`. Session + `inventory:demand` required.
+Money fields marked [COST] are removed by the API for people without the Inventory cost access; [PNL] (CM1/CM2) without P&L access.
+
+## summary.json
+```
+{
+  asOf: 'YYYY-MM-DD',            // last day of sales included
+  stockAsOf: 'ISO',              // stock snapshot time
+  generatedAt: 'ISO',
+  firstSalesDate, firstStockDate,
+  sourceDefaults: { Import:{lt:75,review:30,floorDays:30}, Domestic:{lt:25,review:14,floorDays:10}, 'In-house':{lt:10,review:7,floorDays:7} },   // proposed, flagged
+  seasonality: { '<category>': [12 numbers, Jan..Dec, 1.00 = avg month], ... },  // from in-stock demand, 2+ yrs
+  seasonalityYoY: { '<category>': number },
+  growth: { last30VsLY, lastQuarterVsLY, avgMonthlyGrowth12m, inStockDaysShare90 },
+  warnings: [ 'Lead_Time blank for 212 SKUs: source default used', ... ],
+  products: [ { key, name, category, subCategory, source, skuIdx: [indices into skus] } ],   // key = category::subCategory (same as Inventory/Target plan product)
+  skus: [ {
+    sku, product (key), name, category, subCategory, source,        // source: Import|Domestic|In-house|null
+    size, colour, attrFrom: 'master'|'shopify'|'sku',
+    vendor, carton, moq,                                              // null when unknown
+    lt, ltFrom: 'master'|'default',
+    stock, putaway, openPo, backlog,                                  // units (live warehouses only for stock)
+    stockByWh: { PNQ: n, ... },
+    channels90: { D2C: n, Amazon: n, ... },                           // units last 90d
+    rates: { now, normal, best, forecast, forecastLow, forecastHigh },// units/day, in-stock days only
+    best: { w7:{rate,start,end,adSpend}, w15:{...}, w30:{...} },
+    sigma,                                                            // std dev of daily demand (in-stock days)
+    abc: 'A'|'B'|'C', xyz: 'X'|'Y'|'Z', rev12m,
+    lifecycle: 'New'|'Growing'|'Stable'|'Seasonal'|'Declining'|'Fallen star'|'Dormant',
+    why: 'supply'|'demand'|'both'|null,
+    trend,                                                            // Now/Normal - 1 (damped in forecast)
+    yoy30, yoyQ,
+    firstSale, lastSale, lastGrn, lastGrnQty,
+    inStockDays90, soldWhileOos90, lostUnits90,                       // inferred pre-orders / lost sales on zero-stock days
+    asp, unitCost [COST], cm1PerUnit [PNL], cm2PerUnit [PNL],        // at current price
+    mrp, priceNow, priceMax, discountPct,
+    elasticity: { value, nSteps, estimated: true|false },
+    lastAdPush: { start, end, adSpend } | null,
+    notForSale: bool,
+    slowDead: 'Slow'|'Dead'|null, lastSaleDays, doi
+  } ]
+}
+```
+## history/<productKey>.json
+```
+{ key, weeks: [ { w: 'YYYY-MM-DD' (Monday), units, oosDays, inStockDays, soldWhileOos, price } ... since first sale ],
+  channels90: {...}, warehouses: {...}, lastGrn: { date, qty }, adPushes: [ {start,end,adSpend} ] }
+```
+
+## Additions made by scripts/generate-demand-plan.mjs (30 Dec 2026; additive, nothing above changed)
+- `products[].slug`: the file name of the product's history (`history/<slug>.json.gz`); `/api/demand-plan?part=history&product=<slug>` uses it. Slugs match `^[a-z0-9][a-z0-9_-]{0,120}$`.
+- `skus[].openPoEta`: earliest delivery date of the SKU's open POs (Unicommerce), or null. Optional; `openPo` = pending qty of APPROVED / CREATED / AMENDED POs created in the last 180 days.
+- `skus[].costFrom`: `rate-card` | `dim_product` | `po-price+band` | `master+band` | null (where `unitCost` came from). `cm1PerUnit` / `cm2PerUnit` are estimates (see summary.warnings).
+- `skus[].lt` is a number; `skus[].stockByWh` keys are the facility `Location` codes (BLR, PNQ, ...).
+- `skus[].slowDead` is 'Slow' | 'Dead' | null for SKUs with stock; `doi` = stock / 30-day demand rate (stock units when nothing sells).
+- `growth.likeForLikeSkus`, `growth.unitsLast30VsLY`: `last30VsLY` / `lastQuarterVsLY` are like-for-like (SKUs with >= 10 eligible days in both windows, sum of per-day rates); `unitsLast30VsLY` is plain total demand-channel units vs the same 30 days last year (includes new SKUs).
+- `sourceDefaults.proposed: true`. `seasonality` only has categories with 18+ complete months (others: use 1.0).
+- `skus[].product` equals `products[].key`; SKUs with no `source` in the item master are planned with Domestic defaults (`source: null`).
+- history `weeks[].oosDays` / `inStockDays` are the MAX across the product's variants for that week; `units`, `soldWhileOos` are sums; `price` is the unit-weighted ASP inc GST.

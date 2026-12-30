@@ -1,0 +1,86 @@
+name: Precompute Demand Plan
+
+# Inventory > Demand planning: nightly READ-ONLY build (scripts/generate-demand-plan.mjs).
+# Writes api/data/demand/summary.json.gz + api/data/demand/history/<product>.json.gz, served only through the authenticated
+# /api/demand-plan. ~3.6 GB of BigQuery per run (every query is dry-run first; the script aborts above 3 GB per query / 8 GB per run).
+# Commits ONLY api/data/demand/ (nothing else), with bounded retries like precompute-inventory.yml.
+
+on:
+  schedule:
+    - cron: '0 21 * * *'    # 02:30 IST, off hours; after the 21:00 UTC inventory run has refreshed the stock snapshot
+  workflow_dispatch:
+
+concurrency:
+  group: precompute-demand
+  cancel-in-progress: false
+
+jobs:
+  precompute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Write GCP service account key
+        run: echo '${{ secrets.GCP_SA_KEY }}' > sa_key.json
+
+      # Generated outside the work tree: the commit step below resets the tree to origin/main on every attempt.
+      - name: Generate demand plan (read-only BigQuery)
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: node scripts/generate-demand-plan.mjs --out /tmp/demand_generated
+
+      # Bounded: each fetch/push is capped, a push that fails because main moved is redone from the fresh origin/main (3 tries).
+      # Skipped when nothing but the build timestamps changed. Only api/data/demand/ is ever added.
+      - name: Commit and push api/data/demand
+        timeout-minutes: 15
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -f sa_key.json
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}
+          git config http.lowSpeedLimit 1000
+          git config http.lowSpeedTime 60
+          MAX_TRIES=3
+          ok=0
+          SECONDS=0
+          for try in $(seq 1 $MAX_TRIES); do
+            if [ "$SECONDS" -gt 600 ]; then echo "::warning::push step used $SECONDS s, no further attempt"; break; fi
+            echo "--- push attempt $try of $MAX_TRIES"
+            if ! timeout 300 git fetch origin main; then echo "::warning::git fetch timed out or failed (attempt $try)"; sleep $((try * 10)); continue; fi
+            git reset --hard origin/main
+            if node -e "
+              const fs=require('fs'),z=require('zlib');
+              const rd=f=>{try{const j=JSON.parse(z.gunzipSync(fs.readFileSync(f)));delete j.generatedAt;delete j.stockAsOf;return JSON.stringify(j)}catch{return null}};
+              process.exit(rd('/tmp/demand_generated/summary.json.gz')===rd('api/data/demand/summary.json.gz')?0:1)"; then
+              echo "Only timestamps changed: nothing to commit"; ok=1; break
+            fi
+            mkdir -p api/data/demand
+            rm -rf api/data/demand/history
+            cp /tmp/demand_generated/summary.json.gz api/data/demand/summary.json.gz
+            cp -r /tmp/demand_generated/history api/data/demand/history
+            cp /tmp/demand_generated/build-stats.json api/data/demand/build-stats.json
+            git add -A api/data/demand
+            git diff --cached --quiet && { echo "No changes"; ok=1; break; }
+            git commit -q -m "chore: update demand plan data"
+            echo "pushing: $(git show --stat --format= HEAD | tail -1)"
+            if timeout 300 git push origin main; then ok=1; break; fi
+            echo "::warning::push attempt $try failed: main moved or the transfer stalled"
+            sleep $((try * 5))
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error title=Demand plan NOT pushed::push failed after $MAX_TRIES tries. The files on main are from the previous successful run. Re-run the workflow."
+            exit 1
+          fi

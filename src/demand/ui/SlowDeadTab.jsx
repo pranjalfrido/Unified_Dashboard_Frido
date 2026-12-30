@@ -1,0 +1,102 @@
+// Slow & dead stock: same rules as Inventory Health (computed in the nightly build), clearance prices checked against CM1 floor / CM2 >= 0.
+import { useMemo, useState } from 'react'
+import { RULES, slowDeadRollup, slowDeadRows, marginAt, BELOW_FLOOR_TEXT } from '../index.js'
+import { exportCSV } from '../../utils.js'
+import { Card, Kpi, Info, Seg, Pill, SkelCard, ProductLink, VirtualRows, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
+import { variantLabel, pctSigned, VariantCss } from './variantUi.jsx'
+import { INFO2 } from './infoText2.js'
+
+const KIND = { Slow: ['#8a6d0b', '#fbf5da'], Dead: ['#b5483b', '#fbeceb'] }
+const actionOf = (kind, c) => (c?.belowFloor ? BELOW_FLOOR_TEXT : c?.price == null ? (c?.note || '–') : kind === 'Dead' ? 'Marketplace deal or bundle' : 'Discount + ads push')
+
+export default function SlowDeadTab({ d, phone }) {
+  const [kind, setKind] = useState('all')
+  const [open, setOpen] = useState(() => new Set())
+  const roll = useLazyCompute(() => (d.summary ? slowDeadRollup(d.summary.skus) : null), [d.summary])
+  const skuBy = useMemo(() => new Map((d.summary?.skus || []).map(s => [s.sku, s])), [d.summary])
+  const cost = d.access?.cost, margin = d.access?.margin
+  const view = useMemo(() => {
+    if (!roll) return { rows: [], clearRev: 0, clearUnits: 0 }
+    let clearRev = 0, clearUnits = 0
+    for (const r of roll.rows) if (r.clearance?.price != null && !r.clearance.belowFloor) { clearRev += r.units * r.clearance.price; clearUnits += r.units }
+    const rows = []
+    for (const p of roll.products) {
+      if (kind !== 'all' && p.kind !== kind) continue
+      const pr = kind === 'all' ? p.rows : p.rows.filter(r => r.kind === kind)
+      if (!pr.length) continue
+      rows.push({ t: 'p', p, pr })
+      if (open.has(p.key)) for (const r of pr) rows.push({ t: 'v', r, p })
+    }
+    return { rows, clearRev, clearUnits }
+  }, [roll, kind, open])
+  if (!roll) return <><SkelCard rows={1} title={false} /><SkelCard rows={8} /></>
+  const toggle = k => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const T = roll.totals
+
+  const clearCell = (c, price) => {
+    if (c?.price == null) return <span className={c?.belowFloor ? 'dp-warn' : 'dp-mut'}>{c?.belowFloor ? 'Below floor' : '–'}</span>
+    return <b>{price ? pctSigned(c.price / price - 1) : '–'} <span className="dp-mut" style={{ fontWeight: 400 }}>₹{n0(c.price)}</span></b>
+  }
+  const header = phone
+    ? ['Product / variant', 'Status', 'Stock', 'Clearance']
+    : ['Product / variant', 'Status', 'Stock', cost && '₹ at cost', <>Cover<Info text={INFO2.sdCover} /></>, 'Last sale', 'Last GRN', <>Clearance<Info text={INFO2.sdClearPrice} /></>, margin && <>CM1 / CM2<Info text={INFO2.sdAfter} /></>, 'Action'].filter(x => x !== false && x !== undefined)
+  const cols = phone ? 'minmax(160px,2fr) 70px 70px 120px' : `minmax(230px,2.2fr) 78px 80px ${cost ? '96px ' : ''}78px 84px 84px 150px ${margin ? '110px ' : ''}minmax(200px,1.6fr)`
+  const pill = k => <Pill color={KIND[k][0]} bg={KIND[k][1]}>{k}</Pill>
+  const renderRow = row => {
+    if (row.t === 'p') {
+      const { p, pr } = row
+      const units = pr.reduce((a, r) => a + r.units, 0)
+      const priced = pr.filter(r => r.clearance?.price != null && !r.clearance.belowFloor)
+      const pu = priced.reduce((a, r) => a + r.units, 0)
+      const avgDisc = pu ? priced.reduce((a, r) => a + r.units * (r.clearance.price / (r.priceNow || r.clearance.price) - 1), 0) / pu : null
+      const doi = pr.map(r => r.doi).filter(x => x != null)
+      const lastSale = pr.map(r => r.lastSale).filter(Boolean).sort().pop()
+      const nBelow = pr.filter(r => r.clearance?.belowFloor).length
+      const cells = [
+        <span key="a" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <button type="button" className="dp-btn" style={{ padding: '0 6px', lineHeight: '18px' }} aria-expanded={open.has(p.key)} aria-label={`Toggle variants of ${p.name}`} onClick={() => toggle(p.key)}>{open.has(p.key) ? '–' : '+'}</button>
+          <span><ProductLink d={d} k={p.key}>{p.name}</ProductLink><div className="dp-mut" style={{ fontSize: 11 }}>{p.category} · {pr.length} variant{pr.length > 1 ? 's' : ''}</div></span></span>,
+        pill(p.kind), n0(units),
+      ]
+      if (phone) return [...cells, avgDisc != null ? <b>{pctSigned(avgDisc)}</b> : nBelow ? <span className="dp-warn">Below floor</span> : '–']
+      const out = [...cells]
+      if (cost) out.push(p.costMissing ? `${inrShort(p.cost)}*` : inrShort(p.cost))
+      out.push(doi.length ? `${n0(Math.min(...doi))}d` : '–', lastSale ? dateShort(lastSale) : '–', p.lastGrn ? dateShort(p.lastGrn) : '–',
+        avgDisc != null ? <b>{pctSigned(avgDisc)} <span className="dp-mut" style={{ fontWeight: 400 }}>avg</span></b> : nBelow ? <span className="dp-warn">Below floor</span> : '–')
+      if (margin) out.push('–')
+      out.push(<span className="dp-mut">{nBelow ? `${nBelow} below floor` : 'all variants'}</span>)
+      return out
+    }
+    const { r } = row
+    const s = skuBy.get(r.sku)
+    const m = r.clearance?.price != null && s ? marginAt(s, r.clearance.price) : null
+    const cells = [<span key="v" style={{ paddingLeft: 30 }}>{variantLabel(r.size || r.colour ? r : { sku: r.sku })}<div className="dp-mut" style={{ fontSize: 11 }}>{r.sku}</div></span>, pill(r.kind), n0(r.units)]
+    if (phone) return [...cells, clearCell(r.clearance, r.priceNow)]
+    const out = [...cells]
+    if (cost) out.push(r.cost != null ? inrShort(r.cost) : '–')
+    out.push(r.doi != null ? `${n0(r.doi)}d` : '–', r.lastSale ? dateShort(r.lastSale) : '–', r.lastGrn ? dateShort(r.lastGrn) : '–', clearCell(r.clearance, r.priceNow))
+    if (margin) out.push(m ? `${m.cm1Pct != null ? Math.round(m.cm1Pct * 100) + '%' : '–'} / ${m.cm2 != null ? '₹' + n0(m.cm2) : '–'}` : '–')
+    out.push(<span className={r.clearance?.belowFloor ? 'dp-warn' : 'dp-mut'} title={r.clearance?.note}>{actionOf(r.kind, r.clearance)}{r.handledInVariantBalance ? ' (see Variant balance)' : ''}</span>)
+    return out
+  }
+  return (
+    <>
+      <VariantCss />
+      <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: 'repeat(4,1fr)' }}>
+        <Kpi label="Slow-moving" value={`${n0(T.slow.skus)} SKUs`} sub={cost ? `${inrShort(T.slow.cost)} at cost · same rule as Inventory Health` : 'same rule as Inventory Health'} info={INFO2.sdSlow} />
+        <Kpi label="Dead stock" value={`${n0(T.dead.skus)} SKUs`} tone="bad" sub={cost ? `${inrShort(T.dead.cost)} at cost · no sale in 90 days` : 'no sale in 90 days'} info={INFO2.sdDead} />
+        <Kpi label="Clear with suggested prices" value={margin ? `${inrShort(view.clearRev)} revenue` : '–'} tone="good" sub={margin ? `${n0(view.clearUnits)} units · CM2 stays at or above 0` : 'needs P&L access'} info={INFO2.sdClear} />
+        <Kpi label="Not for sale (separate)" value={`${n0(T.notForSale.units)} units`} sub="spare parts, raw materials" info={INFO2.sdNfs} />
+      </div>
+      <Card title="Slow & dead stock" sub="rolled up product → variant · expand with +" info={INFO2.sdSlow}
+        ctl={<span style={{ display: 'inline-flex', gap: 8 }}><Seg value={kind} onChange={setKind} label="Filter" options={[['all', 'All'], ['Slow', 'Slow'], ['Dead', 'Dead']]} />
+          <button type="button" className="dp-btn" onClick={() => exportCSV(slowDeadRows(roll, { withCost: cost }), 'slow_dead_stock.csv')}>Export</button></span>}>
+        {view.rows.length ? (
+          <VirtualRows rows={view.rows} rowH={phone ? 54 : 50} height={phone ? 460 : 540} cols={cols} header={header} minWidth={phone ? 460 : 1180}
+            rowKey={r => (r.t === 'p' ? `p${r.p.key}` : `v${r.r.sku}`)} rowClass={r => (r.t === 'v' ? 'dp-subrow' : '')} renderRow={renderRow} />
+        ) : <div className="dp-mut">No slow or dead stock in this view.</div>}
+        <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>{cost && '* some variants have no unit cost. '}Clearance prices respect the CM1 floor ({Math.round(RULES.cm1Floor * 100)}%) and CM2 ≥ 0. Not-for-sale items are excluded.</div>
+      </Card>
+    </>
+  )
+}

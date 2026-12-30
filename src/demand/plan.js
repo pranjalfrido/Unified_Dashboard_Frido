@@ -1,0 +1,158 @@
+// Order maths (DEMAND_PLAN §5). Pure and memoised per (sku object, effective controls). Every input is editable via controls.
+import { RULES } from './rules.js'
+import { planningRate } from './rates.js'
+
+// ── dates (UTC, 'YYYY-MM-DD') ──
+export const toDateStr = d => (typeof d === 'string' ? d.slice(0, 10) : new Date(d).toISOString().slice(0, 10))
+export const addDays = (s, n) => new Date(Date.parse(toDateStr(s)) + Math.round(n) * 864e5).toISOString().slice(0, 10)
+export const daysBetween = (a, b) => Math.round((Date.parse(toDateStr(b)) - Date.parse(toDateStr(a))) / 864e5)
+
+// ── controls ──
+export function defaultControls() {
+  return {
+    method: 'forecast', customRate: null,
+    doiRule: 'auto', fixedDoi: 60,
+    safetyRule: 'statistical', fixedSafetyDays: 14,
+    review: { ...RULES.reviewDays }, floorDays: { ...RULES.floorDays }, defaultLt: { ...RULES.defaultLeadTime }, z: { ...RULES.z },
+    ltExtraDays: 0,
+    overrides: {}, productOverrides: {},
+  }
+}
+const clean = patch => Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
+export const withGlobal = (c, patch) => ({ ...c, ...patch })
+export const withSkuOverride = (c, sku, patch) => {
+  const next = { ...(c.overrides?.[sku] || {}), ...patch }
+  for (const k of Object.keys(next)) if (next[k] === null && k !== 'customRate') delete next[k]
+  return { ...c, overrides: { ...(c.overrides || {}), [sku]: next } }
+}
+export const clearSkuOverride = (c, sku) => { const o = { ...(c.overrides || {}) }; delete o[sku]; return { ...c, overrides: o } }
+export const withProductOverride = (c, key, patch) => ({ ...c, productOverrides: { ...(c.productOverrides || {}), [key]: { ...(c.productOverrides?.[key] || {}), ...clean(patch) } } })
+export const effectiveControls = (c, sku) => ({ ...c, ...(c.productOverrides?.[sku.product] || {}), ...(c.overrides?.[sku.sku] || {}) })
+
+const globalHashCache = new WeakMap()
+function globalHash(c) {
+  let h = globalHashCache.get(c)
+  if (!h) { const g = { ...c }; delete g.overrides; delete g.productOverrides; h = JSON.stringify(g); globalHashCache.set(c, h) }
+  return h
+}
+export const controlsHash = c => `${globalHash(c)}|${JSON.stringify(c.productOverrides || {})}|${JSON.stringify(c.overrides || {})}`
+
+const srcKey = s => (s === 'Import' || s === 'In-house' ? s : 'Domestic')
+const finite = x => Number.isFinite(x)
+const num = x => (x === null || x === undefined || x === '' ? null : Number.isFinite(Number(x)) ? Number(x) : null)
+
+export function safetyStock({ rate, sigma, lt, abc, source, rule = 'statistical', fixedDays = 14, zTable = RULES.z, floorTable = RULES.floorDays, overrideDays = null }) {
+  if (overrideDays != null) return { units: overrideDays * rate, days: overrideDays, floorApplied: false }
+  if (rule === 'fixed') return { units: fixedDays * rate, days: fixedDays, floorApplied: false }
+  const stat = (zTable[abc] ?? zTable.C) * (sigma || 0) * Math.sqrt(Math.max(0, lt))
+  const floor = (floorTable[srcKey(source)] ?? 7) * rate
+  const units = Math.max(stat, floor)
+  return { units, days: rate > 0 ? units / rate : 0, floorApplied: floor >= stat }
+}
+
+export function statusOf(c, rules = RULES) {
+  if (c.notForSale) return 'Not for sale'
+  if (c.rate <= 0) return c.stock + c.putaway > 0 ? 'Overstock' : 'OK'
+  if ((c.abc === 'A' || c.abc === 'B') && c.availableDays < c.lt) return 'Critical'
+  if (c.orderQty > 0 && c.daysToOrderBy <= 0) return 'Order now'
+  if (c.orderQty > 0 && c.daysToOrderBy <= rules.orderSoonDays) return 'Order soon'
+  const limit = c.source === 'Import' ? rules.overstockDays.Import : rules.overstockDays.other
+  if (c.coverDays > limit) return 'Overstock'
+  if (c.lifecycle === 'Fallen star' || c.coverDays < rules.watchCoverLtMult * c.lt) return 'Watch'
+  return 'OK'
+}
+
+const memo = new WeakMap()
+export function planSku(sku, controls, today) {
+  const t = toDateStr(today)
+  const key = `${t}|${globalHash(controls)}|${JSON.stringify(controls.productOverrides?.[sku.product])}|${JSON.stringify(controls.overrides?.[sku.sku])}`
+  let m = memo.get(sku)
+  if (!m) { m = new Map(); memo.set(sku, m) }
+  const hit = m.get(key)
+  if (hit) return hit
+  const row = compute(sku, controls, t)
+  if (m.size > 20) m.clear()
+  m.set(key, row)
+  return row
+}
+
+function compute(sku, controls, today) {
+  const e = effectiveControls(controls, sku)
+  const flags = []
+  const srcMissing = !sku.source
+  const source = sku.source || 'Domestic'
+  if (srcMissing) flags.push('Source unknown: Domestic defaults used')
+  const sk = srcKey(source)
+
+  let lt = num(e.lt) ?? num(sku.lt)
+  const ltFlagged = num(e.lt) == null && (num(sku.lt) == null || sku.ltFrom === 'default')
+  if (lt == null) lt = (controls.defaultLt?.[sk] ?? RULES.defaultLeadTime[sk])
+  if (ltFlagged) flags.push('Lead time from source default')
+  lt += num(controls.ltExtraDays) || 0
+  const review = num(typeof e.review === 'object' ? null : e.review) ?? (controls.review?.[sk] ?? RULES.reviewDays[sk])
+
+  const method = e.method || 'forecast'
+  const rate = planningRate(sku, method, e.customRate)
+  const abc = sku.abc || 'C'
+  const ss = safetyStock({ rate, sigma: sku.sigma, lt, abc, source, rule: e.safetyRule, fixedDays: num(e.fixedSafetyDays) ?? 14, zTable: controls.z, floorTable: controls.floorDays, overrideDays: num(e.safetyDays) })
+  const targetOverride = num(e.targetDoi) ?? (e.doiRule === 'fixed' ? num(e.fixedDoi) : null)
+  const targetDoi = targetOverride ?? lt + review + ss.days
+
+  const stock = sku.stock || 0, putaway = sku.putaway || 0, openPo = sku.openPo || 0, backlog = sku.backlog || 0
+  const available = stock + putaway + openPo - backlog
+  const orderQtyRaw = Math.max(0, rate * targetDoi - available)
+  const carton = num(e.carton) ?? num(sku.carton)
+  if (orderQtyRaw > 0 && !carton) flags.push('Carton size unknown')
+  const orderQty = orderQtyRaw > 0 ? (carton > 1 ? Math.ceil(orderQtyRaw / carton - 1e-9) * carton : Math.ceil(orderQtyRaw - 1e-9)) : 0
+  const unitCost = sku.unitCost ?? null
+  if (orderQty > 0 && unitCost == null) flags.push('Unit cost missing')
+  const orderCost = unitCost != null ? orderQty * unitCost : null
+
+  const availableDays = rate > 0 ? Math.max(0, available / rate) : Infinity
+  const stockoutDays = rate > 0 ? Math.max(0, (stock - backlog) / rate) : Infinity
+  const coverDays = rate > 0 ? (stock + putaway) / rate : stock + putaway > 0 ? Infinity : 0
+  const daysToOrderBy = finite(availableDays) ? Math.floor(availableDays - lt - ss.days) : Infinity
+  const fc = sku.rates?.forecast ?? rate
+  const asp = sku.asp ?? sku.priceNow ?? 0
+  const gap = finite(availableDays) ? Math.max(0, lt - availableDays) : 0
+  const gap30 = finite(availableDays) ? Math.max(0, Math.min(lt, RULES.salesAtRiskHorizonDays) - availableDays) : 0
+  if (openPo > 0) flags.push('Open PO counted without arrival date')
+  if ((sku.soldWhileOos90 || 0) > 0) flags.push('Includes inferred pre-orders')
+
+  const row = {
+    sku: sku.sku, product: sku.product, name: sku.name, category: sku.category, subCategory: sku.subCategory, source, vendor: sku.vendor ?? null,
+    size: sku.size ?? null, colour: sku.colour ?? null,
+    abc, xyz: sku.xyz, lifecycle: sku.lifecycle, why: sku.why ?? null, notForSale: !!sku.notForSale,
+    method, rate, lt, ltFlagged, review, safetyUnits: ss.units, safetyDays: ss.days, safetyFloorApplied: ss.floorApplied, targetDoi, targetOverridden: targetOverride != null,
+    stock, putaway, openPo, backlog, available, availableDays: finite(availableDays) ? availableDays : null, coverDays: finite(coverDays) ? coverDays : null,
+    orderQtyRaw, orderQty, carton: carton ?? null, orderCost,
+    daysToStockout: finite(stockoutDays) ? stockoutDays : null,
+    runsOutDate: finite(stockoutDays) ? addDays(today, Math.floor(stockoutDays)) : null,
+    daysToOrderBy: finite(daysToOrderBy) ? daysToOrderBy : null,
+    orderBy: finite(daysToOrderBy) ? addDays(today, daysToOrderBy) : null,
+    overdue: finite(daysToOrderBy) && daysToOrderBy < 0 && orderQty > 0,
+    gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
+    unitCost, asp, forecastRate: fc,
+    flags,
+  }
+  row.status = statusOf({
+    notForSale: row.notForSale, rate, stock, putaway, abc, availableDays, lt, orderQty, daysToOrderBy, source, coverDays, lifecycle: row.lifecycle,
+  })
+  return row
+}
+
+export function planAll(summary, controls, today, opts = {}) {
+  const t = toDateStr(today)
+  const skus = summary?.skus || []
+  const { prev, changed } = opts
+  const gh = globalHash(controls)
+  const reuse = prev && changed && prev.globalHash === gh && prev.today === t && prev.rows.length === skus.length
+  const rows = new Array(skus.length)
+  const bySku = {}
+  for (let i = 0; i < skus.length; i++) {
+    const s = skus[i]
+    rows[i] = reuse && !changed.has(s.sku) ? prev.rows[i] : planSku(s, controls, t)
+    bySku[s.sku] = rows[i]
+  }
+  return { rows, bySku, controlsHash: controlsHash(controls), globalHash: gh, today: t }
+}

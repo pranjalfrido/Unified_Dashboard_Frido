@@ -27,6 +27,7 @@ export const API_RULES = [
   ['inventory-oos',     [ INV ], 'Inventory > OOS loss'],
   ['inward',            [ INV ], 'Inventory > Inward (also checks inventory:inward itself)'],
   ['sales-allocation',  [ INV ], 'Inventory > Sales & Allocation'],
+  ['demand-plan',       [ 'inventory:demand' ], 'Inventory > Demand planning (nightly per-SKU summary + per-product history). Own key, not the generic Inventory ones; admins always. Cost and CM1/CM2 fields are removed on the server for people without Inventory cost / P&L access'],
   ['cogs-monthly',      [ PNL, ADS, 'inventory:cost', 'inventory:inward' ], 'P&L (COGS), Ads (breakeven ROAS needs real COGS), Inventory > Cost detail (inventory:cost), Inward value (inventory:inward)'],
   ['cogs-context',      [ DOCS ], 'Documents > COGS ledger'],
   ['packaging-products',[ DOCS ], 'Documents > Packaging BOM'],

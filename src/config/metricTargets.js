@@ -550,3 +550,36 @@ export const isNonPushable = row => {
 // A product (sub-category) is suggested only when its SKUs hold meaningful extra stock: at least `minDoi` days of stock AND at least
 // `minSpareUnits` units above the days of cover kept for the rest of the month (`keepCoverDays`). Each product appears once (SKUs grouped).
 export const PUSH_LEVER_RULES = { proposed: true, minDoi: 30, minSpareUnits: 100, keepCoverDays: 30, uplift: 0.15 }
+
+// ── Demand planning (Inventory > Demand planning). ALL PROPOSED: change here, nothing else needs to change. ──
+export const DEMAND_RULES = {
+  proposed: true,
+  nowDays: 30, normalDays: 90, trimPct: 0.10, bestWindowDays: 15, bestPercentile: 0.8, bestLookbackDays: 365,
+  seasonalDamp: 0.5, trendDamp: 0.5, trendCap: [0.6, 1.6],
+  reviewDays: { Import: 30, Domestic: 14, 'In-house': 7 },
+  floorDays: { Import: 30, Domestic: 10, 'In-house': 7 },
+  defaultLeadTime: { Import: 75, Domestic: 25, 'In-house': 10 },        // used (and flagged) when Lead_Time is blank
+  z: { A: 1.65, B: 1.28, C: 1.04 },
+  abcCut: [0.80, 0.95], xyzCut: [0.5, 1.0],
+  newProductDays: 90, fallenStarDrop: 0.40,
+  orderSoonDays: 14, watchCoverLtMult: 1.5,
+  overstockDays: { Import: 180, other: 120 },
+  coverOkDays: 7,                         // a variant with cover <= 7 days counts as "out" for availability
+  effectivelyOosAvailability: 0.5,
+  // Variant balance / pricing guard rails
+  cm1Floor: 0.25,                          // discounts on extra-stock / slow variants keep CM1 >= 25%
+  cm2Min: 0,                               // CM2 (after ads) must stay >= 0: hard stop
+  priceRiseCap: 0.15, switchShare: 0.25, defaultElasticity: -1.2, minPriceSteps: 3,
+  maxExistingDiscount: 0.30,               // never applied to variants already discounted more than this
+  fastCoverDays: 14, slowCoverDays: 90,
+  payloadMaxBytesGzip: 2.5 * 1024 * 1024,
+}
+// Which variant attributes may substitute for each other (colour/pattern within the same size; sizes never swap).
+// Unknown category => no swap. PROPOSED.
+export const VARIANT_SUBSTITUTE_RULES = {
+  default: { swap: [], never: ['size'] },
+  Orthotics: { swap: ['colour'], never: ['size'] }, Insoles: { swap: ['colour'], never: ['size'] },
+  Footwear: { swap: ['colour'], never: ['size'] }, Pillows: { swap: ['colour'], never: ['size'] },
+  Cushions: { swap: ['colour'], never: ['size'] }, 'Mattress Topper': { swap: ['colour', 'cover'], never: ['size'] },
+  'Ergo Furniture': { swap: ['colour'], never: ['size'] }, Mobility: { swap: ['colour'], never: ['size'] },
+}

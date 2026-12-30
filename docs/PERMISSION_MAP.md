@@ -21,6 +21,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/inventory-oos` | `inventory*` | Inventory > OOS loss |
 | `/api/inward` | `inventory*` | Inventory > Inward (also checks inventory:inward itself) |
 | `/api/sales-allocation` | `inventory*` | Inventory > Sales & Allocation |
+| `/api/demand-plan` | `inventory:demand` | Inventory > Demand planning (nightly per-SKU summary + per-product history). Own key, not the generic Inventory ones; admins always. Cost and CM1/CM2 fields are removed on the server for people without Inventory cost / P&L access |
 | `/api/cogs-monthly` | `pnl-channel`, `ads*`, `inventory:cost`, `inventory:inward` | P&L (COGS), Ads (breakeven ROAS needs real COGS), Inventory > Cost detail (inventory:cost), Inward value (inventory:inward) |
 | `/api/cogs-context` | `documents*` | Documents > COGS ledger |
 | `/api/packaging-products` | `documents*` | Documents > Packaging BOM |
