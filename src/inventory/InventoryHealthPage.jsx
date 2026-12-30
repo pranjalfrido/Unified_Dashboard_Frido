@@ -1260,7 +1260,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   // whatever's currently visible (search + slicers applied), so it reads as "total for
   // what I'm looking at," not the whole unfiltered dataset.
   const tableTotals = useMemo(() => {
-    const t = { rtdInvt: 0, rawInvt: 0, rawBlockedInvt: 0, totalInvt: 0, avgSale: 0, orderAllocation: 0, avgSaleAll: 0, bestWindowSale: 0 }
+    const t = { rtdInvt: 0, rawInvt: 0, rawBlockedInvt: 0, totalInvt: 0, avgSale: 0, orderAllocation: 0, avgSaleAll: 0 }
     for (const s of detailSkus) {
       t.rtdInvt += s.rtdInvt
       t.rawInvt += s.rawInvt
@@ -1269,7 +1269,6 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
       t.avgSale += s.avgSale
       t.orderAllocation += s.orderAllocation
       t.avgSaleAll += saleAll(s)
-      t.bestWindowSale += s.bestWindowSale || 0
     }
     const denominator = Math.ceil(Math.max(t.avgSale, t.orderAllocation))
     t.doi = denominator > 0 ? Math.floor(t.totalInvt / denominator) : null
@@ -1603,7 +1602,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
                   if (key === 'totalInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.totalInvt)}</td>
                   if (key === 'avgSaleAll') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.avgSaleAll)}</td>
                   if (key === 'avgSale') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.avgSale)}</td>
-                  if (key === 'bestWindowSale') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.bestWindowSale)}</td>
+                  if (key === 'bestWindowSale') return <td key={key} style={cellStyle} />
                   if (key === 'doi') return <td key={key} title={doiBasisTip(tableTotals.totalInvt, tableTotals.avgSale, tableTotals.orderAllocation)} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtDays(tableTotals.doi)}d</td>
                   if (key === 'stockStatus') return <td key={key} style={cellStyle} />
                   if (key === 'websiteStatus') return <td key={key} style={cellStyle} />

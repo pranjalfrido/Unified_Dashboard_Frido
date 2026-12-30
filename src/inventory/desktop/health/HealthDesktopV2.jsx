@@ -20,7 +20,7 @@ import { notForSaleText } from '../../notForSale.js'
 // Inventory Health, new desktop layout. Every number comes from the same derived values the old page uses (passed in as `m` by
 // InventoryHealthPage.jsx): this file only lays them out. Nothing here fetches except the OOS file the OOS view already reads.
 const SORT_KEYS = ['category', 'subCategory', 'sku', 'rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSaleAll', 'avgSale', 'bestWindowSale', 'doi', 'stockStatus', 'websiteStatus']
-const SHORT = { category: 'Category', subCategory: 'Sub-category', sku: 'Product ID', rtdInvt: 'RTD', rawInvt: 'RAW', rawBlockedInvt: 'Blocked', totalInvt: 'Total', avgSaleAll: 'Avg sale', avgSale: 'D2C avg sale', bestWindowSale: 'Best window', doi: 'DOI', stockStatus: 'Status', websiteStatus: 'Website' }
+const SHORT = { category: 'Category', subCategory: 'Sub-category', sku: 'Product ID', rtdInvt: 'RTD', rawInvt: 'RAW', rawBlockedInvt: 'Blocked', totalInvt: 'Total', avgSaleAll: 'Avg sale', avgSale: 'D2C avg', bestWindowSale: 'Best window', doi: 'DOI', stockStatus: 'Status', websiteStatus: 'Website' }
 const doiBand = d => (d == null ? '' : d <= 2 ? 'Critical' : d <= 15 ? 'Low' : d <= 45 ? 'Sufficient' : 'Excess')
 const dd = v => (v === '—' || v == null || v === '' ? '—' : `${v}d`)
 const BAD = new Set(['Out of Stock', 'Critical'])
@@ -207,7 +207,6 @@ function DetailCard({ m }) {
     if (k === 'totalInvt') return fmtInt(tableTotals.totalInvt)
     if (k === 'avgSaleAll') return fmtInt(tableTotals.avgSaleAll)
     if (k === 'avgSale') return fmtInt(tableTotals.avgSale)
-    if (k === 'bestWindowSale') return fmtInt(tableTotals.bestWindowSale)
     if (k === 'doi') return dd(fmtDays(tableTotals.doi))
     return null
   }
