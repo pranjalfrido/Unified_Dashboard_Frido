@@ -11,6 +11,7 @@
 //   5. An attention line when S&D (or any cost) is above 35% of net revenue for the product.
 // Permissions unchanged: S&D needs P&L access. The P&L page bundle runs offline on the saved pnl-data files
 // (scripts/fixtures/pnl-offline.mjs); every expected number is worked out here from the page's own Financial View rows.
+import fs from 'node:fs';
 import './fixtures/pnl-offline.mjs';
 process.env.PULSE_NOW = '2026-12-19T15:00:00Z';   // the saved files' day: Dec = 1–18 Dec; Oct and Nov are saved whole months
 const { savedPayload } = await import('./fixtures/pnl-offline.mjs');
@@ -189,6 +190,47 @@ if (SHOW) console.log(`\n### ${Q1}\n${a1?.text}`);
   ok(none?.denied && /P&L/.test(none.text), 'the blended lane refuses when no P&L tab is open');
   const some = await pnlLaneAnswer(P(Q1), Q1, { ...deps, access: tab => ({ ok: tab === 'shopify', text: 'no' }) });
   ok(some && !some.denied && /Not included \(no access to their P&L tab\): Amazon/.test(some.text) && !/^\| Amazon \|/m.test(some.text), 'only the open channel tabs are blended; the others are named');
+}
+
+// ── 9. follow-up (30 Dec 2026): warnings max 2, asked cost first, only when CM2 < 10%; the units line; WhatsApp short form ──
+{
+  const { attentionLines, unitsLine, WA_PNL_MAX } = await import('../lib/pnlProduct.js');
+  const { toWhatsApp } = await import('../lib/waFormat.js');
+  const V = (o) => ({ net: 100000, snd: 40000, sndPct: 40, cogs: 60000, cogsPct: 60, spend: 50000, spendPct: 50, ...o });
+  ok(attentionLines([{ values: V({ cm2Pct: 56.6 }), where: 'Offline' }], ['snd']).length === 0, 'healthy CM2 (56.6%): no warning, no "little left"');
+  ok(attentionLines([{ values: V({ cm2Pct: 10 }), where: 'D2C' }], ['snd']).length === 0, 'CM2 exactly 10%: no warning');
+  ok(attentionLines([{ values: V({ cm2: null, cm2Pct: null }), where: 'D2C' }], ['snd']).length === 0, 'CM2 unknown: no warning (cannot show it is < 10%)');
+  const thin = attentionLines([{ values: V({ cm2Pct: 4.2 }), where: 'D2C' }], ['snd']);
+  ok(thin.length === 2 && /thin margin left \(CM2 4\.2%\)/.test(thin[0]) && !thin.some(l => /little left/.test(l)), 'CM2 0–10%: "thin margin left", at most 2 lines: ' + thin.join(' / '));
+  const loss = attentionLines([{ values: V({ cm2Pct: -12 }), where: 'D2C' }, { values: V({ cm2Pct: -3 }), where: 'Amazon' }], ['cogs']);
+  ok(loss.length === 2 && /^⚠️ \*\*COGS eats/.test(loss[0]) && /loss-making there \(CM2 −12\.0%\)/.test(loss[0]), 'asked cost (COGS) first, loss-making wording, max 2: ' + loss.join(' / '));
+  ok(/^⚠️ \*\*S&D eats/.test(attentionLines([{ values: V({ cm2Pct: -12 }), where: 'D2C' }], ['snd'])[0]), 'asked cost (S&D) first');
+  ok(/\(Oct–Dec 2026, Dec to 18th\)/.test(attentionLines([{ values: V({ cm2Pct: -1 }), where: 'D2C', when: 'Oct–Dec 2026 (Dec to 18th)' }], ['snd'])[0]), 'no nested brackets in the period');
+  ok(/÷ units sold on the P&L/.test(unitsLine(['snd'])) && !/net units/.test(unitsLine(['snd'])), 'units line, S&D: P&L units sold');
+  ok(/COGS per unit = ÷ net units \(units sold minus cancelled, RTO and returned units; exchanges count as kept\)/.test(unitsLine(['cogs'])), 'units line, COGS: net units after cancels / RTO / returns');
+  ok(unitsLine(['net_revenue']) === null, 'no units line without S&D / COGS / per unit');
+
+  // the exact chat: at most 2 warnings, units line, short form
+  const t1 = a1?.text || '';
+  ok((t1.match(/^⚠️/gm) || []).length <= 2, 'Q1: at most 2 warning lines');
+  ok(/^Units: SnD per unit = ÷ units sold on the P&L/m.test(t1), 'Q1: the units line says P&L units sold');
+  const chRows = [...t1.matchAll(/^\| ([A-Za-z0-9 ]+) \| ([\d,]+) \| (₹[^|]+) \|/gm)].map(m => m[1].trim()).filter(c => !/combined|Oct|Nov|Dec|Blended/.test(c));
+  const w1 = toWhatsApp(a1.waText, { question: Q1, detailsHint: true }).text;
+  ok(typeof a1.waText === 'string' && w1.length <= WA_PNL_MAX, 'Q1 WhatsApp message ≤ 900 chars: ' + w1.length);
+  ok(w1.startsWith('*Blended SnD per unit ') && /Oct 2026 ₹[\d,]+ → Nov 2026 ₹[\d,]+/.test(w1), 'Q1 WhatsApp: headline + month change');
+  ok((w1.match(/⚠️/g) || []).length <= 2 && (w1.match(/^• /gm) || []).length === 3, 'Q1 WhatsApp: ≤ 2 warnings, top 3 channels');
+  ok(chRows.slice(0, 3).every((c, i) => new RegExp('^• ' + c + ':', 'm').test(w1.split('\n').filter(l => l.startsWith('• '))[i] || '')), 'Q1 WhatsApp: the top 3 channels by units, in order: ' + chRows.slice(0, 3).join(', '));
+  ok(/Reply 'details' for the full answer\./.test(w1) && !/\| --- \|/.test(w1) && /more channels in the details/.test(w1), 'Q1 WhatsApp: no table, "details" for the rest');
+  const q3 = 'S&D per unit posture corrector pro last 2 months';
+  const a3 = await pnlLaneAnswer(P(q3), q3, deps);
+  const w3 = toWhatsApp(a3.waText, { question: q3, detailsHint: true }).text;
+  ok(w3.length <= WA_PNL_MAX && /^• D2C:/m.test(w3) && /Channel not named: blended/.test(w3), 'PCP last 2 months WhatsApp ≤ 900 chars, says blended: ' + w3.length);
+  ok(!/little left/.test(a3.text) && !/COGS eats 35\.5% of net revenue on Offline/.test(a3.text), 'PCP: no warning for a healthy CM2');
+  const q4 = 'D2C COGS of lapdesk pillow oct';
+  const a4 = await pnlLaneAnswer(P(q4), q4, deps);
+  ok(/^Units: COGS per unit = ÷ net units/m.test(a4?.text || ''), 'COGS card: units line says net units: ' + (a4?.text || '').split('\n').find(l => l.startsWith('Units')));
+  ok(wantsUnitCost(P('COGS per unit lapdesk pillow oct')), '"COGS per unit lapdesk pillow oct" still the COGS rate card');
+  ok(/lane\.waText \? \{ waText: lane\.waText \}/.test(fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8')), 'server sends the P&L lane short form to WhatsApp');
 }
 
 if (fails.length) { console.error(`test-snd-blended: ${fails.length} FAILED\n - ${fails.join('\n - ')}`); process.exit(1); }

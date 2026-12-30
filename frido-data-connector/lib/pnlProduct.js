@@ -197,7 +197,7 @@ export function productCard({ values, entity, channel, start, end, metrics = [],
     : `**${headValue(main, values)}** · ${whoOf(entity, channel)} · ${periodName(start, end)}${extra.length ? ` — ${extra.join(', ')}` : ''}.`;
   const show = LINES.filter(([k]) => has(values, k) && !(entity && k === 'orders') && shownLine(k, keys));
   const body = show.map(([k, label]) => `| ${keys.includes(k) ? `**${label}**` : label} | ${keys.includes(k) ? `**${fmtLine(k, values)}**` : fmtLine(k, values)} |`);
-  const text = [head, ...attentionLines([{ values, where: CHANNEL_LABEL[channel] || channel }], metrics), ...notes.filter(Boolean), '', '| Metric | Value |', '| --- | ---: |', ...body, '',
+  const text = [head, ...attentionLines([{ values, where: CHANNEL_LABEL[channel] || channel }], metrics), ...notes.filter(Boolean), ...[unitsLine(metrics)].filter(Boolean), '', '| Metric | Value |', '| --- | ---: |', ...body, '',
     `${values.cogsEstimated ? 'COGS is partly estimated from ASP for this product (no cost entry). ' : ''}ROAS = gross ex GST ÷ ad spend; breakeven ROAS = gross ex GST ÷ CM1 (CM2 turns negative below it); % columns are of net revenue.`,
     '', `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].join('\n');
   return { text, tableKeys: ['Value'], facts: show.map(([k, label]) => `${label}\t${fmtLine(k, values)}`) };
@@ -353,12 +353,16 @@ export function altRows(summary, entity) {
 }
 
 // ── Attention line (30 Dec 2026): a cost above 35% of net revenue for a product / channel is called out, with what it does to CM2.
-// "⚠️ S&D eats 45.7% of net revenue on D2C (Oct 2026) — loss-making there (CM2 −8.2%)". CM2 unknown → "likely loss-making".
+// "⚠️ S&D eats 45.7% of net revenue on D2C (Oct 2026) — loss-making there (CM2 −8.2%)". Shown only when CM2 is known and under
+// ATTENTION_CM2 (a big cost with a healthy CM2 is not a warning); 0–10 % = "thin margin left". At most 2 lines, the asked cost first.
 export const ATTENTION_PCT = 35;
+export const ATTENTION_CM2 = 10;
+export const WA_PNL_MAX = 900;   // the whole WhatsApp message; WA_RESERVE is left for the "details" hint and the link toWhatsApp adds
+const WA_RESERVE = 140;
 const ATT_COSTS = [['snd', 'sndPct', 'S&D'], ['spend', 'spendPct', 'Ad spend'], ['cogs', 'cogsPct', 'COGS']];
 const ATT_METRIC = { snd: 'snd', ad_spend: 'spend', cogs: 'cogs' };
 // items: [{ values, where: 'D2C' | null, when: 'Oct 2026' | null, lead: true (shown first) }]; the asked cost first, at most `max` lines
-export function attentionLines(items, metrics = [], max = 3) {
+export function attentionLines(items, metrics = [], max = 2) {
   const asked = metrics.map(m => ATT_METRIC[m]).filter(Boolean);
   const costs = [...ATT_COSTS].sort((a, b) => (asked.includes(b[0]) ? 1 : 0) - (asked.includes(a[0]) ? 1 : 0));
   const out = [];
@@ -368,13 +372,27 @@ export function attentionLines(items, metrics = [], max = 3) {
       if (!v || !has(v, pk) || v[pk] <= ATTENTION_PCT || !has(v, amt) || !(v.net > 0)) continue;
       const on = it.where ? ` ${it.lead ? '' : 'on '}${it.where}` : '';
       const cm2 = has(v, 'cm2Pct') ? v.cm2Pct : has(v, 'cm2') && v.net ? v.cm2 / v.net * 100 : null;
+      if (cm2 == null || cm2 >= ATTENTION_CM2) continue;
       const sign = n => pc(n).replace(/^-/, '−');
-      const tail = cm2 == null ? ' — likely loss-making there' : cm2 < 0 ? ` — loss-making there (CM2 ${sign(cm2)})` : ` — little left after it (CM2 ${sign(cm2)})`;
-      out.push(`⚠️ **${label} eats ${pc(v[pk])} of net revenue${on}**${it.when ? ` (${it.when})` : ''}${tail}.`);
+      const tail = cm2 < 0 ? ` — loss-making there (CM2 ${sign(cm2)})` : ` — thin margin left (CM2 ${sign(cm2)})`;
+      out.push(`⚠️ **${label} eats ${pc(v[pk])} of net revenue${on}**${it.when ? ` (${it.when.replace(/ \((.+)\)$/, ', $1')})` : ''}${tail}.`);
       if (out.length >= max) return out;
     }
   }
   return out;
+}
+
+// Which units a per-unit figure divides by (30 Dec 2026), one line on S&D / COGS answers (and any per-unit P&L answer):
+// SnD / ad spend / CM1 / CM2 per unit ÷ the P&L's units sold (the Units column); COGS per unit ÷ net units (the P&L page's
+// netUnits: units sold minus cancelled, RTO and returned units; an exchanged unit stays with the customer and counts as kept).
+const UNIT_WORD = { snd: 'SnD', ad_spend: 'ad spend', cm1: 'CM1', cm2: 'CM2' };
+export function unitsLine(metrics = [], perUnit = false, short = false) {
+  if (!metrics.includes('snd') && !metrics.includes('cogs') && !perUnit) return null;
+  const pnl = metrics.filter(m => UNIT_WORD[m]).map(m => UNIT_WORD[m]);
+  const parts = [];
+  if (pnl.length) parts.push(short ? `${pnl.join(' / ')} ÷ P&L units sold (before cancels / returns)` : `${pnl.join(' / ')} per unit = ÷ units sold on the P&L (every unit ordered in the period, before cancellations and returns)`);
+  if (metrics.includes('cogs')) parts.push(short ? 'COGS ÷ net units (after cancels, RTO, returns)' : 'COGS per unit = ÷ net units (units sold minus cancelled, RTO and returned units; exchanges count as kept)');
+  return parts.length ? `Units: ${parts.join('; ')}.` : null;
 }
 
 // Several channels' KPI values summed into one (a blended channel-level answer): ₹ and counts add up; % and per unit are
@@ -449,8 +467,10 @@ export function blendedAnswer({ entity, metrics = [], perUnit = false, channel =
   const att = attentionLines([
     ...(blended ? [{ values: whole.values, where: 'across all channels', when: multi ? period : null, lead: true }] : []),
     ...(whole.byChannel || []).map(c => ({ values: c.values, where: CHANNEL_LABEL[c.channel] || c.channel, when: multi ? period : null })),
-  ], metrics, blended ? 4 : 3);
-  lines.push(...att, ...notes.filter(Boolean));
+  ], metrics, 2);
+  const units = unitsLine(metrics, perUnit);
+  lines.push(...att, ...notes.filter(Boolean), ...(units ? [units] : []));
+  const headLines = lines.slice();
   const cols = ['units', ...keys.filter(k => k !== 'units')].slice(0, 5);
   if (multi) {
     lines.push('', `| Month | ${cols.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${cols.map(() => ' ---: |').join('')}`);
@@ -458,8 +478,8 @@ export function blendedAnswer({ entity, metrics = [], perUnit = false, channel =
     if (joined) lines.push(`| **${period} combined** | ${cols.map(k => `**${fmtLine(k, whole.values)}**`).join(' | ')} |`);
     if (mtd?.values && cols.some(k => k !== 'units' && has(mtd.values, k))) lines.push(`| ${periodName(mtd.start, mtd.end)} (month to date) | ${cols.map(k => fmtLine(k, mtd.values)).join(' | ')} |`, '', `The last ${months.length} complete months; ${periodName(mtd.start, mtd.end)} is month to date, shown separately (not in the combined figure).`);
   }
-  if (blended && whole.byChannel?.length) {
-    const rows = [...whole.byChannel].sort((a, b) => (b.values?.units || 0) - (a.values?.units || 0));
+  const rows = blended && whole.byChannel?.length ? [...whole.byChannel].sort((a, b) => (b.values?.units || 0) - (a.values?.units || 0)) : [];
+  if (rows.length) {
     lines.push('', `**By channel${multi ? ` (${period}${joined ? ' combined' : ''})` : ''}**`, '', `| Channel | ${cols.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${cols.map(() => ' ---: |').join('')}`);
     for (const c of rows) lines.push(`| ${CHANNEL_LABEL[c.channel] || c.channel} | ${cols.map(k => fmtLine(k, c.values)).join(' | ')} |`);
     lines.push(`| **Blended** | ${cols.map(k => `**${fmtLine(k, whole.values)}**`).join(' | ')} |`);
@@ -468,6 +488,23 @@ export function blendedAnswer({ entity, metrics = [], perUnit = false, channel =
     lines.push('', `Blended = all channels combined: total ÷ total (so each channel counts by its units)${without.length ? `; ${without.map(c => CHANNEL_LABEL[c.channel] || c.channel).join(', ')} ${without.length === 1 ? 'has' : 'have'} no ${LINE[noCost][1]} on the P&L page, so ${without.length === 1 ? 'its' : 'their'} ${indianInt(without.reduce((a, c) => a + (c.values.units || 0), 0))} units are left out of the per-unit and % figures` : ''}.`);
   }
   if (excluded.length) lines.push(...excluded);
-  lines.push('', `Source: P&L → ${blended ? 'every channel tab' : (CHANNEL_LABEL[channel] || channel)} → ${entity ? (entity.level === 'category' ? 'Financial View, category rows' : 'Financial View (product drawer)') : 'channel KPIs'}${asOfLine(asOf)}.`);
-  return { text: lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n'), tableKeys: [lbl] };
+  const source = `Source: P&L → ${blended ? 'every channel tab' : (CHANNEL_LABEL[channel] || channel)} → ${entity ? (entity.level === 'category' ? 'Financial View, category rows' : 'Financial View (product drawer)') : 'channel KPIs'}${asOfLine(asOf)}.`;
+  lines.push('', source);
+  const tidy = a => a.filter((l, i, x) => !(l === '' && x[i - 1] === '')).join('\n');
+  // WhatsApp short form (≤ WA_PNL_MAX): headline, month change, top 2 warnings, units line, the top 3 channels (blended) or the
+  // months (one channel), source. The full answer stays for "details" (lib/whatsapp.js sends waText and adds the hint).
+  const shown = rows.length ? rows.filter(c => has(c.values, main)).map(c => ({ name: CHANNEL_LABEL[c.channel] || c.channel, v: c.values }))
+    : multi ? months.filter(m => m.values && has(m.values, main)).map(m => ({ name: periodName(m.start, m.end) + (m.toDate ? ' (to date)' : ''), v: m.values })) : [];
+  const rowLine = r => `• ${r.name}: ${cols.filter(k => k !== 'units' && has(r.v, k)).slice(0, 2).map(k => `${LINE[k][1]} ${fmtLine(k, r.v)}`).join(' · ')} (${fmtLine('units', r.v)} units)`;
+  const waBuild = (nAtt, withUnits, nRows) => {
+    const head = headLines.filter(l => !att.includes(l)).map(l => (l === units ? (withUnits ? unitsLine(metrics, perUnit, true) : null) : l)).filter(x => x != null);
+    const top = shown.slice(0, nRows);
+    const more = shown.length - top.length;
+    return tidy([...head.slice(0, 1 + (multi ? 1 : 0)), ...att.slice(0, nAtt), ...head.slice(1 + (multi ? 1 : 0)),
+      ...(top.length ? ['', rows.length ? '*Top channels*' : '*By month*', ...top.map(rowLine)] : []),
+      ...(more > 0 ? [`${more} more ${rows.length ? 'channels' : 'months'} in the details.`] : []), '', source]);
+  };
+  let waText = waBuild(2, true, 3);
+  for (const [a, u, n] of [[2, false, 3], [2, false, 2], [1, false, 2], [1, false, 1]]) if (waText.length > WA_PNL_MAX - WA_RESERVE) waText = waBuild(a, u, n);
+  return { text: tidy(lines), waText, tableKeys: [lbl] };
 }
