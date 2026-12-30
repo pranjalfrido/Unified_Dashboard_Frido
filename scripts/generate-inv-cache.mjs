@@ -11,6 +11,8 @@ import {
 } from '../api/_inventory_shared.js'
 import { getBQ } from '../api/_bq.js'
 import { D2C365_SQL, shouldRunD2c365 } from './inv-d2c365.mjs'
+import { bestWindowSql, BEST_WINDOW_DAYS } from './inv-bestwindow.mjs'
+import { bestWindowAvg } from '../src/inventory/bestWindow.js'
 
 const { Pool } = pkg
 const pool = new Pool({
@@ -122,6 +124,43 @@ let d2cBySkuKey = null, d2cAsOf = null
   if (!d2cBySkuKey && prevAsOf && Array.isArray(prev?.skus)) {
     d2cBySkuKey = new Map(); d2cAsOf = prevAsOf
     for (const s of prev.skus) if (s.skuKey && s.d2cUnits365 != null) d2cBySkuKey.set(s.skuKey, s.d2cUnits365)
+  }
+}
+
+// Best-window avg sale per SKU (all channels counted in total avg sale; best average over any run of 7+ days in the last 90 complete days).
+// Nightly like d2cUnits365: other hourly runs carry the previous values forward; a failure never fails the run.
+const toDateStrEarly = d => { const v = d?.value || d; if (v instanceof Date) return v.toISOString().slice(0,10); return String(v).slice(0,10) }
+let bestWinBySkuKey = null, bestWinAsOf = null
+{
+  let prev = null
+  try { prev = JSON.parse(readFileSync('public/inv-data-30d.json', 'utf8')) } catch { /* no previous file */ }
+  const prevAsOf = prev?.bestWindowAsOf || null
+  const gate = shouldRunD2c365({ nightly: process.env.D2C365_NIGHTLY === 'true', prevAsOf })
+  console.log(`bestWindowSale: ${gate.run ? 'running the 90-day query' : 'skipped'} (${gate.reason})`)
+  if (gate.run) {
+    try {
+      const [rows] = await getBQ().query({ query: bestWindowSql(end) })
+      const startMs = Date.parse(end + 'T00:00:00Z') - (BEST_WINDOW_DAYS - 1) * 86400000
+      const series = new Map()
+      for (const r of rows) {
+        if (isPseudoSku(r.final_sku) || !isTotalAvgSaleChannel(r.channel, channelToDescription)) continue
+        const { key } = resolveMasterSkuKey(r.final_sku, skuMap)
+        if (!key) continue
+        const ds = toDateStrEarly(r.order_date)
+        const idx = Math.round((Date.parse(ds + 'T00:00:00Z') - startMs) / 86400000)
+        if (idx < 0 || idx >= BEST_WINDOW_DAYS) continue
+        let a = series.get(key); if (!a) { a = new Float64Array(BEST_WINDOW_DAYS); series.set(key, a) }
+        a[idx] += Number(r.qty || 0)
+      }
+      bestWinBySkuKey = new Map()
+      for (const [key, a] of series) { const b = bestWindowAvg(a, 7); if (b != null) bestWinBySkuKey.set(key, Math.ceil(b)) }
+      bestWinAsOf = new Date().toISOString()
+      console.log(`bestWindowSale: ${bestWinBySkuKey.size} SKUs with 7+ days of sales history`)
+    } catch (e) { console.warn(`bestWindowSale query failed, carrying the previous values forward: ${e.message}`) }
+  }
+  if (!bestWinBySkuKey && prevAsOf && Array.isArray(prev?.skus)) {
+    bestWinBySkuKey = new Map(); bestWinAsOf = prevAsOf
+    for (const s of prev.skus) if (s.skuKey && s.bestWindowSale != null) bestWinBySkuKey.set(s.skuKey, s.bestWindowSale)
   }
 }
 
@@ -340,7 +379,7 @@ function computePayload(windowDays) {
     if (!acc) continue
     // rawAvgSaleQty/rawTotalAvgSaleQty set below from all-WH maps — only accumulate orderAllocation here
     acc.orderAllocation += r.orderAllocation
-    acc.locations.push({ location: r.location, totalInvt: r.totalInvt, rawInvt: r.rawInvt, rawBlockedInvt: r.rawBlockedInvt, rtdInvt: r.rtdInvt, avgSale: r.avgSale, doi: r.doi, stockStatus: r.stockStatus, facilities: r.byFacility })
+    acc.locations.push({ location: r.location, totalInvt: r.totalInvt, rawInvt: r.rawInvt, rawBlockedInvt: r.rawBlockedInvt, rtdInvt: r.rtdInvt, avgSale: r.avgSale, avgSaleAll: Math.ceil(Math.max(r.avgSale, r.orderAllocation)), doi: r.doi, stockStatus: r.stockStatus, facilities: r.byFacility })
   }
   // Set company-wide avg sale from all-WH maps — counts ALL B2C orders per SKU regardless of
   // which WH has inventory, fixing the bug where SKUs stocked only at PNQ+GGN dropped orders
@@ -370,6 +409,8 @@ function computePayload(windowDays) {
     const daysSinceLastSale = s.lastSaleDate ? Math.round((endDateObj - new Date(s.lastSaleDate)) / 86400000) : null
     return {
       ...s, avgSale, totalAvgSale, doi, allocationPct: avgSale > 0 ? (s.orderAllocation/avgSale)*100 : null,
+      avgSaleAll: denominator, // the per-day demand DOI divides by: max(B2C avg sale, all-channel order allocation)
+      ...(bestWinBySkuKey ? { bestWindowSale: bestWinBySkuKey.get(s.skuKey) ?? null } : {}),
       stockStatus: status, isDead, daysSinceLastSale,
       thirtyDayReq: Math.round(avgSale*30), inventoryShort: Math.round(avgSale*30 - s.totalInvt),
       rtdLevel: rtdLevel(s.rtdInvt, avgSale),
@@ -509,6 +550,7 @@ function computePayload(windowDays) {
   return {
     asOf: new Date().toISOString(), avgSaleWindowDays: windowDays,
     ...(d2cAsOf ? { d2cUnits365AsOf: d2cAsOf } : {}),
+    ...(bestWinAsOf ? { bestWindowAsOf: bestWinAsOf } : {}),
     avgSaleWindow: { start, end },
     lastSalesDateConsidered: end, lastSnapshotUpdated,
     summary: {
