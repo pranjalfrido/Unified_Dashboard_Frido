@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { defaultControls, planAll, withGlobal } from './plan.js'
-import { rollupProducts, productAvailability, healthMatrix, summaryKpis, topCritical, orderCalendar, supplyDemandLists, trendsView, filterRows, healthBucket } from './product.js'
+import { rollupProducts, productAvailability, healthMatrix, summaryKpis, topCritical, orderCalendar, supplyDemandLists, trendsView, filterRows, healthBucket, growthBoth } from './product.js'
 import { inrShort, inrUnit } from './format.js'
 import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
 
@@ -64,7 +64,7 @@ describe('summary KPIs', () => {
     expect(k.salesAtRisk30).toBeGreaterThan(0)
     expect(k.lostUnits90).toBe(S.skus.reduce((a, s) => a + s.lostUnits90, 0))
     expect(k.toOrderNow.skus).toBeGreaterThan(0); expect(k.toOrderNow.cost).toBeGreaterThan(0)
-    const rows = plan.rows.filter(r => (r.status === 'Critical' || r.status === 'Order now') && r.orderQty > 0)
+    const rows = plan.rows.filter(r => (r.status === 'Critical' || r.status === 'Overdue' || r.status === 'Order now') && r.orderQty > 0)
     expect(k.toOrderNow.units).toBe(rows.reduce((a, r) => a + r.orderQty, 0))
   })
   it('overstock excludes not-for-sale', () => {
@@ -84,10 +84,10 @@ describe('summary KPIs', () => {
     const k2 = summaryKpis(p2, rollupProducts(p2, S), S, TODAY)
     expect(k2.toOrderNow.cost).not.toBe(k.toOrderNow.cost)
   })
-  it('top critical sorted by sales at risk', () => {
+  it('top critical sorted by gap loss (₹ lost in gap)', () => {
     const t = topCritical(products, 5)
     expect(t.length).toBeGreaterThan(0)
-    for (let i = 1; i < t.length; i++) expect(t[i - 1].salesAtRisk30).toBeGreaterThanOrEqual(t[i].salesAtRisk30)
+    for (let i = 1; i < t.length; i++) expect(t[i - 1].gapLoss).toBeGreaterThanOrEqual(t[i].gapLoss)
   })
 })
 
@@ -129,5 +129,38 @@ describe('number format', () => {
   it('totals in Cr / L / K, per unit whole rupees', () => {
     expect(inrShort(23100000)).toBe('₹2.31 Cr'); expect(inrShort(1960000)).toBe('₹19.6 L'); expect(inrShort(8400)).toBe('₹8.4 K'); expect(inrShort(950)).toBe('₹950')
     expect(inrShort(null)).toBe('–'); expect(inrUnit(1299.4)).toBe('₹1,299')
+  })
+})
+
+describe('review fixes 30 Dec', () => {
+  const k = summaryKpis(plan, products, S, TODAY)
+  it('gap KPIs and ranking by gap loss', () => {
+    expect(k.overdueCount).toBeGreaterThan(0); expect(k.gapLossTotal).toBeGreaterThan(0)
+    const t = topCritical(products, 5)
+    for (const x of t) { expect(x.gapLoss).toBeGreaterThan(0); expect(x).toHaveProperty('gapDays') }
+  })
+  it('overdue chip rows in fixture', () => { expect(plan.bySku['RF-GAP-C'].status).toBe('Overdue'); expect(plan.bySku['RF-GAP-C'].gapDays).toBe(20) })
+  it('suspect PO is excluded and flagged on the row and product', () => {
+    const r = plan.bySku['RF-PO-SUSPECT']
+    expect(r.available).toBe(150); expect(r.flags).toContain('po-suspect')
+    expect(P('Orthotics::Ankle Brace').flags).toContain('po-suspect')
+  })
+  it('no-cost SKU: order cost null, counted', () => {
+    expect(plan.bySku['RF-NO-COST'].orderCost).toBeNull(); expect(k.noCostCount).toBe(1)
+  })
+  it('backlog > stock: cover 0, backlog days', () => {
+    const r = plan.bySku['RF-BACKLOG']; expect(r.coverDays).toBeCloseTo(2.5); expect(r.backlogDays).toBe(20)
+  })
+  it('growth shows both like-for-like and total', () => {
+    expect(k.forecast90.growthLikeForLike).toBe(0.11); expect(k.forecast90.growthTotal).toBe(0.17); expect(k.forecast90.growthVsLY).toBe(0.11)
+    const g = growthBoth(S)
+    expect(g.likeForLike).toEqual({ last30: 0.14, lastQuarter: 0.11, skus: 30 }); expect(g.total.last30).toBe(0.21)
+    expect(growthBoth(S, 'Orthotics').likeForLike.last30).toBe(0.09)
+    expect(trendsView(S, plan).growthBoth.total.lastQuarter).toBe(0.17)
+  })
+  it('growth falls back to old keys', () => {
+    const g = growthBoth({ growth: { last30VsLY: 0.1, lastQuarterVsLY: 0.2 } })
+    expect(g.likeForLike.lastQuarter).toBe(0.2); expect(g.total.lastQuarter).toBeNull(); expect(g.note).toMatch(/Old payload/)
+    expect(growthBoth({}).likeForLike.last30).toBeNull()
   })
 })

@@ -14,6 +14,7 @@ describe('info texts', () => {
   it('every KPI and every status has a plain-word text', () => {
     for (const [g, k] of REQUIRED_INFO) expect(infoFor(g, k).length, `${g}.${k}`).toBeGreaterThan(20)
     for (const s of STATUS_ORDER) expect(STATUS_INFO[s], s).toBeTruthy()
+    expect(STATUS_INFO.Overdue).toMatch(/Overdue/)
   })
 })
 

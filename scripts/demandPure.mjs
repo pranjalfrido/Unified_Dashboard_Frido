@@ -1,0 +1,123 @@
+// Pure (no I/O, no BigQuery) parts of scripts/generate-demand-plan.mjs, split out so they can be unit-tested (src/demand/generator.test.js).
+export const DAY = 86400000
+
+// ---------- maths ----------
+export const mean = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0)
+export const std = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)) }
+export const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const i = (s.length - 1) * p; const lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo) }
+export const trimmed = (a, tr) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const k = Math.floor(s.length * tr); const m = s.slice(k, s.length - k); return mean(m.length ? m : s) }
+
+// ---------- day typing ----------
+// Calendar mask of sale-event days (1 = a sale-window day), from a Set of ISO dates.
+export function saleMask(saleSet, dateAt, nDays) {
+  const m = new Uint8Array(nDays)
+  for (let i = 0; i < nDays; i++) if (saleSet.has(dateAt(i))) m[i] = 1
+  return m
+}
+// Day types of one SKU from its daily demand and in-stock flags (both indexed by calendar day).
+//   elig = in stock OR sold that day (counts for rates)   zero = no stock   swo = sold while out of stock (pre-order / backlog)
+// Days before the first sale are not typed. Sale-window days stay "eligible" here; the rate windows drop them with isSale.
+export function dayTypes(daily, ins, firstSaleIdx, nDays) {
+  const startIdx = firstSaleIdx == null ? nDays : Math.max(0, firstSaleIdx)
+  const elig = new Uint8Array(nDays), zero = new Uint8Array(nDays), swo = new Uint8Array(nDays)
+  for (let i = startIdx; i < nDays; i++) {
+    const stocked = ins ? ins[i] === 1 : false
+    if (!stocked) { zero[i] = 1; if (daily[i] > 0) swo[i] = 1 }
+    if (stocked || daily[i] > 0) elig[i] = 1
+  }
+  return { elig, zero, swo, startIdx }
+}
+// Single-day label (same vocabulary as src/demand/rates.js typeDay).
+export const dayLabel = (i, { elig, zero, swo }, isSale) => (isSale && isSale[i] ? 'sale' : swo[i] ? 'soldOos' : zero[i] ? 'oos' : elig[i] ? 'instock' : 'pre')
+// Eligible, non-sale day indices (ascending) from the first sale on.
+export function rateDayIdx(elig, isSale, startIdx, nDays) {
+  const a = []; for (let i = Math.max(startIdx, 0); i < nDays; i++) if (elig[i] && !isSale[i]) a.push(i)
+  return a
+}
+// Rolling windows of `len` days ending on each day of the last `lookback` days, using only eligible non-sale days; needs >= minEl such days.
+export function winStats(daily, elig, isSale, startIdx, nDays, len, minEl, lookback = 365) {
+  const res = []
+  for (let e = nDays - 1; e >= Math.max(startIdx + len - 1, nDays - lookback); e--) {
+    let u = 0, n = 0
+    for (let i = e - len + 1; i <= e; i++) if (elig[i] && !isSale[i]) { u += daily[i]; n++ }
+    if (n >= minEl) res.push({ e, rate: u / n })
+  }
+  return res
+}
+
+// ---------- open purchase orders: placeholder / implausible quantities ----------
+// PROPOSED rule (30 Dec 2026): a pending PO line is SUSPECT when
+//   A) its qty is >= PLACEHOLDER_MIN_QTY and looks like a typed-in placeholder (99,990 / 99,999 / 100,000 / 50,000 / 11,111), or
+//   B) its qty is > max(PO_ABS_FLOOR, PO_SALES_MULT x the SKU's units sold in the last 12 months, all channels).
+// Suspect lines are left out of openPo / openPoEta and listed in the data check.
+export const PO_RULE = { placeholderMinQty: 10000, absFloor: 2000, salesMult: 3 }
+export const isRoundPlaceholder = q => q >= PO_RULE.placeholderMinQty && (q % 10000 === 0 || /^9{4,}\d?$/.test(String(Math.round(q))) || /^(\d)\1{3,}\d?$/.test(String(Math.round(q))))
+export function isSuspectPoQty(q, units12m) {
+  if (!(q > 0)) return false
+  if (isRoundPlaceholder(q)) return true
+  return q > Math.max(PO_RULE.absFloor, PO_RULE.salesMult * (units12m || 0))
+}
+// lines: [{ po, qty, eta }] pending lines of one SKU. Returns the valid totals and the suspect lines.
+export function splitPoLines(lines, units12m) {
+  let validQty = 0, suspectQty = 0, eta = null
+  const suspect = []
+  for (const l of lines || []) {
+    const q = +l.qty || 0; if (!(q > 0)) continue
+    if (isSuspectPoQty(q, units12m)) { suspectQty += q; suspect.push({ po: l.po || null, qty: q, eta: l.eta || null }) }
+    else { validQty += q; if (l.eta && (!eta || l.eta < eta)) eta = l.eta }
+  }
+  return { openPo: validQty, openPoEta: eta, openPoRaw: validQty + suspectQty, openPoSuspectQty: suspectQty, openPoSuspect: suspect.length > 0, suspect }
+}
+
+// ---------- growth ----------
+// Like-for-like: SKUs with >= minDays eligible days in BOTH windows; sum of their per-day rates (new launches do not inflate it).
+// items: [{ daily, elig }]; windows are [from, to) day indices.
+export function likeForLike(items, fromA, toA, fromB, toB, minDays = 10) {
+  let a = 0, b = 0, n = 0
+  for (const { daily, elig } of items) {
+    const rate = (f, t) => { let u = 0, c = 0; for (let i = Math.max(0, f); i < t; i++) if (elig[i]) { u += daily[i]; c++ } return c >= minDays ? u / c : null }
+    const ra = rate(fromA, toA), rb = rate(fromB, toB)
+    if (ra != null && rb != null) { a += ra; b += rb; n++ }
+  }
+  return b > 0 ? { g: a / b - 1, n } : { g: null, n }
+}
+// Total: plain units in the window vs the same window last year, every SKU incl. new ones. unitsA / unitsB are totals.
+export const totalGrowth = (unitsA, unitsB) => (unitsB > 0 ? unitsA / unitsB - 1 : null)
+
+// ---------- cost ----------
+const COST_NOTES = {
+  'rate-card': 'Estimate: July 2026 rate card (stale, not the current Tally rate)',
+  'po-price+band': 'Estimate: last PO price plus the COGS direct-expense band',
+  'master+band': 'Estimate: item-master cost price plus the COGS direct-expense band',
+  dim_product: 'dim_product cogs (maintained cost)',
+}
+export function costEstimate(costFrom, unitCost) {
+  if (unitCost == null || !costFrom) return { costEstimate: null, costNote: 'No unit cost found (rate card, dim_product, PO price, item master): CM1 / CM2 not shown' }
+  return { costEstimate: costFrom !== 'dim_product', costNote: COST_NOTES[costFrom] || 'Estimate' }
+}
+
+// ---------- variant attributes ----------
+export function parseAttrs(sku) {
+  const parts = String(sku || '').toUpperCase().split(/[-_]/)
+  let size = null, colour = null
+  for (const p of parts.slice(2)) {
+    if (!size && /^(XXS|XS|S|M|L|XL|XXL|XXXL|S\/M|L\/XL|FREE|\d{1,2}(\.\d)?|\d{2,3}CM)$/.test(p)) size = p
+    else if (!colour && /^[A-Z]{1,3}\d$/.test(p)) colour = p
+  }
+  return { size, colour }
+}
+export const attrFromOptions = (opt1, opt2, names) => {
+  const nm = String(names || '').split('|'); const vals = [opt1, opt2]
+  let size = null, colour = null
+  nm.forEach((n, i) => { const v = vals[i]; if (!v || /default title/i.test(v)) return; if (/size/i.test(n)) size = v; else if (/colou?r/i.test(n)) colour = v })
+  return { size, colour }
+}
+// Priority per field: SKU master (incl. dim_product) -> Shopify variant options -> parsed from the SKU code.
+// attrFrom = tier that supplied the size (or the colour when there is no size); 'none' when nothing is known.
+export function resolveAttrs({ master = {}, shopify = null, sku = '' }) {
+  const sh = shopify ? attrFromOptions(shopify.option1, shopify.option2, shopify.optnames) : {}
+  const sp = parseAttrs(sku)
+  const pick = f => master[f] ? [master[f], 'master'] : sh[f] ? [sh[f], 'shopify'] : sp[f] ? [sp[f], 'sku'] : [null, null]
+  const [size, sizeFrom] = pick('size'), [colour, colourFrom] = pick('colour')
+  return { size, colour, sizeKnown: !!size, attrFrom: sizeFrom || colourFrom || 'none' }
+}

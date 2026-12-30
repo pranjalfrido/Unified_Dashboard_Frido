@@ -79,3 +79,18 @@ const kpis = summaryKpis(plan, products, summary, today)
 - `poSummary(rows, edits) -> [{ source, vendor, lines, units, cost }]`
 - `priceListRows(evaluations) -> [...]`
 - `slowDeadRows(rollup) -> [...]`
+
+## Review fixes (30 Dec)
+New payload fields read defensively (absent in old payloads): `sku.openPoSuspect, openPoRaw, openPoSuspectQty, openPoEta, costEstimate (true|false|null), costNote, sizeKnown, size, colour, attrFrom`; `summary.growth.total {last30,lastQuarter}`, `growth.likeForLike {last30,lastQuarter,skus}`, `growth.byCategory`; `summary.noCostSkus`.
+
+**plan.js row (planSku) additions**: `poSuspect` (bool; flags gets `'po-suspect'`; suspect qty is never added to `available`), `gapDays` (days without stock if a new order is placed TODAY, i.e. arrives today+lt; 0 when stock lasts past lt), `gapLoss` (₹ = forecast rate x gapDays x asp), `lostInGapUnits` (units), `backlogDays` (backlog / rate when backlog > stock, else 0), `coverDays` (never negative), `costKnown` (unitCost != null), `costEstimate` (bool), `costNote`, `sizeKnown`. `overdue` = gapDays > 0 && orderQty > 0. `orderCost` is null (never 0) when no cost.
+- `statusOf(ctx)` statuses: `Critical` (A/B class, runs out before a new order arrives) > `Overdue` (gapDays > 0) > `Order now` (order-by within 7 days, gap 0) > `Order soon` (within 14 days) > `Watch` > `OK` > `Overstock` > `Not for sale`.
+- `STATUS_ORDER = ['Critical','Overdue','Order now','Order soon','Watch','OK','Overstock','Not for sale']`; `RULES.orderNowDays = 7`.
+- `sortByGapLoss(rows) -> rows[]` (copy) desc by `gapLoss`, then STATUS_ORDER, then salesAtRisk30. Default sort for Order planner and Critical.
+- `coverText(row) -> '0 d' | '26 d' | '–' | '∞'`; `backlogText(row) -> 'backlog 12 d' | ''`; `costLabel(row) -> 'no cost' | 'estimate' | ''`.
+- `daysText(n) -> '12 days' | '365+ days' | '–'`.
+
+**product.js**: product gets `gapLoss, gapDays (max), lostInGapUnits, noCostSkus`. `topCritical(products, n)` ranks by sum of variant `gapLoss`; items `{ key, name, source, gapLoss, gapDays, salesAtRisk30, runsOutDate, orderBy, coverDays, backlogDays, lt, ... }`. `summaryKpis` adds `overdueCount, gapLossTotal, noCostCount`, and `forecast90 = { units, revenue, growthVsLY (= like-for-like), growthLikeForLike, growthTotal }`; `toOrderNow` now counts Critical + Overdue + Order now. Health buckets: Overdue and Order now/soon map to `watch`.
+- `growthBoth(summary, categoryKey?) -> { likeForLike: { last30, lastQuarter, skus }, total: { last30, lastQuarter }, note }` (falls back to old `last30VsLY / lastQuarterVsLY`, `note` says when like-for-like is not available). `trendsView(...).growthBoth` = `growthBoth(summary)`; each `heatmap` entry also carries `growthBoth` per category.
+
+**variants.js**: `variantLabel(sku) -> { colour, size, code, text }` (`'Black · M · KNEE-BLK-M'`, `'size ?'` / `'colour ?'` when unknown or `sizeKnown === false`); `sizeRank(size)`, `sortVariantRows(rows)` (colour then size: XS S M L XL XXL, numbers ascending), `groupVariantRows(rows) -> [{ colour, rows }]`; `medianDaysToClear(evals) -> number|null` (₹-weighted median of per-product `daysToClear` weighted by `revenueKept`; never a sum). `suggestPrices(...).rows` are now sorted colour then size and gain `colour, size, code, label`. `rebalanceList` unchanged except per-evaluation rows as above.

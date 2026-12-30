@@ -1,7 +1,7 @@
 // View 1: Summary (management). KPIs, health matrix, top critical products, why sales are below normal.
 import { useMemo } from 'react'
-import { summaryKpis, healthMatrix, topCritical } from '../index.js'
-import { Card, Kpi, ProductLink, SourceChip, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
+import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogText } from '../index.js'
+import { Card, Kpi, EstTag, ProductLink, SourceChip, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
 import { KPI_INFO } from './infoText.js'
 
 const BOX = { critical: ['#fbeceb', '#b5483b'], watch: ['#fbf1e1', '#b4590f'], healthy: ['#e4f1e9', '#1f5a3d'], fallenStar: ['#fbeee4', '#a8602f'], stable: ['#eef2ef', '#33423a'], overstock: ['#e9edf0', '#52606a'] }
@@ -31,17 +31,22 @@ export default function SummaryTab({ d, phone }) {
   const why = k.whyBelowNormal
   const wmax = Math.max(why.supply, why.demand, why.both, 1)
   const open = bucket => { d.setPlannerFilter({ bucket }); d.goTab('planner') }
-  const gr = k.forecast90.growthVsLY
+  const gb = useMemo(() => growthBoth(summary), [summary])
+  const pctSigned = x => (x == null ? 'n/a' : `${x >= 0 ? '+' : ''}${pctText(x)}`)
+  const lfl = gb.likeForLike.lastQuarter ?? k.forecast90.growthLikeForLike ?? null
+  const tot = gb.total.lastQuarter ?? k.forecast90.growthTotal ?? null
+  const estNow = useMemo(() => plan.rows.some(r => r.costEstimate && r.orderQty > 0 && ['Critical', 'Overdue', 'Order now'].includes(r.status)), [plan])
+  const poSuspectN = useMemo(() => plan.rows.filter(r => r.poSuspect && !r.notForSale).length, [plan])
   const cost = access.cost
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <div className="dp-kpis">
         <Kpi tone="bad" label="Critical now" value={`${n0(k.criticalCount)} products`} sub="A/B items that run out before a new order can arrive" info={KPI_INFO.criticalNow} onClick={() => open('critical')} />
-        <Kpi label="Sales at risk · next 30 days" value={inrShort(k.salesAtRisk30)} sub="forecast × days without stock" info={KPI_INFO.salesAtRisk30} />
+        <Kpi tone="bad" label="₹ lost in stock-out gap" value={inrShort(k.gapLossTotal)} sub={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk in 30 d`} info={KPI_INFO.overdue} />
         <Kpi label="Lost to stock-outs · last 90 days" value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" info={KPI_INFO.lost90} />
-        <Kpi tone="warn" label="To order now" value={cost ? inrShort(k.toOrderNow.cost) : `${n0(k.toOrderNow.units)} units`} sub={`${n0(k.toOrderNow.skus)} SKUs${cost ? ` · ${n0(k.toOrderNow.units)} units at cost` : ''}`} info={KPI_INFO.toOrderNow} />
+        <Kpi tone="warn" label="To order now" value={cost ? inrShort(k.toOrderNow.cost) : `${n0(k.toOrderNow.units)} units`} sub={<>{n0(k.toOrderNow.skus)} SKUs{cost ? ` · ${n0(k.toOrderNow.units)} units at cost` : ''}{cost && estNow && <EstTag />}</>} info={KPI_INFO.toOrderNow} />
         <Kpi label="Overstock" value={cost ? inrShort(k.overstock.cost) : `${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days of cover`} info={KPI_INFO.overstock} />
-        <Kpi tone="good" label="Forecast · next 90 days" value={inrShort(k.forecast90.revenue)} sub={`gross${gr != null ? ` · ${gr >= 0 ? '+' : ''}${pctText(gr)} vs same quarter LY` : ''}`} info={KPI_INFO.forecast90} />
+        <Kpi tone="good" label="Forecast · next 90 days" value={inrShort(k.forecast90.revenue)} sub={<>Like-for-like {pctSigned(lfl)} · Total {pctSigned(tot)}<Info text={`${KPI_INFO.growth}${gb.note ? ` ${gb.note}` : ''}`} label="About growth" /><br />vs same quarter last year</>} info={KPI_INFO.forecast90} />
       </div>
       <div className="dp-grid dp-g3">
         <Card title="Health matrix" sub="products by stock cover and demand trend" info={KPI_INFO.healthMatrix}>
@@ -65,13 +70,13 @@ export default function SummaryTab({ d, phone }) {
               <div key={t.key} className="dp-li">
                 <div style={{ minWidth: 0 }}>
                   <div className="n"><ProductLink d={d} k={t.key}>{t.name}</ProductLink></div>
-                  <div className="m"><SourceChip source={t.source} /> {t.effectivelyOos ? 'effectively out of stock' : `runs out ${dateShort(t.runsOutDate)}`} · order by {t.orderBy ? dateShort(t.orderBy) : '–'}</div>
+                  <div className="m"><SourceChip source={t.source} /> {t.effectivelyOos ? 'effectively out of stock' : `runs out ${dateShort(t.runsOutDate)}`} · cover {coverText(t)}{backlogText(t) && ` · ${backlogText(t)}`} · order by {t.orderBy ? dateShort(t.orderBy) : '–'}<br />gap {n0(t.gapDays)} d · {inrShort(t.gapLoss)} lost</div>
                 </div>
-                <b className="dp-bad">{inrShort(t.salesAtRisk30)}</b>
+                <b className="dp-bad" style={{ whiteSpace: "nowrap" }}>{inrShort(t.gapLoss)}</b>
               </div>
             ))}
           </div>
-          <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 'auto', paddingTop: 8 }}>₹ = sales at risk in the next 30 days</div>
+          <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 'auto', paddingTop: 8 }}>₹ = lost in the gap (days without stock if ordered today)</div>
         </Card>
         <Card title="Why sales are below normal" sub="last 30 days" info={KPI_INFO.whyBelow}>
           <WhyBar label="Supply-limited" sub="no stock, or stock in the wrong warehouse → Supply team" v={why.supply} max={wmax} color="#b5483b" />
@@ -82,7 +87,13 @@ export default function SummaryTab({ d, phone }) {
           </div>
         </Card>
       </div>
-      {summary.warnings?.length > 0 && <div className="dp-mut" style={{ fontSize: 11.5 }}><Info text={summary.warnings.join(' · ')} label="Data notes" /> {summary.warnings.length} data note{summary.warnings.length > 1 ? 's' : ''}: {summary.warnings[0]}</div>}
+      {(summary.warnings?.length > 0 || poSuspectN > 0 || k.noCostCount > 0) && (
+        <div className="dp-mut" style={{ fontSize: 11.5, display: 'grid', gap: 4 }}>
+          {poSuspectN > 0 && <div><Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /> {n0(poSuspectN)} SKU{poSuspectN > 1 ? 's have' : ' has'} a suspect PO quantity (left out of Available).</div>}
+          {k.noCostCount > 0 && <div><Info text={KPI_INFO.noCost} label="About SKUs with no cost" /> {n0(k.noCostCount)} SKU{k.noCostCount > 1 ? "s have" : " has"} no cost (shown as “no cost”, left out of cost totals).</div>}
+          {summary.warnings?.length > 0 && <div><Info text={summary.warnings.join(' · ')} label="Data notes" /> {summary.warnings.length} data note{summary.warnings.length > 1 ? 's' : ''}: {summary.warnings[0]}</div>}
+        </div>
+      )}
     </div>
   )
 }

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { DEMAND_RULES as R, isNonPushable } from '../src/config/metricTargets.js'
 import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
+import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, rateDayIdx, winStats as winStatsPure, splitPoLines, likeForLike, totalGrowth, costEstimate, resolveAttrs, PO_RULE } from './demandPure.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -176,6 +177,12 @@ WITH ${SKU_MAP}, p AS (SELECT COALESCE(m.master, norm_sku(final_sku(ItemSkuCode)
 lastv AS (SELECT k, vendor, UnitPrice FROM p WHERE st IN ('APPROVED','COMPLETE','CREATED','AMENDED') AND NOT REGEXP_CONTAINS(UPPER(IFNULL(vendor,'')), r'INTERNAL|^FRIDO_') QUALIFY ROW_NUMBER() OVER (PARTITION BY k ORDER BY cr DESC) = 1),
 openpo AS (SELECT k, SUM(pend) open_qty, CAST(MIN(eta) AS STRING) eta FROM p WHERE st IN ('APPROVED','CREATED','AMENDED') AND pend > 0 AND cr >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY) GROUP BY k)
 SELECT COALESCE(lastv.k, openpo.k) k, lastv.vendor, lastv.UnitPrice unit_price, openpo.open_qty, openpo.eta FROM lastv FULL JOIN openpo ON lastv.k = openpo.k`
+// pending PO lines (one row per PO line): the generator filters placeholder / implausible quantities (scripts/demandPure.mjs splitPoLines)
+const SQL_POLINES = `${FN}
+WITH ${SKU_MAP}
+SELECT COALESCE(m.master, norm_sku(final_sku(ItemSkuCode))) k, ItemSkuCode code, POCode po, VendorName vendor, PendingQuantity pend, OrderQuantity ordered, CAST(SAFE_CAST(NULLIF(DeliveryDate, '') AS DATE) AS STRING) eta, PurchaseOrderStatus st
+FROM \`${PROJECT}.production.Unicommerce_Purchase_Orders\` u LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(ItemSkuCode))
+WHERE ItemSkuCode IS NOT NULL AND UnitPrice > 1 AND PurchaseOrderStatus IN ('APPROVED','CREATED','AMENDED') AND PendingQuantity > 0 AND SAFE_CAST(Created AS TIMESTAMP) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)`
 const SQL_DIM = `SELECT norm_sku_ AS k, cogs, size, colour FROM (SELECT REGEXP_REPLACE(UPPER(TRIM(sku_code)), r'[\\s_]+', '') norm_sku_, SAFE_CAST(cogs AS FLOAT64) cogs, NULLIF(TRIM(sku_size),'') size, NULLIF(TRIM(sku_color),'') colour FROM \`${PROJECT}.production.dim_product\`)`
 const SQL_ADS = asof => `SELECT LOWER(TRIM(product_name)) pn, CAST(report_date AS STRING) d, SUM(spend) spend FROM \`${PROJECT}.production.fact_all_platform_ads_report\`
   WHERE report_date >= DATE_SUB('${asof}', INTERVAL 800 DAY) AND report_date <= '${asof}' AND spend > 0 AND product_name IS NOT NULL AND product_name NOT LIKE '%,%' AND LOWER(TRIM(product_name)) != 'all' GROUP BY 1, 2`
@@ -188,33 +195,13 @@ FROM (SELECT * FROM \`${PROJECT}.Frido_BigQuery.${t}\` QUALIFY ROW_NUMBER() OVER
 // ---------- helpers ----------
 const iso = t => new Date(t).toISOString().slice(0, 10)
 const T = s => Date.parse(s + 'T00:00:00Z')
-const DAY = 86400000
 const r2 = v => v == null || !isFinite(v) ? null : Math.round(v * 100) / 100
 const r4 = v => v == null || !isFinite(v) ? null : Math.round(v * 10000) / 10000
-const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0
-const std = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)) }
-const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const i = (s.length - 1) * p; const lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo) }
-const trimmed = (a, tr) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const k = Math.floor(s.length * tr); const m = s.slice(k, s.length - k); return mean(m.length ? m : s) }
 const slugOf = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'x'
 const normKey = s => String(s || '').toUpperCase().replace(/[\s_]+/g, '')
 const packOf = sku => { const m = /P[O0][_\s]*(\d+)/i.exec(sku || ''); return m ? +m[1] : null }
 const costBand = base => (COGS_BANDS.find(b => base <= b.upTo) || { pct: 0 }).pct
 
-function parseAttrs(sku) {
-  const parts = String(sku || '').toUpperCase().split(/[-_]/)
-  let size = null, colour = null
-  for (const p of parts.slice(2)) {
-    if (!size && /^(XXS|XS|S|M|L|XL|XXL|XXXL|S\/M|L\/XL|FREE|\d{1,2}(\.\d)?|\d{2,3}CM)$/.test(p)) size = p
-    else if (!colour && /^[A-Z]{1,3}\d$/.test(p)) colour = p
-  }
-  return { size, colour }
-}
-const attrFromOptions = (opt1, opt2, names) => {
-  const nm = String(names || '').split('|'); const vals = [opt1, opt2]
-  let size = null, colour = null
-  nm.forEach((n, i) => { const v = vals[i]; if (!v || /default title/i.test(v)) return; if (/size/i.test(n)) size = v; else if (/colou?r/i.test(n)) colour = v })
-  return { size, colour }
-}
 
 // ---------- main ----------
 async function main() {
@@ -225,7 +212,7 @@ async function main() {
     // estimates only: use today as the end date for the remaining dry runs
     const asof = iso(Date.now() - DAY)
     await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_runs', SQL_RUNS(asof))
-    await runQuery('stock_now', SQL_NOW(asof)); await runQuery('grn', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
+    await runQuery('stock_now', SQL_NOW(asof)); await runQuery('grn', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
     log(`DRY total ${(bytesTotal / 1e9).toFixed(3)} GB (cap 8 GB)`); return
   }
   // last COMPLETE day (today's feed is partial), never beyond the latest stock snapshot
@@ -237,7 +224,7 @@ async function main() {
   const [items, mapRows, sales, runs, now] = await Promise.all([
     runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_runs', SQL_RUNS(asOf)), runQuery('stock_now', SQL_NOW(stockMax)),
   ])
-  const [grn, po, dim, adsRows, shop] = await Promise.all([soft('grn', SQL_GRN), soft('po', SQL_PO), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY)])
+  const [grn, po, poLines, dim, adsRows, shop] = await Promise.all([soft('grn', SQL_GRN), soft('po', SQL_PO), soft('po_lines', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY)])
   log(`BigQuery total ${(bytesTotal / 1e9).toFixed(3)} GB`)
 
   // ---- reference data ----
@@ -253,6 +240,9 @@ async function main() {
   const grnK = new Map(grn.map(r => [r.k, { ...r, qty: +r.qty }]))
   const poK = new Map(po.map(r => [r.k, { ...r, unit_price: r.unit_price == null ? null : +r.unit_price, open_qty: +r.open_qty || 0 }]))
   const shopK = new Map(shop.map(r => [r.k, r]))
+  const poLinesK = new Map()
+  for (const r of poLines) { const k = resolve(r.k); const a = poLinesK.get(k) || poLinesK.set(k, []).get(k); a.push({ po: r.po, qty: +r.pend || 0, eta: r.eta || null, vendor: r.vendor }) }
+  if (!poLines.length) warnings.push('PO line query returned nothing: open PO falls back to the aggregated Unicommerce figure (placeholder check not applied)')
 
   // ---- calendar ----
   const d0 = T(STOCK_START), dN = T(asOf)
@@ -260,7 +250,7 @@ async function main() {
   const dayIdx = d => Math.round((T(d) - d0) / DAY)
   const dateAt = i => iso(d0 + i * DAY)
   const saleSet = saleDaySet()
-  const isSale = new Uint8Array(nDays); for (let i = 0; i < nDays; i++) if (saleSet.has(dateAt(i))) isSale[i] = 1
+  const isSale = saleMask(saleSet, dateAt, nDays)
   const asOfMonth = +asOf.slice(5, 7)
 
   // ---- per-SKU daily demand (demand channels), all-time per-month for seasonality ----
@@ -340,18 +330,7 @@ async function main() {
 
   // ---- eligibility per SKU ----
   const firstSnapIdx = k => { const fs = firstSnap.get(k); return fs ? Math.max(0, dayIdx(fs)) : nDays }
-  function dayTypes(k) {
-    const r = skus.get(k), ins = inStock.get(k)
-    const startIdx = r.firstSale ? Math.max(0, dayIdx(r.firstSale)) : nDays
-    const elig = new Uint8Array(nDays), zero = new Uint8Array(nDays), swo = new Uint8Array(nDays)
-    for (let i = startIdx; i < nDays; i++) {
-      const stocked = ins ? ins[i] === 1 : false
-      if (!stocked) { zero[i] = 1; if (r.daily[i] > 0) swo[i] = 1 }
-      if (stocked || r.daily[i] > 0) elig[i] = 1
-    }
-    return { elig, zero, swo, startIdx }
-  }
-  const dtC = new Map(); const dayTypesCache = k => { let v = dtC.get(k); if (!v) { v = dayTypes(k); dtC.set(k, v) } return v }
+  const dtC = new Map(); const dayTypesCache = k => { let v = dtC.get(k); if (!v) { const r = skus.get(k); v = dayTypesPure(r.daily, inStock.get(k), r.firstSale ? dayIdx(r.firstSale) : null, nDays); dtC.set(k, v) } return v }
   // category x month seasonality (all years, pre-stock-window months assumed in stock)
   const seasonality = {}, seasonalityYoY = {}
   {
@@ -412,21 +391,12 @@ async function main() {
     const { category, subCategory } = catOf(k)
     const productKey = `${category}::${subCategory}`
     const { elig, zero, swo, startIdx } = dayTypesCache(k)
-    const rateDays = [] // eligible, non-sale day indices (ascending)
-    for (let i = Math.max(startIdx, 0); i < nDays; i++) if (elig[i] && !isSale[i]) rateDays.push(i)
+    const rateDays = rateDayIdx(elig, isSale, startIdx, nDays) // eligible, non-sale day indices (ascending)
     const last = n => rateDays.slice(-n).map(i => r.daily[i])
     const now30 = mean(last(R.nowDays))
     const norm90 = trimmed(last(R.normalDays), R.trimPct)
     // best: P80 of 15-day windows over the last 12 months (>= 10 eligible days), and best 7/15/30 windows
-    const winStats = (len, minEl) => {
-      const res = []
-      for (let e = nDays - 1; e >= Math.max(startIdx + len - 1, nDays - 365); e--) {
-        let u = 0, n = 0
-        for (let i = e - len + 1; i <= e; i++) if (rateDays.length && elig[i] && !isSale[i]) { u += r.daily[i]; n++ }
-        if (n >= minEl) res.push({ e, rate: u / n })
-      }
-      return res
-    }
+    const winStats = (len, minEl) => winStatsPure(r.daily, elig, isSale, startIdx, nDays, len, minEl)
     const w15 = winStats(R.bestWindowDays, 10)
     const bestRate = w15.length ? pct(w15.map(x => x.rate), R.bestPercentile) : Math.max(norm90, now30)
     const adArr = adsBySub.get(subCategory.toLowerCase())
@@ -520,13 +490,12 @@ async function main() {
     const supply = sn.stock <= 0 || inStockDays90 < 72
     const why = below && supply ? 'both' : below ? 'demand' : supply && (norm90 > 0 && lastSaleDays != null && lastSaleDays <= 90) ? 'supply' : null
     // attributes
-    let size = it.size, colour = it.colour, attrFrom = 'master'
     const dm = dimK.get(k)
-    if (!size && !colour && dm) { size = dm.size; colour = dm.colour }
-    if (!size && !colour) { const sp = shopK.get(k); if (sp) { const a = attrFromOptions(sp.option1, sp.option2, sp.optnames); size = a.size; colour = a.colour; if (size || colour) attrFrom = 'shopify' } }
-    if (!size && !colour) { const a = parseAttrs(it.sku); size = a.size; colour = a.colour; attrFrom = 'sku' }
+    const { size, colour, sizeKnown, attrFrom } = resolveAttrs({ master: { size: it.size || dm?.size || null, colour: it.colour || dm?.colour || null }, shopify: shopK.get(k) || null, sku: it.sku })
     // cost
     const g = grnK.get(k), p = poK.get(k)
+    const units12m = Object.values(r.ch365).reduce((x, y) => x + y, 0)
+    const poSplit = poLines.length ? splitPoLines(poLinesK.get(k), units12m) : { openPo: p?.open_qty || 0, openPoEta: p?.eta || null, openPoRaw: p?.open_qty || 0, openPoSuspectQty: 0, openPoSuspect: false, suspect: [] }
     let unitCost = null, costFrom = null
     if (rateCardK.get(k)?.cogs > 0) { unitCost = rateCardK.get(k).cogs; costFrom = 'rate-card' }
     else if (dm?.cogs > 0) { unitCost = dm.cogs; costFrom = 'dim_product' }
@@ -535,25 +504,26 @@ async function main() {
     // ad spend per unit (product level, single-product campaigns, last 90 days)
     let adPerUnit = 0
     if (adArr) { let sp = 0, pu = 0; for (let i = nDays - 90; i < nDays; i++) { sp += adArr[i]; pu += pDaily[i] } adPerUnit = pu > 0 ? sp / pu : 0 }
+    const cmeta = costEstimate(costFrom, unitCost)
     const net = priceNow ? priceNow / GST : null
     const cm1 = net != null && unitCost != null ? net * (1 - SND_PCT) - unitCost : null
     const cm2 = cm1 != null ? cm1 - adPerUnit : null
     const nfs = isNonPushable({ category, subCategory, sku: it.sku })
     out.push({
       sku: it.sku, _k: k, product: productKey, name: it.name, category, subCategory, source,
-      size, colour, attrFrom, vendor: p?.vendor || null, carton: packOf(sn.code || it.sku), moq: null,
+      size, colour, sizeKnown, attrFrom, vendor: p?.vendor || null, carton: packOf(sn.code || it.sku), moq: null,
       lt: ltOk ? it.lead_time : R.defaultLeadTime[srcForDef], ltFrom: ltOk ? 'master' : 'default',
-      stock: sn.stock, putaway: sn.putaway, openPo: p?.open_qty || 0, openPoEta: p?.eta || null, backlog: Math.round(backlog), stockByWh: sn.wh,
+      stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, backlog: Math.round(backlog), stockByWh: sn.wh,
       channels90: r.ch90,
       rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
       best, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),
       firstSale, lastSale, lastGrn: g?.grn_date || null, lastGrnQty: g ? Math.round(g.qty) : null,
       inStockDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
-      asp: r2(asp), unitCost: r2(unitCost), cm1PerUnit: r2(cm1), cm2PerUnit: r2(cm2), costFrom,
+      asp: r2(asp), unitCost: r2(unitCost), cm1PerUnit: r2(cm1), cm2PerUnit: r2(cm2), costFrom, costEstimate: cmeta.costEstimate, costNote: cmeta.costNote,
       mrp: r2(mrp), priceNow: r2(priceNow), priceMax: r2(priceMax || null), discountPct: mrp && priceNow ? r4(1 - priceNow / mrp) : null,
       elasticity: { value: r2(elast), nSteps, estimated },
       lastAdPush: null, notForSale: nfs, slowDead: null, lastSaleDays, doi: null,
-      _weeks: weeks, _rev12: rev12, _s30: sku30(k), _isDeadSku: sn.stock > 0 && lastSaleDays != null ? lastSaleDays > 90 && !(daysSinceFirst != null && daysSinceFirst < R.newProductDays) : sn.stock > 0 && lastSaleDays == null,
+      _poSuspect: poSplit.suspect, _units12m: units12m, _weeks: weeks, _rev12: rev12, _s30: sku30(k), _isDeadSku: sn.stock > 0 && lastSaleDays != null ? lastSaleDays > 90 && !(daysSinceFirst != null && daysSinceFirst < R.newProductDays) : sn.stock > 0 && lastSaleDays == null,
     })
   }
 
@@ -606,24 +576,25 @@ async function main() {
   const prodList = new Map()
   out.forEach((s, i) => { const p = prodList.get(s.product) || { key: s.product, name: s.subCategory, category: s.category, subCategory: s.subCategory, source: s.source, skuIdx: [] }; p.skuIdx.push(i); prodList.set(s.product, p) })
   // like-for-like growth: SKUs with >= 10 eligible days in BOTH windows; sum of their per-day rates (new launches do not inflate it)
-  const lfl = (fromA, toA, fromB, toB) => {
-    let a = 0, b = 0, n = 0
-    for (const s of out) {
-      if (s.notForSale) continue
-      const d = skus.get(s._k).daily, { elig } = dayTypesCache(s._k)
-      const rate = (f, t) => { let u = 0, c = 0; for (let i = Math.max(0, f); i < t; i++) if (elig[i]) { u += d[i]; c++ } return c >= 10 ? u / c : null }
-      const ra = rate(fromA, toA), rb = rate(fromB, toB)
-      if (ra != null && rb != null) { a += ra; b += rb; n++ }
-    }
-    return b > 0 ? { g: a / b - 1, n } : { g: null, n }
-  }
-  const g30 = lfl(nDays - 30, nDays, nDays - 395, nDays - 365), gq = lfl(nDays - 90, nDays, nDays - 455, nDays - 365)
+  // total growth: plain demand-channel units vs the same window last year, INCLUDING SKUs that did not exist last year
+  const lflItems = cat => out.filter(s => !s.notForSale && (!cat || s.category === cat)).map(s => ({ daily: skus.get(s._k).daily, elig: dayTypesCache(s._k).elig }))
+  const W30 = [nDays - 30, nDays, nDays - 395, nDays - 365], WQ = [nDays - 90, nDays, nDays - 455, nDays - 365]
+  const g30 = likeForLike(lflItems(), ...W30), gq = likeForLike(lflItems(), ...WQ)
   const mg = []
-  for (let m = 0; m < 12; m++) { const to = nDays - m * 30, g = lfl(to - 30, to, to - 60, to - 30); if (g.g != null) mg.push(g.g) }
-  const unitsWin = (from, to) => { let u = 0; for (const row of sales) { const i = dayIdx(row.d); if (i >= from && i < to) for (const c of DEMAND_CH) u += +row['u_' + c] || 0 } return u }
-  const uNow = unitsWin(nDays - 30, nDays), uLy = unitsWin(nDays - 395, nDays - 365)
+  for (let m = 0; m < 12; m++) { const to = nDays - m * 30, g = likeForLike(lflItems(), to - 30, to, to - 60, to - 30); if (g.g != null) mg.push(g.g) }
+  const unitsBy = (from, to) => { const t = { all: 0 }; for (const row of sales) { const i = dayIdx(row.d); if (i < from || i >= to) continue; let u = 0; for (const c of DEMAND_CH) u += +row['u_' + c] || 0; if (!u) continue; t.all += u; const cat = item.get(resolve(row.k))?.category || 'Others'; t[cat] = (t[cat] || 0) + u } return t }
+  const uN30 = unitsBy(nDays - 30, nDays), uL30 = unitsBy(nDays - 395, nDays - 365), uNQ = unitsBy(nDays - 90, nDays), uLQ = unitsBy(nDays - 455, nDays - 365)
   const sumShare = (() => { let n = 0, d = 0; for (const s of out) { if (s.notForSale || !(s.rates.normal > 0)) continue; n += s.inStockDays90; d += 90 } return d ? n / d : null })()
-  const growth = { last30VsLY: r4(g30.g), lastQuarterVsLY: r4(gq.g), likeForLikeSkus: g30.n, unitsLast30VsLY: r4(uLy > 0 ? uNow / uLy - 1 : null), avgMonthlyGrowth12m: r4(mg.length ? mean(mg) : null), inStockDaysShare90: r4(sumShare) }
+  const byCategory = {}
+  for (const cat of [...new Set(out.map(s => s.category))].sort()) {
+    byCategory[cat] = { likeForLike30: r4(likeForLike(lflItems(cat), ...W30).g), total30: r4(totalGrowth(uN30[cat] || 0, uL30[cat] || 0)), likeForLikeQ: r4(likeForLike(lflItems(cat), ...WQ).g), totalQ: r4(totalGrowth(uNQ[cat] || 0, uLQ[cat] || 0)) }
+  }
+  const growth = {
+    last30VsLY: r4(g30.g), lastQuarterVsLY: r4(gq.g), likeForLikeSkus: g30.n, unitsLast30VsLY: r4(totalGrowth(uN30.all, uL30.all)), avgMonthlyGrowth12m: r4(mg.length ? mean(mg) : null), inStockDaysShare90: r4(sumShare),
+    likeForLike: { last30: r4(g30.g), lastQuarter: r4(gq.g), skus: g30.n },
+    total: { last30: r4(totalGrowth(uN30.all, uL30.all)), lastQuarter: r4(totalGrowth(uNQ.all, uLQ.all)) },
+    byCategory,
+  }
 
   // ---- slugs, history, summary ----
   const used = new Set(), slugs = new Map()
@@ -636,6 +607,10 @@ async function main() {
     seasonality, seasonalityYoY, growth, warnings: [], products,
     skus: out.map(s => { const o = { ...s }; for (const k of Object.keys(o)) if (k.startsWith('_')) delete o[k]; o.skuIdx = undefined; delete o.skuIdx; return o }),
   }
+  const noCostList = out.filter(s => s.unitCost == null)
+  const suspectList = out.filter(s => s.openPoSuspect)
+  const noSize = out.filter(s => !s.sizeKnown).length
+  summary.noCostSkus = noCostList.length; summary.suspectPoSkus = suspectList.length; summary.unknownSizeSkus = noSize
   const noLt = out.filter(s => s.ltFrom === 'default').length, noSrc = out.filter(s => !s.source).length, noCost = out.filter(s => s.unitCost == null).length
   const attrN = { master: 0, shopify: 0, sku: 0 }; out.forEach(s => { if (s.size || s.colour) attrN[s.attrFrom]++ })
   summary.warnings = [
@@ -644,10 +619,21 @@ async function main() {
     `Product_Source blank for ${noSrc} SKUs: treated as Domestic defaults, source shown as unknown`,
     `Unit cost missing for ${noCost} SKUs: CM1/CM2 not shown for them. Sources: ${['rate-card', 'dim_product', 'po-price+band', 'master+band'].map(c => `${c} ${out.filter(s => s.costFrom === c).length}`).join(', ')}`,
     `CM1 assumes S&D ${Math.round(SND_PCT * 100)}% of ex-GST net price and GST ${Math.round((GST - 1) * 100)}%; CM2 deducts the product's single-product ad spend per unit (90d): estimates`,
+    `PO quantity looks wrong on ${suspectList.length} SKUs (qty >= ${PO_RULE.placeholderMinQty} and a round placeholder, or more than max(${PO_RULE.absFloor}, ${PO_RULE.salesMult} x 12-month sales)): those lines are left out of open PO / available`,
+    `${noCostList.length} SKUs have no unit cost (shown as "no cost"); cost on the others is an ESTIMATE unless costFrom is dim_product (rate card is the stale July sheet)`,
+    `Size unknown for ${noSize} SKUs (shown as "size ?")`,
     `Size / colour: master ${attrN.master}, Shopify options ${attrN.shopify}, parsed from SKU ${attrN.sku}`,
-    'Open PO = pending qty of APPROVED/CREATED/AMENDED Unicommerce POs created in the last 180 days (openPoEta = earliest PO delivery date, optional extra field); backlog = units sold on zero-stock days in the last 30 days (inferred)',
+    'Open PO (valid lines only; suspect placeholder lines excluded, see openPoRaw) = pending qty of APPROVED/CREATED/AMENDED Unicommerce POs created in the last 180 days (openPoEta = earliest PO delivery date, optional extra field); backlog = units sold on zero-stock days in the last 30 days (inferred)',
     'Pre-3-May-2024 days have no stock history: assumed in stock for seasonality only',
   ]
+  if (opt('--lists')) {   // lists for DATA_CHECK.md (not committed)
+    writeFileSync(opt('--lists'), JSON.stringify({
+      suspectPo: suspectList.map(s => ({ sku: s.sku, product: s.name, category: s.category, openPoRaw: s.openPoRaw, suspectQty: s.openPoSuspectQty, validQty: s.openPo, units12m: s._units12m, lines: s._poSuspect.map(x => ({ ...x }))})),
+      noCost: noCostList.map(s => ({ sku: s.sku, product: s.name, category: s.category, rev12m: s.rev12m })),
+      unknownSize: out.filter(s => !s.sizeKnown).map(s => ({ sku: s.sku, product: s.name, category: s.category, attrFrom: s.attrFrom })),
+      attrCounts: out.reduce((m, s) => { m[s.attrFrom] = (m[s.attrFrom] || 0) + 1; return m }, {}),
+    }, null, 1))
+  }
   // ---- write ----
   rmSync(join(OUT, 'history'), { recursive: true, force: true })
   mkdirSync(join(OUT, 'history'), { recursive: true })

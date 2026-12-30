@@ -1,16 +1,20 @@
 // View 2: Order planner (buyers). Global controls, filters, editable virtualised table (product > variants > warehouses), PO draft export.
 import { useMemo, useState } from 'react'
-import { STATUS_ORDER, filterRows, poDraftRows, poSummary } from '../index.js'
+import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { Card, Seg, Info, StatusPill, SourceChip, VirtualRows, SkelCard, ProductLink, Sheet, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
-import { effQty, effCost, flatItems } from './plannerModel.js'
+import { Card, Seg, Info, StatusPill, SourceChip, EstTag, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
+import { effQty, effCost, flatItems, groupCover, sortProducts } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 
 const METHODS = [['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast'], ['custom', 'Custom']]
 const METHOD_LABEL = Object.fromEntries(METHODS)
 const BUCKET_LABEL = { critical: 'Critical', watch: 'Watch', healthy: 'Healthy', fallenStar: 'Fallen stars', stable: 'Stable sellers', overstock: 'Overstock / dormant' }
-const COLS = 'minmax(230px,2.2fr) 84px 76px 104px 62px 78px 66px 84px 150px 100px 76px 96px 104px 100px 104px'
-const COLS_NOCOST = 'minmax(230px,2.2fr) 84px 76px 104px 62px 78px 66px 84px 150px 100px 76px 96px 104px 104px'
+// Column order puts the decision columns (status, gap, lost, qty, cost) first so they stay visible; the rest scrolls sideways.
+const COLDEF = [
+  ['product', 290], ['status', 104], ['gap', 84], ['gapLoss', 116], ['qty', 104], ['cost', 124], ['orderBy', 100], ['cover', 124],
+  ['src', 92], ['class', 70], ['lifecycle', 108], ['now', 70], ['normal', 78], ['best', 70], ['forecast', 84], ['rate', 200], ['doi', 116],
+]
+const SORTABLE = { product: 'name', status: 'status', gap: 'gapDays', gapLoss: 'gapLoss', qty: 'qty', cost: 'cost' }
 
 const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0)
 
@@ -27,7 +31,8 @@ function Num({ value, onChange, ed, label, w = 70, placeholder }) {
 export default function OrderPlannerTab({ d, phone }) {
   const { plan, products, summary, controls, access, qtyEdits } = d
   const pf = d.plannerFilter || {}
-  const [f, setF] = useState({ source: '', category: '', abc: '', lifecycle: '', status: '', search: '' })
+  const [f, setF] = useState({ source: '', category: '', abc: '', lifecycle: '', status: '', search: pf.search || '' })
+  const [sort, setSort] = useState({ key: 'gapLoss', dir: -1 })
   const [expanded, setExpanded] = useState(() => new Set())
   const [sheet, setSheet] = useState(null)
   const skuIdx = useMemo(() => new Map(summary.skus.map(s => [s.sku, s])), [summary])
@@ -41,8 +46,8 @@ export default function OrderPlannerTab({ d, phone }) {
     let list = products
     if (pf.bucket) list = list.filter(p => p.bucket === pf.bucket)
     if (hasF) list = list.filter(p => filterRows(p.rows, { ...f, source: f.source || undefined, category: f.category || undefined, abc: f.abc || undefined, lifecycle: f.lifecycle || undefined, status: f.status || undefined, search: f.search || undefined }).length > 0)
-    return [...list].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || b.salesAtRisk30 - a.salesAtRisk30 || b.normalDemand - a.normalDemand)
-  }, [products, f, pf.bucket])
+    return sortProducts(list, sort.key, sort.dir, sort.key === 'qty' || sort.key === 'cost' ? qtyEdits : {})
+  }, [products, f, pf.bucket, sort, qtyEdits])
 
   const items = useMemo(() => (prods ? flatItems(prods, expanded, skuIdx) : []), [prods, expanded, skuIdx])
   const toggle = k => setExpanded(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
@@ -91,7 +96,8 @@ export default function OrderPlannerTab({ d, phone }) {
   }
 
   const rowCells = it => {
-    if (it.t === 'w') return [<span className="dp-mut" style={{ paddingLeft: 52 }}>↳ {it.w}</span>, '', '', '', '', '', '', '', <span className="dp-mut">stock {n0(it.q)} units</span>, '', '', '', '', ...(cost ? [''] : []), '']
+    const cellsFor = m => COLDEF.filter(([id]) => cost || id !== 'cost').map(([id]) => m[id] ?? '')
+    if (it.t === 'w') return cellsFor({ product: <span className="dp-mut" style={{ paddingLeft: 52 }}>↳ {it.w}</span>, orderBy: <span className="dp-mut">stock {n0(it.q)} units</span> })
     const rows = it.t === 'p' ? it.p.rows.filter(r => !r.notForSale || it.p.rows.length === 1) : [it.r]
     const single = it.t === 'v' || rows.length === 1
     const base = single ? (it.r || rows[0]) : null
@@ -99,44 +105,65 @@ export default function OrderPlannerTab({ d, phone }) {
     const rate = x => sum(rs, r => skuIdx.get(r.sku)?.rates?.[x])
     const qty = sum(rs, r => effQty(r, qtyEdits))
     const cst = rs.some(r => effCost(r, qtyEdits) == null && effQty(r, qtyEdits) > 0) ? null : sum(rs, r => effCost(r, qtyEdits))
-    const avail = sum(rs, r => r.available), rt = sum(rs, r => r.rate)
-    const cover = rt > 0 ? avail / rt : null
+    const cstEst = rs.some(r => r.costEstimate && effQty(r, qtyEdits) > 0)
+    const { cover, backlog } = groupCover(rs)
     const ob = rs.filter(r => effQty(r, qtyEdits) > 0 && r.orderBy).map(r => r.orderBy).sort()[0]
     const overdue = rs.some(r => r.overdue && effQty(r, qtyEdits) > 0)
     const status = it.t === 'p' ? it.p.status : it.r.status
     const key = it.p.key
+    const suspect = rs.filter(r => r.poSuspect)
+    const gd = it.t === 'p' ? it.p.gapDays : it.r.gapDays
+    const gl = it.t === 'p' ? it.p.gapLoss : it.r.gapLoss
+    const fullName = it.t === 'p' ? `${it.p.name} (${it.p.category || ''})` : `${it.r.name} · ${it.r.sku}`
     const first = it.t === 'p'
-      ? <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+      ? <span title={fullName} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16 }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><ProductLink d={d} k={key}>{it.p.name}</ProductLink><br /><span className="dp-mut" style={{ fontSize: 11 }}>{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span></span>
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><ProductLink d={d} k={key}>{it.p.name}</ProductLink><br /><span className="dp-mut" style={{ fontSize: 11 }}>{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span>{suspect.length > 0 && <> <PoBadge /></>}</span>
           {it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad">●</span>}
         </span>
-      : <span style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'center' }}>
+      : <span title={fullName} style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'center' }}>
           <button type="button" className="dp-link" onClick={() => toggle(it.r.sku)} aria-label="Warehouses" style={{ width: 14 }}>{expanded.has(it.r.sku) ? '▾' : '▸'}</button>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.r.name}</span></span>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{it.r.name}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}</span></span>
     const r0 = it.t === 'v' ? it.r : (it.p.rows.length === 1 ? it.p.rows[0] : { ...rs[0], lifecycle: it.p.lifecycle, abc: it.p.abc, xyz: rs[0].xyz })
-    const cells = [
-      first, <SourceChip source={it.p.source} />, <span>{r0.abc}{r0.xyz}</span>, <span style={{ color: r0.lifecycle === 'Fallen star' ? '#b5483b' : undefined }}>{r0.lifecycle}</span>,
-      n1(rate('now')), n1(rate('normal')), <span className="dp-mut">{n1(rate('best'))}</span>, n1(rate('forecast')),
-      methodCell(rs, key, single), doiCell(rs, key, single), cover == null ? '–' : `${n0(cover)} d`,
-      ob ? (overdue ? <b className="dp-bad">Overdue</b> : dateShort(ob)) : '—',
-      single ? qtyCell(base || rs[0]) : <b>{n0(qty)}</b>,
-    ]
-    if (cost) cells.push(cst == null ? <span className="dp-mut" title="Unit cost missing">no cost</span> : inrShort(cst))
-    cells.push(<span title={STATUS_INFO[status]}><StatusPill status={status} /></span>)
-    return cells
+    const bl = backlogText({ backlogDays: backlog })
+    return cellsFor({
+      product: first, status: <span title={STATUS_INFO[status]}><StatusPill status={status} /></span>,
+      gap: gd > 0 ? <b className="dp-bad">{n0(gd)} d</b> : <span className="dp-mut">0</span>,
+      gapLoss: gl > 0 ? <b className="dp-bad">{inrShort(gl)}</b> : <span className="dp-mut">–</span>,
+      qty: single ? qtyCell(base || rs[0]) : <b>{n0(qty)}</b>,
+      cost: cst == null ? <span className="dp-mut" title="Unit cost missing">no cost</span> : (qty === 0 ? <span className="dp-mut">–</span> : <span>{inrShort(cst)}{cstEst && <EstTag />}</span>),
+      orderBy: ob ? (overdue ? <b className="dp-bad">Overdue</b> : dateShort(ob)) : '—',
+      cover: <span>{cover == null ? '–' : coverText({ coverDays: cover })}{bl && <><br /><span className="dp-mut" style={{ fontSize: 11 }}>{bl}</span></>}</span>,
+      src: <SourceChip source={it.p.source} />, class: <span>{r0.abc}{r0.xyz}</span>,
+      lifecycle: <span style={{ color: r0.lifecycle === 'Fallen star' ? '#b5483b' : undefined }}>{r0.lifecycle}</span>,
+      now: n1(rate('now')), normal: n1(rate('normal')), best: <span className="dp-mut">{n1(rate('best'))}</span>, forecast: n1(rate('forecast')),
+      rate: methodCell(rs, key, single), doi: doiCell(rs, key, single),
+    })
   }
-  const header = [
-    <span key="h">Product<Info text={COL_INFO.product} /></span>, <span key="s">Src<Info text={COL_INFO.src} /></span>, <span key="c">Class<Info text={COL_INFO.class} /></span>, <span key="l">Lifecycle<Info text={COL_INFO.lifecycle} /></span>,
-    <span key="n" className="dp-r">Now<Info text={COL_INFO.now} /></span>, <span key="no">Normal<Info text={COL_INFO.normal} /></span>, <span key="b">Best<Info text={COL_INFO.best} /></span>, <span key="f">Forecast<Info text={COL_INFO.forecast} /></span>,
-    <span key="pr">Planning rate<Info text={COL_INFO.planningRate} /></span>, <span key="t">Target DOI<Info text={COL_INFO.targetDoi} /></span>, <span key="cv">Cover<Info text={COL_INFO.cover} /></span>,
-    <span key="o">Order by<Info text={COL_INFO.orderBy} /></span>, <span key="q">Order qty<Info text={COL_INFO.orderQty} /></span>,
-    ...(cost ? [<span key="ct">₹ at cost<Info text={COL_INFO.cost} /></span>] : []), <span key="st">Status<Info text={COL_INFO.status} /></span>,
-  ]
+  const HEAD = {
+    product: ['Product', COL_INFO.product], status: ['Status', COL_INFO.status], gap: ['Gap (d)', COL_INFO.gap], gapLoss: ['₹ lost in gap', COL_INFO.gapLoss],
+    qty: ['Order qty', COL_INFO.orderQty], cost: ['₹ at cost', COL_INFO.cost], orderBy: ['Order by', COL_INFO.orderBy], cover: ['Cover', COL_INFO.cover],
+    src: ['Src', COL_INFO.src], class: ['Class', COL_INFO.class], lifecycle: ['Lifecycle', COL_INFO.lifecycle], now: ['Now', COL_INFO.now], normal: ['Normal', COL_INFO.normal],
+    best: ['Best', COL_INFO.best], forecast: ['Forecast', COL_INFO.forecast], rate: ['Planning rate', COL_INFO.planningRate], doi: ['Target DOI', COL_INFO.targetDoi],
+  }
+  const header = COLDEF.filter(([id]) => cost || id !== 'cost').map(([id]) => {
+    const [label, info] = HEAD[id], sk = SORTABLE[id]
+    const on = sk && sort.key === sk
+    const asc = sk === 'name' || sk === 'status' ? 1 : -1
+    return (
+      <span key={id}>
+        {sk ? <button type="button" className="dp-link" style={{ font: 'inherit', textTransform: 'inherit', letterSpacing: 'inherit', color: on ? 'var(--g)' : 'inherit' }} aria-label={`Sort by ${label}`}
+          onClick={() => setSort(x => (x.key === sk ? { key: sk, dir: -x.dir } : { key: sk, dir: asc }))}>{label}{on ? (sort.dir < 0 ? ' ↓' : ' ↑') : ''}</button> : label}
+        <Info text={info} />
+      </span>
+    )
+  })
+  const gridCols = COLDEF.filter(([id]) => cost || id !== 'cost').map(([, w]) => `${w}px`).join(' ')
+  const gridMin = COLDEF.filter(([id]) => cost || id !== 'cost').reduce((a, [, w]) => a + w, 0)
 
   const totals = useMemo(() => {
     const rows = visibleRows
-    return { qty: sum(rows, r => (r.notForSale ? 0 : effQty(r, qtyEdits))), cost: sum(rows, r => (r.notForSale ? 0 : effCost(r, qtyEdits))) }
+    return { est: rows.some(r => r.costEstimate && effQty(r, qtyEdits) > 0), qty: sum(rows, r => (r.notForSale ? 0 : effQty(r, qtyEdits))), cost: sum(rows, r => (r.notForSale ? 0 : effCost(r, qtyEdits))) }
   }, [visibleRows, qtyEdits])
 
   const filterSel = (k, label, options) => <Sel label={label} ed={!!f[k]} value={f[k]} onChange={v => setF(x => ({ ...x, [k]: v }))} options={[['', `${label} ▾`], ...options.map(o => [o, o])]} />
@@ -177,7 +204,7 @@ export default function OrderPlannerTab({ d, phone }) {
       </Card>
       <Card>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
-          <span><b>{n0(prods?.length)}</b> products · to order <b>{n0(totals.qty)}</b> units{cost && <> · <b>{inrShort(totals.cost)}</b> at cost</>}</span>
+          <span><b>{n0(prods?.length)}</b> products · to order <b>{n0(totals.qty)}</b> units{cost && <> · <b>{inrShort(totals.cost)}</b> at cost{totals.est && <EstTag />}</>}</span>
           <span style={{ display: 'inline-flex', gap: 8 }}>
             <button type="button" className="dp-btn pri" onClick={exportPo}>PO draft CSV</button>
             <button type="button" className="dp-btn" onClick={exportSummary}>By source &amp; vendor</button>
@@ -187,7 +214,7 @@ export default function OrderPlannerTab({ d, phone }) {
         {!prods ? <SkelCard rows={8} title={false} /> : phone ? (
           <PhoneList items={items.filter(i => i.t === 'p')} d={d} onEdit={p => setSheet(p)} />
         ) : (
-          <VirtualRows rows={items} rowH={50} height={Math.min(640, Math.max(260, items.length * 50 + 44))} minWidth={cost ? 1520 : 1420} cols={cost ? COLS : COLS_NOCOST} header={header} rowKey={it => it.k}
+          <VirtualRows noClip rows={items} rowH={54} height={Math.min(640, Math.max(260, items.length * 54 + 44))} minWidth={gridMin} cols={gridCols} header={header} rowKey={it => it.k}
             renderRow={rowCells} rowClass={it => (it.t === 'p' ? '' : 'dp-sub')} />
         )}
         <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>Rates are units/day. Class = ABC (share of revenue) + XYZ (how steady demand is). Not-for-sale items are excluded.</div>
@@ -198,6 +225,7 @@ export default function OrderPlannerTab({ d, phone }) {
           return (
             <div key={r.sku} style={{ borderBottom: '1px solid #eef2ef', padding: '10px 0', display: 'grid', gap: 8 }}>
               <b>{r.name}</b>
+              <div style={{ fontSize: 12 }}>cover {coverText(r)}{backlogText(r) && ` · ${backlogText(r)}`}{r.gapDays > 0 && <> · <span className="dp-bad">{n0(r.gapDays)} d gap · {inrShort(r.gapLoss)} lost</span></>}{r.poSuspect && <> <PoBadge qty={r.openPoSuspectQty} /></>}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="dp-mut">Rate</span>
                 <Sel label="Planning method" ed={edited.method !== undefined} value={edited.method || ''} onChange={m => d.setSkuOverride(r.sku, m ? { method: m, ...(m === 'custom' ? { customRate: r.rate } : {}) } : { method: null })} options={[['', `${METHOD_LABEL[globalMethod]} (all)`], ...METHODS]} />
@@ -218,10 +246,12 @@ export default function OrderPlannerTab({ d, phone }) {
   )
 }
 
+const coverLine = rows => { const { cover, backlog } = groupCover(rows); return `${coverText({ coverDays: cover })} cover${backlog > 0 ? ` · ${backlogText({ backlogDays: backlog })}` : ''}` }
+
 function PhoneList({ items, d, onEdit }) {
   const edits = d.qtyEdits
   return (
-    <VirtualRows rows={items} rowH={84} height={Math.min(620, items.length * 84 + 44)} minWidth={0} cols="1fr" header={[`Products (${items.length})`]} rowKey={it => it.k}
+    <VirtualRows rows={items} rowH={108} height={Math.min(620, items.length * 108 + 44)} minWidth={0} cols="1fr" header={[`Products (${items.length})`]} rowKey={it => it.k}
       renderRow={it => {
         const p = it.p
         const qty = sum(p.rows, r => effQty(r, edits))
@@ -229,8 +259,9 @@ function PhoneList({ items, d, onEdit }) {
           <div role="button" tabIndex={0} onClick={() => onEdit(p)} onKeyDown={e => { if (e.key === 'Enter') onEdit(p) }} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '8px 0', width: '100%', whiteSpace: 'normal' }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
-              <div className="dp-mut" style={{ fontSize: 11.5 }}><SourceChip source={p.source} /> {p.rows.length > 1 ? `${p.rows.length} variants · ` : ''}stock {n0(p.stock)} · {p.planRate > 0 ? `${n0(sum(p.rows, r => r.available) / p.planRate)}d cover` : 'no demand'}</div>
-              <div style={{ fontSize: 12 }}>Order <b>{n0(qty)}</b>{d.access.cost && p.orderCost != null ? ` · ${inrShort(sum(p.rows, r => effCost(r, edits)))}` : ''}</div>
+              <div className="dp-mut" style={{ fontSize: 11.5 }}><SourceChip source={p.source} /> {p.rows.length > 1 ? `${p.rows.length} variants · ` : ''}stock {n0(p.stock)} · {p.planRate > 0 ? coverLine(p.rows) : 'no demand'}</div>
+              <div style={{ fontSize: 12 }}>Order <b>{n0(qty)}</b>{d.access.cost && (p.rows.some(r => effCost(r, edits) == null && effQty(r, edits) > 0) ? <> · <span className="dp-mut">no cost</span></> : <> · {inrShort(sum(p.rows, r => effCost(r, edits)))}{p.rows.some(r => r.costEstimate && effQty(r, edits) > 0) && <EstTag />}</>)}{p.gapLoss > 0 && <> · <span className="dp-bad">{n0(p.gapDays)} d gap · {inrShort(p.gapLoss)} lost</span></>}</div>
+              {p.rows.some(r => r.poSuspect) && <div><PoBadge /></div>}
             </div>
             <StatusPill status={p.status} />
           </div>

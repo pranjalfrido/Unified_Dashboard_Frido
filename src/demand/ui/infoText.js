@@ -1,7 +1,8 @@
 // Plain-word logic shown in every (i) on the Demand planning page. Source: DEMAND_PLAN.md. Keep texts short.
 export const STATUS_INFO = {
   Critical: 'A or B class item that runs out before a new order could arrive (stock + planning rate is shorter than lead time + safety days). Counted per product.',
-  'Order now': 'The order-by date is today or already past. Order-by = run-out date (including inbound) minus lead time minus safety days.',
+  Overdue: 'Overdue = even if you order today the stock runs out before it arrives. Gap = days without stock; ₹ lost = rate x gap days x selling price.',
+  'Order now': 'The order-by date is within the next 7 days (and ordering today still avoids a stock-out). Order-by = run-out date (including inbound) minus lead time minus safety days.',
   'Order soon': 'The order-by date falls within the next 14 days.',
   Watch: 'A fallen star (was strong, in stock, now selling 40% or more below normal), or cover is under 1.5 times the lead time.',
   OK: 'Enough cover for the lead time and no order needed yet.',
@@ -14,9 +15,14 @@ export const KPI_INFO = {
   lost90: 'Sales lost in the last 90 days on days with zero stock (estimated from Normal demand x days out of stock x selling price). Supply-limited sales.',
   toOrderNow: 'Order quantity x unit cost for every SKU whose status is Critical or Order now. Order qty = planning rate x (lead time + review) + safety stock - available, rounded up to the carton.',
   overstock: 'Stock value at cost for SKUs with more than 180 days of cover (imports) or 120 days (others).',
-  forecast90: 'Expected sales in the next 90 days: Normal rate x the month seasonality index x damped trend, for every product. Growth compares with the same period last year.',
+  forecast90: 'Expected sales in the next 90 days: Normal rate x the month seasonality index x damped trend, for every product. Growth is shown two ways, see the growth note.',
+  growth: 'Like-for-like compares only SKUs that sold in both years, so it shows how the existing range is doing. Total also counts new SKUs, so it is higher when the range is growing. Both compare with the same period last year.',
+  overdue: 'Overdue = even if you order today the stock runs out before it arrives. Gap = days without stock; ₹ lost = rate x gap days x selling price.',
+  gapLoss: 'Sales lost in the gap: planning rate x days without stock (if ordered today) x selling price, summed over all products.',
+  noCost: 'These SKUs have no unit cost (no rate card and no PO price). Their ₹ at cost shows "no cost", never ₹0, and they are left out of cost totals.',
+  poSuspect: 'The open PO line was far above what the SKU sells in a year (for example a placeholder like 99,990), so it is left out of Available stock until it is corrected.',
   healthMatrix: 'Each product sits in one box by stock cover and demand trend. Click a box to see those products in the Order planner.',
-  topCritical: 'Critical products ranked by rupees of sales at risk in the next 30 days.',
+  topCritical: 'Critical products ranked by rupees lost in the gap (days without stock if you order today). Overdue = even if you order today the stock runs out before it arrives.',
   whyBelow: 'Supply-limited: out of stock or stock in the wrong warehouse. Demand-limited: in stock but selling far below normal, needs marketing or category action. Both: a bit of each. Rupees = sales below normal.',
   fallenStars: 'Was strong, in stock now, selling 40% or more below its normal rate.',
   calendar: 'Next 9 weeks of order-by dates, coloured by source (Import, Domestic, In-house). Overdue orders are shown first.',
@@ -39,11 +45,14 @@ export const COL_INFO = {
   lifecycle: 'New, Growing, Stable, Seasonal, Declining, Fallen star or Dormant, from Now vs Normal, year-on-year and days since first sale.',
   now: RATE_INFO.now, normal: RATE_INFO.normal, best: RATE_INFO.best, forecast: RATE_INFO.forecast, planningRate: RATE_INFO.planning,
   targetDoi: 'Days of cover we aim to hold = lead time + review period + safety days (or a fixed number if you set one).',
-  cover: 'Days the available stock lasts at the planning rate: (stock + putaway + open POs - backlog) / planning rate.',
+  cover: 'Days the available stock lasts at the planning rate: (stock + putaway + open POs - backlog) / planning rate. Never below 0: if open orders (backlog) are bigger than stock, it shows 0 d plus the backlog in days.',
+  gap: 'Stock-out gap: days without stock if you place the order today (it arrives after the lead time). 0 = stock lasts until the order arrives. Overdue = even if you order today the stock runs out before it arrives.',
+  gapLoss: 'Rate x gap days x selling price. What the gap costs in sales if you order today.',
+  estimate: 'Estimate: cost comes from the July rate card or the last PO price plus the direct-expense band, not the final Tally cost.',
   orderBy: 'Run-out date (with inbound) minus lead time minus safety days. Overdue means that date has passed.',
   orderQty: 'Planning rate x (lead time + review) + safety stock - available, never below 0, rounded up to the carton. Editable; edits go into the PO draft.',
-  cost: 'Order quantity x unit cost. Shown only if you have Inventory cost access.',
-  status: 'Critical, Order now, Order soon, Watch, OK, Overstock or Not for sale. Hover a status for its rule.',
+  cost: 'Order quantity x unit cost. Shown only if you have Inventory cost access. "est." = cost from the July rate card or last PO price, not final Tally cost. "no cost" = the SKU has no unit cost.',
+  status: 'Critical, Overdue, Order now, Order soon, Watch, OK, Overstock or Not for sale. Hover a status for its rule.',
   stock: 'Units in live warehouses.',
   atRisk: 'Forecast x days without stock before arrival x selling price, next 30 days.',
   availability: 'Share of the product\'s Normal demand that sits in variants with cover over 7 days. Under 50% with stock > 0 = effectively out of stock.',
@@ -58,6 +67,7 @@ export const CONTROL_INFO = {
 // Every key that must have text (used by the coverage test).
 export const REQUIRED_INFO = [
   ...Object.keys(STATUS_INFO).map(k => ['status', k]),
-  ...['criticalNow', 'salesAtRisk30', 'lost90', 'toOrderNow', 'overstock', 'forecast90', 'healthMatrix', 'topCritical', 'whyBelow'].map(k => ['kpi', k]),
+  ...['criticalNow', 'salesAtRisk30', 'lost90', 'toOrderNow', 'overstock', 'forecast90', 'growth', 'overdue', 'gapLoss', 'noCost', 'poSuspect', 'healthMatrix', 'topCritical', 'whyBelow'].map(k => ['kpi', k]),
+  ...['gap', 'gapLoss', 'estimate', 'cover'].map(k => ['col', k]),
 ]
 export const infoFor = (group, key) => ({ status: STATUS_INFO, kpi: KPI_INFO, rate: RATE_INFO, col: COL_INFO, control: CONTROL_INFO })[group]?.[key] || ''

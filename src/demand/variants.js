@@ -23,6 +23,49 @@ export function isSubstitutable(a, b) {
   return true
 }
 
+// ── labels, grouping, order ──
+const SIZE_ORDER = ['xxxs', 'xxs', 'xs', 's', 'm', 'l', 'xl', 'xxl', 'xxxl', '2xl', '3xl']
+export function sizeRank(size) {
+  const n = norm(size)
+  if (n == null) return 1e6
+  const i = SIZE_ORDER.indexOf(n)
+  if (i >= 0) return i
+  const v = parseFloat(n.replace(',', '.'))
+  return Number.isFinite(v) ? 100 + v : 1e5
+}
+export function variantLabel(sku) {
+  const colourRaw = sku?.colour == null || String(sku.colour).trim() === '' ? null : String(sku.colour).trim()
+  const sizeRaw = sku?.size == null || String(sku.size).trim() === '' || sku?.sizeKnown === false ? null : String(sku.size).trim()
+  const colour = colourRaw ?? 'colour ?', size = sizeRaw ?? 'size ?', code = sku?.sku ?? ''
+  return { colour, size, code, colourKnown: colourRaw != null, sizeKnown: sizeRaw != null, text: `${colour} · ${size} · ${code}` }
+}
+const labelOf = r => variantLabel(r)
+export const sortVariantRows = rows => [...(rows || [])].sort((a, b) => {
+  const x = labelOf(a), y = labelOf(b)
+  return (x.colourKnown === y.colourKnown ? 0 : x.colourKnown ? -1 : 1) || x.colour.localeCompare(y.colour) || sizeRank(x.sizeKnown ? x.size : null) - sizeRank(y.sizeKnown ? y.size : null) || x.code.localeCompare(y.code)
+})
+export function groupVariantRows(rows) {
+  const groups = []
+  for (const r of sortVariantRows(rows)) {
+    const c = labelOf(r).colour
+    let g = groups[groups.length - 1]
+    if (!g || g.colour !== c) { g = { colour: c, rows: [] }; groups.push(g) }
+    g.rows.push(r)
+  }
+  return groups
+}
+// Days to clear across products = median weighted by revenue kept (₹), never a sum. Entries without daysToClear are ignored.
+export function medianDaysToClear(evals) {
+  const xs = (evals || []).filter(e => isNum(e?.daysToClear)).map(e => ({ d: e.daysToClear, w: Math.max(isNum(e.revenueKept) ? e.revenueKept : 0, 0) }))
+  if (!xs.length) return null
+  const total = xs.reduce((a, x) => a + x.w, 0)
+  if (total <= 0) { const s = xs.map(x => x.d).sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
+  xs.sort((a, b) => a.d - b.d)
+  let acc = 0
+  for (const x of xs) { acc += x.w; if (acc >= total / 2 - 1e-9) return x.d }
+  return xs[xs.length - 1].d
+}
+
 export const priceOf = s => (isNum(s.priceNow) ? s.priceNow : isNum(s.asp) ? s.asp : null)
 export function marginAt(sku, price) {
   const p0 = priceOf(sku)
@@ -200,7 +243,7 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
     if (role === 'slow' && daysToClear != null) worstClear = worstClear == null ? daysToClear : Math.max(worstClear, daysToClear)
     const estimated = elastic(s).estimated
     out.rows.push({
-      sku: s.sku, name: s.name, size: s.size ?? null, colour: s.colour ?? null, role, stock: st,
+      sku: s.sku, name: s.name, size: s.size ?? null, colour: s.colour ?? null, code: s.sku, label: variantLabel(s).text, sizeKnown: variantLabel(s).sizeKnown, role, stock: st,
       priceNow: p0, newPrice: p1, changePct: p0 ? p1 / p0 - 1 : 0, changed: p1 !== p0,
       cm1PctBefore: m0.cm1Pct, cm1PctAfter: m1.cm1Pct, cm2Before: m0.cm2, cm2After: m1.cm2,
       rateBefore: r0, rateAfter: r1, coverBefore: isFinite(coverBefore) ? coverBefore : null, coverAfter: isFinite(coverAfter) ? coverAfter : null,
@@ -209,6 +252,7 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
       note: note[s.sku] || '',
     })
   }
+  out.rows = sortVariantRows(out.rows)
   out.daysGained = gained
   out.daysToClear = worstClear
   out.estimated = out.rows.some(r => r.changed && r.estimated)

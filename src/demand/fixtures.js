@@ -38,6 +38,9 @@ function mk(o) {
     elasticity: o.elasticity ?? { value: -1.2, nSteps: 0, estimated: true },
     lastAdPush: o.lastAdPush === undefined ? { start: '2026-10-01', end: '2026-10-15', adSpend: 80000 } : o.lastAdPush,
     notForSale: !!o.notForSale,
+    openPoSuspect: !!o.openPoSuspect, openPoRaw: o.openPoRaw ?? (o.openPo ?? 0), openPoSuspectQty: o.openPoSuspectQty ?? 0, openPoEta: o.openPoEta ?? null,
+    costEstimate: o.costEstimate === undefined ? (unitCost == null ? null : false) : o.costEstimate, costNote: o.costNote ?? null,
+    sizeKnown: o.sizeKnown === undefined ? !!o.size : o.sizeKnown,
     slowDead: o.slowDead ?? null, lastSaleDays: o.lastSaleDays ?? 1, doi: o.doi ?? (normal ? Math.round((o.stock ?? 0) / normal) : null),
   }
 }
@@ -83,6 +86,22 @@ const skus = [
   mk({ sku: 'SLIDE-GRY-L', category: FW, subCategory: 'Cloud Slides', size: 'L', colour: 'Grey', stock: 500, normal: 4, now: 4, forecast: 4, abc: 'C', carton: 12, lt: 30, asp: 1299, unitCost: 450, cm1PerUnit: 130, cm2PerUnit: -20, slowDead: 'Slow', doi: 125, priceNow: 1299, mrp: 1799, discountPct: 0.2 }), // thin margin: floors cannot be met
   mk({ sku: 'SLIDE-BLK-M', category: FW, subCategory: 'Cloud Slides', size: 'M', colour: 'Black', stock: 260, normal: 7, now: 7, forecast: 7, abc: 'B', carton: 12, lt: 30, asp: 1299, unitCost: 450, cm1PerUnit: 600, cm2PerUnit: 260, priceNow: 1299, mrp: 1799 }),
 ]
+
+// Review-fix cases (30 Dec)
+skus.push(
+  // placeholder PO (99,990) on a fast seller: excluded from available, flagged 'po-suspect'
+  mk({ sku: 'RF-PO-SUSPECT', category: ORT, subCategory: 'Ankle Brace', source: 'Domestic', lt: 25, carton: 10, abc: 'B', stock: 150, normal: 12, now: 12, forecast: 12, asp: 799, unitCost: 260, openPo: 0, openPoSuspect: true, openPoRaw: 99990, openPoSuspectQty: 99990 }),
+  // no cost at all
+  mk({ sku: 'RF-NO-COST', category: CUS, subCategory: 'Lumbar Roll', source: 'Domestic', lt: 25, carton: 10, abc: 'C', stock: 100, normal: 6, now: 6, forecast: 6, asp: 599, unitCost: null, cm1PerUnit: null, cm2PerUnit: null }),
+  // cost from the July rate card / last PO price
+  mk({ sku: 'RF-EST-COST', category: CUS, subCategory: 'Gel Back Rest', source: 'Domestic', lt: 25, carton: 10, abc: 'C', stock: 100, normal: 6, now: 6, forecast: 6, asp: 699, unitCost: 240, costEstimate: true, costNote: 'July rate card' }),
+  // size unknown (sku parse failed): shows 'size ?'
+  mk({ sku: 'RF-UNK-SIZE', category: ORT, subCategory: 'Elbow Sleeve', source: 'Domestic', lt: 25, carton: 10, abc: 'B', colour: 'Black', size: null, sizeKnown: false, stock: 400, normal: 5, now: 5, forecast: 5, asp: 499 }),
+  // backlog larger than stock: cover shows 0 d, backlog days
+  mk({ sku: 'RF-BACKLOG', category: MOB, subCategory: 'Rollator', source: 'Import', lt: 70, carton: 1, abc: 'B', stock: 10, backlog: 80, normal: 4, now: 4, forecast: 4, asp: 9000, unitCost: 4000 }),
+  // overdue with a stock-out gap (class C: Overdue chip rather than Critical)
+  mk({ sku: 'RF-GAP-C', category: FW, subCategory: 'Gap Slides', source: 'Domestic', lt: 30, carton: 12, abc: 'C', stock: 60, normal: 6, now: 6, forecast: 6, asp: 999, unitCost: 350 }),
+)
 
 // Fillers (args: sku, category, subCategory, source, lt, stock, normal demand/day, abc): steady, order-now, critical, watch, dormant.
 const filler = [
@@ -145,7 +164,12 @@ export const fixtureSummary = {
     [FW]: mo([0.8, 0.9, 1.1, 1.3, 1.3, 1.1, 0.9, 0.9, 1.0, 1.0, 0.9, 0.8]),
   },
   seasonalityYoY: { [PIL]: 0.12, [ORT]: 0.08, [EF]: 0.3, [MOB]: -0.05, [CUS]: -0.1, [FW]: 0.0 },
-  growth: { last30VsLY: 0.14, lastQuarterVsLY: 0.11, avgMonthlyGrowth12m: 0.012, inStockDaysShare90: 0.93 },
+  growth: {
+    last30VsLY: 0.14, lastQuarterVsLY: 0.11, avgMonthlyGrowth12m: 0.012, inStockDaysShare90: 0.93,
+    likeForLike: { last30: 0.14, lastQuarter: 0.11, skus: 30 }, total: { last30: 0.21, lastQuarter: 0.17 },
+    byCategory: { [ORT]: { likeForLike: { last30: 0.09, lastQuarter: 0.07, skus: 12 }, total: { last30: 0.12, lastQuarter: 0.1 } } },
+  },
+  noCostSkus: ['RF-NO-COST'],
   warnings: ['Lead_Time blank for 1 SKU: source default used'],
   products, skus,
 }

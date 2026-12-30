@@ -5,6 +5,7 @@ export const RULES = {
   ...DEMAND_RULES,
   calendarWeeks: 9,
   orderSoonDays: DEMAND_RULES.orderSoonDays ?? 14,
+  orderNowDays: 7,                    // order-by within this many days (and no stock-out gap) = 'Order now'
   salesAtRiskHorizonDays: 30,
   lostHorizonDays: 90,
   forecastHorizonDays: 90,
@@ -16,7 +17,7 @@ export const RULES = {
   // pricing: price changes flow rupee-for-rupee into CM1/CM2 (net of GST effect ignored; proposed)
   fastCoverFloorDays: 0,
 }
-export const STATUS_ORDER = ['Critical', 'Order now', 'Order soon', 'Watch', 'OK', 'Overstock', 'Not for sale']
+export const STATUS_ORDER = ['Critical', 'Overdue', 'Order now', 'Order soon', 'Watch', 'OK', 'Overstock', 'Not for sale']
 export const HEALTH_BUCKETS = [
   { bucket: 'critical', label: 'Critical', hint: 'falling cover, rising demand' },
   { bucket: 'watch', label: 'Watch', hint: 'low cover, steady demand' },

@@ -3,7 +3,8 @@ import {
   defaultControls, planSku, planAll, withGlobal, withSkuOverride, withProductOverride, clearSkuOverride, safetyStock, addDays, daysBetween,
 } from './plan.js'
 import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
-import { RULES } from './rules.js'
+import { RULES, STATUS_ORDER } from './rules.js'
+import { coverText, backlogText, costLabel, daysText, sortByGapLoss } from './plan.js'
 
 const base = (o = {}) => ({
   sku: 'T1', product: 'Cat::Prod', name: 'Prod', category: 'Cat', subCategory: 'Prod', source: 'Domestic', vendor: 'V', carton: 25, lt: 20, ltFrom: 'master',
@@ -78,8 +79,8 @@ describe('order maths (hand calculated)', () => {
 describe('statuses', () => {
   const st = o => planSku(base(o), C, TODAY).status
   it('Critical: A/B and runs out (with inbound) before a new order could arrive', () => expect(st({})).toBe('Critical'))
-  it('class C is never Critical: becomes Order now', () => expect(st({ abc: 'C' })).toBe('Order now'))
-  it('Order now: order-by today or past', () => expect(st({ abc: 'C', stock: 230, putaway: 0, openPo: 0, backlog: 0 })).toBe('Order now'))
+  it('class C is never Critical: becomes Overdue (stock-out gap > 0)', () => expect(st({ abc: 'C' })).toBe('Overdue'))
+  it('Order now: order-by within 7 days, no gap', () => expect(st({ abc: 'C', stock: 230, putaway: 0, openPo: 0, backlog: 0 })).toBe('Order now'))
   it('Order soon: order-by within 14 days', () => {
     // cover 12+? availableDays = lt + safety + 10 = 40 -> available 400 -> order qty > 0 (target 44 -> 440)
     expect(st({ stock: 400, putaway: 0, openPo: 0, backlog: 0 })).toBe('Order soon')
@@ -186,5 +187,49 @@ describe('dynamic recalculation', () => {
 describe('rules wiring', () => {
   it('uses DEMAND_RULES defaults', () => {
     expect(C.review).toEqual(RULES.reviewDays); expect(C.z).toEqual(RULES.z)
+  })
+})
+
+describe('review fixes 30 Dec', () => {
+  it('suspect open PO: flagged, never added to available', () => {
+    const x = planSku(base({ openPo: 0, openPoSuspect: true, openPoRaw: 99990, openPoSuspectQty: 99990 }), C, TODAY)
+    expect(x.poSuspect).toBe(true); expect(x.flags).toContain('po-suspect'); expect(x.available).toBe(100 + 20 - 10)
+    expect(planSku(base(), C, TODAY).poSuspect).toBe(false)
+  })
+  it('gap: days without stock if ordered today, loss = forecast x gap x ASP', () => {
+    const x = planSku(base({ stock: 50, putaway: 0, openPo: 0, backlog: 0 }), C, TODAY) // 5 days of stock, LT 20
+    expect(x.gapDays).toBe(15); expect(x.gapLoss).toBe(10 * 15 * 1000); expect(x.lostInGapUnits).toBe(150); expect(x.overdue).toBe(true)
+    const y = planSku(base({ stock: 500, putaway: 0, openPo: 0, backlog: 0 }), C, TODAY)
+    expect(y.gapDays).toBe(0); expect(y.gapLoss).toBe(0); expect(y.overdue).toBe(false)
+  })
+  it('gap with a valid open PO ETA: stock dry before first inbound counts', () => {
+    const x = planSku(base({ stock: 50, putaway: 0, openPo: 200, backlog: 0, openPoEta: addDays(TODAY, 12) }), C, TODAY)
+    expect(x.gapDays).toBe(7) // 12 days to ETA, 5 days of stock
+    expect(x.flags).not.toContain('Open PO counted without arrival date')
+  })
+  it('status chips: Overdue > Order now (<=7) > Order soon (<=14) > OK', () => {
+    const st = o => planSku(base({ abc: 'C', backlog: 0, putaway: 0, openPo: 0, ...o }), C, TODAY).status
+    expect(st({ stock: 100 })).toBe('Overdue')
+    expect(st({ stock: 300 })).toBe('Order now')   // 30 d cover: order-by in 0 d
+    expect(st({ stock: 380 })).toBe('Order soon')  // 38 d: order-by 8 d
+    expect(st({ stock: 440 })).toBe('OK')
+    expect(STATUS_ORDER.slice(0, 4)).toEqual(['Critical', 'Overdue', 'Order now', 'Order soon'])
+  })
+  it('cover never negative; backlog days when backlog > stock', () => {
+    const x = planSku(base({ stock: 20, putaway: 0, openPo: 0, backlog: 120 }), C, TODAY)
+    expect(x.coverDays).toBe(2); expect(x.backlogDays).toBe(12); expect(backlogText(x)).toBe('backlog 12 d'); expect(coverText(x)).toBe('2 d')
+    const z = planSku(base({ stock: -5, putaway: 0, openPo: 0, backlog: 30 }), C, TODAY)
+    expect(z.coverDays).toBe(0); expect(coverText(z)).toBe('0 d')
+    expect(backlogText(planSku(base(), C, TODAY))).toBe('')
+  })
+  it('cost labels: no cost / estimate; order cost null never 0', () => {
+    const n = planSku(base({ unitCost: null }), C, TODAY), e = planSku(base({ costEstimate: true }), C, TODAY)
+    expect(costLabel(n)).toBe('no cost'); expect(n.costKnown).toBe(false); expect(n.orderCost).toBeNull()
+    expect(costLabel(e)).toBe('estimate'); expect(e.costEstimate).toBe(true); expect(costLabel(planSku(base(), C, TODAY))).toBe('')
+  })
+  it('daysText caps at 365+ days', () => { expect(daysText(400)).toBe('365+ days'); expect(daysText(40.4)).toBe('40 days'); expect(daysText(null)).toBe('–') })
+  it('sortByGapLoss: gap loss desc then status', () => {
+    const r = sortByGapLoss([{ gapLoss: 5, status: 'OK' }, { gapLoss: 50, status: 'Overdue' }, { gapLoss: 5, status: 'Critical' }])
+    expect(r.map(x => x.gapLoss)).toEqual([50, 5, 5]); expect(r[1].status).toBe('Critical')
   })
 })

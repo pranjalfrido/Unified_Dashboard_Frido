@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { Card, Kpi, Info, SkelCard, ProductLink, useLazyCompute, inrShort } from './kit.jsx'
 import { trendsView } from '../index.js'
 import { heatColor, MONTHS, growthText, categoryYoy } from './diveHelpers.js'
+import { GrowthPair, VariantCss } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 
 const pctCls = v => (v == null ? 'dp-mut' : v >= 0 ? 'dp-good' : 'dp-bad')
@@ -20,6 +21,7 @@ const CSS = `
 `
 
 function HeatRow({ r, yoy }) {
+  // YoY column = like-for-like (same SKUs both years); the Category YoY card shows both.
   return (
     <>
       <div className="cat" title={r.category}>{r.category}</div>
@@ -37,31 +39,44 @@ export default function TrendsTab({ d, phone }) {
     const seen = new Map([...view.fastestGrowing, ...view.fastestFalling].map(p => [p.key, p]))
     return [...seen.values()].sort((a, b) => b.rev12m - a.rev12m).slice(0, 8)
   }, [view])
+  const cats = useMemo(() => {
+    const byCat = new Map((view?.heatmap || []).map(r => [r.category, r.growthBoth]))
+    const names = new Set([...Object.keys(catY), ...byCat.keys()])
+    return [...names].map(category => {
+      const gbc = byCat.get(category)
+      const has = gbc && (gbc.likeForLike.last30 != null || gbc.total.last30 != null)
+      const v = has ? (gbc.likeForLike.last30 ?? gbc.total.last30) : catY[category]
+      return { category, gb: has ? gbc : null, v }
+    }).sort((a, b) => (b.v ?? -9) - (a.v ?? -9))
+  }, [view, catY])
   if (!view) return <div className="dp-grid dp-tr"><SkelCard rows={8} /><SkelCard rows={8} /></div>
   const g = view.growth || {}
+  const gb = view.growthBoth || { likeForLike: {}, total: {} }
   const heat = [...view.heatmap].sort((a, b) => (b.amp ?? 0) - (a.amp ?? 0))
-  const cats = Object.entries(catY).sort((a, b) => b[1] - a[1])
   const list = items => (items.length ? items.map(p => (
     <div className="dp-gr" key={p.key}><ProductLink d={d} k={p.key}>{p.name}</ProductLink><b className={pctCls(p.yoy30)}>{growthText(p.yoy30)}</b></div>
   )) : <div className="dp-mut" style={{ padding: '8px 0' }}>Not enough history yet.</div>)
   return (
     <>
-      <style>{CSS}</style>
+      <style>{CSS}</style><VariantCss />
       <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: 'repeat(4,1fr)' }}>
-        <Kpi label="Last 30 days vs same period LY" value={growthText(g.last30VsLY)} tone={g.last30VsLY >= 0 ? 'good' : 'bad'} sub="in-stock demand, units/day" info={INFO2.gLast30} />
-        <Kpi label="Last quarter vs LY" value={growthText(g.lastQuarterVsLY)} tone={g.lastQuarterVsLY >= 0 ? 'good' : 'bad'} sub="in-stock demand, units/day" info={INFO2.gQuarter} />
+        <Kpi label="Last 30 days vs LY: like-for-like" value={growthText(gb.likeForLike.last30)} tone={gb.likeForLike.last30 >= 0 ? 'good' : 'bad'} sub={<>Total (incl. new SKUs): <b>{growthText(gb.total.last30)}</b></>} info={`${INFO2.gLast30} ${INFO2.gLikeForLike}`} />
+        <Kpi label="Last quarter vs LY: like-for-like" value={growthText(gb.likeForLike.lastQuarter)} tone={gb.likeForLike.lastQuarter >= 0 ? 'good' : 'bad'} sub={<>Total (incl. new SKUs): <b>{growthText(gb.total.lastQuarter)}</b></>} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike}`} />
         <Kpi label="Average monthly growth (12m)" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={g.avgMonthlyGrowth12m >= 0 ? 'good' : 'bad'} sub="month on month" info={INFO2.gAvgMonthly} />
         <Kpi label="Sales days in stock (last 90)" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub="rest of the days had no stock" info={INFO2.gInStock} />
       </div>
       <div className="dp-grid dp-tr">
         <Card title="Seasonality by category" sub="month index · 1.00 = average month · from in-stock days" info={INFO2.heatmap}>
           <div className="dp-heat" role="table" aria-label="Seasonality by category">
-            <div />{MONTHS.map((m, i) => <div className="h" key={i}>{m}</div>)}<div className="h" style={{ textAlign: 'right' }}>YoY<Info text={INFO2.yoyCol} /></div>
-            {heat.map(r => <HeatRow key={r.category} r={r} yoy={catY[r.category] ?? r.yoy} />)}
+            <div />{MONTHS.map((m, i) => <div className="h" key={i}>{m}</div>)}<div className="h" style={{ textAlign: 'right' }}>YoY<Info text={`${INFO2.yoyCol} Shown like-for-like. ${INFO2.gLikeForLike}`} /></div>
+            {heat.map(r => <HeatRow key={r.category} r={r} yoy={r.growthBoth?.likeForLike?.last30 ?? catY[r.category] ?? r.yoy} />)}
           </div>
           {!heat.length && <div className="dp-mut">Seasonality needs 2+ years of in-stock history.</div>}
         </Card>
         <Card title="Growth" sub="in-stock demand, units/day" info={INFO2.gLast30}>
+          <div className="dp-gr" style={{ flexWrap: 'wrap' }}><span>All products, last 30 days vs LY</span><GrowthPair gb={gb} field="last30" /></div>
+          <div className="dp-gr" style={{ flexWrap: 'wrap' }}><span>All products, last quarter vs LY</span><GrowthPair gb={gb} field="lastQuarter" info={false} /></div>
+          {gb.likeForLike.skus != null && <div className="dp-mut" style={{ fontSize: 11.5, paddingTop: 4 }}>Like-for-like uses {Math.round(gb.likeForLike.skus).toLocaleString('en-IN')} SKUs sold in both years.</div>}
           <div className="dp-sh" style={{ marginTop: 0 }}>Fastest growing<Info text={INFO2.fastGrowing} /></div>
           {list(view.fastestGrowing.filter(p => p.yoy30 > 0).slice(0, 4))}
           <div className="dp-sh">Fastest falling<Info text={INFO2.fastFalling} /></div>
@@ -69,10 +84,10 @@ export default function TrendsTab({ d, phone }) {
         </Card>
       </div>
       <div className="dp-grid dp-g2">
-        <Card title="Category YoY" sub="last 30 days vs same period LY" info={INFO2.catYoy}>
-          {cats.map(([c, v]) => <div className="dp-gr" key={c}><span>{c}</span><b className={pctCls(v)}>{growthText(v)}</b></div>)}
+        <Card title="Category YoY" sub="last 30 days vs same period LY · like-for-like and total" info={`${INFO2.catYoy} ${INFO2.gLikeForLike}`}>
+          {cats.map(c => <div className="dp-gr" key={c.category} style={{ flexWrap: 'wrap' }}><span>{c.category}</span>{c.gb ? <GrowthPair gb={c.gb} info={false} /> : <b className={pctCls(c.v)}>{growthText(c.v)}</b>}</div>)}
         </Card>
-        <Card title="Product YoY" sub="biggest sellers by 12m revenue" info={INFO2.prodYoy}>
+        <Card title="Product YoY" sub="biggest sellers by 12m revenue · each product vs itself" info={`${INFO2.prodYoy} ${INFO2.gProduct}`}>
           {topProducts.map(p => <div className="dp-gr" key={p.key}><span><ProductLink d={d} k={p.key}>{p.name}</ProductLink> <span className="dp-mut">{inrShort(p.rev12m)}</span></span><b className={pctCls(p.yoy30)}>{growthText(p.yoy30)}</b></div>)}
         </Card>
       </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isSubstitutable, variantTrigger, priceBounds, marginAt, suggestPrices, rebalanceList, clearancePrice, BELOW_FLOOR_TEXT, variantAttrs } from './variants.js'
+import { isSubstitutable, variantTrigger, priceBounds, marginAt, suggestPrices, rebalanceList, clearancePrice, BELOW_FLOOR_TEXT, variantAttrs, variantLabel, sortVariantRows, groupVariantRows, medianDaysToClear, sizeRank } from './variants.js'
 import { fixtureSummary as S } from './fixtures.js'
 import { groupByProduct } from './variants.js'
 import { RULES } from './rules.js'
@@ -198,5 +198,34 @@ describe('clearance price and rebalance list', () => {
     const l = rebalanceList(S)
     expect(l.map(x => x.key).sort()).toEqual(['Footwear::Cloud Slides', 'Orthotics::Active Knee Cap Support'])
     expect(l[0].revenueKept).toBeGreaterThanOrEqual(l[1].revenueKept)
+  })
+})
+
+describe('review fixes 30 Dec: variant labels, grouping, median days', () => {
+  it('label = colour · size · code, with ? when unknown', () => {
+    expect(variantLabel({ sku: 'A-1', colour: 'Black', size: 'M' }).text).toBe('Black · M · A-1')
+    expect(variantLabel({ sku: 'A-2', colour: 'Black', size: null, sizeKnown: false }).text).toBe('Black · size ? · A-2')
+    expect(variantLabel({ sku: 'A-3', colour: 'Grey', size: 'L', sizeKnown: false }).size).toBe('size ?')
+    expect(variantLabel({ sku: 'A-4', size: 'S' }).text).toBe('colour ? · S · A-4')
+  })
+  it('natural size order', () => {
+    const rows = ['XL', 'S', 'XXL', 'M', 'XS', 'L'].map((size, i) => ({ sku: 'K' + i, colour: 'Black', size }))
+    expect(sortVariantRows(rows).map(r => r.size)).toEqual(['XS', 'S', 'M', 'L', 'XL', 'XXL'])
+    expect(sizeRank('9')).toBeLessThan(sizeRank('10')); expect(sizeRank('XXL')).toBeLessThan(sizeRank('9'))
+  })
+  it('group by colour then size; unknown colour last', () => {
+    const g = groupVariantRows([{ sku: '1', colour: 'Grey', size: 'L' }, { sku: '2', colour: 'Black', size: 'L' }, { sku: '3', colour: null, size: 'M' }, { sku: '4', colour: 'Black', size: 'M' }])
+    expect(g.map(x => x.colour)).toEqual(['Black', 'Grey', 'colour ?']); expect(g[0].rows.map(r => r.sku)).toEqual(['4', '2'])
+  })
+  it('suggestPrices rows carry labels and are sorted', () => {
+    const ev = suggestPrices(knee)
+    expect(ev.rows[0]).toHaveProperty('label'); expect(ev.rows[0].label).toBe(`${variantLabel(knee.find(s => s.sku === ev.rows[0].sku)).text}`)
+    expect(ev.rows.map(r => r.colour)).toEqual([...ev.rows.map(r => r.colour)].sort())
+  })
+  it('median days to clear is a weighted median, never a sum', () => {
+    expect(medianDaysToClear([{ daysToClear: 400, revenueKept: 1 }, { daysToClear: 50, revenueKept: 100 }, { daysToClear: 90, revenueKept: 100 }])).toBe(90)
+    expect(medianDaysToClear([{ daysToClear: 10 }, { daysToClear: 30 }, { daysToClear: 20 }])).toBe(20)
+    expect(medianDaysToClear([{ daysToClear: null }])).toBeNull()
+    expect(medianDaysToClear([{ daysToClear: 300, revenueKept: 5 }, { daysToClear: 300, revenueKept: 5 }])).toBe(300)
   })
 })

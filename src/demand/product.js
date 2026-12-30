@@ -1,6 +1,6 @@
 // Product roll-up, health matrix, KPIs, calendar, lists, trends. Pure; reads plan rows (plan.js) and payload skus.
 import { RULES, STATUS_ORDER, HEALTH_BUCKETS } from './rules.js'
-import { addDays, daysBetween, toDateStr } from './plan.js'
+import { addDays, daysBetween, toDateStr, sortByGapLoss } from './plan.js'
 
 const idxCache = new WeakMap()
 const skuIndex = summary => {
@@ -26,7 +26,7 @@ export function healthBucket(p) {
   if (p.status === 'Not for sale') return null
   if (p.status === 'Critical' || p.effectivelyOos) return 'critical'
   if (p.rows.some(r => r.lifecycle === 'Fallen star' && !r.notForSale)) return 'fallenStar'
-  if (p.status === 'Order now' || p.status === 'Order soon' || p.status === 'Watch') return 'watch'
+  if (p.status === 'Overdue' || p.status === 'Order now' || p.status === 'Order soon' || p.status === 'Watch') return 'watch'
   if (p.status === 'Overstock') return 'overstock'
   return p.lifecycle === 'Stable' ? 'stable' : 'healthy'
 }
@@ -52,6 +52,8 @@ export function rollupProducts(plan, summary) {
       stock: sum(live, r => r.stock), normalDemand: av.totalNormal, planRate: sum(live, r => r.rate),
       orderCost: sum(live, r => r.orderCost), orderUnits: sum(live, r => r.orderQty), costMissing: live.some(r => r.orderQty > 0 && r.orderCost == null),
       salesAtRisk30: sum(live, r => r.salesAtRisk30), salesAtRisk: sum(live, r => r.salesAtRisk),
+      gapLoss: sum(live, r => r.gapLoss), gapDays: Math.max(0, ...live.map(r => r.gapDays || 0)), lostInGapUnits: sum(live, r => r.lostInGapUnits),
+      noCostSkus: live.filter(r => !r.costKnown).length,
       flags: [...new Set(rows.flatMap(r => r.flags))],
     }
     if (av.effectivelyOos) p.flags.unshift('Effectively out of stock')
@@ -69,21 +71,22 @@ export function healthMatrix(products) {
 }
 
 export function topCritical(products, n = 5) {
-  return products.filter(p => p.bucket === 'critical').sort((a, b) => b.salesAtRisk30 - a.salesAtRisk30 || b.salesAtRisk - a.salesAtRisk).slice(0, n).map(p => {
-    const worst = [...p.rows].sort((a, b) => (a.availableDays ?? 1e9) - (b.availableDays ?? 1e9))[0]
-    return { key: p.key, name: p.name, source: p.source, salesAtRisk30: p.salesAtRisk30, runsOutDate: worst.runsOutDate, orderBy: worst.orderBy, coverDays: worst.coverDays, lt: worst.lt, availability: p.availability, effectivelyOos: p.effectivelyOos, sku: worst.sku }
+  return products.filter(p => p.bucket === 'critical').sort((a, b) => b.gapLoss - a.gapLoss || b.salesAtRisk30 - a.salesAtRisk30).slice(0, n).map(p => {
+    const worst = sortByGapLoss(p.rows.filter(r => !r.notForSale).length ? p.rows.filter(r => !r.notForSale) : p.rows)[0]
+    return { key: p.key, name: p.name, source: p.source, gapLoss: p.gapLoss, gapDays: p.gapDays, lostInGapUnits: p.lostInGapUnits, backlogDays: worst.backlogDays, salesAtRisk30: p.salesAtRisk30, runsOutDate: worst.runsOutDate, orderBy: worst.orderBy, coverDays: worst.coverDays, lt: worst.lt, availability: p.availability, effectivelyOos: p.effectivelyOos, sku: worst.sku }
   })
 }
 
 export function summaryKpis(plan, products, summary, today) {
   const idx = skuIndex(summary)
   const live = sellable(plan.rows)
-  const nowRows = live.filter(r => (r.status === 'Critical' || r.status === 'Order now') && r.orderQty > 0)
+  const nowRows = live.filter(r => (r.status === 'Critical' || r.status === 'Overdue' || r.status === 'Order now') && r.orderQty > 0)
   const over = live.filter(r => r.status === 'Overstock')
   const overUnits = r => {
     const limit = r.source === 'Import' ? RULES.overstockDays.Import : RULES.overstockDays.other
     return Math.max(0, r.stock + r.putaway - r.rate * limit)
   }
+  const gb = growthBoth(summary)
   const why = { supply: 0, demand: 0, both: 0 }
   let lost = 0, lostUnits = 0, f90 = 0, f90Rev = 0
   for (const r of live) {
@@ -103,10 +106,12 @@ export function summaryKpis(plan, products, summary, today) {
   return {
     criticalCount: products.filter(p => p.bucket === 'critical').length, criticalSkus: live.filter(r => r.status === 'Critical').length,
     salesAtRisk30: sum(live, r => r.salesAtRisk30),
+    overdueCount: live.filter(r => r.overdue).length, gapLossTotal: sum(live, r => r.gapLoss),
+    noCostCount: summary?.noCostSkus != null ? (Array.isArray(summary.noCostSkus) ? summary.noCostSkus.length : Number(summary.noCostSkus) || 0) : live.filter(r => !r.costKnown).length,
     lostToStockouts90: lost, lostUnits90: lostUnits,
     toOrderNow: { cost: sum(nowRows, r => r.orderCost), skus: nowRows.length, units: sum(nowRows, r => r.orderQty), costMissing: nowRows.filter(r => r.orderCost == null).length },
     overstock: { cost: sum(over, r => overUnits(r) * (r.unitCost || 0)), count: over.length, units: sum(over, overUnits) },
-    forecast90: { units: f90, revenue: f90Rev, growthVsLY: summary?.growth?.lastQuarterVsLY ?? null },
+    forecast90: { units: f90, revenue: f90Rev, growthVsLY: gb.likeForLike.lastQuarter, growthLikeForLike: gb.likeForLike.lastQuarter, growthTotal: gb.total.lastQuarter, growthNote: gb.note },
     whyBelowNormal: why,
     asOf: summary?.asOf ?? null, today: toDateStr(today ?? summary?.asOf ?? new Date()),
   }
@@ -122,7 +127,7 @@ export function orderCalendar(rows, today, weeks = RULES.calendarWeeks) {
   const cal = Array.from({ length: weeks }, (_, i) => blank(addDays(start, i * 7), addDays(start, i * 7 + 6)))
   for (const r of rows) {
     if (r.notForSale || !(r.orderQty > 0) || !r.orderBy) continue
-    const it = { sku: r.sku, product: r.product, name: r.name, source: r.source, orderBy: r.orderBy, qty: r.orderQty, cost: r.orderCost, status: r.status }
+    const it = { sku: r.sku, product: r.product, name: r.name, source: r.source, orderBy: r.orderBy, qty: r.orderQty, cost: r.orderCost, status: r.status, gapDays: r.gapDays, gapLoss: r.gapLoss }
     let slot = null
     if (r.orderBy < toDateStr(today)) slot = overdue
     else { const w = Math.floor(daysBetween(start, r.orderBy) / 7); if (w >= 0 && w < weeks) slot = cal[w] }
@@ -151,9 +156,31 @@ export function supplyDemandLists(rows, summary) {
   return out
 }
 
+const nn = x => (x === null || x === undefined || !Number.isFinite(Number(x)) ? null : Number(x))
+// Growth shown both ways: like-for-like (same SKUs in both years) and total (incl. new SKUs). Falls back to the old single keys.
+export function growthBoth(summary, categoryKey = null) {
+  const g = summary?.growth || {}
+  const src = categoryKey ? g.byCategory?.[categoryKey] : g
+  const lfl = src?.likeForLike, tot = src?.total
+  if (!lfl && !tot) {
+    // old payload (or a category without data): single keys, which were like-for-like in intent
+    const old = categoryKey ? null : g
+    return {
+      likeForLike: { last30: nn(old?.last30VsLY), lastQuarter: nn(old?.lastQuarterVsLY), skus: null },
+      total: { last30: null, lastQuarter: null },
+      note: old && (old.last30VsLY != null || old.lastQuarterVsLY != null) ? 'Old payload: only one growth figure available (like-for-like not split from total).' : 'Growth not available.',
+    }
+  }
+  return {
+    likeForLike: { last30: nn(lfl?.last30), lastQuarter: nn(lfl?.lastQuarter), skus: nn(lfl?.skus) },
+    total: { last30: nn(tot?.last30), lastQuarter: nn(tot?.lastQuarter) },
+    note: 'Like-for-like compares only SKUs that sold in both years; total also counts new SKUs, so it is higher when the range is growing.',
+  }
+}
+
 export function trendsView(summary, plan, n = 10) {
   const idx = skuIndex(summary)
-  const heatmap = Object.entries(summary?.seasonality || {}).map(([category, months]) => ({ category, months, amp: Math.max(...months) - Math.min(...months), yoy: summary.seasonalityYoY?.[category] ?? null }))
+  const heatmap = Object.entries(summary?.seasonality || {}).map(([category, months]) => ({ category, months, amp: Math.max(...months) - Math.min(...months), yoy: summary.seasonalityYoY?.[category] ?? null, growthBoth: growthBoth(summary, category) }))
   const by = new Map()
   for (const r of plan?.rows || []) {
     if (r.notForSale) continue
@@ -166,7 +193,7 @@ export function trendsView(summary, plan, n = 10) {
   }
   const list = [...by.values()].map(p => ({ key: p.key, name: p.name, category: p.category, yoy30: p.yoyW / p.w, rev12m: p.rev12m })).filter(p => p.rev12m > 0)
   return {
-    heatmap, growth: summary?.growth ?? null,
+    heatmap, growth: summary?.growth ?? null, growthBoth: growthBoth(summary),
     fastestGrowing: [...list].sort((a, b) => b.yoy30 - a.yoy30).slice(0, n),
     fastestFalling: [...list].sort((a, b) => a.yoy30 - b.yoy30).slice(0, n),
   }

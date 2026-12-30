@@ -1,9 +1,9 @@
 // Slow & dead stock: same rules as Inventory Health (computed in the nightly build), clearance prices checked against CM1 floor / CM2 >= 0.
 import { useMemo, useState } from 'react'
-import { RULES, slowDeadRollup, slowDeadRows, marginAt, BELOW_FLOOR_TEXT } from '../index.js'
+import { RULES, slowDeadRollup, slowDeadRows, marginAt, BELOW_FLOOR_TEXT, sortVariantRows, coverText } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { Card, Kpi, Info, Seg, Pill, SkelCard, ProductLink, VirtualRows, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
-import { variantLabel, pctSigned, VariantCss } from './variantUi.jsx'
+import { variantLabel, pctSigned, VariantCss, CostTag } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 
 const KIND = { Slow: ['#8a6d0b', '#fbf5da'], Dead: ['#b5483b', '#fbeceb'] }
@@ -18,22 +18,25 @@ export default function SlowDeadTab({ d, phone }) {
   const view = useMemo(() => {
     if (!roll) return { rows: [], clearRev: 0, clearUnits: 0 }
     let clearRev = 0, clearUnits = 0
-    for (const r of roll.rows) if (r.clearance?.price != null && !r.clearance.belowFloor) { clearRev += r.units * r.clearance.price; clearUnits += r.units }
+    for (const r of roll.rows) if (r.clearance?.price != null && !r.clearance.belowFloor && skuBy.get(r.sku)?.unitCost != null) { clearRev += r.units * r.clearance.price; clearUnits += r.units }
     const rows = []
     for (const p of roll.products) {
       if (kind !== 'all' && p.kind !== kind) continue
-      const pr = kind === 'all' ? p.rows : p.rows.filter(r => r.kind === kind)
-      if (!pr.length) continue
+      const pr0 = kind === 'all' ? p.rows : p.rows.filter(r => r.kind === kind)
+      if (!pr0.length) continue
+      // colour then size, labelled colour · size · code
+      const pr = sortVariantRows(pr0.map(r => { const q = skuBy.get(r.sku) || {}; return { ...r, colour: r.colour ?? q.colour, size: r.size ?? q.size, sizeKnown: q.sizeKnown } }))
       rows.push({ t: 'p', p, pr })
       if (open.has(p.key)) for (const r of pr) rows.push({ t: 'v', r, p })
     }
     return { rows, clearRev, clearUnits }
-  }, [roll, kind, open])
+  }, [roll, kind, open, skuBy])
   if (!roll) return <><SkelCard rows={1} title={false} /><SkelCard rows={8} /></>
   const toggle = k => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   const T = roll.totals
 
-  const clearCell = (c, price) => {
+  const clearCell = (c, price, noCost) => {
+    if (noCost) return <span className="dp-mut">no cost</span>
     if (c?.price == null) return <span className={c?.belowFloor ? 'dp-warn' : 'dp-mut'}>{c?.belowFloor ? 'Below floor' : '–'}</span>
     return <b>{price ? pctSigned(c.price / price - 1) : '–'} <span className="dp-mut" style={{ fontWeight: 400 }}>₹{n0(c.price)}</span></b>
   }
@@ -60,8 +63,9 @@ export default function SlowDeadTab({ d, phone }) {
       ]
       if (phone) return [...cells, avgDisc != null ? <b>{pctSigned(avgDisc)}</b> : nBelow ? <span className="dp-warn">Below floor</span> : '–']
       const out = [...cells]
-      if (cost) out.push(p.costMissing ? `${inrShort(p.cost)}*` : inrShort(p.cost))
-      out.push(doi.length ? `${n0(Math.min(...doi))}d` : '–', lastSale ? dateShort(lastSale) : '–', p.lastGrn ? dateShort(p.lastGrn) : '–',
+      const pEst = pr.some(r => r.cost != null && skuBy.get(r.sku)?.costEstimate === true)
+      if (cost) out.push(p.costMissing >= pr.length || (!p.cost && p.costMissing) ? <span className="dp-mut">no cost</span> : <>{inrShort(p.cost)}{p.costMissing ? '*' : ''}{pEst && <CostTag row={{ unitCost: 1, costEstimate: true }} info={false} />}</>)
+      out.push(doi.length ? coverText({ coverDays: Math.min(...doi), stock: units }) : '–', lastSale ? dateShort(lastSale) : '–', p.lastGrn ? dateShort(p.lastGrn) : '–',
         avgDisc != null ? <b>{pctSigned(avgDisc)} <span className="dp-mut" style={{ fontWeight: 400 }}>avg</span></b> : nBelow ? <span className="dp-warn">Below floor</span> : '–')
       if (margin) out.push('–')
       out.push(<span className="dp-mut">{nBelow ? `${nBelow} below floor` : 'all variants'}</span>)
@@ -69,14 +73,15 @@ export default function SlowDeadTab({ d, phone }) {
     }
     const { r } = row
     const s = skuBy.get(r.sku)
-    const m = r.clearance?.price != null && s ? marginAt(s, r.clearance.price) : null
-    const cells = [<span key="v" style={{ paddingLeft: 30 }}>{variantLabel(r.size || r.colour ? r : { sku: r.sku })}<div className="dp-mut" style={{ fontSize: 11 }}>{r.sku}</div></span>, pill(r.kind), n0(r.units)]
-    if (phone) return [...cells, clearCell(r.clearance, r.priceNow)]
+    const noCost = s?.unitCost == null, est = !noCost && s?.costEstimate === true
+    const m = r.clearance?.price != null && s && !noCost ? marginAt(s, r.clearance.price) : null
+    const cells = [<span key="v" style={{ paddingLeft: 30, whiteSpace: 'normal', wordBreak: 'break-word' }}><b>{variantLabel({ ...(s || {}), ...r })}</b></span>, pill(r.kind), n0(r.units)]
+    if (phone) return [...cells, clearCell(r.clearance, r.priceNow, noCost)]
     const out = [...cells]
-    if (cost) out.push(r.cost != null ? inrShort(r.cost) : '–')
-    out.push(r.doi != null ? `${n0(r.doi)}d` : '–', r.lastSale ? dateShort(r.lastSale) : '–', r.lastGrn ? dateShort(r.lastGrn) : '–', clearCell(r.clearance, r.priceNow))
-    if (margin) out.push(m ? `${m.cm1Pct != null ? Math.round(m.cm1Pct * 100) + '%' : '–'} / ${m.cm2 != null ? '₹' + n0(m.cm2) : '–'}` : '–')
-    out.push(<span className={r.clearance?.belowFloor ? 'dp-warn' : 'dp-mut'} title={r.clearance?.note}>{actionOf(r.kind, r.clearance)}{r.handledInVariantBalance ? ' (see Variant balance)' : ''}</span>)
+    if (cost) out.push(r.cost != null ? <>{inrShort(r.cost)}{est && <CostTag row={s} info={false} />}</> : <CostTag row={s || {}} info={false} />)
+    out.push(r.doi != null ? coverText({ coverDays: r.doi, stock: r.units }) : '–', r.lastSale ? dateShort(r.lastSale) : '–', r.lastGrn ? dateShort(r.lastGrn) : '–', clearCell(r.clearance, r.priceNow, noCost))
+    if (margin) out.push(noCost ? <CostTag row={s || {}} info={false} /> : m ? <>{`${m.cm1Pct != null ? Math.round(m.cm1Pct * 100) + '%' : '–'} / ${m.cm2 != null ? '₹' + n0(m.cm2) : '–'}`}{est && <CostTag row={s} info={false} />}</> : '–')
+    out.push(<span className={r.clearance?.belowFloor && !noCost ? 'dp-warn' : 'dp-mut'} title={r.clearance?.note}>{noCost ? "no cost: can't check CM1/CM2" : actionOf(r.kind, r.clearance)}{r.handledInVariantBalance ? ' (see Variant balance)' : ''}</span>)
     return out
   }
   return (
@@ -95,7 +100,7 @@ export default function SlowDeadTab({ d, phone }) {
           <VirtualRows rows={view.rows} rowH={phone ? 54 : 50} height={phone ? 460 : 540} cols={cols} header={header} minWidth={phone ? 460 : 1180}
             rowKey={r => (r.t === 'p' ? `p${r.p.key}` : `v${r.r.sku}`)} rowClass={r => (r.t === 'v' ? 'dp-subrow' : '')} renderRow={renderRow} />
         ) : <div className="dp-mut">No slow or dead stock in this view.</div>}
-        <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>{cost && '* some variants have no unit cost. '}Clearance prices respect the CM1 floor ({Math.round(RULES.cm1Floor * 100)}%) and CM2 ≥ 0. Not-for-sale items are excluded.</div>
+        <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>{cost && '* some variants have no unit cost. '}<span className="dp-cst">est.</span> = cost from the July rate card or last PO price (plus the cost band)<Info text={INFO2.vbCostEst} />; no-cost variants get no suggested price. Clearance prices respect the CM1 floor ({Math.round(RULES.cm1Floor * 100)}%) and CM2 ≥ 0. Not-for-sale items are excluded.</div>
       </Card>
     </>
   )

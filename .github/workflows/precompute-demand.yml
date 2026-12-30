@@ -10,6 +10,9 @@ on:
     - cron: '0 21 * * *'    # 02:30 IST, off hours; after the 21:00 UTC inventory run has refreshed the stock snapshot
   workflow_dispatch:
 
+permissions:
+  contents: write          # the commit step pushes api/data/demand to main with GITHUB_TOKEN
+
 concurrency:
   group: precompute-demand
   cancel-in-progress: false

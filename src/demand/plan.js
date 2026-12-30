@@ -1,5 +1,5 @@
 // Order maths (DEMAND_PLAN §5). Pure and memoised per (sku object, effective controls). Every input is editable via controls.
-import { RULES } from './rules.js'
+import { RULES, STATUS_ORDER } from './rules.js'
 import { planningRate } from './rates.js'
 
 // ── dates (UTC, 'YYYY-MM-DD') ──
@@ -54,7 +54,9 @@ export function statusOf(c, rules = RULES) {
   if (c.notForSale) return 'Not for sale'
   if (c.rate <= 0) return c.stock + c.putaway > 0 ? 'Overstock' : 'OK'
   if ((c.abc === 'A' || c.abc === 'B') && c.availableDays < c.lt) return 'Critical'
-  if (c.orderQty > 0 && c.daysToOrderBy <= 0) return 'Order now'
+  const gap = c.gapDays ?? (Number.isFinite(c.availableDays) ? Math.max(0, c.lt - c.availableDays) : 0)
+  if (c.orderQty > 0 && gap > 0) return 'Overdue'
+  if (c.orderQty > 0 && c.daysToOrderBy <= (rules.orderNowDays ?? 7)) return 'Order now'
   if (c.orderQty > 0 && c.daysToOrderBy <= rules.orderSoonDays) return 'Order soon'
   const limit = c.source === 'Import' ? rules.overstockDays.Import : rules.overstockDays.other
   if (c.coverDays > limit) return 'Overstock'
@@ -99,6 +101,8 @@ function compute(sku, controls, today) {
   const targetDoi = targetOverride ?? lt + review + ss.days
 
   const stock = sku.stock || 0, putaway = sku.putaway || 0, openPo = sku.openPo || 0, backlog = sku.backlog || 0
+  const poSuspect = !!sku.openPoSuspect
+  if (poSuspect) flags.push('po-suspect')
   const available = stock + putaway + openPo - backlog
   const orderQtyRaw = Math.max(0, rate * targetDoi - available)
   const carton = num(e.carton) ?? num(sku.carton)
@@ -110,13 +114,19 @@ function compute(sku, controls, today) {
 
   const availableDays = rate > 0 ? Math.max(0, available / rate) : Infinity
   const stockoutDays = rate > 0 ? Math.max(0, (stock - backlog) / rate) : Infinity
-  const coverDays = rate > 0 ? (stock + putaway) / rate : stock + putaway > 0 ? Infinity : 0
+  const coverDays = rate > 0 ? Math.max(0, (stock + putaway) / rate) : stock + putaway > 0 ? Infinity : 0
+  const backlogDays = rate > 0 && backlog > stock ? backlog / rate : 0
   const daysToOrderBy = finite(availableDays) ? Math.floor(availableDays - lt - ss.days) : Infinity
   const fc = sku.rates?.forecast ?? rate
   const asp = sku.asp ?? sku.priceNow ?? 0
-  const gap = finite(availableDays) ? Math.max(0, lt - availableDays) : 0
+  // Stock-out gap if a new order is placed TODAY (arrives today + lt). With a valid open PO that has an ETA, the stock may also run dry before
+  // the first inbound (earlier of ETA and today + lt).
+  const d0 = rate > 0 ? Math.max(0, (stock + putaway - backlog) / rate) : Infinity
+  const etaDays = openPo > 0 && sku.openPoEta ? daysBetween(today, sku.openPoEta) : null
+  const gapBefore = etaDays != null && finite(d0) ? Math.max(0, Math.min(Math.max(0, etaDays), lt) - d0) : 0
+  const gap = finite(availableDays) ? gapBefore + Math.max(0, lt - (availableDays + gapBefore)) : 0
   const gap30 = finite(availableDays) ? Math.max(0, Math.min(lt, RULES.salesAtRiskHorizonDays) - availableDays) : 0
-  if (openPo > 0) flags.push('Open PO counted without arrival date')
+  if (openPo > 0 && !sku.openPoEta) flags.push('Open PO counted without arrival date')
   if ((sku.soldWhileOos90 || 0) > 0) flags.push('Includes inferred pre-orders')
 
   const row = {
@@ -130,15 +140,28 @@ function compute(sku, controls, today) {
     runsOutDate: finite(stockoutDays) ? addDays(today, Math.floor(stockoutDays)) : null,
     daysToOrderBy: finite(daysToOrderBy) ? daysToOrderBy : null,
     orderBy: finite(daysToOrderBy) ? addDays(today, daysToOrderBy) : null,
-    overdue: finite(daysToOrderBy) && daysToOrderBy < 0 && orderQty > 0,
+    overdue: gap > 0 && orderQty > 0,
     gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
     unitCost, asp, forecastRate: fc,
+    gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect,
+    costKnown: unitCost != null, costEstimate: sku.costEstimate === true, costNote: sku.costNote ?? null, sizeKnown: sku.sizeKnown ?? null,
     flags,
   }
   row.status = statusOf({
-    notForSale: row.notForSale, rate, stock, putaway, abc, availableDays, lt, orderQty, daysToOrderBy, source, coverDays, lifecycle: row.lifecycle,
+    notForSale: row.notForSale, rate, stock, putaway, abc, availableDays, lt, gapDays: gap, orderQty, daysToOrderBy, source, coverDays, lifecycle: row.lifecycle,
   })
   return row
+}
+
+// ── display helpers ──
+export const coverText = r => (r?.coverDays == null ? ((r?.stock || 0) + (r?.putaway || 0) > 0 ? '∞' : '–') : `${Math.round(Math.max(0, r.coverDays))} d`)
+export const backlogText = r => (r?.backlogDays > 0 ? `backlog ${Math.round(r.backlogDays)} d` : '')
+export const costLabel = r => (r?.unitCost == null ? 'no cost' : r.costEstimate ? 'estimate' : '')
+export const daysText = n => (n == null || !Number.isFinite(n) ? '–' : n > 365 ? '365+ days' : `${Math.round(n)} days`)
+// Default sort for Order planner and Critical: ₹ lost in the gap, then status priority, then 30-day sales at risk.
+export function sortByGapLoss(rows) {
+  const so = s => { const i = STATUS_ORDER.indexOf(s); return i < 0 ? 99 : i }
+  return [...rows].sort((a, b) => (b.gapLoss || 0) - (a.gapLoss || 0) || so(a.status) - so(b.status) || (b.salesAtRisk30 || 0) - (a.salesAtRisk30 || 0))
 }
 
 export function planAll(summary, controls, today, opts = {}) {

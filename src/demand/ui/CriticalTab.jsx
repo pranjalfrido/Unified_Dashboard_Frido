@@ -1,8 +1,8 @@
 // View 3: Critical & watch. Critical list, fallen stars, stock-outs before inbound arrives, order-by calendar (next 9 weeks by source).
 import { useMemo, useState } from 'react'
-import { orderCalendar, RULES } from '../index.js'
+import { orderCalendar, RULES, sortByGapLoss, coverText, backlogText } from '../index.js'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { Card, Table, ProductLink, SourceChip, StatusPill, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
+import { Card, Table, ProductLink, SourceChip, StatusPill, EstTag, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
 import { KPI_INFO, COL_INFO } from './infoText.js'
 
 const SRCS = ['Import', 'Domestic', 'In-house']
@@ -39,13 +39,13 @@ export default function CriticalTab({ d, phone }) {
   const [sel, setSel] = useState(0)
   const data = useLazyCompute(() => {
     const idx = new Map(summary.skus.map(s => [s.sku, s]))
-    const critical = products.filter(p => p.bucket === 'critical').sort((a, b) => b.salesAtRisk30 - a.salesAtRisk30)
+    const critical = products.filter(p => p.bucket === 'critical').sort((a, b) => (b.gapLoss || 0) - (a.gapLoss || 0) || b.salesAtRisk30 - a.salesAtRisk30)
       .map(p => { const w = [...p.rows].sort((a, b) => (a.availableDays ?? 1e9) - (b.availableDays ?? 1e9))[0]; return { ...p, worst: w } })
     const fallen = plan.rows.filter(r => r.lifecycle === 'Fallen star' && !r.notForSale && r.stock > 0).map(r => {
       const s = idx.get(r.sku); const now = s?.rates?.now ?? 0, normal = s?.rates?.normal ?? 0
       return { ...r, now, normal, drop: normal > 0 ? 1 - now / normal : 0, gapRs: Math.max(0, normal - now) * 30 * (s?.asp || 0) }
     }).sort((a, b) => b.gapRs - a.gapRs)
-    const before = plan.rows.filter(r => !r.notForSale && (r.gapDays || 0) > 0).sort((a, b) => b.salesAtRisk30 - a.salesAtRisk30)
+    const before = sortByGapLoss(plan.rows.filter(r => !r.notForSale && (r.gapDays || 0) > 0))
     const cal = orderCalendar(plan.rows, d.today, RULES.calendarWeeks)
     return { critical, fallen, before, cal }
   }, [plan, products, summary, d.today])
@@ -59,19 +59,22 @@ export default function CriticalTab({ d, phone }) {
   const slotLabel = sel === 0 ? 'Overdue' : `week of ${dateShort(data.cal.weeks[sel - 1].weekStart)}`
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      <Card title="Critical products" sub={`${data.critical.length} · ranked by sales at risk, next 30 days`} info={KPI_INFO.criticalNow}>
-        <Table rows={data.critical} phone={phone} rowKey={p => p.key} minWidth={760}
+      <Card title="Critical products" sub={`${data.critical.length} · ranked by ₹ lost in the stock-out gap`} info={KPI_INFO.criticalNow}>
+        <Table rows={data.critical} phone={phone} rowKey={p => p.key} minWidth={1000}
           cols={[
-            { h: 'Product', w: 'minmax(220px,2fr)', render: p => <span><ProductLink d={d} k={p.key}>{p.name}</ProductLink> <span className="dp-mut" style={{ fontSize: 11 }}>{p.rows.length > 1 ? `${p.rows.length} variants` : ''}</span></span> },
+            { h: 'Product', w: 'minmax(220px,2fr)', render: p => <span><ProductLink d={d} k={p.key}>{p.name}</ProductLink> <span className="dp-mut" style={{ fontSize: 11 }}>{p.rows.length > 1 ? `${p.rows.length} variants` : ''}</span>{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}</span> },
             { h: 'Source', w: '90px', info: COL_INFO.src, render: p => <SourceChip source={p.source} /> },
             { h: 'Availability', w: '100px', info: COL_INFO.availability, align: 'r', render: p => (p.availability == null ? '–' : pctText(p.availability)) },
             { h: 'Runs out', w: '90px', info: COL_INFO.runsOut, render: p => dateShort(p.worst.runsOutDate) },
+            { h: 'Cover', w: '110px', info: COL_INFO.cover, render: p => <span>{coverText(p.worst)}{backlogText(p.worst) && <span className="dp-mut" style={{ fontSize: 11 }}> {backlogText(p.worst)}</span>}</span> },
             { h: 'Order by', w: '90px', info: COL_INFO.orderBy, render: p => (p.worst.overdue ? <b className="dp-bad">Overdue</b> : dateShort(p.worst.orderBy)) },
-            { h: 'At risk 30d', w: '100px', info: COL_INFO.atRisk, align: 'r', render: p => <b className="dp-bad">{inrShort(p.salesAtRisk30)}</b> },
-            ...(cost ? [{ h: 'To order', w: '100px', align: 'r', info: COL_INFO.cost, render: p => inrShort(p.orderCost) }] : []),
+            { h: 'Gap (d)', w: '80px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className="dp-bad">{n0(p.gapDays)} d</b> : '0') },
+            { h: '₹ lost in gap', w: '120px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className="dp-bad">{inrShort(p.gapLoss)}</b> },
+            { h: 'At risk 30d', w: '100px', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },
+            ...(cost ? [{ h: 'To order', w: '110px', align: 'r', info: COL_INFO.cost, render: p => (p.rows.some(r => r.orderQty > 0 && r.unitCost == null) ? <span className="dp-mut">no cost</span> : <span>{inrShort(p.orderCost)}{p.rows.some(r => r.costEstimate && r.orderQty > 0) && <EstTag />}</span>) }] : []),
             { h: 'Status', w: '100px', info: COL_INFO.status, render: p => <StatusPill status={p.status} /> },
           ]}
-          phoneRow={p => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="m"><SourceChip source={p.source} /> runs out {dateShort(p.worst.runsOutDate)} · order by {p.worst.overdue ? 'overdue' : dateShort(p.worst.orderBy)}</div></div><b className="dp-bad">{inrShort(p.salesAtRisk30)}</b></>)} />
+          phoneRow={p => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="m"><SourceChip source={p.source} /> runs out {dateShort(p.worst.runsOutDate)} · cover {coverText(p.worst)}{backlogText(p.worst) && ` · ${backlogText(p.worst)}`} · order by {p.worst.overdue ? 'overdue' : dateShort(p.worst.orderBy)}{p.gapDays > 0 && ` · ${n0(p.gapDays)} d gap`}{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}</div></div><b className="dp-bad">{inrShort(p.gapLoss)}</b></>)} />
       </Card>
       <div className="dp-grid dp-g2">
         <Card title="Fallen stars" sub={`${data.fallen.length} in stock, selling 40%+ below normal`} info={KPI_INFO.fallenStars}>
@@ -86,14 +89,14 @@ export default function CriticalTab({ d, phone }) {
             phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{r.name}</ProductLink></div><div className="m">now {n1(r.now)} vs normal {n1(r.normal)}/day</div></div><b className="dp-bad">-{pctText(r.drop)}</b></>)} />
         </Card>
         <Card title="Will stock out before inbound arrives" sub={`${data.before.length} SKUs`} info={KPI_INFO.stockoutBefore}>
-          <Table rows={data.before} phone={phone} rowKey={r => r.sku} minWidth={520} height={Math.min(data.before.length * 46 + 40, 340)}
+          <Table rows={data.before} phone={phone} rowKey={r => r.sku} minWidth={560} height={Math.min(data.before.length * 46 + 40, 340)}
             cols={[
-              { h: 'Product / SKU', w: 'minmax(200px,2fr)', render: r => <ProductLink d={d} k={r.product}>{r.name}</ProductLink> },
+              { h: 'Product / SKU', w: 'minmax(200px,2fr)', render: r => <span><ProductLink d={d} k={r.product}>{r.name}</ProductLink>{r.poSuspect && <> <PoBadge /></>}</span> },
               { h: 'Runs out', w: '96px', info: COL_INFO.runsOut, render: r => dateShort(r.runsOutDate) },
-              { h: 'Days out', w: '84px', align: 'r', render: r => `${n0(r.gapDays)} d` },
-              { h: 'At risk', w: '90px', align: 'r', info: COL_INFO.atRisk, render: r => <b className="dp-bad">{inrShort(r.salesAtRisk30)}</b> },
+              { h: 'Gap (d)', w: '84px', info: COL_INFO.gap, align: 'r', render: r => `${n0(r.gapDays)} d` },
+              { h: '₹ lost in gap', w: '120px', info: COL_INFO.gapLoss, align: 'r', render: r => <b className="dp-bad">{inrShort(r.gapLoss)}</b> },
             ]}
-            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{r.name}</ProductLink></div><div className="m">runs out {dateShort(r.runsOutDate)} · {n0(r.gapDays)} days without stock</div></div><b className="dp-bad">{inrShort(r.salesAtRisk30)}</b></>)} />
+            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{r.name}</ProductLink></div><div className="m">runs out {dateShort(r.runsOutDate)} · {n0(r.gapDays)} days without stock{r.poSuspect && <> <PoBadge /></>}</div></div><b className="dp-bad">{inrShort(r.gapLoss)}</b></>)} />
         </Card>
       </div>
       <Card title="Order-by calendar" sub="SKUs to order, next 9 weeks (click a bar)" info={KPI_INFO.calendar}
@@ -106,7 +109,7 @@ export default function CriticalTab({ d, phone }) {
             { h: 'Source', w: '90px', render: r => <SourceChip source={r.source} /> },
             { h: 'Order by', w: '80px', render: r => dateShort(r.orderBy) },
             { h: 'Qty', w: '80px', align: 'r', render: r => n0(r.qty) },
-            ...(cost ? [{ h: '₹ at cost', w: '90px', align: 'r', render: r => inrShort(r.cost) }] : []),
+            ...(cost ? [{ h: '₹ at cost', w: '90px', align: 'r', render: r => (r.cost == null ? <span className="dp-mut">no cost</span> : inrShort(r.cost)) }] : []),
             { h: 'Status', w: '100px', render: r => <StatusPill status={r.status} /> },
           ]}
           phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n">{r.name}</div><div className="m"><SourceChip source={r.source} /> by {dateShort(r.orderBy)}</div></div><b>{n0(r.qty)}</b></>)} />

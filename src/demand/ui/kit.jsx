@@ -8,7 +8,7 @@
 //   <Kpi label value sub tone info onClick sel />  tone: 'bad'|'good'|'warn'|'' ; value is a string/node.
 //   <Info text label />                 round "i": hover (laptop) / tap (phone) shows the plain-word logic.
 //   <Seg value options onChange label /> segmented control; options = [[value,label],...].
-//   <StatusPill status /> / <Pill tone>  status colours: Critical, Order now, Order soon, Watch, OK, Overstock, Not for sale.
+//   <StatusPill status /> / <Pill tone>  status colours: Critical, Overdue, Order now, Order soon, Watch, OK, Overstock, Not for sale.
 //   <SourceChip source />               Import / Domestic / In-house chip. SOURCE_COL = { Import, Domestic, 'In-house' } colours.
 //   <Skel w h /> <SkelCard rows />      skeleton blocks. useLazyCompute(fn, deps) -> value | null (null until computed after first paint).
 //   <VirtualRows rows rowH height header renderRow minWidth cols />  windowing table body; only visible rows render.
@@ -19,6 +19,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { inrShort, inrUnit, pctText } from '../format.js'
+import { COL_INFO, KPI_INFO } from './infoText.js'
 
 export { inrShort, inrUnit, pctText }
 export const n0 = v => (v == null || !Number.isFinite(Number(v)) ? '–' : Math.round(Number(v)).toLocaleString('en-IN'))
@@ -27,7 +28,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 export const dateShort = s => { if (!s) return '–'; const [, m, d] = String(s).slice(0, 10).split('-'); return `${Number(d)} ${MON[Number(m) - 1]}` }
 
 export const STATUS_COL = {
-  Critical: ['#b5483b', '#fbeceb'], 'Order now': ['#b4590f', '#fdf0e1'], 'Order soon': ['#8a6d0b', '#fbf5da'],
+  Critical: ['#b5483b', '#fbeceb'], Overdue: ['#9b2c20', '#f9dcd8'], 'Order now': ['#b4590f', '#fdf0e1'], 'Order soon': ['#8a6d0b', '#fbf5da'],
   Watch: ['#a8602f', '#fbeee4'], OK: ['#1f5a3d', '#e4f1e9'], Overstock: ['#52606a', '#e9edf0'], 'Not for sale': ['#76807b', '#f0f2f1'],
 }
 export const SOURCE_COL = { Import: ['#2b5fa6', '#e5eefb'], Domestic: ['#a8601a', '#fbeedd'], 'In-house': ['#1f5a3d', '#e4f1e9'] }
@@ -84,6 +85,9 @@ export const DP_CSS = `
 .dp-sticky{position:sticky;left:0;background:inherit;z-index:2;border-right:1px solid #eef2ef}
 .dp-vh .dp-sticky{background:#f8faf9}
 .dp-r{text-align:right}
+.dp-noclip .dp-vh>div:not(.dp-sticky),.dp-noclip .dp-vr>div:not(.dp-sticky){overflow:visible;text-overflow:clip}
+.dp-est{display:inline-block;font-size:10px;font-weight:700;color:#8a6d0b;background:#fbf5da;border-radius:5px;padding:0 4px;margin-left:4px;vertical-align:middle;font-style:italic}
+.dp-chk{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;color:#b4590f;background:#fdf0e1;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .dp-list{display:flex;flex-direction:column}
 .dp-li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ef}.dp-li:last-child{border-bottom:0}
 .dp-li .n{font-weight:600;font-size:13px}.dp-li .m{font-size:11.5px;color:var(--mu)}
@@ -164,6 +168,12 @@ export function Seg({ value, options, onChange, label, dark }) {
 
 export function Pill({ children, color = '#18221d', bg = '#eef2ef', title }) { return <span className="dp-pill" title={title} style={{ color, background: bg }}>{children}</span> }
 export function StatusPill({ status }) { const [c, b] = STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b}>{status}</Pill> }
+// Small 'est.' tag: cost is an estimate (rate card / last PO price).
+export function EstTag({ text = COL_INFO.estimate }) { return <span className="dp-est">est.<Info text={text} label="About estimate" /></span> }
+// Data-check badge for a suspect open-PO quantity.
+export function PoBadge({ qty }) {
+  return <span className="dp-chk" title="PO quantity looks wrong">PO quantity looks wrong{qty ? ` (${Number(qty).toLocaleString('en-IN')})` : ''}<Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /></span>
+}
 export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-chip" style={{ color: c, background: b }}>{source}</span> }
 
 export function Skel({ w = '100%', h = 14, style }) { return <div className="dp-sk" aria-hidden="true" style={{ width: w, height: h, ...style }} /> }
@@ -197,7 +207,7 @@ export function windowRange({ scrollTop = 0, viewport = 400, rowH = 44, count = 
 }
 
 // cols = CSS grid-template-columns string. header = array of nodes (one per column). renderRow(row, index) -> array of nodes (one per column).
-export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, renderRow, minWidth = 900, rowKey, rowClass }) {
+export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, renderRow, minWidth = 900, rowKey, rowClass, noClip }) {
   const ref = useRef(null)
   const [st, setSt] = useState({ top: 0, vp: height })
   useLayoutEffect(() => { if (ref.current) setSt(s => ({ ...s, vp: ref.current.clientHeight || height })) }, [height])
@@ -210,7 +220,7 @@ export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, rende
       {renderRow(r, i).map((c, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{c}</div>)}</div>)
   }
   return (
-    <div className="dp-vs" ref={ref} style={{ height }} onScroll={onScroll} role="table">
+    <div className={`dp-vs${noClip ? ' dp-noclip' : ''}`} ref={ref} style={{ height }} onScroll={onScroll} role="table">
       <div style={{ minWidth }}>
         <div className="dp-vh" role="row" style={{ gridTemplateColumns: cols }}>{header.map((h, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{h}</div>)}</div>
         <div style={{ position: 'relative', height: total }}>{out}</div>
