@@ -1,94 +1,156 @@
-// Import Orders: the sheet's columns, labels, drop-downs and template.
+// Import Orders: the two upload files (Orders, Shipments), their columns, and the header names of
+// the import team's old files. Must match import_orders_spec() in
+// scripts/sql/import-orders/002_import_orders_engine.sql.
 //
-// The import team works on ONE sheet: one row per shipment, with the order columns on every row.
-// A line not shipped yet has the shipment columns blank; a line shipped in two parts is two rows.
-// The database (import_orders_save in scripts/sql/import-orders/002) splits each row into its order
-// line and its shipment and uses the same field keys; labels here are the template's headers.
+// type: text · upper (text in capitals) · digits (only the digits are kept: "ORDER NO. 9" → 9) ·
+//       num · int · date · choice · bool
+// group: which part of the data the column belongs to (order / line, or shipment / line). The
+//        order (PI) and shipment columns are stored once and shown on every line.
 
 export const CHOICES = {
-  mode: ["Sea", "Air", "Road", "Courier"],
   inco_term: ["EXW", "FCA", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"],
-  // Units already used in the import purchase data (Tally): keep in step with import_orders_choices('uom').
-  uom: ["Piece", "Pair", "Nos", "Pack", "Kg"],
+  payment_status: ["Unpaid", "Sent for Payment", "Advance Paid", "Fully Paid", "Paid - type not stated"],
+  priority: ["Normal", "Important"],
+  line_state: ["Open", "Hold", "Closed", "Cancelled"],
+  mode: ["Sea", "Air", "Road", "Courier"],
+  uom: ["NOS", "PAIRS", "SET", "BOX"],
+  readiness_confirmed: ["Yes", "No"],
 };
 
-// type: text | date | num | choice.  id: read as text so leading zeros stay.  group: order | shipment.
-// reqNew: required for a new order line.  reqShip: required when the row has shipment details.
-// calc: shown in the grid, never uploaded.
-const ORDER = [
-  { key: "order_number", label: "Order Number", type: "text", id: true, reqNew: true, w: 130, ex: "IMP-2026-014", desc: "Your import order number" },
-  { key: "order_date", label: "Order Date", type: "date", reqNew: true, w: 120, ex: "2026-11-02", desc: "Date the order was placed (DD-MM-YYYY or YYYY-MM-DD)" },
-  { key: "company_name", label: "Company Name", type: "text", reqNew: true, w: 170, ex: "Ningbo Comfort Co", desc: "Supplier. One order number has one supplier." },
-  { key: "po_number", label: "PO Number", type: "text", id: true, w: 100, ex: "0045", desc: "Purchase order number" },
-  { key: "pi_number", label: "PI Number", type: "text", id: true, w: 100, ex: "PI-77", desc: "Supplier's proforma invoice number" },
-  { key: "sku", label: "SKU", type: "text", id: true, reqNew: true, w: 140, ex: "FR-3DEM-B1", desc: "Must exist in the SKU master" },
-  { key: "order_qty", label: "Order Qty", type: "num", reqNew: true, w: 90, ex: "500", desc: "Quantity ordered for this SKU, above zero. Same on every row of the SKU." },
-  { key: "uom", label: "UOM", type: "choice", reqNew: true, w: 85, ex: "Piece", desc: `One of ${CHOICES.uom.join(", ")}` },
-  { key: "rate_usd", label: "Rate ($)", type: "num", reqNew: true, w: 80, ex: "2.40", desc: "Price per unit in USD, zero or more" },
-  { key: "inco_term", label: "Inco Term", type: "choice", w: 85, ex: "FOB", desc: CHOICES.inco_term.join(", ") },
-].map((f) => ({ ...f, group: "order" }));
+const f = (key, label, type, group, extra = {}) => ({ key, label, type, group, ...extra });
 
-const SHIPMENT = [
-  { key: "shipment_id", label: "Shipment Id", type: "text", id: true, reqShip: true, w: 130, ex: "MSKU4471023", desc: "Container, AWB or your shipment reference. Leave the shipment columns blank until the goods ship." },
-  { key: "batch", label: "Batch", type: "text", id: true, w: 80, ex: "", desc: "Optional. Use it when one shipment carries the SKU in more than one batch." },
-  { key: "dispatched_qty", label: "Dispatched Qty", type: "num", reqShip: true, w: 105, ex: "200", desc: "Quantity of this SKU in this shipment, above zero" },
-  { key: "mode", label: "Mode", type: "choice", w: 85, ex: "Sea", desc: CHOICES.mode.join(", ") },
-  { key: "est_departure_date", label: "Est. Departure Date", type: "date", w: 125, ex: "2026-12-10", desc: "Expected departure from the supplier's port" },
-  { key: "est_arrival_date", label: "Est. Arrival Date", type: "date", w: 125, ex: "2027-01-05", desc: "Expected arrival in India" },
-  { key: "boe_no", label: "BOE No", type: "text", id: true, w: 100, ex: "", desc: "Bill of Entry number" },
-  { key: "boe_date", label: "BOE Date", type: "date", w: 115, ex: "", desc: "Bill of Entry date" },
-  { key: "inward_date", label: "Inward Date", type: "date", w: 115, ex: "", desc: "Date received in the warehouse" },
-].map((f) => ({ ...f, group: "shipment" }));
+const ORDER_FIELDS = [
+  f("pi_number", "PI Number", "text", "order", { req: true, w: 150, aliases: ["PI No", "PI", "Proforma Invoice"], desc: "The supplier's PI (order confirmation). One PI can have many lines." }),
+  f("supplier_order_no", "Order No.", "digits", "order", { w: 80, aliases: ["Order Number"], desc: "The running order count for this supplier. Only the digits are kept." }),
+  f("order_date", "Order Date", "date", "order", { w: 130 }),
+  f("supplier_name", "Company Name", "text", "order", { req: true, w: 220, aliases: ["Supplier", "Supplier Name", "Vendor", "Vendor Name"], desc: "The supplier. Different spellings of one supplier are matched." }),
+  f("po_number", "PO Number", "text", "order", { w: 110, aliases: ["PO No", "PO"] }),
+  f("sku", "SKU", "upper", "line", { w: 150, aliases: ["SKU Code"], desc: "Leave as NEW SKU (or blank) when the real SKU is not known yet." }),
+  f("product_description", "Product Description", "text", "line", { w: 260, aliases: ["Description", "Product", "Product Name"] }),
+  f("order_qty", "Order Qty", "num", "line", { w: 90, aliases: ["Order Quantity", "Quantity"] }),
+  f("uom", "UOM", "upper", "line", { w: 80, aliases: ["Unit"], choices: "uom" }),
+  f("rate_usd", "Rate ($)", "num", "line", { w: 90, aliases: ["Rate", "Rate USD"] }),
+  f("inco_term", "Inco Term", "choice", "order", { w: 90, aliases: ["Inco Terms", "Incoterms", "Incoterm"] }),
+  f("priority", "Priority", "choice", "line", { w: 100, aliases: ["Category"], desc: "Normal or Important." }),
+  f("payment_status", "Payment Status", "choice", "order", { w: 170, aliases: ["Payment"] }),
+  f("advance_amount_usd", "Advance Amount ($)", "num", "order", { w: 110, aliases: ["Advance Amount"] }),
+  f("advance_payment_date", "Advance Payment Date", "date", "order", { w: 130 }),
+  f("balance_amount_usd", "Balance Amount ($)", "num", "order", { w: 110, aliases: ["Balance Amount"] }),
+  f("balance_payment_date", "Balance Payment Date", "date", "order", { w: 130 }),
+  f("readiness_lead_time_days", "Lead Time (days)", "int", "line", { w: 90, aliases: ["Lead Time"] }),
+  f("est_readiness_date", "Est. Readiness Date", "date", "line", { w: 130, aliases: ["Readiness Date", "Est Readiness"], desc: "Type READY or COMPLETED when the goods are ready. Blank = order date + lead time." }),
+  f("readiness_confirmed", "Ready", "bool", "line", { w: 70, choices: "readiness_confirmed", desc: "Yes when the supplier has confirmed the goods are ready." }),
+  f("line_state", "Line State", "choice", "line", { w: 100, desc: "Open, Hold, Closed or Cancelled. HOLD in Remarks sets Hold." }),
+  f("remarks", "Remarks", "text", "line", { w: 180 }),
+  f("line_no", "Line No.", "int", "line", { w: 70, desc: "Leave blank. 2, 3 … only when the same product is on one PI more than once as separate lines." }),
+];
+
+const SHIPMENT_FIELDS = [
+  f("shipment_id", "Shipment Id", "upper", "shipment", { req: true, w: 110, aliases: ["Shipemnt Id", "Shipment No", "Shipment"] }),
+  f("supplier_name", "Company Name", "text", "shipment", { req: true, w: 220, aliases: ["Vendor Name", "Vendor", "Supplier", "Supplier Name"] }),
+  f("link_pi_number", "PI Number", "text", "line", { w: 150, aliases: ["PI No", "PI"], desc: "Used to find the order line. 'XH20260522-FY8-3' (PI + batch) is understood." }),
+  f("link_order_no", "Order No.", "digits", "line", { w: 80, aliases: ["Order Number"] }),
+  f("sku", "SKU", "upper", "line", { w: 150, aliases: ["SKU Code"] }),
+  f("product_description", "Product Description", "text", "line", { w: 240, aliases: ["Description", "Product"] }),
+  f("batch", "Batch", "digits", "shipment", { w: 70, aliases: ["Batch No"] }),
+  f("dispatched_qty", "Dispatched Qty", "num", "line", { w: 100, aliases: ["Qty", "Quantity"] }),
+  f("uom", "UOM", "upper", "line", { w: 80, aliases: ["Unit"], choices: "uom" }),
+  f("rate_usd", "Rate ($)", "num", "line", { w: 90, aliases: ["Rate", "Rate USD"] }),
+  f("mode", "Mode", "choice", "shipment", { w: 90 }),
+  f("est_departure_date", "Est. Departure Date", "date", "shipment", { w: 130, aliases: ["ETD"] }),
+  f("actual_departure_date", "Actual Departure Date", "date", "shipment", { w: 130, aliases: ["Actual ETD"] }),
+  f("est_arrival_date", "Est. Arrival Date", "date", "shipment", { w: 130, aliases: ["ETA"] }),
+  f("actual_arrival_date", "Actual Arrival Date", "date", "shipment", { w: 130, aliases: ["Actual ETA"] }),
+  f("mbl_no", "MBL No", "text", "shipment", { w: 130, aliases: ["MBL"] }),
+  f("hbl_no", "HBL No", "text", "shipment", { w: 130, aliases: ["HBL"] }),
+  f("supplier_invoice_no", "Invoice No", "text", "shipment", { w: 140, aliases: ["Supplier Invoice No", "Invoice Number"] }),
+  f("boe_no", "BOE No", "text", "shipment", { w: 100 }),
+  f("boe_date", "BOE Date", "date", "shipment", { w: 130 }),
+  f("inward_date", "Inward Date", "date", "shipment", { w: 130, aliases: ["Factory Arrival Date"] }),
+  f("inward_qty", "Inward Qty", "num", "line", { w: 90 }),
+  f("forwarder", "Forwarder", "upper", "shipment", { w: 120 }),
+  f("cha", "CHA", "upper", "shipment", { w: 110 }),
+  f("warehouse", "Warehouse", "text", "shipment", { w: 140, aliases: ["Wareehouse"] }),
+  // Not in the spec's template list, but in the register and kept on the shipment record:
+  f("category", "Category", "upper", "line", { w: 110, desc: "ORTHOTICS, MOBILITY, SPARE PARTS, SAMPLE, MOULD …" }),
+  f("load_type", "LCL / FCL", "upper", "shipment", { w: 90, aliases: ["Load Type"] }),
+  f("port_of_loading", "Port of Loading", "upper", "shipment", { w: 120, aliases: ["POL"] }),
+  f("port_of_discharge", "Port of Discharge", "upper", "shipment", { w: 120, aliases: ["POD"] }),
+  f("inco_term", "Inco Term", "choice", "shipment", { w: 90, aliases: ["Incoterms", "Inco Terms"] }),
+  f("supplier_invoice_date", "Invoice Date", "date", "shipment", { w: 130 }),
+  f("line_no", "Line No.", "int", "line", { w: 70, desc: "Leave blank. 2, 3 … only when the same product is in one shipment more than once as separate lines." }),
+];
+
+// Old-file columns kept only in legacy_data (never typed into a field). Their presence marks the
+// file as an old file (first-time load rules, section 8 of the spec).
+const ORDER_LEGACY = ["S no", "Intransit", "Under production", "Total quote", "ETD (departure)", "ETA (arrival)", "Shipment Status"];
+const SHIPMENT_LEGACY = [
+  "Sr. no", "Status", "Invoice Value (USD)", "BL Date", "Inv Value USD", "Inv Value (INR)", "FCY", "Ex. Rate", "Ass. Value",
+  "HS Code", "BCD(%)", "SWS", "AIDC", "CHCESS", "IGST", "ADD", "Freight (USD)", "Freight INR", "Insurance (INR)",
+  "CHA Bill", "Bill Date", "Amount", "Forwarder Bill", "Transporter", "Transport Bill No", "Date", "AMT",
+];
 
 export const KINDS = {
-  sheet: {
-    key: "sheet",
-    label: "Import Orders",
-    noun: "row",
-    templateFile: "import_orders_template.xlsx",
-    exportPrefix: "import_orders",
-    headerKeys: ["order_number", "sku"], // a header row must name these
-    keyLabel: "Order Number + SKU (+ Shipment Id)",
-    fields: [...ORDER, ...SHIPMENT],
+  orders: {
+    kind: "orders", label: "Orders", noun: "order line", templateFile: "import_orders_template.xlsx", exportPrefix: "import_orders",
+    fields: ORDER_FIELDS,
+    keyFields: ["pi_number", "sku", "product_description"],
+    legacyHeaders: ORDER_LEGACY,
     calc: [
-      { key: "order_value", label: "Order Value ($)", type: "num", w: 110, desc: "Order qty × rate" },
-      { key: "line_dispatched", label: "SKU Dispatched", type: "num", w: 110, desc: "Total shipped so far for this order + SKU, across all its shipments" },
-      { key: "pending_qty", label: "SKU Pending", type: "num", w: 100, desc: "Order qty − SKU dispatched" },
+      { key: "order_value", label: "Order Value ($)", type: "num", w: 110 },
+      { key: "shipped_qty", label: "Shipped", type: "num", w: 80 },
+      { key: "in_transit_qty", label: "In Transit", type: "num", w: 80 },
+      { key: "pending_qty", label: "Pending", type: "num", w: 80 },
+      { key: "closed_short_qty", label: "Closed Short", type: "num", w: 90 },
+      { key: "supplier_delay_days", label: "Supplier Delay (days)", type: "num", w: 100 },
+      { key: "pending_status", label: "Status", type: "text", w: 130 },
+      { key: "needs_info", label: "Needs info", type: "list", w: 150 },
     ],
     notes: [
-      "One row per shipment. Put the order columns on every row; leave the shipment columns blank until the goods ship.",
-      "A SKU shipped in two parts = two rows with the same Order Number + SKU and different Shipment Ids. Its order columns must match on both rows.",
-      "Re-uploading a row that exists UPDATES it; a new one is ADDED. Rows not in the file are never deleted.",
+      "One row per product in a PI. The PI's own columns (Order No., dates, supplier, payment) repeat on every row of that PI.",
+      "Uploading a row that is already saved updates it. Rows missing from the file are never deleted.",
       "A blank cell keeps the saved value. To clear a value, clear it in the dashboard grid.",
-      "Dates: DD-MM-YYYY, YYYY-MM-DD or an Excel date.",
-      "Re-uploading an export: keep the id columns at the end. To add a new shipment, add a new row with those id columns blank.",
+      "SKU NEW SKU (or blank) is fine: the line is saved with its description and gets the real SKU later.",
+      "Dates: DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD or an Excel date.",
+    ],
+  },
+  shipments: {
+    kind: "shipments", label: "Shipments", noun: "shipment line", templateFile: "import_shipments_template.xlsx", exportPrefix: "import_shipments",
+    fields: SHIPMENT_FIELDS,
+    keyFields: ["shipment_id", "sku", "product_description"],
+    legacyHeaders: SHIPMENT_LEGACY,
+    calc: [
+      { key: "status", label: "Status", type: "text", w: 110 },
+      { key: "link_status", label: "Link", type: "text", w: 110 },
+      { key: "linked_pi", label: "Linked PI", type: "text", w: 140 },
+      { key: "line_value", label: "Value ($)", type: "num", w: 100 },
+    ],
+    notes: [
+      "One row per product in a shipment. The shipment's own columns (mode, dates, MBL, BOE, inward) repeat on every row of that shipment and are stored once.",
+      "PI Number / Order No. are used to link the row to its order line. Rows that cannot be linked are saved as Needs linking.",
+      "Spare parts, samples and moulds that are not on any order are fine: mark them Not on an order on the Needs Linking screen.",
+      "Uploading a row that is already saved updates it. Rows missing from the file are never deleted. A blank cell keeps the saved value.",
+      "Dates: DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD or an Excel date.",
     ],
   },
 };
 
-// Extra columns at the end of an export, so the file can be edited and uploaded back.
-export const EXPORT_EXTRA = ["order_row_id", "order_updated_at", "shipment_row_id", "shipment_updated_at"];
+// Export / re-upload: these come after the template columns.
+export const EXPORT_EXTRA = ["row_id", "last_updated_at"];
 
-// Header text → field key. Case, spaces, underscores, "*" and "(mandatory)" are ignored, and the
-// field key itself is accepted too ("order_number").
-export const normHead = (h) => String(h ?? "").toLowerCase().replace(/\*/g, "").replace(/\((mandatory|optional|required)\)/g, "").replace(/[^a-z0-9$]+/g, " ").trim();
-export function headerMap(kind) {
+// Headers match ignoring case, spaces, dots, brackets, $ and line breaks.
+export const normHead = (h) => String(h ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+// normalised header → field key, "~legacy" (old-file-only column), "~ignore", or an export id column.
+// savedMaps: [{kind, header_key, field}] remembered from earlier uploads (field '-' = ignore).
+export function headerMap(kind, savedMaps = []) {
+  const spec = KINDS[kind];
   const m = new Map();
-  for (const f of KINDS[kind].fields) { m.set(normHead(f.label), f.key); m.set(normHead(f.key), f.key); }
-  for (const x of EXPORT_EXTRA) m.set(normHead(x), x);
-  m.set(normHead("Rate"), "rate_usd"); m.set(normHead("Rate USD"), "rate_usd"); m.set(normHead("Supplier"), "company_name");
-  m.set(normHead("Shipment"), "shipment_id");
+  for (const h of spec.legacyHeaders) m.set(normHead(h), "~legacy");
+  for (const fl of spec.fields) for (const a of [fl.label, ...(fl.aliases || [])]) m.set(normHead(a), fl.key);
+  for (const k of EXPORT_EXTRA) m.set(normHead(k), k);
+  for (const s of savedMaps || []) if (s.kind === kind) m.set(s.header_key, s.field === "-" ? "~ignore" : s.field);
   return m;
 }
 
-// Order numbers pasted into Bulk Search: new lines, commas or tabs; trimmed; repeats removed
-// (ignoring case, as the search does).
-export function parseOrderList(text) {
-  const seen = new Set(), out = [];
-  for (const raw of String(text ?? "").split(/[\n\r,\t]+/)) {
-    const v = raw.trim();
-    if (!v || seen.has(v.toUpperCase())) continue;
-    seen.add(v.toUpperCase()); out.push(v);
-  }
-  return out;
-}
+export const fieldOf = (kind, key) => KINDS[kind].fields.find((x) => x.key === key);

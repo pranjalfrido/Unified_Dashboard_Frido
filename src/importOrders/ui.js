@@ -16,12 +16,23 @@ export const disabled = (style, off) => (off ? { ...style, opacity: 0.5, cursor:
 
 // Status colours (semantic, fixed across themes like the ledger's success / error banners).
 export const STATUS_TONE = {
-  "Pending Dispatch": { bg: "#FEF3C7", fg: "#92400E" },
+  "Under Production": { bg: "#FEF3C7", fg: "#92400E" },
+  "Readiness Overdue": { bg: "#FEE2E2", fg: "#991B1B" },
+  Ready: { bg: "#DCFCE7", fg: "#166534" },
+  Hold: { bg: "#F3F4F6", fg: "#374151" },
+  Closed: { bg: "#F3F4F6", fg: "#6B7280" },
+  Cancelled: { bg: "#F3F4F6", fg: "#6B7280" },
   "Dispatch Planned": { bg: "#E0E7FF", fg: "#3730A3" },
   "In Transit": { bg: "#DBEAFE", fg: "#1E40AF" },
+  Arrived: { bg: "#CFFAFE", fg: "#155E75" },
   "BOE Filed": { bg: "#EDE9FE", fg: "#5B21B6" },
   Inwarded: { bg: "#DCFCE7", fg: "#166534" },
+  Linked: { bg: "#DCFCE7", fg: "#166534" },
+  "Needs linking": { bg: "#FEF3C7", fg: "#92400E" },
+  "Not on an order": { bg: "#F3F4F6", fg: "#374151" },
 };
+export const TONE = { red: { bg: "#FEF2F2", fg: "#991B1B", bd: "#FCA5A5" }, amber: { bg: "#FFFBEB", fg: "#92400E", bd: "#FDE68A" }, grey: { bg: "#F9FAFB", fg: "#374151", bd: "#E5E7EB" } };
+
 
 export const banner = (kind) => ({
   fontSize: 12.5, padding: "8px 12px", borderRadius: 8, marginBottom: 10, whiteSpace: "pre-line",
@@ -39,3 +50,7 @@ export const fmtNum = (v, d = 2) => (v === "" || v == null || !Number.isFinite(N
 
 export const overlay = { position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 };
 export const modal = (w = 980) => ({ background: C.card, borderRadius: 12, width: `min(${w}px, 100%)`, maxHeight: "88vh", display: "flex", flexDirection: "column", boxShadow: "0 20px 60px rgba(0,0,0,.25)", border: `1px solid ${C.border}` });
+
+// Form label + input (PI actions, Ship this PI, Update shipment).
+export const field = { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: C.t2 };
+export const input = { fontSize: 12.5, padding: "6px 8px", border: `1px solid ${C.border}`, borderRadius: 6, background: C.card, color: C.t1, fontFamily: "inherit" };

@@ -1,21 +1,28 @@
-// Documents → Import Orders. Same layout as the Logistics Bill Ledger: header, tabs, toolbar, grid.
-// Tabs: Orders (one sheet, one row per shipment: editable, uploadable) and Tracker (read-only).
-// Data lives in Supabase (import_order_lines, import_shipments, import_orders_history); the save
-// function splits each sheet row into its order line and shipment. See scripts/sql/import-orders/.
-// Kept apart from the Purchase Ledger: nothing here reads or writes it.
+// Documents → Import Orders. Header, tabs, then the tab:
+//   Orders (one row per PI line: editable, uploadable, PI actions, Ship this PI)
+//   Shipments (one row per shipment line: editable, uploadable, Update shipment)
+//   Needs Linking, Tracker, Incoming Stock (read-only views)
+// Data lives in Supabase (import_orders, import_order_lines, import_shipments, import_shipment_lines,
+// import_suppliers, import_orders_history). See scripts/sql/import-orders/.
+// Kept apart from the Purchase, COGS and Logistics Bill ledgers: nothing here reads or writes them.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Package, ListChecks } from "lucide-react";
-import LedgerTab from "./LedgerTab.jsx";
+import { ArrowLeft, ClipboardList, Ship, Link2, ListChecks, Boxes } from "lucide-react";
+import GridTab from "./GridTab.jsx";
+import NeedsLinking from "./NeedsLinking.jsx";
 import TrackerTab from "./TrackerTab.jsx";
+import IncomingStockTab from "./IncomingStockTab.jsx";
 import { C, banner } from "./ui.js";
 
 const TABS = [
-  { key: "sheet", label: "Orders & Shipments", icon: Package, table: "one row per shipment" },
-  { key: "tracker", label: "Tracker", icon: ListChecks, table: "read-only" },
+  { key: "orders", label: "Orders", icon: ClipboardList, note: "one row per PI line" },
+  { key: "shipments", label: "Shipments", icon: Ship, note: "one row per shipment line" },
+  { key: "linking", label: "Needs Linking", icon: Link2, note: "shipment lines with no order line" },
+  { key: "tracker", label: "Tracker", icon: ListChecks, note: "read-only" },
+  { key: "incoming", label: "Incoming Stock", icon: Boxes, note: "read-only" },
 ];
 
 export default function ImportOrdersPage({ onBack }) {
-  const [tab, setTab] = useState("sheet");
+  const [tab, setTab] = useState("orders");
   const [status, setStatus] = useState(null);
   const [dirty, setDirty] = useState(0);
   const timer = useRef(null);
@@ -50,7 +57,7 @@ export default function ImportOrdersPage({ onBack }) {
         <div style={{ fontSize: 20, fontWeight: 800, color: C.t1, letterSpacing: -0.5 }}>Import Orders</div>
       </div>
 
-      <div role="tablist" aria-label="Import Orders" style={{ display: "flex", alignItems: "center", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 14 }}>
+      <div role="tablist" aria-label="Import Orders" style={{ display: "flex", alignItems: "center", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 14, flexWrap: "wrap" }}>
         {TABS.map((t) => {
           const Ico = t.icon, on = t.key === tab;
           return (
@@ -60,14 +67,16 @@ export default function ImportOrdersPage({ onBack }) {
             </button>
           );
         })}
-        <span style={{ marginLeft: "auto", fontSize: 11, color: C.t3, fontFamily: "monospace", paddingBottom: 8 }}>{TABS.find((t) => t.key === tab).table}</span>
+        <span style={{ marginLeft: "auto", fontSize: 11, color: C.t3, fontFamily: "monospace", paddingBottom: 8 }}>{TABS.find((t) => t.key === tab).note}</span>
       </div>
 
       {status && <div style={banner(status.kind)} role={status.kind === "error" ? "alert" : "status"}>{status.text}</div>}
 
-      {tab === "tracker"
-        ? <TrackerTab flash={flash} />
-        : <LedgerTab key={tab} kind={tab} onDirtyChange={setDirty} flash={flash} />}
+      {tab === "orders" || tab === "shipments"
+        ? <GridTab key={tab} kind={tab} onDirtyChange={setDirty} flash={flash} />
+        : tab === "linking" ? <NeedsLinking flash={flash} />
+          : tab === "tracker" ? <TrackerTab flash={flash} />
+            : <IncomingStockTab flash={flash} />}
     </div>
   );
 }
