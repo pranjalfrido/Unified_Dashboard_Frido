@@ -36,7 +36,7 @@ export const SOURCE_COL = { Import: ['#2b5fa6', '#e5eefb'], Domestic: ['#a8601a'
 export const DP_CSS = `
 .dp{--g:#1f5a3d;--g2:#2f7a55;--g5:#c4dccd;--bad:#b5483b;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;--bg:#f3f6f4;color:var(--tx);font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
 .dp *{box-sizing:border-box}
-.dp-wrap{padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px;max-width:1700px;margin:0 auto}
+.dp-wrap{padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px;width:100%}
 .dp.phone .dp-wrap{padding:10px 12px 90px;gap:12px}
 .dp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .dp-head h2{margin:0;font-size:22px;font-weight:700}
@@ -94,6 +94,7 @@ export const DP_CSS = `
 .dp-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;text-align:left}.dp-link:hover{color:var(--g);text-decoration:underline}
 .dp-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:900}
 .dp-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;z-index:901;max-height:85vh;overflow:auto}
+.dp-sheet.dp-pop{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);border-radius:14px;padding:16px 18px 18px}
 .dp-sheet h4{margin:0 0 10px;font-size:15px}
 .dp-in{border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;width:70px;text-align:right;background:#fff;color:inherit}
 .dp-in.ed,.dp-sel.ed{border-color:var(--g);background:#f1f8f4}
@@ -209,7 +210,7 @@ export function windowRange({ scrollTop = 0, viewport = 400, rowH = 44, count = 
 // cols = CSS grid-template-columns string. header = array of nodes (one per column). renderRow(row, index) -> array of nodes (one per column).
 export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, renderRow, minWidth = 900, rowKey, rowClass, noClip }) {
   const ref = useRef(null)
-  const [st, setSt] = useState({ top: 0, vp: height })
+  const [st, setSt] = useState({ top: 0, vp: typeof height === 'number' ? height : 600 })
   useLayoutEffect(() => { if (ref.current) setSt(s => ({ ...s, vp: ref.current.clientHeight || height })) }, [height])
   const onScroll = useCallback(e => { const top = e.currentTarget.scrollTop; setSt(s => (Math.abs(s.top - top) < 1 ? s : { ...s, top })) }, [])
   const { first, last, total } = windowRange({ scrollTop: st.top, viewport: st.vp, rowH, count: rows.length })
@@ -231,18 +232,18 @@ export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, rende
 
 export function ProductLink({ d, k, children }) { return <button type="button" className="dp-link" onClick={() => d.openProduct(k)}>{children}</button> }
 
-export function Sheet({ open, onClose, title, children }) {
+export function Sheet({ open, onClose, title, children, pop = false }) {
   if (!open) return null
   return createPortal(
     <>
       <div className="dp-sheet-bg" onClick={onClose} />
-      <div className="dp dp-sheet phone" role="dialog" aria-label={title}><DpStyle /><h4>{title}</h4>{children}</div>
+      <div className={`dp dp-sheet phone${pop ? ' dp-pop' : ''}`} role="dialog" aria-label={title}><DpStyle /><h4>{title}</h4>{children}</div>
     </>, document.body)
 }
 
 
 // Simple read-only table. cols = [{ h, info, w:'minmax(80px,1fr)', align:'r', render(row,i) }]. Desktop = VirtualRows, phone = list of phoneRow(row) (first `limit`, then "Show more").
-export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 25, minWidth, rowKey, empty = 'Nothing here.' }) {
+export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 25, minWidth, rowKey, empty = 'Nothing here.', fill = false }) {
   const [more, setMore] = useState(limit)
   if (!rows.length) return <div className="dp-mut" style={{ padding: '14px 0' }}>{empty}</div>
   if (phone && phoneRow) {
@@ -253,7 +254,8 @@ export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 
       </div>
     )
   }
-  const h = height || Math.min(rows.length * rowH + 40, 420)
+  // fill: tall table (about 15-20 rows), at most the screen height minus the page header; shorter lists shrink to fit
+  const h = fill ? Math.min(rows.length * rowH + 40, FILL_ROWS * rowH + 40) : height || Math.min(rows.length * rowH + 40, 420)
   return (
     <VirtualRows rows={rows} rowH={rowH} height={h} rowKey={rowKey} minWidth={minWidth || cols.length * 90}
       cols={cols.map(c => c.w || 'minmax(80px,1fr)').join(' ')}
@@ -262,5 +264,6 @@ export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 
   )
 }
 
+export const FILL_ROWS = 16
 export const DemandCtx = createContext(null)
 export const useD = () => useContext(DemandCtx)

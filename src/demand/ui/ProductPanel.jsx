@@ -3,9 +3,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
 import { DpStyle, Info, Skel, SkelCard, Sheet, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
-import { buildHistorySeries, axisTicks, whatIfs, growthText, demoHistory, splitShares } from './diveHelpers.js'
-import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, variantLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
-import { growthBoth, coverText, backlogText, sortVariantRows } from '../index.js'
+import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares } from './diveHelpers.js'
+import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
+import * as DM from '../index.js'
+import { productGrowthOf } from '../trends.js'
+
+const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
@@ -113,11 +116,14 @@ function Body({ d, p, phone }) {
   const avail = row.stock + row.putaway + row.openPo
   const suspectQty = sku.openPoSuspectQty ?? sku.openPoRaw ?? null
   const gbAll = growthBoth(summary), gbCat = growthBoth(summary, sku.category)
+  // whole product (all variants combined), never one variant
+  const pg = productGrowthOf(summary, key, DM.productGrowth)
+  const gbProd = { likeForLike: { last30: pg.lfl.last30, lastQuarter: pg.lfl.lastQuarter }, total: { last30: pg.total.last30, lastQuarter: pg.total.lastQuarter } }
   const noCost = row.orderCost == null && row.orderQty > 0
-  const addPo = () => { if (d.setQtyEdit) { d.setQtyEdit(row.sku, row.orderQty); setMsg(`${row.orderQty} units of ${variantLabel(sku)} added to the PO draft.`) } }
+  const addPo = () => { if (d.setQtyEdit) { d.setQtyEdit(row.sku, row.orderQty); setMsg(`${row.orderQty} units of ${sku.sku} added to the PO draft.`) } }
   const ch = splitShares(hist?.channels90 || sku.channels90), wh = splitShares(hist?.warehouses || sku.stockByWh)
   const grn = hist?.lastGrn || (sku.lastGrn ? { date: sku.lastGrn, qty: sku.lastGrnQty } : null)
-  const wiLine = (label, qty, extra) => <div className="dp-ml"><span>{label}</span><b>{qty == null ? '–' : n0(qty)}{extra}</b></div>
+  const wiLine = (label, qty, extra) => <div className="dp-ml"><span>{label}</span><b>{qty == null ? '–' : <>{n0(qty)} <span className="dp-mut" style={{ fontWeight: 400, fontSize: 11 }}>order qty</span></>}{extra}</b></div>
   const delta = (q) => (q == null || wi == null ? null : <span className={q - wi.base <= 0 ? 'dp-good' : 'dp-bad'} style={{ marginLeft: 6, fontWeight: 400, fontSize: 11 }}>{q - wi.base >= 0 ? '+' : '−'}{n0(Math.abs(q - wi.base))}</span>)
   return (
     <>
@@ -137,7 +143,7 @@ function Body({ d, p, phone }) {
         {res.err ? <div className="dp-note">History could not be loaded: {res.err}</div> : <HistoryChart series={series} loading={loading} />}
       </section>
 
-      {skus.length > 1 && <div className="dp-mut" style={{ fontSize: 12 }}>Rates and order maths below are for variant <select className="dp-sel" aria-label="Variant" value={sku.sku} onChange={e => setSelSku(e.target.value)}>{skus.map(s => <option key={s.sku} value={s.sku}>{variantLabel(s)}{s.notForSale ? ' (not for sale)' : ''}</option>)}</select>. The chart covers the whole product.</div>}
+      {skus.length > 1 && <div className="dp-mut" style={{ fontSize: 12 }}>Rates and order maths below are for variant <select className="dp-sel" aria-label="Variant" value={sku.sku} onChange={e => setSelSku(e.target.value)}>{skus.map(s => <option key={s.sku} value={s.sku}>{skuLabel(s)}{s.notForSale ? ' (not for sale)' : ''}</option>)}</select>. The chart covers the whole product.</div>}
 
       <div className="dp-rc">
         <RateCard title="Now" v={n1(rc.now)} on={method === 'now'} info={INFO2.dvNow} sub="last 30 in-stock days" />
@@ -147,15 +153,16 @@ function Body({ d, p, phone }) {
         <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={`used for ordering (${method})`} />
       </div>
       <section className="dp-card" aria-label="Growth">
-        <div className="dp-ct"><div><h3>Growth vs last year</h3><Info text={INFO2.dvGrowth} label="About growth" /><span className="s">in-stock demand per day, last 30 days</span></div></div>
-        <div className="dp-ml"><span>This variant, compared with itself{`: ${variantLabel(sku)}`}</span><b className={sku.yoy30 >= 0 ? 'dp-good' : 'dp-bad'}>{growthText(sku.yoy30)} <span className="dp-mut" style={{ fontWeight: 400 }}>(qtr {growthText(sku.yoyQ)})</span></b></div>
+        <div className="dp-ct"><div><h3>Growth vs last year</h3><Info text={`${INFO2.dvGrowth} Growth here is for the whole product (all variants added together), not for one variant. Like-for-like = the same SKUs sold in both years; total also counts new SKUs.`} label="About growth" /><span className="s">whole product · demand per in-stock day · last 30 days</span></div></div>
+        <div className="dp-ml" style={{ flexWrap: 'wrap' }}><span><b>This product, all variants combined</b></span><GrowthPair gb={gbProd} info={false} /></div>
+        <div className="dp-ml" style={{ flexWrap: 'wrap' }}><span className="dp-mut">Same, last quarter</span><GrowthPair gb={gbProd} field="lastQuarter" info={false} /></div>
         <div className="dp-ml"><span>{sku.category || 'Category'}</span><GrowthPair gb={gbCat} info={false} /></div>
         <div className="dp-ml"><span>All products</span><GrowthPair gb={gbAll} /></div>
       </section>
 
       <div className="dp-two">
         <section className="dp-card">
-          <div className="dp-ct"><div><h3>Order maths</h3><Info text={INFO2.dvOrderMaths} label="About order maths" /><span className="s">{variantLabel(sku)}</span></div></div>
+          <div className="dp-ct"><div><h3>Order maths</h3><Info text={INFO2.dvOrderMaths} label="About order maths" /><span className="s">{skuLabel(sku)}</span></div></div>
           <div className="dp-ml"><span>{method} {n1(row.rate)} × (lead {row.lt} + review {row.review}) days</span><b>{n0(rawLines)}</b></div>
           <div className="dp-ml"><span>+ safety stock ({row.abc} class{row.safetyFloorApplied ? ', floor applied' : ''}, {n0(row.safetyDays)} days)</span><b>+ {n0(safetyLine)}</b></div>
           <div className="dp-ml"><span>+ sold while out of stock, not yet shipped (inferred)</span><b>+ {n0(row.backlog)}</b></div>
@@ -181,22 +188,23 @@ function Body({ d, p, phone }) {
           {msg && <div className="dp-mut" style={{ marginTop: 6, fontSize: 12 }}>{msg}</div>}
         </section>
         <section className="dp-card">
-          <div className="dp-ct"><div><h3>What if</h3><Info text={INFO2.dvWhatIf} label="About what-ifs" /><span className="s">order quantity</span></div></div>
+          <div className="dp-ct"><div><h3>What if</h3><Info text={INFO2.dvWhatIf} label="About what-ifs" /><span className="s">order qty</span></div></div>
+          <div className="dp-mut" style={{ fontSize: 12, marginBottom: 6 }}>Each line shows the order quantity if you change only that one thing.</div>
           {wi && <>
             {wiLine('Use Best rate (marketing push)', wi.best, delta(wi.best))}
             {wiLine('Use Normal rate', wi.normal, delta(wi.normal))}
             {wiLine(`Lead time ${wi.longLtDays} days instead of ${Math.round(row.lt)}`, wi.longLt, delta(wi.longLt))}
             <div className="dp-ml"><span>{wi.air.units > 0 ? `Air-ship ${n0(wi.air.units)} units (${wi.air.days} days) to cover the gap` : 'Air-ship: no gap to cover'}</span><b className="dp-good">{wi.air.units > 0 ? `saves ≈ ${inrShort(wi.air.saves)} sales` : '–'}</b></div>
-            <div className="dp-ml"><span>Today's plan</span><b>{n0(wi.base)}</b></div>
+            <div className="dp-ml"><span>Today's plan</span><b>{n0(wi.base)} <span className="dp-mut" style={{ fontWeight: 400, fontSize: 11 }}>order qty</span></b></div>
           </>}
         </section>
       </div>
 
       <section className="dp-card">
         <div className="dp-ct"><div><h3>Variants</h3><Info text={INFO2.dvVariants} label="About variants" /></div></div>
-        <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>Variant</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
+        <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
           {sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } })).map(r => { const s = skus.find(x => x.sku === r.sku); return (
-            <tr key={r.sku}><td className="vl"><b>{variantLabel({ ...(s || {}), ...r })}</b></td><td>{n0(r.stock)}</td>
+            <tr key={r.sku}><td className="vl"><b>{r.sku}</b></td><td>{n0(r.stock)}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
         </tbody></table></div>
       </section>

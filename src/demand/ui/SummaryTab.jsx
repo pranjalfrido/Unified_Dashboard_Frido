@@ -1,6 +1,6 @@
 // View 1: Summary (management). KPIs, health matrix, top critical products, why sales are below normal.
 import { useMemo } from 'react'
-import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogText } from '../index.js'
+import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogText, skuLabel } from '../index.js'
 import { Card, Kpi, EstTag, ProductLink, SourceChip, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
 import { KPI_INFO } from './infoText.js'
 
@@ -83,7 +83,7 @@ export default function SummaryTab({ d, phone }) {
           <WhyBar label="Demand-limited" sub="in stock but selling below normal → Marketing / Category" v={why.demand} max={wmax} color="#d4a017" />
           <WhyBar label="Both" sub="short on stock and demand" v={why.both} max={wmax} color="#76807b" />
           <div className="dp-note" style={{ marginTop: 'auto' }}>
-            {fallen.n} “fallen star{fallen.n === 1 ? '' : 's'}” {fallen.n === 1 ? 'is' : 'are'} in stock but selling 40%+ below normal{fallen.ex && fallen.s ? `, e.g. ${fallen.ex.name} (now ${(fallen.s.rates.now ?? 0).toFixed(1)}/day, normal ${(fallen.s.rates.normal ?? 0).toFixed(1)}).` : '.'} Not a stock problem: they need a push.
+            {fallen.n} “fallen star{fallen.n === 1 ? '' : 's'}” {fallen.n === 1 ? 'is' : 'are'} in stock but selling 40%+ below normal{fallen.ex && fallen.s ? `, e.g. ${skuLabel(fallen.ex)} (now ${(fallen.s.rates.now ?? 0).toFixed(1)}/day, normal ${(fallen.s.rates.normal ?? 0).toFixed(1)}).` : '.'} Not a stock problem: they need a push.
           </div>
         </Card>
       </div>

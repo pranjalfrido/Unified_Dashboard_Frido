@@ -143,7 +143,8 @@ function compute(sku, controls, today) {
     overdue: gap > 0 && orderQty > 0,
     gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
     unitCost, asp, forecastRate: fc,
-    gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect,
+    gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0,
+    gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,
     costKnown: unitCost != null, costEstimate: sku.costEstimate === true, costNote: sku.costNote ?? null, sizeKnown: sku.sizeKnown ?? null,
     flags,
   }
@@ -151,6 +152,35 @@ function compute(sku, controls, today) {
     notForSale: row.notForSale, rate, stock, putaway, abc, availableDays, lt, gapDays: gap, orderQty, daysToOrderBy, source, coverDays, lifecycle: row.lifecycle,
   })
   return row
+}
+
+// ── order qty breakdown (for the "how is this number made" popover) ──
+// Mirrors compute(): raw = max(0, rate x targetDoi - (stock + putaway + validOpenPo - backlog)); qty = raw rounded UP to whole cartons.
+// targetDoi = lead time + review days + safety days, so rate x targetDoi = rate x (lt + review) + safety units (unless the target is overridden:
+// then it is rate x target days with no separate safety line). A suspect open PO is never counted, so it shows as an ignored line.
+// Signed lines: +value adds to the order, -value reduces it. raw === sum of the signed lines whenever raw > 0.
+export function orderBreakdown(row) {
+  if (!row) return null
+  const rate = row.rate || 0, overridden = !!row.targetOverridden
+  const rateTimesDays = rate * (row.targetDoi || 0)
+  const base = overridden ? rateTimesDays : rate * ((row.lt || 0) + (row.review || 0))
+  const safetyUnits = overridden ? 0 : row.safetyUnits || 0
+  const suspect = row.openPoSuspectQty || 0
+  const lines = [
+    { key: 'demand', label: overridden ? `Rate x ${Math.round(row.targetDoi)} target days` : `Rate x ${Math.round((row.lt || 0) + (row.review || 0))} days (lead time + review)`, value: base, sign: '+' },
+    ...(overridden ? [] : [{ key: 'safety', label: 'Safety stock', value: safetyUnits, sign: '+' }]),
+    { key: 'backlog', label: 'Backlog (orders waiting)', value: row.backlog || 0, sign: '+' },
+    { key: 'stock', label: 'Stock on hand', value: row.stock || 0, sign: '-' },
+    { key: 'putaway', label: 'In putaway', value: row.putaway || 0, sign: '-' },
+    { key: 'inbound', label: 'Inbound (valid open PO)', value: row.openPo || 0, sign: '-' },
+    { key: 'suspect', label: 'Suspect PO (not counted)', value: 0, sign: '-', ignoredQty: suspect },
+  ]
+  const unclamped = lines.reduce((a, l) => a + (l.sign === '+' ? l.value : -l.value), 0)
+  return {
+    rate, targetDoi: row.targetDoi, targetOverridden: overridden, days: { lt: row.lt, review: row.review, safety: row.safetyDays },
+    rateTimesDays, safetyUnits, backlog: row.backlog || 0, stock: row.stock || 0, putaway: row.putaway || 0, inbound: row.openPo || 0, suspectPo: suspect,
+    raw: row.orderQtyRaw, rawUnclamped: unclamped, carton: row.carton ?? null, qty: row.orderQty, lines,
+  }
 }
 
 // ── display helpers ──

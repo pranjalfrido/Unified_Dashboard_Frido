@@ -1,7 +1,7 @@
 # Demand plan payload (contract between scripts/generate-demand-plan.mjs, /api/demand-plan and src/demand/*)
 
 Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product=<productKey>`. Session + `inventory:demand` required.
-Money fields marked [COST] are removed by the API for people without the Inventory cost access; [PNL] (CM1/CM2) without P&L access.
+Money fields marked [COST] are removed by the API for people without the Inventory cost access; [PNL] (CM1/CM2) without access. Both now use ONE rule: admin, inventory:cost, or any pnl: tab (not pnl:product-cost*). The API strips unitCost, costFrom, costEstimate, costNote, cm1PerUnit, cm2PerUnit (and any cm1/cm2/cost key at any depth, also in history) and adds `access: { cost, margin }` to the summary.
 
 ## summary.json
 ```
@@ -66,3 +66,6 @@ Money fields marked [COST] are removed by the API for people without the Invento
 - **Cost**: per SKU `costEstimate: true|false|null` (true for rate-card / po-price+band / master+band, false for dim_product, null when there is no unit cost) and `costNote` (plain words). summary.noCostSkus = SKUs with no unit cost (unitCost null; show "no cost"); listed in DATA_CHECK.md.
 - **Variants**: `size` / `colour` are filled per field (SKU master incl. dim_product -> Shopify options -> SKU-code parse). New `sizeKnown: bool`; `attrFrom` is `master|shopify|sku|none` (source of the size, else of the colour; `none` when nothing is known). summary.unknownSizeSkus = count; the UI shows "size ?" when sizeKnown is false.
 - **Stock-out gap inputs**: no new fields needed: `stock`, `putaway`, `openPo` (valid only), `openPoEta` (valid lines only, null when none), `lt`, `rates`, `asp`, `backlog` are all present.
+
+## Round 2 (plan row fields, derived in the browser, not in the payload)
+`openPoSuspectQty` (ignored suspect PO units), `inboundEta`, `gapBeforeInbound` (days dry before the first inbound), `gapBeforeLoss` (Rs) on every plan row; see src/demand/README.md for orderBreakdown, stockoutBeforeInbound, productGrowth.

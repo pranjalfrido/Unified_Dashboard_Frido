@@ -1,9 +1,10 @@
 // View 3: Critical & watch. Critical list, fallen stars, stock-outs before inbound arrives, order-by calendar (next 9 weeks by source).
 import { useMemo, useState } from 'react'
-import { orderCalendar, RULES, sortByGapLoss, coverText, backlogText } from '../index.js'
+import { orderCalendar, RULES, coverText, backlogText } from '../index.js'
 import { useBoxSize } from '../../shell/useBoxSize.js'
 import { Card, Table, ProductLink, SourceChip, StatusPill, EstTag, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
 import { KPI_INFO, COL_INFO } from './infoText.js'
+import { skuLabel, stockoutRows, CAL_TITLE, CAL_INFO } from './plannerModel.js'
 
 const SRCS = ['Import', 'Domestic', 'In-house']
 
@@ -45,7 +46,7 @@ export default function CriticalTab({ d, phone }) {
       const s = idx.get(r.sku); const now = s?.rates?.now ?? 0, normal = s?.rates?.normal ?? 0
       return { ...r, now, normal, drop: normal > 0 ? 1 - now / normal : 0, gapRs: Math.max(0, normal - now) * 30 * (s?.asp || 0) }
     }).sort((a, b) => b.gapRs - a.gapRs)
-    const before = sortByGapLoss(plan.rows.filter(r => !r.notForSale && (r.gapDays || 0) > 0))
+    const before = stockoutRows(plan.rows, idx)
     const cal = orderCalendar(plan.rows, d.today, RULES.calendarWeeks)
     return { critical, fallen, before, cal }
   }, [plan, products, summary, d.today])
@@ -60,7 +61,7 @@ export default function CriticalTab({ d, phone }) {
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <Card title="Critical products" sub={`${data.critical.length} · ranked by ₹ lost in the stock-out gap`} info={KPI_INFO.criticalNow}>
-        <Table rows={data.critical} phone={phone} rowKey={p => p.key} minWidth={1000}
+        <Table rows={data.critical} phone={phone} fill rowKey={p => p.key} minWidth={1000}
           cols={[
             { h: 'Product', w: 'minmax(220px,2fr)', render: p => <span><ProductLink d={d} k={p.key}>{p.name}</ProductLink> <span className="dp-mut" style={{ fontSize: 11 }}>{p.rows.length > 1 ? `${p.rows.length} variants` : ''}</span>{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}</span> },
             { h: 'Source', w: '90px', info: COL_INFO.src, render: p => <SourceChip source={p.source} /> },
@@ -78,41 +79,42 @@ export default function CriticalTab({ d, phone }) {
       </Card>
       <div className="dp-grid dp-g2">
         <Card title="Fallen stars" sub={`${data.fallen.length} in stock, selling 40%+ below normal`} info={KPI_INFO.fallenStars}>
-          <Table rows={data.fallen} phone={phone} rowKey={r => r.sku} minWidth={520} height={Math.min(data.fallen.length * 46 + 40, 340)}
+          <Table rows={data.fallen} phone={phone} rowKey={r => r.sku} minWidth={520} fill
             cols={[
-              { h: 'Product / SKU', w: 'minmax(200px,2fr)', render: r => <ProductLink d={d} k={r.product}>{r.name}</ProductLink> },
+              { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink> },
               { h: 'Now', w: '76px', align: 'r', info: COL_INFO.now, render: r => n1(r.now) },
               { h: 'Normal', w: '90px', align: 'r', info: COL_INFO.normal, render: r => n1(r.normal) },
               { h: 'Down', w: '72px', align: 'r', render: r => <b className="dp-bad">-{pctText(r.drop)}</b> },
               { h: 'Stock', w: '80px', align: 'r', info: COL_INFO.stock, render: r => n0(r.stock) },
             ]}
-            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{r.name}</ProductLink></div><div className="m">now {n1(r.now)} vs normal {n1(r.normal)}/day</div></div><b className="dp-bad">-{pctText(r.drop)}</b></>)} />
+            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink></div><div className="m">now {n1(r.now)} vs normal {n1(r.normal)}/day</div></div><b className="dp-bad">-{pctText(r.drop)}</b></>)} />
         </Card>
-        <Card title="Will stock out before inbound arrives" sub={`${data.before.length} SKUs`} info={KPI_INFO.stockoutBefore}>
-          <Table rows={data.before} phone={phone} rowKey={r => r.sku} minWidth={560} height={Math.min(data.before.length * 46 + 40, 340)}
+        <Card title="Will stock out before inbound arrives" sub={`${data.before.length} SKUs · biggest ₹ loss first`} info={KPI_INFO.stockoutBefore}>
+          <Table rows={data.before} phone={phone} fill rowKey={r => r.sku} minWidth={600}
             cols={[
-              { h: 'Product / SKU', w: 'minmax(200px,2fr)', render: r => <span><ProductLink d={d} k={r.product}>{r.name}</ProductLink>{r.poSuspect && <> <PoBadge /></>}</span> },
-              { h: 'Runs out', w: '96px', info: COL_INFO.runsOut, render: r => dateShort(r.runsOutDate) },
-              { h: 'Gap (d)', w: '84px', info: COL_INFO.gap, align: 'r', render: r => `${n0(r.gapDays)} d` },
-              { h: '₹ lost in gap', w: '120px', info: COL_INFO.gapLoss, align: 'r', render: r => <b className="dp-bad">{inrShort(r.gapLoss)}</b> },
+              { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <span><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>{r.poSuspect && <> <PoBadge /></>}</span> },
+              { h: 'Stock-out date', w: '110px', info: COL_INFO.runsOut, render: r => dateShort(r.stockoutDate) },
+              { h: 'Inbound ETA', w: '100px', info: 'When the open PO is due. “–” = no open PO with a date.', render: r => dateShort(r.inboundEta) },
+              { h: 'Gap days', w: '84px', info: COL_INFO.gap, align: 'r', render: r => `${n0(r.gapDays)} d` },
+              { h: '₹ lost', w: '100px', info: COL_INFO.gapLoss, align: 'r', render: r => <b className="dp-bad">{inrShort(r.lostRupees)}</b> },
             ]}
-            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{r.name}</ProductLink></div><div className="m">runs out {dateShort(r.runsOutDate)} · {n0(r.gapDays)} days without stock{r.poSuspect && <> <PoBadge /></>}</div></div><b className="dp-bad">{inrShort(r.gapLoss)}</b></>)} />
+            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink></div><div className="m">out {dateShort(r.stockoutDate)} · inbound {dateShort(r.inboundEta)} · {n0(r.gapDays)} days without stock{r.poSuspect && <> <PoBadge /></>}</div></div><b className="dp-bad">{inrShort(r.lostRupees)}</b></>)} />
         </Card>
       </div>
-      <Card title="Order-by calendar" sub="SKUs to order, next 9 weeks (click a bar)" info={KPI_INFO.calendar}
+      <Card title="Order-by calendar" sub={CAL_TITLE} info={CAL_INFO}
         ctl={<span style={{ display: 'inline-flex', gap: 10, fontSize: 12 }}>{SRCS.map(s => <span key={s}><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: SOURCE_COL[s][0], marginRight: 4 }} />{s}</span>)}</span>}>
         <CalendarChart cal={data.cal} sel={sel} onSel={setSel} />
         <div style={{ marginTop: 10, fontWeight: 600 }}>{slotLabel}: {slotList.length} SKUs{cost && <> · {inrShort((sel === 0 ? data.cal.overdue : data.cal.weeks[sel - 1]).cost)} at cost</>}</div>
-        <Table rows={slotList} phone={phone} rowKey={r => r.sku} minWidth={560} rowH={40} height={Math.min(slotList.length * 40 + 40, 300)} empty="Nothing to order in this slot."
+        <Table rows={slotList} phone={phone} rowKey={r => r.sku} minWidth={560} rowH={40} fill empty="Nothing to order in this slot."
           cols={[
-            { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <ProductLink d={d} k={r.product}>{r.name}</ProductLink> },
+            { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <span><i title={r.source} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: (SOURCE_COL[r.source] || SOURCE_COL.Domestic)[0], marginRight: 6 }} /><ProductLink d={d} k={r.product}>{skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory })}</ProductLink></span> },
             { h: 'Source', w: '90px', render: r => <SourceChip source={r.source} /> },
             { h: 'Order by', w: '80px', render: r => dateShort(r.orderBy) },
             { h: 'Qty', w: '80px', align: 'r', render: r => n0(r.qty) },
             ...(cost ? [{ h: '₹ at cost', w: '90px', align: 'r', render: r => (r.cost == null ? <span className="dp-mut">no cost</span> : inrShort(r.cost)) }] : []),
             { h: 'Status', w: '100px', render: r => <StatusPill status={r.status} /> },
           ]}
-          phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n">{r.name}</div><div className="m"><SourceChip source={r.source} /> by {dateShort(r.orderBy)}</div></div><b>{n0(r.qty)}</b></>)} />
+          phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><i style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: (SOURCE_COL[r.source] || SOURCE_COL.Domestic)[0], marginRight: 6 }} />{skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory })}</div><div className="m"><SourceChip source={r.source} /> by {dateShort(r.orderBy)}</div></div><b>{n0(r.qty)}</b></>)} />
       </Card>
     </div>
   )

@@ -1,14 +1,14 @@
 /* eslint-disable react-refresh/only-export-components */
 // Variant balance building blocks shared by the Variant balance tab and the deep-dive section.
 import { useCallback, useState } from 'react'
-import { suggestPrices, priceListRows, BELOW_FLOOR_TEXT, RULES, daysText, variantLabel as mathLabel, groupVariantRows, costLabel, coverText, backlogText } from '../index.js'
+import { suggestPrices, priceListRows, BELOW_FLOOR_TEXT, RULES, daysText, groupVariantRows, costLabel, coverText, backlogText, skuLabel } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { Info, Pill, STATUS_COL, n0, n1, inrShort, inrUnit } from './kit.jsx'
 import { INFO2 } from './infoText2.js'
 
-// colour · size · SKU code ('size ?' / 'colour ?' when unknown). Works for sku, plan-row and evaluation-row objects.
-export const variantLabel = r => mathLabel(r).text
-export { groupVariantRows, costLabel, coverText, backlogText }
+// Variant rows show the SKU code only (no size / colour text). Works for sku, plan-row and evaluation-row objects.
+export const variantLabel = r => r?.sku ?? r?.code ?? ''
+export { groupVariantRows, costLabel, coverText, backlogText, skuLabel }
 // Status chip that also knows 'Overdue' (kit's STATUS_COL may not carry it yet).
 const EXTRA_COL = { Overdue: ['#b5483b', '#fbeceb'], Critical: ['#b5483b', '#fbeceb'] }
 export function StatusTag({ status }) { const [c, b] = EXTRA_COL[status] || STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b}>{status}</Pill> }
@@ -83,7 +83,8 @@ export function evaluateProduct(skus, inp) {
   return suggestPrices(list, { cm1Floor: inp.cm1Floor, switchShare: inp.switchShare, pricesBySku: inp.pricesBySku })
 }
 // Plain-word effect text for one evaluated row.
-export function effectText(r) {
+export function effectText(r, margin = true) {
+  if (!margin) return r.role === 'fast' ? (r.stock <= 0 ? 'Out of stock: restock (add to PO)' : 'Nearly out: add to PO') : r.role === 'slow' ? 'Extra stock' : '–'
   if (r.blocked) return r.blocked
   if (r.belowFloor) return BELOW_FLOOR_TEXT
   if (r.role === 'fast') {
@@ -107,15 +108,13 @@ export function PriceBox({ r, onChange, disabled }) {
     onChange={e => setTxt(e.target.value.replace(/[^0-9]/g, ''))} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
 }
 
-// The per-product card body: variant table, sliders, result, buttons.
+// The per-product body: variant table (SKU code rows), sliders, result, buttons. Money columns, sliders and figures only with cost access.
 export function VariantBody({ d, ev, skus, inp, vi, compact }) {
-  const margin = d.access?.margin, cost = d.access?.cost
+  const margin = !!d.access?.margin, cost = !!d.access?.cost
   const key = ev.key
   const totalNormal = ev.rows.reduce((a, r) => a + (r.rateBefore || 0), 0) || 1
   const skuOf = sku => skus.find(s => s.sku === sku) || {}
   const costOf = sku => (skuOf(sku).unitCost ?? null)
-  const groups = groupVariantRows(ev.rows)
-  const colSpan = 7 + (margin ? 2 : 0) + (compact ? 0 : 1)
   const el = skus[0]?.elasticity
   const elVal = inp.elasticity ?? (el?.value ?? RULES.defaultElasticity)
   const elEst = inp.elasticity == null ? (el?.estimated !== false) : false
@@ -131,41 +130,38 @@ export function VariantBody({ d, ev, skus, inp, vi, compact }) {
       <div className="dp-vwrap">
         <table className="dp-vt">
           <thead><tr>
-            <th>Variant</th><th>Share of demand<Info text={INFO2.vbShareDemand} /></th><th>Stock</th><th>Cover<Info text={INFO2.vbCover} /></th><th>Price now</th>
-            <th>Suggested<Info text={INFO2.vbSuggested} /></th><th>Change</th>
-            {margin && <><th>CM1 after<Info text={INFO2.vbCm1} /></th><th>CM2 after<Info text={INFO2.vbCm2} /></th></>}
+            <th>SKU</th><th>Share of demand<Info text={INFO2.vbShareDemand} /></th><th>Stock</th><th>Cover<Info text={INFO2.vbCover} /></th><th>Backlog<Info text={INFO2.dvBacklog} /></th>
+            <th>Price now</th>
+            {margin && <><th>Suggested<Info text={INFO2.vbSuggested} /></th><th>Change</th><th>CM1 after<Info text={INFO2.vbCm1} /></th><th>CM2 after<Info text={INFO2.vbCm2} /></th></>}
             {!compact && <th className="l">Effect</th>}
           </tr></thead>
           <tbody>
-            {groups.map(g => [
-              groups.length > 1 && <tr key={`g${g.colour}`} className="dp-vcol"><td colSpan={colSpan}>{g.colour}</td></tr>,
-              ...g.rows.map(r => {
-                const sk = skuOf(r.sku), noCost = margin && sk.unitCost == null, est = margin && sk.unitCost != null && sk.costEstimate === true
-                const bl = backlogText(d.plan?.bySku?.[r.sku])
-                const cv = <>{coverText({ coverDays: r.coverBefore, stock: r.stock })}{bl && <div className="dp-mut" style={{ fontSize: 11 }}>{bl}</div>}</>
-                return (
-                  <tr key={r.sku}>
-                    <td className="vl"><b>{variantLabel(r)}</b>{r.sizeKnown === false && <Info text={INFO2.vbSizeUnknown} label="About unknown size" />}{r.role !== 'other' && <div className="dp-mut" style={{ fontSize: 11 }}>{r.role === 'fast' ? 'nearly out' : 'extra stock'}</div>}</td>
-                    <td>{Math.round((r.rateBefore / totalNormal) * 100)}%</td>
-                    <td className={r.stock <= 0 ? 'dp-bad' : ''}>{n0(r.stock)}{cost && costOf(r.sku) != null && r.role === 'slow' ? <div className="dp-mut" style={{ fontSize: 11 }}>{inrShort(r.stock * costOf(r.sku))} at cost{est && <CostTag row={sk} info={false} />}</div> : null}</td>
-                    <td className={r.coverBefore == null ? '' : r.coverBefore < 14 ? 'dp-bad' : ''}>{r.stock <= 0 ? <><b className="dp-bad">OOS</b>{bl && <div className="dp-mut" style={{ fontSize: 11 }}>{bl}</div>}</> : cv}</td>
-                    <td>{r.priceNow != null ? inrUnit(r.priceNow) : '–'}</td>
-                    <td>{noCost ? <span className="dp-mut">–</span> : <PriceBox r={r} disabled={!margin} onChange={p => vi.setPrice(key, r.sku, p)} />}</td>
-                    <td className={r.changePct > 0 ? 'dp-good' : r.changePct < 0 ? 'dp-bad' : 'dp-mut'}>{r.changed && !noCost ? pctSigned(r.changePct) : '–'}</td>
-                    {margin && (noCost
-                      ? <td colSpan={2}><CostTag row={sk} /></td>
-                      : <><td>{r.cm1PctAfter != null ? `${Math.round(r.cm1PctAfter * 100)}%` : '–'}{est && <CostTag row={sk} info={false} />}</td><td>{r.cm2After != null ? inrUnit(r.cm2After) : '–'}{est && <CostTag row={sk} info={false} />}</td></>)}
-                    {!compact && <td className={`l ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`} style={{ whiteSpace: 'normal', minWidth: 180 }}>{noCost ? "no cost: can't check CM1/CM2" : effectText(r)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</td>}
-                  </tr>
-                )
-              }),
-            ])}
+            {ev.rows.map(r => {
+              const sk = skuOf(r.sku), noCost = margin && sk.unitCost == null, est = margin && sk.unitCost != null && sk.costEstimate === true
+              const bl = backlogText(d.plan?.bySku?.[r.sku]).replace('backlog ', '')
+              return (
+                <tr key={r.sku}>
+                  <td className="vl"><b>{variantLabel(r)}</b>{r.role !== 'other' && <div className="dp-mut" style={{ fontSize: 11 }}>{r.role === 'fast' ? 'nearly out' : 'extra stock'}</div>}</td>
+                  <td>{Math.round((r.rateBefore / totalNormal) * 100)}%</td>
+                  <td className={r.stock <= 0 ? 'dp-bad' : ''}>{n0(r.stock)}{cost && costOf(r.sku) != null && r.role === 'slow' ? <div className="dp-mut" style={{ fontSize: 11 }}>{inrShort(r.stock * costOf(r.sku))} at cost{est && <CostTag row={sk} info={false} />}</div> : null}</td>
+                  <td className={r.coverBefore == null ? '' : r.coverBefore < 14 ? 'dp-bad' : ''}>{r.stock <= 0 ? <b className="dp-bad">OOS</b> : coverText({ coverDays: r.coverBefore, stock: r.stock })}</td>
+                  <td className={bl ? 'dp-bad' : 'dp-mut'}>{bl || '–'}</td>
+                  <td>{r.priceNow != null ? inrUnit(r.priceNow) : '–'}</td>
+                  {margin && <td>{noCost ? <span className="dp-mut">–</span> : <PriceBox r={r} onChange={p => vi.setPrice(key, r.sku, p)} />}</td>}
+                  {margin && <td className={r.changePct > 0 ? 'dp-good' : r.changePct < 0 ? 'dp-bad' : 'dp-mut'}>{r.changed && !noCost ? pctSigned(r.changePct) : '–'}</td>}
+                  {margin && (noCost
+                    ? <td colSpan={2}><CostTag row={sk} /></td>
+                    : <><td>{r.cm1PctAfter != null ? `${Math.round(r.cm1PctAfter * 100)}%` : '–'}{est && <CostTag row={sk} info={false} />}</td><td>{r.cm2After != null ? inrUnit(r.cm2After) : '–'}{est && <CostTag row={sk} info={false} />}</td></>)}
+                  {!compact && <td className={`l ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`} style={{ whiteSpace: 'normal', minWidth: 180 }}>{noCost ? "no cost: can't check CM1/CM2" : effectText(r, margin)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</td>}
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
-      {compact && ev.rows.some(r => r.belowFloor || r.note) && <div className="dp-note" style={{ marginTop: 8 }}>{ev.rows.filter(r => r.belowFloor || r.note).map(r => `${variantLabel(r)}: ${margin && skuOf(r.sku).unitCost == null ? "no cost: can't check CM1/CM2" : effectText(r)}`).join(' · ')}</div>}
-      {!margin && <div className="dp-note" style={{ marginTop: 10 }}>CM1 / CM2 need P&L access, so profit floors cannot be checked and no prices are suggested. <Info text={INFO2.vbNeedsPnl} /></div>}
-      <div className="dp-vsl">
+      {compact && margin && ev.rows.some(r => r.belowFloor || r.note) && <div className="dp-note" style={{ marginTop: 8 }}>{ev.rows.filter(r => r.belowFloor || r.note).map(r => `${variantLabel(r)}: ${skuOf(r.sku).unitCost == null ? "no cost: can't check CM1/CM2" : effectText(r)}`).join(' · ')}</div>}
+      {!margin && <div className="dp-note" style={{ marginTop: 10 }}>No price suggestions are shown for your access. The stock and cover figures above still apply. <Info text={INFO2.vbNeedsPnl} /></div>}
+      {margin && <div className="dp-vsl">
         <div><label>CM1 floor (this product)<Info text={INFO2.vbFloor} /></label>
           <input type="range" min={0} max={60} step={1} value={Math.round(inp.cm1Floor * 100)} aria-label="CM1 floor" onChange={e => vi.set(key, { cm1Floor: Number(e.target.value) / 100 })} />
           <small>{Math.round(inp.cm1Floor * 100)}%{inp.cm1Floor === RULES.cm1Floor ? ' default' : ''}; never below CM2 ₹0</small></div>
@@ -178,11 +174,11 @@ export function VariantBody({ d, ev, skus, inp, vi, compact }) {
         <div><label>Result this month<Info text={INFO2.vbResult} /></label>
           <div className="big dp-good">{ev.revenueGain30 >= 0 ? '+' : '−'}{inrShort(Math.abs(ev.revenueGain30))} revenue{margin && <> · <span className={ev.cm2Gain30 >= 0 ? '' : 'dp-bad'}>{ev.cm2Gain30 >= 0 ? '+' : '−'}{inrShort(Math.abs(ev.cm2Gain30))} CM2</span></>}</div>
           <small>{ev.daysToClear != null ? `slow variants clear in ~${daysText(ev.daysToClear)}` : 'no slow stock to clear'}{ev.daysGained > 0 ? ` · +${n0(ev.daysGained)} days on the nearly-out variant` : ''}</small></div>
-      </div>
-      <div className="dp-hard">Never a loss: CM2 stays at or above ₹0 (hard stop) and discounts never go below the CM1 floor. Price rises are capped at +15% and MRP.</div>
+      </div>}
+      {margin && <div className="dp-hard">Never a loss: CM2 stays at or above ₹0 (hard stop) and discounts never go below the CM1 floor. Price rises are capped at +15% and MRP.</div>}
       <div className="dp-vbtn">
-        <button type="button" className="dp-btn" onClick={exportList} disabled={!margin}>Export price list</button>
-        <button type="button" className="dp-btn" onClick={() => vi.reset(key)}>Reset to suggested</button>
+        {margin && <button type="button" className="dp-btn" onClick={exportList}>Export price list</button>}
+        {margin && <button type="button" className="dp-btn" onClick={() => vi.reset(key)}>Reset to suggested</button>}
         {hasFast && <button type="button" className="dp-btn pri" onClick={addPo}>Add PO for fast variants</button>}
       </div>
       {vi.note && <div className="dp-mut" style={{ marginTop: 8, fontSize: 12 }}>{vi.note}</div>}

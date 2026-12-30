@@ -206,3 +206,44 @@ export function filterRows(rows, f = {}) {
     (!f.lifecycle || r.lifecycle === f.lifecycle) && (!f.status || r.status === f.status) &&
     (!q || r.sku.toLowerCase().includes(q) || (r.name || '').toLowerCase().includes(q)))
 }
+
+// Rows that run out BEFORE the first inbound PO arrives (valid open PO with an ETA). gapDays = days between run-out and the ETA
+// (same logic as plan.js gapBefore: min(ETA, lead time) - days of stock). lostRupees = forecast rate x gapDays x asp. Sorted by lostRupees desc.
+export function stockoutBeforeInbound(rows) {
+  return (rows || []).filter(r => !r.notForSale && r.inboundEta && r.gapBeforeInbound > 0)
+    .map(r => ({ sku: r.sku, product: r.product, subCategory: r.subCategory, category: r.category, stockoutDate: r.runsOutDate, inboundEta: r.inboundEta, gapDays: r.gapBeforeInbound, lostRupees: r.gapBeforeLoss || 0, lostUnits: (r.forecastRate || 0) * r.gapBeforeInbound }))
+    .sort((a, b) => b.lostRupees - a.lostRupees)
+}
+
+// Growth vs last year for the WHOLE product (all its variants combined), never per variant.
+// Per SKU the payload has yoy30 / yoyQ = this-year rate / same-window-last-year rate - 1 (per in-stock day, like-for-like).
+// Last-year rate of a SKU = current rate / (1 + yoy). Current rate = rates.now for the last 30 days, rates.normal for the last quarter.
+//  like-for-like = sum(current rate of SKUs that also sold last year) / sum(their last-year rate) - 1   (new SKUs left out)
+//  total         = sum(current rate of ALL SKUs) / sum(last-year rate of SKUs that sold last year) - 1  (new SKUs count as extra growth)
+// trend12m (needs the history payload): last 52 weeks vs the 52 before. like-for-like = units per in-stock day; total = plain units.
+// Anything without data is null.
+export function productGrowth(summary, productKey, history = null) {
+  const skus = (summary?.skus || []).filter(s => s.product === productKey && !s.notForSale)
+  const calc = (yoyKey, rateKey) => {
+    let cur = 0, curAll = 0, ly = 0, n = 0
+    for (const s of skus) {
+      const r = s.rates?.[rateKey] || 0, y = s[yoyKey]
+      curAll += r
+      if (y != null && Number.isFinite(y) && y > -1) { cur += r; ly += r / (1 + y); n++ }
+    }
+    return { lfl: ly > 0 ? cur / ly - 1 : null, total: ly > 0 ? curAll / ly - 1 : null, skus: n }
+  }
+  const a = calc('yoy30', 'now'), q = calc('yoyQ', 'normal')
+  let t12 = { lfl: null, total: null }
+  const w = history?.weeks
+  if (Array.isArray(w) && w.length >= 104) {
+    const sl = x => ({ u: sum(x, k => k.units), d: sum(x, k => k.inStockDays) })
+    const cur = sl(w.slice(-52)), prev = sl(w.slice(-104, -52))
+    if (prev.u > 0) t12.total = cur.u / prev.u - 1
+    if (prev.u > 0 && prev.d > 0 && cur.d > 0) t12.lfl = (cur.u / cur.d) / (prev.u / prev.d) - 1
+  }
+  return {
+    lfl: { last30: a.lfl, lastQuarter: q.lfl, trend12m: t12.lfl, skus: a.skus },
+    total: { last30: a.total, lastQuarter: q.total, trend12m: t12.total },
+  }
+}

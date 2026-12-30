@@ -18,11 +18,9 @@ async function mount(el) {
 }
 
 describe('variant label and grouping', () => {
-  it('shows colour · size · code, with ? when unknown', () => {
-    expect(variantText({ colour: 'Black', size: 'M', sku: 'KNEE-BLK-M' })).toBe('Black · M · KNEE-BLK-M')
-    expect(variantText({ colour: 'Black', size: null, sku: 'X-1' })).toBe('Black · size ? · X-1')
-    expect(variantText({ colour: 'Black', size: 'M', sizeKnown: false, sku: 'X-2' })).toContain('size ?')
-    expect(variantText({ size: 'L', sku: 'X-3' })).toContain('colour ?')
+  it('UI variant rows show the SKU code only (math label keeps colour · size)', () => {
+    expect(variantText({ colour: 'Black', size: 'M', sku: 'KNEE-BLK-M' })).toBe('KNEE-BLK-M')
+    expect(variantText({ colour: 'Black', size: null, sku: 'X-1' })).toBe('X-1')
     expect(variantLabel({ colour: 'Red', size: 'S', sku: 'A' }).text).toBe('Red · S · A')
   })
   it('groups by colour, then size S < M < L < XL', () => {
@@ -96,7 +94,6 @@ describe('rendered', () => {
     t.root.unmount()
     const v = await mount(h(Probe, { tab: 'vb' }))
     expect(v.div.textContent).toContain('(median)')
-    expect(v.div.textContent).toMatch(/KNEE-BLK-M|\w+ · .+ · [A-Z0-9-]+/)
     expect(v.div.textContent).not.toMatch(/-\d+d\b/)
     v.root.unmount()
     const s = await mount(h(Probe, { tab: 'sd' }))

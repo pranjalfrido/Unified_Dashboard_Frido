@@ -3,17 +3,12 @@ import { useMemo, useState } from 'react'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { Card, Seg, Info, StatusPill, SourceChip, EstTag, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
-import { effQty, effCost, flatItems, groupCover, sortProducts } from './plannerModel.js'
+import { effQty, effCost, flatItems, groupCover, sortProducts, plannerCols, rowName, breakdownOf, LEGEND_TEXT } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 
 const METHODS = [['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast'], ['custom', 'Custom']]
 const METHOD_LABEL = Object.fromEntries(METHODS)
 const BUCKET_LABEL = { critical: 'Critical', watch: 'Watch', healthy: 'Healthy', fallenStar: 'Fallen stars', stable: 'Stable sellers', overstock: 'Overstock / dormant' }
-// Column order puts the decision columns (status, gap, lost, qty, cost) first so they stay visible; the rest scrolls sideways.
-const COLDEF = [
-  ['product', 290], ['status', 104], ['gap', 84], ['gapLoss', 116], ['qty', 104], ['cost', 124], ['orderBy', 100], ['cover', 124],
-  ['src', 92], ['class', 70], ['lifecycle', 108], ['now', 70], ['normal', 78], ['best', 70], ['forecast', 84], ['rate', 200], ['doi', 116],
-]
 const SORTABLE = { product: 'name', status: 'status', gap: 'gapDays', gapLoss: 'gapLoss', qty: 'qty', cost: 'cost' }
 
 const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0)
@@ -35,6 +30,7 @@ export default function OrderPlannerTab({ d, phone }) {
   const [sort, setSort] = useState({ key: 'gapLoss', dir: -1 })
   const [expanded, setExpanded] = useState(() => new Set())
   const [sheet, setSheet] = useState(null)
+  const [bk, setBk] = useState(null)
   const skuIdx = useMemo(() => new Map(summary.skus.map(s => [s.sku, s])), [summary])
   const opts = useMemo(() => {
     const u = k => [...new Set(plan.rows.map(r => r[k]).filter(Boolean))].sort()
@@ -92,11 +88,12 @@ export default function OrderPlannerTab({ d, phone }) {
   }
   const qtyCell = r => {
     const edited = qtyEdits[r.sku]?.qty != null
-    return <span>{edited && <i className="dp-dot" title="Edited this session" />}<Num label="Order qty" w={76} ed={edited} value={effQty(r, qtyEdits)} onChange={v => d.setQtyEdit(r.sku, v)} /></span>
+    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{edited && <i className="dp-dot" title="Edited this session" />}<Num label="Order qty" w={64} ed={edited} value={effQty(r, qtyEdits)} onChange={v => d.setQtyEdit(r.sku, v)} />
+      <button type="button" className="dp-btn" style={{ padding: '1px 6px', fontSize: 11 }} aria-label="How this order quantity is worked out" title="How is this worked out?" onClick={() => setBk(r)}>how</button></span>
   }
 
   const rowCells = it => {
-    const cellsFor = m => COLDEF.filter(([id]) => cost || id !== 'cost').map(([id]) => m[id] ?? '')
+    const cellsFor = m => plannerCols(cost).map(([id]) => m[id] ?? '')
     if (it.t === 'w') return cellsFor({ product: <span className="dp-mut" style={{ paddingLeft: 52 }}>↳ {it.w}</span>, orderBy: <span className="dp-mut">stock {n0(it.q)} units</span> })
     const rows = it.t === 'p' ? it.p.rows.filter(r => !r.notForSale || it.p.rows.length === 1) : [it.r]
     const single = it.t === 'v' || rows.length === 1
@@ -114,7 +111,7 @@ export default function OrderPlannerTab({ d, phone }) {
     const suspect = rs.filter(r => r.poSuspect)
     const gd = it.t === 'p' ? it.p.gapDays : it.r.gapDays
     const gl = it.t === 'p' ? it.p.gapLoss : it.r.gapLoss
-    const fullName = it.t === 'p' ? `${it.p.name} (${it.p.category || ''})` : `${it.r.name} · ${it.r.sku}`
+    const fullName = it.t === 'p' ? `${it.p.name} (${it.p.category || ''})` : rowName(it.r)
     const first = it.t === 'p'
       ? <span title={fullName} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16 }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
@@ -123,7 +120,7 @@ export default function OrderPlannerTab({ d, phone }) {
         </span>
       : <span title={fullName} style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'center' }}>
           <button type="button" className="dp-link" onClick={() => toggle(it.r.sku)} aria-label="Warehouses" style={{ width: 14 }}>{expanded.has(it.r.sku) ? '▾' : '▸'}</button>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{it.r.name}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}</span></span>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{rowName(it.r)}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}</span></span>
     const r0 = it.t === 'v' ? it.r : (it.p.rows.length === 1 ? it.p.rows[0] : { ...rs[0], lifecycle: it.p.lifecycle, abc: it.p.abc, xyz: rs[0].xyz })
     const bl = backlogText({ backlogDays: backlog })
     return cellsFor({
@@ -143,10 +140,10 @@ export default function OrderPlannerTab({ d, phone }) {
   const HEAD = {
     product: ['Product', COL_INFO.product], status: ['Status', COL_INFO.status], gap: ['Gap (d)', COL_INFO.gap], gapLoss: ['₹ lost in gap', COL_INFO.gapLoss],
     qty: ['Order qty', COL_INFO.orderQty], cost: ['₹ at cost', COL_INFO.cost], orderBy: ['Order by', COL_INFO.orderBy], cover: ['Cover', COL_INFO.cover],
-    src: ['Src', COL_INFO.src], class: ['Class', COL_INFO.class], lifecycle: ['Lifecycle', COL_INFO.lifecycle], now: ['Now', COL_INFO.now], normal: ['Normal', COL_INFO.normal],
+    src: ['Src', COL_INFO.src], class: ['Class', LEGEND_TEXT.class], lifecycle: ['Lifecycle', LEGEND_TEXT.lifecycle], now: ['Now', COL_INFO.now], normal: ['Normal', COL_INFO.normal],
     best: ['Best', COL_INFO.best], forecast: ['Forecast', COL_INFO.forecast], rate: ['Planning rate', COL_INFO.planningRate], doi: ['Target DOI', COL_INFO.targetDoi],
   }
-  const header = COLDEF.filter(([id]) => cost || id !== 'cost').map(([id]) => {
+  const header = plannerCols(cost).map(([id]) => {
     const [label, info] = HEAD[id], sk = SORTABLE[id]
     const on = sk && sort.key === sk
     const asc = sk === 'name' || sk === 'status' ? 1 : -1
@@ -158,8 +155,8 @@ export default function OrderPlannerTab({ d, phone }) {
       </span>
     )
   })
-  const gridCols = COLDEF.filter(([id]) => cost || id !== 'cost').map(([, w]) => `${w}px`).join(' ')
-  const gridMin = COLDEF.filter(([id]) => cost || id !== 'cost').reduce((a, [, w]) => a + w, 0)
+  const gridCols = plannerCols(cost).map(([, w]) => `${w}px`).join(' ')
+  const gridMin = plannerCols(cost).reduce((a, [, w]) => a + w, 0)
 
   const totals = useMemo(() => {
     const rows = visibleRows
@@ -217,14 +214,14 @@ export default function OrderPlannerTab({ d, phone }) {
           <VirtualRows noClip rows={items} rowH={54} height={Math.min(640, Math.max(260, items.length * 54 + 44))} minWidth={gridMin} cols={gridCols} header={header} rowKey={it => it.k}
             renderRow={rowCells} rowClass={it => (it.t === 'p' ? '' : 'dp-sub')} />
         )}
-        <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>Rates are units/day. Class = ABC (share of revenue) + XYZ (how steady demand is). Not-for-sale items are excluded.</div>
+        <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>Rates are units/day. Not-for-sale items are excluded.<br />{LEGEND_TEXT.line}</div>
       </Card>
-      <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet?.name || ''}>
+      <Sheet open={!!sheet && !bk} onClose={() => setSheet(null)} title={sheet?.name || ''}>
         {sheet && sheet.rows.filter(r => !r.notForSale).map(r => {
           const edited = ov[r.sku] || {}
           return (
             <div key={r.sku} style={{ borderBottom: '1px solid #eef2ef', padding: '10px 0', display: 'grid', gap: 8 }}>
-              <b>{r.name}</b>
+              <b>{rowName(r)}</b>
               <div style={{ fontSize: 12 }}>cover {coverText(r)}{backlogText(r) && ` · ${backlogText(r)}`}{r.gapDays > 0 && <> · <span className="dp-bad">{n0(r.gapDays)} d gap · {inrShort(r.gapLoss)} lost</span></>}{r.poSuspect && <> <PoBadge qty={r.openPoSuspectQty} /></>}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="dp-mut">Rate</span>
@@ -233,7 +230,8 @@ export default function OrderPlannerTab({ d, phone }) {
                 <b>{n1(r.rate)}/day</b>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="dp-mut">Target DOI</span><Num label="Target DOI" w={60} ed={edited.targetDoi !== undefined} value={r.targetDoi} onChange={v => d.setSkuOverride(r.sku, { targetDoi: v })} /> d
-                <span className="dp-mut" style={{ marginLeft: 8 }}>Order qty</span><Num label="Order qty" w={76} ed={qtyEdits[r.sku]?.qty != null} value={effQty(r, qtyEdits)} onChange={v => d.setQtyEdit(r.sku, v)} /></div>
+                <span className="dp-mut" style={{ marginLeft: 8 }}>Order qty</span><Num label="Order qty" w={76} ed={qtyEdits[r.sku]?.qty != null} value={effQty(r, qtyEdits)} onChange={v => d.setQtyEdit(r.sku, v)} />
+                <button type="button" className="dp-btn" style={{ padding: '1px 8px', fontSize: 12 }} aria-label="How this order quantity is worked out" onClick={() => setBk(r)}>how</button></div>
             </div>
           )
         })}
@@ -242,6 +240,7 @@ export default function OrderPlannerTab({ d, phone }) {
           <button type="button" className="dp-btn" onClick={() => { d.openProduct(sheet.key); setSheet(null) }}>Open details</button>
         </div>
       </Sheet>
+      <Sheet pop={!phone} open={!!bk} onClose={() => setBk(null)} title={bk ? `Order qty · ${rowName(bk)}` : ''}>{bk && <Breakdown r={bk} edited={qtyEdits[bk.sku]?.qty} />}</Sheet>
     </div>
   )
 }
@@ -267,5 +266,26 @@ function PhoneList({ items, d, onEdit }) {
           </div>
         )]
       }} />
+  )
+}
+
+const fmtV = v => (v == null || !Number.isFinite(Number(v)) ? '–' : Math.round(Number(v)).toLocaleString('en-IN'))
+
+// Small "how is this order quantity worked out" box: rate x days + safety + backlog - stock - inbound - suspect PO = qty (carton rounding).
+function Breakdown({ r, edited }) {
+  const b = breakdownOf(r)
+  return (
+    <div style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+      <div className="dp-mut" style={{ fontSize: 12 }}>rate × days + safety + backlog − stock − inbound − suspect PO = quantity (rounded up to full cartons)</div>
+      {b.lines.map((l, i) => (
+        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #eef2ef', padding: '3px 0' }}>
+          <span>{l.sign === '-' || l.sign < 0 ? '−' : '+'} {l.label}</span><b>{fmtV(l.value)}</b>{l.ignoredQty > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> (suspect {fmtV(l.ignoredQty)} left out)</span>}
+        </div>
+      ))}
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Needed (before rounding)</span><b>{fmtV(b.raw)}</b></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Carton size</span><b>{b.carton > 1 ? fmtV(b.carton) : 'none (round to 1)'}</b></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}><span>Order qty</span><b>{fmtV(b.qty)}</b></div>
+      {edited != null && <div className="dp-mut" style={{ fontSize: 12 }}>You changed it to {fmtV(edited)} in this session.</div>}
+    </div>
   )
 }

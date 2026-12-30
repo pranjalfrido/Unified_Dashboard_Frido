@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getAdminClient } from './_auth.js'
-import { demandAccess, trimSummary } from '../src/demand/access.js'
+import { demandAccess, trimSummary, trimHistory } from '../src/demand/access.js'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'data', 'demand')
 const cache = new Map()
@@ -56,7 +56,7 @@ export default async function handler(req, res, deps = {}) {
       if (!slugOk(slug)) return res.status(400).json({ error: 'Bad product' })
       const h = load(`history/${slug}.json.gz`)
       if (!h) return res.status(404).json({ error: 'No history for this product' })
-      return res.status(200).json(h)
+      return res.status(200).json(trimHistory(h, acc))
     }
     return res.status(400).json({ error: 'Unknown part' })
   } catch {

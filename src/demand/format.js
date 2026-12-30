@@ -13,3 +13,6 @@ export function inrUnit(n) {
   return `${Number(n) < 0 ? '-' : ''}₹${Math.round(Math.abs(Number(n))).toLocaleString('en-IN')}`
 }
 export const pctText = (x, digits = 0) => (num(x) ? `${(Number(x) * 100).toFixed(digits)}%` : '–')
+
+// SKU-level name everywhere: "SKU code · sub-category" (never the item-master product name, never size/colour text).
+export const skuLabel = r => (r ? `${r.sku}${r.subCategory ? ` · ${r.subCategory}` : ''}` : '')
