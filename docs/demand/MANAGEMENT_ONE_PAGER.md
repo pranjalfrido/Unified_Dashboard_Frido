@@ -7,7 +7,7 @@ Inventory › Demand planning shows, for every SKU and product, what we will sel
 - **Order planner** — one row per product (expand for SKUs): rate, cover, order-by date, order quantity (click it for the working) and ₹ at cost. Sorted by ₹ lost in the gap.
 - **Critical & watch** — products that run out before a new order can arrive, the order-by calendar by week, and SKUs that stock out before their inbound PO lands.
 - **Supply vs demand** — two lists: SKUs held back by stock (for the supply team) and SKUs in stock but selling below normal (for marketing).
-- **Trends & seasonality** — seasonality by month and growth vs last year, by Category, Product or SKU.
+- **Trends & seasonality** — seasonality by month, units / revenue growth (same as the Sales page) and stock-out-adjusted demand growth vs last year, by Category, Product or SKU. Spare Parts and Covers are not shown.
 - **Variant balance** — products where the variants people buy are out or low while other variants hold big stock; suggested price moves (with margin access).
 - **Slow & dead stock** — stock that has stopped moving, with clearance options.
 - **Marketing plan** — next month's SKU projection with and without an ad push, whether stock supports it, and where marketing records Push / No push (session + CSV for now).
@@ -17,7 +17,7 @@ Inventory › Demand planning shows, for every SKU and product, what we will sel
 - **₹ lost in the stock-out gap:** about ₹6.7 Cr of sales while waiting for a new order (₹3.1 Cr over the next 30 days).
 - **To order now:** 430 SKUs, 1.44 lakh units, about ₹7.1 Cr at cost (24 SKUs have no cost so they are not in that value).
 - **Overstock:** 1,351 SKUs; about ₹25.3 Cr at cost above the cover limit (about 1.55 lakh units).
-- **Growth vs last year:** last 30 days like-for-like −17.7%, total +44.4% (new SKUs add a lot); last quarter like-for-like −18.3%, total +51.9%; whole last 12 months like-for-like −19.7%, total −21.7%. Like-for-like = SKUs that sold in both periods. Mobility, Orthotics and Personal Care show "mix changed" (more than half of this year's units come from SKUs that did not sell last year).
+- **Growth vs last year** (12 months Dec 2025 – Nov 2026 vs the year before): units sold +96.6% and gross revenue +80.8% (all channels, same as the Sales page). Demand, stock-out adjusted: like-for-like −10.7%, total +72.8% (48% of this year's demand is SKUs that did not sell last year). Last 30 days like-for-like −15.6%, total +49.5%; last quarter like-for-like −17.4%, total +50.0%. Like-for-like = SKUs that sold in both periods; total minus like-for-like is the effect of new and dropped SKUs. Mobility, Orthotics, Personal Care and Footwear are mostly new SKUs (over half of this year's demand). Footwear: like-for-like +13.9%, total +203.8%.
 - **Marketing plan:** nothing entered yet for Jan 2027.
 
 ## Open decisions (need you)

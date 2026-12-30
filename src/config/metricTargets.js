@@ -583,3 +583,7 @@ export const VARIANT_SUBSTITUTE_RULES = {
   Cushions: { swap: ['colour'], never: ['size'] }, 'Mattress Topper': { swap: ['colour', 'cover'], never: ['size'] },
   'Ergo Furniture': { swap: ['colour'], never: ['size'] }, Mobility: { swap: ['colour'], never: ['size'] },
 }
+
+// Trends tab (30 Dec 2026, Suraj): these categories are not sold as products (spare parts, replacement covers), so they are left out of Trends & seasonality
+// (rows and the demand totals). The sales-based Units / Revenue YoY headline still counts every category, as on the Sales page.
+export const TRENDS_EXCLUDE_CATEGORIES = ['Spare Parts', 'Covers']

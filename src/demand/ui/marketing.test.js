@@ -93,3 +93,15 @@ describe('helpers', () => {
     }
   })
 })
+
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createElement } from 'react'
+import { EstUpliftTag, UpliftCell } from './marketingUi.jsx'
+describe('estimated uplift tag', () => {
+  it('shows "estimated uplift" for sub-category / default rows, not for own or typed', () => {
+    expect(renderToStaticMarkup(createElement(EstUpliftTag, { row: { estimatedUplift: true } }))).toContain('estimated uplift')
+    expect(renderToStaticMarkup(createElement(EstUpliftTag, { row: { estimatedUplift: false } }))).toBe('')
+    expect(renderToStaticMarkup(createElement(UpliftCell, { row: { x: 2.5, xFrom: 'subcategory' } }))).toContain('estimated uplift')
+    expect(renderToStaticMarkup(createElement(UpliftCell, { row: { x: 1.8, xFrom: 'sku' } }))).not.toContain('estimated')
+  })
+})

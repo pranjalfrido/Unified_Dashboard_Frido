@@ -9,11 +9,12 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import { spawnSync, spawn } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DEMAND_RULES as R, isNonPushable } from '../src/config/metricTargets.js'
+import { DEMAND_RULES as R, isNonPushable, TRENDS_EXCLUDE_CATEGORIES } from '../src/config/metricTargets.js'
 import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
-import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, likeForLike, totalGrowth, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, yoyAcc, yoyMerge, yoyFinish, productSeasonality } from './demandPure.mjs'
+import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS } from './demandPure.mjs'
 
+import { rowsToBase, mergeRuns, nextCutoff, addDays } from './stockRunsPure.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const flag = n => args.includes(n)
@@ -107,6 +108,35 @@ async function runQuery_(name, sql) {
   return rows
 }
 
+// ---------- stock-run history: committed base (up to a month end) + the recent days from BigQuery ----------
+// The full history query reads every day since STOCK_START and grows ~0.13 GB a month. The base file (api/data/demand/stock-runs-base.json.gz,
+// built from the same query) holds the runs up to a month end B; nightly only days after B are read. When B is more than 35 days old the base is
+// extended to the last complete month and written to OUT (the workflow copies it next to summary.json.gz). --rebuild-stock-base redoes the full query once.
+const BASE_FILE = opt('--stock-base') || join(ROOT, 'api', 'data', 'demand', 'stock-runs-base.json.gz')
+const BASE_NAME = 'stock-runs-base.json.gz'
+const readBase = () => { try { return existsSync(BASE_FILE) ? JSON.parse(gunzipSync(readFileSync(BASE_FILE)).toString('utf8')) : null } catch { return null } }
+const writeBase = base => { mkdirSync(OUT, { recursive: true }); writeFileSync(join(OUT, BASE_NAME), gzipSync(Buffer.from(JSON.stringify(base)))) }
+async function loadRuns(asOf) {
+  const rebuild = flag('--rebuild-stock-base')
+  // test mode: a cached full result (as before) is used as is
+  if (CACHE && !rebuild && existsSync(join(CACHE, 'stock_runs.json.gz'))) return runQuery('stock_runs', SQL_RUNS(asOf))
+  const base = rebuild ? null : readBase()
+  if (!base) {
+    const full = await runQuery('stock_runs', SQL_RUNS(asOf))
+    if (!DRY) {
+      const c = nextCutoff(asOf, '1970-01-01'); warnings.push(`Stock-run base rebuilt from the full history (cutoff ${c})`)
+      if (!CACHE) writeBase(rowsToBase(full, c))
+    }
+    return full
+  }
+  const recent = await runQuery('stock_runs_recent', SQL_RUNS(asOf, addDays(base.cutoff, 1)))
+  if (DRY) return []
+  const merged = mergeRuns(base, recent)
+  const nc = nextCutoff(asOf, base.cutoff)
+  if (nc > base.cutoff && !CACHE) { writeBase(rowsToBase(merged, nc)); log(`stock-run base moved ${base.cutoff} -> ${nc}`) }
+  return merged
+}
+
 // ---------- SQL ----------
 const FN = `
 CREATE TEMP FUNCTION norm_sku(s STRING) AS (REGEXP_REPLACE(UPPER(TRIM(s)), r'[\\s_]+', ''));
@@ -152,8 +182,9 @@ SELECT k, CAST(d AS STRING) d,
 ${ALL_CH.map(c => `  SUM(IF(b='${c}', q, 0)) u_${c}`).join(',\n')},
   SUM(IF(b IN (${DEMAND_CH.map(c => `'${c}'`).join(',')}), p, 0)) rev, SUM(IF(b IN (${DEMAND_CH.map(c => `'${c}'`).join(',')}) AND p > 0, q, 0)) qp
 FROM f GROUP BY k, d`
-const SQL_RUNS = asof => `${FN}
-WITH ${SKU_MAP}, ${LIVE}, ${INV_ROWS(`'${STOCK_START}'`, `'${asof}'`)},
+// from = first inventory day read. Default = the whole history (only used for --rebuild-stock-base); nightly it is the day after the stock-runs base cutoff.
+const SQL_RUNS = (asof, from = STOCK_START) => `${FN}
+WITH ${SKU_MAP}, ${LIVE}, ${INV_ROWS(`'${from}'`, `'${asof}'`)},
 keyed AS (SELECT d, COALESCE(m.master, norm_sku(final_sku(code))) k, units FROM inv_rows LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(code))),
 stock_day AS (SELECT k, d, SUM(units) units FROM keyed WHERE k != '' GROUP BY k, d),
 cal AS (SELECT d, ROW_NUMBER() OVER (ORDER BY d) idx FROM (SELECT DISTINCT d FROM inv_rows)),
@@ -186,6 +217,11 @@ WHERE ItemSkuCode IS NOT NULL AND UnitPrice > 1 AND PurchaseOrderStatus IN ('APP
 const SQL_DIM = `SELECT norm_sku_ AS k, cogs, size, colour FROM (SELECT REGEXP_REPLACE(UPPER(TRIM(sku_code)), r'[\\s_]+', '') norm_sku_, SAFE_CAST(cogs AS FLOAT64) cogs, NULLIF(TRIM(sku_size),'') size, NULLIF(TRIM(sku_color),'') colour FROM \`${PROJECT}.production.dim_product\`)`
 const SQL_ADS = asof => `SELECT LOWER(TRIM(product_name)) pn, CAST(report_date AS STRING) d, SUM(spend) spend FROM \`${PROJECT}.production.fact_all_platform_ads_report\`
   WHERE report_date >= DATE_SUB('${asof}', INTERVAL 800 DAY) AND report_date <= '${asof}' AND spend > 0 AND product_name IS NOT NULL AND product_name NOT LIKE '%,%' AND LOWER(TRIM(product_name)) != 'all' GROUP BY 1, 2`
+// Units + gross revenue per Category / SubCategory / SKU for the two YoY windows: the SAME base query as the Sales tab (api/bq.js: buildQuery with intlRupees),
+// so the numbers equal the Sales page for those dates (all channels, all statuses). per: T = this year window, L = the year before.
+const SQL_SALESPAGE = (buildQuery, w) => `WITH q AS (${buildQuery(w.lastStart, w.thisEnd, { intlRupees: true })})
+SELECT COALESCE(Category, 'Others') cat, COALESCE(SubCategory, 'Others') sub, UPPER(TRIM(MasterSKU)) sku, IF(OrderDate >= '${w.thisStart}', 'T', 'L') per, SUM(ItemQty) units, SUM(SellingPrice_Inc_GST) rev
+FROM q GROUP BY 1, 2, 3, 4`
 const SQL_SHOPIFY = `WITH sv AS (
 ${[['Frido_Shopify_products', 'frido'], ['Frido_Mobility_Shopify_products', 'mobility'], ['Frido_Arcatron_Shopify_products', 'arcatron']].map(([t, s]) => `SELECT '${s}' store, v.sku, v.option1, v.option2,
  (SELECT STRING_AGG(o.name, '|' ORDER BY o.position) FROM UNNEST(p.options) o) optnames
@@ -211,8 +247,9 @@ async function main() {
   if (DRY) {
     // estimates only: use today as the end date for the remaining dry runs
     const asof = iso(Date.now() - DAY)
-    await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_runs', SQL_RUNS(asof))
+    await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await loadRuns(asof)
     await runQuery('stock_now', SQL_NOW(asof)); await runQuery('grn', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
+    { const { buildQuery } = await import('../api/_bq.js'); await runQuery('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asof))) }
     log(`DRY total ${(bytesTotal / 1e9).toFixed(3)} GB (cap 8 GB)`); return
   }
   // last COMPLETE day (today's feed is partial), never beyond the latest stock snapshot
@@ -222,9 +259,10 @@ async function main() {
 
   const soft = (name, sql) => runQuery(name, sql).catch(e => { warnings.push(`Optional source "${name}" failed and was skipped: ${String(e.message).slice(0, 120)}`); return [] })
   const [items, mapRows, sales, runs, now] = await Promise.all([
-    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_runs', SQL_RUNS(asOf)), runQuery('stock_now', SQL_NOW(stockMax)),
+    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), loadRuns(asOf), runQuery('stock_now', SQL_NOW(stockMax)),
   ])
-  const [grn, po, poLines, dim, adsRows, shop] = await Promise.all([soft('grn', SQL_GRN), soft('po', SQL_PO), soft('po_lines', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY)])
+  const { buildQuery } = await import('../api/_bq.js')
+  const [grn, po, poLines, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn', SQL_GRN), soft('po', SQL_PO), soft('po_lines', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
   log(`BigQuery total ${(bytesTotal / 1e9).toFixed(3)} GB`)
 
   // ---- reference data ----
@@ -331,47 +369,41 @@ async function main() {
   // ---- eligibility per SKU ----
   const firstSnapIdx = k => { const fs = firstSnap.get(k); return fs ? Math.max(0, dayIdx(fs)) : nDays }
   const dtC = new Map(); const dayTypesCache = k => { let v = dtC.get(k); if (!v) { const r = skus.get(k); v = dayTypesPure(r.daily, inStock.get(k), r.firstSale ? dayIdx(r.firstSale) : null, nDays); dtC.set(k, v) } return v }
-  // category x month seasonality (all years, pre-stock-window months assumed in stock)
-  const seasonality = {}, seasonalityYoY = {}
-  {
-    const catMonth = new Map() // cat -> Map(ym -> {u, d})
-    for (const k of popSel) {
-      const r = skus.get(k), cat = catOf(k).category
-      if (!r.firstSale) continue
-      const ins = inStock.get(k)
-      const fs = T(r.firstSale)
-      // days per month the SKU was on sale and (in stock or unknown-before-window)
-      const m = catMonth.get(cat) || new Map(); catMonth.set(cat, m)
-      for (const [ym, u] of r.monthly) {
-        const mStart = T(ym + '-01'), y = +ym.slice(0, 4), mo = +ym.slice(5, 7)
-        const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate()
-        let active = 0
-        for (let dd = 0; dd < dim; dd++) {
-          const t = mStart + dd * DAY; if (t < fs || t > dN) continue
-          const i = Math.round((t - d0) / DAY)
-          if (i < 0) active++; else if (ins && ins[i]) active++; else if (r.daily[i] > 0) active++
-        }
-        if (active < 10) continue
-        const x = m.get(ym) || { u: 0, d: 0 }; x.u += u; x.d += active; m.set(ym, x)
+  // category x month seasonality (30 Dec round 5): the demand of a category in a month = the SUM of its SKUs' stock-out-adjusted daily rates
+  // (SKU units that month / SKU active days that month). Active = on sale (from the first sale) and in stock or sold that day; days before the stock
+  // history (3 May 2024) are assumed in stock. A SKU-month needs >= PRODUCT_SEAS.minActive (7) active days.
+  const seasonality = {}, seasonalityYoY = {}, seasonMonths = {}
+  const skuMonthC = new Map()
+  const skuMonth = k => {   // ym -> { u, active, rate }
+    let v = skuMonthC.get(k); if (v) return v
+    v = new Map(); skuMonthC.set(k, v)
+    const r = skus.get(k); if (!r || !r.firstSale) return v
+    const ins = inStock.get(k), fs = T(r.firstSale)
+    for (const [ym, u] of r.monthly) {
+      const mStart = T(ym + '-01'), y = +ym.slice(0, 4), mo = +ym.slice(5, 7), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate()
+      let active = 0
+      for (let dd = 0; dd < dim; dd++) {
+        const t = mStart + dd * DAY; if (t < fs || t > dN) continue
+        const i = Math.round((t - d0) / DAY)
+        if (i < 0) active++; else if (ins && ins[i]) active++; else if (r.daily[i] > 0) active++
       }
+      if (active >= PRODUCT_SEAS.minActive) v.set(ym, { u, active, rate: u / active })
     }
-    for (const [cat, m] of catMonth) {
-      const yms = [...m.keys()].sort()
-      const full = yms.filter(ym => ym < asOf.slice(0, 7))        // complete months only
-      if (full.length < 18 || cat === 'Others') continue
-      const rate = new Map(full.map(ym => [ym, m.get(ym).u / m.get(ym).d]))
-      const ratios = Array.from({ length: 12 }, () => [])
-      full.forEach((ym, idx) => {
-        // centred 12-month mean as the base (needs 6 months each side)
-        const around = full.slice(Math.max(0, idx - 6), idx + 7).map(x => rate.get(x))
-        if (idx < 6 || idx + 6 >= full.length) return
-        const base = mean(around); if (base > 0) ratios[+ym.slice(5, 7) - 1].push(rate.get(ym) / base)
-      })
-      if (ratios.some(a => !a.length)) continue
-      const idx = ratios.map(a => mean(a)); const mu = mean(idx)
-      seasonality[cat] = idx.map(x => r2(Math.min(2.5, Math.max(0.4, x / mu))))
-      const yr = full.filter(ym => ym >= iso(dN - 365 * DAY).slice(0, 7)), ly = full.filter(ym => ym >= iso(dN - 730 * DAY).slice(0, 7) && ym < iso(dN - 365 * DAY).slice(0, 7))
-      if (yr.length >= 6 && ly.length >= 6) seasonalityYoY[cat] = r2(mean(yr.map(x => rate.get(x))) / mean(ly.map(x => rate.get(x))))
+    return v
+  }
+  {
+    const catRate = new Map() // cat -> Map(ym -> summed SKU rate)
+    for (const k of popSel) {
+      const cat = catOf(k).category
+      const m = catRate.get(cat) || catRate.set(cat, new Map()).get(cat)
+      for (const [ym, x] of skuMonth(k)) m.set(ym, (m.get(ym) || 0) + x.rate)
+    }
+    for (const [cat, m] of catRate) {
+      const full = [...m.keys()].filter(ym => ym < asOf.slice(0, 7)).sort()      // complete months only
+      seasonMonths[cat] = full.length
+      if (cat === 'Others') continue
+      const si = seasonalityIndex(full.map(ym => ({ ym, rate: m.get(ym) })))
+      if (si.idx) seasonality[cat] = si.idx
     }
   }
   const seasOf = (cat, mo) => (seasonality[cat] ? seasonality[cat][mo - 1] : 1)
@@ -598,70 +630,92 @@ async function main() {
     } else s.lastPush = null
   }
 
-  // ---- growth ----
+  // ---- growth + YoY: ONE demand method (demandPure.mjs demandAcc) ----
+  // Demand of a group = SUM of its SKUs' stock-out-adjusted daily demand (SKU units / SKU in-stock days in the window); Total = all SKUs, Like-for-like =
+  // SKUs that sold in both windows. For-sale SKUs only; Trends excludes TRENDS_EXCLUDE_CATEGORIES (Spare Parts, Covers).
   const prodList = new Map()
   out.forEach((s, i) => { const p = prodList.get(s.product) || { key: s.product, name: s.subCategory, category: s.category, subCategory: s.subCategory, source: s.source, skuIdx: [] }; p.skuIdx.push(i); prodList.set(s.product, p) })
-  // like-for-like growth: SKUs with >= 10 eligible days in BOTH windows; sum of their per-day rates (new launches do not inflate it)
-  // total growth: plain demand-channel units vs the same window last year, INCLUDING SKUs that did not exist last year
-  const lflItems = cat => out.filter(s => !s.notForSale && (!cat || s.category === cat)).map(s => ({ daily: skus.get(s._k).daily, elig: dayTypesCache(s._k).elig }))
-  const W30 = [nDays - 30, nDays, nDays - 395, nDays - 365], WQ = [nDays - 90, nDays, nDays - 455, nDays - 365]
-  const g30 = likeForLike(lflItems(), ...W30), gq = likeForLike(lflItems(), ...WQ)
-  const mg = []
-  for (let m = 0; m < 12; m++) { const to = nDays - m * 30, g = likeForLike(lflItems(), to - 30, to, to - 60, to - 30); if (g.g != null) mg.push(g.g) }
-  const unitsBy = (from, to) => { const t = { all: 0 }; for (const row of sales) { const i = dayIdx(row.d); if (i < from || i >= to) continue; let u = 0; for (const c of DEMAND_CH) u += +row['u_' + c] || 0; if (!u) continue; t.all += u; const cat = item.get(resolve(row.k))?.category || 'Others'; t[cat] = (t[cat] || 0) + u } return t }
-  const uN30 = unitsBy(nDays - 30, nDays), uL30 = unitsBy(nDays - 395, nDays - 365), uNQ = unitsBy(nDays - 90, nDays), uLQ = unitsBy(nDays - 455, nDays - 365)
-  const sumShare = (() => { let n = 0, d = 0; for (const s of out) { if (s.notForSale || !(s.rates.normal > 0)) continue; n += s.inStockDays90; d += 90 } return d ? n / d : null })()
-  // ---- ONE YoY method (see demandPure.mjs yoyAcc): avg daily units on in-stock days, last 12 complete months vs the same months a year earlier ----
   const yw = yoyWindows(asOf)
   const YW = { a0: dayIdx(yw.thisStart), a1: dayIdx(yw.thisEnd) + 1, b0: dayIdx(yw.lastStart), b1: dayIdx(yw.lastEnd) + 1 }
+  const W30 = { a0: nDays - 30, a1: nDays, b0: nDays - 395, b1: nDays - 365 }, WQ = { a0: nDays - 90, a1: nDays, b0: nDays - 455, b1: nDays - 365 }
   const itemsOf = s => { const dt = dayTypesCache(s._k); return { daily: skus.get(s._k).daily, elig: dt.elig, stocked: Uint8Array.from(dt.zero, (z, i) => (i >= dt.startIdx && !z ? 1 : 0)) } }
-  const prodItems = new Map(), prodAcc = new Map(), pIns = new Map(), stkIns = new Map()
-  for (const s of out) { const a = prodItems.get(s.product) || prodItems.set(s.product, []).get(s.product); a.push(itemsOf(s)) }
-  for (const [p, items] of prodItems) { prodAcc.set(p, yoyAcc(items, nDays, YW)); pIns.set(p, productInStock(items, nDays)); stkIns.set(p, productInStock(items.map(x => ({ elig: x.stocked })), nDays)) }
-  const yoyRound = Y => Y && ({ lfl: r4(Y.lfl), total: r4(Y.total), mixChanged: Y.mixChanged, newUnitShare: r4(Y.newUnitShare), rateThis: r4(Y.rateThis), rateLast: r4(Y.rateLast), unitsThis: Math.round(Y.unitsThis), unitsLast: Math.round(Y.unitsLast), daysThis: Y.daysThis, daysLast: Y.daysLast, skusBoth: Y.skusBoth, skusAll: Y.skusAll })
-  const yoy = { byCategory: {}, byProduct: {}, all: null, windows: yw }
+  const trendOk = s => !s.notForSale && !TRENDS_EXCLUDE_CATEGORIES.includes(s.category)
+  const prodItems = new Map(), prodOk = new Map(), pIns = new Map(), stkIns = new Map(), allOk = []
+  for (const s of out) {
+    const it = itemsOf(s)
+    ;(prodItems.get(s.product) || prodItems.set(s.product, []).get(s.product)).push(it)
+    if (trendOk(s)) { (prodOk.get(s.product) || prodOk.set(s.product, []).get(s.product)).push(it); allOk.push(it) }
+  }
+  for (const [p, items] of prodItems) { pIns.set(p, productInStock(items, nDays)); stkIns.set(p, productInStock(items.map(x => ({ elig: x.stocked })), nDays)) }
+  const accOf = items => ({ y: demandAcc(items, nDays, YW), d30: demandAcc(items, nDays, W30), q: demandAcc(items, nDays, WQ) })
+  const mergeAcc = list => ({ y: demandMerge(list.map(a => a.y)), d30: demandMerge(list.map(a => a.d30)), q: demandMerge(list.map(a => a.q)) })
   const catOfProd = new Map(out.map(s => [s.product, s.category]))
-  const catAccs = new Map()
-  for (const [p, a] of prodAcc) { yoy.byProduct[p] = yoyRound(yoyFinish(a)); const c = catOfProd.get(p); (catAccs.get(c) || catAccs.set(c, []).get(c)).push(a) }
-  for (const [c, l] of catAccs) yoy.byCategory[c] = yoyRound(yoyFinish(yoyMerge(l)))
-  yoy.all = yoyRound(yoyFinish(yoyMerge([...prodAcc.values()])))
-  for (const s of out) { const Y = yoyFinish(yoyAcc([itemsOf(s)], nDays, YW)); s.yoy12 = Y ? r4(Y.total) : null }
+  const prodAcc = new Map(), catAccs = new Map()
+  for (const [p, items] of prodOk) { const a = accOf(items); prodAcc.set(p, a); const c = catOfProd.get(p); (catAccs.get(c) || catAccs.set(c, []).get(c)).push(a) }
+  const gRound = G => G && ({ lfl: r4(G.lfl), total: r4(G.total), rateThis: r4(G.rateThis), rateLast: r4(G.rateLast), lflRateThis: r4(G.lflRateThis), lflRateLast: r4(G.lflRateLast), enteringRate: r4(G.enteringRate), leavingRate: r4(G.leavingRate), newShare: r4(G.newShare), mixChanged: G.mixChanged, skusAll: G.skusAll, skusBoth: G.skusBoth, skusEntering: G.skusEntering, skusLeaving: G.skusLeaving })
+  const yoy = { byCategory: {}, byProduct: {}, all: null, windows: yw }
+  const growthByProduct = {}, byCategory = {}
+  const fin = a => ({ y: demandFinish(a.y), d30: demandFinish(a.d30), q: demandFinish(a.q) })
+  const gFields = f => ({ likeForLike30: r4(f.d30?.lfl), total30: r4(f.d30?.total), likeForLikeQ: r4(f.q?.lfl), totalQ: r4(f.q?.total) })
+  for (const [p, a] of prodAcc) { const f = fin(a); yoy.byProduct[p] = gRound(f.y); growthByProduct[p] = gFields(f) }
+  for (const [c, l] of catAccs) { const f = fin(mergeAcc(l)); yoy.byCategory[c] = gRound(f.y); byCategory[c] = { ...gFields(f), yoyLfl: f.y ? r4(f.y.lfl) : null, yoyTotal: f.y ? r4(f.y.total) : null, yoyMixChanged: f.y ? f.y.mixChanged : null } }
+  const allF = fin(mergeAcc([...prodAcc.values()]))
+  yoy.all = gRound(allF.y)
+  for (const s of out) { const Y = demandFinish(demandAcc([itemsOf(s)], nDays, YW)); s.yoy12 = Y ? r4(Y.total) : null }
+  if (opt('--dump-yoy')) {   // per-SKU units / in-stock days of one category in the two 12-month windows (docs/demand/YOY_EXAMPLES.md); not committed output
+    const cat = opt('--dump-cat') || 'Insoles', rows = []
+    for (const s of out) {
+      if (s.category !== cat || !trendOk(s)) continue
+      const it = itemsOf(s), w = (f, t) => { let u = 0, d = 0; for (let i = Math.max(0, f); i < Math.min(nDays, t); i++) if (it.elig[i]) { d++; u += it.daily[i] } return { u, d } }
+      const x = w(YW.a0, YW.a1), y = w(YW.b0, YW.b1); rows.push({ sku: s.sku, uT: x.u, dT: x.d, uL: y.u, dL: y.d })
+    }
+    writeFileSync(opt('--dump-yoy'), JSON.stringify(rows))
+  }
   for (const c of Object.keys(seasonalityYoY)) delete seasonalityYoY[c]
   for (const cat of Object.keys(yoy.byCategory)) if (yoy.byCategory[cat]) seasonalityYoY[cat] = r2(1 + yoy.byCategory[cat].total)
-  // per-product seasonality + 12-month trend (needs >= 18 months with >= 7 in-stock days; below that the UI uses the category pattern)
+  // month-on-month: last 12 blocks of 30 days, like-for-like, averaged
+  const mg = []
+  for (let m = 0; m < 12; m++) { const to = nDays - m * 30; const g = demandFinish(demandAcc(allOk, nDays, { a0: to - 30, a1: to, b0: to - 60, b1: to - 30 })); if (g && g.lfl != null) mg.push(g.lfl) }
+  const sumShare = (() => { let n = 0, d = 0; for (const s of out) { if (s.notForSale || !(s.rates.normal > 0)) continue; n += s.inStockDays90; d += 90 } return d ? n / d : null })()
+  // per-product seasonality + 12-month trend: product demand = sum of its SKUs' monthly rates (needs >= 18 months; below that the UI uses the category pattern)
   const seasonalityByProduct = {}, trend12ByProduct = {}, productHistory = {}
   {
     const asOfYm = asOf.slice(0, 7)
-    for (const [p, items] of prodItems) {
+    const prodK = new Map(); for (const k of popSel) { const p = prodOfK.get(k); (prodK.get(p) || prodK.set(p, []).get(p)).push(k) }
+    for (const [p, list] of prodK) {
       const cat = catOfProd.get(p); if (cat === 'Others') continue
-      const ps = pIns.get(p), skuRecs = out.filter(s => s.product === p).map(s => skus.get(s._k))
-      const pu = new Float32Array(nDays); for (const r of skuRecs) for (let i = 0; i < nDays; i++) pu[i] += r.daily[i]
-      const mUnits = new Map(); let fs = null
-      for (const r of skuRecs) { if (r.firstSale && (!fs || r.firstSale < fs)) fs = r.firstSale; for (const [ym, u] of r.monthly) mUnits.set(ym, (mUnits.get(ym) || 0) + u) }
-      if (!fs) continue
-      const rows = []
-      for (const [ym, u] of mUnits) {
-        if (ym >= asOfYm) continue
-        const y = +ym.slice(0, 4), mo = +ym.slice(5, 7), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate(), mStart = T(ym + '-01')
-        let active = 0
-        for (let dd = 0; dd < dim; dd++) { const t = mStart + dd * DAY; if (t < T(fs)) continue; const i = Math.round((t - d0) / DAY); if (i < 0 || ps[i] || pu[i] > 0) active++ }
-        rows.push({ ym, u, d: active })
-      }
-      const ps_ = productSeasonality(rows)
+      const m = new Map(); for (const k of list) for (const [ym, x] of skuMonth(k)) m.set(ym, (m.get(ym) || 0) + x.rate)
+      const full = [...m.keys()].filter(ym => ym < asOfYm).sort()
+      const ps_ = seasonalityIndex(full.map(ym => ({ ym, rate: m.get(ym) })), { minMonths: PRODUCT_SEAS.minMonths })
       productHistory[p] = { monthsInStock: ps_.months }
       if (ps_.idx) { seasonalityByProduct[p] = ps_.idx; trend12ByProduct[p] = yoy.byProduct[p] ? yoy.byProduct[p].total : null }
     }
-  }  const byCategory = {}
-  for (const cat of [...new Set(out.map(s => s.category))].sort()) {
-    byCategory[cat] = { likeForLike30: r4(likeForLike(lflItems(cat), ...W30).g), total30: r4(totalGrowth(uN30[cat] || 0, uL30[cat] || 0)), likeForLikeQ: r4(likeForLike(lflItems(cat), ...WQ).g), totalQ: r4(totalGrowth(uNQ[cat] || 0, uLQ[cat] || 0)), yoyLfl: yoy.byCategory[cat] ? yoy.byCategory[cat].lfl : null, yoyTotal: yoy.byCategory[cat] ? yoy.byCategory[cat].total : null, yoyMixChanged: yoy.byCategory[cat] ? yoy.byCategory[cat].mixChanged : null }
   }
+  const g30 = allF.d30, gq = allF.q
   const growth = {
-    last30VsLY: r4(g30.g), lastQuarterVsLY: r4(gq.g), likeForLikeSkus: g30.n, unitsLast30VsLY: r4(totalGrowth(uN30.all, uL30.all)), avgMonthlyGrowth12m: r4(mg.length ? mean(mg) : null), inStockDaysShare90: r4(sumShare),
-    likeForLike: { last30: r4(g30.g), lastQuarter: r4(gq.g), skus: g30.n },
-    total: { last30: r4(totalGrowth(uN30.all, uL30.all)), lastQuarter: r4(totalGrowth(uNQ.all, uLQ.all)) },
+    last30VsLY: r4(g30?.lfl), lastQuarterVsLY: r4(gq?.lfl), likeForLikeSkus: g30 ? g30.skusBoth : 0, unitsLast30VsLY: r4(g30?.total), avgMonthlyGrowth12m: r4(mg.length ? mean(mg) : null), inStockDaysShare90: r4(sumShare),
+    likeForLike: { last30: r4(g30?.lfl), lastQuarter: r4(gq?.lfl), skus: g30 ? g30.skusBoth : 0 },
+    total: { last30: r4(g30?.total), lastQuarter: r4(gq?.total) },
     yoy: yoy.all && { lfl: yoy.all.lfl, total: yoy.all.total, mixChanged: yoy.all.mixChanged },
-    byCategory,
+    byCategory, byProduct: growthByProduct,
   }
+  // ---- Sales-page YoY: units and gross revenue (all channels, all statuses, same SQL as the Sales tab: api/_bq.js buildQuery) ----
+  const salesYoY = (() => {
+    if (!salesPage.length) return null
+    const z = () => ({ uT: 0, uL: 0, rT: 0, rL: 0 })
+    const all = z(), cat = {}, prod = {}, bySkuK = new Map()
+    const add = (a, T_, u, v) => { if (T_) { a.uT += u; a.rT += v } else { a.uL += u; a.rL += v } }
+    for (const row of salesPage) {
+      const T_ = row.per === 'T', u = +row.units || 0, v = +row.rev || 0, c = row.cat || 'Others'
+      add(all, T_, u, v); add(cat[c] || (cat[c] = z()), T_, u, v); add(prod[`${c}::${row.sub || 'Others'}`] || (prod[`${c}::${row.sub || 'Others'}`] = z()), T_, u, v)
+      if (row.sku) { const k = resolve(normKey(row.sku)); add(bySkuK.get(k) || bySkuK.set(k, z()).get(k), T_, u, v) }
+    }
+    const fz = a => ({ unitsThis: Math.round(a.uT), unitsLast: Math.round(a.uL), revThis: Math.round(a.rT), revLast: Math.round(a.rL), unitsYoy: a.uL > 0 ? r4(a.uT / a.uL - 1) : null, revYoy: a.rL > 0 ? r4(a.rT / a.rL - 1) : null })
+    const mapObj = o => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, fz(a)]))
+    const skuOfK = new Map(out.map(s => [s._k, s.sku])), bySku = {}
+    for (const [k, a] of bySkuK) { const sku = skuOfK.get(k); if (sku) bySku[sku] = [Math.round(a.uT), Math.round(a.uL), Math.round(a.rT), Math.round(a.rL)] }
+    return { windows: yw, basis: 'Sales tab: all channels, all order statuses (gross, inc GST), order date, same SQL as the Sales page', all: fz(all), byCategory: mapObj(cat), byProduct: mapObj(prod), bySku }
+  })()
 
   // ---- slugs, history, summary ----
   const used = new Set(), slugs = new Map()
@@ -671,7 +725,7 @@ async function main() {
     asOf, stockAsOf: new Date(T(stockMax) + 86399000).toISOString(), generatedAt: new Date().toISOString(),
     firstSalesDate: '2022-02-12', firstStockDate: '2024-05-03',
     sourceDefaults: { Import: { lt: R.defaultLeadTime.Import, review: R.reviewDays.Import, floorDays: R.floorDays.Import }, Domestic: { lt: R.defaultLeadTime.Domestic, review: R.reviewDays.Domestic, floorDays: R.floorDays.Domestic }, 'In-house': { lt: R.defaultLeadTime['In-house'], review: R.reviewDays['In-house'], floorDays: R.floorDays['In-house'] }, proposed: true },
-    seasonality, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, yoy, growth, pushBySubCategory, warnings: [], products,
+    seasonality, seasonMonths, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, yoy, growth, salesYoY, pushBySubCategory, warnings: [], products,
     skus: out.map(s => { const o = { ...s }; for (const k of Object.keys(o)) if (k.startsWith('_')) delete o[k]; o.skuIdx = undefined; delete o.skuIdx; return o }),
   }
   const noCostList = out.filter(s => s.unitCost == null)

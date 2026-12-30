@@ -129,7 +129,9 @@ export function resolveAttrs({ master = {}, shopify = null, sku = '' }) {
 //   x = mean(units on-days) / mean(units off-days); needs >= minDays on and off and off-mean > 0, else null. Reported x clamped to [0.5, 5].
 // `from`/`to` are day indices (to exclusive); `ad` is a per-day array (or null). `daily` may be a pooled (summed) series.
 export const PUSH_CLAMP = [0.5, 5]
-export function pushUplift({ daily, elig, isSale, ad, from, to, minDays = 10 }) {
+// 30 Dec 2026 (Suraj): a measured uplift needs >= 30 comparable days on AND off; an ESTIMATE (sub-category pooled value) is capped at 2.5x; the default stays 1.5x.
+export const PUSH_RULE = { minDays: 30, estCap: 2.5, defaultX: 1.5 }
+export function pushUplift({ daily, elig, isSale, ad, from, to, minDays = PUSH_RULE.minDays }) {
   if (!ad) return null
   const lo = Math.max(0, from)
   const pos = [], idx = []
@@ -156,20 +158,22 @@ export function windowUplift({ daily, elig, isSale, ws, we, minDays = 7, baseDay
   return Math.min(PUSH_CLAMP[1], Math.max(PUSH_CLAMP[0], mean(on) / o))
 }
 
-// Fallback chain: own uplift -> sub-category pooled uplift -> default 1.5x.
-export function resolvePush(own, sub, dflt = 1.5) {
+// Fallback chain: own measured uplift -> sub-category pooled uplift (an estimate: capped at PUSH_RULE.estCap = 2.5x, rawX keeps the measured value) -> default 1.5x.
+export function resolvePush(own, sub, dflt = PUSH_RULE.defaultX) {
   if (own) return { x: own.x, from: 'sku', daysOn: own.daysOn, daysOff: own.daysOff, threshold: own.threshold, adPerDay: own.adPerDay }
-  if (sub) return { x: sub.x, from: 'subcategory', daysOn: sub.daysOn, daysOff: sub.daysOff, threshold: sub.threshold, adPerDay: sub.adPerDay }
+  if (sub) return { x: Math.min(sub.x, PUSH_RULE.estCap), rawX: sub.x, from: 'subcategory', daysOn: sub.daysOn, daysOff: sub.daysOff, threshold: sub.threshold, adPerDay: sub.adPerDay }
   return { x: dflt, from: 'default', daysOn: 0, daysOff: 0, threshold: null, adPerDay: null }
 }
 
-// ---------- ONE YoY method (15 Dec: Suraj's spec) ----------
-// Average daily units on IN-STOCK days, this year vs the same window last year. A product-day is "in stock" (could be bought) when ANY of its SKUs
-// is stocked OR sold that day (a day that sold while the stock file said empty = pre-order / stale flag, counted as in stock: dayTypes().elig),
-// from that SKU's first sale on. Units counted = all SKU units sold on those product-days. (Days with stock-out and no orders are the only ones left out.)
-// Like-for-like (lfl) = only SKUs that sold in BOTH windows; Total = all SKUs. mixChanged = more than half of this year's units come from
-// SKUs that sold nothing in the last-year window.
-export const YOY_RULE = { minDays: 30, mixMax: 0.5 }
+// ---------- ONE demand method (30 Dec, round 5: Suraj's spec) ----------
+// Demand of a group (category / product / all) = the SUM of its SKUs' stock-out-adjusted daily demand:
+//   SKU demand in a window = SKU units / SKU in-stock days in that window (a SKU day counts when stocked OR sold, from the SKU's first sale on: dayTypes().elig).
+// A SKU needs >= minDays in-stock days in a window for its rate to count (10 % of the window, at least 7 days).
+//   Total        = all SKUs that qualify in each window
+//   Like-for-like = only SKUs that sold in BOTH windows (and qualify in both)
+// Exact identity: Total(this) = LFL(this) + entering,  Total(last) = LFL(last) + leaving  (entering = SKUs not in LFL this year, leaving = SKUs not in LFL last year),
+// so Total and LFL can never contradict: the gap between them is the new / dropped SKUs' demand, which is returned too.
+export const DEMAND_RULE = { minShare: 0.1, minDaysFloor: 7, newShareFlag: 0.5 }
 export const lastDayOfMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate()
 // Last 12 COMPLETE months before the as-of month, vs the 12 months before (same calendar months a year earlier).
 export function yoyWindows(asOf) {
@@ -187,67 +191,73 @@ export function productInStock(items, nDays) {
   for (const { elig } of items) for (let i = 0; i < nDays; i++) if (elig[i]) a[i] = 1
   return a
 }
-// W = { a0, a1, b0, b1 }: day-index ranges [a0,a1) this year, [b0,b1) last year. Returns additive counters (merge with yoyMerge).
-export function yoyAcc(items, nDays, W) {
-  const z = () => ({ uT: 0, uL: 0, dT: 0, dL: 0 })
-  const acc = { total: z(), lfl: z(), skusAll: 0, skusBoth: 0, unitsNew: 0, unitsAllThis: 0 }
-  const sum = (it, f, t) => { let u = 0; for (let i = Math.max(0, f); i < Math.min(nDays, t); i++) u += it.daily[i]; return u }
-  const both = []
+const zDemand = () => ({ all: { T: 0, L: 0 }, lfl: { T: 0, L: 0 }, n: { all: 0, both: 0, entering: 0, leaving: 0 } })
+// W = { a0, a1, b0, b1 }: day-index ranges [a0,a1) this period, [b0,b1) the period a year (or a month) earlier. Additive result (merge with demandMerge).
+export function demandAcc(items, nDays, W, { minShare = DEMAND_RULE.minShare, minDaysFloor = DEMAND_RULE.minDaysFloor } = {}) {
+  const acc = zDemand()
+  const minT = Math.max(minDaysFloor, Math.round(minShare * (W.a1 - W.a0))), minL = Math.max(minDaysFloor, Math.round(minShare * (W.b1 - W.b0)))
+  const win = (it, f, t) => { let u = 0, d = 0; for (let i = Math.max(0, f); i < Math.min(nDays, t); i++) if (it.elig[i]) { d++; u += it.daily[i] } return { u, d } }
   for (const it of items) {
-    const uT = sum(it, W.a0, W.a1), uL = sum(it, W.b0, W.b1)
-    if (uT > 0 || uL > 0) acc.skusAll++
-    acc.unitsAllThis += uT
-    if (uT > 0 && uL <= 0) acc.unitsNew += uT
-    if (uT > 0 && uL > 0) { acc.skusBoth++; both.push(it) }
+    const a = win(it, W.a0, W.a1), b = win(it, W.b0, W.b1)
+    const okT = a.d >= minT, okL = b.d >= minL
+    const rT = okT ? a.u / a.d : 0, rL = okL ? b.u / b.d : 0
+    if (okT) acc.all.T += rT
+    if (okL) acc.all.L += rL
+    if (okT) acc.n.all++
+    if (okT && okL && a.u > 0 && b.u > 0) { acc.lfl.T += rT; acc.lfl.L += rL; acc.n.both++ }
+    else {
+      if (okT && rT > 0) acc.n.entering++
+      if (okL && rL > 0) acc.n.leaving++
+    }
   }
-  const fill = (list, t) => {
-    if (!list.length) return
-    const pi = productInStock(list, nDays)
-    for (let i = Math.max(0, W.a0); i < Math.min(nDays, W.a1); i++) if (pi[i]) { t.dT++; for (const it of list) t.uT += it.daily[i] }
-    for (let i = Math.max(0, W.b0); i < Math.min(nDays, W.b1); i++) if (pi[i]) { t.dL++; for (const it of list) t.uL += it.daily[i] }
-  }
-  fill(items, acc.total); fill(both, acc.lfl)
   return acc
 }
-export function yoyMerge(list) {
-  const z = () => ({ uT: 0, uL: 0, dT: 0, dL: 0 })
-  const m = { total: z(), lfl: z(), skusAll: 0, skusBoth: 0, unitsNew: 0, unitsAllThis: 0 }
+export function demandMerge(list) {
+  const m = zDemand()
   for (const a of list) {
-    for (const g of ['total', 'lfl']) for (const k of ['uT', 'uL', 'dT', 'dL']) m[g][k] += a[g][k]
-    m.skusAll += a.skusAll; m.skusBoth += a.skusBoth; m.unitsNew += a.unitsNew; m.unitsAllThis += a.unitsAllThis
+    for (const g of ['all', 'lfl']) { m[g].T += a[g].T; m[g].L += a[g].L }
+    for (const k of Object.keys(m.n)) m.n[k] += a.n[k]
   }
   return m
 }
-const yoyOf = (g, minDays) => (g.dT >= minDays && g.dL >= minDays && g.uL > 0 ? (g.uT / g.dT) / (g.uL / g.dL) - 1 : null)
-export function yoyFinish(acc, { minDays = YOY_RULE.minDays, mixMax = YOY_RULE.mixMax } = {}) {
-  const t = acc.total
-  const total = yoyOf(t, minDays)
-  if (total == null) return null
-  const newUnitShare = acc.unitsAllThis > 0 ? acc.unitsNew / acc.unitsAllThis : 0
+// null when the group has no demand in the earlier window (nothing to compare with).
+export function demandFinish(acc) {
+  const { all, lfl } = acc
+  if (!(all.L > 0)) return null
+  const enteringRate = all.T - lfl.T, leavingRate = all.L - lfl.L
+  const newShare = all.T > 0 ? enteringRate / all.T : 0
   return {
-    lfl: yoyOf(acc.lfl, minDays), total, mixChanged: newUnitShare > mixMax, newUnitShare,
-    rateThis: t.uT / t.dT, rateLast: t.uL / t.dL, unitsThis: t.uT, unitsLast: t.uL, daysThis: t.dT, daysLast: t.dL,
-    skusBoth: acc.skusBoth, skusAll: acc.skusAll,
+    total: all.T / all.L - 1, lfl: lfl.L > 0 ? lfl.T / lfl.L - 1 : null,
+    rateThis: all.T, rateLast: all.L, lflRateThis: lfl.T, lflRateLast: lfl.L, enteringRate, leavingRate,
+    newShare, mixChanged: newShare > DEMAND_RULE.newShareFlag,
+    skusAll: acc.n.all, skusBoth: acc.n.both, skusEntering: acc.n.entering, skusLeaving: acc.n.leaving,
   }
 }
 
-// ---------- per-product seasonality (needs >= 18 months with >= 7 in-stock days) ----------
-export const PRODUCT_SEAS = { minActive: 7, minMonths: 18 }
-// rows: [{ ym: 'YYYY-MM', u: units, d: in-stock days }] COMPLETE months only. Returns { months, idx: [12] | null }.
-// Same method as the category pattern (month rate / centred 13-month mean, averaged per calendar month, normalised to mean 1, clamped 0.4-2.5);
-// at the start / end of the history the 13-month window is shifted inwards instead of dropping the month.
-export function productSeasonality(rows, { minActive = PRODUCT_SEAS.minActive, minMonths = PRODUCT_SEAS.minMonths } = {}) {
-  const ok = rows.filter(r => r.d >= minActive).sort((a, b) => (a.ym < b.ym ? -1 : 1))
+// ---------- seasonality (category and product) ----------
+// series: [{ ym: 'YYYY-MM', rate }] COMPLETE months only, ascending after sort. Needs >= minMonths months.
+// Month rate / mean of the surrounding 13 months (window centred; shifted inwards at the start / end of the history, so a product with 18-23 months is
+// still usable), averaged per calendar month, normalised to mean 1, clamped 0.4-2.5. null when some calendar month has no observation.
+export const SEAS_RULE = { minMonths: 18 }
+export function seasonalityIndex(series, { minMonths = SEAS_RULE.minMonths } = {}) {
+  const ok = [...series].sort((a, b) => (a.ym < b.ym ? -1 : 1))
   const n = ok.length
   if (n < minMonths) return { months: n, idx: null }
-  const rate = ok.map(r => r.u / r.d)
+  const rate = ok.map(r => r.rate)
   const ratios = Array.from({ length: 12 }, () => [])
   for (let j = 0; j < n; j++) {
     const s = Math.min(Math.max(0, j - 6), n - 13)
-    const base = mean(rate.slice(s, s + 13))
+    const win = rate.slice(s, s + 13)
+    let base = mean(win)
     if (base > 0) ratios[+ok[j].ym.slice(5, 7) - 1].push(rate[j] / base)
   }
   if (ratios.some(a => !a.length)) return { months: n, idx: null }
   const idx = ratios.map(a => mean(a)), mu = mean(idx)
   return { months: n, idx: idx.map(x => Math.round(Math.min(2.5, Math.max(0.4, x / mu)) * 100) / 100) }
+}
+// ---------- per-product seasonality (needs >= 18 months with >= 7 in-stock days) ----------
+export const PRODUCT_SEAS = { minActive: 7, minMonths: 18 }
+// rows: [{ ym, u: units, d: in-stock days }] COMPLETE months only. Returns { months, idx: [12] | null }.
+export function productSeasonality(rows, { minActive = PRODUCT_SEAS.minActive, minMonths = PRODUCT_SEAS.minMonths } = {}) {
+  return seasonalityIndex(rows.filter(r => r.d >= minActive).map(r => ({ ym: r.ym, rate: r.u / r.d })), { minMonths })
 }

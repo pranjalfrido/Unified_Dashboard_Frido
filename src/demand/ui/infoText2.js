@@ -24,10 +24,10 @@ export const INFO2 = {
   ...INFO_PLAIN,
   // Trends
   heatmap: 'Seasonality index per category and month. 1.00 = an average month; 1.30 = 30% more demand than an average month. Built from in-stock days only, using 2+ years of history, so stock-outs do not hide the peaks. New products borrow their category row.',
-  yoyCol: 'How much this category sells per in-stock day now compared with the same time last year.',
+  yoyCol: 'Demand year on year: for each SKU, units sold per day in stock, added up over the category and compared with the same months last year (like-for-like = SKUs that sold in both years).',
   gLast30: 'Units per in-stock day in the last 30 days, compared with the same 30 days last year (in-stock days only).',
   gQuarter: 'Units per in-stock day in the last quarter, compared with the same quarter last year.',
-  gAvgMonthly: 'Average month-on-month change in in-stock demand over the last 12 months.',
+  gAvgMonthly: 'Average month-on-month change in demand over the last 12 blocks of 30 days: each SKU\'s units per in-stock day added up, only SKUs that sold in both months (like-for-like).',
   gInStock: 'Share of the last 90 days on which products had stock. A low number means sales were held back by supply.',
   fastGrowing: 'Products whose in-stock demand (units per day) grew the most compared with last year. Needs at least 90 days of selling.',
   fastFalling: 'Products whose in-stock demand fell the most compared with last year.',

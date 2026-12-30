@@ -44,6 +44,7 @@ export const controlsHash = c => `${globalHash(c)}|${JSON.stringify(c.productOve
 //    rate = (rate under the chosen method, normally the forecast rate) x (season index of the plan month / season index of today's month) x uplift
 // uplift = entry.uplift (marketing's expected) || sku.push.x || summary.pushBySubCategory[sub-category].x || 1.5 (default, estimated).
 export const DEFAULT_PUSH_X = 1.5
+export const PUSH_EST_CAP = 2.5       // an estimated (sub-category) uplift is never above this; a SKU's own measured uplift keeps its value (up to 5x)
 export const monthKeyOf = m => (m && typeof m === 'object' ? m.key : m) || null
 export const seasonAtMonth = (summary, category, monthIdx1to12) => {
   const v = summary?.seasonality?.[category]?.[monthIdx1to12 - 1]
@@ -60,9 +61,9 @@ export function resolveUplift(sku, summary, entryUplift = null) {
   const o = num(entryUplift)
   if (o != null && o > 0) return { x: o, from: 'entry' }
   const p = sku?.push
-  if (p && Number.isFinite(p.x) && p.x > 0 && p.from !== 'default') return { x: p.x, from: p.from === 'subcategory' ? 'subcategory' : 'sku' }
+  if (p && Number.isFinite(p.x) && p.x > 0 && p.from !== 'default') return p.from === 'subcategory' ? { x: Math.min(p.x, PUSH_EST_CAP), from: 'subcategory' } : { x: p.x, from: 'sku' }
   const s = subPush(summary, sku)
-  if (s != null) return { x: s, from: 'subcategory' }
+  if (s != null) return { x: Math.min(s, PUSH_EST_CAP), from: 'subcategory' }
   return { x: DEFAULT_PUSH_X, from: 'default' }
 }
 // A push never lowers sales: the uplift USED (projection and planning rate) is at least 1. A measured x below 1 means ads showed no response.

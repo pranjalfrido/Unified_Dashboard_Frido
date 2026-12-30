@@ -268,3 +268,19 @@ describe('ranking (top-N)', () => {
     expect(sg.every(r => !r.notForSale)).toBe(true)
   })
 })
+
+describe('estimated uplift rules (30 Dec)', () => {
+  it('sub-category estimate is capped at 2.5x, own measured keeps its value, default stays 1.5x', () => {
+    const hi = { ...S, skus: S.skus.map(x => (x.sku === 'PIL-TRAVEL-NECK' ? { ...x, push: { x: 5, from: 'subcategory' } } : x.sku === 'ORT-HEEL-PROT' ? { ...x, push: { x: 4.2, from: 'sku' } } : x)) }
+    const a = projectSku(hi.skus.find(x => x.sku === 'PIL-TRAVEL-NECK'), row('PIL-TRAVEL-NECK'), month, { summary: hi })
+    expect(a.x).toBe(2.5); expect(a.estimatedUplift).toBe(true)
+    const b = projectSku(hi.skus.find(x => x.sku === 'ORT-HEEL-PROT'), row('ORT-HEEL-PROT'), month, { summary: hi })
+    expect(b.x).toBe(4.2); expect(b.estimatedUplift).toBe(false)
+    const d = projectSku({ ...sku('FIL-WRIST'), push: undefined }, row('FIL-WRIST'), month, { summary: { ...S, pushBySubCategory: {} } })
+    expect(d.x).toBe(1.5); expect(d.estimatedUplift).toBe(true)
+  })
+  it('rows carry estimatedUplift (false for the SKU\'s own and for typed input)', () => {
+    const rs = rows({ 'ORT-HEEL-PROT': { push: true, uplift: 3 } })
+    expect(byId(rs, 'ORT-HEEL-PROT').estimatedUplift).toBe(false)
+  })
+})

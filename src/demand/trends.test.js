@@ -57,16 +57,53 @@ describe('yoyFromWeeks', () => {
 })
 const root = path.resolve(import.meta.dirname || '.', '../../api/data/demand')
 const sumPath = path.join(root, 'summary.json.gz')
-describe('real payload YoY', () => {
-  it.skipIf(!fs.existsSync(sumPath))('3 categories: weekly-history YoY is close to the generator seasonalityYoY', () => {
-    const real = JSON.parse(zlib.gunzipSync(fs.readFileSync(sumPath)))
-    for (const cat of ['Cushions', 'Insoles', 'Pillows']) {
-      const lists = real.products.filter(p => p.category === cat).map(p => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'history', `${p.slug}.json.gz`)))).weeks)
-      const r = yoyFromWeeks(lists, real.asOf)
-      expect(r.cur.days).toBeGreaterThan(0)
-      expect(r.yoy).not.toBeNull()
-      const g = real.seasonalityYoY[cat] - 1
-      expect(Math.abs(r.yoy - g)).toBeLessThan(0.15)
-    }
+// Sales-page check: the Sales tab's own byCategory / totals SQL (api/bq.js) run on 30 Dec 2026 for Dec 2025 - Nov 2026 vs Dec 2024 - Nov 2025 (all channels, gross inc GST).
+// Only valid while the payload still uses those windows (the nightly build moves them each month), otherwise skipped.
+const SALES_PAGE = { windows: { thisStart: '2025-12-01', thisEnd: '2026-11-30', lastStart: '2024-12-01', lastEnd: '2025-11-30' }, all: { unitsThis: 4898742, unitsLast: 2491687, revThis: 6443299435, revLast: 3563611090 }, cats: { Cushions: [457904, 426681, 657973165, 664496057], Insoles: [350872, 445939, 251191641, 278659472], Pillows: [1027786, 737451, 1037916586, 929184546], Footwear: [1121466, 196668, 1465509253, 225008142] } }
+describe('real payload: units and gross revenue YoY equal the Sales page', () => {
+  const real = fs.existsSync(sumPath) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(sumPath))) : null
+  const same = !!real?.salesYoY && JSON.stringify(real.salesYoY.windows) === JSON.stringify(SALES_PAGE.windows)
+  it.skipIf(!same)('all categories', () => {
+    for (const k of Object.keys(SALES_PAGE.all)) expect(Math.abs(real.salesYoY.all[k] - SALES_PAGE.all[k])).toBeLessThanOrEqual(1)
+  })
+  for (const [cat, [uT, uL, rT, rL]] of Object.entries(SALES_PAGE.cats)) {
+    it.skipIf(!same)(cat, () => {
+      const c = real.salesYoY.byCategory[cat]
+      expect(c.unitsThis).toBe(uT); expect(c.unitsLast).toBe(uL); expect(Math.abs(c.revThis - rT)).toBeLessThanOrEqual(1); expect(Math.abs(c.revLast - rL)).toBeLessThanOrEqual(1)
+      const row = trendsRows(real, 'category').find(x => x.key === cat)
+      expect(row.sales.unitsYoy).toBeCloseTo(uT / uL - 1, 3); expect(row.sales.revYoy).toBeCloseTo(rT / rL - 1, 3)
+    })
+  }
+})
+
+describe('Spare Parts and Covers are not Trends categories', () => {
+  const extra = c => ({ ...S.skus[0], sku: 'X-' + c, category: c, subCategory: c + ' sub', product: `${c}::${c} sub`, notForSale: false })
+  const sm = { ...S, skus: [...S.skus, extra('Spare Parts'), extra('Covers')], seasonality: { ...S.seasonality, 'Spare Parts': S.seasonality[Object.keys(S.seasonality)[0]], Covers: S.seasonality[Object.keys(S.seasonality)[0]] }, yoy: { ...S.yoy, byCategory: { ...S.yoy.byCategory, Covers: { lfl: 0.1, total: 0.1, mixChanged: false } } } }
+  for (const level of ['category', 'product', 'sku']) {
+    it(level + ' rows leave them out', () => {
+      const rows = trendsRows(sm, level)
+      expect(rows.some(r => ['Spare Parts', 'Covers'].includes(r.category) || ['Spare Parts', 'Covers'].includes(r.key))).toBe(false)
+      expect(rows.length).toBeGreaterThan(0)
+    })
+  }
+})
+describe('sales columns', () => {
+  it('category and product rows carry units / revenue YoY from summary.salesYoY; SKU rows from the bySku array', () => {
+    const c = trendsRows(S, 'category').find(r => r.key === 'Pillows')
+    expect(c.sales.unitsYoy).toBe(0.25); expect(c.sales.revYoy).toBe(0.125)
+    const sm = { ...S, salesYoY: { ...S.salesYoY, bySku: { [S.skus[0].sku]: [150, 100, 300, 200] } } }
+    const r = trendsRows(sm, 'sku').find(x => x.key === S.skus[0].sku)
+    expect(r.sales.unitsYoy).toBeCloseTo(0.5); expect(r.sales.revYoy).toBeCloseTo(0.5)
+    expect(trendsRows({ ...S, salesYoY: undefined }, 'category')[0].sales.unitsYoy).toBeNull()
+  })
+})
+
+describe('history length behind each pattern', () => {
+  it('category rows carry the months of history; product rows only when the pattern is its own', () => {
+    const sm = { ...S, seasonMonths: { Pillows: 22 }, productHistory: { 'Pillows::Travel Neck Pillow': { monthsInStock: 30 } } }
+    expect(trendsRows(sm, 'category').find(r => r.key === 'Pillows').histMonths).toBe(22)
+    const p = trendsRows(sm, 'product').find(r => r.key === 'Pillows::Travel Neck Pillow')
+    expect(p.seasonOwn).toBe(true); expect(p.histMonths).toBe(30)
+    expect(trendsRows(sm, 'product').find(r => !r.seasonOwn).histMonths).toBeNull()
   })
 })

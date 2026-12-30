@@ -234,6 +234,9 @@ export function productGrowth(summary, productKey, history = null) {
     return { lfl: ly > 0 ? cur / ly - 1 : null, total: ly > 0 ? curAll / ly - 1 : null, skus: n }
   }
   const a = calc('yoy30', 'now'), q = calc('yoyQ', 'normal')
+  // payload built with the sum-of-SKU-rates method (growth.byProduct): the product's own 30-day / quarter figures replace the per-SKU rebuild
+  const gp = summary?.growth?.byProduct?.[productKey]
+  if (gp) { a.lfl = nn(gp.likeForLike30); a.total = nn(gp.total30); q.lfl = nn(gp.likeForLikeQ); q.total = nn(gp.totalQ) }
   let t12 = { lfl: null, total: null }
   const w = history?.weeks
   if (Array.isArray(w) && w.length >= 104) {

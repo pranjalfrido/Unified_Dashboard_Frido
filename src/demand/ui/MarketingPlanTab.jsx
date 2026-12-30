@@ -4,7 +4,7 @@ import { parseMarketingCsv, exportMarketingCsv, monthOptions } from '../marketin
 import { exportCSV } from '../../utils.js'
 import { cleanName, Card, Kpi, Info, Sheet, SkelCard, VirtualRows, useLazyCompute, n0, inrShort } from './kit.jsx'
 import { MK_INFO, MK_NOTE_SAVE, MK_NOTE_VIEW } from './marketingInfo.js'
-import { LISTS, filterMk, inList, listCounts, kpisOf, normMonths, marketingControls, SupportPill, UpliftCell, xText, PushToggle, PushReadOnly, NumIn, ReportPanel, ListTag, H, topOf, TOP_N } from './marketingUi.jsx'
+import { LISTS, filterMk, inList, listCounts, kpisOf, normMonths, marketingControls, SupportPill, UpliftCell, xText, PushToggle, PushReadOnly, NumIn, ReportPanel, ListTag, EstUpliftTag, H, topOf, TOP_N } from './marketingUi.jsx'
 
 const CSS = `
 .dp-chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -157,7 +157,7 @@ export default function MarketingPlanTab({ d, phone }) {
                     </div>
                     <div className="g">
                       <div><span className="k">Base → with push (units)</span><b>{n0(r.baseUnits)} → {n0(r.pushUnits)}</b></div>
-                      {ranked && <div><span className="k">{rankLabel}</span><b>{inrShort(rankVal(r))}</b></div>}
+                      {ranked && <div><span className="k">{rankLabel}</span><b>{inrShort(rankVal(r))}</b><EstUpliftTag row={r} /></div>}
                       <div><span className="k">Stock + inbound</span><b>{n0(r.stockPlusInbound)}</b></div>
                       <div><span className="k">Uplift</span><UpliftCell row={r} /></div>
                       <div><span className="k">Decision</span><PushReadOnly value={e.push} /></div>
@@ -182,7 +182,7 @@ export default function MarketingPlanTab({ d, phone }) {
   const cols = [
     { w: '250px', h: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label="Select all shown" checked={allShownSel} onChange={() => setSel(s => { const n = new Set(s); view.forEach(r => (allShownSel ? n.delete(r.sku) : n.add(r.sku))); return n })} />}{H('SKU · sub-category', 'sku')}</span>,
       c: r => <span title={name(r)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label={`Select ${r.label}`} checked={sel.has(r.sku)} onChange={() => toggleSel(r.sku)} />}<b>{cleanName(r.label)}</b></span> },
-    ...(ranked ? [{ w: list === 'dont' ? '110px' : '190px', r: 1, h: H(rankLabel, list === 'dont' ? 'atRisk' : margin ? 'potentialMargin' : 'potentialRevenue'), c: r => <b>{inrShort(rankVal(r))}</b> }] : []),
+    ...(ranked ? [{ w: list === 'dont' ? '110px' : '190px', r: 1, h: H(rankLabel, list === 'dont' ? 'atRisk' : margin ? 'potentialMargin' : 'potentialRevenue'), c: r => <><b>{inrShort(rankVal(r))}</b><EstUpliftTag row={r} /></> }] : []),
     { w: '104px', r: 1, h: H('Base units', 'base'), c: r => n0(r.baseUnits) },
     { w: '112px', r: 1, h: H('With push', 'push'), c: r => <b>{n0(r.pushUnits)}</b> },
     { w: '170px', r: 1, h: H('₹ base / push', 'revenue'), c: r => <>{inrShort(r.baseRev)} / <b>{inrShort(r.pushRev)}</b>{r.estimated && r.xFrom !== 'entry' && <span className="dp-est">est.</span>}</> },

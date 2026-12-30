@@ -10,13 +10,15 @@ import { INFO2 } from './infoText2.js'
 
 const pctCls = v => (v == null ? 'dp-mut' : v >= 0 ? 'dp-good' : 'dp-bad')
 const T_INFO = {
-  months: 'Seasonality: 1.00 = an average month, higher = busier. Built from days the item was in stock. A product with at least 18 months of stock history shows its own pattern; otherwise its category pattern is shown, lighter and tagged "category pattern".',
-  yoyL: 'Year on year, like-for-like: average units sold per in-stock day this year compared with the same window last year, only SKUs that sold in both windows. For a single SKU: its own rate this year against last year.',
-  yoyT: 'Year on year, total: the same measure with all SKUs, including ones that did not sell last year. Not available for single SKUs.',
-  mix: 'More than half of this year\'s units come from SKUs that did not sell in the same window last year, so Total is not comparable. Use like-for-like.',
-  lfl: 'Like-for-like: only SKUs that sold in both years, demand per in-stock day, compared with the same days last year.',
-  total: 'Total: all units sold compared with the same days last year, including SKUs that did not exist last year. Higher than like-for-like when the range grew. Not available for single SKUs.',
-  trend12m: '12-month trend: average monthly sales rate of the last 12 complete months compared with the 12 months before. A product shows its own when it has at least 18 months of stock history, otherwise the category figure (tagged "category").',
+  months: 'Seasonality: 1.00 = an average month, higher = busier. Month demand is the sum of each SKU\'s units per in-stock day. A product with at least 18 months of stock history shows its own pattern; otherwise its category pattern is shown, lighter and tagged "category pattern".',
+  unitsYoy: 'Units sold, year on year: ALL units sold on all channels (all order statuses) in the last 12 complete months compared with the 12 months before. Same query as the Sales page, so it equals the Sales page for the same dates and filters. Not stock-out adjusted.',
+  revYoy: 'Gross revenue (inc GST), year on year: the same months, channels and statuses as the Sales page, so it equals the Sales page / Overview gross revenue for the same dates. Not stock-out adjusted.',
+  yoyL: 'Demand year on year, like-for-like and stock-out adjusted: for each SKU, units sold divided by the days it was in stock, added up over the SKUs that sold in BOTH years, this year compared with last year. Demand channels only (D2C, Amazon, Flipkart, quick commerce, other marketplaces).',
+  yoyT: 'Demand year on year, total: the same measure over ALL SKUs. Total minus like-for-like is exactly the demand of new SKUs less dropped SKUs, so the two cannot contradict each other. For a single SKU, like-for-like and total are the same.',
+  short: 'This pattern is built from under 3 years of history, so each calendar month has been seen only once or twice and a launch ramp can look like seasonality. Use it as a hint, not as a forecast.',
+  mix: 'More than half of this year\'s demand comes from SKUs that were not in the like-for-like set (launched or restarted since last year). Read like-for-like for the existing range.',
+  lfl: 'Like-for-like: SKUs that sold in both windows; each SKU\'s units per in-stock day, added up, compared with the same days last year.',
+  total: 'Total: all SKUs (units per in-stock day, added up), including SKUs that did not exist last year and minus SKUs that stopped. Total minus like-for-like = new SKUs less dropped SKUs.',
 }
 const CSS = `
 .dp-ts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -44,10 +46,11 @@ function Heat({ r, showNums }) {
         {r.season.map((v, i) => { const c = heatColor(v); return <i key={i} style={{ background: c.bg, color: c.fg }} title={`${r.seasonOwn ? r.label : r.category} ${MONTHS[i]}: ${v?.toFixed(2)}`}>{showNums ? v.toFixed(1) : ''}</i> })}
       </span>
       {!r.seasonOwn && <span className="dp-cp" style={{ display: 'block', marginLeft: 0, marginTop: 2 }} data-testid="cat-pattern">category pattern</span>}
+      {r.seasonOwn && r.histMonths != null && r.histMonths < 36 && <span className="dp-cp" style={{ display: 'block', marginLeft: 0, marginTop: 2 }} data-testid="short-history">indicative · {r.histMonths} months of history<Info text={T_INFO.short} label="About short history" /></span>}
     </span>
   )
 }
-const Yt = ({ y }) => (y.mixChanged ? <span className="dp-mixchg" data-testid="mix-changed">mix changed<Info text={T_INFO.mix} label="About mix changed" /></span> : <G v={y.total} />)
+const Yt = ({ y }) => (<><G v={y.total} />{y.mixChanged && <span className="dp-mixchg" data-testid="mix-changed" style={{ display: 'block' }}>mostly new SKUs<Info text={T_INFO.mix} label="About mostly new SKUs" /></span>}</>)
 const G = ({ v, d = 0 }) => <span className={`dp-gn ${pctCls(v)}`}>{growthText(v, d)}</span>
 
 export default function TrendsTab({ d, phone }) {
@@ -68,15 +71,23 @@ export default function TrendsTab({ d, phone }) {
   }, [all, level, sort, q])
   if (!all || !gb) return <><div className="dp-kpis"><SkelCard rows={1} title={false} /></div><SkelCard rows={8} /></>
   const g = summary.growth || {}
+  const sy = summary.salesYoY?.all || null, yAll = summary.yoy?.all || null
+  const yw = summary.salesYoY?.windows || summary.yoy?.windows
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const mt = d => (d ? `${MON[+d.slice(5, 7) - 1]} ${d.slice(2, 4)}` : '')
+  const winText = yw ? `${mt(yw.thisStart)} – ${mt(yw.thisEnd)} vs year before` : '12 months vs year before'
   const L = gb.likeForLike, Tt = gb.total
   const name = r => (level === 'product' ? <ProductLink d={d} k={r.key}>{r.label}</ProductLink> : level === 'sku' ? <ProductLink d={d} k={r.product}>{r.label}</ProductLink> : <b>{r.label}</b>)
   return (
     <>
       <style>{CSS}</style><VariantCss />
       <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: 'repeat(4,1fr)' }}>
+        <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={sy?.unitsYoy >= 0 ? 'good' : 'bad'} sub={<>all channels · {winText}<br />same as the Sales page</>} info={`${T_INFO.unitsYoy} All categories.`} />
+        <Kpi label="Revenue YoY (gross)" value={growthText(sy?.revYoy)} tone={sy?.revYoy >= 0 ? 'good' : 'bad'} sub={<>inc GST · {winText}<br />same as Sales / Overview</>} info={`${T_INFO.revYoy} All categories.`} />
+        <Kpi label="Demand LFL (stock-out adjusted)" value={growthText(yAll?.lfl)} tone={yAll?.lfl >= 0 ? 'good' : 'bad'} sub={<>like-for-like · Total (incl. new SKUs): <b>{growthText(yAll?.total)}</b></>} info={`${T_INFO.yoyL} For-sale products only; Spare Parts and Covers are left out.`} />
         <Kpi label="Last 30 days vs last year" value={growthText(L.last30)} tone={L.last30 >= 0 ? 'good' : 'bad'} sub={<>like-for-like · Total (incl. new SKUs): <b>{growthText(Tt.last30)}</b></>} info={`${INFO2.gLast30} ${INFO2.gLikeForLike}`} />
         <Kpi label="Last quarter vs last year" value={growthText(L.lastQuarter)} tone={L.lastQuarter >= 0 ? 'good' : 'bad'} sub={<>like-for-like · Total: <b>{growthText(Tt.lastQuarter)}</b></>} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike}`} />
-        <Kpi label="Average monthly growth (12m)" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={g.avgMonthlyGrowth12m >= 0 ? 'good' : 'bad'} sub="month on month" info={INFO2.gAvgMonthly} />
+        <Kpi label="Average monthly growth (12m)" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={g.avgMonthlyGrowth12m >= 0 ? 'good' : 'bad'} sub="month on month, like-for-like" info={INFO2.gAvgMonthly} />
         <Kpi label="Days in stock (last 90)" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub="rest of the days had no stock" info={INFO2.gInStock} />
       </div>
       <Card title="Trends & seasonality" sub={level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}`}
@@ -92,10 +103,10 @@ export default function TrendsTab({ d, phone }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{name(r)}</span><span className="dp-mut" style={{ fontSize: 11 }}>{inrShort(r.rev12m)}</span></div>
                 <Heat r={r} />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 10px', fontSize: 12, marginTop: 6 }}>
-                  <span className="dp-mut">Year on year · like-for-like <G v={r.yoy.lfl} /></span><span className="dp-mut">Year on year · total <Yt y={r.yoy} /></span>
+                  <span className="dp-mut">Units sold YoY <G v={r.sales.unitsYoy} /></span><span className="dp-mut">Revenue YoY <G v={r.sales.revYoy} /></span>
+                  <span className="dp-mut">Demand YoY · like-for-like <G v={r.yoy.lfl} /></span><span className="dp-mut">Demand YoY · total <Yt y={r.yoy} /></span>
                   <span className="dp-mut">30 days · like-for-like <G v={r.lfl.last30} /></span><span className="dp-mut">30 days · total <G v={r.total.last30} /></span>
                   <span className="dp-mut">Quarter · like-for-like <G v={r.lfl.lastQuarter} /></span><span className="dp-mut">Quarter · total <G v={r.total.lastQuarter} /></span>
-                  {r.trend12m != null && <span className="dp-mut">12-mo trend <G v={r.trend12m} />{!r.trend12Own && <span className="dp-cp">category</span>}</span>}
                 </div>
               </div>
             )} />
@@ -104,19 +115,20 @@ export default function TrendsTab({ d, phone }) {
             <thead><tr>
               <th>{TREND_LEVELS.find(x => x[0] === level)[1]}</th>
               <th className="hm">Seasonality<Info text={T_INFO.months} label="About seasonality" /><span className="dp-hh">{MONTHS.map((m, i) => <i key={i}>{m}</i>)}</span></th>
-              <th>Year on year ·<br />like-for-like<Info text={T_INFO.yoyL} label="About year on year like-for-like" /></th>
-              <th>Year on year ·<br />total<Info text={T_INFO.yoyT} label="About year on year total" /></th>
+              <th>Units sold<br />YoY<Info text={T_INFO.unitsYoy} label="About units sold year on year" /></th>
+              <th>Revenue<br />YoY (gross)<Info text={T_INFO.revYoy} label="About revenue year on year" /></th>
+              <th>Demand YoY ·<br />like-for-like<Info text={T_INFO.yoyL} label="About demand year on year like-for-like" /></th>
+              <th>Demand YoY ·<br />total<Info text={T_INFO.yoyT} label="About demand year on year total" /></th>
               <th>30 days ·<br />like-for-like<Info text={T_INFO.lfl} label="About like-for-like" /></th>
               <th>30 days ·<br />total<Info text={T_INFO.total} label="About total" /></th>
               <th>Quarter ·<br />like-for-like<Info text={T_INFO.lfl} label="About like-for-like" /></th>
               <th>Quarter ·<br />total<Info text={T_INFO.total} label="About total" /></th>
-              <th>12-mo<br />trend<Info text={T_INFO.trend12m} label="About the 12-month trend" /></th>
             </tr></thead>
             <tbody>{rows.map(r => (
               <tr key={r.key}>
                 <td>{name(r)}{r.sub && <div className="dp-mut" style={{ fontSize: 11 }}>{r.sub} · {inrShort(r.rev12m)} / 12m</div>}</td>
                 <td className="hm"><Heat r={r} showNums /></td>
-                <td><G v={r.yoy.lfl} /></td><td><Yt y={r.yoy} /></td><td><G v={r.lfl.last30} /></td><td><G v={r.total.last30} /></td><td><G v={r.lfl.lastQuarter} /></td><td><G v={r.total.lastQuarter} /></td><td><G v={r.trend12m} />{!r.trend12Own && <div className="dp-cp" style={{ marginLeft: 0 }}>category</div>}</td>
+                <td><G v={r.sales.unitsYoy} /></td><td><G v={r.sales.revYoy} /></td><td><G v={r.yoy.lfl} /></td><td><Yt y={r.yoy} /></td><td><G v={r.lfl.last30} /></td><td><G v={r.total.last30} /></td><td><G v={r.lfl.lastQuarter} /></td><td><G v={r.total.lastQuarter} /></td>
               </tr>))}</tbody>
           </table></div>
         )}

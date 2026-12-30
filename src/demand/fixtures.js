@@ -176,14 +176,22 @@ export const fixtureSummary = {
   yoy: {
     windows: { thisStart: '2025-12-29', thisEnd: '2026-12-29', lastStart: '2024-12-29', lastEnd: '2025-12-29' },
     byCategory: {
-      [PIL]: { lfl: -0.12, total: -0.05, mixChanged: false, newUnitShare: 0.1, skusBoth: 6, skusAll: 7 },
-      [CUS]: { lfl: -0.31, total: 0.2, mixChanged: true, newUnitShare: 0.6, skusBoth: 4, skusAll: 9 },
-      [EF]: { lfl: 0.3, total: 0.35, mixChanged: false, newUnitShare: 0.05, skusBoth: 5, skusAll: 6 },
+      [PIL]: { lfl: -0.12, total: -0.05, mixChanged: false, newShare: 0.1, skusBoth: 6, skusAll: 7 },
+      [CUS]: { lfl: -0.31, total: 0.2, mixChanged: true, newShare: 0.6, skusBoth: 4, skusAll: 9 },
+      [EF]: { lfl: 0.3, total: 0.35, mixChanged: false, newShare: 0.05, skusBoth: 5, skusAll: 6 },
     },
+    all: { lfl: -0.05, total: 0.1, mixChanged: false, newShare: 0.2, skusBoth: 15, skusAll: 22 },
     byProduct: {
-      'Pillows::Travel Neck Pillow': { lfl: -0.12, total: -0.1, mixChanged: false, newUnitShare: 0.05, skusBoth: 3, skusAll: 3 },
-      'Cushions::Seat Cushion Classic': { lfl: -0.31, total: 0.9, mixChanged: true, newUnitShare: 0.7, skusBoth: 1, skusAll: 3 },
+      'Pillows::Travel Neck Pillow': { lfl: -0.12, total: -0.1, mixChanged: false, newShare: 0.05, skusBoth: 3, skusAll: 3 },
+      'Cushions::Seat Cushion Classic': { lfl: -0.31, total: 0.9, mixChanged: true, newShare: 0.7, skusBoth: 1, skusAll: 3 },
     },
+  },
+  salesYoY: {
+    windows: { thisStart: '2025-12-29', thisEnd: '2026-12-29', lastStart: '2024-12-29', lastEnd: '2025-12-29' },
+    all: { unitsThis: 1200, unitsLast: 800, revThis: 2400000, revLast: 1800000, unitsYoy: 0.5, revYoy: 0.3333 },
+    byCategory: { [PIL]: { unitsThis: 500, unitsLast: 400, revThis: 900000, revLast: 800000, unitsYoy: 0.25, revYoy: 0.125 } },
+    byProduct: { 'Pillows::Travel Neck Pillow': { unitsThis: 300, unitsLast: 200, revThis: 600000, revLast: 450000, unitsYoy: 0.5, revYoy: 0.3333 } },
+    bySku: {},
   },
   seasonalityByProduct: { 'Pillows::Travel Neck Pillow': [1.3, 0.8, 0.7, 0.7, 0.8, 0.8, 0.8, 0.9, 1.0, 1.1, 1.3, 1.5] },
   trend12ByProduct: { 'Pillows::Travel Neck Pillow': 0.18 },

@@ -46,7 +46,7 @@ export function projectSku(sku, planRow, month, { uplift = null, summary = null 
   const noResponse = u.from !== 'default' && u.from !== 'entry' && u.x < 1
   const push = base * x
   const asp = sku?.asp ?? planRow?.asp ?? 0
-  return { base, push, baseRev: base * asp, pushRev: push * asp, x, measuredX: u.x, xFrom: u.from, estimated: u.from !== 'sku', noResponse }
+  return { base, push, baseRev: base * asp, pushRev: push * asp, x, measuredX: u.x, xFrom: u.from, estimated: u.from !== 'sku', estimatedUplift: u.from === 'subcategory' || u.from === 'default', noResponse }
 }
 
 // Can stock support the push? RULE (exact):
@@ -141,7 +141,7 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
       supportedExtraUnits, potentialRev, potentialMargin, potential: potentialMargin ?? potentialRev, rankBasis: potentialMargin != null ? 'margin' : 'revenue', atRisk,
       sku: r.sku, product: r.product, productName: sku.name || r.name, subCategory: r.subCategory, category: r.category, source: r.source,
       label: skuLabel({ sku: r.sku, name: sku.name || r.name, subCategory: r.subCategory }),
-      baseUnits: p.base, pushUnits: p.push, baseRev: p.baseRev, pushRev: p.pushRev, gainRev: p.pushRev - p.baseRev, x: p.x, measuredX: p.measuredX, noResponse: p.noResponse, xFrom: p.xFrom, estimated: p.estimated,
+      baseUnits: p.base, pushUnits: p.push, baseRev: p.baseRev, pushRev: p.pushRev, gainRev: p.pushRev - p.baseRev, x: p.x, measuredX: p.measuredX, noResponse: p.noResponse, xFrom: p.xFrom, estimated: p.estimated, estimatedUplift: p.estimatedUplift,
       stockPlusInbound: sup.stockPlusInbound, inbound: sup.inbound, support: { status: sup.status, runsOut: sup.runsOut },
       lastPushX: sku.lastPush?.x ?? null, lastPush: sku.lastPush ?? null,
       cm1Pct, list, reasons, entry, notForSale: !!r.notForSale,
