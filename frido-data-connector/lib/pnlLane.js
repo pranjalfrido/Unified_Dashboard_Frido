@@ -10,7 +10,7 @@
 // deps: { getSummary(tab, start, end) → { summary, asOf, source }, access(tab) → { ok, text } , status(label) → done(), cogsNote(start, end) → the COGS basis sentence (optional) }
 import { PNL_ROW_METRICS, PNL_CHANNELS } from './metricRegistry.js';
 import { TABS } from './pnlTool.js';
-import { rowsFor, valuesOf, channelValues, productCard, compareCard, familyTable, monthsTable, projectionLine, periodName, fullPnlCard, altRows, compareLine } from './pnlProduct.js';
+import { rowsFor, valuesOf, channelValues, productCard, compareCard, familyTable, projectionLine, periodName, fullPnlCard, altRows, compareLine, blendedAnswer, sumValues } from './pnlProduct.js';
 import { previousPeriod } from './dateRange.js';
 import { cachedPnlNames } from './pnlCache.js';
 import { cachedCatalogProducts } from './productMatch.js';
@@ -33,6 +33,9 @@ const AGENT_WORDS = /\b(?:why|how come|explain|reason|because|cause|driver|drive
 // headline), not left to the agent's wording (rule 2j). The number = the P&L channel tab's ad spend (the Ads page's spend as
 // the P&L charges it to that channel). Platform questions ("Meta ad spend", "total ad spend") have no P&L channel and stay on the Ads page.
 const CHANNEL_PNL = new Set(['pnl', 'cm1', 'cm2', 'cogs', 'gross_margin', 'snd', 'ad_spend']);
+// "per unit" P&L metrics (30 Dec 2026): with no channel named they are blended across all channels, weighted by units
+const PER_UNIT_PNL = new Set(['snd', 'cogs', 'ad_spend', 'cm1', 'cm2']);
+const MULTI_MONTH = new Set(['last_n_months', 'months']);
 
 export function wantsLane(intent, question) {
   // Hinglish too ("November mein CM2 kyu gira?" is a why): the normalised words are checked as well (25 Dec 2026)
@@ -47,9 +50,16 @@ export function wantsLane(intent, question) {
   if (intent.channels?.length > 1) return null;
   const pt = intent.periodType;
   if (intent.period?.empty) return null;
-  const months = intent.period?.kind === 'last_n_months' ? intent.period.months : 0;
+  const months = MULTI_MONTH.has(intent.period?.kind) ? intent.period.months : 0;
   if (months > 3) return null;
   const lvl = intent.entity?.level;
+  // "Blended" = all channels combined, weighted by units; also the default for a "per unit" P&L metric with no channel named
+  const blended = !intent.channel && !intent.channels?.length && metrics.every(m => PNL_ROW_METRICS.includes(m) && m !== 'pnl')
+    && (!!intent.blended || (!!intent.perUnit && metrics.some(m => PER_UNIT_PNL.has(m))));
+  if (blended && (lvl === 'product' || lvl === 'category' || !lvl)) {
+    if (lvl === 'product' && intent.entity.several && intent.entity.names.length >= 10) return null;
+    return { kind: 'blended', blended: true, explicit: !!intent.blended, metrics, months, pt };
+  }
   if (lvl === 'product' || lvl === 'category') {
     // product sales volume with no channel named = all channels (the Sales page's sub-category table, lib/productMetric.js)
     if (!intent.channel && metrics.every(m => ['gross_revenue', 'gross_revenue_ex_gst', 'units', 'orders'].includes(m))) return null;
@@ -79,6 +89,7 @@ function monthRanges(period) {
 export async function pnlLaneAnswer(intent, question, deps) {
   const want = wantsLane(intent, question);
   if (!want) return null;
+  if (want.blended) return blendedLane(intent, want, deps);
   const tab = TABS[want.channel];
   if (!tab) return null;
   const acc = deps.access(tab);
@@ -108,17 +119,22 @@ export async function pnlLaneAnswer(intent, question, deps) {
       return null;
     };
     const aliasNote = () => aliases.map(a => `${CHANNEL_LABEL[want.channel]} lists this product as "${a}".`);
+    const rowsOrAlt = (summary, ent, al) => { const rows = rowsFor(summary, ent); if (rows.length) return rows; const alt = altRows(summary, ent); return alt.alias ? alt.rows : []; };
     const missing = async (period) => noRow(entity, want.channel, period, notes, altRows((await deps.getSummary(tab, period.start, period.end)).summary, entity).related);
     if (want.kind === 'months') {
+      // each month, then the months combined, with the change (30 Dec 2026: "oct nov" answered October only)
       const ranges = monthRanges(period);
       const months = [];
       // a month the page code cannot read as the page shows it (older data shape, lib/pnlHeadless.js misreadCheck) is shown as
       // "—" with one line saying so; the other months stay (23 Dec 2026)
       for (const r of ranges) {
-        try { const g = await deps.getSummary(tab, r.start, r.end); months.push({ ...r, values: valuesFor(g.summary, entity) }); }
+        try { const g = await deps.getSummary(tab, r.start, r.end); months.push({ ...r, toDate: r.end === istDates().yesterday && period.toDate, raw: entity ? rowsOrAlt(g.summary, entity, aliases) : null, values: valuesFor(g.summary, entity), asOf: g.asOf }); }
         catch (e) { if (e?.code !== 'PNL_MISREAD') throw e; months.push({ ...r, values: null }); notes.push(`${periodName(r.start, r.end)}: can't be read from the data as the P&L page shows it (older data), so it is left blank.`); }
       }
-      // "last N months" = N complete months; this month to date as a separate row only when it has data (within the budget)
+      const ok = months.filter(m => m.values);
+      if (!ok.length) return missing(period);
+      const combinedValues = entity ? valuesOf(ok.flatMap(m => m.raw || [])) : sumValues(ok.map(m => m.values));
+      // "last N months" = N complete months; this month to date is shown as a separate row only when it has data (within the budget)
       let mtd = null;
       const d = deps.dates || istDates();
       if (period.kind === 'last_n_months' && d.yesterday >= d.month_start) {
@@ -126,8 +142,9 @@ export async function pnlLaneAnswer(intent, question, deps) {
         const v = g ? valuesFor(g.summary, entity) : null;
         if (v && (Number(v.gross) > 0 || Number(v.units) > 0 || Number(v.net) > 0)) mtd = { start: d.month_start, end: d.yesterday, values: v };
       }
-      const t = monthsTable({ months, entity, channel: want.channel, metrics: want.metrics, mtd });
-      return t ? { ...t, text: notes.length ? t.text.replace('\n\n', `\n${notes.join('\n')}\n\n`) : t.text, meta: { kind: 'pnl_months', tab, n: months.length } } : null;
+      const t = blendedAnswer({ entity, metrics: want.metrics, perUnit: !!intent.perUnit, channel: want.channel, months: months.map(m => ({ ...m, byChannel: m.values ? [{ channel: want.channel, values: m.values }] : [] })),
+        combined: { start: ok[0].start, end: ok[ok.length - 1].end, values: combinedValues, byChannel: [{ channel: want.channel, values: combinedValues }] }, mtd, notes: [...aliasNote(), ...notes], asOf: ok[ok.length - 1].asOf });
+      return t ? { ...t, meta: { kind: 'pnl_months', tab, n: months.length } } : null;
     }
     if (intent.comparison) {
       const { current, previous } = intent.comparison;
@@ -196,4 +213,77 @@ export async function pnlComparePrerun(intent, question, deps) {
   if (!cur || !prev) return null;
   const c = compareCard({ cur, prev, entity, channel, current: { ...current, days: intent.comparison.days }, previous: { ...previous, days: intent.comparison.previousDays }, metrics, asOf: a.asOf, prevAsOf: b.asOf });
   return { text: c.text };
+}
+
+// ── Blended (30 Dec 2026, live WhatsApp "Blended S&d cost per unit for lapdesk pillow for oct nov"): the product / category / company
+// on EVERY channel tab, combined: Σ ÷ Σ over the rows (each channel counts by its units), the blended number first, then each channel.
+// Several months: each month, then the months combined, with the change. A channel tab this person may not open is left out and
+// named; no channel at all → the refusal. Each channel's row is that tab's own Financial View row (the product drawer).
+const BLEND_ORDER = PNL_CHANNELS;
+async function blendedLane(intent, want, deps) {
+  const entity = intent.entity && ['product', 'category'].includes(intent.entity.level) ? intent.entity : null;
+  const notes = [];
+  const allowed = [], denied = [];
+  let refusal = null;
+  for (const ch of BLEND_ORDER) {
+    const tab = TABS[ch];
+    if (!tab || allowed.some(a => a.tab === tab)) continue;
+    const acc = deps.access(tab);
+    if (acc.ok) allowed.push({ ch, tab }); else { denied.push(ch); refusal = refusal || acc.text || acc.message; }
+  }
+  if (!allowed.length) return { denied: true, text: refusal };
+  let period = intent.period;
+  if (!period) {
+    const d = istDates();
+    period = { kind: 'mtd', start: d.month_start, end: d.yesterday, label: 'this month' };
+    if (period.start > period.end) return null;
+    notes.push(`No period named: showing this month (${periodName(period.start, period.end)}). Ask "last month" or a month for another period.`);
+  }
+  if (!want.explicit) notes.push(`Channel not named: blended across all channels (each channel counts by its units). Ask "D2C?" (or any channel) for one channel.`);
+  // the periods: each month of a multi-month ask; the two sides of a comparison; else the one period
+  const c = intent.comparison;
+  const ranges = c ? [{ start: c.previous.start, end: c.previous.end }, { start: c.current.start, end: c.current.end }]
+    : MULTI_MONTH.has(period.kind) || (period.kind === 'range' && monthRanges(period).length > 1 && period.start.endsWith('-01')) ? monthRanges(period) : [{ start: period.start, end: period.end }];
+  const done = deps.status?.('Reading every channel\'s P&L');
+  try {
+    const months = [];
+    let asOf = null;
+    for (const r of ranges) {
+      const byChannel = [];
+      const rows = [];
+      for (const { ch, tab } of allowed) {
+        let g;
+        try { g = await deps.getSummary(tab, r.start, r.end); } catch (e) { if (e?.code === 'PNL_MISREAD') { notes.push(`${CHANNEL_LABEL[ch]} ${periodName(r.start, r.end)}: can't be read from the data as the P&L page shows it (older data), so it is left out.`); continue; } throw e; }
+        asOf = g.asOf || asOf;
+        if (entity) {
+          let rs = rowsFor(g.summary, entity);
+          if (!rs.length) { const alt = altRows(g.summary, entity); if (alt.alias) rs = alt.rows; }
+          if (!rs.length) continue;
+          rows.push(...rs.map(x => ({ ...x, __ch: ch })));
+          byChannel.push({ channel: ch, values: valuesOf(rs), rows: rs });
+        } else {
+          const v = channelValues(g.summary);
+          if (v && (Number(v.units) > 0 || Number(v.net) > 0)) byChannel.push({ channel: ch, values: v });
+        }
+      }
+      const values = entity ? (rows.length ? valuesOf(rows) : null) : sumValues(byChannel.map(b => b.values));
+      months.push({ ...r, byChannel, rows, values, toDate: period.toDate && r.end === period.end });
+    }
+    if (!months.some(m => m.values)) {
+      const who = entity ? (entity.level === 'category' ? `the ${entity.name} category` : entity.name) : 'any channel';
+      return { text: [`**No P&L row for ${who} on any channel in ${periodName(period.start, period.end)}** — no channel tab of the P&L page shows sales mapped to it in that period, so there are no numbers for it.`, ...notes, '', 'Source: P&L → every channel tab → Financial View.'].join('\n'), tableKeys: [], meta: { kind: 'pnl_no_row' } };
+    }
+    let combined = null;
+    if (months.length > 1 && !c) {
+      const byCh = new Map();
+      for (const m of months) for (const b of m.byChannel) { const x = byCh.get(b.channel) || { channel: b.channel, rows: [], vals: [] }; if (b.rows) x.rows.push(...b.rows); x.vals.push(b.values); byCh.set(b.channel, x); }
+      const byChannel = [...byCh.values()].map(x => ({ channel: x.channel, values: entity ? valuesOf(x.rows) : sumValues(x.vals) }));
+      combined = { start: months[0].start, end: months[months.length - 1].end, byChannel, values: entity ? valuesOf(months.flatMap(m => m.rows)) : sumValues(byChannel.map(b => b.values)) };
+    }
+    const excluded = denied.length ? [`Not included (no access to their P&L tab): ${denied.map(ch => CHANNEL_LABEL[ch] || ch).join(', ')}.`] : [];
+    // a comparison: the later period is the headline, both shown month by month with the change (no combined figure)
+    const t = blendedAnswer({ entity, metrics: want.metrics, perUnit: !!intent.perUnit, channel: null, months, combined, compare: !!c, notes, excluded, asOf });
+    if (!t) return null;
+    return { ...t, meta: { kind: `pnl_blended_${entity ? entity.level : 'company'}`, tabs: allowed.length, n: months.length } };
+  } finally { done?.(); }
 }

@@ -117,6 +117,58 @@ function monthTwoDigitYear(t, today) {
   return yy >= 20 && yy <= today.getUTCFullYear() % 100 ? m : null;
 }
 
+// Rule 3b: a run of month names joined by separators only. "to / - / till / until / through" between two months is a range;
+// spaces, commas, "&", "+", "/" and "and" make a list, which must be consecutive months. Years: a 4-digit year (or 'YY) on a
+// month is kept; otherwise the last month is the latest one not in the future and each earlier month comes before it.
+const MON_ALT = MONTH_RE.replace('(jan', '(?:jan');
+const MM_YEAR = "(?:\\s*(?:'\\d{2}|\\d{4})(?![\\d/:.]))?";
+const MM_SEP = '(?:\\s*(?:,|&|\\+|/|-|\\band\\b|\\bto\\b|\\btill\\b|\\buntil\\b|\\bthrough\\b|\\bthru\\b)\\s*(?:and\\s+)?|\\s+)';
+const MM_RUN = new RegExp(`(?:\\bfrom\\s+)?${MON_ALT}${MM_YEAR}(?:${MM_SEP}${MON_ALT}${MM_YEAR})+`, 'g');
+const MM_TOKEN = new RegExp(`${MONTH_RE}(?:\\s*('\\d{2}|\\d{4})(?![\\d/:.]))?|(\\bto\\b|\\btill\\b|\\buntil\\b|\\bthrough\\b|\\bthru\\b|-)`, 'g');
+function multiMonth(t, today) {
+  MM_RUN.lastIndex = 0;
+  let run;
+  while ((run = MM_RUN.exec(t))) {
+    const toks = [];
+    let rangeSep = false;
+    MM_TOKEN.lastIndex = 0;
+    let k;
+    while ((k = MM_TOKEN.exec(run[0]))) {
+      if (k[3]) { if (toks.length) rangeSep = true; continue; }
+      const yr = k[2] ? Number(k[2].startsWith("'") ? '20' + k[2].slice(1) : k[2]) : null;
+      toks.push({ m: monthIdx(k[1]), y: yr, range: rangeSep });
+      rangeSep = false;
+    }
+    if (toks.length < 2) continue;
+    // "may" is also a verb: "may" at either end of the run, with no year, counts only after "in / for / of / during / from"
+    const mayEnd = (toks[0].m === 4 || toks[toks.length - 1].m === 4) && !toks.some(x => x.y);
+    if (mayEnd && !/\b(?:in|for|of|during|from)\s+[a-z]+\s*(?:,|&|and|to|-)?\s*may\b|\b(?:in|for|of|during|from)\s+may\b/.test(t)) continue;
+    // years from the last month back
+    const last = toks[toks.length - 1];
+    let y = last.y ?? (ymd(today.getUTCFullYear(), last.m, 1) > today ? today.getUTCFullYear() - 1 : today.getUTCFullYear());
+    const months = [{ y, m: last.m }];
+    let ok = true;
+    for (let i = toks.length - 2; i >= 0; i--) {
+      const a = toks[i], b = toks[i + 1], next = months[0];
+      const ay = a.y ?? (a.m < next.m ? next.y : a.m === next.m ? null : next.y - 1);
+      if (ay == null) { ok = false; break; }
+      const gap = (next.y * 12 + next.m) - (ay * 12 + a.m);
+      if (b.range) { if (gap < 1 || gap > 11) { ok = false; break; } for (let g = gap - 1; g >= 1; g--) { const v = ay * 12 + a.m + g; months.unshift({ y: Math.floor(v / 12), m: v % 12 }); } }
+      else if (gap !== 1) { ok = false; break; }
+      months.unshift({ y: ay, m: a.m });
+    }
+    if (!ok || months.length < 2 || months.length > 12) continue;
+    const first = months[0], end = months[months.length - 1];
+    const s = ymd(first.y, first.m, 1);
+    if (s > today) continue;
+    const cur = end.y === today.getUTCFullYear() && end.m === today.getUTCMonth();
+    const e = cur ? addDays(today, -1) : monthEnd(end.y, end.m);
+    if (end.y * 12 + end.m > today.getUTCFullYear() * 12 + today.getUTCMonth()) continue;
+    return mk('months', s, e, run[0].trim(), { months: months.length, ...(cur ? { toDate: true } : {}) });
+  }
+  return null;
+}
+
 // Item B12 (24 Dec 2026), broad wrapper over the resolver below:
 //  (a) "A vs B" with two explicit periods the rules below do not pair ("1 to 11 Dec 2026 vs 20 to 30 Nov" kept only the first
 //      range, test row 313): each side is resolved on its own and the later one is the current period.
@@ -179,6 +231,19 @@ function resolveCore(text, now = nowInstant()) {
     if (a && b && a > b && !m[3]) a = parseDay(m[1], m[2], String(b.getUTCFullYear() - 1), today);
     if (a && b) return mk('range', a, b, m[0].trim());
   }
+
+  // 3a. "Oct 1 to Nov 15", "Nov 25 - Dec 3, 2026": month-first days on both sides (30 Dec 2026: it gave 1 Oct only).
+  if ((m = t.match(new RegExp(`${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:to|-|till|until|through)\\s*${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s*(\\d{4}))?(?!\\d)`)))) {
+    const b = parseDay(m[4], m[3], m[5], today);
+    let a = b ? parseDay(m[2], m[1], m[5] || String(b.getUTCFullYear()), today) : null;
+    if (a && b && a > b && !m[5]) a = parseDay(m[2], m[1], String(b.getUTCFullYear() - 1), today);
+    if (a && b && a <= b) return mk('range', a, b, m[0].trim());
+  }
+  // 3b. Several named months (30 Dec 2026, live WhatsApp: "… for oct nov" answered October only): a range ("oct to dec",
+  // "oct-dec", "from Oct till Dec 2026") or a list of consecutive months ("oct nov", "oct and nov", "sep, oct & nov") is ONE
+  // period of whole months, kind 'months' with months = N. The current month as the last one runs to yesterday, as "this month"
+  // does. Not a comparison: "oct vs nov" stays rule 4. A list with a gap ("aug and oct") is left to the rules below.
+  { const mm = multiMonth(t, today); if (mm) return mm; }
 
   // 4. Comparisons of named months: "Nov vs Oct", "October vs September 2026", "Nov 2026 compared to Oct".
   if ((m = t.match(new RegExp(`${MONTH_RE}(?:\\s+'?(\\d{4}|\\d{2}))?\\s*(?:vs\\.?|versus|v/s|compared (?:to|with)|against)\\s*${MONTH_RE}(?:\\s+'?(\\d{4}|\\d{2}))?`)))) {

@@ -36,6 +36,8 @@ const show = (q, r) => { if (SHOW) console.log(`\n### ${q}\n${r?.text}\n${JSON.s
 const { formatRupees, indianInt } = await import('../lib/format.js');
 const R = n => formatRupees(n), PC = n => `${n.toFixed(1)}%`, X = n => `${n.toFixed(2)}x`;
 const row = async (tab, s, e, sc) => (await getSummary(tab, s, e)).summary.fvRows.find(r => r.sc === sc);
+// a table row's cells by column name: col(text, 'Oct 2026', 'CM2 %') (the first table whose header has that column)
+const col = (text, label, name) => { const lines = text.split('\n'); const hi = lines.findIndex(l => l.startsWith('| ') && l.split(' | ').map(c => c.replace(/[|*]/g, '').trim()).includes(name)); if (hi < 0) return null; const hs = lines[hi].split(' | ').map(c => c.replace(/[|*]/g, '').trim()); const c = cell(lines.slice(hi).join('\n'), label); return c ? c[hs.indexOf(name) - 1] : null; };
 const cell = (text, label) => { const m = new RegExp(`^\\| \\**${label.replace(/[%()]/g, '\\$&')}\\** \\| (.*) \\|$`, 'm').exec(text); return m ? m[1].split(' | ').map(c => c.replace(/\*/g, '').trim()) : null; };
 const has = (text, ...parts) => parts.every(p => text.includes(p));
 
@@ -69,7 +71,8 @@ const qa = 'Posture corrector pro D2C ROAS last month';
       let x = null; try { x = await row('shopify', s, e, 'Orthotics Posture Corrector Pro'); } catch (err) { if (err?.code !== 'PNL_MISREAD') throw err; }
       const c = cell(m3.text, mon);
       if (!x) { ok(c && c.every(v => v === '—') && new RegExp(`${mon}: can't be read from the data`).test(m3.text), `"last 3 months" ${mon} misread payload = blank row + note (${c})`); continue; }
-      ok(c && c[1] === R(x.cm2) && c[0] === (x.cm2Pct == null ? '—' : PC(x.cm2Pct)), `"last 3 months" ${mon} = page row (${c})`);
+      const got = [col(m3.text, mon, 'CM2 %'), col(m3.text, mon, 'CM2')];
+      ok(got[1] === R(x.cm2) && got[0] === (x.cm2Pct == null ? '—' : PC(x.cm2Pct)), `"last 3 months" ${mon} = page row (${got})`);
     }
   }
 }
@@ -84,7 +87,7 @@ const qa = 'Posture corrector pro D2C ROAS last month';
   if (r) {
     show(q, r);
     ok(/^\| Sep 2026 \|/m.test(r.text) && /^\| Nov 2026 \|/m.test(r.text) && !/^\| Dec 2026 \|/m.test(r.text), '(a2) the 3 complete months Sep–Nov');
-    ok(/^\| 1–14 Dec 2026 \(month to date\) \|/m.test(r.text) && /The last 3 complete months; 1–14 Dec 2026 is month to date, shown separately\./.test(r.text), `(a2) MTD row apart + note: ${r.text}`);
+    ok(/^\| 1–14 Dec 2026 \(month to date\) \|/m.test(r.text) && /The last 3 complete months; 1–14 Dec 2026 is month to date, shown separately \(not in the combined figure\)\./.test(r.text), `(a2) MTD row apart + note: ${r.text}`);
     ok(!/Dec/.test(r.text.split('\n')[0]), '(a2) the headline compares complete months only');
     const empty = { ...deps, dates, getSummary: async (tab, s, e) => (s === '2026-12-01' ? { summary: { fvRows: [] }, asOf: null, source: 'saved' } : getSummary(tab, s, e)) };
     const r2 = await pnlLaneAnswer(P(q), q, empty);

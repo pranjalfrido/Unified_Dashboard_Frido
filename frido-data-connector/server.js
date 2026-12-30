@@ -916,7 +916,7 @@ async function handleChat(req, res, inject = null) {
         const laneTiming = T.finish({ path: 'pnl_lane', kind: lane.meta?.kind || (lane.denied ? 'denied' : null), ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_pnl_lane', allowed: !lane.denied, kind: lane.meta?.kind || null, tab: lane.meta?.tab || null, source: lane.meta?.source || lane.meta?.sources || null, intent: intentLog(intent) });
         if (laneTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...laneTiming });
-        out.send(200, { text: lane.text, sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        out.send(200, { text: lane.text, ...(lane.waText ? { waText: lane.waText } : {}), sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
     }
