@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple, ChartLineUp } from '@phosphor-icons/react'
+import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple, ChartLineUp, Boat } from '@phosphor-icons/react'
 import NavAIIcon from './ask/NavAIIcon.jsx'
 import FeedbackProvider from './feedback/FeedbackProvider.jsx'
 import { useFeedback } from './feedback/feedbackCtx.js'
@@ -46,6 +46,7 @@ import CustomerSupportPage, { ExportMenu as CsExportMenu } from './CustomerSuppo
 import AgentActivityPage from './AgentActivityPage.jsx'
 import UsageAnalyticsPage from './UsageAnalyticsPage.jsx'
 import PurchaseLedgerPage from './PurchaseLedgerPage.jsx'
+import ImportOrdersPage from './importOrders/ImportOrdersPage.jsx'
 import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
 import { publishPhoneHeaderExtras } from './shell/phoneHeaderExtras.js'
@@ -3967,7 +3968,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
 // "All pages") and a launcher with every other page. Only pages this user may open are passed in,
 // with the same rules as the Sidebar (main pages) and as the pages themselves (tools).
 const NAV_ICONS = { overview: SquaresFour, sales: ChartBar, pnl: TrendUp, inventory: Cube, logistics: Truck, customer: Users, ads: PlayCircle, documents: FileText, ask: NavAIIcon, feedback: Tray,
-  notifications: Bell, cogs: Coins, 'courier-allocation': Path, 'cn-received': Receipt, 'logistics-ledger': Receipt, 'logistics-cn': Receipt, 'purchase-ledger': ShoppingCart, 'packaging-bom': Package, 'usage-analytics': ChartLineUp }
+  notifications: Bell, cogs: Coins, 'courier-allocation': Path, 'cn-received': Receipt, 'logistics-ledger': Receipt, 'logistics-cn': Receipt, 'purchase-ledger': ShoppingCart, 'import-orders': Boat, 'packaging-bom': Package, 'usage-analytics': ChartLineUp }
 function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, theme, setTheme, onSignOut, canProductCost }) {
   const fbk = useFeedback()
   const can = id => {
@@ -3984,6 +3985,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
     if (id === 'logistics-ledger') return hasDocSubAccess(allowedTabs, 'logistics-ledger')
     if (id === 'logistics-cn') return hasDocSubAccess(allowedTabs, 'logistics-cn')
     if (id === 'purchase-ledger') return hasDocSubAccess(allowedTabs, 'purchase-ledger')
+    if (id === 'import-orders') return hasDocSubAccess(allowedTabs, 'import-orders')
     if (id === 'packaging-bom') return hasDocSubAccess(allowedTabs, 'packaging-bom')
     if (id === 'documents') return hasDocsAccess(allowedTabs)
     return allowedTabs.includes(id)
@@ -5359,7 +5361,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   // Live users (admins only): "Live users (N)" in the phone ⋯ menu opens this sheet.
   const [liveOpen, setLiveOpen] = useState(false)
   const liveCount = useLiveCount(isAdmin)
-  const titles = { overview: 'Overview', sales: 'Sales Analytics', pnl: 'P&L Analytics', ads: 'Ads Analytics', intelligence: 'Intelligence', logistics: 'Performance Analytics', 'logistics-cost': 'Cost Analytics', 'courier-allocation': 'Courier Allocation', 'cn-received': 'CN Received', inventory: 'Inventory, Sales & Allocation', customer: 'Customer Intelligence', 'customer-support': 'Customer Support', documents: 'Documents', cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'logistics-cn': 'Logistics Credit Notes', feedback: 'Feedback' }
+  const titles = { overview: 'Overview', sales: 'Sales Analytics', pnl: 'P&L Analytics', ads: 'Ads Analytics', intelligence: 'Intelligence', logistics: 'Performance Analytics', 'logistics-cost': 'Cost Analytics', 'courier-allocation': 'Courier Allocation', 'cn-received': 'CN Received', inventory: 'Inventory, Sales & Allocation', customer: 'Customer Intelligence', 'customer-support': 'Customer Support', documents: 'Documents', cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'logistics-cn': 'Logistics Credit Notes', 'import-orders': 'Import Orders', feedback: 'Feedback' }
   const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward', incoming: 'POs' }
   const salesChannelLabel = TABS.find(t => t.id === salesActiveTab)?.label || 'Sales Analytics'
   const adsTitle = page === 'ads' ? (adsSelPlatform ? `${adsSelPlatform} Ads Analytics` : 'Overview') : null
@@ -5618,7 +5620,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
     }
     // Every other screen (Documents, NavAI, the internal tools …): the same header,
     // ‹ back for the tools opened from another page, a date pill where the page has a date range.
-    const back = { cogs: 'documents', 'logistics-ledger': 'documents', 'logistics-cn': 'documents', 'purchase-ledger': 'documents', 'packaging-bom': 'documents', 'courier-allocation': 'logistics-cost', 'cn-received': 'logistics-cost', notifications: 'documents' }[page]
+    const back = { cogs: 'documents', 'logistics-ledger': 'documents', 'logistics-cn': 'documents', 'purchase-ledger': 'documents', 'import-orders': 'documents', 'packaging-bom': 'documents', 'courier-allocation': 'logistics-cost', 'cn-received': 'logistics-cost', notifications: 'documents' }[page]
     const backLabels = { documents: 'Documents', 'logistics-cost': 'Logistics cost', sales: 'Sales' }
     const phoneTitles = { ...titles, ask: 'NavAI', 'purchase-ledger': 'Purchase Ledger', 'packaging-bom': 'Packaging BOM' }
     const hasDate = ['intelligence'].includes(page)
@@ -5669,7 +5671,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       <LivePill isAdmin={isAdmin} />
       <FeedbackHeaderButtons />
       <AlertsBell alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
-      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'target-plan' && page !== 'usage-analytics' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
+      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'import-orders' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'target-plan' && page !== 'usage-analytics' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
         <div className="tnav-right">
           <div style={{ opacity: dateBlurred ? 0.35 : 1, pointerEvents: dateBlurred ? 'none' : 'auto', transition: 'opacity 0.2s', position: 'relative' }} title={dateBlurred ? 'Segments & RFM: the 12 months up to the end date (the start date is not used)' : undefined}>
             <DateRangePicker filters={filters} setFilters={setFilters}
@@ -21441,7 +21443,7 @@ function ScheduledEmailsPage({ onBack }) {
 }
 
 // v2 (new desktop layout): line icons like the sidebar and a three-column grid; phone / tablet / old layout keep the emoji cards.
-const DOC_LINE_ICONS = { cogs: Coins, 'logistics-ledger': Truck, 'logistics-cn': Calculator, 'purchase-ledger': Receipt, 'packaging-bom': Package, 'scheduled-emails': EnvelopeSimple, notifications: Bell }
+const DOC_LINE_ICONS = { cogs: Coins, 'logistics-ledger': Truck, 'logistics-cn': Calculator, 'purchase-ledger': Receipt, 'import-orders': Boat, 'packaging-bom': Package, 'scheduled-emails': EnvelopeSimple, notifications: Bell }
 function DocumentsPage({ setPage, isAdmin, allowedTabs, v2 = false }) {
   const docs = [
     {
@@ -21467,6 +21469,12 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs, v2 = false }) {
       title: 'Purchase Ledger',
       description: 'Upload domestic, import & packaging purchase data.',
       icon: '🧾',
+    },
+    {
+      id: 'import-orders',
+      title: 'Import Orders',
+      description: 'Track import orders, shipments, BOE and inward, SKU by SKU.',
+      icon: '🚢',
     },
     {
       id: 'packaging-bom',
@@ -21519,7 +21527,7 @@ const SALES_KEYS = ['sales:all','sales:shopify','sales:ebo','sales:amazon','sale
 const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred']
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
-const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:packaging-bom']
+const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:import-orders', 'documents:packaging-bom']
 const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'customer:agent-activity', 'documents', ...DOCS_KEYS]
 const permKeyToPage = {
   'logistics': 'logistics',
@@ -21528,7 +21536,7 @@ const permKeyToPage = {
   'customer:support': 'customer-support',
   'customer:agent-activity': 'agent-activity',
   'documents:cogs': 'cogs', 'documents:logistics-ledger': 'logistics-ledger', 'documents:logistics-cn': 'logistics-cn',
-  'documents:purchase-ledger': 'purchase-ledger', 'documents:packaging-bom': 'packaging-bom',
+  'documents:purchase-ledger': 'purchase-ledger', 'documents:import-orders': 'import-orders', 'documents:packaging-bom': 'packaging-bom',
   ...Object.fromEntries(SALES_KEYS.map(k => [k, 'sales'])),
   ...Object.fromEntries(ADS_KEYS.map(k => [k, 'ads'])),
   ...Object.fromEntries(PNL_KEYS.map(k => [k, 'pnl'])),
@@ -21809,6 +21817,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'logistics-ledger' ? hasDocSubAccess(allowedTabs, 'logistics-ledger') :
       page === 'logistics-cn' ? hasDocSubAccess(allowedTabs, 'logistics-cn') :
       page === 'purchase-ledger' ? hasDocSubAccess(allowedTabs, 'purchase-ledger') :
+      page === 'import-orders' ? hasDocSubAccess(allowedTabs, 'import-orders') :
       page === 'packaging-bom' ? hasDocSubAccess(allowedTabs, 'packaging-bom') :
       page === 'documents' ? hasDocsAccess(allowedTabs) :
       page === 'notifications' ? !!session?.user?.id :
@@ -22819,7 +22828,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Feedback: what the person is looking at (read when the form opens) and how an admin re-opens it.
   const fbk = useFeedback()
   useEffect(() => {
-    const labels = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', logistics: 'Logistics', 'logistics-cost': 'Logistics cost', 'courier-allocation': 'Courier allocation', 'cn-received': 'CN received', inventory: 'Inventory', customer: 'Customer', 'customer-support': 'Customer support', documents: 'Documents', ask: 'NavAI', profile: 'Profile', cogs: 'COGS ledger', 'logistics-ledger': 'Logistics bill ledger', 'logistics-cn': 'Logistics credit notes', 'purchase-ledger': 'Purchase ledger', 'packaging-bom': 'Packaging BOM', feedback: 'Feedback' }
+    const labels = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', logistics: 'Logistics', 'logistics-cost': 'Logistics cost', 'courier-allocation': 'Courier allocation', 'cn-received': 'CN received', inventory: 'Inventory', customer: 'Customer', 'customer-support': 'Customer support', documents: 'Documents', ask: 'NavAI', profile: 'Profile', cogs: 'COGS ledger', 'logistics-ledger': 'Logistics bill ledger', 'logistics-cn': 'Logistics credit notes', 'purchase-ledger': 'Purchase ledger', 'import-orders': 'Import orders', 'packaging-bom': 'Packaging BOM', feedback: 'Feedback' }
     const channel = page === 'sales' ? (TABS.find(t => t.id === activeTab)?.label || activeTab)
       : page === 'pnl' ? pnlActiveTab : page === 'ads' ? (adsSelPlatform || 'All') : page === 'inventory' ? (invTab === 'sales' ? 'Sales & Allocation' : invTab === 'inward' ? 'Inward' : invTab === 'incoming' ? 'POs' : 'Inventory Health') : ''
     const extra = {}
@@ -22964,7 +22973,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
-        <LoadingOverlay loading={(loading || fetchPending) && !((newShell || !bpShell.isDesktop) && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'target-plan' && page !== 'scheduled-emails' && page !== 'notifications'} />
+        <LoadingOverlay loading={(loading || fetchPending) && !((newShell || !bpShell.isDesktop) && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'import-orders' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'target-plan' && page !== 'scheduled-emails' && page !== 'notifications'} />
         {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => refetchMain(true)} detail={error} /></div>}
         {error && !bpShell.isDesktop && data && (
           <div style={{ margin: '12px 12px 0' }}>
@@ -22992,7 +23001,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {!data && !loading && !fetchPending && !mainNotYetAsked && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && page !== 'target-plan' && page !== 'usage-analytics' && (
+          {!data && !loading && !fetchPending && !mainNotYetAsked && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'import-orders' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && page !== 'target-plan' && page !== 'usage-analytics' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
               <div style={{ width: 64, height: 64, borderRadius: 18, background: C.acl, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📊</div>
               <div style={{ textAlign: 'center' }}>
@@ -23125,6 +23134,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'purchase-ledger' && (
             <div className="page-scroll">
               <PurchaseLedgerPage onBack={() => goTo('documents')} />
+            </div>
+          )}
+          {page === 'import-orders' && (
+            <div className="page-scroll">
+              <ImportOrdersPage onBack={() => goTo('documents')} />
             </div>
           )}
           {page === 'packaging-bom' && (
