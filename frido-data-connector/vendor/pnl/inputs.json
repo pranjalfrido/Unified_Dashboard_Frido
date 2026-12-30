@@ -1,6 +1,6 @@
 {
  "ref": "origin/main",
- "commit": "9980e27de86b39e8d328b47b6bee4362ec50443c",
+ "commit": "21f712c68f1589317aad0246673ebe08f2ac0930",
  "inputs": [
   {
    "path": "api/_d2cNet.js",
@@ -68,7 +68,7 @@
   },
   {
    "path": "src/dataStatus.js",
-   "blob": "2f4886ea481a6e3a98fa2bed875cd2605109642d"
+   "blob": "5e9fdcc98d2ebd98ca187c9bbf52810b0b7710e5"
   },
   {
    "path": "src/detailPhase.js",
@@ -96,7 +96,7 @@
   },
   {
    "path": "src/overview/desktop/SalesTrend.jsx",
-   "blob": "eb5d857f3d5f208e83c08d42c9ae6616cd4969b9"
+   "blob": "13d7e82e5440f9c96d46fee968a2ab92561717b0"
   },
   {
    "path": "src/overview/desktop/Spark.jsx",
@@ -144,7 +144,7 @@
   },
   {
    "path": "src/permissionTree.js",
-   "blob": "b2a67b6a38091deca967affc106b50ef9d670dbb"
+   "blob": "1e135a9069ecd9e22c370f526f79c2960de70473"
   },
   {
    "path": "src/pnl/B2BCostingCalculator.jsx",
@@ -156,7 +156,7 @@
   },
   {
    "path": "src/pnl/POApprovalChecker.jsx",
-   "blob": "10b88f66c99fa8a49d43d07ac9f4b77ae14e29e1"
+   "blob": "a721dae630f1b23a81a8a1348135bbd88df29200"
   },
   {
    "path": "src/pnl/PnLChannelTab.jsx",
@@ -172,15 +172,15 @@
   },
   {
    "path": "src/pnl/PnLPage.jsx",
-   "blob": "a5503bc03aa528bb3653c6edd6e243fa3b9e6651"
+   "blob": "6eb565c7704005e45e5baada6fba10291242a80d"
   },
   {
    "path": "src/pnl/PriceSimulator.jsx",
-   "blob": "6e149c83bed3b1c6a7b86a890f95d3d7656007bf"
+   "blob": "9b74e74c78cfe757b5103b4b8e17efa1e262a143"
   },
   {
    "path": "src/pnl/StorePnLTable.jsx",
-   "blob": "ccc6ca83be96c36acd525342435dd88379ee6438"
+   "blob": "85d1105669d860a982771fe503b49a07d83bc277"
   },
   {
    "path": "src/pnl/ToolIntro.jsx",
@@ -196,15 +196,15 @@
   },
   {
    "path": "src/pnl/desktop/PnLChannelTabV2.jsx",
-   "blob": "4287b597760d7c17aa122f9e97fb77bf41c88fde"
+   "blob": "0c4d1ea34947345bf57ee4288f78f75af1f93d22"
   },
   {
    "path": "src/pnl/desktop/PnLFrameV2.jsx",
-   "blob": "1fc1108fd27e9a6bd1be30b5acded73abf27db90"
+   "blob": "2264010b17db6f43dc4e459949c64544108a8eaa"
   },
   {
    "path": "src/pnl/desktop/PnLHeadlineV2.jsx",
-   "blob": "bc9027b49f2da662daebbd2cdc3bd58a92cdfe48"
+   "blob": "ee04cc89cda0a9cd9cb5f594a27a54b994600de7"
   },
   {
    "path": "src/pnl/desktop/PnLOverallV2.jsx",
@@ -212,7 +212,7 @@
   },
   {
    "path": "src/pnl/desktop/PnLProductTableV2.jsx",
-   "blob": "35d165fd18e2789815ae82055d2c84741ca929cf"
+   "blob": "8f2917363fa01cc885c9b784eb5e504e0c81938f"
   },
   {
    "path": "src/pnl/desktop/PnLWatchV2.jsx",
@@ -220,7 +220,7 @@
   },
   {
    "path": "src/pnl/desktop/pnlV2Data.js",
-   "blob": "9f48b56519696ea60cc04db02bb662321e65acb3"
+   "blob": "522315aaf152b33339d75c50ad9b70182d9c9eb7"
   },
   {
    "path": "src/pnl/desktop/sndPill.js",
@@ -228,7 +228,7 @@
   },
   {
    "path": "src/pnl/financialRows.js",
-   "blob": "53d81d05ff6ae2383872ddf24c391817fee84ed1"
+   "blob": "8434228bda3813e69b5b1e1d011fba8e3292aee0"
   },
   {
    "path": "src/pnl/kpiSummary.js",
@@ -248,7 +248,7 @@
   },
   {
    "path": "src/pnl/pnlUtils.js",
-   "blob": "b3a2caa42f7ecff2f52a99a748586650671d02ee"
+   "blob": "bbe0392d7a71cfefa12805336f77ff3e241c96cd"
   },
   {
    "path": "src/pnl/toolPhoneCss.js",
@@ -304,7 +304,7 @@
   },
   {
    "path": "src/responsive/MasterTrendCard.jsx",
-   "blob": "acd104bb1d3f7ba61f8e6e90dccb9fe637889c93"
+   "blob": "cc568be6e2d35a1bea5dc15c07e765e1676afddf"
   },
   {
    "path": "src/responsive/MobilePageHeader.jsx",
@@ -436,7 +436,7 @@
   },
   {
    "path": "src/shell/rupees.js",
-   "blob": "dee64e0db89da9cfb3cc44264ce6f5ee031ab45d"
+   "blob": "7b0bdadd2b0332e61a338f14f22947f8a992a1fc"
   },
   {
    "path": "src/shell/segCss.js",
@@ -464,11 +464,15 @@
   },
   {
    "path": "src/supabase.js",
-   "blob": "fa177e462e564aff5ad780c2d59688f4b2503b29"
+   "blob": "c014c85fdb25771e0b8f6f81ead962ac44d93074"
   },
   {
    "path": "src/theme.js",
    "blob": "4de9bfeb70add87654bff480936369e1305263d4"
+  },
+  {
+   "path": "src/track.js",
+   "blob": "f366b83c2723553f8ca423c843a02e239ae94e9c"
   },
   {
    "path": "src/unitsAsOrders.js",
@@ -476,7 +480,11 @@
   },
   {
    "path": "src/utils.js",
-   "blob": "2aac059f05a47adfa5eb316a5643529dd0e30987"
+   "blob": "58cfb3228263e434d5b9b944771306bf631e2c78"
+  },
+  {
+   "path": "src/viewTrack.js",
+   "blob": "3f8782440b7acef2a1d5eaf3081b4392e66397d2"
   }
  ]
 }

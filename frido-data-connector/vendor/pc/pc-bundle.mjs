@@ -1452,6 +1452,20 @@ import { BigQuery as BigQuery2 } from "@google-cloud/bigquery";
 // .pc-src/api/_bq.js
 import { BigQuery } from "@google-cloud/bigquery";
 
+// .pc-src/api/_intlFx.js
+var FX_TABLE = "`frido-429506.Frido_BigQuery.fx_usd_inr_daily`";
+var INTL_FX_CTES = `intl_fx AS (
+  SELECT FORMAT_DATE('%Y-%m', rate_date) AS mon, AVG(IF(rate_date = source_date, usd_inr, NULL)) AS usd
+  FROM (SELECT rate_date, source_date, ARRAY_AGG(usd_inr ORDER BY fetched_at DESC LIMIT 1)[OFFSET(0)] AS usd_inr FROM ${FX_TABLE} GROUP BY 1, 2)
+  GROUP BY 1 HAVING usd IS NOT NULL
+),
+intl_fx_edge AS (
+  SELECT MIN(mon) AS first_mon,
+    ARRAY_AGG(usd ORDER BY mon LIMIT 1)[OFFSET(0)] AS first_usd,
+    ARRAY_AGG(usd ORDER BY mon DESC LIMIT 1)[OFFSET(0)] AS last_usd
+  FROM intl_fx
+),`;
+
 // .pc-src/src/config/packagingVendorAliases.js
 var PACKAGING_VENDOR_ALIASES = [
   ["Asul Mg", "Asul Mg Creative Private Limited"]
