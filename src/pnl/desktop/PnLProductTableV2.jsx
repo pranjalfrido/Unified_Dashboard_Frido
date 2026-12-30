@@ -178,7 +178,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   })
 
   const getters = {
-    cat: r => r.cat, sc: r => r.sc, gross: r => r.gross, excRev: r => r.excRev, units: r => r.units, asp: r => r.asp,
+    cat: r => r.cat, sc: r => r.sc, gross: r => r.gross, excRev: r => r.excRev, units: r => r.units, grossUnits: r => r.grossUnits || r.units, asp: r => r.asp,
     returnPct: r => r.returnPct, net: r => r.net, spendPct: r => r.spendPct, roas: r => r.roas ?? -Infinity,
     cogsPct: r => r.cogsPct ?? -Infinity, gmPct: r => r.gmPct ?? -Infinity,
     sndPct: r => r.sndPct ?? -Infinity, cm1Pct: r => r.cm1Pct ?? -Infinity, cm2Pct: r => r.cm2Pct ?? -Infinity,
@@ -192,15 +192,15 @@ export default function ProductTableV2({ m: model, rowsRef }) {
 
   // ---- Total row: copied from PnLFinancialTable.jsx (same sums over the visible products) -----------
   const tot = filteredRows.reduce((s, r) => ({
-    gross: s.gross + r.gross, excRev: s.excRev + r.excRev, net: s.net + r.net, units: s.units + r.units,
+    gross: s.gross + r.gross, excRev: s.excRev + r.excRev, net: s.net + r.net, units: s.units + r.units, grossUnits: s.grossUnits + (r.grossUnits || r.units),
     totalReturnRev: s.totalReturnRev + r.totalReturnRev, spend: s.spend + (r.spend || 0),
     cogs: s.cogs + (r.anyCosted ? r.cogs : 0), netCovered: s.netCovered + (r.anyCosted ? r.netCovered : 0), anyCosted: s.anyCosted || r.anyCosted,
     snd: s.snd + (r.anySnd ? r.snd : 0), sndNetCovered: s.sndNetCovered + (r.anySnd ? r.sndNetCovered : 0), anySnd: s.anySnd || r.anySnd,
     cm1: s.cm1 + (r.cm1Covered ? r.cm1 : 0), cm1NetCovered: s.cm1NetCovered + (r.cm1Covered ? r.netCovered : 0), anyCm1: s.anyCm1 || r.cm1Covered,
     cm2: s.cm2 + (r.cm2Covered ? r.cm2 : 0), cm2NetCovered: s.cm2NetCovered + (r.cm2Covered ? r.netCovered : 0), anyCm2: s.anyCm2 || r.cm2Covered,
-  }), { gross: 0, excRev: 0, net: 0, units: 0, totalReturnRev: 0, spend: 0, cogs: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false, cm1: 0, cm1NetCovered: 0, anyCm1: false, cm2: 0, cm2NetCovered: 0, anyCm2: false })
+  }), { gross: 0, excRev: 0, net: 0, units: 0, grossUnits: 0, totalReturnRev: 0, spend: 0, cogs: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false, cm1: 0, cm1NetCovered: 0, anyCm1: false, cm2: 0, cm2NetCovered: 0, anyCm2: false })
   const totReturnPct = pctOf(tot.totalReturnRev, tot.gross)
-  const totAsp = tot.units > 0 ? tot.gross / tot.units : 0
+  const totAsp = tot.grossUnits > 0 ? tot.gross / tot.grossUnits : 0
   const visibleScSet = new Set(filteredRows.map(r => r.sc))
   const allSubCatKeys = new Set(Object.values(subCatData || {}).flatMap(scMap => Object.keys(scMap)))
   let unmatchedSpend = 0
@@ -230,12 +230,19 @@ export default function ProductTableV2({ m: model, rowsRef }) {
   const hdr = (short, full) => <span title={full}>{short}</span>
   const estMark = r => r.cogs != null && (failed || r.cogsEstimated) ? <span title="COGS estimated from ASP" style={{ color: AMBER }}>~</span> : null
 
+  // Offline only: `units` is already Sales − Credit Note (net), while `grossUnits` is Sales-only —
+  // every other channel's grossUnits falls back to units (pnlUtils.js's netRevenueOf), so this adds
+  // no column there. Sold Units (gross) replaces the old single "Units" column on Offline; Net Units
+  // sits next to it so the Credit Note qty is visible, same pairing as Gross/Net Revenue.
+  const isOffline = tab === 'offline'
   const ALL = [
-    { id: 'units', w: 62, label: hdr('Units', 'Units sold'), sortKey: 'units',
+    ...(isOffline ? [{ id: 'grossUnits', w: 68, label: hdr('Sold Units', 'Units sold (Sales orders only, before Credit Notes)'), sortKey: 'grossUnits',
+      row: r => fmtN(r.grossUnits || r.units), sku: sk => fmtN(sk.grossUnits || sk.units), total: () => fmtN(tot.grossUnits) }] : []),
+    { id: 'units', w: 62, label: isOffline ? hdr('Net Units', 'Units after Credit Notes (Sold Units − Credit Note qty)') : hdr('Units', 'Units sold'), sortKey: 'units',
       row: r => fmtN(r.units), sku: sk => fmtN(sk.units), total: () => fmtN(tot.units) },
-    { id: 'asp', w: 70, label: hdr('ASP', 'Average selling price (gross ÷ units)'), sortKey: 'asp',
+    { id: 'asp', w: 70, label: hdr('ASP', 'Average selling price (gross ÷ sold units)'), sortKey: 'asp',
       row: r => r.asp > 0 ? `₹${Math.round(r.asp).toLocaleString('en-IN')}` : dash,
-      sku: sk => sk.units > 0 ? `₹${Math.round(sk.gross / sk.units).toLocaleString('en-IN')}` : dash,
+      sku: sk => (sk.grossUnits || sk.units) > 0 ? `₹${Math.round(sk.gross / (sk.grossUnits || sk.units)).toLocaleString('en-IN')}` : dash,
       total: () => totAsp > 0 ? `₹${Math.round(totAsp).toLocaleString('en-IN')}` : '—' },
     { id: 'gross', w: 88, label: hdr('Gross', 'Gross revenue (Inc GST)'), sortKey: 'gross',
       row: r => fmt(r.gross), sku: sk => fmt(sk.gross), total: () => fmt(tot.gross) },
