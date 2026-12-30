@@ -18,6 +18,16 @@ import { tokens } from './productMatch.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "Nov 2026" for a whole month, "1–21 Dec 2026" for part of one, else "1 Nov – 15 Dec 2026"
+// Whole months: "Oct–Nov 2026", "Nov 2025–Jan 2026"; a last month still in progress ends "(Dec to 29th)"; anything else periodName
+export function monthsName(start, end, toDate = false) {
+  const s = new Date(`${start}T00:00:00Z`), e = new Date(`${end}T00:00:00Z`);
+  const eLast = new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() + 1, 0)).getUTCDate();
+  const sameM = s.getUTCFullYear() === e.getUTCFullYear() && s.getUTCMonth() === e.getUTCMonth();
+  if (sameM || s.getUTCDate() !== 1 || (e.getUTCDate() !== eLast && !toDate)) return periodName(start, end);
+  const sy = s.getUTCFullYear(), ey = e.getUTCFullYear();
+  const nth = d => `${d}${[11, 12, 13].includes(d % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] || 'th'}`;
+  return `${MON[s.getUTCMonth()]}${sy === ey ? '' : ` ${sy}`}–${MON[e.getUTCMonth()]} ${ey}${toDate && e.getUTCDate() !== eLast ? ` (${MON[e.getUTCMonth()]} to ${nth(e.getUTCDate())})` : ''}`;
+}
 export function periodName(start, end) {
   const s = new Date(`${start}T00:00:00Z`), e = new Date(`${end}T00:00:00Z`);
   const last = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 0)).getUTCDate();
@@ -66,21 +76,21 @@ function baseValues(rows) {
   if (!rows?.length) return null;
   if (rows.length === 1) {
     const r = rows[0];
-    return plausibleRatios({ units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnRev: r.totalReturnRev, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsUnits: r.anyCosted ? r.netUnits : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndPct: r.sndPct, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, spendPct: r.spendPct, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated });
+    return plausibleRatios({ units: r.units, asp: r.asp, gross: r.gross, excRev: r.excRev, net: r.net, returnRev: r.totalReturnRev, returnPct: r.returnPct, cogs: r.anyCosted ? r.cogs : null, cogsUnits: r.anyCosted ? r.netUnits : null, cogsPct: r.cogsPct, gm: r.gm, gmPct: r.gmPct, snd: r.anySnd ? r.snd : null, sndUnits: r.anySnd ? r.units : null, sndPct: r.sndPct, cm1Units: r.cm1Covered ? r.units : null, cm1: r.cm1, cm1Pct: r.cm1Pct, spend: r.spend, spendPct: r.spendPct, roas: r.roas, beRoas: r.cm1 > 0 ? r.excRev / r.cm1 : null, cm2: r.cm2, cm2Pct: r.cm2Pct, cogsEstimated: !!r.cogsEstimated });
   }
   const t = rows.reduce((s, r) => ({
     gross: s.gross + r.gross, excRev: s.excRev + r.excRev, net: s.net + r.net, units: s.units + r.units, totalReturnRev: s.totalReturnRev + r.totalReturnRev, spend: s.spend + (r.spend || 0),
     cogs: s.cogs + (r.anyCosted ? r.cogs : 0), cogsUnits: s.cogsUnits + (r.anyCosted ? (r.netUnits || 0) : 0), netCovered: s.netCovered + (r.anyCosted ? r.netCovered : 0), anyCosted: s.anyCosted || r.anyCosted,
-    snd: s.snd + (r.anySnd ? r.snd : 0), sndNetCovered: s.sndNetCovered + (r.anySnd ? r.sndNetCovered : 0), anySnd: s.anySnd || r.anySnd,
-    cm1: s.cm1 + (r.cm1Covered ? r.cm1 : 0), cm1NetCovered: s.cm1NetCovered + (r.cm1Covered ? r.netCovered : 0), anyCm1: s.anyCm1 || r.cm1Covered,
-  }), { gross: 0, excRev: 0, net: 0, units: 0, totalReturnRev: 0, spend: 0, cogs: 0, cogsUnits: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, anySnd: false, cm1: 0, cm1NetCovered: 0, anyCm1: false });
+    snd: s.snd + (r.anySnd ? r.snd : 0), sndNetCovered: s.sndNetCovered + (r.anySnd ? r.sndNetCovered : 0), sndUnits: s.sndUnits + (r.anySnd ? r.units : 0), anySnd: s.anySnd || r.anySnd,
+    cm1: s.cm1 + (r.cm1Covered ? r.cm1 : 0), cm1NetCovered: s.cm1NetCovered + (r.cm1Covered ? r.netCovered : 0), cm1Units: s.cm1Units + (r.cm1Covered ? r.units : 0), cm1Spend: s.cm1Spend + (r.cm1Covered ? (r.spend || 0) : 0), anyCm1: s.anyCm1 || r.cm1Covered,
+  }), { gross: 0, excRev: 0, net: 0, units: 0, totalReturnRev: 0, spend: 0, cogs: 0, cogsUnits: 0, netCovered: 0, anyCosted: false, snd: 0, sndNetCovered: 0, sndUnits: 0, anySnd: false, cm1: 0, cm1NetCovered: 0, cm1Units: 0, cm1Spend: 0, anyCm1: false });
   const gm = t.anyCosted ? t.netCovered - t.cogs : null;
   const cm1 = t.anyCm1 ? t.cm1 : null;
   const cm2 = cm1 != null ? cm1 - t.spend : null;
   return plausibleRatios({
     units: t.units, asp: t.units > 0 ? t.gross / t.units : 0, gross: t.gross, excRev: t.excRev, net: t.net, returnRev: t.totalReturnRev, returnPct: t.gross > 0 ? t.totalReturnRev / t.gross * 100 : 0,
     cogs: t.anyCosted ? t.cogs : null, cogsUnits: t.anyCosted ? t.cogsUnits : null, cogsPct: t.netCovered > MIN_REV ? t.cogs / t.netCovered * 100 : null, gm, gmPct: t.netCovered > MIN_REV && gm != null ? gm / t.netCovered * 100 : null,
-    snd: t.anySnd ? t.snd : null, sndPct: t.sndNetCovered > MIN_REV ? t.snd / t.sndNetCovered * 100 : null, cm1, cm1Pct: cm1 != null && t.cm1NetCovered > MIN_REV ? cm1 / t.cm1NetCovered * 100 : null,
+    snd: t.anySnd ? t.snd : null, sndUnits: t.anySnd ? t.sndUnits : null, sndNetCovered: t.anySnd ? t.sndNetCovered : null, sndPct: t.sndNetCovered > MIN_REV ? t.snd / t.sndNetCovered * 100 : null, cm1, cm1Units: t.anyCm1 ? t.cm1Units : null, cm1Pct: cm1 != null && t.cm1NetCovered > MIN_REV ? cm1 / t.cm1NetCovered * 100 : null,
     spend: t.spend, spendPct: t.net > MIN_REV ? t.spend / t.net * 100 : null, roas: t.spend > 0 ? t.excRev / t.spend : null, beRoas: cm1 > 0 ? t.excRev / cm1 : null, cm2, cm2Pct: cm2 != null && t.cm1NetCovered > MIN_REV ? cm2 / t.cm1NetCovered * 100 : null,
   });
 }
@@ -92,7 +102,11 @@ const per = (a, b) => (a != null && Number.isFinite(a) && b > 0 ? a / b : null);
 export function withPerUnit(v) {
   if (!v) return v;
   v.cogsPerUnit = per(v.cogs, v.cogsUnits);
-  v.sndPerUnit = per(v.snd, v.units);
+  // S&D per unit over the units of rows that carry S&D (30 Dec 2026: blended across channels, CRED / Firstcry / Myntra have no S&D
+  // on the P&L page — their units are left out, never counted as ₹0 S&D)
+  v.sndPerUnit = per(v.snd, v.sndUnits ?? v.units);
+  v.cm1PerUnit = per(v.cm1, v.cm1Units ?? v.units);
+  v.cm2PerUnit = per(v.cm2, v.cm1Units ?? v.units);
   v.spendPerUnit = per(v.spend, v.units);
   v.returnPerUnit = per(v.returnRev, v.units);
   if (v.orders > 0) { v.sndPerOrder = per(v.snd, v.orders); v.spendPerOrder = per(v.spend, v.orders); }
@@ -131,12 +145,12 @@ export const LINES = [
   ['returnRev', 'Returns (₹)', rs, 'money'], ['returnPerUnit', 'Returns per unit sold', n => rs(n, true), 'money'], ['returnPct', 'Returns %', pc, 'pct'],
   ['cogs', 'COGS', rs, 'money'], ['cogsPerUnit', 'COGS per unit', n => rs(n, true), 'money'], ['cogsPct', 'COGS %', pc, 'pct'], ['gmPct', 'GM %', pc, 'pct'],
   ['snd', 'SnD', rs, 'money'], ['sndPerUnit', 'SnD per unit', n => rs(n, true), 'money'], ['sndPerOrder', 'SnD per order', n => rs(n, true), 'money'], ['sndPct', 'SnD %', pc, 'pct'],
-  ['cm1', 'CM1', rs, 'money'], ['cm1Pct', 'CM1 %', pc, 'pct'], ['spend', 'Ad spend', rs, 'money'], ['spendPerUnit', 'Ad spend per unit', n => rs(n, true), 'money'], ['spendPerOrder', 'Ad spend per order', n => rs(n, true), 'money'], ['spendPct', 'Ad spend %', pc, 'pct'],
+  ['cm1', 'CM1', rs, 'money'], ['cm1PerUnit', 'CM1 per unit', n => rs(n, true), 'money'], ['cm1Pct', 'CM1 %', pc, 'pct'], ['spend', 'Ad spend', rs, 'money'], ['spendPerUnit', 'Ad spend per unit', n => rs(n, true), 'money'], ['spendPerOrder', 'Ad spend per order', n => rs(n, true), 'money'], ['spendPct', 'Ad spend %', pc, 'pct'],
   ['roas', 'ROAS', xx, 'x'], ['beRoas', 'Breakeven ROAS', xx, 'x'],
-  ['cm2', 'CM2', rs, 'money'], ['cm2Pct', 'CM2 %', pc, 'pct'],
+  ['cm2', 'CM2', rs, 'money'], ['cm2PerUnit', 'CM2 per unit', n => rs(n, true), 'money'], ['cm2Pct', 'CM2 %', pc, 'pct'],
 ];
 // Lines shown only when their metric is asked (the drawer table stays as the page shows it otherwise).
-const ASKED_ONLY = new Set(['returnRev', 'returnPerUnit', 'cogs', 'cogsPerUnit', 'snd', 'sndPerUnit', 'sndPerOrder', 'spendPerUnit', 'spendPerOrder', 'spendPct']);
+const ASKED_ONLY = new Set(['returnRev', 'returnPerUnit', 'cogs', 'cogsPerUnit', 'snd', 'sndPerUnit', 'sndPerOrder', 'spendPerUnit', 'spendPerOrder', 'spendPct', 'cm1PerUnit', 'cm2PerUnit']);
 export const shownLine = (k, keys) => !ASKED_ONLY.has(k) || keys.includes(k);
 // Cost metrics: the ₹ amount leads, then ₹ per unit (and per order for a channel), then the % (of net revenue; returns: of gross).
 const COST_HEAD = { cogs: ['cogsPerUnit', null, 'cogsPct', 'net revenue'], snd: ['sndPerUnit', 'sndPerOrder', 'sndPct', 'net revenue'], spend: ['spendPerUnit', 'spendPerOrder', 'spendPct', 'net revenue'], returnRev: ['returnPerUnit', null, 'returnPct', 'gross revenue'] };
@@ -183,7 +197,7 @@ export function productCard({ values, entity, channel, start, end, metrics = [],
     : `**${headValue(main, values)}** · ${whoOf(entity, channel)} · ${periodName(start, end)}${extra.length ? ` — ${extra.join(', ')}` : ''}.`;
   const show = LINES.filter(([k]) => has(values, k) && !(entity && k === 'orders') && shownLine(k, keys));
   const body = show.map(([k, label]) => `| ${keys.includes(k) ? `**${label}**` : label} | ${keys.includes(k) ? `**${fmtLine(k, values)}**` : fmtLine(k, values)} |`);
-  const text = [head, ...notes.filter(Boolean), '', '| Metric | Value |', '| --- | ---: |', ...body, '',
+  const text = [head, ...attentionLines([{ values, where: CHANNEL_LABEL[channel] || channel }], metrics), ...notes.filter(Boolean), '', '| Metric | Value |', '| --- | ---: |', ...body, '',
     `${values.cogsEstimated ? 'COGS is partly estimated from ASP for this product (no cost entry). ' : ''}ROAS = gross ex GST ÷ ad spend; breakeven ROAS = gross ex GST ÷ CM1 (CM2 turns negative below it); % columns are of net revenue.`,
     '', `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].join('\n');
   return { text, tableKeys: ['Value'], facts: show.map(([k, label]) => `${label}\t${fmtLine(k, values)}`) };
@@ -192,7 +206,7 @@ export function productCard({ values, entity, channel, start, end, metrics = [],
 // One comparison line on a single-period card (item C13, 24 Dec 2026): the asked metric (CM2 % for a whole P&L) previous →
 // current with its change and a plain good / bad word, then net revenue's change. "vs 1–23 Nov 2026: CM2 % 8.4% → 7.8%
 // (▼ 0.6 pp, worse) · net revenue ▲ 10.2% (better)". Cost lines compare their % of net revenue; ad spend / ASP get no word.
-const LOWER_BETTER = new Set(['returnPct', 'cogsPct', 'sndPct', 'spendPct', 'beRoas', 'cogsPerUnit', 'sndPerUnit', 'sndPerOrder', 'returnPerUnit']);
+const LOWER_BETTER = new Set(['returnPct', 'cogsPct', 'sndPct', 'spendPct', 'beRoas', 'cogsPerUnit', 'sndPerUnit', 'sndPerOrder', 'returnPerUnit', 'spendPerUnit']);
 const NO_WORD = new Set(['spend', 'spendPerUnit', 'spendPerOrder', 'asp']);
 export function compareLine({ cur, prev, metrics = [], start, end }) {
   if (!cur || !prev) return null;
@@ -336,4 +350,124 @@ export function altRows(summary, entity) {
   const related = rows.map(r => ({ r, n: sig(r.sc).filter(w => want.includes(w)).length })).filter(x => x.n >= 2)
     .sort((a, b) => b.n - a.n || b.r.gross - a.r.gross).slice(0, 3).map(x => x.r);
   return { rows: [], alias: null, related };
+}
+
+// ── Attention line (30 Dec 2026): a cost above 35% of net revenue for a product / channel is called out, with what it does to CM2.
+// "⚠️ S&D eats 45.7% of net revenue on D2C (Oct 2026) — loss-making there (CM2 −8.2%)". CM2 unknown → "likely loss-making".
+export const ATTENTION_PCT = 35;
+const ATT_COSTS = [['snd', 'sndPct', 'S&D'], ['spend', 'spendPct', 'Ad spend'], ['cogs', 'cogsPct', 'COGS']];
+const ATT_METRIC = { snd: 'snd', ad_spend: 'spend', cogs: 'cogs' };
+// items: [{ values, where: 'D2C' | null, when: 'Oct 2026' | null, lead: true (shown first) }]; the asked cost first, at most `max` lines
+export function attentionLines(items, metrics = [], max = 3) {
+  const asked = metrics.map(m => ATT_METRIC[m]).filter(Boolean);
+  const costs = [...ATT_COSTS].sort((a, b) => (asked.includes(b[0]) ? 1 : 0) - (asked.includes(a[0]) ? 1 : 0));
+  const out = [];
+  for (const [amt, pk, label] of costs) {
+    for (const it of [...items].sort((a, b) => (b.lead ? 1 : 0) - (a.lead ? 1 : 0) || (b.values?.[pk] ?? 0) - (a.values?.[pk] ?? 0))) {
+      const v = it.values;
+      if (!v || !has(v, pk) || v[pk] <= ATTENTION_PCT || !has(v, amt) || !(v.net > 0)) continue;
+      const on = it.where ? ` ${it.lead ? '' : 'on '}${it.where}` : '';
+      const cm2 = has(v, 'cm2Pct') ? v.cm2Pct : has(v, 'cm2') && v.net ? v.cm2 / v.net * 100 : null;
+      const sign = n => pc(n).replace(/^-/, '−');
+      const tail = cm2 == null ? ' — likely loss-making there' : cm2 < 0 ? ` — loss-making there (CM2 ${sign(cm2)})` : ` — little left after it (CM2 ${sign(cm2)})`;
+      out.push(`⚠️ **${label} eats ${pc(v[pk])} of net revenue${on}**${it.when ? ` (${it.when})` : ''}${tail}.`);
+      if (out.length >= max) return out;
+    }
+  }
+  return out;
+}
+
+// Several channels' KPI values summed into one (a blended channel-level answer): ₹ and counts add up; % and per unit are
+// recomputed from the sums (each % over the net revenue of the channels that carry that line).
+export function sumValues(list) {
+  const vs = list.filter(Boolean);
+  if (!vs.length) return null;
+  const add = (k, only) => { const xs = vs.filter(v => has(v, k) && (!only || has(v, only))); return xs.length ? xs.reduce((a, v) => a + v[k], 0) : null; };
+  const netOf = k => add('net', k);
+  const t = { units: add('units'), orders: add('orders'), gross: add('gross'), excRev: add('excRev'), net: add('net'), returnRev: add('returnRev'), cogs: add('cogs'), cogsUnits: add('cogsUnits'), gm: add('gm'), snd: add('snd'), cm1: add('cm1'), spend: add('spend'), cm2: add('cm2') };
+  t.sndUnits = vs.filter(v => has(v, 'snd')).reduce((a, v) => a + (v.sndUnits ?? v.units ?? 0), 0) || null;
+  t.cm1Units = vs.filter(v => has(v, 'cm1')).reduce((a, v) => a + (v.cm1Units ?? v.units ?? 0), 0) || null;
+  const pct = (k, n) => (t[k] != null && n > MIN_REV ? t[k] / n * 100 : null);
+  Object.assign(t, {
+    asp: t.units > 0 ? t.gross / t.units : null, returnPct: t.gross > 0 && t.returnRev != null ? t.returnRev / t.gross * 100 : null,
+    cogsPct: pct('cogs', netOf('cogs')), gmPct: pct('gm', netOf('gm')), sndPct: pct('snd', netOf('snd')), cm1Pct: pct('cm1', netOf('cm1')), spendPct: pct('spend', t.net), cm2Pct: pct('cm2', netOf('cm2')),
+    roas: t.spend > 0 && t.excRev != null ? t.excRev / t.spend : null, beRoas: t.cm1 > 0 && t.excRev != null ? t.excRev / t.cm1 : null,
+  });
+  return withPerUnit(t);
+}
+
+// The line keys a blended / months table shows for the asked metrics: per unit first when asked "per unit" (or for a cost), then ₹, then %.
+const PER_UNIT_KEY = { snd: 'sndPerUnit', cogs: 'cogsPerUnit', ad_spend: 'spendPerUnit', cm1: 'cm1PerUnit', cm2: 'cm2PerUnit', returns_pct: 'returnPerUnit' };
+export function blendKeys(metrics = [], perUnit = false) {
+  const keys = [];
+  for (const m of metrics) {
+    const lines = METRIC_LINES[m] || [];
+    const pu = PER_UNIT_KEY[m];
+    if (pu && (perUnit || COST_HEAD[lines[0]])) keys.push(pu);
+    for (const k of lines) if (!keys.includes(k) && !/PerOrder$/.test(k) && (k !== 'roas' || m === 'roas')) keys.push(k);
+  }
+  return [...new Set(keys)].slice(0, 4);
+}
+const chg = (k, a, b) => change(k, a, b);
+// "SnD per unit ₹459 · SnD ₹4.6 L · SnD % 41.0%": the given lines of one value set, for a one-line mention
+export const valueLine = (v, keys) => keys.filter(k => has(v, k)).map(k => `${LINE[k][1]} ${fmtLine(k, v)}`).join(' · ');
+const wordOf = (k, c) => (c === NA || /\s0\.0(?:\s|%|$)/.test(c) || NO_WORD.has(k) ? '' : (c.startsWith('▲') !== LOWER_BETTER.has(k) ? 'better' : 'worse'));
+
+// One answer for a product / category / company across all channels ("blended": Σ ÷ Σ, i.e. weighted by units) and / or
+// across several months (each month, then the combined period, with the change). Every number is from the P&L page's rows.
+//   months: [{ start, end, byChannel: [{ channel, values }], values }]   (values = the blended or single-channel value)
+//   combined: { start, end, byChannel, values } | null (null for one month)
+//   channel: null when blended, else the one channel
+// mtd: { start, end, values } — "last N months" shows this month to date as its own labelled row, never in the combined figure
+export function blendedAnswer({ entity, metrics = [], perUnit = false, channel = null, months, combined = null, compare = false, mtd = null, notes = [], excluded = [], asOf = null }) {
+  const keys = blendKeys(metrics, perUnit);
+  const main = keys[0];
+  if (!main || !months?.length) return null;
+  // a comparison (two periods): the later one leads, both rows shown with the change, no combined figure
+  const whole = combined || (compare ? months[months.length - 1] : months[0]);
+  if (!whole.values || !has(whole.values, main)) return null;
+  const period = monthsName(whole.start, whole.end, !!whole.toDate || !!months[months.length - 1]?.toDate);
+  const multi = months.length > 1;
+  const joined = multi && !compare;
+  const blended = !channel;
+  const who = entity ? (entity.level === 'category' ? `${entity.name} (category)` : entity.several ? `${(entity.names || []).length} products matching "${entity.text || entity.name}"` : entity.name) : 'all products';
+  const scope = blended ? 'all channels, weighted by units' : (CHANNEL_LABEL[channel] || channel);
+  const lbl = LINE[main][1];
+  const headParts = [`**${blended ? 'Blended ' : ''}${lbl} ${fmtLine(main, whole.values)}**`, who, scope, `${period}${joined ? ' combined' : ''}`];
+  const lines = [headParts.join(' · ') + '.'];
+  // the change across the months, first → last, for the asked value and its % of net revenue
+  if (multi) {
+    const a = months[0], b = months[months.length - 1];
+    const parts = [];
+    for (const k of [main, keys.find(k => /Pct$/.test(k) && k !== main)].filter(Boolean)) {
+      if (!has(a.values, k) || !has(b.values, k)) continue;
+      const c = chg(k, b.values, a.values), w = wordOf(k, c);
+      parts.push(`${LINE[k][1]} ${periodName(a.start, a.end)} ${fmtLine(k, a.values)} → ${periodName(b.start, b.end)} ${fmtLine(k, b.values)} (${c}${w ? `, ${w}` : ''})`);
+    }
+    if (parts.length) lines.push(parts.join(' · ') + '.');
+  }
+  const att = attentionLines([
+    ...(blended ? [{ values: whole.values, where: 'across all channels', when: multi ? period : null, lead: true }] : []),
+    ...(whole.byChannel || []).map(c => ({ values: c.values, where: CHANNEL_LABEL[c.channel] || c.channel, when: multi ? period : null })),
+  ], metrics, blended ? 4 : 3);
+  lines.push(...att, ...notes.filter(Boolean));
+  const cols = ['units', ...keys.filter(k => k !== 'units')].slice(0, 5);
+  if (multi) {
+    lines.push('', `| Month | ${cols.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${cols.map(() => ' ---: |').join('')}`);
+    for (const m of months) lines.push(`| ${periodName(m.start, m.end)}${m.toDate ? ' (to date)' : ''} | ${cols.map(k => (m.values ? fmtLine(k, m.values) : NA)).join(' | ')} |`);
+    if (joined) lines.push(`| **${period} combined** | ${cols.map(k => `**${fmtLine(k, whole.values)}**`).join(' | ')} |`);
+    if (mtd?.values && cols.some(k => k !== 'units' && has(mtd.values, k))) lines.push(`| ${periodName(mtd.start, mtd.end)} (month to date) | ${cols.map(k => fmtLine(k, mtd.values)).join(' | ')} |`, '', `The last ${months.length} complete months; ${periodName(mtd.start, mtd.end)} is month to date, shown separately (not in the combined figure).`);
+  }
+  if (blended && whole.byChannel?.length) {
+    const rows = [...whole.byChannel].sort((a, b) => (b.values?.units || 0) - (a.values?.units || 0));
+    lines.push('', `**By channel${multi ? ` (${period}${joined ? ' combined' : ''})` : ''}**`, '', `| Channel | ${cols.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${cols.map(() => ' ---: |').join('')}`);
+    for (const c of rows) lines.push(`| ${CHANNEL_LABEL[c.channel] || c.channel} | ${cols.map(k => fmtLine(k, c.values)).join(' | ')} |`);
+    lines.push(`| **Blended** | ${cols.map(k => `**${fmtLine(k, whole.values)}**`).join(' | ')} |`);
+    const noCost = { sndPerUnit: 'snd', snd: 'snd', sndPct: 'snd', cogsPerUnit: 'cogs', cogs: 'cogs', cogsPct: 'cogs', cm1PerUnit: 'cm1', cm2PerUnit: 'cm1' }[main];
+    const without = noCost ? rows.filter(c => c.values && !has(c.values, noCost) && (c.values.units || 0) > 0) : [];
+    lines.push('', `Blended = all channels combined: total ÷ total (so each channel counts by its units)${without.length ? `; ${without.map(c => CHANNEL_LABEL[c.channel] || c.channel).join(', ')} ${without.length === 1 ? 'has' : 'have'} no ${LINE[noCost][1]} on the P&L page, so ${without.length === 1 ? 'its' : 'their'} ${indianInt(without.reduce((a, c) => a + (c.values.units || 0), 0))} units are left out of the per-unit and % figures` : ''}.`);
+  }
+  if (excluded.length) lines.push(...excluded);
+  lines.push('', `Source: P&L → ${blended ? 'every channel tab' : (CHANNEL_LABEL[channel] || channel)} → ${entity ? (entity.level === 'category' ? 'Financial View, category rows' : 'Financial View (product drawer)') : 'channel KPIs'}${asOfLine(asOf)}.`);
+  return { text: lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n'), tableKeys: [lbl] };
 }
