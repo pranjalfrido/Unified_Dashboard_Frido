@@ -159,7 +159,10 @@ export function windowUplift({ daily, elig, isSale, ws, we, minDays = 7, baseDay
 }
 
 // Fallback chain: own measured uplift -> sub-category pooled uplift (an estimate: capped at PUSH_RULE.estCap = 2.5x, rawX keeps the measured value) -> default 1.5x.
+export const samePool = (a, b) => a && b && a.daysOn === b.daysOn && a.daysOff === b.daysOff
 export function resolvePush(own, sub, dflt = PUSH_RULE.defaultX) {
+  // 30 Dec: an "own" result measured on exactly the same on/off days as the pooled sub-category result is the pool, not the SKU's own measurement -> estimate, capped.
+  if (own && sub && samePool(own, sub)) own = null
   if (own) return { x: own.x, from: 'sku', daysOn: own.daysOn, daysOff: own.daysOff, threshold: own.threshold, adPerDay: own.adPerDay }
   if (sub) return { x: Math.min(sub.x, PUSH_RULE.estCap), rawX: sub.x, from: 'subcategory', daysOn: sub.daysOn, daysOff: sub.daysOff, threshold: sub.threshold, adPerDay: sub.adPerDay }
   return { x: dflt, from: 'default', daysOn: 0, daysOff: 0, threshold: null, adPerDay: null }

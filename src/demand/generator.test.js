@@ -328,3 +328,15 @@ describe.skipIf(!(HAVE && S.salesYoY))('real payload: salesYoY (units and gross 
   })
   it('YoY is this / last - 1', () => { const a = S.salesYoY.all; expect(a.unitsYoy).toBeCloseTo(a.unitsThis / a.unitsLast - 1, 3); expect(a.revYoy).toBeCloseTo(a.revThis / a.revLast - 1, 3) })
 })
+
+describe('own uplift equal to the pooled sub-category result', () => {
+  const pool = { x: 4.59, daysOn: 38, daysOff: 52, threshold: 10, adPerDay: 5 }
+  it('is treated as an estimate and capped at 2.5x', () => {
+    const r = resolvePush({ ...pool, x: 5 }, pool)
+    expect(r.from).toBe('subcategory'); expect(r.x).toBe(2.5); expect(r.rawX).toBe(4.59)
+  })
+  it('a genuinely own result (different days) keeps its value', () => {
+    const r = resolvePush({ ...pool, daysOn: 40 }, pool)
+    expect(r.from).toBe('sku'); expect(r.x).toBe(4.59)
+  })
+})

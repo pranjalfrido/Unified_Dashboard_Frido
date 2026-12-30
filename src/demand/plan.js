@@ -50,6 +50,11 @@ export const seasonAtMonth = (summary, category, monthIdx1to12) => {
   const v = summary?.seasonality?.[category]?.[monthIdx1to12 - 1]
   return Number.isFinite(v) && v > 0 ? v : 1
 }
+const pooledEntry = (summary, sku) => {
+  const m = summary?.pushBySubCategory
+  const e = m?.[`${sku.category}::${sku.subCategory}`] ?? m?.[sku.subCategory] ?? m?.[sku.product]
+  return e && typeof e === 'object' ? e : null
+}
 const subPush = (summary, sku) => {
   const m = summary?.pushBySubCategory
   const e = m?.[`${sku.category}::${sku.subCategory}`] ?? m?.[sku.subCategory] ?? m?.[sku.product]
@@ -61,7 +66,9 @@ export function resolveUplift(sku, summary, entryUplift = null) {
   const o = num(entryUplift)
   if (o != null && o > 0) return { x: o, from: 'entry' }
   const p = sku?.push
-  if (p && Number.isFinite(p.x) && p.x > 0 && p.from !== 'default') return p.from === 'subcategory' ? { x: Math.min(p.x, PUSH_EST_CAP), from: 'subcategory' } : { x: p.x, from: 'sku' }
+  const pool = pooledEntry(summary, sku)
+  const own = p && p.from === 'sku' && !(pool && p.daysOn === pool.daysOn && p.daysOff === pool.daysOff)
+  if (p && Number.isFinite(p.x) && p.x > 0 && p.from !== 'default') return !own ? { x: Math.min(p.x, PUSH_EST_CAP), from: 'subcategory' } : { x: p.x, from: 'sku' }
   const s = subPush(summary, sku)
   if (s != null) return { x: Math.min(s, PUSH_EST_CAP), from: 'subcategory' }
   return { x: DEFAULT_PUSH_X, from: 'default' }
