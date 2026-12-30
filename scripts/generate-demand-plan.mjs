@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { DEMAND_RULES as R, isNonPushable } from '../src/config/metricTargets.js'
 import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
-import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, rateDayIdx, winStats as winStatsPure, splitPoLines, likeForLike, totalGrowth, costEstimate, resolveAttrs, PO_RULE } from './demandPure.mjs'
+import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, likeForLike, totalGrowth, costEstimate, resolveAttrs, PO_RULE } from './demandPure.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -572,6 +572,32 @@ async function main() {
   }
   for (const s of out) { const p = pushByProduct.get(s.product); if (p) s.lastAdPush = p[0] }
 
+  // ---- marketing push uplift (last 365 days, in-stock non-sale days; ad = single-product ad spend of the sub-category) ----
+  const pFrom = nDays - 365, pTo = nDays
+  const pooled = new Map() // lower(sub) -> { daily, elig, isSale }
+  for (const s of out) {
+    if (s.notForSale) continue
+    const sk = s.subCategory.toLowerCase(), r = skus.get(s._k), el = dayTypesCache(s._k).elig
+    let g = pooled.get(sk); if (!g) { g = { daily: new Float32Array(nDays), elig: new Uint8Array(nDays) }; pooled.set(sk, g) }
+    for (let i = pFrom; i < pTo; i++) if (el[i]) { g.daily[i] += r.daily[i]; g.elig[i] = 1 }
+  }
+  const r1 = v => (v == null || !isFinite(v) ? null : Math.round(v * 100) / 100)
+  const rPush = u => (u ? { x: r2(u.x), daysOn: u.daysOn, daysOff: u.daysOff, threshold: r2(u.threshold), adPerDay: r2(u.adPerDay) } : null)
+  const subPush = new Map(), pushBySubCategory = {}
+  for (const [sk, g] of pooled) {
+    const u = pushUplift({ daily: g.daily, elig: g.elig, isSale, ad: adsBySub.get(sk), from: pFrom, to: pTo })
+    if (u) { subPush.set(sk, rPush(u)); pushBySubCategory[out.find(s => s.subCategory.toLowerCase() === sk).subCategory] = { x: r2(u.x), daysOn: u.daysOn, daysOff: u.daysOff, threshold: r2(u.threshold) } }
+  }
+  for (const s of out) {
+    const sk = s.subCategory.toLowerCase(), r = skus.get(s._k), el = dayTypesCache(s._k).elig
+    const own = s.notForSale ? null : rPush(pushUplift({ daily: r.daily, elig: el, isSale, ad: adsBySub.get(sk), from: pFrom, to: pTo }))
+    s.push = resolvePush(own, subPush.get(sk))
+    if (s.lastAdPush) {
+      const x = windowUplift({ daily: r.daily, elig: el, isSale, ws: dayIdx(s.lastAdPush.start), we: dayIdx(s.lastAdPush.end) })
+      s.lastPush = { start: s.lastAdPush.start, end: s.lastAdPush.end, adSpend: s.lastAdPush.adSpend, x: r2(x) }
+    } else s.lastPush = null
+  }
+
   // ---- growth ----
   const prodList = new Map()
   out.forEach((s, i) => { const p = prodList.get(s.product) || { key: s.product, name: s.subCategory, category: s.category, subCategory: s.subCategory, source: s.source, skuIdx: [] }; p.skuIdx.push(i); prodList.set(s.product, p) })
@@ -604,7 +630,7 @@ async function main() {
     asOf, stockAsOf: new Date(T(stockMax) + 86399000).toISOString(), generatedAt: new Date().toISOString(),
     firstSalesDate: '2022-02-12', firstStockDate: '2024-05-03',
     sourceDefaults: { Import: { lt: R.defaultLeadTime.Import, review: R.reviewDays.Import, floorDays: R.floorDays.Import }, Domestic: { lt: R.defaultLeadTime.Domestic, review: R.reviewDays.Domestic, floorDays: R.floorDays.Domestic }, 'In-house': { lt: R.defaultLeadTime['In-house'], review: R.reviewDays['In-house'], floorDays: R.floorDays['In-house'] }, proposed: true },
-    seasonality, seasonalityYoY, growth, warnings: [], products,
+    seasonality, seasonalityYoY, growth, pushBySubCategory, warnings: [], products,
     skus: out.map(s => { const o = { ...s }; for (const k of Object.keys(o)) if (k.startsWith('_')) delete o[k]; o.skuIdx = undefined; delete o.skuIdx; return o }),
   }
   const noCostList = out.filter(s => s.unitCost == null)

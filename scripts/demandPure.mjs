@@ -121,3 +121,44 @@ export function resolveAttrs({ master = {}, shopify = null, sku = '' }) {
   const [size, sizeFrom] = pick('size'), [colour, colourFrom] = pick('colour')
   return { size, colour, sizeKnown: !!size, attrFrom: sizeFrom || colourFrom || 'none' }
 }
+
+// ---------- marketing push uplift ----------
+// Over the last 365 days up to `to` (exclusive), on in-stock non-sale days only:
+//   threshold = median of the POSITIVE ad-spend days (null if fewer than minDays of them)
+//   on-days  = in-stock days with ad >= threshold, off-days = in-stock days with ad < threshold (zero included)
+//   x = mean(units on-days) / mean(units off-days); needs >= minDays on and off and off-mean > 0, else null. Reported x clamped to [0.5, 5].
+// `from`/`to` are day indices (to exclusive); `ad` is a per-day array (or null). `daily` may be a pooled (summed) series.
+export const PUSH_CLAMP = [0.5, 5]
+export function pushUplift({ daily, elig, isSale, ad, from, to, minDays = 10 }) {
+  if (!ad) return null
+  const lo = Math.max(0, from)
+  const pos = [], idx = []
+  for (let i = lo; i < to; i++) { if (!elig[i] || (isSale && isSale[i])) continue; idx.push(i); if (ad[i] > 0) pos.push(ad[i]) }
+  if (pos.length < minDays) return null
+  const threshold = pct(pos, 0.5)
+  let su = 0, nu = 0, sf = 0, nf = 0, sp = 0
+  for (const i of idx) { if (ad[i] >= threshold) { su += daily[i]; nu++; sp += ad[i] } else { sf += daily[i]; nf++ } }
+  if (nu < minDays || nf < minDays) return null
+  const onRate = su / nu, offRate = sf / nf
+  if (!(offRate > 0)) return null
+  const x = Math.min(PUSH_CLAMP[1], Math.max(PUSH_CLAMP[0], onRate / offRate))
+  return { x, daysOn: nu, daysOff: nf, threshold, onRate, offRate, adPerDay: sp / nu }
+}
+
+// Push window vs the 28 in-stock non-sale days before it (null if < minDays either side).
+export function windowUplift({ daily, elig, isSale, ws, we, minDays = 7, baseDays = 28 }) {
+  const on = []
+  for (let i = ws; i <= we; i++) if (i >= 0 && elig[i] && !isSale[i]) on.push(daily[i])
+  const off = []
+  for (let i = ws - 1; i >= 0 && off.length < baseDays; i--) if (elig[i] && !isSale[i]) off.push(daily[i])
+  if (on.length < minDays || off.length < minDays) return null
+  const o = mean(off); if (!(o > 0)) return null
+  return Math.min(PUSH_CLAMP[1], Math.max(PUSH_CLAMP[0], mean(on) / o))
+}
+
+// Fallback chain: own uplift -> sub-category pooled uplift -> default 1.5x.
+export function resolvePush(own, sub, dflt = 1.5) {
+  if (own) return { x: own.x, from: 'sku', daysOn: own.daysOn, daysOff: own.daysOff, threshold: own.threshold, adPerDay: own.adPerDay }
+  if (sub) return { x: sub.x, from: 'subcategory', daysOn: sub.daysOn, daysOff: sub.daysOff, threshold: sub.threshold, adPerDay: sub.adPerDay }
+  return { x: dflt, from: 'default', daysOn: 0, daysOff: 0, threshold: null, adPerDay: null }
+}

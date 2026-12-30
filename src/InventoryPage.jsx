@@ -18,6 +18,7 @@ import { fmtDay, fmtIstTime } from './inventory/desktop/shared/ivFormat.js'
 import { authFetch } from './authFetch.js'
 import { loadDataFile } from './dataCache.js'
 import { demandAccess } from './demand/access.js'
+import { canOpenDemand, isMarketingOnly } from './demand/ui/marketingLink.js'
 const DemandPlanPage = lazy(() => import('./demand/ui/DemandPlanPage.jsx'))
 
 // Inventory Health's Avg Sale/DOI always use useEndpoint's default trailing-7-day window
@@ -461,7 +462,16 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   const [salesFilters, setSalesFilters] = useState({})
   // Inward (inventory:inward): its own date range (default 1st of this month → today), filters and
   // phone filter sheet; the API re-checks the permission on the server.
-  const hasDemand = demandAccess({ isAdmin: !allowedTabs || isAdmin, tabs: allowedTabs }).page
+  // demandAccess() (src/demand/access.js) adds the marketing flags; read them defensively until every build has them.
+  const demandAcc = demandAccess({ isAdmin: !allowedTabs || isAdmin, tabs: allowedTabs })
+  const mkOnly = !isAdmin && isMarketingOnly(allowedTabs)
+  const demandPageAccess = {
+    ...demandAcc,
+    marketingOnly: demandAcc.marketingOnly ?? mkOnly,
+    marketingView: demandAcc.marketing?.view ?? (!allowedTabs || isAdmin || canOpenDemand(allowedTabs)),
+    marketingEdit: demandAcc.marketing?.edit ?? (!allowedTabs || !!isAdmin || !!allowedTabs?.includes('inventory:demand:marketing')),
+  }
+  const hasDemand = demandAcc.page || demandPageAccess.marketingView || canOpenDemand(allowedTabs)
   const hasInward = !allowedTabs || allowedTabs.includes('inventory:inward')
   const [inwardFilters, setInwardFilters] = useState({})
   const [inwardDates, setInwardDates] = useState(() => thisMonthRange())
@@ -476,6 +486,12 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     if (!allowedTabs || tab !== 'health' || !hasInward) return
     if (!allowedTabs.includes('inventory') && !allowedTabs.includes('inventory:detail') && !allowedTabs.includes('inventory:sales')) setTab('inward')
   }, [allowedTabs, tab, hasInward, setTab])
+  // A marketing-only member has no Health / Sales tab: open Demand planning instead of an empty Health page.
+  useEffect(() => {
+    if (!mkOnly || (tab !== 'health' && tab !== 'sales' && tab !== 'inward' && tab !== 'incoming')) return
+    const may = tab === 'health' ? (allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) : tab === 'sales' ? allowedTabs.includes('inventory:sales') : hasInward
+    if (!may) setTab('demand')
+  }, [mkOnly, allowedTabs, tab, hasInward, setTab])
 
   const csv = arr => (arr && arr.length ? arr.join(',') : undefined)
   const salesFilterBody = {
@@ -854,7 +870,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
               sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} v2={v2on ? { active: true, dates: inwardDates, setDates: setInwardDates, refresh: inward.refresh, loading: !!inward.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Inward.</div>)}
         {tab === 'demand' && (hasDemand
-          ? <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>Loading demand planning…</div>}><DemandPlanPage isAdmin={isAdmin} allowedTabs={allowedTabs} v2={v2on} phone={invMobile || isMobile} /></Suspense>
+          ? <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>Loading demand planning…</div>}><DemandPlanPage isAdmin={isAdmin} allowedTabs={allowedTabs} v2={v2on} phone={invMobile || isMobile} access={demandPageAccess} /></Suspense>
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Demand planning.</div>)}
         {tab === 'incoming' && (hasInward
           ? <IncomingPage data={incoming.data} loading={incoming.loading} error={incoming.error} invData={inv.data} invLoading={inv.loading} isAdmin={isAdmin} onRetry={incoming.refresh}

@@ -10,6 +10,7 @@ import { productGrowthOf } from '../trends.js'
 
 const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
+import MarketingTag from './MarketingTag.jsx'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -82,6 +83,7 @@ function Body({ d, p, phone }) {
   const [edit, setEdit] = useState(false)
   const [msg, setMsg] = useState(null)
   const vi = useVariantInputs()
+  const mkMonth = d.marketing?.month ?? d.controls?.marketing?.month
 
   useEffect(() => {
     let alive = true
@@ -99,7 +101,7 @@ function Body({ d, p, phone }) {
   const series = useMemo(() => buildHistorySeries(hist?.weeks || [], { forecast: rateSum('forecast'), low: rateSum('forecastLow'), high: rateSum('forecastHigh') }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hist, skus])
-  const wi = useMemo(() => (sku && d.controls ? whatIfs(sku, d.controls, d.today, row) : null), [sku, d.controls, d.today, row])
+  const wi = useMemo(() => (sku && d.controls ? whatIfs(sku, d.controls, d.today, row, d.summary) : null), [sku, d.controls, d.today, row, d.summary])
   const evaluation = useMemo(() => {
     const e = evaluateProduct(skus, vi.get(key))
     return e
@@ -130,7 +132,7 @@ function Body({ d, p, phone }) {
       <div className="dp-pnl-h" style={phone ? { display: 'none' } : undefined}>
         <div>
           <h2>{p.name}</h2>
-          <div className="m"><SourceChip source={p.source} /><Pill>{p.abc}{sku.xyz}</Pill><Pill color="#1f5a3d" bg="#e4f1e9">{p.lifecycle}</Pill><StatusPill status={p.status} />
+          <div className="m"><SourceChip source={p.source} /><Pill>{p.abc}{sku.xyz}</Pill><Pill color="#1f5a3d" bg="#e4f1e9">{p.lifecycle}</Pill><StatusPill status={p.status} />{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}
             <span className="dp-mut">first sale {firstSale ? dateShort(firstSale) + ' ' + firstSale.slice(0, 4) : '–'} · lead time {lt}d{row.ltFlagged ? ' (default)' : ''}</span></div>
         </div>
         <button type="button" className="dp-x" aria-label="Close" onClick={d.closeProduct}>×</button>
@@ -150,7 +152,7 @@ function Body({ d, p, phone }) {
         <RateCard title="Normal" v={n1(rc.normal)} on={method === 'normal'} info={INFO2.dvNormal} sub="typical in-stock day, spikes trimmed" />
         <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest} sub={sku.best?.w15 ? `15-day best ${n1(sku.best.w15.rate)} (${dateShort(sku.best.w15.start)})${sku.lastAdPush ? '' : ''}` : 'top 20% 15-day stretch'} />
         <RateCard title="Forecast" v={n1(rc.forecast)} on={method === 'forecast'} info={INFO2.dvForecast} sub={`range ${n1(rc.forecastLow)}–${n1(rc.forecastHigh)}`} />
-        <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={`used for ordering (${method})`} />
+        <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={row.marketingPush ? <>used for ordering (marketing push{row.marketingOverridden ? ', overridden' : ''})<br /><MarketingTag row={row} month={mkMonth} /></> : `used for ordering (${method})`} />
       </div>
       <section className="dp-card" aria-label="Growth">
         <div className="dp-ct"><div><h3>Growth vs last year</h3><Info text={`${INFO2.dvGrowth} Growth here is for the whole product (all variants added together), not for one variant. Like-for-like = the same SKUs sold in both years; total also counts new SKUs.`} label="About growth" /><span className="s">whole product · demand per in-stock day · last 30 days</span></div></div>
@@ -204,7 +206,7 @@ function Body({ d, p, phone }) {
         <div className="dp-ct"><div><h3>Variants</h3><Info text={INFO2.dvVariants} label="About variants" /></div></div>
         <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
           {sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } })).map(r => { const s = skus.find(x => x.sku === r.sku); return (
-            <tr key={r.sku}><td className="vl"><b>{r.sku}</b></td><td>{n0(r.stock)}</td>
+            <tr key={r.sku}><td className="vl"><b>{r.sku}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
         </tbody></table></div>
       </section>

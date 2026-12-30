@@ -1,0 +1,219 @@
+import { describe, it, expect } from 'vitest'
+import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
+import { defaultControls, planAll, planSku, withSkuOverride } from './plan.js'
+import {
+  monthOptions, seasonFor, projectSku, supportStatus, marketingRows, filterMarketingRows, parseMarketingCsv, exportMarketingCsv, marketingSummary, monthFromKey,
+} from './marketing.js'
+
+const month = monthFromKey('2027-01')
+const plan = planAll(S, defaultControls(), TODAY)
+const sku = id => S.skus.find(s => s.sku === id)
+const row = id => plan.bySku[id]
+const rows = (entries = {}) => marketingRows(S, plan.rows, { month, today: TODAY, entries })
+const byId = (rs, id) => rs.find(r => r.sku === id)
+
+describe('months and season', () => {
+  it('starts next month, handles the year end', () => {
+    const o = monthOptions('2026-12-30', 3)
+    expect(o.map(m => m.key)).toEqual(['2027-01', '2027-02', '2027-03'])
+    expect(o[0]).toMatchObject({ label: 'Jan 2027', days: 31, start: '2027-01-01', end: '2027-01-31' })
+    expect(o[1].days).toBe(28)
+    expect(monthOptions('2027-01-15', 1)[0].key).toBe('2027-02')
+    expect(monthOptions('2026-12-30').length).toBe(6)
+  })
+  it('seasonFor reads the calendar month, falls back to 1', () => {
+    expect(seasonFor(S, 'Pillows', '2027-12')).toBe(1.35)
+    expect(seasonFor(S, 'Pillows', month)).toBe(1.15)
+    expect(seasonFor(S, 'Nope', '2027-01')).toBe(1)
+    expect(seasonFor({}, 'Pillows', '2027-01')).toBe(1)
+  })
+})
+
+describe('projection and uplift fallback', () => {
+  it('base = forecast rate x days x season; push = base x own uplift', () => {
+    const p = projectSku(sku('ORT-HEEL-PROT'), row('ORT-HEEL-PROT'), month, { summary: S })
+    expect(p.base).toBeCloseTo(32 * 31 * 1.0)
+    expect(p.x).toBe(1.8); expect(p.xFrom).toBe('sku'); expect(p.estimated).toBe(false)
+    expect(p.push).toBeCloseTo(p.base * 1.8)
+    expect(p.pushRev).toBeCloseTo(p.push * 549)
+    const t = projectSku(sku('PIL-TRAVEL-NECK'), row('PIL-TRAVEL-NECK'), month, { summary: S })
+    expect(t.base).toBeCloseTo(12 * 31 * 1.15)
+  })
+  it('falls back: sku -> sub-category -> 1.5 default (flagged estimated); marketing uplift wins', () => {
+    const sc = projectSku(sku('SLIDE-GRY-L'), row('SLIDE-GRY-L'), month, { summary: S })
+    expect(sc).toMatchObject({ x: 1.6, xFrom: 'subcategory', estimated: true })
+    const d = projectSku(sku('FIL-WRIST'), row('FIL-WRIST'), month, { summary: S })
+    expect(d).toMatchObject({ x: 1.5, xFrom: 'default', estimated: true })
+    const missing = { ...sku('FIL-WRIST'), push: undefined }
+    expect(projectSku(missing, row('FIL-WRIST'), month, { summary: S }).xFrom).toBe('default')
+    const o = projectSku(sku('ORT-HEEL-PROT'), row('ORT-HEEL-PROT'), month, { summary: S, uplift: 3 })
+    expect(o).toMatchObject({ x: 3, xFrom: 'entry', estimated: true })
+  })
+})
+
+describe('support status', () => {
+  const mkRow = (o = {}) => ({ stock: 0, putaway: 0, backlog: 0, openPo: 0, poSuspect: false, inboundEta: null, notForSale: false, ...o })
+  const run = (r, base = 100, push = 150) => supportStatus(r, { push: { x: 1.5 } }, month, push, TODAY, { baseUnits: base })
+  it('yes when stock + inbound covers the push', () => {
+    expect(run(mkRow({ stock: 100, openPo: 60, inboundEta: '2027-01-20' }))).toMatchObject({ status: 'yes', runsOut: null, stockPlusInbound: 160, inbound: 60 })
+  })
+  it('partly between base and push, with a runs-out date', () => {
+    const s = run(mkRow({ stock: 124 }))   // push 150/31 per day -> 124 lasts 25 days
+    expect(s.status).toBe('partly'); expect(s.runsOut).toBe('2027-01-26')
+  })
+  it('no below base, not for sale, or backlog >= stock', () => {
+    expect(run(mkRow({ stock: 50 })).status).toBe('no')
+    expect(run(mkRow({ stock: 500, notForSale: true })).status).toBe('no')
+    expect(run(mkRow({ stock: 100, backlog: 100 })).status).toBe('no')
+  })
+  it('PO after month end, without ETA, or suspect is not counted', () => {
+    expect(run(mkRow({ stock: 50, openPo: 500, inboundEta: '2027-02-02' })).inbound).toBe(0)
+    expect(run(mkRow({ stock: 50, openPo: 500, inboundEta: null })).inbound).toBe(0)
+    expect(run(mkRow({ stock: 50, openPo: 500, inboundEta: '2027-01-05', poSuspect: true })).status).toBe('no')
+    expect(run(mkRow({ stock: 50, openPo: 500, inboundEta: '2027-01-05' })).status).toBe('yes')
+    expect(run(mkRow({ stock: 50, openPo: 500, inboundEta: '2026-12-01' })).inbound).toBe(500)   // late PO counts
+  })
+})
+
+describe('lists', () => {
+  const rs = rows()
+  it('never suggests not-for-sale; low stock / gap / suspect PO go to Dont push', () => {
+    expect(byId(rs, 'SPARE-CASTOR-WHEEL').list).toBe('other')
+    expect(rs.filter(r => r.notForSale && r.list === 'suggest')).toEqual([])
+    expect(byId(rs, 'RF-PO-SUSPECT').list).toBe('dont')
+    expect(byId(rs, 'VAJRA-GC-BLK').list).toBe('dont')
+    expect(byId(rs, 'RF-BACKLOG').list).toBe('dont')
+    expect(byId(rs, 'RF-GAP-C').list).toBe('dont')
+  })
+  it('suggests supported, responsive, good-margin SKUs', () => {
+    const h = byId(rs, 'ORT-HEEL-PROT')
+    expect(h.list).toBe('suggest'); expect(h.reasons.join(' ')).toMatch(/Ads lift/)
+    expect(h.cm1Pct).toBeCloseTo(280 / 549)
+  })
+  it('excess / slow stock with support is suggested; low response alone is not', () => {
+    expect(byId(rs, 'CUS-SEAT-CLASSIC').list).toBe('suggest')
+    expect(byId(rs, 'CUS-SEAT-CLASSIC').reasons[0]).toMatch(/Excess/)
+    expect(byId(rs, 'FIL-WRIST').list).not.toBe('suggest')   // default (estimated) uplift is not a measured response
+  })
+  it('tiny sellers and dead SKUs are never suggested; rows expose gainRev', () => {
+    expect(byId(rs, 'FW-SLIDE-OLD').list).not.toBe('suggest')
+    expect(byId(rs, 'FIL-DORMANT-BAG').list).not.toBe('suggest')
+    const tiny = S.skus.map(s => (s.sku === 'ORT-HEEL-PROT' ? { ...s, rates: { ...s.rates, forecast: 0.2 } } : s))
+    const sum = { ...S, skus: tiny }
+    expect(byId(marketingRows(sum, planAll(sum, defaultControls(), TODAY).rows, { month, today: TODAY }), 'ORT-HEEL-PROT').list).not.toBe('suggest')
+    const h = byId(rs, 'ORT-HEEL-PROT'); expect(h.gainRev).toBeCloseTo(h.pushRev - h.baseRev)
+  })
+  it('margin: below floor is not suggested when margin is known; ignored when absent', () => {
+    const lowM = S.skus.map(s => (s.sku === 'KNEE-BLK-L' ? { ...s, cm1PerUnit: 50 } : s))
+    const sum = { ...S, skus: lowM }
+    const p = planAll(sum, defaultControls(), TODAY)
+    expect(byId(marketingRows(sum, p.rows, { month, today: TODAY }), 'KNEE-BLK-L').list).toBe('other')
+    const noM = { ...S, skus: S.skus.map(s => { return { ...s, cm1PerUnit: undefined, cm2PerUnit: undefined } }) }
+    const rr = byId(marketingRows(noM, planAll(noM, defaultControls(), TODAY).rows, { month, today: TODAY }), 'KNEE-BLK-L')
+    expect(rr.cm1Pct).toBeNull(); expect(rr.list).toBe('suggest')
+  })
+  it('filters', () => {
+    expect(filterMarketingRows(rs, { list: 'dont' }).every(r => r.list === 'dont')).toBe(true)
+    expect(filterMarketingRows(rs, { category: 'Footwear', q: 'cloud' }).every(r => r.subCategory === 'Cloud Slides')).toBe(true)
+    expect(filterMarketingRows(rs, { source: 'Import' }).every(r => r.source === 'Import')).toBe(true)
+    expect(filterMarketingRows(rs, { q: 'heel-prot' }).length).toBe(1)
+    expect(filterMarketingRows(rs, {}).length).toBe(rs.length)
+  })
+  it('label is SKU code · sub-category', () => { expect(byId(rs, 'KNEE-BLK-M').label).toBe('KNEE-BLK-M · Active Knee Cap Support') })
+})
+
+describe('summary tile', () => {
+  it('counts pushed and those needing stock', () => {
+    const entries = { 'ORT-HEEL-PROT': { push: true }, 'VAJRA-GC-BLK': { push: true }, 'FIL-WRIST': { push: false } }
+    const m = marketingSummary(S, plan.rows, { month, entries, today: TODAY })
+    expect(m.pushed).toBe(2); expect(m.needMoreStock).toBe(1); expect(m.no).toBe(1); expect(m.pushUnits).toBeGreaterThan(0)
+  })
+})
+
+describe('CSV', () => {
+  const parse = t => parseMarketingCsv(t, { summary: S, month })
+  it('imports good rows, handles BOM, CRLF, quotes, case-insensitive header', () => {
+    const t = '\uFEFFSKU,Month,Push,Ad_Spend,Uplift,Note\r\nORT-HEEL-PROT,2027-01,yes,"50,000",2.2,"big, bold"\r\nFIL-WRIST,2027-01,no,,,\r\n'
+    const { entries, report } = parse(t)
+    expect(report).toMatchObject({ rows: 2, ok: 2, skipped: 0, errors: [] })
+    expect(entries['ORT-HEEL-PROT']).toEqual({ push: true, adSpend: 50000, uplift: 2.2, note: 'big, bold' })
+    expect(entries['FIL-WRIST'].push).toBe(false)
+  })
+  it('reports every kind of error with line and field', () => {
+    const t = ['sku,month,push,ad_spend,uplift', 'NOPE,2027-01,yes,,', 'ORT-HEEL-PROT,Jan,yes,,', 'ORT-HEEL-PROT,2027-01,maybe,,', 'ORT-HEEL-PROT,2027-01,yes,-5,', 'ORT-HEEL-PROT,2027-01,yes,abc,', 'ORT-HEEL-PROT,2027-01,yes,,0.5', 'ORT-HEEL-PROT,2027-01,yes,,11', 'SPARE-CASTOR-WHEEL,2027-01,push,,'].join('\n')
+    const { entries, report } = parse(t)
+    expect(entries).toEqual({})
+    expect(report.ok).toBe(0)
+    expect(report.errors.map(e => [e.line, e.field])).toEqual([[2, 'SKU'], [3, 'month'], [4, 'push'], [5, 'ad_spend'], [6, 'ad_spend'], [7, 'uplift'], [8, 'uplift'], [9, 'push']])
+  })
+  it('other month skipped with a warning; duplicates: last wins with a warning', () => {
+    const t = 'sku,month,push,ad_spend,uplift\nFIL-WRIST,2027-02,yes,,\nFIL-WRIST,2027-01,yes,,\nFIL-WRIST,2027-01,no,,'
+    const { entries, report } = parse(t)
+    expect(report.skipped).toBe(1); expect(report.ok).toBe(1); expect(report.rows).toBe(3)
+    expect(entries['FIL-WRIST'].push).toBe(false)
+    expect(report.warnings.length).toBe(2)
+  })
+  it('missing columns / empty file', () => {
+    expect(parse('sku,push\nA,yes').report.errors[0].message).toMatch(/month/)
+    expect(parse('').report.errors.length).toBe(1)
+  })
+  it('export has no cost / margin / rupee columns and round-trips', () => {
+    const entries = { 'ORT-HEEL-PROT': { push: true, adSpend: 1000, uplift: 2 } }
+    const csv = exportMarketingCsv(rows(entries), month)
+    const head = csv.split('\n')[0]
+    expect(head).toBe('sku,product,month,base_units,push_units,push,ad_spend,uplift,support,stock_plus_inbound')
+    expect(head).not.toMatch(/cost|cm1|margin|rev/i)
+    const back = parse(csv)
+    expect(back.entries['ORT-HEEL-PROT']).toMatchObject({ push: true, adSpend: 1000, uplift: 2 })
+    expect(back.report.errors).toEqual([])
+  })
+})
+
+describe('push -> planning rate link', () => {
+  const entries = { 'ORT-HEEL-PROT': { push: true } }
+  const ctl = (extra = {}) => ({ ...defaultControls(), marketing: { month: '2027-01', entries }, ...extra })
+  const base = planSku(sku('ORT-HEEL-PROT'), defaultControls(), TODAY, S)
+  it('push raises rate and order qty; formula = rate x season ratio x uplift', () => {
+    const r = planSku(sku('ORT-HEEL-PROT'), ctl(), TODAY, S)
+    const ratio = seasonFor(S, 'Orthotics', '2027-01') / 1.1    // Dec ORT = 1.10
+    expect(r.rate).toBeCloseTo(32 * ratio * 1.8)
+    expect(r.rate).toBeGreaterThan(base.rate)
+    const w = planSku(sku('FIL-WRIST'), { ...defaultControls(), marketing: { month: '2027-01', entries: { 'FIL-WRIST': { push: true } } } }, TODAY, S)
+    expect(w.orderQty).toBeGreaterThan(planSku(sku('FIL-WRIST'), defaultControls(), TODAY, S).orderQty)
+    expect(r).toMatchObject({ marketingPush: true, marketingApplied: true, marketingX: 1.8, marketingFrom: 'sku', marketingOverridden: false })
+  })
+  it('can change status', () => {
+    const e = { 'FIL-WRIST': { push: true, uplift: 3 } }
+    const b = planSku(sku('FIL-WRIST'), defaultControls(), TODAY, S)
+    const r = planSku(sku('FIL-WRIST'), { ...defaultControls(), marketing: { month: '2027-01', entries: e } }, TODAY, S)
+    expect(r.rate).toBeGreaterThan(b.rate * 2)
+    expect(r.status).not.toBe(b.status)
+  })
+  it('buyer override wins, row says so', () => {
+    const c = withSkuOverride(ctl(), 'ORT-HEEL-PROT', { method: 'now' })
+    const r = planSku(sku('ORT-HEEL-PROT'), c, TODAY, S)
+    const o = planSku(sku('ORT-HEEL-PROT'), withSkuOverride(defaultControls(), 'ORT-HEEL-PROT', { method: 'now' }), TODAY, S)
+    expect(r.rate).toBe(o.rate); expect(r.marketingOverridden).toBe(true); expect(r.marketingApplied).toBe(false)
+    const c2 = withSkuOverride(ctl(), 'ORT-HEEL-PROT', { method: 'custom', customRate: 40 })
+    expect(planSku(sku('ORT-HEEL-PROT'), c2, TODAY, S).rate).toBe(40)
+  })
+  it('not pushed / push false / not for sale: identical rows to before', () => {
+    const none = planAll(S, defaultControls(), TODAY)
+    const off = planAll(S, { ...defaultControls(), marketing: { month: '2027-01', entries: { 'ORT-HEEL-PROT': { push: false }, 'SPARE-CASTOR-WHEEL': { push: true } } } }, TODAY)
+    expect(off.rows.map(r => ({ ...r, marketingPush: 0 }))).toEqual(none.rows.map(r => ({ ...r, marketingPush: 0 })))
+    expect(off.bySku['SPARE-CASTOR-WHEEL'].marketingPush).toBe(false)
+  })
+  it('fast path with changed set picks up the new entry', () => {
+    const a = planAll(S, defaultControls(), TODAY)
+    const c = ctl()
+    const b = planAll(S, c, TODAY, { prev: a, changed: new Set(['ORT-HEEL-PROT']) })
+    expect(b.bySku['ORT-HEEL-PROT'].marketingApplied).toBe(true)
+    expect(b.bySku['FIL-WRIST']).toBe(a.bySku['FIL-WRIST'])
+    expect(b.controlsHash).not.toBe(a.controlsHash)
+  })
+  it('missing push payload uses the 1.5x default', () => {
+    const s2 = { ...sku('FIL-WRIST'), push: undefined }
+    const r = planSku(s2, { ...defaultControls(), marketing: { month: '2027-01', entries: { 'FIL-WRIST': { push: true } } } }, TODAY, { seasonality: {} })
+    expect(r.marketingX).toBe(1.5); expect(r.marketingFrom).toBe('default')
+  })
+})

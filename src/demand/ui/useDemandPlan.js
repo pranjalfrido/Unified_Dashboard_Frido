@@ -2,6 +2,8 @@
 //   const d = useDemandPlan({ isAdmin, allowedTabs })
 //   d = { summary, loading, error, plan, products, controls, setControls(patch), setSkuOverride(sku, patch), setProductOverride(key, patch), clearSkuOverride(sku),
 //         clearOverrides(), qtyEdits, setQtyEdit(sku, qty|null), editedCount, today, access:{cost,margin},
+//         marketing {month, entries}, marketingRows, setMarketingMonth(m), setMarketingEntry(sku, patch), setMarketingMany(skus, patch), replaceMarketingFromCsv(entries), clearMarketing(),
+//         access:{cost,margin,marketingEdit,marketingView,marketingOnly},
 //         openProduct(key), closeProduct, openKey, loadHistory(key) -> Promise (cached in session), plannerFilter, setPlannerFilter }
 // The summary is fetched once when the page first mounts (or taken from fixtureSummary when VITE_DEMAND_FIXTURE=1).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -10,6 +12,8 @@ import { demandAccess } from '../access.js'
 import { defaultControls, planAll, withGlobal, withSkuOverride, withProductOverride, clearSkuOverride, toDateStr } from '../plan.js'
 import { rollupProducts } from '../index.js'
 import { fixtureSummary, fixtureToday } from '../fixtures.js'
+import { marketingRows } from '../marketing.js'
+import { applyMarketing, nextMonthOf } from './marketingUi.jsx'
 
 const API = import.meta.env.VITE_API_URL || ''
 export const USE_FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
@@ -23,11 +27,16 @@ export function localToday() {
 export function accessOf(summary, opts = {}) {
   const fromRole = demandAccess({ isAdmin: opts.isAdmin ?? true, tabs: opts.allowedTabs ?? null })
   const s = summary?.access
-  return { cost: fromRole.cost && (s ? !!s.cost : true), margin: fromRole.margin && (s ? !!s.margin : true) }
+  // Marketing flags: props (opts.access) and the role may only restrict; the server's summary.access.marketing can restrict further. Absent = full access (fixture mode).
+  const p = opts.access || {}, rm = fromRole.marketing || {}, sm = s?.marketing || {}
+  const marketingOnly = !!(p.marketingOnly ?? rm.marketingOnly ?? s?.marketingOnly ?? false)
+  const marketingView = (p.marketingView ?? rm.view ?? true) !== false && sm.view !== false
+  const marketingEdit = marketingView && (p.marketingEdit ?? rm.edit ?? true) !== false && sm.edit !== false
+  return { cost: fromRole.cost && (s ? !!s.cost : true), margin: fromRole.margin && (s ? !!s.margin : true), marketingOnly, marketingView: marketingView || marketingOnly, marketingEdit }
 }
 
 export function useDemandPlan(opts = {}) {
-  const { isAdmin = true, allowedTabs = null } = opts
+  const { isAdmin = true, allowedTabs = null, access: accessProp = null } = opts
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -51,7 +60,7 @@ export function useDemandPlan(opts = {}) {
       }
       sumRef.current = s
       setSummary(s)
-      const controls = defaultControls()
+      const controls = { ...defaultControls(), marketing: { month: nextMonthOf(toDateStr(today)), entries: {} } }
       setCp({ controls, plan: planAll(s, controls, toDateStr(today)) })
     } catch (e) { setError(e.message || 'Could not load') } finally { setLoading(false) }
   }, [today])
@@ -81,6 +90,23 @@ export function useDemandPlan(opts = {}) {
       return n
     }, skus)
   }, [apply])
+  // Marketing plan (in-session): controls.marketing = { month, entries:{[sku]:{push,adSpend,uplift,note}} }. Changed SKUs take the fast re-plan path.
+  const canEditRef = useRef(true)
+  const mk = useCallback(action => {
+    if (action.type !== 'month' && !canEditRef.current) return
+    setCp(prev => {
+      if (!prev || !sumRef.current) return prev
+      const { state, changed } = applyMarketing(prev.controls.marketing, action)
+      if (state === prev.controls.marketing) return prev
+      const controls = { ...prev.controls, marketing: state }
+      return { controls, plan: planAll(sumRef.current, controls, today, changed ? { prev: prev.plan, changed } : {}) }
+    })
+  }, [today])
+  const setMarketingMonth = useCallback(month => mk({ type: 'month', month }), [mk])
+  const setMarketingEntry = useCallback((sku, patch) => mk({ type: 'entry', sku, patch }), [mk])
+  const setMarketingMany = useCallback((skus, patch) => mk({ type: 'many', skus, patch }), [mk])
+  const replaceMarketingFromCsv = useCallback(entries => mk({ type: 'csv', entries }), [mk])
+  const clearMarketing = useCallback(() => mk({ type: 'clear' }), [mk])
   const clearSku = useCallback(sku => apply(c => clearSkuOverride(c, sku), new Set([sku])), [apply])
   const clearOverrides = useCallback(() => { apply(c => ({ ...c, overrides: {}, productOverrides: {} })); setQtyEdits({}) }, [apply])
   const setQtyEdit = useCallback((sku, qty) => setQtyEdits(q => {
@@ -92,7 +118,10 @@ export function useDemandPlan(opts = {}) {
   const plan = cp?.plan || null
   const controls = cp?.controls || null
   const products = useMemo(() => (plan && summary ? rollupProducts(plan, summary) : []), [plan, summary])
-  const access = useMemo(() => accessOf(summary, { isAdmin, allowedTabs }), [summary, isAdmin, allowedTabs])
+  const access = useMemo(() => accessOf(summary, { isAdmin, allowedTabs, access: accessProp }), [summary, isAdmin, allowedTabs, accessProp])
+  useEffect(() => { canEditRef.current = access.marketingEdit }, [access.marketingEdit])
+  const marketing = controls?.marketing || null
+  const marketingRowsMemo = useMemo(() => (plan && summary && marketing ? marketingRows(summary, plan.rows, { month: marketing.month, today: toDateStr(today), entries: marketing.entries }) : null), [plan, summary, marketing, today])
   const editedCount = (controls ? Object.keys(controls.overrides || {}).length + Object.keys(controls.productOverrides || {}).length : 0) + Object.keys(qtyEdits).length
 
   const loadHistory = useCallback(key => {
@@ -113,5 +142,6 @@ export function useDemandPlan(opts = {}) {
     qtyEdits, setQtyEdit, editedCount, today: toDateStr(today), access,
     openProduct: setOpenKey, closeProduct: useCallback(() => setOpenKey(null), []), openKey, loadHistory,
     plannerFilter, setPlannerFilter,
+    marketing, marketingRows: marketingRowsMemo, setMarketingMonth, setMarketingEntry, setMarketingMany, replaceMarketingFromCsv, clearMarketing,
   }
 }

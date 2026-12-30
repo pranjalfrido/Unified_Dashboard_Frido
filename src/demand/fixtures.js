@@ -37,6 +37,9 @@ function mk(o) {
     mrp: o.mrp ?? Math.round(asp * 1.25), priceNow: o.priceNow ?? asp, priceMax: o.priceMax ?? Math.round(asp * 1.25), discountPct: o.discountPct ?? 0.2,
     elasticity: o.elasticity ?? { value: -1.2, nSteps: 0, estimated: true },
     lastAdPush: o.lastAdPush === undefined ? { start: '2026-10-01', end: '2026-10-15', adSpend: 80000 } : o.lastAdPush,
+    // Marketing push (generator): x = uplift multiplier on days with ad spend >= threshold; from 'default' = estimated 1.5x
+    push: o.push === undefined ? { x: 1.5, from: 'default', daysOn: 0, daysOff: 0, threshold: null, adPerDay: null } : o.push,
+    lastPush: o.lastPush === undefined ? (o.lastAdPush === null ? null : { start: '2026-10-01', end: '2026-10-15', adSpend: 80000, x: 1.4 }) : o.lastPush,
     notForSale: !!o.notForSale,
     openPoSuspect: !!o.openPoSuspect, openPoRaw: o.openPoRaw ?? (o.openPo ?? 0), openPoSuspectQty: o.openPoSuspectQty ?? 0, openPoEta: o.openPoEta ?? null,
     costEstimate: o.costEstimate === undefined ? (unitCost == null ? null : false) : o.costEstimate, costNote: o.costNote ?? null,
@@ -102,6 +105,12 @@ skus.push(
   // overdue with a stock-out gap (class C: Overdue chip rather than Critical)
   mk({ sku: 'RF-GAP-C', category: FW, subCategory: 'Gap Slides', source: 'Domestic', lt: 30, carton: 12, abc: 'C', stock: 60, normal: 6, now: 6, forecast: 6, asp: 999, unitCost: 350 }),
 )
+
+// Push uplift fixtures: own measurement (sku), sub-category fallback, low response; the rest stay 'default' (estimated 1.5x)
+const setPush = (id, x, from, extra = {}) => { const s = skus.find(k => k.sku === id); s.push = { x, from, daysOn: 40, daysOff: 200, threshold: 1500, adPerDay: 2600, ...extra } }
+setPush('ORT-HEEL-PROT', 1.8, 'sku'); setPush('PIL-TRAVEL-NECK', 2.1, 'sku'); setPush('KNEE-BLK-M', 1.6, 'sku'); setPush('KNEE-BLK-L', 1.5, 'subcategory')
+setPush('CUS-SEAT-CLASSIC', 1.05, 'sku'); setPush('SLIDE-BEI-L', 1.7, 'sku'); setPush('KNEE-BEI-M', 1.4, 'subcategory'); setPush('EF-DESK-PRO', 1.3, 'sku')
+skus.find(k => k.sku === 'FW-SLIDE-OLD').lastPush = null
 
 // Fillers (args: sku, category, subCategory, source, lt, stock, normal demand/day, abc): steady, order-now, critical, watch, dormant.
 const filler = [
@@ -169,6 +178,7 @@ export const fixtureSummary = {
     likeForLike: { last30: 0.14, lastQuarter: 0.11, skus: 30 }, total: { last30: 0.21, lastQuarter: 0.17 },
     byCategory: { [ORT]: { likeForLike: { last30: 0.09, lastQuarter: 0.07, skus: 12 }, total: { last30: 0.12, lastQuarter: 0.1 } } },
   },
+  pushBySubCategory: { 'Orthotics::Active Knee Cap Support': { x: 1.5, skus: 2 }, 'Footwear::Cloud Slides': { x: 1.6, skus: 1 } },
   noCostSkus: ['RF-NO-COST'],
   warnings: ['Lead_Time blank for 1 SKU: source default used'],
   products, skus,

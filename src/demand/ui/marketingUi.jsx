@@ -1,0 +1,148 @@
+/* eslint-disable react-refresh/only-export-components */
+// Pure helpers + small controls for the Marketing plan tab (tested in marketing.test.js).
+import { useState } from 'react'
+import { Pill, STATUS_COL, Info, dateShort } from './kit.jsx'
+import { MK_INFO } from './marketingInfo.js'
+
+// ── access model ──
+// access = { marketingEdit, marketingView, marketingOnly } (absent flags = full access, e.g. fixture mode)
+export const ALL_TABS = ['summary', 'planner', 'critical', 'supply', 'trends', 'variants', 'slowdead', 'marketing']
+export function marketingTabs(access = {}) {
+  if (access.marketingOnly) return ['summary', 'marketing']
+  return ALL_TABS.filter(t => t !== 'marketing' || access.marketingView !== false)
+}
+export const defaultTab = access => (access?.marketingOnly ? 'marketing' : 'summary')
+// What the Marketing tab may show / do for a person.
+export function marketingControls(access = {}) {
+  const edit = access.marketingEdit !== false
+  return { toggle: edit, adSpend: edit, uplift: edit, select: edit, upload: edit, bulk: edit, export: true, readOnlyNote: !edit }
+}
+// Column keys in order; CM1 only with margin access. Read-only people see the push / ad spend / uplift choices as text.
+export function marketingColumns({ margin = false } = {}) {
+  return ['sku', 'base', 'push', 'revenue', 'stock', 'support', 'lastPush', 'uplift', ...(margin ? ['cm1'] : []), 'pushToggle', 'adSpend', 'expUplift']
+}
+
+// ── plan state: { month, entries:{[sku]:{push,adSpend,uplift,note}} } ──
+const numOrNull = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+export function cleanEntry(e) {
+  const o = { push: e.push === true ? true : e.push === false ? false : null, adSpend: numOrNull(e.adSpend), uplift: numOrNull(e.uplift), note: e.note ? String(e.note) : '' }
+  if (o.adSpend != null && o.adSpend < 0) o.adSpend = null
+  if (o.uplift != null && (o.uplift < 1 || o.uplift > 10)) o.uplift = null
+  return o
+}
+const isEmpty = e => e.push == null && e.adSpend == null && e.uplift == null && !e.note
+function put(entries, sku, patch) {
+  const cur = entries[sku] || { push: null, adSpend: null, uplift: null, note: '' }
+  const next = cleanEntry({ ...cur, ...patch })
+  if (isEmpty(next)) { if (!(sku in entries)) return false; delete entries[sku] } else entries[sku] = next
+  return true
+}
+// Returns { state, changed:Set|null } (changed = null means "everything", e.g. a month switch).
+export function applyMarketing(state, action) {
+  const s = state || { month: null, entries: {} }
+  switch (action.type) {
+    case 'month': return s.month === action.month ? { state: s, changed: new Set() } : { state: { month: action.month, entries: {} }, changed: null }
+    case 'entry': case 'many': {
+      const skus = action.type === 'entry' ? [action.sku] : action.skus
+      const entries = { ...s.entries }; const changed = new Set()
+      for (const k of skus) if (put(entries, k, action.patch)) changed.add(k)
+      return { state: { ...s, entries }, changed }
+    }
+    case 'csv': {
+      const entries = { ...s.entries }; const changed = new Set()
+      for (const [k, v] of Object.entries(action.entries || {})) if (put(entries, k, v)) changed.add(k)
+      return { state: { ...s, entries }, changed }
+    }
+    case 'clear': return { state: { ...s, entries: {} }, changed: new Set(Object.keys(s.entries)) }
+    default: return { state: s, changed: new Set() }
+  }
+}
+export function nextMonthOf(todayStr) {
+  const [y, m] = String(todayStr).slice(0, 7).split('-').map(Number)
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
+}
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const monthLabel = m => { const [y, mm] = String(m).split('-'); return `${MON[Number(mm) - 1] || mm} ${y}` }
+// monthOptions() output (strings or objects) -> [[value,label]]
+export function normMonths(list, fallback) {
+  const out = (list || []).map(o => (typeof o === 'string' ? [o, monthLabel(o)] : [o.value ?? o.month ?? o.key, o.label ?? monthLabel(o.value ?? o.month ?? o.key)])).filter(([v]) => v)
+  return out.length ? out : [[fallback, monthLabel(fallback)]]
+}
+
+// ── filtering ──
+export const LISTS = [['suggest', 'Suggested to push'], ['dont', "Don't push"], ['all', 'All']]
+export function filterMk(rows, f = {}, meta = new Map()) {
+  const q = (f.search || '').trim().toLowerCase()
+  return rows.filter(r => {
+    const m = meta.get(r.sku) || {}
+    if (f.category && (r.category ?? m.category) !== f.category) return false
+    if (f.subCategory && r.subCategory !== f.subCategory) return false
+    if (f.source && (r.source ?? m.source) !== f.source) return false
+    if (q && !`${r.sku} ${r.productName || ''} ${r.subCategory || ''} ${r.label || ''}`.toLowerCase().includes(q)) return false
+    return true
+  })
+}
+export const inList = (rows, list) => (list === 'all' ? rows : rows.filter(r => r.list === list))
+export function listCounts(rows) { return { suggest: rows.filter(r => r.list === 'suggest').length, dont: rows.filter(r => r.list === 'dont').length, all: rows.length } }
+
+export function kpisOf(rows, entries = {}) {
+  const pushed = rows.filter(r => entries[r.sku]?.push === true)
+  const suggested = rows.filter(r => r.list === 'suggest')
+  const scope = pushed.length ? pushed : suggested
+  const sum = f => scope.reduce((a, r) => a + (Number(f(r)) || 0), 0)
+  return {
+    pushed: pushed.length, suggested: suggested.length, scopeIsPushed: pushed.length > 0,
+    baseUnits: sum(r => r.baseUnits), pushUnits: sum(r => r.pushUnits), baseRev: sum(r => r.baseRev), pushRev: sum(r => r.pushRev),
+    supportYes: pushed.filter(r => r.support?.status === 'yes').length,
+    needMore: pushed.filter(r => r.support?.status === 'partly' || r.support?.status === 'no').length,
+  }
+}
+
+// ── small views ──
+const SUP = { yes: ['OK', 'Yes'], partly: ['Order soon', 'Partly'], no: ['Critical', 'No'] }
+export function supportText(s) { if (!s) return '–'; return s.status === 'partly' ? `Partly (runs out ~${dateShort(s.runsOut)})` : s.status === 'yes' ? 'Yes' : 'No' }
+export function SupportPill({ support }) {
+  if (!support || !SUP[support.status]) return <span className="dp-mut">–</span>
+  const [k] = SUP[support.status]; const [c, b] = STATUS_COL[k]
+  return <Pill color={c} bg={b}>{supportText(support)}</Pill>
+}
+export const xText = x => (x == null || !Number.isFinite(Number(x)) ? '–' : `${(Math.round(Number(x) * 100) / 100).toLocaleString('en-IN')}×`)
+export function UpliftCell({ row }) {
+  const f = row.xFrom
+  const est = f === 'subcategory' || f === 'default'
+  const from = f === 'subcategory' ? 'from sub-category' : f === 'default' ? 'default' : ''
+  return <span>{xText(row.x)}{est && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto' }} title={`Estimated ${from}`}>estimated · {from}</span>}{f === 'entry' && <span className="dp-est" style={{ color: '#1f5a3d', background: '#e4f1e9' }}>your input</span>}</span>
+}
+export function ListTag({ list }) { return list === 'suggest' ? <Pill color="#1f5a3d" bg="#e4f1e9">Suggested</Pill> : list === 'dont' ? <Pill color="#b5483b" bg="#fbeceb">Don't push</Pill> : null }
+
+export function PushToggle({ value, onChange, disabled }) {
+  const v = value === true ? 'push' : value === false ? 'no' : ''
+  const set = x => { if (!disabled) onChange(v === x ? null : x === 'push') }
+  return (
+    <span className="dp-seg" role="group" aria-label="Push decision">
+      <button type="button" className={v === 'push' ? 'on' : ''} aria-pressed={v === 'push'} disabled={disabled} onClick={() => set('push')}>Push</button>
+      <button type="button" className={v === 'no' ? 'on' : ''} aria-pressed={v === 'no'} disabled={disabled} onClick={() => set('no')}>No push</button>
+    </span>
+  )
+}
+export function NumIn({ value, onChange, label, w = 74, placeholder, disabled }) {
+  const [txt, setTxt] = useState(null)
+  return <input className={`dp-in${value != null ? ' ed' : ''}`} aria-label={label} inputMode="decimal" style={{ width: w }} placeholder={placeholder} disabled={disabled}
+    value={txt ?? (value == null ? '' : String(value))} onChange={e => setTxt(e.target.value)}
+    onBlur={() => { if (txt != null) { onChange(txt.trim() === '' ? null : Number(txt)); setTxt(null) } }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+}
+export function PushReadOnly({ value }) { return value === true ? <Pill color="#1f5a3d" bg="#e4f1e9">Push</Pill> : value === false ? <Pill color="#52606a" bg="#e9edf0">No push</Pill> : <span className="dp-mut">–</span> }
+
+export function ReportPanel({ report, onClose }) {
+  if (!report) return null
+  const errs = report.errors || [], warns = report.warnings || []
+  return (
+    <div className="dp-note" role="status" aria-label="CSV upload result" style={{ display: 'grid', gap: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>CSV upload result</b><button type="button" className="dp-link" onClick={onClose} aria-label="Close report">Close</button></div>
+      <div>{report.rows} rows read · <span className="dp-good"><b>{report.ok}</b> applied</span> · <span className={report.skipped ? 'dp-bad' : ''}><b>{report.skipped}</b> skipped</span></div>
+      {errs.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 140, overflow: 'auto' }}>{errs.slice(0, 50).map((e, i) => <li key={i} className="dp-bad">Line {e.line}{e.field ? ` (${e.field})` : ''}: {e.message}</li>)}{errs.length > 50 && <li>… and {errs.length - 50} more</li>}</ul>}
+      {warns.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }}>{warns.slice(0, 20).map((w, i) => <li key={i} style={{ color: '#8a6d0b' }}>{typeof w === 'string' ? w : `Line ${w.line}: ${w.message}`}</li>)}</ul>}
+    </div>
+  )
+}
+export const H = (label, k) => <span style={{ display: 'inline-flex', alignItems: 'center' }}>{label}{MK_INFO[k] && <Info text={MK_INFO[k]} label={`About ${label}`} />}</span>

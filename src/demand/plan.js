@@ -32,10 +32,54 @@ export const effectiveControls = (c, sku) => ({ ...c, ...(c.productOverrides?.[s
 const globalHashCache = new WeakMap()
 function globalHash(c) {
   let h = globalHashCache.get(c)
-  if (!h) { const g = { ...c }; delete g.overrides; delete g.productOverrides; h = JSON.stringify(g); globalHashCache.set(c, h) }
+  if (!h) { const g = { ...c }; delete g.overrides; delete g.productOverrides; delete g.marketing; h = JSON.stringify(g); globalHashCache.set(c, h) }
   return h
 }
-export const controlsHash = c => `${globalHash(c)}|${JSON.stringify(c.productOverrides || {})}|${JSON.stringify(c.overrides || {})}`
+export const controlsHash = c => `${globalHash(c)}|${JSON.stringify(c.productOverrides || {})}|${JSON.stringify(c.overrides || {})}|${JSON.stringify(c.marketing || {})}`
+
+// ── marketing push (Marketing plan tab) ──
+// controls.marketing = { month: 'YYYY-MM' (or { key }), entries: { [sku]: { push, adSpend, uplift } } }. Handled like `overrides`: not in the global hash,
+// but the SKU's own entry (and month) is part of its memo key, so planAll(..., { prev, changed }) still works (put the SKU in `changed`).
+// A SKU with entries[sku].push === true and no buyer override of method/customRate is planned at
+//    rate = (rate under the chosen method, normally the forecast rate) x (season index of the plan month / season index of today's month) x uplift
+// uplift = entry.uplift (marketing's expected) || sku.push.x || summary.pushBySubCategory[sub-category].x || 1.5 (default, estimated).
+export const DEFAULT_PUSH_X = 1.5
+export const monthKeyOf = m => (m && typeof m === 'object' ? m.key : m) || null
+export const seasonAtMonth = (summary, category, monthIdx1to12) => {
+  const v = summary?.seasonality?.[category]?.[monthIdx1to12 - 1]
+  return Number.isFinite(v) && v > 0 ? v : 1
+}
+const subPush = (summary, sku) => {
+  const m = summary?.pushBySubCategory
+  const e = m?.[`${sku.category}::${sku.subCategory}`] ?? m?.[sku.subCategory] ?? m?.[sku.product]
+  const x = typeof e === 'number' ? e : e?.x
+  return Number.isFinite(x) && x > 0 ? x : null
+}
+// -> { x, from: 'entry'|'sku'|'subcategory'|'default' }
+export function resolveUplift(sku, summary, entryUplift = null) {
+  const o = num(entryUplift)
+  if (o != null && o > 0) return { x: o, from: 'entry' }
+  const p = sku?.push
+  if (p && Number.isFinite(p.x) && p.x > 0 && p.from !== 'default') return { x: p.x, from: p.from === 'subcategory' ? 'subcategory' : 'sku' }
+  const s = subPush(summary, sku)
+  if (s != null) return { x: s, from: 'subcategory' }
+  return { x: DEFAULT_PUSH_X, from: 'default' }
+}
+const buyerOverridden = (controls, sku) => {
+  const o = { ...(controls.productOverrides?.[sku.product] || {}), ...(controls.overrides?.[sku.sku] || {}) }
+  return (o.method != null && o.method !== '') || o.customRate != null
+}
+// What marketing does to one SKU's planning rate: null when not pushed.
+function marketingFor(sku, controls, today, summary) {
+  const mk = controls.marketing, entry = mk?.entries?.[sku.sku]
+  if (!entry || entry.push !== true || sku.notForSale) return null
+  const key = monthKeyOf(mk.month)
+  const mm = /^(\d{4})-(\d{2})$/.exec(key || '')
+  if (!mm) return null
+  const u = resolveUplift(sku, summary, entry.uplift)
+  const season = seasonAtMonth(summary, sku.category, +mm[2]) / seasonAtMonth(summary, sku.category, +today.slice(5, 7))
+  return { x: u.x, from: u.from, season, overridden: buyerOverridden(controls, sku), key: `${key}:${u.x}:${season.toFixed(4)}` }
+}
 
 const srcKey = s => (s === 'Import' || s === 'In-house' ? s : 'Domestic')
 const finite = x => Number.isFinite(x)
@@ -65,20 +109,21 @@ export function statusOf(c, rules = RULES) {
 }
 
 const memo = new WeakMap()
-export function planSku(sku, controls, today) {
+export function planSku(sku, controls, today, summary = null) {
   const t = toDateStr(today)
-  const key = `${t}|${globalHash(controls)}|${JSON.stringify(controls.productOverrides?.[sku.product])}|${JSON.stringify(controls.overrides?.[sku.sku])}`
+  const mk = marketingFor(sku, controls, t, summary)
+  const key = `${t}|${globalHash(controls)}|${JSON.stringify(controls.productOverrides?.[sku.product])}|${JSON.stringify(controls.overrides?.[sku.sku])}${mk ? `|mk${mk.overridden ? 'o' : ''}${mk.key}` : ''}`
   let m = memo.get(sku)
   if (!m) { m = new Map(); memo.set(sku, m) }
   const hit = m.get(key)
   if (hit) return hit
-  const row = compute(sku, controls, t)
+  const row = compute(sku, controls, t, mk)
   if (m.size > 20) m.clear()
   m.set(key, row)
   return row
 }
 
-function compute(sku, controls, today) {
+function compute(sku, controls, today, mk = null) {
   const e = effectiveControls(controls, sku)
   const flags = []
   const srcMissing = !sku.source
@@ -94,7 +139,8 @@ function compute(sku, controls, today) {
   const review = num(typeof e.review === 'object' ? null : e.review) ?? (controls.review?.[sk] ?? RULES.reviewDays[sk])
 
   const method = e.method || 'forecast'
-  const rate = planningRate(sku, method, e.customRate)
+  const pushApplied = !!mk && !mk.overridden
+  const rate = planningRate(sku, method, e.customRate) * (pushApplied ? mk.season * mk.x : 1)
   const abc = sku.abc || 'C'
   const ss = safetyStock({ rate, sigma: sku.sigma, lt, abc, source, rule: e.safetyRule, fixedDays: num(e.fixedSafetyDays) ?? 14, zTable: controls.z, floorTable: controls.floorDays, overrideDays: num(e.safetyDays) })
   const targetOverride = num(e.targetDoi) ?? (e.doiRule === 'fixed' ? num(e.fixedDoi) : null)
@@ -117,7 +163,7 @@ function compute(sku, controls, today) {
   const coverDays = rate > 0 ? Math.max(0, (stock + putaway) / rate) : stock + putaway > 0 ? Infinity : 0
   const backlogDays = rate > 0 && backlog > stock ? backlog / rate : 0
   const daysToOrderBy = finite(availableDays) ? Math.floor(availableDays - lt - ss.days) : Infinity
-  const fc = sku.rates?.forecast ?? rate
+  const fc = pushApplied ? rate : sku.rates?.forecast ?? rate
   const asp = sku.asp ?? sku.priceNow ?? 0
   // Stock-out gap if a new order is placed TODAY (arrives today + lt). With a valid open PO that has an ETA, the stock may also run dry before
   // the first inbound (earlier of ETA and today + lt).
@@ -146,6 +192,7 @@ function compute(sku, controls, today) {
     gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0,
     gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,
     costKnown: unitCost != null, costEstimate: sku.costEstimate === true, costNote: sku.costNote ?? null, sizeKnown: sku.sizeKnown ?? null,
+    marketingPush: !!mk, marketingApplied: pushApplied, marketingX: mk ? mk.x : null, marketingFrom: mk ? mk.from : null, marketingOverridden: !!mk && mk.overridden,
     flags,
   }
   row.status = statusOf({
@@ -204,7 +251,7 @@ export function planAll(summary, controls, today, opts = {}) {
   const bySku = {}
   for (let i = 0; i < skus.length; i++) {
     const s = skus[i]
-    rows[i] = reuse && !changed.has(s.sku) ? prev.rows[i] : planSku(s, controls, t)
+    rows[i] = reuse && !changed.has(s.sku) ? prev.rows[i] : planSku(s, controls, t, summary)
     bySku[s.sku] = rows[i]
   }
   return { rows, bySku, controlsHash: controlsHash(controls), globalHash: gh, today: t }

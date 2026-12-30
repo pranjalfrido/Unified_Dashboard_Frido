@@ -43,7 +43,7 @@ describe('who stops receiving push alerts keyed to an umbrella-looking key (sing
   })
   it('inventory: Sales & Allocation, Inward and Cost-detail keys lose the Health alerts; inventory:detail does NOT (it opens Health)', () => {
     const l = lost('inventory').filter(k => !INVENTORY_HEALTH_KEYS.includes(k))
-    expect(l.sort()).toEqual(['inventory:cost', 'inventory:demand', 'inventory:inward', 'inventory:sales'])
+    expect(l.sort()).toEqual(['inventory:cost', 'inventory:demand', 'inventory:demand:marketing', 'inventory:inward', 'inventory:sales'])
     expect(gets(OOS, newCan(['inventory:detail']))).toBe(true)
     for (const k of l) expect(gets(OOS, newCan([k])), k).toBe(false)
   })

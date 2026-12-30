@@ -1,7 +1,8 @@
-// Inventory > Demand planning: header, 7 tabs, product deep-dive mount. Tabs get { d, phone }.
+// Inventory > Demand planning: header, 8 tabs, product deep-dive mount. Tabs get { d, phone }.
 import { lazy, Suspense, useMemo, useState, useCallback } from 'react'
 import { useDemandPlan } from './useDemandPlan.js'
 import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx } from './kit.jsx'
+import { marketingTabs, defaultTab } from './marketingUi.jsx'
 import { poDraftRows } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import SummaryTab from './SummaryTab.jsx'
@@ -11,14 +12,15 @@ import SupplyDemandTab from './SupplyDemandTab.jsx'
 const TrendsTab = lazy(() => import('./TrendsTab.jsx'))
 const VariantBalanceTab = lazy(() => import('./VariantBalanceTab.jsx'))
 const SlowDeadTab = lazy(() => import('./SlowDeadTab.jsx'))
+const MarketingPlanTab = lazy(() => import('./MarketingPlanTab.jsx'))
 const ProductPanel = lazy(() => import('./ProductPanel.jsx'))
 
 const TABS = [
   ['summary', 'Summary', SummaryTab], ['planner', 'Order planner', OrderPlannerTab], ['critical', 'Critical & watch', CriticalTab],
   ['supply', 'Supply vs demand', SupplyDemandTab], ['trends', 'Trends & seasonality', TrendsTab], ['variants', 'Variant balance', VariantBalanceTab],
-  ['slowdead', 'Slow & dead stock', SlowDeadTab],
+  ['slowdead', 'Slow & dead stock', SlowDeadTab], ['marketing', 'Marketing plan', MarketingPlanTab],
 ]
-const PHONE_LABEL = { summary: 'Summary', planner: 'Planner', critical: 'Critical', supply: 'Supply/Demand', trends: 'Trends', variants: 'Variants', slowdead: 'Slow & dead' }
+const PHONE_LABEL = { summary: 'Summary', planner: 'Planner', critical: 'Critical', supply: 'Supply/Demand', trends: 'Trends', variants: 'Variants', slowdead: 'Slow & dead', marketing: 'Marketing' }
 
 function istStamp(iso) {
   if (!iso) return null
@@ -27,10 +29,15 @@ function istStamp(iso) {
 
 function TabFallback() { return <div style={{ display: 'grid', gap: 12 }}><SkelCard rows={5} /><SkelCard rows={4} /></div> }
 
-export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, phone = false }) {
-  const base = useDemandPlan({ isAdmin, allowedTabs })
-  const [tab, setTab] = useState('summary')
-  const [seen, setSeen] = useState(() => new Set(['summary']))
+export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, phone = false, access = null }) {
+  const base = useDemandPlan({ isAdmin, allowedTabs, access })
+  // Tab list depends on access: marketing-only people get Summary (read-only) + Marketing plan and land on Marketing plan.
+  const visible = useMemo(() => new Set(marketingTabs(base.access)), [base.access])
+  const tabs = useMemo(() => TABS.filter(([id]) => visible.has(id)), [visible])
+  const [picked, setTab] = useState(null)
+  const tab = picked && visible.has(picked) ? picked : defaultTab(base.access)
+  const [seen, setSeen] = useState(() => new Set())
+  const seenAll = useMemo(() => new Set([...seen, tab]), [seen, tab])
   const goTab = useCallback(t => { setTab(t); setSeen(s => (s.has(t) ? s : new Set(s).add(t))) }, [])
   const d = useMemo(() => ({ ...base, goTab, tab }), [base, goTab, tab])
 
@@ -52,11 +59,11 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               {d.summary && <span className="dp-btn" style={{ cursor: 'default' }}>Stock {stamp || '–'} · sales to {dateShort(d.summary.asOf)}</span>}
-              <button type="button" className="dp-btn" onClick={exportPo} disabled={!d.plan}>⤓ Export</button>
+              {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={exportPo} disabled={!d.plan}>⤓ Export</button>}
             </div>
           </div>
           <div className={phone ? 'dp-pills' : 'dp-tabs'} role="tablist">
-            {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`dp-tab${tab === id ? ' on' : ''}`} onClick={() => goTab(id)}>{phone ? PHONE_LABEL[id] : label}</button>)}
+            {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`dp-tab${tab === id ? ' on' : ''}`} onClick={() => goTab(id)}>{phone ? PHONE_LABEL[id] : label}</button>)}
           </div>
           {d.error && !d.summary && (
             <Card title="Could not load demand planning"><div className="dp-bad" style={{ marginBottom: 10 }}>{d.error}</div><div><button type="button" className="dp-btn pri" onClick={d.reload}>Retry</button></div></Card>
@@ -67,7 +74,7 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
               <SkelCard rows={5} /><SkelCard rows={4} />
             </div>
           )}
-          {d.summary && d.plan && TABS.map(([id, , Tab]) => seen.has(id) && (
+          {d.summary && d.plan && tabs.map(([id, , Tab]) => seenAll.has(id) && (
             <div key={id} style={{ display: tab === id ? 'block' : 'none' }} role="tabpanel">
               <Suspense fallback={<TabFallback />}><Tab d={d} phone={phone} active={tab === id} /></Suspense>
             </div>

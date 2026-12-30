@@ -123,6 +123,7 @@ import { PERF_CSS } from './logistics/perfV2/perfCss.js'
 import { PC_V2_CSS } from './pnl/pcV2/pcV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { buildNavModel } from './shell/navModel.js'
+import { canOpenDemand } from './demand/ui/marketingLink.js'
 import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
@@ -21555,8 +21556,8 @@ function hasDocSubAccess(allowedTabs, subKey) { return !allowedTabs || allowedTa
 function hasInwardAccess(allowedTabs) {
   return !allowedTabs || allowedTabs.includes('inventory:inward') || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:sales')
 }
-function hasDemandAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('inventory:demand') }
-function hasInventoryAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('inventory:demand') || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:sales') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:inward') }
+function hasDemandAccess(allowedTabs) { return canOpenDemand(allowedTabs) } // inventory:demand OR inventory:demand:marketing
+function hasInventoryAccess(allowedTabs) { return !allowedTabs || canOpenDemand(allowedTabs) || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:sales') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:inward') }
 
 // The /api/bq filter body for the current filters - the exact rules the Dashboard's fetch effect
 // has always applied (productAge → subCategory, D2C sub-channels sharing the ShopifyIndia request, …).

@@ -38,6 +38,8 @@ Money fields marked [COST] are removed by the API for people without the Invento
     mrp, priceNow, priceMax, discountPct,
     elasticity: { value, nSteps, estimated: true|false },
     lastAdPush: { start, end, adSpend } | null,
+    push: { x, from: 'sku'|'subcategory'|'default', daysOn, daysOff, threshold, adPerDay },   // Marketing plan uplift (below)
+    lastPush: { start, end, adSpend, x: number|null } | null,
     notForSale: bool,
     slowDead: 'Slow'|'Dead'|null, lastSaleDays, doi
   } ]
@@ -69,3 +71,9 @@ Money fields marked [COST] are removed by the API for people without the Invento
 
 ## Round 2 (plan row fields, derived in the browser, not in the payload)
 `openPoSuspectQty` (ignored suspect PO units), `inboundEta`, `gapBeforeInbound` (days dry before the first inbound), `gapBeforeLoss` (Rs) on every plan row; see src/demand/README.md for orderBreakdown, stockoutBeforeInbound, productGrowth.
+
+## Marketing plan additions (30 Dec 2026; additive)
+- `pushBySubCategory: { '<sub-category>': { x, daysOn, daysOff, threshold } }` (top level of summary.json). Pooled uplift per sub-category (units summed over its not-for-sale SKUs). Sub-categories with no usable ad data are absent.
+- Method (`pushUplift` in scripts/demandPure.mjs): last 365 days up to asOf, in-stock non-sale days only. `threshold` = median of the positive daily ad-spend days (single-product campaigns of the sub-category, INR; null if fewer than 10 positive days). On-days = in-stock days with ad >= threshold, off-days = in-stock days with ad < threshold (zero spend included). `x` = mean units on-days / mean units off-days, needs >= 10 on and >= 10 off days and off-mean > 0, else no result. `x` is clamped to [0.5, 5].
+- `push` (every SKU): `from: 'sku'` when the SKU's own x exists; else `'subcategory'` (the pooled x above); else `x: 1.5, from: 'default'` (estimated; `daysOn`/`daysOff` 0, `threshold`/`adPerDay` null). `adPerDay` = mean daily sub-category ad spend on the on-days (INR). Not-for-sale SKUs never get their own x. The ad spend is the sub-category's, not the SKU's.
+- `lastPush` (SKU with a `lastAdPush`): `x` = mean in-stock non-sale units/day in the push week / mean of the 28 in-stock non-sale days before it; null with fewer than 7 such days either side; clamped to [0.5, 5]. `lastAdPush` is unchanged.

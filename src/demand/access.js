@@ -1,14 +1,22 @@
 // Who may open Inventory > Demand planning and which money columns they see. One source for the page and /api/demand-plan.
 // Pure JS, no imports from the app. `tabs` = stored permission keys.
 export const DEMAND_KEY = 'inventory:demand'
+export const MARKETING_KEY = 'inventory:demand:marketing'
 const has = (t, k) => Array.isArray(t) && t.includes(k)
 const PNL_ANY = t => Array.isArray(t) && t.some(k => k === 'pnl' || (String(k).startsWith('pnl:') && !String(k).startsWith('pnl:product-cost')))
 
 export function demandAccess({ isAdmin = false, tabs = null } = {}) {
   const admin = !!isAdmin
   const t = Array.isArray(tabs) ? tabs : []
+  const page = admin || has(t, DEMAND_KEY)
+  const mkEdit = admin || has(t, MARKETING_KEY)
+  const mkView = page || mkEdit
   return {
-    page: admin || has(t, DEMAND_KEY),
+    page,
+    // Marketing plan tab: demand planners see it read-only; the marketing key (and admins) can edit. A marketing-only person sees only this tab
+    // (+ the read-only summary); /api/demand-plan serves them with the same cost/CM stripping.
+    marketing: { view: mkView, edit: mkEdit },
+    marketingOnly: mkView && !page,
     // ONE rule for every money-at-cost figure (₹ at cost, unit cost, CM1, CM2, price suggestions that use margin):
     // P&L access (any pnl tab except product-cost) OR inventory:cost, or admin.
     cost: admin || has(t, 'inventory:cost') || PNL_ANY(t),

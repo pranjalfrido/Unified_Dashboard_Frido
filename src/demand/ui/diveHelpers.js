@@ -46,9 +46,9 @@ export function axisTicks(items, n = 5) {
 }
 
 // What-ifs for one SKU, each re-plans with the real order maths. Returns order quantities.
-export function whatIfs(sku, controls, today, row) {
-  const base = row || planSku(sku, controls, today)
-  const q = patch => planSku(sku, withSkuOverride(controls, sku.sku, patch), today).orderQty
+export function whatIfs(sku, controls, today, row, summary = null) {
+  const base = row || planSku(sku, controls, today, summary)
+  const q = patch => planSku(sku, withSkuOverride(controls, sku.sku, patch), today, summary).orderQty
   const lt2 = Math.round(base.lt * 1.25) // "longer lead time" = +25%
   return {
     base: base.orderQty,

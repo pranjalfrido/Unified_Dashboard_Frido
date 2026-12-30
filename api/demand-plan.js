@@ -2,7 +2,8 @@
 // writes api/data/demand/summary.json.gz and api/data/demand/history/<slug>.json.gz. No live BigQuery on a request.
 //   GET /api/demand-plan?part=summary                -> per-SKU summary (cost / CM1 / CM2 fields removed without access)
 //   GET /api/demand-plan?part=history&product=<slug> -> weekly history of one product
-// No session: 401. Signed in without inventory:demand (admins always): 403.
+// No session: 401. Signed in without inventory:demand or inventory:demand:marketing (admins always): 403. Marketing-only people get the same
+// summary + history, read-only, with cost / CM fields removed unless they also hold P&L or Inventory cost access.
 import { readFileSync, existsSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { join, dirname } from 'node:path'
@@ -41,7 +42,7 @@ export default async function handler(req, res, deps = {}) {
     tabs = (rows || []).map(r => r.tab)
   }
   const acc = demandAccess({ isAdmin, tabs })
-  if (!acc.page) return res.status(403).json({ error: 'No access to demand planning' })
+  if (!acc.page && !acc.marketing.view) return res.status(403).json({ error: 'No access to demand planning' })
   const q = req.query || {}
   const part = String(q.part || req.body?.part || 'summary')
   const load = deps.load || readGz

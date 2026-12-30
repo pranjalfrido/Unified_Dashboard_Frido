@@ -191,6 +191,27 @@ Same rule as Inventory Health (SLOW 45 days, DEAD 200 days). It looks at the sub
 
 At product level the page shows the product name. At SKU level it shows "SKU code - sub-category".
 
+## 20. Marketing plan (next month's push)
+
+**What the tab does.** For one month (default: next month) it shows, per SKU, what we expect to sell with no push and with an ad push, and whether stock can carry the push. Marketing marks SKUs Push / No push; buyers then see those SKUs planned at the push rate.
+
+- **Base units** = forecast rate × days in the month × that month's seasonality index (the category's index for that calendar month).
+- **With-push units** = base units × the SKU's push uplift.
+- **Push uplift (×)**: measured over the last 12 months on days the SKU was in stock and not in a sale window. Push day = the sub-category's daily ad spend was at or above its threshold (the median of its days with spend); other in-stock days = no push. Uplift = average units per day on push days ÷ on other days (kept between 0.5× and 5×; needs at least 10 days of each, else not measured). Ad spend is tracked per sub-category (single-product campaigns), so every SKU in a sub-category shares the same threshold and only its own sales differ. Fallback order: the SKU's own uplift → the sub-category's pooled uplift (all its SKUs together) → 1.5× default. Anything other than the SKU's own measurement is tagged "estimated". If marketing types an expected uplift, that is used instead ("your input").
+- **Last push result** = units per day during the SKU's last ad push window ÷ units per day over the 28 in-stock non-sale days before it (blank when either side has fewer than 7 days).
+- **Revenue** = units × the SKU's average selling price (base and with-push).
+- **Stock + inbound** = max(0, stock + putaway − backlog) + open PO quantity whose arrival date (ETA) is on or before the end of the month. A PO with no ETA is not counted; a suspect PO is never counted.
+- **Can support push**: *Yes* when stock + inbound ≥ with-push units. *Partly* when it covers the base units but not the push (shows the date it runs out: month start + supply ÷ push units per day). *No* when it does not even cover base units, backlog is at or above stock, or the item is not for sale. Stock sold between today and the month start is not subtracted.
+- **CM1 %** = CM1 per unit ÷ selling price. Only for people with P&L or Inventory cost access.
+
+**Lists.** *Suggested to push*: can support the push (Yes or Partly), a measured response of at least 1.15× (SKU's own or its sub-category's, never the 1.5× default), CM1 at or above the CM1 floor (25%; checked only when margin is visible), at least 10 base units a month. Also SKUs with excess stock marketing could clear: slow/dead, Overstock, or cover above the overstock limit; still selling; stock ≥ 50 units; support Yes. Not-for-sale items are never suggested. *Don't push*: support No, a stock-out gap, a suspect PO, or status Critical / Overdue. *All*: everything.
+
+**Link to planning.** A SKU marked Push for the planning month is planned at: planning rate (normally forecast) × (season index of that month ÷ season index of the current month) × uplift. It is tagged "Marketing push" in Order planner, Critical & watch and the deep-dive. If the buyer has set their own rate method or custom rate for that SKU, the buyer's setting wins (tag: "overridden by buyer"). The Summary shows "N SKUs pushed, X need more stock" (X = SKUs whose support is Partly or No).
+
+**Saving.** Until the shared table is switched on, entries live in the browser session; use CSV export/upload to keep or share them. CSV columns: SKU, month (YYYY-MM), push (yes/no), ad_spend (₹, ≥ 0), uplift (1–10, optional), note. Rows for another month are skipped with a warning; a row with any error is not imported; the upload report lists each error with its line.
+
+**Access.** `inventory:demand:marketing` can edit the Marketing plan tab and sees only Summary (read-only) and this tab. `inventory:demand` sees the tab read-only. Admins see and edit everything. CM1 % and ₹ at cost show only with P&L or Inventory cost access.
+
 ## Not confirmed from code
 
 1. Deep-dive growth for the whole product (all variants combined) is computed in the browser by `productGrowth` (src/demand/product.js) from the product's SKUs: each SKU's last-year rate = its current rate ÷ (1 + its YoY); like-for-like uses only SKUs that have a YoY figure, total puts all SKUs in the numerator (new SKUs count as growth). The 12-month trend needs the product's weekly history. It is not a generator output.

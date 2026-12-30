@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { saleDaySet, SALE_WINDOWS } from '../config/demandSaleWindows.js'
 import {
   dayTypes, dayLabel, saleMask, rateDayIdx, winStats, pct, trimmed, mean, std,
-  isSuspectPoQty, isRoundPlaceholder, splitPoLines, likeForLike, totalGrowth, costEstimate, resolveAttrs, parseAttrs, PO_RULE,
+  isSuspectPoQty, isRoundPlaceholder, splitPoLines, likeForLike, totalGrowth, costEstimate, pushUplift, windowUplift, resolvePush, resolveAttrs, parseAttrs, PO_RULE,
 } from '../../scripts/demandPure.mjs'
 
 const N = 10
@@ -113,4 +113,58 @@ describe('generator: size / colour priority', () => {
   it('unknown size is flagged', () => expect(resolveAttrs({ master: { colour: 'Grey' }, sku: 'FR-ABC' })).toMatchObject({ size: null, sizeKnown: false, attrFrom: 'master' }))
   it('nothing known', () => expect(resolveAttrs({ master: {}, sku: 'ZZ' })).toMatchObject({ size: null, colour: null, sizeKnown: false, attrFrom: 'none' }))
   it('parseAttrs ignores the first two parts', () => expect(parseAttrs('FR-ORTHO-L-G1')).toEqual({ size: 'L', colour: 'G1' }))
+})
+
+describe('pushUplift', () => {
+  const n = 60
+  const ones = v => new Array(n).fill(v)
+  // days 0-29: ad 100 (on), days 30-59: ad 0 (off); units 20 on, 10 off
+  const base = () => ({
+    daily: arr([...ones(20).slice(0, 30), ...ones(10).slice(0, 30)]),
+    elig: flags(ones(1)), isSale: flags(ones(0)),
+    ad: arr([...ones(100).slice(0, 30), ...ones(0).slice(0, 30)]),
+    from: 0, to: n,
+  })
+  it('splits on/off days and returns the ratio of mean units', () => {
+    const r = pushUplift(base())
+    expect(r.x).toBeCloseTo(2, 5); expect(r.daysOn).toBe(30); expect(r.daysOff).toBe(30)
+    expect(r.onRate).toBe(20); expect(r.offRate).toBe(10); expect(r.adPerDay).toBe(100)
+  })
+  it('threshold is the median of the POSITIVE ad days (zero days ignored)', () => {
+    const b = base(); b.ad = arr([...Array.from({ length: 30 }, (_, i) => i + 1), ...ones(0).slice(0, 30)])
+    expect(pushUplift(b).threshold).toBeCloseTo(15.5, 5)
+  })
+  it('excludes sale days and out-of-stock days', () => {
+    const b = base(); const sale = new Array(n).fill(0), el = new Array(n).fill(1)
+    for (let i = 0; i < 5; i++) sale[i] = 1; for (let i = 30; i < 35; i++) el[i] = 0
+    b.isSale = flags(sale); b.elig = flags(el)
+    const r = pushUplift(b); expect(r.daysOn).toBe(25); expect(r.daysOff).toBe(25)
+  })
+  it('returns null with too few positive-ad, on or off days', () => {
+    const b = base(); b.ad = arr([...ones(100).slice(0, 5), ...ones(0).slice(0, 55)])
+    expect(pushUplift(b)).toBeNull()                       // 5 positive days < 10
+    expect(pushUplift({ ...base(), ad: null })).toBeNull()
+    const c = base(); c.ad = arr(ones(100)); expect(pushUplift(c)).toBeNull()   // no off days
+    const d = base(); d.daily = arr([...ones(20).slice(0, 30), ...ones(0).slice(0, 30)]); expect(pushUplift(d)).toBeNull() // off mean 0
+  })
+  it('clamps x to [0.5, 5]', () => {
+    const hi = base(); hi.daily = arr([...ones(100).slice(0, 30), ...ones(1).slice(0, 30)]); expect(pushUplift(hi).x).toBe(5)
+    const lo = base(); lo.daily = arr([...ones(1).slice(0, 30), ...ones(100).slice(0, 30)]); expect(pushUplift(lo).x).toBe(0.5)
+  })
+  it('only looks inside [from, to)', () => {
+    const b = base(); b.from = 20; b.to = 40
+    const r = pushUplift(b); expect(r.daysOn).toBe(10); expect(r.daysOff).toBe(10)
+  })
+  it('windowUplift: push window vs prior 28 in-stock non-sale days, null if < 7 days', () => {
+    const daily = arr([...ones(10).slice(0, 40), ...ones(30).slice(0, 10)])
+    const el = flags(ones(1)), sl = flags(ones(0))
+    expect(windowUplift({ daily, elig: el, isSale: sl, ws: 40, we: 49 })).toBeCloseTo(3, 5)
+    expect(windowUplift({ daily, elig: el, isSale: sl, ws: 3, we: 12 })).toBeNull()
+  })
+  it('fallback chain sku -> subcategory -> default', () => {
+    const own = { x: 2, daysOn: 20, daysOff: 40, threshold: 5, adPerDay: 7 }, sub = { x: 1.3, daysOn: 90, daysOff: 200, threshold: 9, adPerDay: 12 }
+    expect(resolvePush(own, sub)).toMatchObject({ x: 2, from: 'sku' })
+    expect(resolvePush(null, sub)).toMatchObject({ x: 1.3, from: 'subcategory', threshold: 9 })
+    expect(resolvePush(null, null)).toMatchObject({ x: 1.5, from: 'default', daysOn: 0, adPerDay: null })
+  })
 })

@@ -3,6 +3,10 @@ import { useMemo } from 'react'
 import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogText, skuLabel } from '../index.js'
 import { Card, Kpi, EstTag, ProductLink, SourceChip, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
 import { KPI_INFO } from './infoText.js'
+import { marketingTileText, MARKETING_TILE_INFO, monthLabel } from './marketingLink.js'
+
+// marketingSummary() lives in ../marketing.js (maths agent). Loaded if present so this tab still builds before it lands.
+const MK = Object.values(import.meta.glob('../marketing.js', { eager: true }))[0] || {}
 
 const BOX = { critical: ['#fbeceb', '#b5483b'], watch: ['#fbf1e1', '#b4590f'], healthy: ['#e4f1e9', '#1f5a3d'], fallenStar: ['#fbeee4', '#a8602f'], stable: ['#eef2ef', '#33423a'], overstock: ['#e9edf0', '#52606a'] }
 const HINT = { critical: 'falling cover · rising demand', watch: 'low cover · steady demand', healthy: 'cover in range', fallenStar: 'in stock · demand dropped >40%', stable: 'steady demand · good cover', overstock: '>180 days cover' }
@@ -17,7 +21,7 @@ function WhyBar({ label, sub, v, max, color }) {
   )
 }
 
-export default function SummaryTab({ d, phone }) {
+export default function SummaryTab({ d, phone, marketing }) {
   const { plan, products, summary, today, access } = d
   const k = useMemo(() => summaryKpis(plan, products, summary, today), [plan, products, summary, today])
   const matrix = useMemo(() => healthMatrix(products), [products])
@@ -38,6 +42,13 @@ export default function SummaryTab({ d, phone }) {
   const estNow = useMemo(() => plan.rows.some(r => r.costEstimate && r.orderQty > 0 && ['Critical', 'Overdue', 'Order now'].includes(r.status)), [plan])
   const poSuspectN = useMemo(() => plan.rows.filter(r => r.poSuspect && !r.notForSale).length, [plan])
   const cost = access.cost
+  const mk = marketing ?? d.marketing ?? d.controls?.marketing
+  const ms = useMemo(() => {
+    if (!mk || typeof MK.marketingSummary !== 'function') return { pushed: 0, needMoreStock: 0 }
+    try { return MK.marketingSummary(summary, plan.rows, { month: mk.month, entries: mk.entries || {}, today }) || { pushed: 0, needMoreStock: 0 } } catch { return { pushed: 0, needMoreStock: 0 } }
+  }, [mk, summary, plan, today])
+  const tile = marketingTileText(ms)
+  const goMarketing = () => d.goTab('marketing')
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <div className="dp-kpis">
@@ -47,6 +58,18 @@ export default function SummaryTab({ d, phone }) {
         <Kpi tone="warn" label="To order now" value={cost ? inrShort(k.toOrderNow.cost) : `${n0(k.toOrderNow.units)} units`} sub={<>{n0(k.toOrderNow.skus)} SKUs{cost ? ` · ${n0(k.toOrderNow.units)} units at cost` : ''}{cost && estNow && <EstTag />}</>} info={KPI_INFO.toOrderNow} />
         <Kpi label="Overstock" value={cost ? inrShort(k.overstock.cost) : `${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days of cover`} info={KPI_INFO.overstock} />
         <Kpi tone="good" label="Forecast · next 90 days" value={inrShort(k.forecast90.revenue)} sub={<>Like-for-like {pctSigned(lfl)} · Total {pctSigned(tot)}<Info text={`${KPI_INFO.growth}${gb.note ? ` ${gb.note}` : ''}`} label="About growth" /><br />vs same quarter last year</>} info={KPI_INFO.forecast90} />
+      </div>
+      <div className="dp-card" role="button" tabIndex={0} data-testid="mk-summary-tile" onClick={goMarketing} onKeyDown={e => { if (e.key === 'Enter') goMarketing() }}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', padding: '12px 18px', flexWrap: 'wrap' }}>
+        <span>
+          <b>Marketing plan</b><Info text={MARKETING_TILE_INFO} label="About Marketing plan" />
+          <span className="dp-mut" style={{ marginLeft: 10, fontSize: 12.5 }}>{mk?.month ? monthLabel(mk.month) : ''}</span>
+          <br />
+          {tile.empty
+            ? <span className="dp-mut">Marketing plan: no marketing plan entered yet</span>
+            : <span>{tile.text}{ms.needMoreStock > 0 && <b className="dp-bad"> ⚠</b>}</span>}
+        </span>
+        <span className="dp-link dp-good">Open Marketing plan →</span>
       </div>
       <div className="dp-grid dp-g3">
         <Card title="Health matrix" sub="products by stock cover and demand trend" info={KPI_INFO.healthMatrix}>
