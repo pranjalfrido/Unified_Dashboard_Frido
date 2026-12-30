@@ -28,20 +28,16 @@ const COLUMNS = [
   { key: "batch", label: "Batch" },
   { key: "qty", label: "Qty (this row)", num: true },
   { key: "mode", label: "Mode" },
-  { key: "est_readiness_date", label: "Est. Readiness", date: true },
   { key: "est_departure_date", label: "Est. Departure", date: true },
   { key: "est_arrival_date", label: "Est. Arrival", date: true },
   { key: "boe_no", label: "BOE No" },
   { key: "boe_date", label: "BOE Date", date: true },
   { key: "inward_date", label: "Inward Date", date: true },
   { key: "pending_qty", label: "Line Pending Qty", num: true },
-  { key: "payment_status", label: "Payment Status" },
   { key: "inco_term", label: "Inco Term" },
-  { key: "advance_payment_date", label: "Advance Paid", date: true },
-  { key: "balance_payment_date", label: "Balance Paid", date: true },
 ];
 
-const dmy = (v) => (/^d{4}-d{2}-d{2}$/.test(v ?? "") ? `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)}` : v ?? "");
+const dmy = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? "") ? `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)}` : v ?? "");
 
 const BLANK = { order: "", supplier: "", sku: "", status: "", mode: "", dateField: "order_date", from: "", to: "", alert: "" };
 
@@ -125,7 +121,7 @@ export default function TrackerTab({ flash }) {
           <thead><tr>{COLUMNS.map((c, i) => <th key={c.key} style={th(c.num ? "right" : "left", { zIndex: i === 0 ? 3 : 2, left: i === 0 ? 0 : undefined })}>{c.label}</th>)}</tr></thead>
           <tbody>
             {!data && <tr><td colSpan={COLUMNS.length} style={{ padding: "32px 16px" }}><LoadingLine rows={4} label="Loading the tracker">Loading…</LoadingLine></td></tr>}
-            {data && list.length === 0 && <tr><td colSpan={COLUMNS.length} style={{ padding: "32px 16px", textAlign: "center", color: C.t3 }}>{rows.length ? "No rows match these filters." : "No import orders yet. Add them on the Orders tab."}</td></tr>}
+            {data && list.length === 0 && <tr><td colSpan={COLUMNS.length} style={{ padding: "32px 16px", textAlign: "center", color: C.t3 }}>{rows.length ? "No rows match these filters." : "No import orders yet. Add them on the Orders & Shipments tab."}</td></tr>}
             {list.slice(0, SHOW).map((r) => (
               <tr key={r.kind === "pending" ? `p-${r.line_id}` : r.shipment_row_id} style={{ background: r.kind === "pending" ? "#FAFAF7" : undefined }}>
                 {COLUMNS.map((c, i) => {
@@ -147,7 +143,7 @@ export default function TrackerTab({ flash }) {
       </div>
       <p style={{ fontSize: 11.5, color: C.t3, marginTop: 12, lineHeight: 1.6 }}>
         One row per shipment, plus a <span style={{ background: "#FAFAF7", padding: "0 4px", border: `1px solid ${C.border}`, borderRadius: 3 }}>Not dispatched</span> row for any quantity not shipped yet.
-        Status: inward date → Inwarded; BOE date → BOE Filed; departure after today → Dispatch Planned; otherwise In Transit. Not dispatched: readiness date today or earlier → Ready, else Ordered.
+        Status: inward date → Inwarded; BOE date → BOE Filed; departure after today → Dispatch Planned; otherwise In Transit. Not dispatched → Pending Dispatch.
         Order qty and value totals count each order line once. Dates compare with today in IST ({dmy(today) || "…"}).
       </p>
     </>

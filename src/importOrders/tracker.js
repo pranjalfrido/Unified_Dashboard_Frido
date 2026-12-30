@@ -2,11 +2,10 @@
 // Rows: one per shipment (kind 'shipment') plus one per undispatched remainder (kind 'pending'),
 // each carrying its order line's columns and line_id.
 
-export const STATUSES = ["Ordered", "Ready", "Dispatch Planned", "In Transit", "BOE Filed", "Inwarded"];
+export const STATUSES = ["Pending Dispatch", "Dispatch Planned", "In Transit", "BOE Filed", "Inwarded"];
 
 export const DATE_FIELDS = [
   { key: "order_date", label: "Order date" },
-  { key: "est_readiness_date", label: "Est. readiness" },
   { key: "est_departure_date", label: "Est. departure" },
   { key: "est_arrival_date", label: "Est. arrival" },
   { key: "inward_date", label: "Inward date" },
@@ -14,12 +13,6 @@ export const DATE_FIELDS = [
 
 // Alerts: each is a filter the table can apply. `today` is YYYY-MM-DD (IST, from the database).
 export const ALERTS = [
-  {
-    key: "readiness_overdue",
-    label: "Readiness overdue",
-    hint: "Undispatched quantity whose readiness date has passed",
-    test: (r, today) => r.kind === "pending" && !!r.est_readiness_date && r.est_readiness_date < today,
-  },
   {
     key: "arrival_no_boe",
     label: "Arrived, no BOE",

@@ -28,7 +28,7 @@ describe("reading an upload", () => {
   });
 
   it("CSV keeps leading zeros and finds the header below a title row", () => {
-    const out = readWorkbook("orders", csv("Import orders Nov\nOrder Number *,Order Date,Company Name,PO Number,SKU,Order Qty,UOM,Rate ($)\n0012,02-11-2026,Ningbo,0045,FR-3DEM-B1,\"1,500\",Piece,2.40\n,,,,,,,\n"), "orders.csv");
+    const out = readWorkbook("sheet", csv("Import orders Nov\nOrder Number *,Order Date,Company Name,PO Number,SKU,Order Qty,UOM,Rate ($)\n0012,02-11-2026,Ningbo,0045,FR-3DEM-B1,\"1,500\",Piece,2.40\n,,,,,,,\n"), "orders.csv");
     expect(out.headerLine).toBe(2);
     expect(out.rows).toEqual([{ line: 3, order_number: "0012", order_date: "2026-11-02", company_name: "Ningbo", po_number: "0045", sku: "FR-3DEM-B1", order_qty: "1500", uom: "Piece", rate_usd: "2.40" }]);
   });
@@ -36,12 +36,17 @@ describe("reading an upload", () => {
   it("xlsx: text cells keep leading zeros, numbers stay numbers, Excel dates become ISO", () => {
     const aoa = [["Order Number", "Order Date", "Company Name", "PO Number", "SKU", "Order Qty", "UOM", "Rate ($)"],
       ["0012", 46328, "Ningbo", "0045", "FR-3DEM-B1", 500, "Piece", 2.4]];
-    const out = readWorkbook("orders", xlsxOf(aoa, [[1, 0], [1, 3]]), "orders.xlsx");
+    const out = readWorkbook("sheet", xlsxOf(aoa, [[1, 0], [1, 3]]), "orders.xlsx");
     expect(out.rows[0]).toEqual({ line: 2, order_number: "0012", order_date: "2026-11-02", company_name: "Ningbo", po_number: "0045", sku: "FR-3DEM-B1", order_qty: "500", uom: "Piece", rate_usd: "2.4" });
   });
 
   it("reports the missing key columns when no header row is found", () => {
-    expect(rowsFromAoa("shipments", [["Order Number", "SKU", "Qty"]]).missing).toEqual(["Order Number", "SKU", "Shipment Id"]);
+    expect(rowsFromAoa("sheet", [["Order No", "Item", "Qty"]]).missing).toEqual(["Order Number", "SKU"]);
+  });
+
+  it("shipment columns on the same row; blank shipment columns are left out", () => {
+    const out = readWorkbook("sheet", csv("Order Number,Order Date,Company Name,SKU,Order Qty,UOM,Rate ($),Shipment Id,Batch,Dispatched Qty,Mode,Est. Arrival Date\nIMP-1,02-11-2026,Ningbo,FR-3DEM-B1,500,Piece,2.4,MSKU1,,200,Sea,05/01/2027\nIMP-1,02-11-2026,Ningbo,FR-3DEM-G1,300,Piece,2.4,,,,,\n"), "s.csv");
+    expect(out.rows.map((r) => [r.sku, r.shipment_id, r.dispatched_qty, r.est_arrival_date])).toEqual([["FR-3DEM-B1", "MSKU1", "200", "2027-01-05"], ["FR-3DEM-G1", undefined, undefined, undefined]]);
   });
 });
 
@@ -49,28 +54,29 @@ describe("export → edit → upload back", () => {
   it("only the edited row changes; ids and leading zeros survive the file", async () => {
     const db = await freshDb();
     const U = USERS.importer;
-    await call.save(db, U, "orders", [
-      { line: 2, order_number: "0012", order_date: "2026-11-02", company_name: "Ningbo", po_number: "0045", sku: "FR-3DEM-B1", order_qty: "500", uom: "Piece", rate_usd: "2.4", readiness_lead_time_days: "30" },
-      { line: 3, order_number: "0012", order_date: "2026-11-02", company_name: "Ningbo", sku: "FR-3DEM-G1", order_qty: "300", uom: "Piece", rate_usd: "2.4" },
+    const base = { order_number: "0012", order_date: "2026-11-02", company_name: "Ningbo", sku: "FR-3DEM-B1", order_qty: "500", uom: "Piece", rate_usd: "2.4" };
+    await call.save(db, U, [
+      { ...base, line: 2, po_number: "0045", shipment_id: "0099", dispatched_qty: "200", mode: "Sea" },
+      { ...base, line: 3, po_number: "0045", shipment_id: "0100", dispatched_qty: "100", mode: "Air" },
+      { ...base, line: 4, sku: "FR-3DEM-G1", order_qty: "300" },
     ]);
-    const { rows } = await call.search(db, U, "orders", { orderNumbers: ["0012"] });
-    const bytes = exportWorkbook("orders", rows);
+    const { rows } = await call.search(db, U, { orderNumbers: ["0012"] });
+    expect(rows).toHaveLength(3);
+    const bytes = exportWorkbook("sheet", rows);
     // Edit one cell in the exported workbook, as a user would in Excel.
     const wb = XLSX.read(bytes, { type: "array" });
-    const ws = wb.Sheets.orders;
+    const ws = wb.Sheets.sheet;
     const qtyCol = XLSX.utils.sheet_to_json(ws, { header: 1 })[0].indexOf("Order Qty");
     const g1Row = rows.findIndex((r) => r.sku === "FR-3DEM-G1") + 1;
     ws[XLSX.utils.encode_cell({ r: g1Row, c: qtyCol })] = { t: "n", v: 320 };
     const edited = XLSX.write(wb, { type: "array", bookType: "xlsx" });
 
-    const parsed = readWorkbook("orders", edited, "export.xlsx");
-    expect(parsed.rows.map((r) => [r.order_number, r.po_number ?? "", r.row_id])).toEqual(rows.map((r) => ["0012", r.po_number ?? "", r.row_id]));
-    const res = await call.save(db, U, "orders", parsed.rows, { fileName: "export.xlsx" });
-    expect(res.summary).toMatchObject({ updated: 1, unchanged: 1, added: 0, errors: 0, stale: 0 });
+    const parsed = readWorkbook("sheet", edited, "export.xlsx");
+    expect(parsed.rows.map((r) => [r.order_number, r.po_number ?? "", r.shipment_id ?? "", r.order_row_id, r.shipment_row_id])).toEqual(
+      rows.map((r) => ["0012", r.po_number ?? "", r.shipment_id ?? "", r.order_row_id, r.shipment_row_id ?? undefined]));
+    const res = await call.save(db, U, parsed.rows, { fileName: "export.xlsx" });
+    expect(res.summary).toMatchObject({ updated: 1, unchanged: 2, added: 0, errors: 0, stale: 0 });
     expect(res.rows.find((r) => r.action === "update").changes).toEqual([{ field: "Order Qty", old: "300", new: "320" }]);
-    // The readiness date in the file is the calculated one, so it is not stored as an override.
-    const after = (await call.search(db, U, "orders", { orderNumbers: ["0012"] })).rows.find((r) => r.sku === "FR-3DEM-B1");
-    expect(after).toMatchObject({ est_readiness_date: "2026-12-02", est_readiness_overridden: false });
   });
 });
 
@@ -84,15 +90,15 @@ describe("tracker helpers", () => {
   const rows = [
     { kind: "shipment", line_id: "a", order_number: "IMP-1", company_name: "Ningbo", sku: "X", order_qty: 500, order_value: 1200, qty: 200, status: "In Transit", mode: "Sea", est_arrival_date: "2026-12-20", order_date: "2026-11-02" },
     { kind: "shipment", line_id: "a", order_number: "IMP-1", company_name: "Ningbo", sku: "X", order_qty: 500, order_value: 1200, qty: 250, status: "BOE Filed", mode: "Air", boe_date: "2026-12-10", boe_no: "B1", order_date: "2026-11-02" },
-    { kind: "pending", line_id: "a", order_number: "IMP-1", company_name: "Ningbo", sku: "X", order_qty: 500, order_value: 1200, qty: 50, status: "Ready", est_readiness_date: "2026-12-02", order_date: "2026-11-02" },
-    { kind: "pending", line_id: "b", order_number: "IMP-2", company_name: "Shenzhen", sku: "Y", order_qty: 1000, order_value: 1100, qty: 1000, status: "Ordered", est_readiness_date: "2027-01-10", order_date: "2026-12-12" },
+    { kind: "pending", line_id: "a", order_number: "IMP-1", company_name: "Ningbo", sku: "X", order_qty: 500, order_value: 1200, qty: 50, status: "Pending Dispatch", order_date: "2026-11-02" },
+    { kind: "pending", line_id: "b", order_number: "IMP-2", company_name: "Shenzhen", sku: "Y", order_qty: 1000, order_value: 1100, qty: 1000, status: "Pending Dispatch", order_date: "2026-12-12" },
   ];
   it("totals count each order line once", () => {
     expect(totals(rows)).toEqual({ rows: 4, lines: 2, orderQty: 1500, orderValue: 2300, qty: 1500 });
     expect(totals(filterRows(rows, { order: "imp-1" }))).toMatchObject({ lines: 1, orderQty: 500, qty: 500 });
   });
   it("alerts and filters", () => {
-    expect(alertCounts(rows, "2026-12-30")).toEqual({ readiness_overdue: 1, arrival_no_boe: 1, boe_not_inwarded: 1 });
+    expect(alertCounts(rows, "2026-12-30")).toEqual({ arrival_no_boe: 1, boe_not_inwarded: 1 });
     expect(filterRows(rows, { alert: "boe_not_inwarded" }, "2026-12-30").map((r) => r.qty)).toEqual([250]);
     expect(filterRows(rows, { supplier: "Shenzhen" }).length).toBe(1);
     expect(filterRows(rows, { status: "In Transit", mode: "Sea" }).length).toBe(1);

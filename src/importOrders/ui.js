@@ -16,8 +16,7 @@ export const disabled = (style, off) => (off ? { ...style, opacity: 0.5, cursor:
 
 // Status colours (semantic, fixed across themes like the ledger's success / error banners).
 export const STATUS_TONE = {
-  Ordered: { bg: "#F3F4F6", fg: "#4B5563" },
-  Ready: { bg: "#FEF3C7", fg: "#92400E" },
+  "Pending Dispatch": { bg: "#FEF3C7", fg: "#92400E" },
   "Dispatch Planned": { bg: "#E0E7FF", fg: "#3730A3" },
   "In Transit": { bg: "#DBEAFE", fg: "#1E40AF" },
   "BOE Filed": { bg: "#EDE9FE", fg: "#5B21B6" },

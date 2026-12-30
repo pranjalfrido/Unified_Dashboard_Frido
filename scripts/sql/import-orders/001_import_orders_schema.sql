@@ -1,6 +1,8 @@
 -- Import Orders — schema
 -- =====================
--- Backs Documents → Import Orders (src/importOrders/). Two data tables and one history table:
+-- Backs Documents → Import Orders (src/importOrders/). The import team works on one sheet (one row
+-- per shipment, order details repeated); the save function splits each row into its order line and
+-- its shipment, so a line shipped in parts is stored once. Two data tables and one history table:
 --
 --   table                 one row per                              unique key
 --   import_order_lines    SKU per order                            order_number + sku
@@ -48,14 +50,7 @@ CREATE TABLE IF NOT EXISTS public.import_order_lines (
   uom                         text NOT NULL,
   rate_usd                    numeric(14,4) NOT NULL CHECK (rate_usd >= 0),
   inco_term                   text CHECK (inco_term IN ('EXW','FCA','FOB','CFR','CIF','CPT','CIP','DAP','DPU','DDP')),
-  payment_status              text CHECK (payment_status IN ('Unpaid','Advance Paid','Fully Paid')),
-  advance_payment_date        date,
-  balance_payment_date        date,
-  readiness_lead_time_days    integer CHECK (readiness_lead_time_days >= 0),
-  -- Est. Readiness Date = this override when set, else order_date + readiness_lead_time_days.
-  -- Calculated on read; never stored unless the user sets a different date.
-  est_readiness_date_override date,
-  created_at                  timestamptz NOT NULL DEFAULT now(),
+  created_at                 timestamptz NOT NULL DEFAULT now(),
   updated_at                  timestamptz NOT NULL DEFAULT now(),
   updated_by                  uuid,
   CONSTRAINT import_order_lines_key UNIQUE (order_number, sku)

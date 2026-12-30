@@ -63,12 +63,12 @@ export async function as(db, uid, fn) {
 
 // The three functions the page calls, as a given user.
 export const call = {
-  save: (db, uid, kind, rows, opts = {}) => as(db, uid, async () => (await db.query(
-    "SELECT public.import_orders_save($1, $2::jsonb, $3, $4, $5, $6) AS r",
-    [kind, JSON.stringify(rows), opts.source ?? "upload", opts.fileName ?? null, opts.dryRun ?? false, opts.confirmStale ?? false])).rows[0].r),
-  search: (db, uid, kind, opts = {}) => as(db, uid, async () => (await db.query(
-    "SELECT public.import_orders_search($1, $2::text[], $3, $4) AS r",
-    [kind, opts.orderNumbers ?? null, opts.query ?? null, opts.limit ?? 200])).rows[0].r),
+  save: (db, uid, rows, opts = {}) => as(db, uid, async () => (await db.query(
+    "SELECT public.import_orders_save($1::jsonb, $2, $3, $4, $5) AS r",
+    [JSON.stringify(rows), opts.source ?? "upload", opts.fileName ?? null, opts.dryRun ?? false, opts.confirmStale ?? false])).rows[0].r),
+  search: (db, uid, opts = {}) => as(db, uid, async () => (await db.query(
+    "SELECT public.import_orders_search($1::text[], $2, $3) AS r",
+    [opts.orderNumbers ?? null, opts.query ?? null, opts.limit ?? 200])).rows[0].r),
   tracker: (db, uid, today) => as(db, uid, async () => (await db.query(
     "SELECT public.import_orders_tracker($1::date) AS r", [today ?? null])).rows[0].r),
 };

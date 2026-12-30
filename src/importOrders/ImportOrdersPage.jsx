@@ -1,21 +1,21 @@
 // Documents → Import Orders. Same layout as the Logistics Bill Ledger: header, tabs, toolbar, grid.
-// Tabs: Orders and Shipments (editable, uploadable) and Tracker (read-only). Data lives in Supabase
-// (import_order_lines, import_shipments, import_orders_history); see scripts/sql/import-orders/.
+// Tabs: Orders (one sheet, one row per shipment: editable, uploadable) and Tracker (read-only).
+// Data lives in Supabase (import_order_lines, import_shipments, import_orders_history); the save
+// function splits each sheet row into its order line and shipment. See scripts/sql/import-orders/.
 // Kept apart from the Purchase Ledger: nothing here reads or writes it.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Package, Ship, ListChecks } from "lucide-react";
+import { ArrowLeft, Package, ListChecks } from "lucide-react";
 import LedgerTab from "./LedgerTab.jsx";
 import TrackerTab from "./TrackerTab.jsx";
 import { C, banner } from "./ui.js";
 
 const TABS = [
-  { key: "orders", label: "Orders", icon: Package, table: "import_order_lines" },
-  { key: "shipments", label: "Shipments", icon: Ship, table: "import_shipments" },
+  { key: "sheet", label: "Orders & Shipments", icon: Package, table: "one row per shipment" },
   { key: "tracker", label: "Tracker", icon: ListChecks, table: "read-only" },
 ];
 
 export default function ImportOrdersPage({ onBack }) {
-  const [tab, setTab] = useState("orders");
+  const [tab, setTab] = useState("sheet");
   const [status, setStatus] = useState(null);
   const [dirty, setDirty] = useState(0);
   const timer = useRef(null);

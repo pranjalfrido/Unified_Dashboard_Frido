@@ -1,7 +1,8 @@
 // Templates, exports and error files for Import Orders.
 //
-// Template and export share the same columns (export adds row_id and last_updated_at at the end),
-// so an export can be edited and uploaded straight back. ID columns (order number, PO, PI, SKU,
+// Template and export share the same columns (export adds the row ids and timestamps at the end),
+// so an export can be edited and uploaded straight back. Order columns come first (yellow in the
+// template), then shipment columns (blue). ID columns (order number, PO, PI, SKU,
 // batch, shipment id, BOE No) are text cells, so leading zeros survive Excel.
 import * as XLSXStyle from "xlsx-js-style";
 import { addListValidations } from "../cn/xlsxDropdown.js";
@@ -20,6 +21,8 @@ function download(bytes, name, type) {
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const HEAD_TEMPLATE = { font: { bold: true, color: { rgb: "000000" }, sz: 11 }, fill: { patternType: "solid", fgColor: { rgb: "FFD600" } } };
+const HEAD_TEMPLATE_SHIP = { font: { bold: true, color: { rgb: "000000" }, sz: 11 }, fill: { patternType: "solid", fgColor: { rgb: "BFDBFE" } } };
+const HEAD_EXPORT_SHIP = { font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 }, fill: { patternType: "solid", fgColor: { rgb: "1E40AF" } } };
 const HEAD_EXPORT = { font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 }, fill: { patternType: "solid", fgColor: { rgb: "1F5C4A" } } };
 const HEAD_EXTRA = { font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 }, fill: { patternType: "solid", fgColor: { rgb: "6B7280" } } };
 
@@ -30,7 +33,8 @@ function buildSheet(kind, body, { extra = false, template = false } = {}) {
   const heads = [...fields.map((f) => (template && f.reqNew ? `${f.label} *` : f.label)), ...(extra ? EXPORT_EXTRA : [])];
   const ws = {};
   heads.forEach((h, c) => {
-    ws[XLSXStyle.utils.encode_cell({ r: 0, c })] = { t: "s", v: h, s: c >= fields.length ? HEAD_EXTRA : template ? HEAD_TEMPLATE : HEAD_EXPORT };
+    const ship = fields[c]?.group === "shipment";
+    ws[XLSXStyle.utils.encode_cell({ r: 0, c })] = { t: "s", v: h, s: c >= fields.length ? HEAD_EXTRA : template ? (ship ? HEAD_TEMPLATE_SHIP : HEAD_TEMPLATE) : (ship ? HEAD_EXPORT_SHIP : HEAD_EXPORT) };
   });
   const nRows = Math.max(body.length, template ? TEMPLATE_ROWS : 0);
   for (let r = 0; r < nRows; r++) {
@@ -58,8 +62,8 @@ function dropdowns(kind, rows) {
 
 function withInstructions(wb, kind, extraNote) {
   const spec = KINDS[kind];
-  const rows = [["Column", "Required for a new row", "What to enter"],
-    ...spec.fields.map((f) => [f.label, f.reqNew ? "yes" : "", f.desc ?? ""]),
+  const rows = [["Column", "Required", "What to enter"],
+    ...spec.fields.map((f) => [f.label, f.reqNew ? "yes, for a new order line" : f.reqShip ? "yes, once shipped" : "", f.desc ?? ""]),
     [""], ["How this file is uploaded"],
     ...spec.notes.map((n, i) => [`${i + 1}. ${n}`]),
     ...(extraNote ? [[`${spec.notes.length + 1}. ${extraNote}`]] : [])];
@@ -73,13 +77,13 @@ export function downloadTemplate(kind) {
   const spec = KINDS[kind];
   const wb = XLSXStyle.utils.book_new();
   XLSXStyle.utils.book_append_sheet(wb, buildSheet(kind, [], { template: true }), kind);
-  withInstructions(wb, kind, "Columns marked * are required for a new row. Pick drop-down columns from the list.");
+  withInstructions(wb, kind, "Columns marked * are required for a new order line. Yellow = order columns, blue = shipment columns. Pick drop-down columns from the list.");
   const bytes = XLSXStyle.write(wb, { type: "array", bookType: "xlsx" });
   download(addListValidations(new Uint8Array(bytes), dropdowns(kind, TEMPLATE_ROWS)), spec.templateFile, XLSX_TYPE);
 }
 
-// rows from import_orders_search. Values in template column order, then row_id and last_updated_at.
-export const exportValues = (kind, r) => [...KINDS[kind].fields.map((f) => r[f.key] ?? ""), r.row_id ?? "", r.last_updated_at ?? ""];
+// rows from import_orders_search. Values in template column order, then the ids and timestamps.
+export const exportValues = (kind, r) => [...KINDS[kind].fields.map((f) => r[f.key] ?? ""), ...EXPORT_EXTRA.map((k) => r[k] ?? "")];
 
 export function exportRows(kind, rows, format) {
   const spec = KINDS[kind];
@@ -92,7 +96,7 @@ export function exportRows(kind, rows, format) {
 export function exportWorkbook(kind, rows) {
   const wb = XLSXStyle.utils.book_new();
   XLSXStyle.utils.book_append_sheet(wb, buildSheet(kind, rows.map((r) => exportValues(kind, r)), { extra: true }), kind);
-  withInstructions(wb, kind, "Keep row_id and last_updated_at when you upload this file back. Rows changed in the dashboard after this export are flagged before saving.");
+  withInstructions(wb, kind, "Keep the grey id columns when you upload this file back. Rows changed in the dashboard after this export are flagged before saving.");
   const bytes = XLSXStyle.write(wb, { type: "array", bookType: "xlsx" });
   return addListValidations(new Uint8Array(bytes), dropdowns(kind, Math.max(rows.length, 1)));
 }
@@ -111,7 +115,7 @@ export function downloadErrorFile(kind, parsedRows, resultRows, fileName) {
   const heads = ["Row", "Errors", "Warnings", ...spec.fields.map((f) => f.label), ...EXPORT_EXTRA];
   const body = bad.map((p) => {
     const res = byLine.get(p.line);
-    return [p.line, res.errors.join("; "), (res.warnings || []).join("; "), ...spec.fields.map((f) => p[f.key] ?? ""), p.row_id ?? "", p.last_updated_at ?? ""];
+    return [p.line, res.errors.join("; "), (res.warnings || []).join("; "), ...spec.fields.map((f) => p[f.key] ?? ""), ...EXPORT_EXTRA.map((k) => p[k] ?? "")];
   });
   const ws = XLSXStyle.utils.aoa_to_sheet([heads, ...body]);
   heads.forEach((_, c) => { const a = XLSXStyle.utils.encode_cell({ r: 0, c }); ws[a].s = c < 3 ? { ...HEAD_EXPORT, fill: { patternType: "solid", fgColor: { rgb: "B91C1C" } } } : HEAD_EXPORT; });

@@ -1,4 +1,4 @@
-// Reading an Orders or Shipments file (.xlsx or .csv) into rows for import_orders_save.
+// Reading an Import Orders sheet (.xlsx or .csv) into rows for import_orders_save.
 //
 // - Order numbers, PO, PI, SKU, batch, shipment id and BOE No are read as the text shown in the cell,
 //   so "0045" stays "0045" (CSV cells are never converted to numbers).
@@ -6,7 +6,7 @@
 //   database reports it as an invalid date with the row number.
 // - Blank rows are skipped. Each row carries `line`, its row number in the sheet.
 import * as XLSX from "xlsx";
-import { KINDS, headerMap, normHead } from "./schema.js";
+import { KINDS, EXPORT_EXTRA, headerMap, normHead } from "./schema.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -39,10 +39,10 @@ export function rowsFromAoa(kind, aoa) {
   let hi = -1, cols = null;
   for (let i = 0; i < Math.min(10, aoa.length); i++) {
     const c = (aoa[i] || []).map((h) => hm.get(normHead(h)) ?? null);
-    if (spec.keyFields.filter((k) => k !== "batch").every((k) => c.includes(k))) { hi = i; cols = c; break; }
+    if (spec.headerKeys.every((k) => c.includes(k))) { hi = i; cols = c; break; }
   }
   if (hi < 0) {
-    return { rows: [], missing: spec.keyFields.filter((k) => k !== "batch").map((k) => spec.fields.find((f) => f.key === k).label), headerLine: null };
+    return { rows: [], missing: spec.headerKeys.map((k) => spec.fields.find((f) => f.key === k).label), headerLine: null };
   }
   const byKey = Object.fromEntries(spec.fields.map((f) => [f.key, f]));
   const rows = [];
@@ -56,9 +56,9 @@ export function rowsFromAoa(kind, aoa) {
       if (v == null || String(v).trim() === "") return;
       any = true;
       const f = byKey[key];
-      if (!f) row[key] = String(v).trim(); // row_id, last_updated_at
+      if (!f) row[key] = String(v).trim(); // the id / timestamp columns of an export
       else if (f.type === "date") row[key] = normDate(v);
-      else if (f.type === "num" || f.type === "int") row[key] = normNum(v);
+      else if (f.type === "num") row[key] = normNum(v);
       else row[key] = String(v).trim();
     });
     if (any) rows.push(row);
@@ -83,6 +83,6 @@ export function readWorkbook(kind, buffer, fileName = "") {
   if (first.headerLine == null) return first;
   const hm = headerMap(kind);
   const hdr = (raw[first.headerLine - 1] || []).map((h) => hm.get(normHead(h)) ?? null);
-  const merged = raw.map((r, i) => (i < first.headerLine ? r : r.map((v, c) => (textKeys.has(hdr[c]) || hdr[c] === "row_id" || hdr[c] === "last_updated_at" ? shown[i]?.[c] ?? v : v))));
+  const merged = raw.map((r, i) => (i < first.headerLine ? r : r.map((v, c) => (textKeys.has(hdr[c]) || EXPORT_EXTRA.includes(hdr[c]) ? shown[i]?.[c] ?? v : v))));
   return rowsFromAoa(kind, merged);
 }

@@ -1,10 +1,10 @@
-// Orders / Shipments tab: search, Bulk Search, template, upload (with preview), export, and the
-// editable grid with Save / Update. Every save goes through import_orders_save (source 'grid'),
-// which applies the same rules as an upload.
+// The Import Orders sheet: search, Bulk Search, template, upload (with preview), export, and the
+// editable grid with Save / Update. One row per shipment, order columns on every row. Every save
+// goes through import_orders_save (source 'grid'), which applies the same rules as an upload.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Save, RefreshCw, Search, ListPlus, FileSpreadsheet, Upload, Download, X } from "lucide-react";
 import { LoadingLine } from "../shell/Skeleton.jsx";
-import { KINDS, CHOICES } from "./schema.js";
+import { KINDS, CHOICES, EXPORT_EXTRA } from "./schema.js";
 import { saveRows, searchRows } from "./api.js";
 import { readWorkbook } from "./parse.js";
 import { downloadTemplate, exportRows } from "./files.js";
@@ -64,7 +64,7 @@ export default function LedgerTab({ kind, onDirtyChange, flash }) {
       if (r.orig) {
         const keys = dirtyKeys(spec, r);
         if (!keys.length) return;
-        const p = { line, row_id: r.orig.row_id, last_updated_at: r.orig.last_updated_at };
+        const p = { line, ...Object.fromEntries(EXPORT_EXTRA.map((k) => [k, r.orig[k] ?? null])) };
         for (const k of keys) p[k] = r.vals[k] === "" ? null : r.vals[k];
         payload.push(p); byLine.set(line, r._uid);
       } else if (isNewWithContent(spec, r)) {
@@ -152,7 +152,10 @@ export default function LedgerTab({ kind, onDirtyChange, flash }) {
     } finally { setBusy(false); }
   };
 
-  const cols = [...spec.fields.map((f) => ({ ...f, edit: true })), ...spec.calc.map((f) => ({ ...f, edit: false }))];
+  const cols = [...spec.fields.map((f) => ({ ...f, edit: true })), ...spec.calc.map((f) => ({ ...f, edit: false, group: "calc" }))];
+  // Column groups for the band above the headers: order details, shipment details, calculated.
+  const groups = cols.reduce((g, c) => { const last = g.at(-1); if (last && last.key === c.group) last.n++; else g.push({ key: c.group, n: 1 }); return g; }, []);
+  const GROUP_LABEL = { order: "Order details (same on every row of a SKU)", shipment: "Shipment details (blank until shipped)", calc: "Calculated" };
   const loading = rows === null;
 
   return (
@@ -162,8 +165,8 @@ export default function LedgerTab({ kind, onDirtyChange, flash }) {
         <form onSubmit={(e) => { e.preventDefault(); runSearch({ query: query.trim(), list: null, notFound: [] }); }}
           style={{ display: "flex", alignItems: "center", gap: 6, background: C.card, border: `1px solid ${C.border}`, borderRadius: 7, padding: "6px 10px" }}>
           <Search size={13} style={{ color: C.t3 }} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Order number${kind === "orders" ? ", SKU or supplier" : ", SKU or shipment"}…`}
-            aria-label="Search" style={{ border: "none", background: "transparent", fontSize: 12, color: C.t1, width: 220, outline: "none" }} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Order number, SKU, supplier or shipment…"
+            aria-label="Search" style={{ border: "none", background: "transparent", fontSize: 12, color: C.t1, width: 250, outline: "none" }} />
         </form>
         <button style={ghostBtn} onClick={() => setBulkOpen(true)}><ListPlus size={13} /> Bulk Search</button>
         <span style={{ flex: 1 }} />
@@ -188,7 +191,7 @@ export default function LedgerTab({ kind, onDirtyChange, flash }) {
         <button style={disabled({ ...chipBtn, ...(dirtyCount ? chipHot : {}) }, busy)} onClick={saveGrid} disabled={busy}><Save size={13} /> Save / Update{dirtyCount ? ` (${dirtyCount})` : ""}</button>
         <button style={chipBtn} onClick={() => runSearch(applied)} disabled={busy}><RefreshCw size={13} /> Reload</button>
         <span style={{ fontSize: 11, color: C.t3, fontFamily: "monospace", marginLeft: 4 }}>
-          {loading ? "loading…" : applied.list ? `${rows.length} rows` : `${rows.filter((r) => r.orig).length} of ${total.toLocaleString("en-IN")} ${spec.noun}s${applied.query ? " (filtered)" : ""}${total > PAGE ? " · search or export for the rest" : ""}`}
+          {loading ? "loading…" : applied.list ? `${rows.length} rows` : `${rows.filter((r) => r.orig).length} of ${total.toLocaleString("en-IN")} rows${applied.query ? " (filtered)" : ""}${total > PAGE ? " · search or export for the rest" : ""}`}
         </span>
         {gridErrors ? <span style={{ fontSize: 12, color: C.red, fontWeight: 600 }}>{gridErrors} row{gridErrors === 1 ? "" : "s"} with errors</span> : null}
       </div>
@@ -198,20 +201,30 @@ export default function LedgerTab({ kind, onDirtyChange, flash }) {
         <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
           <thead>
             <tr>
-              {cols.map((f, i) => (
-                <th key={f.key} title={[f.desc, f.reqNew ? "Required for a new row." : null, f.edit ? null : "Calculated."].filter(Boolean).join(" ")}
-                  style={th(f.type === "num" || f.type === "int" ? "right" : "left", { minWidth: f.w, zIndex: i === 0 ? 3 : 2, left: i === 0 ? 0 : undefined })}>
-                  {f.label}{f.reqNew && <span style={{ color: C.red }}> *</span>}{!f.edit && <span style={{ color: C.t3 }}> ƒ</span>}
+              {groups.map((g, i) => (
+                <th key={g.key} colSpan={g.n + (i === groups.length - 1 ? 1 : 0)}
+                  style={th("left", { height: 26, boxSizing: "border-box", padding: "5px 12px", fontSize: 10, color: C.t3, letterSpacing: 0.6,
+                    borderLeft: i ? `2px solid ${C.border}` : undefined, zIndex: 3 })}>
+                  {GROUP_LABEL[g.key]}
                 </th>
               ))}
-              <th style={th("left", { width: 30 })} />
+            </tr>
+            <tr>
+              {cols.map((f, i) => (
+                <th key={f.key} title={[f.desc, f.reqNew ? "Required for a new order line." : null, f.reqShip ? "Required once the row has shipment details." : null, f.edit ? null : "Calculated."].filter(Boolean).join(" ")}
+                  style={th(f.type === "num" ? "right" : "left", { top: 26, minWidth: f.w, zIndex: i === 0 ? 3 : 2, left: i === 0 ? 0 : undefined,
+                    borderLeft: i && cols[i - 1].group !== f.group ? `2px solid ${C.border}` : undefined })}>
+                  {f.label}{(f.reqNew || f.reqShip) && <span style={{ color: C.red }}> *</span>}{!f.edit && <span style={{ color: C.t3 }}> ƒ</span>}
+                </th>
+              ))}
+              <th style={th("left", { top: 26, width: 30 })} />
             </tr>
           </thead>
           <tbody>
             {loading && <tr><td colSpan={cols.length + 1} style={{ padding: "32px 16px" }}><LoadingLine rows={4} label={`Loading ${spec.label.toLowerCase()}`}>Loading…</LoadingLine></td></tr>}
             {!loading && rows.length === 0 && (
               <tr><td colSpan={cols.length + 1} style={{ padding: "32px 16px", textAlign: "center", color: C.t3, fontSize: 13 }}>
-                {applied.query || applied.list ? "No rows match this search." : `No ${spec.noun}s yet. Download the template, fill it in and upload — or add a row here.`}
+                {applied.query || applied.list ? "No rows match this search." : "No import orders yet. Download the template, fill it in and upload — or add a row here."}
               </td></tr>
             )}
             {!loading && rows.map((r) => {
@@ -222,11 +235,12 @@ export default function LedgerTab({ kind, onDirtyChange, flash }) {
                   {cols.map((f, i) => {
                     const cellDirty = dirty.has(f.key) || (isNew && String(r.vals[f.key] ?? "").trim() !== "");
                     const tdStyle = { padding: 0, borderBottom: "1px solid #F0ECE3", background: r.errors.length ? "#FEF2F2" : cellDirty ? "#FEF3C7" : C.card,
+                      borderLeft: i && cols[i - 1].group !== f.group ? `2px solid ${C.border}` : undefined,
                       position: i === 0 ? "sticky" : undefined, left: i === 0 ? 0 : undefined, zIndex: i === 0 ? 1 : undefined,
                       boxShadow: i === 0 && r.errors.length ? `inset 3px 0 0 ${C.red}` : i === 0 && isNew ? `inset 3px 0 0 ${C.accent}` : undefined };
                     if (!f.edit) {
                       const v = r.orig?.[f.key];
-                      return <td key={f.key} style={{ ...tdStyle, padding: "10px 12px", textAlign: f.type === "num" ? "right" : "left", fontFamily: f.type === "num" ? "monospace" : "inherit", color: C.t3 }}>{f.type === "num" ? fmtNum(v) : v ?? ""}</td>;
+                      return <td key={f.key} style={{ ...tdStyle, padding: "10px 12px", textAlign: "right", fontFamily: "monospace", color: C.t3 }}>{fmtNum(v)}</td>;
                     }
                     return <td key={f.key} style={tdStyle}><Cell f={f} row={r} onChange={(v) => setCell(r._uid, f.key, v)} /></td>;
                   })}
@@ -250,10 +264,9 @@ export default function LedgerTab({ kind, onDirtyChange, flash }) {
       )}
 
       <p style={{ fontSize: 11.5, color: C.t3, marginTop: 12, lineHeight: 1.6 }}>
-        <strong style={{ color: C.t2 }}>{spec.label}</strong> · One row per <strong style={{ color: C.t2 }}>{spec.keyFields.map((k) => spec.fields.find((f) => f.key === k).label).join(" + ")}</strong>.
-        {" "}Uploading an existing one <strong style={{ color: C.t2 }}>updates</strong> it; rows missing from a file are never deleted, and a blank cell in a file keeps the saved value.
-        {" "}Unsaved cells are <span style={{ background: "#FEF3C7", padding: "0 4px", borderRadius: 3 }}>highlighted</span>.
-        {kind === "orders" && <> <i>Est. Readiness Date</i> in grey is calculated (order date + lead time); type a date to override it, clear it to go back.</>}
+        <strong style={{ color: C.t2 }}>One row per shipment.</strong> Not shipped yet: leave the shipment columns blank. Shipped in parts: one row per shipment, with the same order columns.
+        {" "}Uploading an existing row <strong style={{ color: C.t2 }}>updates</strong> it; rows missing from a file are never deleted, and a blank cell in a file keeps the saved value.
+        {" "}Unsaved cells are <span style={{ background: "#FEF3C7", padding: "0 4px", borderRadius: 3 }}>highlighted</span>. <span style={{ color: C.red }}>*</span> required (shipment ones once the row has shipment details).
       </p>
 
       {bulkOpen && <BulkSearch initial={applied.list || []} onClose={() => setBulkOpen(false)} onSearch={(list) => { setBulkOpen(false); runSearch({ query: "", list, notFound: [] }); }} />}
@@ -275,12 +288,9 @@ function Cell({ f, row, onChange }) {
     );
   }
   if (f.type === "date") {
-    const calc = f.key === "est_readiness_date" && row.orig && !row.orig.est_readiness_overridden && v === (row.init[f.key] ?? "");
-    return <input type="date" value={v} onChange={(e) => onChange(e.target.value)} aria-label={f.label}
-      title={calc ? "Calculated from order date + lead time. Pick a date to override it." : undefined}
-      style={{ ...base, padding: "8px 10px", color: calc ? C.t3 : C.t1, fontStyle: calc ? "italic" : "normal" }} />;
+    return <input type="date" value={v} onChange={(e) => onChange(e.target.value)} aria-label={f.label} style={{ ...base, padding: "8px 10px" }} />;
   }
-  const numeric = f.type === "num" || f.type === "int";
+  const numeric = f.type === "num";
   return <input value={v} onChange={(e) => onChange(e.target.value)} aria-label={f.label} inputMode={numeric ? "decimal" : undefined}
-    placeholder={f.label} style={{ ...base, textAlign: numeric ? "right" : "left", fontFamily: numeric ? "monospace" : "inherit" }} />;
+    placeholder={row.orig ? undefined : f.label} style={{ ...base, textAlign: numeric ? "right" : "left", fontFamily: numeric ? "monospace" : "inherit" }} />;
 }

@@ -43,7 +43,7 @@ export default function UploadPreview({ kind, fileName, parsed, result, busy, on
       <div style={modal(1040)}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px", borderBottom: `1px solid ${C.border}` }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>Check before saving · {kind === "orders" ? "Orders" : "Shipments"}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>Check before saving</div>
             <div style={{ fontSize: 12, color: C.t3 }}>{fileName} · {rows.length.toLocaleString("en-IN")} rows read</div>
           </div>
           <button onClick={onClose} aria-label="Close" style={{ ...ghostBtn, marginLeft: "auto", padding: 6 }}><X size={14} /></button>
