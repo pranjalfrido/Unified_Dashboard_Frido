@@ -459,6 +459,10 @@ const EXPECT = {
   421: "null",
   422: "null",   // Myntra return % (no period: this month, said by the lane)
   423: "null",
+  424: "months 2026-10-01..2026-11-30",   // 30 Dec: "oct nov" = both months (live miss read Oct only)
+  425: "null",   // correction follow-up: keeps the earlier period
+  426: "last_n_months 2026-10-01..2026-11-30",
+  427: "months 2026-10-01..2026-12-14",   // Dec to date
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
