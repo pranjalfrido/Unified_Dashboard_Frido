@@ -10,7 +10,7 @@
 
 export const STATUS_FILE = 'data-status.json'
 // Keys that hold a run time, not data. Looked for in the file's top-level object and in nested plain objects (not inside arrays).
-export const STAMP_KEYS = ['asOf', 'generatedAt', 'd2cUnits365AsOf', 'lastSnapshotUpdated', 'heavyAsOf', 'targetsComputedAt']
+export const STAMP_KEYS = ['asOf', 'generatedAt', 'd2cUnits365AsOf', 'bestWindowAsOf', 'lastSnapshotUpdated', 'heavyAsOf', 'targetsComputedAt']
 const MAX_DEPTH = 3
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
