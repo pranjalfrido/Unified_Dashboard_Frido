@@ -4,6 +4,7 @@ import { useDemandPlan } from './useDemandPlan.js'
 import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx } from './kit.jsx'
 import { marketingTabs, defaultTab } from './marketingUi.jsx'
 import { poDraftRows } from '../index.js'
+import { freshness } from './freshness.js'
 import { exportCSV } from '../../utils.js'
 import SummaryTab from './SummaryTab.jsx'
 import OrderPlannerTab from './OrderPlannerTab.jsx'
@@ -21,11 +22,6 @@ const TABS = [
   ['slowdead', 'Slow & dead stock', SlowDeadTab], ['marketing', 'Marketing plan', MarketingPlanTab],
 ]
 const PHONE_LABEL = { summary: 'Summary', planner: 'Planner', critical: 'Critical', supply: 'Supply/Demand', trends: 'Trends', variants: 'Variants', slowdead: 'Slow & dead', marketing: 'Marketing' }
-
-function istStamp(iso) {
-  if (!iso) return null
-  try { return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') } catch { return null }
-}
 
 function TabFallback() { return <div style={{ display: 'grid', gap: 12 }}><SkelCard rows={5} /><SkelCard rows={4} /></div> }
 
@@ -45,7 +41,7 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
     if (!d.plan) return
     exportCSV(poDraftRows(d.plan.rows, d.qtyEdits, { withCost: d.access.cost }), `PO_draft_${d.today}.csv`)
   }
-  const stamp = istStamp(d.summary?.stockAsOf)
+  const fresh = useMemo(() => freshness(d.summary), [d.summary])
 
   return (
     <DemandCtx.Provider value={d}>
@@ -58,10 +54,15 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
               <h2>Demand planning</h2>
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              {d.summary && <span className="dp-btn" style={{ cursor: 'default' }}>Stock {stamp || '–'} · sales to {dateShort(d.summary.asOf)}</span>}
+              {d.summary && <span className="dp-btn" style={{ cursor: 'default', whiteSpace: 'normal', textAlign: 'left' }} title="When the nightly demand file was built. Sales in it run up to the date shown; stock is the latest warehouse snapshot at build time.">{fresh.label} · sales to {dateShort(d.summary.asOf)}</span>}
               {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={exportPo} disabled={!d.plan}>⤓ Export</button>}
             </div>
           </div>
+          {d.summary && fresh.stale && (
+            <div role="alert" style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#78350F', borderRadius: 10, padding: '10px 14px', margin: '0 0 12px', fontSize: 13, lineHeight: 1.4 }}>
+              <b>Data not refreshed since {fresh.since}.</b> The nightly demand file is {Math.round(fresh.hours)} hours old, so these numbers may be out of date.
+            </div>
+          )}
           <div className={phone ? 'dp-pills' : 'dp-tabs'} role="tablist">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`dp-tab${tab === id ? ' on' : ''}`} onClick={() => goTab(id)}>{phone ? PHONE_LABEL[id] : label}</button>)}
           </div>

@@ -173,6 +173,20 @@ export const fixtureSummary = {
     [FW]: mo([0.8, 0.9, 1.1, 1.3, 1.3, 1.1, 0.9, 0.9, 1.0, 1.0, 0.9, 0.8]),
   },
   seasonalityYoY: { [PIL]: 0.12, [ORT]: 0.08, [EF]: 0.3, [MOB]: -0.05, [CUS]: -0.1, [FW]: 0.0 },
+  yoy: {
+    windows: { thisStart: '2025-12-29', thisEnd: '2026-12-29', lastStart: '2024-12-29', lastEnd: '2025-12-29' },
+    byCategory: {
+      [PIL]: { lfl: -0.12, total: -0.05, mixChanged: false, newUnitShare: 0.1, skusBoth: 6, skusAll: 7 },
+      [CUS]: { lfl: -0.31, total: 0.2, mixChanged: true, newUnitShare: 0.6, skusBoth: 4, skusAll: 9 },
+      [EF]: { lfl: 0.3, total: 0.35, mixChanged: false, newUnitShare: 0.05, skusBoth: 5, skusAll: 6 },
+    },
+    byProduct: {
+      'Pillows::Travel Neck Pillow': { lfl: -0.12, total: -0.1, mixChanged: false, newUnitShare: 0.05, skusBoth: 3, skusAll: 3 },
+      'Cushions::Seat Cushion Classic': { lfl: -0.31, total: 0.9, mixChanged: true, newUnitShare: 0.7, skusBoth: 1, skusAll: 3 },
+    },
+  },
+  seasonalityByProduct: { 'Pillows::Travel Neck Pillow': [1.3, 0.8, 0.7, 0.7, 0.8, 0.8, 0.8, 0.9, 1.0, 1.1, 1.3, 1.5] },
+  trend12ByProduct: { 'Pillows::Travel Neck Pillow': 0.18 },
   growth: {
     last30VsLY: 0.14, lastQuarterVsLY: 0.11, avgMonthlyGrowth12m: 0.012, inStockDaysShare90: 0.93,
     likeForLike: { last30: 0.14, lastQuarter: 0.11, skus: 30 }, total: { last30: 0.21, lastQuarter: 0.17 },

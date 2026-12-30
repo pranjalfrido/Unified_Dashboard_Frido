@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { saleDaySet, SALE_WINDOWS } from '../config/demandSaleWindows.js'
 import {
   dayTypes, dayLabel, saleMask, rateDayIdx, winStats, pct, trimmed, mean, std,
   isSuspectPoQty, isRoundPlaceholder, splitPoLines, likeForLike, totalGrowth, costEstimate, pushUplift, windowUplift, resolvePush, resolveAttrs, parseAttrs, PO_RULE,
+  yoyWindows, productInStock, yoyAcc, yoyMerge, yoyFinish, productSeasonality, YOY_RULE,
 } from '../../scripts/demandPure.mjs'
 
 const N = 10
@@ -166,5 +171,124 @@ describe('pushUplift', () => {
     expect(resolvePush(own, sub)).toMatchObject({ x: 2, from: 'sku' })
     expect(resolvePush(null, sub)).toMatchObject({ x: 1.3, from: 'subcategory', threshold: 9 })
     expect(resolvePush(null, null)).toMatchObject({ x: 1.5, from: 'default', daysOn: 0, adPerDay: null })
+  })
+})
+
+// ---------- ONE YoY method ----------
+describe('generator: YoY windows', () => {
+  it('last 12 complete months before the as-of month vs the same months a year earlier', () => {
+    expect(yoyWindows('2026-12-29')).toEqual({ thisStart: '2025-12-01', thisEnd: '2026-11-30', lastStart: '2024-12-01', lastEnd: '2025-11-30' })
+  })
+  it('as-of in January: window ends in December of the previous year; leap-year February end', () => {
+    expect(yoyWindows('2027-01-05')).toEqual({ thisStart: '2026-01-01', thisEnd: '2026-12-31', lastStart: '2025-01-01', lastEnd: '2025-12-31' })
+    expect(yoyWindows('2024-03-10').thisEnd).toBe('2024-02-29')
+    expect(yoyWindows('2024-03-10').lastEnd).toBe('2023-02-28')
+  })
+})
+
+describe('generator: YoY like-for-like vs total, mixChanged', () => {
+  const N = 200, W = { a0: 100, a1: 200, b0: 0, b1: 100 }
+  const sku = (last, now, stockedAll = true) => {
+    const daily = new Float32Array(N); for (let i = 0; i < 100; i++) { daily[i] = last; daily[100 + i] = now }
+    const elig = new Uint8Array(N).fill(stockedAll ? 1 : 0)
+    return { daily, elig }
+  }
+  it('rate = units per in-stock day; growth = this rate / last rate - 1', () => {
+    const Y = yoyFinish(yoyAcc([sku(2, 3)], N, W))
+    expect(Y.rateThis).toBeCloseTo(3); expect(Y.rateLast).toBeCloseTo(2); expect(Y.total).toBeCloseTo(0.5); expect(Y.lfl).toBeCloseTo(0.5)
+    expect(Y.daysThis).toBe(100); expect(Y.daysLast).toBe(100); expect(Y.mixChanged).toBe(false)
+  })
+  it('a new SKU lifts Total but not like-for-like', () => {
+    const newSku = sku(0, 4); newSku.elig.fill(0); for (let i = 100; i < 200; i++) newSku.elig[i] = 1   // launched in the window
+    const Y = yoyFinish(yoyAcc([sku(2, 2), newSku], N, W))
+    expect(Y.lfl).toBeCloseTo(0, 6)                        // the old SKU is flat
+    expect(Y.total).toBeCloseTo(2, 6)        // (2+4)/2 - 1 = +2
+    expect(Y.skusBoth).toBe(1); expect(Y.skusAll).toBe(2)
+  })
+  it('days without stock and without sales are left out of the day count', () => {
+    const s = sku(2, 2); for (let i = 0; i < 50; i++) { s.elig[i] = 0; s.daily[i] = 0 }   // last year: 50 empty days with no orders
+    const Y = yoyFinish(yoyAcc([s], N, W))
+    expect(Y.daysLast).toBe(50); expect(Y.rateLast).toBeCloseTo(2)
+  })
+  it('mixChanged only above 50% of this year units from SKUs that did not sell last year', () => {
+    const mk = share => { const a = sku(1, 10 * (1 - share)), b = sku(0, 10 * share); return yoyFinish(yoyAcc([a, b], N, W)) }
+    expect(mk(0.5).mixChanged).toBe(false)       // exactly 50% is not "more than half"
+    expect(mk(0.51).mixChanged).toBe(true)
+    expect(mk(0.8).newUnitShare).toBeCloseTo(0.8, 5)
+    expect(YOY_RULE.mixMax).toBe(0.5)
+  })
+  it('null when fewer than 30 in-stock days in either window; lfl null when the lfl set is too thin', () => {
+    const s = sku(2, 2); s.elig.fill(0); for (let i = 0; i < 29; i++) s.elig[i] = 1; for (let i = 100; i < 200; i++) s.elig[i] = 1
+    expect(yoyFinish(yoyAcc([s], N, W))).toBeNull()
+    const nothingLast = yoyFinish(yoyAcc([sku(0, 2)], N, W)); expect(nothingLast).toBeNull()
+  })
+  it('categories pool their products (units and days add up before the division)', () => {
+    const a = yoyAcc([sku(1, 2)], N, W), b = yoyAcc([sku(3, 3)], N, W)
+    const Y = yoyFinish(yoyMerge([a, b]))
+    expect(Y.unitsThis).toBe(500); expect(Y.daysThis).toBe(200); expect(Y.rateThis).toBeCloseTo(2.5); expect(Y.rateLast).toBeCloseTo(2); expect(Y.total).toBeCloseTo(0.25)
+    expect(Y.skusBoth).toBe(2)
+  })
+  it('a product is in stock on a day when ANY of its SKUs is', () => {
+    const e1 = Uint8Array.from([1, 0, 0, 0]), e2 = Uint8Array.from([0, 0, 1, 0])
+    expect([...productInStock([{ elig: e1 }, { elig: e2 }], 4)]).toEqual([1, 0, 1, 0])
+  })
+})
+
+describe('generator: per-product seasonality (18-month rule)', () => {
+  const rows = n => Array.from({ length: n }, (_, k) => { const y = 2023 + Math.floor(k / 12), m = (k % 12) + 1; return { ym: `${y}-${String(m).padStart(2, '0')}`, u: 100 * (m === 12 ? 2 : 1), d: 30 } })
+  it('17 qualifying months: no entry (UI falls back to the category pattern)', () => { const r = productSeasonality(rows(17)); expect(r.months).toBe(17); expect(r.idx).toBeNull() })
+  it('18 qualifying months: 12 indices, mean 1, December peak, 2 decimals', () => {
+    const r = productSeasonality(rows(18)); expect(r.idx).toHaveLength(12)
+    expect(r.idx.reduce((s, x) => s + x, 0) / 12).toBeCloseTo(1, 1)
+    expect(r.idx[11]).toBe(Math.max(...r.idx)); expect(r.idx.every(x => x === Math.round(x * 100) / 100)).toBe(true)
+  })
+  it('months with fewer than 7 in-stock days do not count', () => {
+    const r = rows(20); r[0].d = 6; r[1].d = 6; r[2].d = 0
+    expect(productSeasonality(r).months).toBe(17); expect(productSeasonality(r).idx).toBeNull()
+  })
+  it('flat demand gives flat indices', () => { const r = productSeasonality(rows(24).map(x => ({ ...x, u: 300 }))); expect(r.idx.every(x => x === 1)).toBe(true) })
+})
+
+// ---------- stored payload vs an independent recomputation from the weekly history files ----------
+const DIR = fileURLToPath(new URL('../../api/data/demand', import.meta.url))
+const HAVE = existsSync(join(DIR, 'summary.json.gz')) && existsSync(join(DIR, 'history'))
+describe.skipIf(!HAVE)('real payload: summary.yoy equals a recomputation from history weeks', () => {
+  const S = HAVE ? JSON.parse(gunzipSync(readFileSync(join(DIR, 'summary.json.gz'))).toString('utf8')) : null
+  const hist = p => JSON.parse(gunzipSync(readFileSync(join(DIR, 'history', p.slug + '.json.gz'))).toString('utf8'))
+  const w = HAVE ? S.yoy.windows : null
+  const inR = (ym, a, b) => ym >= a.slice(0, 7) && ym <= b.slice(0, 7)
+  const recompute = cat => {
+    const t = { uT: 0, dT: 0, uL: 0, dL: 0 }
+    for (const p of S.products.filter(p => p.category === cat)) for (const x of hist(p).weeks) {
+      const ym = x.w.slice(0, 7)
+      if (inR(ym, w.thisStart, w.thisEnd)) { t.uT += x.units; t.dT += x.eligDays } else if (inR(ym, w.lastStart, w.lastEnd)) { t.uL += x.units; t.dL += x.eligDays }
+    }
+    return (t.uT / t.dT) / (t.uL / t.dL) - 1
+  }
+  it('windows are the last 12 complete months', () => { expect(w.thisStart.endsWith('-01')).toBe(true); expect(w.lastEnd < w.thisStart).toBe(true) })
+  for (const cat of ['Cushions', 'Insoles', 'Mobility', 'Personal Care', 'Pillows']) {
+    it(`${cat}: Total within 1 point (2% when growth is above 50%; weeks are cut at month starts)`, () => {
+      const stored = S.yoy.byCategory[cat].total, re = recompute(cat)
+      expect(Math.abs(stored - re)).toBeLessThanOrEqual(Math.max(0.01, 0.02 * Math.abs(re)))
+    })
+  }
+  it('seasonalityYoY, growth.byCategory and summary.yoy agree', () => {
+    for (const [cat, Y] of Object.entries(S.yoy.byCategory)) {
+      if (!Y) continue
+      expect(S.seasonalityYoY[cat]).toBeCloseTo(1 + Y.total, 2)
+      expect(S.growth.byCategory[cat].yoyTotal).toBe(Y.total); expect(S.growth.byCategory[cat].yoyLfl).toBe(Y.lfl)
+    }
+  })
+  it('every Y has the documented fields; mixChanged follows the 50% rule', () => {
+    for (const Y of [...Object.values(S.yoy.byProduct), ...Object.values(S.yoy.byCategory)]) {
+      if (!Y) continue
+      expect(Y.mixChanged).toBe(Y.newUnitShare > 0.5)
+      for (const k of ['lfl', 'total', 'rateThis', 'rateLast', 'unitsThis', 'unitsLast', 'daysThis', 'daysLast', 'skusBoth', 'skusAll']) expect(k in Y).toBe(true)
+      expect(Y.daysThis).toBeGreaterThanOrEqual(30); expect(Y.daysLast).toBeGreaterThanOrEqual(30)
+    }
+  })
+  it('per-product seasonality only for products with >= 18 months; 12 indices', () => {
+    for (const [p, idx] of Object.entries(S.seasonalityByProduct)) { expect(idx).toHaveLength(12); expect(S.productHistory[p].monthsInStock).toBeGreaterThanOrEqual(18); expect(p in S.trend12ByProduct).toBe(true) }
+    for (const [p, h] of Object.entries(S.productHistory)) if (h.monthsInStock < 18) expect(p in S.seasonalityByProduct).toBe(false)
   })
 })

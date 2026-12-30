@@ -51,6 +51,24 @@ describe('projection and uplift fallback', () => {
   })
 })
 
+describe('no response (measured uplift below 1)', () => {
+  const half = { ...S, skus: S.skus.map(s => (s.sku === 'ORT-HEEL-PROT' ? { ...s, push: { x: 0.5, from: 'sku' } } : s.sku === 'KNEE-BLK-M' ? { ...s, push: { x: 0.8, from: 'subcategory' } } : s)) }
+  const hp = planAll(half, defaultControls(), TODAY)
+  it('with-push never below base; flagged noResponse; never suggested', () => {
+    const p = projectSku(half.skus.find(s => s.sku === 'ORT-HEEL-PROT'), hp.bySku['ORT-HEEL-PROT'], month, { summary: half })
+    expect(p.push).toBeCloseTo(p.base); expect(p.x).toBe(1); expect(p.measuredX).toBe(0.5); expect(p.noResponse).toBe(true)
+    const rs2 = marketingRows(half, hp.rows, { month, today: TODAY })
+    const r = byId(rs2, 'ORT-HEEL-PROT'); expect(r.list).toBe('other'); expect(r.noResponse).toBe(true); expect(r.reasons.join(' ')).toMatch(/no response in the last 12 months/)
+    expect(byId(rs2, 'KNEE-BLK-M').list).not.toBe('suggest')
+    expect(rs2.filter(x => x.noResponse && x.list === 'suggest')).toEqual([])
+  })
+  it('planning rate uses uplift floored at 1', () => {
+    const c = { ...defaultControls(), marketing: { month: '2027-01', entries: { 'ORT-HEEL-PROT': { push: true } } } }
+    const r = planSku(half.skus.find(s => s.sku === 'ORT-HEEL-PROT'), c, TODAY, half)
+    expect(r.marketingX).toBe(1); expect(r.rate).toBeCloseTo(32 * seasonFor(half, 'Orthotics', '2027-01') / 1.1)
+  })
+})
+
 describe('support status', () => {
   const mkRow = (o = {}) => ({ stock: 0, putaway: 0, backlog: 0, openPo: 0, poSuspect: false, inboundEta: null, notForSale: false, ...o })
   const run = (r, base = 100, push = 150) => supportStatus(r, { push: { x: 1.5 } }, month, push, TODAY, { baseUnits: base })
@@ -91,8 +109,12 @@ describe('lists', () => {
     expect(h.cm1Pct).toBeCloseTo(280 / 549)
   })
   it('excess / slow stock with support is suggested; low response alone is not', () => {
-    expect(byId(rs, 'CUS-SEAT-CLASSIC').list).toBe('suggest')
-    expect(byId(rs, 'CUS-SEAT-CLASSIC').reasons[0]).toMatch(/Excess/)
+    expect(byId(rs, 'CUS-SEAT-CLASSIC').list).toBe('other')   // measured 1.05x: never, even as excess
+    expect(byId(rs, 'CUS-SEAT-CLASSIC').reasons[0]).toMatch(/only 1.1x|lift/)
+    const ex = S.skus.map(s => (s.sku === 'CUS-SEAT-CLASSIC' ? { ...s, push: { x: 1.5, from: 'default' } } : s))
+    const sum = { ...S, skus: ex }
+    const e = byId(marketingRows(sum, planAll(sum, defaultControls(), TODAY).rows, { month, today: TODAY }), 'CUS-SEAT-CLASSIC')
+    expect(e.list).toBe('suggest'); expect(e.reasons[0]).toMatch(/Excess/)   // default estimate still allowed for excess
     expect(byId(rs, 'FIL-WRIST').list).not.toBe('suggest')   // default (estimated) uplift is not a measured response
   })
   it('tiny sellers and dead SKUs are never suggested; rows expose gainRev', () => {

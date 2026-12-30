@@ -204,11 +204,23 @@ function Body({ d, p, phone }) {
 
       <section className="dp-card">
         <div className="dp-ct"><div><h3>Variants</h3><Info text={INFO2.dvVariants} label="About variants" /></div></div>
-        <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
+        {phone ? <div>
+          {sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } })).map(r => { const s = skus.find(x => x.sku === r.sku); return (
+            <div key={r.sku} className="dp-vc">
+              <div className="h"><span style={{ minWidth: 0 }}><b>{r.sku}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</span><StatusPill status={r.status} /></div>
+              <div className="g">
+                <div><span className="k">Stock</span>{n0(r.stock)}</div>
+                <div><span className="k">Cover</span><span className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}</span>{backlogText(r) && <span className="dp-bad" style={{ fontSize: 11 }}> · {backlogText(r)}</span>}</div>
+                <div><span className="k">Normal / day</span>{n1(s?.rates?.normal)}</div>
+                <div><span className="k">Order qty</span>{n0(r.orderQty)}{r.poSuspect && <span className="dp-bad" style={{ fontSize: 11 }}> · PO looks wrong</span>}</div>
+                <div><span className="k">Gap</span><span className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</span></div>
+              </div>
+            </div>) })}
+        </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
           {sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } })).map(r => { const s = skus.find(x => x.sku === r.sku); return (
             <tr key={r.sku}><td className="vl"><b>{r.sku}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
-        </tbody></table></div>
+        </tbody></table></div>}
       </section>
 
       <div className="dp-two">
@@ -226,7 +238,7 @@ function Body({ d, p, phone }) {
       {evaluation.triggered && (
         <section className="dp-card" aria-label="Variant balance">
           <div className="dp-ct"><div><h3>Variant balance by price</h3><Info text={INFO2.vbAll} label="About variant balance" /><span className="s">fast variants out · slow variants with extra stock</span></div></div>
-          <VariantBody d={d} ev={evaluation} skus={skus} inp={vi.get(key)} vi={vi} compact />
+          <VariantBody d={d} ev={evaluation} skus={skus} inp={vi.get(key)} vi={vi} compact cards={phone} />
         </section>
       )}
       {!d.access?.margin && !evaluation.triggered ? null : null}

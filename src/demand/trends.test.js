@@ -12,8 +12,8 @@ describe('trendsRows', () => {
     expect(rows.length).toBeGreaterThan(0)
     for (const r of rows) { expect(r).toHaveProperty('lfl'); expect(r).toHaveProperty('total'); if (r.season) expect(r.season).toHaveLength(12) }
   })
-  it('sub-category rows = one per product, use product growth fn when given', () => {
-    const rows = trendsRows(S, 'subcategory', { productGrowth: () => ({ lfl: { last30: 0.1, lastQuarter: 0.2, trend12m: 0.3 }, total: { last30: 0.4, lastQuarter: 0.5, trend12m: 0.6 } }) })
+  it('product rows = one per product, use product growth fn when given', () => {
+    const rows = trendsRows(S, 'product', { productGrowth: () => ({ lfl: { last30: 0.1, lastQuarter: 0.2, trend12m: 0.3 }, total: { last30: 0.4, lastQuarter: 0.5, trend12m: 0.6 } }) })
     expect(rows.length).toBe(new Set(S.skus.filter(s => !s.notForSale).map(s => s.product)).size)
     expect(rows[0].lfl.last30).toBe(0.1); expect(rows[0].total.last30).toBe(0.4); expect(rows[0].trend12m).toBe(0.3)
   })
@@ -26,7 +26,7 @@ describe('trendsRows', () => {
     for (let i = 1; i < rows.length; i++) expect(rows[i - 1].rev12m).toBeGreaterThanOrEqual(rows[i].rev12m)
   })
   it('falls back to a local product growth without productGrowth', () => {
-    const rows = trendsRows(S, 'subcategory')
+    const rows = trendsRows(S, 'product')
     expect(rows.every(r => r.total.last30 === null)).toBe(true)
   })
 })

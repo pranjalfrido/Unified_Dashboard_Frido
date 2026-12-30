@@ -150,15 +150,19 @@ Shows SKUs that need an order, placed on the **latest safe date to place each PO
 
 ## 15. Year-over-year and growth (like-for-like vs total)
 
-Details with worked examples for three categories: see [YOY_EXAMPLES.md](./YOY_EXAMPLES.md).
+ONE method everywhere (30 Dec 2026). Worked numbers for five categories: [YOY_EXAMPLES.md](./YOY_EXAMPLES.md). The source of truth is `summary.yoy` in the payload; the generator computes it for every product (sub-category), every category and for all SKUs.
 
-- **Last 30 days** = the last 30 days against the 30 days ending 365 days earlier. **Last quarter** = last 90 days against the same 90 days a year earlier.
-- **Like-for-like**: for each SKU that had at least 10 eligible days in BOTH windows, its units per eligible day in each window. The two sets are added up and compared: this-year sum / last-year sum - 1. New launches and SKUs that were out of stock almost the whole time are excluded, so it shows how the existing range is doing, adjusted for stock-outs.
-- **Total**: plain demand-channel units in the window / units in the same window last year - 1, for every SKU including new ones and not adjusted for stock-outs. It is higher than like-for-like when new SKUs launched, and lower when stock-outs held back sales.
-- **12-month trend** = the average of the last 12 month-on-month like-for-like changes (each 30-day block vs the 30 days before it).
-- **In-stock share (90 days)** = in-stock days / 90 across all selling SKUs.
-- Per-SKU year-on-year (used in lifecycle and the fast-growing lists) = units per eligible, non-sale day now vs a year earlier (30 or 90 days, needs 10+ days in each).
-- Category growth uses the same two formulas restricted to the category. Product growth for the deep-dive uses all variants together (see "not confirmed" below).
+- **Window**: the last 12 COMPLETE months before the data month (data of 29 Dec 2026: Dec 2025 - Nov 2026) against the same 12 months a year earlier (Dec 2024 - Nov 2025).
+- **Rate** = average units per day on in-stock days. A product-day counts as in stock when ANY of its SKUs is stocked that day, or sold anyway (a sale on a day the stock file says empty is treated as in stock: pre-order or a late stock file). Days with no stock and no orders are left out, so a stock-out year does not look like a demand drop. Units = all demand-channel units sold on those days. A category pools its products: total units / total product-days.
+- **YoY** = rate this year / rate last year - 1.
+- **Like-for-like** (lfl) = only SKUs that sold in BOTH windows. **Total** = all SKUs, including SKUs that did not exist or did not sell last year.
+- **Mix changed**: if more than 50% of this year's units come from SKUs that sold nothing in the last-year window, Total is not a fair comparison. The payload still has the numbers (`mixChanged: true`), the page shows "mix changed" instead of Total.
+- **Not enough data**: fewer than 30 in-stock days in either window gives no YoY (null). Like-for-like is null on its own if its set is too thin.
+- Per SKU, `yoy12` is the same method on one SKU. `growth.byCategory[cat].yoyLfl / yoyTotal / yoyMixChanged` and `seasonalityYoY[cat]` (= 1 + Total) are copies of `summary.yoy.byCategory` so no screen can show a different number.
+- **Last 30 days / last quarter** (separate, short-term view) = the last 30 (90) days against the same days ending 365 days earlier. Their like-for-like uses SKUs with at least 10 eligible days in BOTH windows (sum of per-day rates); their Total = plain units vs units. These stay as before.
+- **12-month trend** (growth tile) = average of the last 12 month-on-month like-for-like changes. **In-stock share (90 days)** = in-stock days / 90 across selling SKUs.
+- Per-SKU year-on-year used in lifecycle and the fast-growing lists (`yoy30`, `yoyQ`) = units per eligible, non-sale day now vs a year earlier (30 or 90 days, needs 10+ days in each).
+- Note: the first version of YOY_EXAMPLES.md added `oosDays` to `inStockDays` for every week with a sale. Both were the MAX across variants, so a week could count more than 7 days. That overstated the days (Cushions 9,012 days for this year instead of about 7,500) and made YoY look worse by up to 6 points. It is corrected: days are now real product-days.
 
 ## 16. Seasonality
 
@@ -167,8 +171,9 @@ Details with worked examples for three categories: see [YOY_EXAMPLES.md](./YOY_E
 - 1.00 = an average month; 1.30 = 30% above average. Stock-outs do not hide peaks because only on-sale, in-stock days are used. Sale-event days are NOT removed here (they are part of the seasonal pattern).
 - Months used: from May 2024 (first stock history) to the last complete month before the data date; the page prints the exact range under the heatmap.
 - "Seasonal" lifecycle needs a busiest / quietest month ratio of 1.5 or more.
-- Category YoY column = average monthly in-stock rate of the latest 12 complete months / the 12 before (needs 6+ months in each).
-
+- **Per product (sub-category)**: `seasonalityByProduct["Cat::Sub"]` = 12 indices, the same method on the product's product-days (month with at least 7 in-stock days counts; month rate = units / in-stock days of the product). A product needs at least **18 such complete months** (`productHistory[p].monthsInStock`); below that there is no entry and the page shows the category pattern, labelled. Because 18 months is short, the 13-month base is moved inwards at the start and end of the history instead of dropping those months (in the middle it is the centred mean exactly as for categories). Indices are 2 decimals. Of the 296 products 85 have their own pattern on today's data.
+- **12-month trend per product**: `trend12ByProduct["Cat::Sub"]` = last 12 months vs the 12 before, average daily units on in-stock days = the product's Total YoY from section 15 (null when under 30 in-stock days in a window). Only for products with an own seasonality entry.
+- Category YoY (`seasonalityYoY`) is now the section 15 Total (rate this year / rate last year), the same number as `summary.yoy.byCategory[cat].total`.
 ## 17. Variant balance
 
 A product is listed when it has 2+ selling variants and:

@@ -1,25 +1,27 @@
-# Year-on-year re-check: 3 categories
+# Year-on-year: one method, five categories (30 Dec 2026)
 
-Source: the real payload `api/data/demand/summary.json.gz` (as of 2026-12-29) and the weekly product history files next to it. Re-run with `npx vitest run src/demand/trends.test.js` (the test `real payload YoY`); the maths is `yoyFromWeeks` in `src/demand/trends.js`.
+Source: the regenerated nightly payload `api/data/demand/summary.json.gz` (`summary.yoy`, as of 2026-12-29) and the weekly product history files next to it. The test `real payload YoY` in `src/demand/generator.test.js` recomputes these figures independently from the weekly history files and checks they agree.
 
-## What YoY means here
-- Year-on-year (12-month trend) = average monthly sales rate of the last 12 complete months, divided by the same for the 12 months before, minus 1.
-- Months: Dec 2025 – Nov 2026 (this year) against Dec 2024 – Nov 2025 (last year). Both windows start after stock history begins (3 May 2024), so the in-stock days are real counts.
-- Monthly sales rate = units sold in the month / days the item was in stock (days that sold while out of stock also count, as the generator does). Only days the product could be bought are used, so a stock-out year does not look like a demand drop.
-- Like-for-like (last 30 days) = same SKUs that sold in both years. Total = all units, including SKUs that did not exist last year. They come from `growth.byCategory`.
+## The method (same everywhere on the page)
+- Window: the last 12 complete months before the data month (Dec 2025 – Nov 2026) against the same months a year earlier (Dec 2024 – Nov 2025).
+- Rate = units sold ÷ product-days. A product-day counts when any SKU of the product was in stock that day, or sold anyway. Days with no stock and no orders are left out. A category pools the units and the days of its products.
+- **Like-for-like** = only SKUs that sold in both windows. **Total** = all SKUs.
+- **Mix changed** = more than 50% of this year's units come from SKUs that sold nothing last year. The page then shows "mix changed" instead of Total (like-for-like is still shown).
+- No figure when either window has fewer than 30 in-stock days.
 
-## The numbers (units and days for the SAME 12 months in each year)
-| Category | Units this year | Units last year | In-stock days this year (days incl. sold-while-out) | In-stock days last year (days incl. sold-while-out) | Rate/day this year | Rate/day last year | YoY from history | YoY in payload (`seasonalityYoY`) | Like-for-like, last 30 d | Total, last 30 d |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Cushions | 406,889 | 372,399 | 7,426 (9,012) | 2,387 (6,183) | 45.2 | 65.4 | -31% | -42% | +10% | +37% |
-| Insoles | 327,369 | 406,710 | 5,194 (5,281) | 2,088 (4,933) | 61.8 | 88.7 | -30% | -42% | -30% | -30% |
-| Pillows | 866,400 | 627,994 | 9,595 (11,981) | 2,602 (7,024) | 73.7 | 96.8 | -24% | -25% | -30% | -10% |
-
-Days are product-days: each product counts once per day, summed over the category's products. "In-stock days" = days with stock only; the bracket adds days that sold while the shelf was empty (used for the rate).
+## The numbers
+| Category | Units this year / last year | In-stock days this year / last year | Rate per day this year / last year | Like-for-like | Total | Mix changed |
+|---|---|---|---|---|---|---|
+| Cushions | 396,820 / 373,480 | 7,483 / 5,258 | 53.0 / 71.0 | -16% | -25% | no (9% new) |
+| Insoles | 321,257 / 408,370 | 5,110 / 4,325 | 62.9 / 94.4 | -33% | -33% | no |
+| Mobility | 45,969 / 5,850 | 10,719 / 2,656 | 4.3 / 2.2 | -19% | +95% | yes (66% new) |
+| Personal Care | 135,775 / 23,893 | 3,633 / 1,080 | 37.4 / 22.1 | -12% | +69% | yes (74% new) |
+| Pillows | 844,950 / 630,533 | 9,789 / 5,830 | 86.3 / 108.2 | -2% | -20% | no (7% new) |
 
 ## How to read it
-- Cushions: units went UP 9% (406,889 vs 372,399) but the average daily rate went DOWN, because last year the products sold on more empty-shelf days (pre-orders) and the range grew. Total growth (+37%) counts new SKUs, like-for-like (+10%) does not.
-- Insoles: units fell 19%; like-for-like and total are equal (-30%) because no new SKUs launched.
-- Pillows: payload YoY (-25%) matches the history re-check (-24%).
-- The payload figure is computed per SKU-day inside the generator, the re-check per product-day from the weekly files, so they can differ by a few points when a category's SKU mix changed (Cushions, Insoles). For Mobility (+34% payload, +184% re-check) and Personal Care the mix changed so much (many new SKUs, most of them out of stock last year) that the two are not comparable: use like-for-like for those.
-- Last year's in-stock days are far fewer than this year's for most categories (e.g. Pillows 2,602 vs 9,595 days with stock), which is why growth is shown on rate per in-stock day and in both ways (like-for-like and total).
+- Cushions: units rose 6% but the daily rate fell, because last year the products were in stock fewer days (5,258 vs 7,483) and sold less per day on average.
+- Insoles: no new SKUs, so like-for-like and total are the same (-33%).
+- Mobility and Personal Care: most of this year's units come from SKUs that did not sell last year, so Total is not comparable. Use like-for-like.
+
+## Correction to the first version of this file
+The first version (-31% Cushions, -30% Insoles, -24% Pillows, +184% Mobility) added `inStockDays + oosDays` from the weekly history for every week with a sale. Both values are the MAXIMUM across a product's variants, so one product-week could count up to 14 days. That overstated the days and made growth look worse by up to 6 points. The old payload (-42% Cushions, -42% Insoles, +34% Mobility) used yet another per-SKU method. The figures above replace both; the payload, the Trends tab and the deep-dive now read the same `summary.yoy`.

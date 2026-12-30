@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { RULES, slowDeadRollup, slowDeadRows, marginAt, BELOW_FLOOR_TEXT, sortVariantRows, coverText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { Card, Kpi, Info, Seg, Pill, SkelCard, ProductLink, VirtualRows, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
+import { cleanName, Card, Kpi, Info, Seg, Pill, SkelCard, ProductLink, VirtualRows, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
 import { skuLabel, pctSigned, VariantCss, CostTag } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 
@@ -41,9 +41,9 @@ export default function SlowDeadTab({ d, phone }) {
     return <b>{price ? pctSigned(c.price / price - 1) : '–'} <span className="dp-mut" style={{ fontWeight: 400 }}>₹{n0(c.price)}</span></b>
   }
   const header = phone
-    ? ['Product / variant', 'Status', 'Stock', margin && 'Clearance'].filter(Boolean)
+    ? ['Product / variant', 'Status', 'Stock']
     : ['Product / variant', 'Status', 'Stock', cost && '₹ at cost', <>Cover<Info text={INFO2.sdCover} /></>, 'Last sale', 'Last GRN', margin && <>Clearance<Info text={INFO2.sdClearPrice} /></>, margin && <>CM1 / CM2<Info text={INFO2.sdAfter} /></>, 'Action'].filter(x => x !== false && x !== undefined)
-  const cols = phone ? `minmax(160px,2fr) 70px 70px${margin ? ' 120px' : ''}` : `minmax(230px,2.2fr) 78px 80px ${cost ? '96px ' : ''}78px 84px 84px ${margin ? '150px ' : ''}${margin ? '110px ' : ''}minmax(200px,1.6fr)`
+  const cols = phone ? 'minmax(0,1fr) 78px 64px' : `minmax(230px,2.2fr) 78px 80px ${cost ? '124px ' : ''}78px 84px 84px ${margin ? '150px ' : ''}${margin ? '110px ' : ''}minmax(200px,1.6fr)`
   const pill = k => <Pill color={KIND[k][0]} bg={KIND[k][1]}>{k}</Pill>
   const renderRow = row => {
     if (row.t === 'p') {
@@ -58,10 +58,10 @@ export default function SlowDeadTab({ d, phone }) {
       const cells = [
         <span key="a" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <button type="button" className="dp-btn" style={{ padding: '0 6px', lineHeight: '18px' }} aria-expanded={open.has(p.key)} aria-label={`Toggle variants of ${p.name}`} onClick={() => toggle(p.key)}>{open.has(p.key) ? '–' : '+'}</button>
-          <span><ProductLink d={d} k={p.key}>{p.name}</ProductLink><div className="dp-mut" style={{ fontSize: 11 }}>{p.category} · {pr.length} variant{pr.length > 1 ? 's' : ''}</div></span></span>,
+          <span style={{ minWidth: 0, display: 'block' }}><div className="dp-clamp" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', whiteSpace: 'normal', lineHeight: 1.25 }}><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="dp-mut" style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}>{!phone && <>{p.category} · </>}{pr.length} variant{pr.length > 1 ? 's' : ''}{phone && margin && (avgDisc != null ? <> · clear <b>{pctSigned(avgDisc)}</b></> : nBelow ? ' · below floor' : '')}</div></span></span>,
         pill(p.kind), n0(units),
       ]
-      if (phone) return margin ? [...cells, avgDisc != null ? <b>{pctSigned(avgDisc)}</b> : nBelow ? <span className="dp-warn">Below floor</span> : '–'] : cells
+      if (phone) return cells
       const out = [...cells]
       const pEst = pr.some(r => r.cost != null && skuBy.get(r.sku)?.costEstimate === true)
       if (cost) out.push(p.costMissing >= pr.length || (!p.cost && p.costMissing) ? <span className="dp-mut">no cost</span> : <>{inrShort(p.cost)}{p.costMissing ? '*' : ''}{pEst && <CostTag row={{ unitCost: 1, costEstimate: true }} info={false} />}</>)
@@ -75,8 +75,8 @@ export default function SlowDeadTab({ d, phone }) {
     const s = skuBy.get(r.sku)
     const noCost = s?.unitCost == null, est = !noCost && s?.costEstimate === true
     const m = r.clearance?.price != null && s && !noCost ? marginAt(s, r.clearance.price) : null
-    const cells = [<span key="v" style={{ paddingLeft: 30, whiteSpace: 'normal', wordBreak: 'break-word' }}><b>{skuLabel({ ...(s || {}), ...r })}</b></span>, pill(r.kind), n0(r.units)]
-    if (phone) return margin ? [...cells, clearCell(r.clearance, r.priceNow, noCost)] : cells
+    const cells = [<span key="v" style={{ paddingLeft: phone ? 8 : 30, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, display: 'block', minWidth: 0 }}><div className={phone ? 'dp-clamp' : undefined} style={phone ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', whiteSpace: 'normal', lineHeight: 1.25 } : undefined}><b>{cleanName(skuLabel({ ...(s || {}), ...r }))}</b></div>{phone && margin && <div style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}><span className="dp-mut">clear at </span>{clearCell(r.clearance, r.priceNow, noCost)}</div>}</span>, pill(r.kind), n0(r.units)]
+    if (phone) return cells
     const out = [...cells]
     if (cost) out.push(r.cost != null ? <>{inrShort(r.cost)}{est && <CostTag row={s} info={false} />}</> : <CostTag row={s || {}} info={false} />)
     out.push(r.doi != null ? coverText({ coverDays: r.doi, stock: r.units }) : '–', r.lastSale ? dateShort(r.lastSale) : '–', r.lastGrn ? dateShort(r.lastGrn) : '–')
@@ -98,7 +98,7 @@ export default function SlowDeadTab({ d, phone }) {
         ctl={<span style={{ display: 'inline-flex', gap: 8 }}><Seg value={kind} onChange={setKind} label="Filter" options={[['all', 'All'], ['Slow', 'Slow'], ['Dead', 'Dead']]} />
           <button type="button" className="dp-btn" onClick={() => exportCSV(slowDeadRows(roll, { withCost: cost }), 'slow_dead_stock.csv')}>Export</button></span>}>
         {view.rows.length ? (
-          <VirtualRows rows={view.rows} rowH={phone ? 54 : 50} height={phone ? 460 : 540} cols={cols} header={header} minWidth={phone ? 460 : 1180}
+          <VirtualRows rows={view.rows} rowH={phone ? 72 : 58} height={phone ? 480 : 580} cols={cols} header={header} minWidth={phone ? 0 : 1210}
             rowKey={r => (r.t === 'p' ? `p${r.p.key}` : `v${r.r.sku}`)} rowClass={r => (r.t === 'v' ? 'dp-subrow' : '')} renderRow={renderRow} />
         ) : <div className="dp-mut">No slow or dead stock in this view.</div>}
         <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>{cost && '* some variants have no unit cost. '}{cost && <><span className="dp-cst">est.</span> = cost from the July rate card or last PO price (plus the cost band)<Info text={INFO2.vbCostEst} />; no-cost variants get no suggested price. </>}{margin && <>Clearance prices respect the CM1 floor ({Math.round(RULES.cm1Floor * 100)}%) and CM2 ≥ 0. </>}Not-for-sale items are excluded.</div>

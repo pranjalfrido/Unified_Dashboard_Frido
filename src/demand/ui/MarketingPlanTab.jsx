@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { parseMarketingCsv, exportMarketingCsv, monthOptions } from '../marketing.js'
 import { exportCSV } from '../../utils.js'
-import { Card, Kpi, Info, Sheet, SkelCard, VirtualRows, useLazyCompute, n0, inrShort } from './kit.jsx'
+import { cleanName, Card, Kpi, Info, Sheet, SkelCard, VirtualRows, useLazyCompute, n0, inrShort } from './kit.jsx'
 import { MK_INFO, MK_NOTE_SAVE, MK_NOTE_VIEW } from './marketingInfo.js'
 import { LISTS, filterMk, inList, listCounts, kpisOf, normMonths, marketingControls, SupportPill, UpliftCell, xText, PushToggle, PushReadOnly, NumIn, ReportPanel, ListTag, H } from './marketingUi.jsx'
 
@@ -13,10 +13,10 @@ const CSS = `
 .dp-ch .c{font-size:11px;opacity:.8}
 .dp-fb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .dp-bulk{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#eef6f1;border-radius:12px;padding:8px 12px;font-size:12.5px}
-.dp-mc{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid #eef2ef}
-.dp-mc .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.dp-mc .g{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px}
-.dp-mc .g span.k{color:var(--mu);display:block;font-size:11px}
+.dp-mkc{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid #eef2ef;min-width:0;font-size:13px;white-space:normal}.dp-mkc .t>span:first-child{min-width:0;flex:1}.dp-mkc .t .dp-link{overflow-wrap:anywhere}
+.dp-mkc .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.dp-mkc .g{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px}
+.dp-mkc .g span.k{color:var(--mu);display:block;font-size:11px}
 .dp-sf{display:grid;gap:10px}
 .dp-sf label{display:grid;gap:3px;font-size:12px;color:var(--mu)}
 `
@@ -68,7 +68,7 @@ export default function MarketingPlanTab({ d, phone }) {
     if (typeof out === 'string') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'text/csv' })); a.download = `marketing_plan_${marketing.month}.csv`; a.click(); URL.revokeObjectURL(a.href) } else exportCSV(out, `marketing_plan_${marketing.month}.csv`)
   }
   const setPush = (sku, v) => d.setMarketingEntry(sku, { push: v })
-  const name = r => r.productName || r.label
+  const name = r => cleanName(r.productName || r.label)
 
   // ── pieces ──
   const monthSel = <Sel value={marketing.month} onChange={d.setMarketingMonth} options={months} label="Month" all="Month" />
@@ -136,11 +136,11 @@ export default function MarketingPlanTab({ d, phone }) {
               {shown.slice(0, more).map(r => {
                 const e = entry(r.sku)
                 return (
-                  <div key={r.sku} className="dp-mc">
+                  <div key={r.sku} className="dp-mkc">
                     <div className="t">
                       <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', minWidth: 0 }}>
                         {ctl.select && <input type="checkbox" aria-label={`Select ${r.label}`} checked={sel.has(r.sku)} onChange={() => toggleSel(r.sku)} style={{ marginTop: 3 }} />}
-                        <button type="button" className="dp-link" onClick={() => setSheet(r.sku)} title={name(r)} style={{ minWidth: 0 }}>{r.label}<div className="dp-mut" style={{ fontWeight: 400, fontSize: 11.5 }}>{name(r)}</div></button>
+                        <button type="button" className="dp-link" onClick={() => setSheet(r.sku)} title={name(r)} style={{ minWidth: 0 }}>{cleanName(r.label)}<div className="dp-mut" style={{ fontWeight: 400, fontSize: 11.5 }}>{name(r)}</div></button>
                       </span>
                       <SupportPill support={r.support} />
                     </div>
@@ -168,7 +168,7 @@ export default function MarketingPlanTab({ d, phone }) {
   // ── laptop ──
   const cols = [
     { w: '250px', h: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label="Select all shown" checked={allShownSel} onChange={() => setSel(s => { const n = new Set(s); shown.forEach(r => (allShownSel ? n.delete(r.sku) : n.add(r.sku))); return n })} />}{H('SKU · sub-category', 'sku')}</span>,
-      c: r => <span title={name(r)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label={`Select ${r.label}`} checked={sel.has(r.sku)} onChange={() => toggleSel(r.sku)} />}<b>{r.label}</b></span> },
+      c: r => <span title={name(r)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label={`Select ${r.label}`} checked={sel.has(r.sku)} onChange={() => toggleSel(r.sku)} />}<b>{cleanName(r.label)}</b></span> },
     { w: '80px', r: 1, h: H('Base units', 'base'), c: r => n0(r.baseUnits) },
     { w: '100px', r: 1, h: H('With push', 'push'), c: r => <b>{n0(r.pushUnits)}</b> },
     { w: '170px', r: 1, h: H('₹ base / push', 'revenue'), c: r => <>{inrShort(r.baseRev)} / <b>{inrShort(r.pushRev)}</b>{r.estimated && r.xFrom !== 'entry' && <span className="dp-est">est.</span>}</> },

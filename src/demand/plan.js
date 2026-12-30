@@ -65,6 +65,8 @@ export function resolveUplift(sku, summary, entryUplift = null) {
   if (s != null) return { x: s, from: 'subcategory' }
   return { x: DEFAULT_PUSH_X, from: 'default' }
 }
+// A push never lowers sales: the uplift USED (projection and planning rate) is at least 1. A measured x below 1 means ads showed no response.
+export const usedUplift = x => Math.max(1, x)
 const buyerOverridden = (controls, sku) => {
   const o = { ...(controls.productOverrides?.[sku.product] || {}), ...(controls.overrides?.[sku.sku] || {}) }
   return (o.method != null && o.method !== '') || o.customRate != null
@@ -77,6 +79,7 @@ function marketingFor(sku, controls, today, summary) {
   const mm = /^(\d{4})-(\d{2})$/.exec(key || '')
   if (!mm) return null
   const u = resolveUplift(sku, summary, entry.uplift)
+  u.x = usedUplift(u.x)
   const season = seasonAtMonth(summary, sku.category, +mm[2]) / seasonAtMonth(summary, sku.category, +today.slice(5, 7))
   return { x: u.x, from: u.from, season, overridden: buyerOverridden(controls, sku), key: `${key}:${u.x}:${season.toFixed(4)}` }
 }

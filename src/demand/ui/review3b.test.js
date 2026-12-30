@@ -27,7 +27,7 @@ describe('Trends tab: one view with a level toggle', () => {
   it('shows the toggle, both growth kinds, J-D months and the months-used line', async () => {
     const t = await mount(h(TrendsTab, { d: dFor(S0, { cost: true, margin: true }), phone: false }))
     const txt = t.div.textContent
-    for (const w of ['Category', 'Sub-category', 'Product (SKU)', 'like-for-like', 'total', '12-mo', 'Months used', 'Seasonality']) expect(txt).toContain(w)
+    for (const w of ['Category', 'Product', 'SKU', 'like-for-like', 'Year on year', 'total', '12-mo', 'Months used', 'Seasonality']) expect(txt).toContain(w)
     t.root.unmount()
   })
 })

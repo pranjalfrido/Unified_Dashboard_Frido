@@ -111,7 +111,7 @@ export function UpliftCell({ row }) {
   const f = row.xFrom
   const est = f === 'subcategory' || f === 'default'
   const from = f === 'subcategory' ? 'from sub-category' : f === 'default' ? 'default' : ''
-  return <span>{xText(row.x)}{est && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto' }} title={`Estimated ${from}`}>estimated · {from}</span>}{f === 'entry' && <span className="dp-est" style={{ color: '#1f5a3d', background: '#e4f1e9' }}>your input</span>}</span>
+  return <span>{xText(row.x)}{est && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto' }} title={`Estimated ${from}`}>estimated · {from}</span>}{f === 'entry' && <span className="dp-est" style={{ color: '#1f5a3d', background: '#e4f1e9' }}>your input</span>}{row.noResponse && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto', color: '#92400e', background: '#fef3c7' }} title={`Measured ${row.measuredX != null ? Number(row.measuredX).toFixed(2) : ''}× in the last 12 months: ads did not lift sales, so with-push = base`}>no ad response</span>}</span>
 }
 export function ListTag({ list }) { return list === 'suggest' ? <Pill color="#1f5a3d" bg="#e4f1e9">Suggested</Pill> : list === 'dont' ? <Pill color="#b5483b" bg="#fbeceb">Don't push</Pill> : null }
 

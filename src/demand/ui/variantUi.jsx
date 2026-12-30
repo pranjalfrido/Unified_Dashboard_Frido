@@ -36,11 +36,11 @@ export const pctSigned = (x, digits = 0) => (x == null || !Number.isFinite(x) ? 
 
 const CSS = `
 .dp-vt{width:100%;border-collapse:collapse;font-size:12.5px}
-.dp-vt th{font-size:11px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--ln);white-space:nowrap}
+.dp-vt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);font-weight:600;text-align:right;padding:6px 5px;border-bottom:1px solid var(--ln);white-space:normal;line-height:1.2;vertical-align:bottom}
 .dp-vt th:first-child,.dp-vt td:first-child{text-align:left}
-.dp-vt td:first-child{white-space:nowrap}
+.dp-vt td:first-child{white-space:normal}
 .dp-vt th.l,.dp-vt td.l{text-align:left}
-.dp-vt td{padding:9px 8px;border-bottom:1px solid #eef2ef;text-align:right;vertical-align:middle}
+.dp-vt td{padding:8px 5px;border-bottom:1px solid #eef2ef;text-align:right;vertical-align:middle}
 .dp-vt tr:last-child td{border-bottom:0}
 .dp-vwrap{overflow-x:auto}
 .dp-vsl{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:14px;align-items:start}
@@ -56,7 +56,14 @@ const CSS = `
 .dp-gp{display:inline-flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:12.5px}
 .dp-cst{display:inline-flex;align-items:center;font-size:10.5px;font-weight:600;color:#8a6d0b;background:#fbf5da;border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap}
 .dp-vcol td{background:#f4f7f5;font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.03em;text-align:left!important;padding:4px 8px}
-.dp-vt td.vl{white-space:normal;min-width:150px;word-break:break-word}
+.dp-vt td{white-space:nowrap}.dp-vt td.vl{white-space:nowrap}.dp-vt td.l{white-space:normal}
+.dp-vt .dp-pin{width:62px}.dp-vt td .dp-cst{margin-left:0;margin-top:2px}
+.dp-vc{border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.dp-vc .h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.dp-vc .h b{overflow-wrap:anywhere}
+.dp-vc .g{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:8px;font-size:12.5px}
+.dp-vc .g span.k{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu)}
+.dp-vc .e{margin-top:8px;padding-top:7px;border-top:1px solid #eef2ef;font-size:12.5px;line-height:1.35}
 .dp-hard{margin-top:10px;font-size:11.5px;color:var(--mu)}
 `
 export const VariantCss = () => <style>{CSS}</style>
@@ -109,7 +116,7 @@ export function PriceBox({ r, onChange, disabled }) {
 }
 
 // The per-product body: variant table (SKU code rows), sliders, result, buttons. Money columns, sliders and figures only with cost access.
-export function VariantBody({ d, ev, skus, inp, vi, compact }) {
+export function VariantBody({ d, ev, skus, inp, vi, compact, cards = false }) {
   const margin = !!d.access?.margin, cost = !!d.access?.cost
   const key = ev.key
   const totalNormal = ev.rows.reduce((a, r) => a + (r.rateBefore || 0), 0) || 1
@@ -127,6 +134,29 @@ export function VariantBody({ d, ev, skus, inp, vi, compact }) {
   const hasFast = ev.rows.some(r => r.role === 'fast')
   return (
     <>
+      {cards ? <div>
+        {ev.rows.map(r => {
+          const sk = skuOf(r.sku), noCost = margin && sk.unitCost == null, est = margin && sk.unitCost != null && sk.costEstimate === true
+          const bl = backlogText(d.plan?.bySku?.[r.sku]).replace('backlog ', '')
+          return (
+            <div key={r.sku} className="dp-vc">
+              <div className="h"><span style={{ minWidth: 0 }}><b>{variantLabel(r)}</b>{r.role !== 'other' && <div className="dp-mut" style={{ fontSize: 11 }}>{r.role === 'fast' ? 'nearly out' : 'extra stock'}</div>}</span><span className="dp-mut" style={{ whiteSpace: 'nowrap' }}>{Math.round((r.rateBefore / totalNormal) * 100)}% of demand</span></div>
+              <div className="g">
+                <div><span className="k">Stock</span><span className={r.stock <= 0 ? 'dp-bad' : ''}>{n0(r.stock)}</span>{cost && costOf(r.sku) != null && r.role === 'slow' && <span className="dp-mut" style={{ fontSize: 11 }}> · {inrShort(r.stock * costOf(r.sku))}{est && <CostTag row={sk} info={false} />}</span>}</div>
+                <div><span className="k">Cover</span>{r.stock <= 0 ? <b className="dp-bad">OOS</b> : <span className={r.coverBefore != null && r.coverBefore < 14 ? 'dp-bad' : ''}>{coverText({ coverDays: r.coverBefore, stock: r.stock })}</span>}</div>
+                <div><span className="k">Backlog</span><span className={bl ? 'dp-bad' : 'dp-mut'}>{bl || '–'}</span></div>
+                <div><span className="k">Price now</span>{r.priceNow != null ? inrUnit(r.priceNow) : '–'}</div>
+                {margin && <div><span className="k">Suggested</span>{noCost ? <span className="dp-mut">–</span> : <PriceBox r={r} onChange={p => vi.setPrice(key, r.sku, p)} />}</div>}
+                {margin && <div><span className="k">Change</span><span className={r.changePct > 0 ? 'dp-good' : r.changePct < 0 ? 'dp-bad' : 'dp-mut'}>{r.changed && !noCost ? pctSigned(r.changePct) : '–'}</span></div>}
+                {margin && (noCost ? <div style={{ gridColumn: '1 / -1' }}><CostTag row={sk} /></div> : <>
+                  <div><span className="k">CM1 after</span>{r.cm1PctAfter != null ? `${Math.round(r.cm1PctAfter * 100)}%` : '–'}{est && <CostTag row={sk} info={false} />}</div>
+                  <div><span className="k">CM2 after</span>{r.cm2After != null ? inrUnit(r.cm2After) : '–'}{est && <CostTag row={sk} info={false} />}</div></>)}
+              </div>
+              <div className={`e ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`}><b style={{ fontWeight: 600 }}>Effect: </b>{noCost ? "no cost: can't check CM1/CM2" : effectText(r, margin)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</div>
+            </div>
+          )
+        })}
+      </div> :
       <div className="dp-vwrap">
         <table className="dp-vt">
           <thead><tr>
@@ -152,14 +182,14 @@ export function VariantBody({ d, ev, skus, inp, vi, compact }) {
                   {margin && (noCost
                     ? <td colSpan={2}><CostTag row={sk} /></td>
                     : <><td>{r.cm1PctAfter != null ? `${Math.round(r.cm1PctAfter * 100)}%` : '–'}{est && <CostTag row={sk} info={false} />}</td><td>{r.cm2After != null ? inrUnit(r.cm2After) : '–'}{est && <CostTag row={sk} info={false} />}</td></>)}
-                  {!compact && <td className={`l ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`} style={{ whiteSpace: 'normal', minWidth: 180 }}>{noCost ? "no cost: can't check CM1/CM2" : effectText(r, margin)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</td>}
+                  {!compact && <td className={`l ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`} style={{ whiteSpace: 'normal', minWidth: 150, lineHeight: 1.3 }}>{noCost ? "no cost: can't check CM1/CM2" : effectText(r, margin)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</td>}
                 </tr>
               )
             })}
           </tbody>
         </table>
-      </div>
-      {compact && margin && ev.rows.some(r => r.belowFloor || r.note) && <div className="dp-note" style={{ marginTop: 8 }}>{ev.rows.filter(r => r.belowFloor || r.note).map(r => `${variantLabel(r)}: ${skuOf(r.sku).unitCost == null ? "no cost: can't check CM1/CM2" : effectText(r)}`).join(' · ')}</div>}
+      </div>}
+      {compact && !cards && margin && ev.rows.some(r => r.belowFloor || r.note) && <div className="dp-note" style={{ marginTop: 8 }}>{ev.rows.filter(r => r.belowFloor || r.note).map(r => `${variantLabel(r)}: ${skuOf(r.sku).unitCost == null ? "no cost: can't check CM1/CM2" : effectText(r)}`).join(' · ')}</div>}
       {!margin && <div className="dp-note" style={{ marginTop: 10 }}>No price suggestions are shown for your access. The stock and cover figures above still apply. <Info text={INFO2.vbNeedsPnl} /></div>}
       {margin && <div className="dp-vsl">
         <div><label>CM1 floor (this product)<Info text={INFO2.vbFloor} /></label>

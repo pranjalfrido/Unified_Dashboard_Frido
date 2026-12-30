@@ -90,8 +90,9 @@ export const DP_CSS = `
 .dp-chk{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;color:#b4590f;background:#fdf0e1;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .dp-list{display:flex;flex-direction:column}
 .dp-li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ef}.dp-li:last-child{border-bottom:0}
+.dp-li>b{white-space:nowrap;flex-shrink:0}.dp.phone .dp-kpis>:last-child:nth-child(odd){grid-column:1/-1}
 .dp-li .n{font-weight:600;font-size:13px}.dp-li .m{font-size:11.5px;color:var(--mu)}
-.dp-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;text-align:left}.dp-link:hover{color:var(--g);text-decoration:underline}
+.dp-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;text-align:left}.dp-clamp .dp-link{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.25}.dp-link:hover{color:var(--g);text-decoration:underline}
 .dp-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:900}
 .dp-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;z-index:901;max-height:85vh;overflow:auto}
 .dp-sheet.dp-pop{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);border-radius:14px;padding:16px 18px 18px}
@@ -230,7 +231,9 @@ export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, rende
   )
 }
 
-export function ProductLink({ d, k, children }) { return <button type="button" className="dp-link" onClick={() => d.openProduct(k)}>{children}</button> }
+// Some item-master names carry a broken character (Men\uFFFDs); show it as an apostrophe / nothing.
+export const cleanName = s => (typeof s === 'string' ? s.replace(/(\p{L})\uFFFD(?=s\b)/gu, "$1'").replace(/\uFFFD/g, '') : s)
+export function ProductLink({ d, k, children }) { return <button type="button" className="dp-link" onClick={() => d.openProduct(k)}>{cleanName(children)}</button> }
 
 export function Sheet({ open, onClose, title, children, pop = false }) {
   if (!open) return null

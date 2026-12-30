@@ -10,7 +10,7 @@ import { INFO2 } from './infoText2.js'
 
 const CSS = `
 .dp-vpb{position:fixed;inset:0;background:rgba(15,30,22,.35);z-index:800}
-.dp-vpp{position:fixed;top:0;right:0;bottom:0;width:min(980px,68vw);min-width:600px;background:var(--bg,#f3f6f4);z-index:801;overflow:auto;box-shadow:-12px 0 40px rgba(0,0,0,.18);padding:18px 20px 40px}
+.dp-vpp{position:fixed;top:0;right:0;bottom:0;width:min(1120px,72vw);min-width:600px;background:var(--bg,#f3f6f4);z-index:801;overflow:auto;box-shadow:-12px 0 40px rgba(0,0,0,.18);padding:18px 20px 40px}
 .dp-vph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.dp-vph h2{margin:0;font-size:19px}
 .dp-vph .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .dp-tw{overflow:auto;max-height:min(70vh,860px);border:1px solid var(--ln);border-radius:10px}
@@ -50,7 +50,7 @@ function VariantPanel({ d, phone, keyOpen, vi, onClose, prodByKey }) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [phone, onClose])
-  const body = <><PanelHead d={d} ap={prodByKey.get(keyOpen)} ev={ev} onClose={onClose} phone={phone} /><VariantBody d={d} ev={ev} skus={skus} inp={vi.get(keyOpen)} vi={vi} compact={phone} /></>
+  const body = <><PanelHead d={d} ap={prodByKey.get(keyOpen)} ev={ev} onClose={onClose} phone={phone} /><VariantBody d={d} ev={ev} skus={skus} inp={vi.get(keyOpen)} vi={vi} compact={phone} cards={phone} /></>
   if (phone) return <Sheet open onClose={onClose} title={ev.name || 'Variants'}><VariantCss /><style>{CSS}</style>{body}</Sheet>
   return createPortal(
     <div className="dp">

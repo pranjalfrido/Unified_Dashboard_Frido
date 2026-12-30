@@ -252,7 +252,7 @@ const coverLine = rows => { const { cover, backlog } = groupCover(rows); return 
 
 function PhoneList({ items, d, onEdit, mkMonth }) {
   const edits = d.qtyEdits
-  const mkH = items.some(it => it.p.rows.some(r => r.marketingPush)) ? 126 : 108
+  const mkH = items.some(it => it.p.rows.some(r => r.marketingPush)) ? 140 : 122
   return (
     <VirtualRows rows={items} rowH={mkH} height={Math.min(620, items.length * mkH + 44)} minWidth={0} cols="1fr" header={[`Products (${items.length})`]} rowKey={it => it.k}
       renderRow={it => {
@@ -261,7 +261,7 @@ function PhoneList({ items, d, onEdit, mkMonth }) {
         return [(
           <div role="button" tabIndex={0} onClick={() => onEdit(p)} onKeyDown={e => { if (e.key === 'Enter') onEdit(p) }} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '8px 0', width: '100%', whiteSpace: 'normal' }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
+              <div style={{ fontWeight: 600, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', whiteSpace: 'normal' }}>{p.name}</div>
               <div className="dp-mut" style={{ fontSize: 11.5 }}><SourceChip source={p.source} /> {p.rows.length > 1 ? `${p.rows.length} variants · ` : ''}stock {n0(p.stock)} · {p.planRate > 0 ? coverLine(p.rows) : 'no demand'}</div>
               <div style={{ fontSize: 12 }}>Order <b>{n0(qty)}</b>{d.access.cost && (p.rows.some(r => effCost(r, edits) == null && effQty(r, edits) > 0) ? <> · <span className="dp-mut">no cost</span></> : <> · {inrShort(sum(p.rows, r => effCost(r, edits)))}{p.rows.some(r => r.costEstimate && effQty(r, edits) > 0) && <EstTag />}</>)}{p.gapLoss > 0 && <> · <span className="dp-bad">{n0(p.gapDays)} d gap · {inrShort(p.gapLoss)} lost</span></>}</div>
               {p.rows.some(r => r.poSuspect) && <div><PoBadge /></div>}

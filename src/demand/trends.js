@@ -2,7 +2,7 @@
 import { growthBoth } from './product.js'
 import { skuLabel } from './format.js'
 
-export const TREND_LEVELS = [['category', 'Category'], ['subcategory', 'Sub-category'], ['sku', 'Product (SKU)']]
+export const TREND_LEVELS = [['category', 'Category'], ['product', 'Product'], ['sku', 'SKU']]
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const nn = x => (x === null || x === undefined || !Number.isFinite(Number(x)) ? null : Number(x))
 const ymText = ym => (ym ? `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}` : '')
@@ -19,7 +19,7 @@ export function monthsUsedText(summary) {
   const w = yoyWindows(summary.asOf)
   const from = (summary.firstSalesDate || '').slice(0, 7), stockFrom = (summary.firstStockDate || '').slice(0, 7)
   const range = `${ymText(stockFrom || from)} – ${ymText(w.lastMonth)}`
-  return `Months used: ${range} (complete months only${from && stockFrom && from < stockFrom ? `; sales before ${ymText(stockFrom)} have no stock history, so those days are treated as in stock for the seasonality pattern` : ''}). Year-on-year compares ${ymText(w.cur[0])} – ${ymText(w.cur[1])} with ${ymText(w.prev[0])} – ${ymText(w.prev[1])}. Growth compares the last 30 days (and last 90 days) up to ${summary.asOf} with the same days a year earlier.`
+  return `Months used: ${range} (complete months only${from && stockFrom && from < stockFrom ? `; sales before ${ymText(stockFrom)} have no stock history, so those days are treated as in stock for the seasonality pattern` : ''}). ${summary.yoy?.windows?.thisStart ? '' : `Year-on-year compares ${ymText(w.cur[0])} – ${ymText(w.cur[1])} with ${ymText(w.prev[0])} – ${ymText(w.prev[1])}. `}Growth compares the last 30 days (and last 90 days) up to ${summary.asOf} with the same days a year earlier.`
 }
 
 // Whole product (all variants combined). Uses the maths agent's productGrowth when present; otherwise a revenue-weighted average of the variants' own growth.
@@ -46,40 +46,67 @@ export function categoryGrowth(summary, category) {
   return growthBoth(summary, category)
 }
 
-// Rows for the Trends table. level = 'category' | 'subcategory' | 'sku'.
-// Row: { key, label, sub, category, product, season:number[12]|null, seasonOwn, lfl:{last30,lastQuarter}, total:{last30,lastQuarter}, trend12m, rev12m, amp }
+// YoY of one row from summary.yoy: { lfl, total, mixChanged } (null parts when not computable).
+const yoyPick = y => (y ? { lfl: nn(y.lfl), total: y.mixChanged ? null : nn(y.total), mixChanged: !!y.mixChanged } : { lfl: null, total: null, mixChanged: false })
+export const MIN_OWN_MONTHS = 18
+
+// Rows for the Trends table. level = 'category' | 'product' (= sub-category) | 'sku'.
+// Row: { key, label, sub, category, product, season:number[12]|null, seasonOwn, trend12Own, yoy:{lfl,total,mixChanged}, lfl:{last30,lastQuarter}, total:{last30,lastQuarter}, trend12m, rev12m, amp }
+// Seasonality / 12-month trend: the product's own when the payload has it (>= 18 months in stock), else the category pattern (own=false -> drawn lighter).
 export function trendsRows(summary, level = 'category', { productGrowth } = {}) {
+  if (level === 'subcategory') level = 'product'
   const season = summary?.seasonality || {}
+  const ownSeason = summary?.seasonalityByProduct || {}
+  const ownTrend = summary?.trend12ByProduct || {}
+  const Y = summary?.yoy || {}
   const amp = m => (m ? Math.max(...m) - Math.min(...m) : null)
+  const catTrend = c => { const v = summary?.seasonalityYoY?.[c]; return v == null || !(v > 0) ? null : v - 1 }
+  const seasonOf = (productKey, category) => {
+    const m = productKey && Array.isArray(ownSeason[productKey]) && ownSeason[productKey].length === 12 ? ownSeason[productKey] : null
+    return m ? { season: m, own: true } : { season: season[category] || null, own: false }
+  }
+  const trendOf = (productKey, category) => {
+    const v = productKey ? nn(ownTrend[productKey]) : null
+    return v != null ? { v, own: true } : { v: catTrend(category), own: false }
+  }
   const skus = (summary?.skus || []).filter(s => !s.notForSale)
   const rev = new Map()
   const addRev = (k, v) => rev.set(k, (rev.get(k) || 0) + (v || 0))
   if (level === 'category') {
     for (const s of skus) addRev(s.category, s.rev12m)
-    const names = new Set([...Object.keys(season), ...Object.keys(summary?.growth?.byCategory || {}), ...rev.keys()])
+    const names = new Set([...Object.keys(season), ...Object.keys(summary?.growth?.byCategory || {}), ...Object.keys(Y.byCategory || {}), ...rev.keys()])
     names.delete(undefined); names.delete(null)
     return [...names].map(category => {
       const gb = categoryGrowth(summary, category), m = season[category] || null
-      const yoy = summary?.seasonalityYoY?.[category]
-      return { key: category, label: category, sub: '', category, product: null, season: m, seasonOwn: !!m, amp: amp(m), rev12m: rev.get(category) || 0,
-        lfl: { last30: gb.likeForLike.last30, lastQuarter: gb.likeForLike.lastQuarter }, total: { last30: gb.total.last30, lastQuarter: gb.total.lastQuarter }, trend12m: yoy == null || !(yoy > 0) ? null : yoy - 1 }
+      return { key: category, label: category, sub: '', category, product: null, season: m, seasonOwn: true, trend12Own: true, amp: amp(m), rev12m: rev.get(category) || 0,
+        yoy: yoyPick(Y.byCategory?.[category]),
+        lfl: { last30: gb.likeForLike.last30, lastQuarter: gb.likeForLike.lastQuarter }, total: { last30: gb.total.last30, lastQuarter: gb.total.lastQuarter }, trend12m: catTrend(category) }
     }).sort((a, b) => b.rev12m - a.rev12m)
   }
-  if (level === 'subcategory') {
+  if (level === 'product') {
     const by = new Map()
     for (const s of skus) { addRev(s.product, s.rev12m); if (!by.has(s.product)) by.set(s.product, s) }
     const nameOf = new Map((summary?.products || []).map(p => [p.key, p]))
     return [...by.entries()].map(([key, s]) => {
-      const p = nameOf.get(key), g = productGrowthOf(summary, key, productGrowth), m = season[s.category] || null
-      return { key, label: p?.name || s.subCategory || key, sub: s.category, category: s.category, product: key, season: m, seasonOwn: false, amp: amp(m), rev12m: rev.get(key) || 0,
-        lfl: { last30: g.lfl.last30, lastQuarter: g.lfl.lastQuarter }, total: { last30: g.total.last30, lastQuarter: g.total.lastQuarter }, trend12m: g.lfl.trend12m }
+      const p = nameOf.get(key), g = productGrowthOf(summary, key, productGrowth), se = seasonOf(key, s.category), tr = trendOf(key, s.category)
+      return { key, label: p?.name || s.subCategory || key, sub: s.category, category: s.category, product: key, season: se.season, seasonOwn: se.own, trend12Own: tr.own, amp: amp(se.season), rev12m: rev.get(key) || 0,
+        yoy: yoyPick(Y.byProduct?.[key]),
+        lfl: { last30: g.lfl.last30, lastQuarter: g.lfl.lastQuarter }, total: { last30: g.total.last30, lastQuarter: g.total.lastQuarter }, trend12m: g.lfl.trend12m ?? tr.v }
     }).sort((a, b) => b.rev12m - a.rev12m)
   }
   return skus.map(s => {
-    const m = season[s.category] || null
-    return { key: s.sku, label: skuLabel(s), sub: s.category, category: s.category, product: s.product, season: m, seasonOwn: false, amp: amp(m), rev12m: s.rev12m || 0,
-      lfl: { last30: nn(s.yoy30), lastQuarter: nn(s.yoyQ) }, total: { last30: null, lastQuarter: null }, trend12m: null }
+    const se = seasonOf(s.product, s.category), tr = trendOf(s.product, s.category)
+    return { key: s.sku, label: skuLabel(s), sub: s.category, category: s.category, product: s.product, season: se.season, seasonOwn: se.own, trend12Own: tr.own, amp: amp(se.season), rev12m: s.rev12m || 0,
+      yoy: { lfl: nn(s.yoy), total: null, mixChanged: false },
+      lfl: { last30: nn(s.yoy30), lastQuarter: nn(s.yoyQ) }, total: { last30: null, lastQuarter: null }, trend12m: tr.v }
   }).sort((a, b) => b.rev12m - a.rev12m)
+}
+
+// Heading line for the YoY windows from summary.yoy.windows.
+export function yoyWindowsText(summary) {
+  const w = summary?.yoy?.windows
+  if (!w?.thisStart) return ''
+  return `Year-on-year (per in-stock day): ${w.thisStart} – ${w.thisEnd} compared with ${w.lastStart} – ${w.lastEnd}.`
 }
 
 // ---- YoY re-check from weekly history (used by the test and docs/demand/YOY_EXAMPLES.md) ----
