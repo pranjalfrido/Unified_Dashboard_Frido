@@ -3,6 +3,15 @@
 import { useState } from 'react'
 import { Pill, STATUS_COL, Info, dateShort } from './kit.jsx'
 import { MK_INFO } from './marketingInfo.js'
+import { rankRows } from '../marketing.js'
+
+export const TOP_N = 25
+// Top-N of a (already filtered) list in its ranking order; all = true shows everything.
+export function topOf(rows, list, all = false) {
+  const ranked = rankRows(rows, list)
+  return list === 'all' || all ? ranked : ranked.slice(0, TOP_N)
+}
+
 
 // ── access model ──
 // access = { marketingEdit, marketingView, marketingOnly } (absent flags = full access, e.g. fixture mode)

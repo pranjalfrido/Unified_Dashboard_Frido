@@ -132,7 +132,13 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
         }
       }
     }
+    // ranking: extra units stock can really support, valued at price (x margin per unit when the user has margin access)
+    const supportedExtraUnits = Math.max(0, Math.min(p.push, sup.stockPlusInbound) - p.base)
+    const potentialRev = supportedExtraUnits * asp
+    const potentialMargin = sku.cm1PerUnit != null ? supportedExtraUnits * sku.cm1PerUnit : null
+    const atRisk = Math.max(r.gapLoss || 0, Math.max(0, p.base - sup.stockPlusInbound) * asp)
     out.push({
+      supportedExtraUnits, potentialRev, potentialMargin, potential: potentialMargin ?? potentialRev, rankBasis: potentialMargin != null ? 'margin' : 'revenue', atRisk,
       sku: r.sku, product: r.product, productName: sku.name || r.name, subCategory: r.subCategory, category: r.category, source: r.source,
       label: skuLabel({ sku: r.sku, name: sku.name || r.name, subCategory: r.subCategory }),
       baseUnits: p.base, pushUnits: p.push, baseRev: p.baseRev, pushRev: p.pushRev, gainRev: p.pushRev - p.baseRev, x: p.x, measuredX: p.measuredX, noResponse: p.noResponse, xFrom: p.xFrom, estimated: p.estimated,
@@ -142,6 +148,17 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
     })
   }
   return out
+}
+
+// Rank a list for the top-N view. Pure; returns a new array.
+//   suggest: ₹ potential desc (margin-weighted when the user has margin access, else revenue), tie: gainRev desc. Not-for-sale rows are never ranked.
+//   dont: ₹ at risk desc = max(₹ lost in the stock-out gap, units normal sales exceed stock + inbound by x price), tie: gainRev desc.
+//   all (or anything else): current order kept.
+export function rankRows(rows, list) {
+  const a = (rows || []).slice()
+  if (list === 'suggest') return a.filter(r => !r.notForSale).sort((x, y) => (y.potential || 0) - (x.potential || 0) || (y.gainRev || 0) - (x.gainRev || 0))
+  if (list === 'dont') return a.sort((x, y) => (y.atRisk || 0) - (x.atRisk || 0) || (y.gainRev || 0) - (x.gainRev || 0))
+  return a
 }
 
 export function filterMarketingRows(rows, { list = 'all', category, subCategory, source, q } = {}) {

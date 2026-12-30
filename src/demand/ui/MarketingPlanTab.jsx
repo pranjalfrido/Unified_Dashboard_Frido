@@ -4,7 +4,7 @@ import { parseMarketingCsv, exportMarketingCsv, monthOptions } from '../marketin
 import { exportCSV } from '../../utils.js'
 import { cleanName, Card, Kpi, Info, Sheet, SkelCard, VirtualRows, useLazyCompute, n0, inrShort } from './kit.jsx'
 import { MK_INFO, MK_NOTE_SAVE, MK_NOTE_VIEW } from './marketingInfo.js'
-import { LISTS, filterMk, inList, listCounts, kpisOf, normMonths, marketingControls, SupportPill, UpliftCell, xText, PushToggle, PushReadOnly, NumIn, ReportPanel, ListTag, H } from './marketingUi.jsx'
+import { LISTS, filterMk, inList, listCounts, kpisOf, normMonths, marketingControls, SupportPill, UpliftCell, xText, PushToggle, PushReadOnly, NumIn, ReportPanel, ListTag, H, topOf, TOP_N } from './marketingUi.jsx'
 
 const CSS = `
 .dp-chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -37,6 +37,7 @@ export default function MarketingPlanTab({ d, phone }) {
   const [sheet, setSheet] = useState(null)       // sku being edited (phone)
   const [fsheet, setFsheet] = useState(false)    // phone filters
   const [more, setMore] = useState(30)
+  const [showAll, setShowAll] = useState(false)
   const fileRef = useRef(null)
   const rows = d.marketingRows
   const meta = useMemo(() => new Map((plan?.rows || []).map(r => [r.sku, { category: r.category, source: r.source }])), [plan])
@@ -47,14 +48,16 @@ export default function MarketingPlanTab({ d, phone }) {
   }, [rows, meta])
   const base = useLazyCompute(() => filterMk(rows || [], f, meta), [rows, f, meta])
   const counts = useMemo(() => listCounts(base || []), [base])
-  const shown = useMemo(() => inList(base || [], list), [base, list])
+  const shown = useMemo(() => inList(base || [], list), [base, list])   // full filtered list (export, bulk select)
+  const ranked = list !== 'all'
+  const view = useMemo(() => topOf(shown, list, showAll), [shown, list, showAll])
   const kp = useMemo(() => kpisOf(rows || [], marketing.entries), [rows, marketing.entries])
   if (!rows || !base) return <><SkelCard rows={1} title={false} /><SkelCard rows={8} /></>
 
   const entry = sku => marketing.entries[sku] || {}
   const toggleSel = sku => setSel(s => { const n = new Set(s); if (n.has(sku)) n.delete(sku); else n.add(sku); return n })
-  const allShownSel = shown.length > 0 && shown.every(r => sel.has(r.sku))
-  const selShown = shown.filter(r => sel.has(r.sku)).map(r => r.sku)
+  const allShownSel = view.length > 0 && view.every(r => sel.has(r.sku))
+  const selShown = view.filter(r => sel.has(r.sku)).map(r => r.sku)
   const bulk = patch => { d.setMarketingMany(selShown, patch); setSel(new Set()) }
   const upload = async e => {
     const file = e.target.files?.[0]; if (!file) return
@@ -69,6 +72,7 @@ export default function MarketingPlanTab({ d, phone }) {
   }
   const setPush = (sku, v) => d.setMarketingEntry(sku, { push: v })
   const name = r => cleanName(r.productName || r.label)
+  const rankVal = r => (list === 'dont' ? r.atRisk : r.potential)
 
   // ── pieces ──
   const monthSel = <Sel value={marketing.month} onChange={d.setMarketingMonth} options={months} label="Month" all="Month" />
@@ -83,10 +87,10 @@ export default function MarketingPlanTab({ d, phone }) {
   )
   const chips = (
     <div className="dp-chips" role="group" aria-label="List">
-      {LISTS.map(([k, l]) => <span key={k} style={{ display: 'inline-flex', alignItems: 'center' }}><button type="button" className={`dp-ch${list === k ? ' on' : ''}`} aria-pressed={list === k} onClick={() => { setList(k); setMore(30) }}>{l}<span className="c">{n0(counts[k])}</span></button><Info text={MK_INFO[k === 'suggest' ? 'listSuggested' : k === 'dont' ? 'listDont' : 'listAll']} label={`About ${l}`} /></span>)}
+      {LISTS.map(([k, l]) => <span key={k} style={{ display: 'inline-flex', alignItems: 'center' }}><button type="button" className={`dp-ch${list === k ? ' on' : ''}`} aria-pressed={list === k} onClick={() => { setList(k); setMore(30); setShowAll(false) }}>{l}<span className="c">{n0(counts[k])}</span></button><Info text={MK_INFO[k === 'suggest' ? 'listSuggested' : k === 'dont' ? 'listDont' : 'listAll']} label={`About ${l}`} /></span>)}
     </div>
   )
-  const setFv = (k, v) => { setF(x => ({ ...x, [k]: v })); setMore(30) }
+  const setFv = (k, v) => { setF(x => ({ ...x, [k]: v })); setMore(30); setShowAll(false) }
   const filters = (
     <>
       <Sel value={f.category} onChange={v => setFv('category', v)} options={opts.category} label="Category" all="All categories" />
@@ -100,6 +104,13 @@ export default function MarketingPlanTab({ d, phone }) {
       {ctl.upload && <><input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={upload} aria-label="Upload CSV" /><button type="button" className="dp-btn" onClick={() => fileRef.current?.click()}>⤒ Upload CSV</button><Info text={MK_INFO.csvUpload} label="About CSV upload" /></>}
       <button type="button" className="dp-btn" onClick={exportPlan}>⤓ Export CSV</button><Info text={MK_INFO.csvExport} label="About CSV export" />
     </span>
+  )
+  const rankLabel = list === 'dont' ? '₹ at risk' : margin ? '₹ margin potential' : '₹ revenue potential'
+  const topBar = ranked && shown.length > TOP_N && (
+    <div className="dp-top" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5 }}>
+      <span className="dp-mut">{showAll ? `Showing all ${n0(shown.length)}` : `Showing top ${TOP_N} of ${n0(shown.length)}`}, biggest {rankLabel} first</span>
+      <button type="button" className="dp-btn" onClick={() => setShowAll(a => !a)}>{showAll ? `Show top ${TOP_N}` : `Show all ${n0(shown.length)}`}</button><Info text={MK_INFO.top} label="About top 25" />
+    </div>
   )
   const bar = ctl.bulk && selShown.length > 0 && (
     <div className="dp-bulk" role="region" aria-label="Bulk actions">
@@ -133,7 +144,7 @@ export default function MarketingPlanTab({ d, phone }) {
           </div>
           {shown.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>No SKUs in this list.</div> : (
             <div>
-              {shown.slice(0, more).map(r => {
+              {view.slice(0, more).map(r => {
                 const e = entry(r.sku)
                 return (
                   <div key={r.sku} className="dp-mkc">
@@ -146,6 +157,7 @@ export default function MarketingPlanTab({ d, phone }) {
                     </div>
                     <div className="g">
                       <div><span className="k">Base → with push (units)</span><b>{n0(r.baseUnits)} → {n0(r.pushUnits)}</b></div>
+                      {ranked && <div><span className="k">{rankLabel}</span><b>{inrShort(rankVal(r))}</b></div>}
                       <div><span className="k">Stock + inbound</span><b>{n0(r.stockPlusInbound)}</b></div>
                       <div><span className="k">Uplift</span><UpliftCell row={r} /></div>
                       <div><span className="k">Decision</span><PushReadOnly value={e.push} /></div>
@@ -153,7 +165,8 @@ export default function MarketingPlanTab({ d, phone }) {
                   </div>
                 )
               })}
-              {shown.length > more && <button type="button" className="dp-btn" style={{ marginTop: 10 }} onClick={() => setMore(m => m + 30)}>Show more ({shown.length - more})</button>}
+              {view.length > more && <button type="button" className="dp-btn" style={{ marginTop: 10 }} onClick={() => setMore(m => m + 30)}>Show more ({view.length - more})</button>}
+              {topBar && <div style={{ marginTop: 10 }}>{topBar}</div>}
             </div>
           )}
         </Card>
@@ -167,10 +180,11 @@ export default function MarketingPlanTab({ d, phone }) {
 
   // ── laptop ──
   const cols = [
-    { w: '250px', h: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label="Select all shown" checked={allShownSel} onChange={() => setSel(s => { const n = new Set(s); shown.forEach(r => (allShownSel ? n.delete(r.sku) : n.add(r.sku))); return n })} />}{H('SKU · sub-category', 'sku')}</span>,
+    { w: '250px', h: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label="Select all shown" checked={allShownSel} onChange={() => setSel(s => { const n = new Set(s); view.forEach(r => (allShownSel ? n.delete(r.sku) : n.add(r.sku))); return n })} />}{H('SKU · sub-category', 'sku')}</span>,
       c: r => <span title={name(r)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label={`Select ${r.label}`} checked={sel.has(r.sku)} onChange={() => toggleSel(r.sku)} />}<b>{cleanName(r.label)}</b></span> },
-    { w: '80px', r: 1, h: H('Base units', 'base'), c: r => n0(r.baseUnits) },
-    { w: '100px', r: 1, h: H('With push', 'push'), c: r => <b>{n0(r.pushUnits)}</b> },
+    ...(ranked ? [{ w: list === 'dont' ? '110px' : '190px', r: 1, h: H(rankLabel, list === 'dont' ? 'atRisk' : margin ? 'potentialMargin' : 'potentialRevenue'), c: r => <b>{inrShort(rankVal(r))}</b> }] : []),
+    { w: '104px', r: 1, h: H('Base units', 'base'), c: r => n0(r.baseUnits) },
+    { w: '112px', r: 1, h: H('With push', 'push'), c: r => <b>{n0(r.pushUnits)}</b> },
     { w: '170px', r: 1, h: H('₹ base / push', 'revenue'), c: r => <>{inrShort(r.baseRev)} / <b>{inrShort(r.pushRev)}</b>{r.estimated && r.xFrom !== 'entry' && <span className="dp-est">est.</span>}</> },
     { w: '136px', r: 1, h: H('Stock + inbound', 'stock'), c: r => <span title={`Inbound ${n0(r.inbound)}`}>{n0(r.stockPlusInbound)}</span> },
     { w: '180px', h: H('Can support', 'support'), c: r => <SupportPill support={r.support} /> },
@@ -188,9 +202,9 @@ export default function MarketingPlanTab({ d, phone }) {
       <Card title="Marketing plan" sub="SKU-wise projection with and without a push" info={MK_INFO.tab} ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>{monthSel}<Info text={MK_INFO.month} label="About month" />{actions}</span>}>
         <div style={{ display: 'grid', gap: 10 }}>
           <div className="dp-fb">{chips}<span style={{ flex: 1 }} />{filters}</div>
-          {notes}{bar}
+          {notes}{bar}{topBar}
           {shown.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>No SKUs in this list.</div> : (
-            <VirtualRows rows={shown} rowH={52} height={Math.min(shown.length * 52 + 40, 640)} minWidth={cols.reduce((a, c) => a + parseInt(c.w, 10), 0)} noClip rowKey={r => r.sku}
+            <VirtualRows rows={view} rowH={52} height={Math.min(view.length * 52 + 40, 640)} minWidth={cols.reduce((a, c) => a + parseInt(c.w, 10), 0)} noClip rowKey={r => r.sku}
               cols={cols.map(c => c.w).join(' ')} header={cols.map((c, i) => <span key={i} className={c.r ? 'dp-r' : ''} style={{ display: 'block' }}>{c.h}</span>)}
               renderRow={r => cols.map((c, i) => <span key={i} className={c.r ? 'dp-r' : ''} style={{ display: 'block' }}>{c.c(r)}</span>)} />
           )}

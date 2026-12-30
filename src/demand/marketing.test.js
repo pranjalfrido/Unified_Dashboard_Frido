@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
 import { defaultControls, planAll, planSku, withSkuOverride } from './plan.js'
 import {
-  monthOptions, seasonFor, projectSku, supportStatus, marketingRows, filterMarketingRows, parseMarketingCsv, exportMarketingCsv, marketingSummary, monthFromKey,
+  monthOptions, seasonFor, projectSku, supportStatus, marketingRows, filterMarketingRows, parseMarketingCsv, exportMarketingCsv, marketingSummary, monthFromKey, rankRows,
 } from './marketing.js'
 
 const month = monthFromKey('2027-01')
@@ -237,5 +237,34 @@ describe('push -> planning rate link', () => {
     const s2 = { ...sku('FIL-WRIST'), push: undefined }
     const r = planSku(s2, { ...defaultControls(), marketing: { month: '2027-01', entries: { 'FIL-WRIST': { push: true } } } }, TODAY, { seasonality: {} })
     expect(r.marketingX).toBe(1.5); expect(r.marketingFrom).toBe('default')
+  })
+})
+
+describe('ranking (top-N)', () => {
+  const rs = rows()
+  it('potential = supported extra units x price (x margin per unit with access)', () => {
+    for (const r of rs) {
+      expect(r.supportedExtraUnits).toBeCloseTo(Math.max(0, Math.min(r.pushUnits, r.stockPlusInbound) - r.baseUnits))
+      expect(r.potentialRev).toBeCloseTo(r.supportedExtraUnits * (r.pushRev / (r.pushUnits || 1) || 0), 4)
+    }
+    const h = byId(rs, 'ORT-HEEL-PROT')
+    expect(h.rankBasis).toBe('margin'); expect(h.potential).toBeCloseTo(h.supportedExtraUnits * sku('ORT-HEEL-PROT').cm1PerUnit)
+    const noM = { ...S, skus: S.skus.map(s => ({ ...s, cm1PerUnit: undefined, cm2PerUnit: undefined })) }
+    const h2 = byId(marketingRows(noM, planAll(noM, defaultControls(), TODAY).rows, { month, today: TODAY }), 'ORT-HEEL-PROT')
+    expect(h2.rankBasis).toBe('revenue'); expect(h2.potentialMargin).toBeNull(); expect(h2.potential).toBeCloseTo(h2.potentialRev)
+  })
+  it('atRisk = max(gap loss, unserved normal sales)', () => {
+    for (const r of rs) expect(r.atRisk).toBeGreaterThanOrEqual(0)
+    const g = byId(rs, 'RF-GAP-C'); expect(g.atRisk).toBeCloseTo(Math.max(row('RF-GAP-C').gapLoss, Math.max(0, g.baseUnits - g.stockPlusInbound) * (g.baseRev / g.baseUnits)), 2)
+  })
+  it('suggest sorted by potential desc, tie by gainRev; dont by atRisk; all keeps order; not-for-sale never ranked', () => {
+    const t = [{ sku: 'a', potential: 5, gainRev: 1 }, { sku: 'b', potential: 9, gainRev: 1 }, { sku: 'c', potential: 5, gainRev: 7 }, { sku: 'n', potential: 99, gainRev: 99, notForSale: true }]
+    expect(rankRows(t, 'suggest').map(r => r.sku)).toEqual(['b', 'c', 'a'])
+    const d = [{ sku: 'a', atRisk: 1, gainRev: 3 }, { sku: 'b', atRisk: 8, gainRev: 1 }, { sku: 'c', atRisk: 1, gainRev: 5 }]
+    expect(rankRows(d, 'dont').map(r => r.sku)).toEqual(['b', 'c', 'a'])
+    expect(rankRows(d, 'all').map(r => r.sku)).toEqual(['a', 'b', 'c'])
+    const sg = rankRows(rs.filter(r => r.list === 'suggest'), 'suggest')
+    for (let i = 1; i < sg.length; i++) expect(sg[i - 1].potential).toBeGreaterThanOrEqual(sg[i].potential)
+    expect(sg.every(r => !r.notForSale)).toBe(true)
   })
 })
