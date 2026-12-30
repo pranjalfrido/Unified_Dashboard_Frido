@@ -68,6 +68,8 @@ import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLan
 import { lossListAnswer } from './lib/lossList.js';
 import { topListAnswer } from './lib/topList.js';
 import { stripInternal } from './lib/internalText.js';
+import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js';
+import { setSchemaRunner, refreshSchema, getSchema, fixColumns, fixFromError, columnsNote, describeRequest, describeText, technicalColumns, allowlistedTables } from './lib/sqlSchema.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
 import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
@@ -77,10 +79,10 @@ import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
-import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
-import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { currentGrid } from './lib/salesGrid.js';
+import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
+import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
 import { startSnapshotSchedule, setPayloadHook, setUnchangedHook } from './lib/snapshotLive.js';
 import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
@@ -148,6 +150,23 @@ ${KNOWLEDGE}
 ${FILE_SAFETY_PROMPT}`;
 }
 
+// BigQuery with up to 2 automatic name fixes taken from the error itself (BigQuery's "Did you mean X?", or the one real column that
+// matches once case and underscores are ignored; lib/sqlSchema.js fixFromError). Each fixed query passes the same safety check.
+// → { result, sql, fixes }; throws the last error (err.lastSql = the last query tried).
+async function runBigQueryFixed(sql) {
+  let q = sql;
+  const fixes = [];
+  for (let attempt = 0; ; attempt++) {
+    try { return { result: await runBigQuery(q), sql: q, fixes }; }
+    catch (err) {
+      const f = attempt < 2 ? fixFromError(q, err?.message, getSchema()) : null;
+      if (!f || !isAllowed(f.sql, 'bigquery')) { if (err && typeof err === 'object') err.lastSql = q; throw err; }
+      fixes.push({ from: f.from, to: f.to });
+      q = f.sql;
+    }
+  }
+}
+
 // Single tool executor — used by both MCP and /chat.
 // Returns { ok, text, denied?, skus?, note?, sql? }. `denied` = refused by the authorization or safety
 // layer (not a query error); /chat counts these and tells the model not to retry.
@@ -157,8 +176,16 @@ async function executeTool(user, command, target, seen) {
   if (typeof command !== 'string' || !command.trim()) return { ok: false, error: 'The tool call had no command. Send run_command with a command and a target.' };
   const sqlOk = checkRawSql(user);
   if (!sqlOk.ok) return sqlOk;
+  // "DESCRIBE dataset.table": the table's real columns from the cached schema, no query (lib/sqlSchema.js, 31 Dec 2026)
+  if (target === 'bigquery') {
+    const ref = describeRequest(command);
+    if (ref) { log({ user: user.email, role: user.role, target: 'bigquery_describe', table: ref.slice(0, 120), allowed: true }); return { ok: true, text: describeText(getSchema(), ref) }; }
+  }
   // Force IST in any SQL the model wrote (CURRENT_DATE() -> CURRENT_DATE('Asia/Kolkata')).
   if (target === 'bigquery' || target === 'supabase') command = normalizeSql(command, target);
+  // column names checked against the cached schema before the query runs (Sub_Category → SubCategory)
+  let nameFixes = [];
+  if (target === 'bigquery') { const fx = fixColumns(command, getSchema()); if (fx.fixes.length) { command = fx.sql; nameFixes = fx.fixes; } }
   if ((target === 'bigquery' || target === 'supabase') && isProbeSql(command)) {
     log({ user: user.email, role: user.role, target, command: command.slice(0, 200), allowed: false, reason: 'probe_query' });
     return { ok: false, denied: true, text: 'Not run: this query reads no table. The connection works and today\'s date is in the prompt — query the table you need, or answer from the data you already have.' };
@@ -180,7 +207,7 @@ async function executeTool(user, command, target, seen) {
 
   try {
     let result;
-    if (target === 'bigquery') result = await runBigQuery(command);
+    if (target === 'bigquery') { const r = await runBigQueryFixed(command); result = r.result; command = r.sql; nameFixes = [...nameFixes, ...r.fixes]; }
     else if (target === 'supabase') result = await runSupabase(command);
     else result = await runRepo(command);
 
@@ -194,20 +221,23 @@ async function executeTool(user, command, target, seen) {
       text = formatTsv(text, seen);
       if (target === 'bigquery') note = await freshnessNote(command);
     }
+    if (nameFixes.length) text = `[Connector note, not for the answer: column names corrected to the table's real ones (${nameFixes.map(f => `${f.from} → ${f.to}`).join(', ')}); use these in later queries.]\n${text}`;
     const truncated = text.length > 50000;
     const output = truncated ? text.slice(0, 50000) + '\n\n[truncated: true]' : text;
     const latencyMs = Date.now() - start;
 
     writeAuditLog({ user, tool: 'run_command', target, command, outcome: 'ok', rowsReturned: text.split('\n').length, latencyMs });
-    log({ user: user.email, role: user.role, target, command, allowed: true, resultSize: text.length, truncated, duration: latencyMs });
+    log({ user: user.email, role: user.role, target, command, allowed: true, resultSize: text.length, truncated, duration: latencyMs, ...(nameFixes.length ? { name_fixes: nameFixes.map(f => `${f.from}>${f.to}`).join(',') } : {}) });
     return { ok: true, text: output, skus, note, sql: command };
   } catch (err) {
     const reqId = Math.random().toString(36).slice(2, 10);
     const latencyMs = Date.now() - start;
     writeAuditLog({ user, tool: 'run_command', target, command, outcome: 'error', denialReason: err.message, latencyMs, reqId });
     log({ user: user.email, role: user.role, target, command, allowed: true, error: err.message, reqId, duration: latencyMs });
-    // The model sees the real error so it can fix the query; users never do.
-    return { ok: false, text: `Query failed (ref: ${reqId}): ${String(err.message).slice(0, 300)}`, error: String(err.message).slice(0, 160) };
+    // The model sees the real error and the table's real columns so it can fix the query; users never do (lib/techText.js).
+    const cols = target === 'bigquery' ? columnsNote(err.lastSql || command, getSchema()) : '';
+    const rule = target === 'bigquery' ? '\nFix the query (use the column names above) and run it again: at most 2 more tries for this question. If it still fails, answer from dashboard data (dashboard_api / the pages) or say "I couldn\'t get that right now". Never show SQL, column names or error text in the answer.' : '';
+    return { ok: false, text: `Query failed (ref: ${reqId}): ${String(err.message).slice(0, 300)}${cols ? `\n${cols}` : ''}${rule}`, error: String(err.message).slice(0, 160) };
   }
 }
 
@@ -757,7 +787,9 @@ async function handleChat(req, res, inject = null) {
     const conv = { intent: null, used: null, meta: {}, history: [] };
     { const sendRaw = out.send; out.send = (st, obj) => {
       if (!obj || typeof obj.text !== 'string') return sendRaw(st, obj);
-      let text = canonicalRupees(obj.text);
+      // users never see SQL, column names or error text (lib/techText.js, 31 Dec 2026)
+      let text = canonicalRupees(stripTechnical(obj.text));
+      if (text !== canonicalRupees(obj.text)) T.count('answer_technical_stripped');
       const meta = { ...conv.meta, path: sendMeta?.path || conv.meta.path || null, denied: !!sendMeta?.denied };
       let followUps = obj.followUps;
       if (st === 200 && !obj.error && meta.path !== 'lookup') {
@@ -769,7 +801,7 @@ async function handleChat(req, res, inject = null) {
           if (Array.isArray(followUps)) followUps = followUps.filter(f => !gateQuestion(user, String(f?.q || f || ''), null));
         } catch { /* never block an answer */ }
       }
-      return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(obj.waText) } : {}), ...(followUps?.length ? { followUps } : {}) });
+      return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
@@ -849,38 +881,6 @@ async function handleChat(req, res, inject = null) {
         return;
       }
     }
-    // P&L lane (fixes 3 + 5): a product / category / channel P&L question answered in code from the P&L page's own rows (the
-    // drawer's numbers), with no model call. Anything it does not cover returns null and the agent answers below.
-    const pnlDeps = {
-      getSummary: (tab, start, end) => getPnlSummary(tab, start, end),
-      access: tab => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPnl(user, tab); },
-      status: label => out.status(label),
-      // the COGS basis sentence of a full P&L card ("Nov 2026 uses its own per-SKU cost (actual)"), memoised 1 h in pnlTool
-      cogsNote: async (start, end) => { const l = await withDeadline(cogsMonths(start, end), 4000); return Array.isArray(l) && l.length ? cogsSentence(l.join('; ')) : null; },
-    };
-    // Purchase cost by vendor × month ("purchase cost of travel neck pillow through different vendors in last 3 months", "who supplies
-    // slippers", "landed cost of PCP"): P&L → Product Cost Analysis's purchase register run through the page's own calc
-    // (lib/purchaseCost.js, vendor/pc). Read-only: Supabase ledgers + the BigQuery Tally-name mapping, cached 30 min.
-    if (intent && !flow && wantsPurchaseCost(intent)) {
-      let pcA = null;
-      const pcDeps = {
-        access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPurchaseCost(user); },
-        catalog: () => loadCatalog().catch(() => null),
-        load: () => loadPurchaseData({ pg: sql => queryParams(sql, []), bq: async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 15000 }))[0], bundle: () => import('./vendor/pc/pc-bundle.mjs') }),
-        today: istDates().today,
-      };
-      const done = out.status('Reading the purchase register');
-      try { pcA = await withDeadline(purchaseCostAnswer(intent, lastUserMsg, pcDeps), B.left() - 1500); } catch (e) { T.set('purchase_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
-      if (pcA === TIMED_OUT) pcA = null;
-      if (pcA?.text) {
-        const pcTiming = T.finish({ path: 'purchase_cost', kind: pcA.meta?.kind || null, ...out.timingExtra() });
-        log({ user: user.email, role: user.role, target: 'chat_purchase_cost', allowed: !pcA.denied, kind: pcA.meta?.kind || null, intent: intentLog(intent) });
-        if (pcTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...pcTiming });
-        out.send(200, { text: pcA.text, ...(pcA.waText ? { waText: pcA.waText } : {}), sql: null, model: null, tableKeys: pcA.tableKeys || [], fast: true, ...(pcTiming && body?.debugTiming === true ? { timing: pcTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
-        return;
-      }
-    }
-    // Cost per unit ("actual cost of slippers", "unit cost FR-OPC-L1"): the COGS rate card per SKU, Product Cost permission
     // Product sales lane (lib/productSales.js, 31 Dec 2026): product(s) / SKU(s) / category × channel(s) × any period → units, gross
     // revenue, orders and DRR with the previous equal period, from one fixed read-only query on the Sales page's own rows (no
     // model, no free SQL). Live miss: "Last 15 days drr on amazon for nasal strip and nasal strip pro" → the agent's SQL failed on
@@ -913,6 +913,38 @@ async function handleChat(req, res, inject = null) {
         return;
       }
     }
+    // P&L lane (fixes 3 + 5): a product / category / channel P&L question answered in code from the P&L page's own rows (the
+    // drawer's numbers), with no model call. Anything it does not cover returns null and the agent answers below.
+    const pnlDeps = {
+      getSummary: (tab, start, end) => getPnlSummary(tab, start, end),
+      access: tab => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPnl(user, tab); },
+      status: label => out.status(label),
+      // the COGS basis sentence of a full P&L card ("Nov 2026 uses its own per-SKU cost (actual)"), memoised 1 h in pnlTool
+      cogsNote: async (start, end) => { const l = await withDeadline(cogsMonths(start, end), 4000); return Array.isArray(l) && l.length ? cogsSentence(l.join('; ')) : null; },
+    };
+    // Purchase cost by vendor × month ("purchase cost of travel neck pillow through different vendors in last 3 months", "who supplies
+    // slippers", "landed cost of PCP"): P&L → Product Cost Analysis's purchase register run through the page's own calc
+    // (lib/purchaseCost.js, vendor/pc). Read-only: Supabase ledgers + the BigQuery Tally-name mapping, cached 30 min.
+    if (intent && !flow && wantsPurchaseCost(intent)) {
+      let pcA = null;
+      const pcDeps = {
+        access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPurchaseCost(user); },
+        catalog: () => loadCatalog().catch(() => null),
+        load: () => loadPurchaseData({ pg: sql => queryParams(sql, []), bq: async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 15000 }))[0], bundle: () => import('./vendor/pc/pc-bundle.mjs') }),
+        today: istDates().today,
+      };
+      const done = out.status('Reading the purchase register');
+      try { pcA = await withDeadline(purchaseCostAnswer(intent, lastUserMsg, pcDeps), B.left() - 1500); } catch (e) { T.set('purchase_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
+      if (pcA === TIMED_OUT) pcA = null;
+      if (pcA?.text) {
+        const pcTiming = T.finish({ path: 'purchase_cost', kind: pcA.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_purchase_cost', allowed: !pcA.denied, kind: pcA.meta?.kind || null, intent: intentLog(intent) });
+        if (pcTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...pcTiming });
+        out.send(200, { text: pcA.text, ...(pcA.waText ? { waText: pcA.waText } : {}), sql: null, model: null, tableKeys: pcA.tableKeys || [], fast: true, ...(pcTiming && body?.debugTiming === true ? { timing: pcTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Cost per unit ("actual cost of slippers", "unit cost FR-OPC-L1"): the COGS rate card per SKU, Product Cost permission
     // (lib/unitCost.js). Answered in code; anything it cannot answer goes on to the agent unchanged.
     if (intent && !flow && wantsUnitCost(intent)) {
       let uc = null;
@@ -1243,7 +1275,7 @@ ${last.content}`;
       let lastProblem = '';
       const seenSkus = new Map();
       const seenFormatted = new Set();
-      let sqlCount = 0;
+      let sqlCount = 0, sqlErrors = 0;
       const chatQuestion = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
       const syncNotes = new Set();
       const usageBy = {};       // model -> { input, output } for this answer
@@ -1376,7 +1408,7 @@ ${last.content}`;
           const reusedHit = !!(reuseKey && reuse.has(reuseKey));
           // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
           const pageDenied = toolPageDenied(user, block.name, block.input || {});
-          let sqlStop = !pageDenied && block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          let sqlStop = !pageDenied && block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount, sqlErrors }) : null;
           // the metric registry (fix 2): a source the question's metric / level / period may not use is refused with the right one;
           // a like-for-like range or the product of the question is put into the call (lib/metricRegistry.js checkToolSource)
           const src = sqlStop || pageDenied ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
@@ -1408,6 +1440,8 @@ ${last.content}`;
               : `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
           } else if (!result.ok && !result.guard) {
             queryErrors++;
+            // a failed BigQuery query does not use up the question's SQL allowance; at most MAX_SQL_ERRORS may fail (lib/sqlGuard.js)
+            if (block.name === 'run_command' && target === 'bigquery' && !reusedHit) { sqlErrors++; sqlCount = Math.max(0, sqlCount - 1); T.count('sql_error'); }
             lastProblem = result.error || 'query failed';
             failures.push(`${block.name}: ${String(result.error || result.text || 'failed').slice(0, 140)}`);
           }
@@ -1630,7 +1664,7 @@ ${last.content}`;
       // Never "nothing usable came back" when something was computed: show the last table the tools returned, and say what is missing.
       if (!finalText && lastTsv) {
         const md = tsvToMarkdown(lastTsv, 50);
-        if (md) finalText = `I could not finish writing the summary, but this is the last result I computed from the data:\n\n${md}\n\n${failures.length ? `Data that failed: ${[...new Set(failures)].join('; ')}.\n\n` : ''}Ask me to continue and I will pick up from here.`;
+        if (md) finalText = `I could not finish writing the summary, but this is the last result I computed from the data:\n\n${md}\n\n${failures.length ? 'Some of the data could not be read right now.\n\n' : ''}Ask me to continue and I will pick up from here.`;
       }
       if (!finalText) {
         // One line: what was tried and what is missing — never a bare "query failed".
@@ -1729,6 +1763,11 @@ httpServer.listen(PORT, () => {
   // daily sales grid (lib/salesGrid.js): built now in the background (~8 s, ~1 GB read), then every 3 h on use; feeds the fast lane's
   // long-range totals and the /api/bq long-range guard. NAVAI_GRID=0 turns it off (both then answer "not available right now").
   if (process.env.NAVAI_GRID !== '0') configureSalesGrid({ getBQ });
+  // cached BigQuery schema for the agent's SQL (lib/sqlSchema.js): columns of the datasets it may query, loaded now, refreshed daily on use
+  if (process.env.NAVAI_SCHEMA !== '0') {
+    setSchemaRunner(async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '200000000', jobTimeoutMs: 30000 }))[0]);
+    refreshSchema().then(sc => { if (sc) setTechnicalColumns(technicalColumns(sc, allowlistedTables())); }).catch(() => {});
+  }
   // record lookups: ids newer than knowledge/lookup-anchors.json (lib/lookup/anchors.js) — read now, then every 6 h (~40 MB each)
   if (process.env.NAVAI_LOOKUP_TAIL !== '0') startTailRefresh(lookupRunners({ getBQ, queryParams }));
   console.log(`frido-data-connector listening on port ${PORT}`);
