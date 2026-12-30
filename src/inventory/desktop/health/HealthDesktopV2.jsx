@@ -1,4 +1,3 @@
-import CapView from '../../../shell/CapView.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info, QuickPills } from '../shared/ivKit.jsx'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
@@ -146,8 +145,12 @@ function DetailCard({ m }) {
   // has no inner scroll box. Row height is fixed (34 px); an expanded SKU adds its location rows (30 px each).
   // Only the first 50 rows are drawn; "Show 50 more" adds 50. Search, filters and status chips act on the full list, and Export uses the full list.
   // New layout: the card shows the first 10 rows; View all opens the whole list in a window (search / filters / status chips act on the full list, Export uses it).
-  const shownSkus = useMemo(() => detailSkus.slice(0, 10), [detailSkus])
+  // "View all" expands the same table in place: the box keeps its fixed height (.iv-dscroll) and scrolls, so there is no popup.
+  const [showAll, setShowAll] = useState(false)
+  const shownSkus = useMemo(() => (showAll ? detailSkus : detailSkus.slice(0, 10)), [detailSkus, showAll])
+  const more = detailSkus.length > 10
   const tblRef = useRef(null)
+  useEffect(() => { const el = tblRef.current && tblRef.current.closest('.iv-dscroll'); if (el && !showAll) el.scrollTop = 0 }, [showAll])
   const [win, setWin] = useState({ s: 0, e: 80 })
   const exIdx = expandedSku == null ? -1 : shownSkus.findIndex(s => s.skuKey === expandedSku)
   const exExtra = exIdx < 0 ? 0 : (Math.max(1, regularLocations(shownSkus[exIdx]).filter(l => l.totalInvt > 0 || l.avgSale > 0).length)) * 30
@@ -273,7 +276,13 @@ function DetailCard({ m }) {
         {rtdOpts.length > 0 && <QuickPills label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
         <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set(DEFAULT_HIDDEN_COLS)); setOrder(baseOrder); setWOver({}) }} labels={labels} />
       </div>
-      <CapView total={detailSkus.length} topN={10} noun="SKUs" title="Inventory detail" sub="Click a SKU to see its stock by location" width={1250} render={detailTbl} />
+      {detailTbl(true)}
+      {more && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 4px 0', fontSize: 12, color: '#76807b' }}>
+          <span>{showAll ? `All ${fmtInt(detailSkus.length)} SKUs · scroll inside the table` : `Top 10 of ${fmtInt(detailSkus.length)} SKUs`}</span>
+          <button type="button" onClick={() => setShowAll(v => !v)} style={{ border: 'none', background: 'none', color: '#1f5a3d', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'var(--font)', padding: '2px 0' }}>{showAll ? 'Show top 10 ↑' : `View all ${fmtInt(detailSkus.length)} →`}</button>
+        </div>
+      )}
     </Card>
   )
 }
