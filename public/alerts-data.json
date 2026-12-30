@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-30T15:22:54.262Z",
+  "generatedAt": "2026-12-30T19:22:56.460Z",
   "logistics": {
     "windowStart": "2026-12-09",
     "windowEnd": "2026-12-15",
     "rangeLabel": "Orders 9–15 Dec",
     "total": 35222,
     "delivered": 31546,
-    "rto": 3313,
+    "rto": 3314,
     "deliveryPct": 89.56,
     "rtoPct": 9.41,
     "slaBreachPct": 15.64,
@@ -24,7 +24,7 @@
     "totalReturnPct": 21.04
   },
   "zeroOrders": {
-    "date": "2026-12-29",
+    "date": "2026-12-30",
     "ordersByChannel": {
       "Shopify": {
         "date": "2026-12-30",
@@ -33,10 +33,6 @@
       "Amazon": {
         "date": "2026-12-30",
         "orders": 191
-      },
-      "Flipkart": {
-        "date": "2026-12-27",
-        "orders": 345
       },
       "Blinkit": {
         "date": "2026-12-29",
