@@ -2085,14 +2085,32 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const cm2 = cm1 - costs.cm2
     const cm3 = cm2 - costs.cm3
     const ebitda = cm3 - costs.ebitda
+    // Per-cost-type ₹ breakdown within each level (cm2/cm3/ebitda), for the bridge's hover tooltips
+    // ("what's inside Brand & Expo / Fixed costs") — summed across the teams that apply to the
+    // active offlineSub view, same team split TEAMS_FOR_SUB uses on the Cost mapping card.
+    const teamsOrder = offlineSub === 'b2b' ? ['savio'] : offlineSub === 'Stockist' ? ['sayball', 'ravi']
+      : offlineSub === 'misc' ? [] : offlineSub === 'Stockist_Sayball' ? ['sayball'] : offlineSub === 'Stockist_Ravi Shetty' ? ['ravi']
+      : ['savio', 'sayball', 'ravi']
+    const byLevel = { cm2: {}, cm3: {}, ebitda: {} }
+    const detail = offlineCostsRaw?.detail
+    if (detail) {
+      teamsOrder.forEach(team => {
+        (detail[team] || []).forEach(d => {
+          if (!byLevel[d.level]) return
+          const ct = d.cost_type || '—'
+          byLevel[d.level][ct] = (byLevel[d.level][ct] || 0) + (d.cost || 0)
+        })
+      })
+    }
     return {
       cm2Costs: costs.cm2, cm3Costs: costs.cm3, ebitdaCosts: costs.ebitda,
       cm2, cm3, ebitda,
       cm2Pct: net ? cm2 / net * 100 : null,
       cm3Pct: net ? cm3 / net * 100 : null,
       ebitdaPct: net ? ebitda / net * 100 : null,
+      costBreakdown: byLevel,
     }
-  }, [activeTab, offlineSub, offlineCosts, kpiSummary])
+  }, [activeTab, offlineSub, offlineCosts, offlineCostsRaw, kpiSummary])
 
   // CM1 by sub-channel for OfflineSubTable — COGS + S&D aggregated per subChannel from skuRows.
   // netRev per sub-channel comes from totalsBySub; this provides the cost side only.
