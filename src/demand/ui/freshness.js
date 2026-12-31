@@ -10,5 +10,8 @@ export function freshness(summary, nowMs = Date.now()) {
   if (!Number.isFinite(t)) return { label: 'Data as of –', stale: false, hours: null, since: null, unknown: true }
   const hours = (nowMs - t) / 36e5
   const since = stampIST(iso)
-  return { label: `Data as of ${since}`, stale: hours > STALE_HOURS, hours, since }
+  // r10: stock now = the latest day of inventory_daily_page (same source as the stock history); summary.stockAsOf = end of that day (UTC), so the date is its first 10 chars
+  const sd = /^\d{4}-(\d{2})-(\d{2})/.exec(String(summary?.stockAsOf || ''))
+  const stockDay = sd ? `${+sd[2]} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+sd[1] - 1]}` : null
+  return { label: `Data as of ${since}${stockDay ? ` \u00b7 stock ${stockDay}` : ''}`, stale: hours > STALE_HOURS, hours, since, stockDay }
 }

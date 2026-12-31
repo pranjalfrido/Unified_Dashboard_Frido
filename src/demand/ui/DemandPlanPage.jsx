@@ -42,7 +42,9 @@ const PHONE_CSS = `
 .dp.phone .dp-tabstrip{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center}
 .dp.phone .dp-tabstrip::-webkit-scrollbar{display:none}
 .dp.phone .dp-tabstrip .dp-tab{flex:none;white-space:nowrap;min-height:40px}
-.dp.phone .dp-srcchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--g);background:#e6efe9;color:var(--g);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;position:sticky;left:0;z-index:2;box-shadow:8px 0 8px -4px #eef2f0}
+.dp.phone .dp-striprow{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:4;background:#eef2f0;margin:0 -12px;padding:8px 12px}
+.dp.phone .dp-striprow .dp-tabstrip{position:static;margin:0;padding:0;flex:1 1 auto;min-width:0}
+.dp.phone .dp-srcchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;min-width:40px;padding:0 12px;border-radius:999px;border:1px solid var(--g);background:#e6efe9;color:var(--g);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 `
 function TabFallback() { return <div style={{ display: 'grid', gap: 12 }}><SkelCard rows={5} /><SkelCard rows={4} /></div> }
 
@@ -93,6 +95,15 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
     </>
   )
 
+  // r10: on the phone the source chip sits OUTSIDE the horizontally scrolling strip (its own slot at the left), so it can never cover a pill
+  const stripEl = (
+    <div ref={stripRef} className={`${phone ? 'dp-pills' : 'dp-tabs'} dp-tabstrip${v2 && !phone ? ' under-frame' : ''}`} role="tablist" aria-label="Demand planning sections">
+            {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`dp-tab${tab === id ? ' on' : ''}`} onClick={() => goTab(id)}>{phone ? PHONE_LABEL[id] : label}</button>)}
+            {phone
+              ? null
+              : <><span className="dp-sp" /><div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div></>}
+          </div>
+  )
   return (
     <DemandCtx.Provider value={d}>
       <div className={`dp${phone ? ' phone' : ''}`}>
@@ -106,13 +117,8 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
               <b>Data not refreshed since {fresh.since}.</b> The nightly demand file is {Math.round(fresh.hours)} hours old, so these numbers may be out of date.
             </div>
           )}
-          <div ref={stripRef} className={`${phone ? 'dp-pills' : 'dp-tabs'} dp-tabstrip${v2 && !phone ? ' under-frame' : ''}`} role="tablist" aria-label="Demand planning sections">
-            {phone && d.source !== 'All' && <button type="button" className="dp-srcchip" aria-label={`Source filter ${d.source}, tap to clear`} onClick={() => d.setSource('All')}>{d.source} <span aria-hidden="true">✕</span></button>}
-            {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`dp-tab${tab === id ? ' on' : ''}`} onClick={() => goTab(id)}>{phone ? PHONE_LABEL[id] : label}</button>)}
-            {phone
-              ? null
-              : <><span className="dp-sp" /><div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div></>}
-          </div>
+          {phone ? <div className="dp-striprow">{d.source !== 'All' && <button type="button" className="dp-srcchip" aria-label={`Source filter ${d.source}, tap to clear`} onClick={() => d.setSource('All')}>{d.source} <span aria-hidden="true">✕</span></button>}{stripEl}</div> : stripEl}
+
           {d.error && !d.summary && (
             <Card title="Could not load demand planning"><div className="dp-bad" style={{ marginBottom: 10 }}>{d.error}</div><div><button type="button" className="dp-btn pri" onClick={d.reload}>Retry</button></div></Card>
           )}

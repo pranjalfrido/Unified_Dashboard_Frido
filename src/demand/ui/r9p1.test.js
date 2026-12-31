@@ -28,7 +28,7 @@ describe('r9 P1', () => {
   it('Summary: P&L users see To order now in rupees (est.) with units below; others units only', async () => {
     const a = await run('summary', true, { margin: true })
     const ta = tile(a.div, 'To order now').textContent
-    expect(ta).toMatch(/[₹].*\(est\.\)/); expect(ta).toMatch(/units/); expect(ta).toMatch(/est\. sales value/)
+    expect(ta).toMatch(/[₹]/); expect(ta).toMatch(/units/); expect(ta).toMatch(/est\. at selling price/)
     a.root.unmount()
     const b = await run('summary', true, { margin: false })
     const tb = tile(b.div, 'To order now').textContent

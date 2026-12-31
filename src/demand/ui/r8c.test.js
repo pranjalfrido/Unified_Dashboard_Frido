@@ -35,6 +35,8 @@ describe('r8 C pure helpers', () => {
     expect(unitsShort(27800)).toBe('27.8K'); expect(unitsShort(150000)).toBe('1.5 L')
     expect(productLastPush({ variants: [{ lastPush: { x: 1.8, end: '2026-10-20' } }, { lastPush: { x: 2.4, end: '2026-08-01' } }] })).toBe('last push sold 1.8× normal (Oct 26)')
     expect(productLastPush({ variants: [{}] })).toBe('No push yet')
+    expect(productLastPush({ variants: [{ lastPush: { x: 0, start: '2026-12-20', end: '2026-12-26', running: true } }] })).toBe('push running since 20 Dec')
+    expect(productLastPush({ variants: [{ lastPush: { x: 0, start: '2026-12-20', end: '2026-12-26', running: true, prev: { x: 1.8, end: '2026-10-20' } } }] })).toBe('push running since 20 Dec · previous push sold 1.8× normal (Oct 26)')
     expect(runOutWarning({ status: 'partly', runsOut: '2027-01-22' })).toBe('Would run out ~22 Jan if pushed. Order before pushing.')
     expect(runOutWarning({ status: 'yes' })).toBeNull()
     expect(supportWord({ status: 'partly' })).toBe('Partly')

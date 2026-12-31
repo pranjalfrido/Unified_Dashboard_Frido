@@ -329,6 +329,9 @@ describe('product level (sub-category)', () => {
   it('last push lift wording', () => {
     expect(lastPushText({ x: 1.8, end: '2026-10-15' })).toBe('×1.8 (Oct 2026)')
     expect(lastPushText(null)).toBe('No push yet')
+    // r10: a running push is not measured (never 0.0x); the previous measured push is shown if there is one
+    expect(lastPushText({ x: 0, end: '2026-12-26', running: true })).toBe('–')
+    expect(lastPushText({ x: 0, end: '2026-12-26', running: true, prev: { x: 1.8, end: '2026-10-15' } })).toBe('×1.8 (Oct 2026)')
   })
   it('export has no cost / margin columns', () => {
     expect(exportMarketingCsv(rs, month).split('\n')[0]).not.toMatch(/cost|cm1|cm2|margin/i)
@@ -378,5 +381,23 @@ describe('r9: measured last push beats estimates; lift <= 1.1x is never suggeste
     const { row: r } = withPush(ID, 0.9)
     const lines = exportMarketingCsv([r], month).trim().split('\n')
     expect(lines[1]).toContain(',0.9,'); expect(lines[1]).toContain(NO_LIFT_TEXT)
+  })
+})
+
+describe('r10: a push less than 30 days old is running, not measured', () => {
+  const ID = 'ORT-HEEL-PROT'
+  const mk = lp => {
+    const S2 = { ...S, skus: S.skus.map(k => (k.sku === ID ? { ...k, lastPush: lp } : k)) }
+    return marketingRows(S2, plan.rows, { month, today: TODAY, entries: {} }).find(r => r.sku === ID)
+  }
+  it('running push with a 0.0x result: not no-lift, tagged, estimate used', () => {
+    const r = mk({ start: '2026-12-20', end: '2026-12-26', adSpend: 9000, x: 0, running: true })
+    expect(r.pushRunning).toBe(true); expect(r.noLift).toBe(false); expect(r.xFrom).not.toBe('lastpush'); expect(r.lastPushX).toBe(null)
+    expect(r.reasons).not.toContain(NO_LIFT_TEXT)
+    expect(exportMarketingCsv([r], month).trim().split('\n')[1]).toContain('Push running')
+  })
+  it('running push uses the previous measured push', () => {
+    const r = mk({ start: '2026-12-20', end: '2026-12-26', adSpend: 9000, x: 0, running: true, prev: { start: '2026-10-01', end: '2026-10-07', x: 2.1 } })
+    expect(r.xFrom).toBe('lastpush'); expect(r.x).toBeCloseTo(2.1); expect(r.pushRunning).toBe(true)
   })
 })

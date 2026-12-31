@@ -7,7 +7,7 @@ Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product
 ```
 {
   asOf: 'YYYY-MM-DD',            // last day of sales included
-  stockAsOf: 'ISO',              // stock snapshot time
+  stockAsOf: 'ISO',              // end (UTC) of the latest day of production.inventory_daily_page = the day `stock` refers to (r10)
   generatedAt: 'ISO',
   firstSalesDate, firstStockDate,
   sourceDefaults: { Import:{lt:75,review:30,floorDays:30}, Domestic:{lt:25,review:14,floorDays:10}, 'In-house':{lt:10,review:7,floorDays:7} },   // proposed, flagged
@@ -39,7 +39,7 @@ Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product
     elasticity: { value, nSteps, estimated: true|false },
     lastAdPush: { start, end, adSpend } | null,
     push: { x, rawX?, from: 'sku'|'subcategory'|'default', daysOn, daysOff, threshold, adPerDay },   // Marketing plan uplift (below)
-    lastPush: { start, end, adSpend, x: number|null } | null,
+    lastPush: { start, end, adSpend, x: number|null, running?: true, prev?: { start, end, x } } | null,
     notForSale: bool,
     slowDead: 'Slow'|'Dead'|null, lastSaleDays, doi
   } ]
@@ -76,7 +76,7 @@ Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product
 - `pushBySubCategory: { '<sub-category>': { x, daysOn, daysOff, threshold } }` (top level of summary.json). Pooled uplift per sub-category (units summed over its not-for-sale SKUs). Sub-categories with no usable ad data are absent.
 - Method (`pushUplift` in scripts/demandPure.mjs): last 365 days up to asOf, in-stock non-sale days only. `threshold` = median of the positive daily ad-spend days (single-product campaigns of the sub-category, INR; null if fewer than 30 positive days). On-days = in-stock days with ad >= threshold, off-days = in-stock days with ad < threshold (zero spend included). `x` = mean units on-days / mean units off-days, needs >= 30 on and >= 30 off days (`PUSH_RULE.minDays`) and off-mean > 0, else no result. `x` is clamped to [0.5, 5].
 - `push` (every SKU): `from: 'sku'` when the SKU's own x exists; else `'subcategory'` (the pooled x above, an ESTIMATE: `x` = min(pooled, 2.5), `rawX` = the pooled value; `PUSH_RULE.estCap`); else `x: 1.5, from: 'default'` (estimated; `daysOn`/`daysOff` 0, `threshold`/`adPerDay` null). `adPerDay` = mean daily sub-category ad spend on the on-days (INR). Not-for-sale SKUs never get their own x. The ad spend is the sub-category's, not the SKU's.
-- `lastPush` (SKU with a `lastAdPush`): `x` = mean in-stock non-sale units/day in the push week / mean of the 28 in-stock non-sale days before it; null with fewer than 7 such days either side; clamped to [0.5, 5]. `lastAdPush` is unchanged.
+- `lastPush` (SKU with a `lastAdPush`): `x` = mean in-stock non-sale units/day in the push week / mean of the 28 in-stock non-sale days before it; null with fewer than 7 such days either side; clamped to [0.5, 5]. `lastAdPush` is unchanged. r10: `running: true` = the push ended less than 30 days before asOf (not measured yet; its `x` is ignored by the planner and shown as "Push running — not measured yet"); `prev` = the latest earlier push that ended 30+ days before asOf, measured the same way (used instead of the estimate while the new push runs).
 
 ## One YoY method + per-product seasonality (30 Dec 2026; additive, HOW_IT_WORKS sections 15-16)
 - `yoy: { windows: { thisStart, thisEnd, lastStart, lastEnd }, byCategory: { '<cat>': Y|null }, byProduct: { 'Cat::Sub': Y|null }, all: Y|null }`. Y = `{ lfl, total, rateThis, rateLast, lflRateThis, lflRateLast, enteringRate, leavingRate, newShare, mixChanged, skusAll, skusBoth, skusEntering, skusLeaving }` (round 5: `unitsThis / unitsLast / daysThis / daysLast / newUnitShare` are gone). lfl/total are fractions (-0.25 = -25%). Demand of a group = the SUM of its SKUs' units / in-stock-days rates (stock-out adjusted; SKU needs >= 10% of the window in stock, min 7 days); `rateThis` / `rateLast` = that sum over all SKUs, `lflRate*` over SKUs that sold in both windows; identities: `rateThis = lflRateThis + enteringRate`, `rateLast = lflRateLast + leavingRate`. `newShare = enteringRate / rateThis`; `mixChanged = newShare > 0.5` (a tag only: Total is always present). Null when the group had no demand in the earlier window. Spare Parts (`TRENDS_EXCLUDE_CATEGORIES`) and not-for-sale SKUs (incl. spare / replacement covers) are not included; covers sold as products are. `summary.seasonFrozenFor` ('YYYY-MM') = the month the seasonal factors (`seasonality`, `seasonMonths`, `seasonalityYoY`, `seasonalityByProduct`, `productHistory`, also inside `bySource`) were frozen for. Windows = last 12 complete months vs the same months a year earlier.
@@ -94,3 +94,9 @@ Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product
 - history weeks: NEW `unkDays` (0-7) = days of that week (up to the as-of date) with unknown stock. Weeks entirely before the start: `unkDays` 7, `oosDays` 0, `inStockDays` 0, `soldWhileOos` 0. `oosDays`, `inStockDays`, `eligDays`, `soldWhileOos` count known days (`eligDays` also counts unknown days with a sale).
 - Out-of-stock bands on the chart: only weeks with `oosDays` > 0; hatched "no stock data" where `unkDays` > 0.
 - Removed: `stock-runs-base.json.gz` (no longer read or written), generator options `--stock-base`, `--rebuild-stock-base`. New option `--dump-stock60 <file>` (check output, not committed).
+
+## r10: unknown-day rule, current stock from the page, sanity flags (31 Dec 2026; additive)
+- skus: NEW `rateMode` ('known' | 'legacy') and `knownInStockDays` (known in-stock days since `stockHistoryStart`). 'known' (>= `summary.rateModes.knownDaysMin` = 45): Now / Normal / Best / windows / sigma from known days only. 'legacy': unknown days count as normal in-stock days with zero demand when nothing was sold. Sigma always comes from the same days as the rate.
+- summary: NEW `rateModes` { knownDaysMin, known, legacy } (SKU counts); `stockSource` = 'production.inventory_daily_page'. `stockAsOf` is now the end of the page's latest day (stock = that day; the history runs to `asOf`, which can be one day earlier).
+- skus `stock`, `stockByWh`: the page rule (rtd + raw + raw_blocked per master SKU and facility). `putaway`: from historical_inventory_till_date_UC for the same day (not in the page).
+- summary: NEW `flags` = { rule: { qtyMult: 5, rateMult: 3, minQty: 20 }, ref: 'r7' | null, n, list: [{ sku, f: ['qty'] | ['rate'] | both, q: order qty (planner, default controls), q7: reference qty or null, now, normal, fc: forecast, mode }] }. Flag only, no number is changed. `q7` / the quantity test exist only when the generator is run with `--ref-orders <file.json>` ({ SKU: qty }); without it only the rate test runs. Generator option `--ref-orders` is new.

@@ -14,4 +14,8 @@ describe('freshness', () => {
   it('missing generatedAt: unknown, no banner', () => {
     const f = freshness({}, now); expect(f.unknown).toBe(true); expect(f.stale).toBe(false)
   })
+  it('shows the day the stock figures refer to (latest day of the stock page)', () => {
+    const f = freshness({ generatedAt: '2026-12-30T04:00:00Z', stockAsOf: '2026-12-29T23:59:59.000Z' }, now)
+    expect(f.label).toBe('Data as of 30 Dec 09:30 \u00b7 stock 29 Dec'); expect(f.stockDay).toBe('29 Dec')
+  })
 })

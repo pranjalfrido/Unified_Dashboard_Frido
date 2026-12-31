@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { STOCK_UNKNOWN, stockStatus, knownCalendar, dayTypes, dayLabel, stockDayCounts, rateDayIdx, winStats, productInStock, demandAcc, pushUplift } from '../../scripts/demandPure.mjs'
+import { KNOWN_DAYS_MIN, knownInStockDays, stockMode, unknownRule, sanityFlags, FLAG_RULE, mean, std, STOCK_UNKNOWN, stockStatus, knownCalendar, dayTypes, dayLabel, stockDayCounts, rateDayIdx, winStats, productInStock, demandAcc, pushUplift } from '../../scripts/demandPure.mjs'
 
 // r9: stock status is tri-state (1 known in stock / 0 known out / -1 unknown = before STOCK_HISTORY_START or a gap day with no page data)
 const idxOf = d => Math.round((Date.parse(d) - Date.parse('2026-10-16')) / 864e5)
@@ -105,5 +105,71 @@ describe.skipIf(!(S && S.stockHistoryStart))('real payload: stock history contra
       for (const w of h.weeks) if (w.w === '2026-11-23' || w.w === '2026-11-30') { seen++; expect(w.unkDays).toBe(1) }
     }
     expect(seen).toBeGreaterThan(0)
+  })
+})
+
+// r10: unknown-day rule by number of KNOWN in-stock days (KNOWN_DAYS_MIN = 45)
+describe('r10 unknown-day rule', () => {
+  it('threshold is 45 known in-stock days; mode picks the unknown-day rule', () => {
+    expect(KNOWN_DAYS_MIN).toBe(45)
+    expect(stockMode(45)).toBe('known'); expect(stockMode(44)).toBe('legacy'); expect(stockMode(0)).toBe('legacy')
+    expect(unknownRule('known')).toBe('drop'); expect(unknownRule('legacy')).toBe('in')
+  })
+  it('knownInStockDays counts only known stocked days in the range', () => {
+    const ins = Int8Array.from([-1, -1, 1, 1, 0, 1, -1, 1])
+    expect(knownInStockDays(ins, 0, 8)).toBe(4); expect(knownInStockDays(ins, 3, 6)).toBe(2); expect(knownInStockDays(null, 0, 8)).toBe(0)
+  })
+  //            0   1   2  3  4   5  6   7
+  const ins = Int8Array.from([-1, -1, 1, 1, 0, 1, -1, 1])
+  const daily = Float32Array.from([0, 6, 2, 0, 0, 4, 0, 0])   // day 1 is an unknown day WITH a sale (6 units), day 0 / 6 unknown without
+  it('known mode (drop): unknown days never count, a sale on an unknown day is ignored too', () => {
+    const t = dayTypes(daily, ins, 0, 8, { unknown: unknownRule('known') })
+    expect([...t.elig]).toEqual([0, 0, 1, 1, 0, 1, 0, 1])
+    const idx = rateDayIdx(t.elig, new Uint8Array(8), t.startIdx, 8)
+    expect(mean(idx.map(i => daily[i]))).toBeCloseTo(6 / 4, 6)   // 6 units over the 4 known in-stock days
+    expect([...t.swo].some(Boolean)).toBe(false)
+  })
+  it('legacy mode (in): unknown days count as in-stock zero-demand days; no sold-while-out-of-stock / lost sales on unknown days', () => {
+    const t = dayTypes(daily, ins, 0, 8, { unknown: unknownRule('legacy') })
+    expect([...t.elig]).toEqual([1, 1, 1, 1, 0, 1, 1, 1])
+    const idx = rateDayIdx(t.elig, new Uint8Array(8), t.startIdx, 8)
+    expect(mean(idx.map(i => daily[i]))).toBeCloseTo(12 / 7, 6)   // 12 units over 7 days (the 3 unknown days included)
+    expect([...t.swo].some(Boolean)).toBe(false); expect([...t.zero]).toEqual([0, 0, 0, 0, 1, 0, 0, 0])
+  })
+  it('sigma and rate come from exactly the same days (both read rateDayIdx of elig)', () => {
+    for (const unknown of ['drop', 'in']) {
+      const t = dayTypes(daily, ins, 0, 8, { unknown })
+      const idx = rateDayIdx(t.elig, new Uint8Array(8), t.startIdx, 8), vals = idx.map(i => daily[i])
+      expect(vals.length).toBe(unknown === 'drop' ? 4 : 7)
+      expect(std(vals)).toBeGreaterThan(0)
+    }
+  })
+  it('default stays the r9 rule (an unknown day counts only with a sale)', () => {
+    expect([...dayTypes(daily, ins, 0, 8).elig]).toEqual([0, 1, 1, 1, 0, 1, 0, 1])
+  })
+})
+describe('r10 look-back windows keep unknown days as in-stock days', () => {
+  // 20 days all unknown (before the stock history); last year's window is entirely there
+  const N = 20, ins = new Int8Array(N).fill(STOCK_UNKNOWN), daily = new Float32Array(N).fill(1)
+  it('known mode (drop) would empty an all-unknown window, legacy / look-back mode (in) keeps it with zero-demand days', () => {
+    const drop = dayTypes(daily, ins, 0, N, { unknown: 'drop' }), inn = dayTypes(daily, ins, 0, N, { unknown: 'in' })
+    expect(drop.elig.some(Boolean)).toBe(false)
+    expect(inn.elig.every(Boolean)).toBe(true)
+    const W = { a0: 10, a1: 20, b0: 0, b1: 10 }
+    expect(demandAcc([{ daily, elig: drop.elig }], N, W).all.L).toBe(0)
+    expect(demandAcc([{ daily, elig: inn.elig }], N, W).all.L).toBeCloseTo(1, 6)
+  })
+})
+describe('r10 sanity flags', () => {
+  it('flags order qty > 5x the reference and forecast / now rate > 3x Normal; never flags small quantities or ratios without Normal', () => {
+    expect(FLAG_RULE).toMatchObject({ qtyMult: 5, rateMult: 3 })
+    expect(sanityFlags({ orderQty: 2518, refQty: 9, now: 0.87, normal: 1.03, forecast: 0.94 })).toEqual(['qty'])
+    expect(sanityFlags({ orderQty: 45, refQty: 8, now: 1, normal: 1, forecast: 1 })).toEqual(['qty'])   // 45 > 5 x 8 and >= 20 units
+    expect(sanityFlags({ orderQty: 45, refQty: 9, now: 1, normal: 1, forecast: 1 })).toEqual([])      // exactly 5x is not above
+    expect(sanityFlags({ orderQty: 10, refQty: 0, now: 1, normal: 1, forecast: 1 })).toEqual([])           // below minQty
+    expect(sanityFlags({ orderQty: 100, refQty: null, now: 1, normal: 1, forecast: 1 })).toEqual([])        // no reference supplied
+    expect(sanityFlags({ orderQty: 0, refQty: 0, now: 4, normal: 1, forecast: 1 })).toEqual(['rate'])
+    expect(sanityFlags({ orderQty: 0, refQty: 0, now: 3, normal: 1, forecast: 3 })).toEqual([])              // exactly 3x is not above
+    expect(sanityFlags({ orderQty: 0, refQty: 0, now: 5, normal: 0, forecast: 5 })).toEqual([])              // no Normal rate: no ratio
   })
 })

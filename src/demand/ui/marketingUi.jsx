@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Pill, STATUS_COL, Info, dateShort } from './kit.jsx'
 import { MK_INFO } from './marketingInfo.js'
-import { rankRows, lastPushText, NO_LIFT_TEXT } from '../marketing.js'
+import { rankRows, lastPushText, NO_LIFT_TEXT, PUSH_RUNNING_TEXT } from '../marketing.js'
 import { matchSearch } from '../search.js'
 
 export const TOP_N = 25
@@ -129,6 +129,11 @@ export function UpliftCell({ row }) {
   const from = f === 'subcategory' ? 'from sub-category' : f === 'default' ? 'default' : ''
   return <span>{xText(row.x)}{est && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto' }} title={`Estimated uplift ${from}: no measured ad result of its own (needs 30+ days with and without ads). Sub-category estimates are capped at 2.5x; the default is 1.5x.`}>estimated uplift · {from}</span>}{f === 'entry' && <span className="dp-est" style={{ color: '#1f5a3d', background: '#e4f1e9' }}>your input</span>}{row.noResponse && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto', color: '#92400e', background: '#fef3c7' }} title={`Measured ${row.measuredX != null ? Number(row.measuredX).toFixed(2) : ''}× in the last 12 months: ads did not lift sales, so with-push = base`}>no ad response</span>}</span>
 }
+// r10: a push that ended less than 30 days ago is not measured yet (never a 0.0x lift)
+export function PushRunningTag({ row, block = true }) {
+  if (!row?.pushRunning) return null
+  return <span className="dp-est" data-testid="push-running" style={{ display: block ? 'block' : 'inline-block', margin: 0, width: 'fit-content', color: '#1e4e79', background: '#e3eef8' }} title="The last ad push ended less than 30 days ago, so its result is not measured yet. The previous measured push is used if there is one, otherwise the estimate.">{PUSH_RUNNING_TEXT}</span>
+}
 // r9: shown on a row / product whose measured last push lifted sales by 1.1x or less (no push suggested, no extra revenue counted)
 export function NoLiftTag({ text = NO_LIFT_TEXT, block = true }) {
   return <span className="dp-est" data-testid="no-lift" style={{ display: block ? 'block' : 'inline-block', margin: 0, width: 'fit-content', color: '#92400e', background: '#fef3c7' }} title="Sales in the last ad push window were no higher than in the in-stock days before it (1.1× or less), so ads are not expected to lift this item.">{text}</span>
@@ -196,17 +201,22 @@ export function unitsShort(v) {
 }
 // The most recent past push among a product's variants -> 'last push sold 1.8× normal (Oct 26)' or 'No push yet'.
 export function productLastPush(p) {
-  let best = null
+  let best = null, running = ''
   for (const r of p?.variants || []) {
-    const l = r.lastPush
-    if (!l || !Number.isFinite(Number(l.x))) continue
+    if (r.notForSale) continue
+    const l0 = r.lastPush
+    if (l0?.running) { const st = String(l0.start || l0.end || ''); if (st && (!running || st < running)) running = st }   // r10: a running push is never shown as a measured lift
+    const l = l0?.running ? l0.prev : l0
+    if (!l || l.x == null || !Number.isFinite(Number(l.x))) continue
     const when = String(l.end || l.start || '')
     if (!best || when > best.when) best = { x: Number(l.x), when }
   }
-  if (!best) return 'No push yet'
+  const runTxt = running ? `push running since ${dateShort(running)}` : ''
+  if (!best) return runTxt || 'No push yet'
   const m = /^(\d{4})-(\d{2})/.exec(best.when)
   const x = `${(Math.round(best.x * 10) / 10).toLocaleString('en-IN', { minimumFractionDigits: 1 })}×`
-  return `last push sold ${x} normal${m && +m[2] >= 1 && +m[2] <= 12 ? ` (${MON3[+m[2] - 1]} ${m[1].slice(2)})` : ''}`
+  const prev = `${running ? 'previous push' : 'last push'} sold ${x} normal${m && +m[2] >= 1 && +m[2] <= 12 ? ` (${MON3[+m[2] - 1]} ${m[1].slice(2)})` : ''}`
+  return runTxt ? `${runTxt} · ${prev}` : prev
 }
 export const supportWord = s => (!s ? '–' : s.status === 'yes' ? 'Yes' : s.status === 'partly' ? 'Partly' : 'No')
 // Amber line when stock + inbound will not cover the pushed units. null when it does.

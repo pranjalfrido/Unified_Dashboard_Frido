@@ -57,9 +57,10 @@ describe('yoyFromWeeks', () => {
 })
 const root = path.resolve(import.meta.dirname || '.', '../../api/data/demand')
 const sumPath = path.join(root, 'summary.json.gz')
-// Sales-page check: the Sales tab's own byCategory / totals SQL (api/bq.js) run on 30 Dec 2026 for Dec 2025 - Nov 2026 vs Dec 2024 - Nov 2025 (all channels, gross inc GST).
-// Only valid while the payload still uses those windows (the nightly build moves them each month), otherwise skipped.
-const SALES_PAGE = { windows: { thisStart: '2025-12-01', thisEnd: '2026-11-30', lastStart: '2024-12-01', lastEnd: '2025-11-30' }, all: { unitsThis: 4898742, unitsLast: 2491687, revThis: 6443299435, revLast: 3563611090 }, cats: { Cushions: [457904, 426681, 657973165, 664496057], Insoles: [350872, 445939, 251191641, 278659472], Pillows: [1027786, 737451, 1037916586, 929184546], Footwear: [1121466, 196668, 1465509253, 225008142] } }
+// Sales-page check: the Sales tab's own SQL (api/bq.js -> api/_bq.js buildQuery, intlRupees) for Dec 2025 - Nov 2026 vs Dec 2024 - Nov 2025 (all channels, all statuses, gross inc GST).
+// Snapshot refreshed 31 Dec 2026 (r10): the payload generator and a live run of the Sales-tab SQL agree exactly for the prior-year window (Pillows 737,453; Cushions 426,681). The 30 Dec snapshot was 2 units lower
+// because order rows in the CLOSED Dec 2024 - Nov 2025 window were still being corrected upstream (late status/qty edits in the fact table). Compared only while the payload's windows are unchanged.
+const SALES_PAGE = { windows: { thisStart: '2025-12-01', thisEnd: '2026-11-30', lastStart: '2024-12-01', lastEnd: '2025-11-30' }, all: { unitsThis: 4898742, unitsLast: 2491689, revThis: 6443299052, revLast: 3563612610 }, cats: { Cushions: [457904, 426681, 657973265, 664496057], Insoles: [350872, 445939, 251191641, 278659472], Pillows: [1027786, 737453, 1037916102, 929186066], Footwear: [1121466, 196668, 1465509253, 225008142] } }
 describe('real payload: units and gross revenue YoY equal the Sales page', () => {
   const real = fs.existsSync(sumPath) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(sumPath))) : null
   const same = !!real?.salesYoY && JSON.stringify(real.salesYoY.windows) === JSON.stringify(SALES_PAGE.windows)

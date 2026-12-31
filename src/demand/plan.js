@@ -64,7 +64,9 @@ const subPush = (summary, sku) => {
 // r9 (item 7): a MEASURED past push (sku.lastPush.x: the sales of the SKU's last ad push window vs the 28 in-stock days before it) beats every estimate.
 // A measured lift at or below NO_LIFT_X (1.1x) means "last push didn't lift sales": no push is suggested and no extra revenue is counted.
 export const NO_LIFT_X = 1.1
-export const lastPushX = sku => { const x = sku?.lastPush ? Number(sku.lastPush.x) : NaN; return Number.isFinite(x) && x > 0 ? x : null }
+// r10: a push still running (ended < 30 days before asOf: lastPush.running) is not measured yet; the previous measured push (lastPush.prev) is used if there is one, else null (estimate).
+export const pushRunning = sku => sku?.lastPush?.running === true
+export const lastPushX = sku => { const lp = sku?.lastPush; const x = lp ? Number(lp.running ? lp.prev?.x : lp.x) : NaN; return Number.isFinite(x) && x > 0 ? x : null }
 export const lastPushNoLift = sku => { const x = lastPushX(sku); return x != null && x <= NO_LIFT_X }
 // -> { x, from: 'entry'|'lastpush'|'sku'|'subcategory'|'default' }
 export function resolveUplift(sku, summary, entryUplift = null) {

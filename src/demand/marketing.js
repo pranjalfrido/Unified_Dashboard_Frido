@@ -2,8 +2,9 @@
 // See src/demand/README.md "Marketing plan" for shapes. No React, no fetch.
 import { RULES } from './rules.js'
 import { marginBadge } from './access.js'
-import { addDays, toDateStr, resolveUplift, usedUplift, seasonAtMonth, DEFAULT_PUSH_X, NO_LIFT_X, lastPushNoLift } from './plan.js'
+import { addDays, toDateStr, resolveUplift, usedUplift, seasonAtMonth, DEFAULT_PUSH_X, NO_LIFT_X, lastPushNoLift, lastPushX, pushRunning } from './plan.js'
 export const NO_LIFT_TEXT = "Last push didn't lift sales"
+export const PUSH_RUNNING_TEXT = 'Push running — not measured yet'
 export { NO_LIFT_X }
 import { skuLabel } from './format.js'
 
@@ -146,7 +147,7 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
       label: skuLabel({ sku: r.sku, name: sku.name || r.name, subCategory: r.subCategory }),
       baseUnits: p.base, pushUnits: p.push, baseRev: p.baseRev, pushRev: p.pushRev, gainRev: p.pushRev - p.baseRev, x: p.x, measuredX: p.measuredX, noResponse: p.noResponse, xFrom: p.xFrom, estimated: p.estimated, estimatedUplift: p.estimatedUplift,
       stockPlusInbound: sup.stockPlusInbound, inbound: sup.inbound, support: { status: sup.status, runsOut: sup.runsOut },
-      lastPushX: sku.lastPush?.x ?? null, lastPush: sku.lastPush ?? null, noLift,
+      lastPushX: lastPushX(sku), lastPush: sku.lastPush ?? null, noLift, pushRunning: !r.notForSale && pushRunning(sku),
       list, reasons, entry, notForSale: !!r.notForSale,
     })
   }
@@ -262,16 +263,18 @@ export function exportMarketingCsv(rows, month) {
   const head = ['sku', 'product', 'month', 'base_units', 'push_units', 'push', 'ad_spend', 'uplift', 'support', 'stock_plus_inbound', 'last_push_lift', 'note']
   const lines = [head.join(',')]
   for (const r of rows || []) {
-    const lp = r.lastPush && Number.isFinite(Number(r.lastPush.x)) ? Math.round(Number(r.lastPush.x) * 100) / 100 : ''
-    lines.push([r.sku, r.productName, key, Math.round(r.baseUnits), Math.round(r.pushUnits), r.entry?.push ? 'yes' : 'no', r.entry?.adSpend ?? '', r.entry?.uplift ?? '', r.support?.status ?? '', Math.round(r.stockPlusInbound), lp, r.noLift ? NO_LIFT_TEXT : ''].map(q).join(','))
+    const lm = r.lastPush?.running ? r.lastPush.prev : r.lastPush   // r10: a running push is not measured; show the previous measured one
+    const lp = lm && lm.x != null && Number.isFinite(Number(lm.x)) ? Math.round(Number(lm.x) * 100) / 100 : ''
+    lines.push([r.sku, r.productName, key, Math.round(r.baseUnits), Math.round(r.pushUnits), r.entry?.push ? 'yes' : 'no', r.entry?.adSpend ?? '', r.entry?.uplift ?? '', r.support?.status ?? '', Math.round(r.stockPlusInbound), lp, r.pushRunning ? PUSH_RUNNING_TEXT : r.noLift ? NO_LIFT_TEXT : ''].map(q).join(','))
   }
   return lines.join('\n') + '\n'
 }
 
 // ── product level (product = sub-category) ──
 // "Last push lift": "×1.8 (Oct 2026)" or "No push yet".
-export function lastPushText(lastPush) {
-  if (!lastPush || !Number.isFinite(Number(lastPush.x))) return 'No push yet'
+export function lastPushText(lp0) {
+  const lastPush = lp0?.running ? (lp0.prev ? { ...lp0.prev } : null) : lp0   // r10: running push = not measured; show the previous measured push, if any
+  if (!lastPush || lastPush.x == null || !Number.isFinite(Number(lastPush.x))) return lp0?.running ? '–' : 'No push yet'
   const x = `×${(Math.round(Number(lastPush.x) * 10) / 10).toLocaleString('en-IN')}`
   const m = /^(\d{4})-(\d{2})/.exec(String(lastPush.end || lastPush.start || ''))
   return m && +m[2] >= 1 && +m[2] <= 12 ? `${x} (${MONTHS[+m[2] - 1]} ${m[1]})` : x

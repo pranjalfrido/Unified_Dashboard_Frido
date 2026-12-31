@@ -296,7 +296,7 @@ describe.skipIf(!NEW_METHOD)('real payload: summary.yoy (sum of SKU rates)', () 
     for (const [name, Y] of groups()) {
       expect(Y.rateThis + 1e-3, name).toBeGreaterThanOrEqual(Y.lflRateThis); expect(Y.rateLast + 1e-3, name).toBeGreaterThanOrEqual(Y.lflRateLast)
       expect(Math.abs(Y.rateThis - Y.lflRateThis - Y.enteringRate), name).toBeLessThan(2e-3); expect(Math.abs(Y.rateLast - Y.lflRateLast - Y.leavingRate), name).toBeLessThan(2e-3)
-      expect(Math.abs((Y.rateThis / Y.rateLast - 1) - Y.total), name).toBeLessThan(2e-3)
+      expect(Math.abs((Y.rateThis / Y.rateLast - 1) - Y.total), name).toBeLessThan(2e-3 + 1e-4 * (1 + Y.rateThis / Y.rateLast) / Y.rateLast)   // rates are rounded to 4 decimals: the ratio error grows as the last-year rate gets tiny
     }
   })
   it('Total and like-for-like cannot point opposite ways unless new / dropped SKUs explain it: sign differences only with a non-zero entering or leaving demand', () => {

@@ -5,7 +5,7 @@ import { exportCSV } from '../../utils.js'
 import { cleanName, TableSearch, Card, Kpi, Info, Sheet, SkelCard, useLazyCompute, n0, inrShort } from './kit.jsx'
 import { MK_INFO, MK_NOTE_SAVE, MK_NOTE_VIEW } from './marketingInfo.js'
 import { searchActive } from '../search.js'
-import { LISTS, filterMk, inList, kpisOf, normMonths, marketingControls, unitsShort, productLastPush, supportWord, runOutWarning, variantRowLabel, SupportPill, UpliftCell, xText, PushToggle, ProductPush, PushReadOnly, NumIn, ReportPanel, ListTag, H, TOP_N, lastPushLift, searchProducts, searchVariants, NoLiftTag } from './marketingUi.jsx'
+import { LISTS, filterMk, inList, kpisOf, normMonths, marketingControls, unitsShort, productLastPush, supportWord, runOutWarning, variantRowLabel, SupportPill, UpliftCell, xText, PushToggle, ProductPush, PushReadOnly, NumIn, ReportPanel, ListTag, H, TOP_N, lastPushLift, searchProducts, searchVariants, NoLiftTag, PushRunningTag } from './marketingUi.jsx'
 import { NO_LIFT_TEXT } from '../marketing.js'
 
 const CSS = `
@@ -328,7 +328,7 @@ export default function MarketingPlanTab({ d, phone }) {
                 ...(ranked ? [<><b>{r.noLift && list !== 'dont' ? '–' : inrShort(rankVal(r))}</b>{rowEst(r)}</>] : []),
                 n0(r.baseUnits), <b>{n0(r.pushUnits)}</b>, <>{inrShort(r.baseRev)} / <b>{inrShort(r.pushRev)}</b>{r.estimated && r.xFrom !== 'entry' && <span className="dp-est">est.</span>}</>,
                 <span title={`Inbound ${n0(r.inbound)}`}>{n0(r.stockPlusInbound)}</span>, <SupportPill support={r.support} />,
-                <span title={r.lastPush ? `Ad spend ₹${n0(r.lastPush.adSpend)}` : 'No past push found'}>{lastPushLift(r)}{r.noLift && <NoLiftTag text="no lift" />}</span>,
+                <span title={r.lastPush ? `Ad spend ₹${n0(r.lastPush.adSpend)}` : 'No past push found'}>{lastPushLift(r)}<PushRunningTag row={r} />{r.noLift && <NoLiftTag text="no lift" />}</span>,
                 <UpliftCell row={r} />,
                 ctl.toggle ? <PushToggle value={e.push} onChange={v => setPush(r.sku, v)} /> : <PushReadOnly value={e.push} />,
                 ctl.adSpend ? <NumIn value={e.adSpend} onChange={v => d.setMarketingEntry(r.sku, { adSpend: v })} label={`Ad spend ${r.sku}`} w={72} /> : e.adSpend != null ? n0(e.adSpend) : '–',
@@ -373,7 +373,7 @@ function RowSheet({ r, e, ctl, d }) {
       {row(<>₹ base / push<Info text={MK_INFO.revenue} /></>, <>{inrShort(r.baseRev)} / {inrShort(r.pushRev)}{r.estimated && <span className="dp-est">est.</span>}</>)}
       {row(<>Stock + inbound<Info text={MK_INFO.stock} /></>, n0(r.stockPlusInbound))}
       {row(<>Can support push<Info text={MK_INFO.support} /></>, <SupportPill support={r.support} />)}
-      {row(<>Last push lift<Info text={MK_INFO.lastPush} /></>, <>{lastPushLift(r)}{r.noLift && <NoLiftTag />}</>)}
+      {row(<>Last push lift<Info text={MK_INFO.lastPush} /></>, <>{lastPushLift(r)}<PushRunningTag row={r} />{r.noLift && <NoLiftTag />}</>)}
       {row(<>Uplift used<Info text={MK_INFO.uplift} /></>, <UpliftCell row={r} />)}
       {row(<>Push decision<Info text={MK_INFO.pushToggle} /></>, ctl.toggle ? <PushToggle value={e.push} onChange={v => d.setMarketingEntry(r.sku, { push: v })} /> : <PushReadOnly value={e.push} />)}
       {row(<>Ad spend ₹<Info text={MK_INFO.adSpend} /></>, ctl.adSpend ? <NumIn value={e.adSpend} onChange={v => d.setMarketingEntry(r.sku, { adSpend: v })} label="Ad spend" /> : e.adSpend != null ? n0(e.adSpend) : '–')}

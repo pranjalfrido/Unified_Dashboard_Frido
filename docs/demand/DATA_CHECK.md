@@ -185,3 +185,182 @@ All 5 match exactly. Extended to every SKU in the payload: 3,064 of 3,064 SKUs m
 ### Mismatch to know about (not changed)
 - Current stock (`stock`, `putaway`, `openPo`, warehouse split) still comes from `historical_inventory_till_date_UC` (`SQL_NOW`), not from the page. On 30 Dec, 2,544 SKUs have stock in both; 563 SKUs have stock only in the UC table and 131 only in the page. Example: FR-WS-GR-L1 shows stock 1 (UC) while the page shows 0 on every known day. Switching `SQL_NOW` to the page's last day would make status, cover and history one source; not done in this round.
 - Pre-existing, unrelated: 3 tests in `src/demand/trends.test.js` (Sales-page units / revenue, 2 to 100 units off) fail on the cached sales-page query, identically before and after this change.
+
+## r10 - trends vs Sales page
+- The 3 failing tests compared the payload with a hand snapshot of the Sales-tab SQL taken 30 Dec. The generator uses the same buildQuery (all channels, all statuses, order date, ItemQty), so there is no logic difference.
+- A live read-only re-run of the Sales SQL on 31 Dec (0.28 GB) for Dec 2024 - Nov 2025 gives Pillows 737,453 and Cushions 426,681 - equal to the payload. The old snapshot was 2 units lower (all: 2,491,687 vs 2,491,689; Pillows 737,451 vs 737,453) because rows in that closed window were corrected upstream after 30 Dec.
+- Cushions: payload this-year revenue 657,973,265 vs snapshot 657,973,165 (+100) - same cause. Snapshot in trends.test.js refreshed; units and revenue now match the Sales page exactly. No generator change.
+
+## r10 - unknown-day rule, current stock from the page, order-qty flags (31 Dec 2026, agent R)
+
+Payload used for these numbers: regenerated from the r9 cache with the r10 code (`--cache .parity/r9_cache`-copy, only the 3 new stock queries hit BigQuery: asof 0.002 GB, stock now 0.001 GB, putaway 0.012 GB; dry run first). Planner numbers are `planSku` with default controls on `today = 31 Dec` (sum of order qty over Critical / Overdue / Order now, the "To order now" tile). The reference r7 payload is commit 0e34957ce.
+
+### New unknown-day rule (per SKU, `KNOWN_DAYS_MIN = 45`)
+- A SKU with >= 45 KNOWN in-stock days since 20 Oct 2026 is in "known" mode: Now, Normal, Best, windows and sigma use known days only. An unknown day is left out completely, also one with a sale (r9 left out unknown zero-sale days but kept unknown sale days, which biased the rate upwards: FR-SGI-G-S1 Normal 1.03 and sigma 303 came from one old big-sale day).
+- Every other SKU is in "legacy" mode: before 20 Oct and on the gap days 29-30 Nov a day without sales counts as a normal in-stock day with zero demand (the pre-r9 behaviour). In both modes no sold-while-out-of-stock, lost sales or backlog is inferred on an unknown day (those only come from KNOWN zero-stock days).
+- Sigma (safety stock) is the standard deviation of exactly the days the Normal rate is built from (`rateDayIdx(elig, ...)`), so rate and sigma always agree. SKU fields: `rateMode` ('known' | 'legacy'), `knownInStockDays`; `summary.rateModes` = { knownDaysMin: 45, known: 2405, legacy: 508 }.
+- Scope: the mode rule applies ONLY to the current planning rates (Now, Normal, Best, sigma, rolling windows). Everything that looks back before 20 Oct (YoY, growth, seasonality, trend12, per-SKU YoY, weekly rate series / elasticity / XYZ, push uplift, history weeks) treats every unknown day as an in-stock day (zero demand when nothing sold), no backlog / lost sales: `dayTypesHist` in the generator. Compared with r9: Orthotics YoY total 1.39 to 1.32 (rateLast 2,010 to 1,876, SKUs in both 42 to 45), Insoles -0.252 to -0.248, Pillows 0.227 to 0.230, growth.last30VsLY -0.162 to -0.129; Mobility total 3.81 to 5.69 (small base: rateLast 39.7 to 22.0).
+- Normal rate changed by more than 5 % for about 2,000 of the 2,839 SKUs in both payloads versus r9 (1,742 down, 268 up); sum of all Normal rates r7 13,867, r9 14,814, r10 13,958 units/day.
+
+### To-order total, r7 to r10 (units, Critical + Overdue + Order now)
+| Step | Units | SKUs |
+|---|---|---|
+| r7 payload as shipped | 142,589 | 452 |
+| r9 payload | 332,147 | 831 |
+| r10 payload | 189,771 | 563 |
+
+Split of r7 to r10 (+47,182 units), switching one input group at a time from r7's values to r10's on the r10 payload (order matters because the inputs interact; single-input results are listed too):
+| Input group | Units after the step | Change |
+|---|---|---|
+| r7 inputs on the r10 shell (rates, open PO, stock all from r7) | 139,733 | -2,856 vs r7 (SKU set, lead times, prices; not an input group) |
+| + rate rule (new Now / Normal / sigma) | 158,981 | **+19,248 rate change** |
+| + open-PO rule (APPROVED only, ordered - received, one line per PO) | 274,995 | **+116,014 open-PO change** |
+| + stock source (inventory_daily_page, 31 Dec) | 189,771 | **-85,224 stock change** |
+
+Single input only (everything else r7): rate 158,981; open PO 259,213; stock 95,630. Open PO and stock interact strongly: a PO that is now fully received shows as less open PO and more stock at the same time (FR-OHP-BK-S1: open PO 19,751 and putaway 10,747 in r7; open PO 0 and stock 10,765 in r10). Taken together (open PO + stock) they change the total by +30,790 units. r9 to r10: -142,376 (the new rate rule -> back to about r7 levels, plus the page stock).
+
+### FR-SGI-G-S1 (silicone gel insole, S grey)
+| | r7 | r9 | r10 |
+|---|---|---|---|
+| Now / Normal / Forecast | 0.87 / 0.07 / 0.11 | 0.87 / 1.03 / 0.94 | 0.87 / 0.33 / 0.53 |
+| Sigma | 0.8 | 302.95 | 1.04 |
+| Stock | 9 | 8 | 5 |
+| Order qty | 7 | 2,518 | 59 |
+Mode known (70 known in-stock days). r10 Normal is 0.33 against r7 0.07 (r7 used the old stock-run table, so which days it counted as in stock differs; not traced further); the order is 59 instead of 2,518. It is still flagged by the quantity rule (59 > 5 x 7 and >= 20 units), listed in `summary.flags.list` (not in the top 25 below), with normal rates.
+
+### Top 10 order-qty changes
+r7 to r10 (largest absolute change; most are SKUs whose r7 order was 0 because r7 had a large open PO that is now received (open PO 0, stock up) or that the POs page no longer counts):
+| SKU | r7 | r10 |
+|---|---|---|
+| FR-OHP-BK-S1 | 0 | 9,937 |
+| FR-OHP-BK-L1 | 0 | 7,169 |
+| FR-IMP-EHP1 | 0 | 6,252 |
+| FR-OPC-M1 | 0 | 5,573 |
+| FR-NSP-15 | 4,928 | 0 |
+| FR-UCZP-R1 | 0 | 4,581 |
+| FR-CHTC-BLU1 | 4,029 | 0 |
+| FR-OHP-BG-S1 | 0 | 3,322 |
+| FR-FAS-BL-M1 | 0 | 2,986 |
+| FR-OHP-GN-S1 | 0 | 2,995 |
+
+r9 to r10:
+| SKU | r9 | r10 |
+|---|---|---|
+| FR-OHP-BK-L1 | 23,000 | 7,169 |
+| FR-OHP-BK-S1 | 22,900 | 9,937 |
+| FR-IMP-EHP1 | 12,000 | 6,252 |
+| FR-OHP-GN-S1 | 9,900 | 2,995 |
+| FR-OHP-BG-S1 | 8,400 | 3,322 |
+| FR-OHP-BG-L1 | 6,300 | 423 |
+| FR-OHP-GN-L1 | 5,900 | 0 |
+| FR-NSP-15 | 4,580 | 0 |
+| FR-CHTC-BLU1 | 4,102 | 0 |
+| FR-OPCS-W1 | 2,785 | 188 |
+(FR-OPC-M1 6,015 to 5,631 is the next one.) The heel protector SKUs stay large because they sell 100-200 units a day on a 120-day target (lead time 60 d) and their stock is mostly raw (PNQ raw 10,700 units, counted as stock by the page and by Inventory Health).
+
+## r10 - order-qty sanity flags
+Rule (flag, never change): order qty > 5x its r7 value (and >= 20 units), or max(Now, Forecast) > 3x Normal (Normal > 0). The payload carries them as `summary.flags` = { rule, ref: 'r7' | null, n, list: [{ sku, f: ['qty'|'rate'], q, q7, now, normal, fc, mode }] } (the order qty is the planner's own number; `q7` only exists when the generator is run with `--ref-orders <file>` { SKU: qty }; a nightly run without it flags rates only). This run: **249 SKUs flagged** (132 quantity, 118 rate, 1 both); 178 of them in known mode, 71 in legacy mode.
+- 117 of the 132 quantity flags have r7 qty 0: r7 had open POs / stock that covered the demand (r7 also counted CREATED / AMENDED POs), so the 5x test against 0 flags any order of 20+ units. Their rates are normal (Now about equal to Normal). They are not rate problems; the cause is the PO and stock inputs listed above. Only 15 quantity flags have an r7 quantity above 0.
+- The rate flags are mostly very slow SKUs (Normal 0.01-0.2 units/day, Now 0.1-0.4); 53 of the 118 have a rate of at least 0.5 units a day or an order.
+
+**Quantity flags (132 SKUs; top 25 by quantity).**
+
+| SKU | Product | r7 qty | r10 qty | Now / Normal / Forecast | Mode |
+|---|---|---|---|---|---|
+| FR-OHP-BK-S1 | Orthotics Heel Protector | 0 | 9,937 | 187.1 / 200.72 / 172.67 | known |
+| FR-OHP-BK-L1 | Orthotics Heel Protector | 0 | 7,169 | 200.5 / 215.77 / 185.34 | known |
+| FR-IMP-EHP1 | Orthopaedic Heating Belt | 0 | 6,252 | 102.23 / 97.23 / 93.17 | known |
+| FR-OPC-M1 | Orthotics Posture Corrector | 0 | 5,573 | 563 / 505.51 / 475.75 | known |
+| FR-UCZP-R1 | Ultimate Cozy Pillow | 0 | 4,581 | 219.5 / 282.79 / 248.72 | known |
+| FR-OHP-BG-S1 | Orthotics Heel Protector | 0 | 3,322 | 104.83 / 120.26 / 100.22 | known |
+| FR-OHP-GN-S1 | Orthotics Heel Protector | 0 | 2,995 | 130.33 / 140.21 / 120.45 | known |
+| FR-FAS-BL-M1 | Foot Alignment Socks | 0 | 2,986 | 127.43 / 108.18 / 113.07 | known |
+| FR-ASIR-M1 | Arch Support Insoles | 0 | 1,697 | 53.9 / 51.31 / 51.89 | known |
+| FR-INS-M | Dual Gel Insoles | 0 | 1,568 | 129.1 / 123.49 / 124.57 | known |
+| FR-FAS-MR-M1 | Foot Alignment Socks | 0 | 1,447 | 41.43 / 37.74 / 38 | known |
+| FR-FAS-LG-M1 | Foot Alignment Socks | 0 | 1,211 | 35.53 / 29.77 / 31.34 | known |
+| FR-TNP-WC-W1 | Travel Neck Pillow Without Case | 0 | 1,034 | 90.93 / 69.67 / 79.52 | known |
+| FR-KW-BLK-XXL1 | Orthotics Knee Support Wrap | 0 | 850 | 26.9 / 24.67 / 22.96 | known |
+| FR-TNP-WC-BG1 | Travel Neck Pillow Without Case | 0 | 758 | 60.93 / 43.56 / 51.74 | known |
+| FR-FTS-NU1 | Five Toe Socks - Solid | 0 | 752 | 26.6 / 18.62 / 21.7 | known |
+| FR-ASIR-L1 | Arch Support Insoles | 0 | 751 | 66.03 / 61.38 / 62.84 | known |
+| FR-IMP-BGBM-6060-SG1 | Anti-Slip Bath Mat | 0 | 736 | 10.37 / 6.85 / 8.54 | known |
+| FR-MP-BUN-BPNK1 | Maternity Pillow - Bundle | 0 | 729 | 19.2 / 19.49 / 19.16 | known |
+| FR-FAS-BL-L1 | Foot Alignment Socks | 0 | 715 | 57.23 / 52.67 / 52.74 | known |
+| FR-FAS-RB-M1 | Foot Alignment Socks | 0 | 635 | 24.13 / 21.97 / 22.13 | known |
+| FR-FAS-LG-L1 | Foot Alignment Socks | 0 | 603 | 22.83 / 18.33 / 19.76 | known |
+| FR-ASI-L | Arch Support Insoles | 0 | 560 | 34.4 / 30.85 / 32.18 | known |
+| FR-KW-BLK-XL1 | Orthotics Knee Support Wrap | 0 | 523 | 37.3 / 37.9 / 33.48 | known |
+| FR-IMP-BGBM-8040-WB1 | Anti-Slip Bath Mat | 0 | 506 | 5.2 / 3.62 / 4.39 | known |
+
+**Rate flags (118 SKUs; 53 with rate >= 0.5 units/day or an order; first 25 by ratio).**
+
+| SKU | Product | r7 qty | r10 qty | Now / Normal / Forecast | Mode |
+|---|---|---|---|---|---|
+| FR-GG-XL-B1 | Orthotics Comfort Gym Gloves | 0 | 6 | 0.23 / 0.01 / 0.02 | legacy |
+| ASS-SAS100-TSC | Spare Parts | 16 | 3 | 0.23 / 0.01 / 0.02 | legacy |
+| FR-ACS-M-MUY-8 | Active Casual Sneakers | 0 | 5 | 0.23 / 0.01 / 0.02 | legacy |
+| FR-KS-NG-QL-4Y6Y | Kids Socks | 15 | 3 | 0.23 / 0.01 / 0.02 | legacy |
+| FR-IMP-SAJC | Joystick Converter (Self-to-Attendant) AC-DNN01 | 2 | 5 | 0.13 / 0.01 / 0.02 | legacy |
+| FR-ACS-M-MUY-7 | Active Casual Sneakers | 0 | 2 | 0.13 / 0.01 / 0.02 | legacy |
+| FR-ACS-M-OWH-6 | Active Casual Sneakers | 39 | 5 | 0.37 / 0.03 / 0.04 | legacy |
+| FR-CBS-WB | Ultimate Wedge Cushion | 44 | 15 | 0.83 / 0.07 / 0.11 | legacy |
+| FR-ACS-W-OWH-7 | Active Casual Sneakers | 46 | 7 | 0.47 / 0.04 / 0.06 | legacy |
+| FR-ACS-M-MUY-9 | Active Casual Sneakers | 17 | 5 | 0.33 / 0.03 / 0.04 | legacy |
+| FR-ACS-M-CBK-7 | Active Casual Sneakers | 0 | 8 | 0.43 / 0.04 / 0.06 | legacy |
+| FR-ACS-M-OLG-6 | Active Casual Sneakers | 0 | 8 | 0.43 / 0.04 / 0.06 | legacy |
+| ASS-AG-AC | Spare Parts | 108 | 6 | 0.37 / 0.04 / 0.07 | legacy |
+| FR-IMP-HDFW-W-B1 | Heavy Duty Foldable Wheelchair - Wide | 47 | 42 | 0.87 / 0.1 / 0.15 | legacy |
+| FR-ACS-W-OLG-5 | Active Casual Sneakers | 49 | 5 | 0.33 / 0.04 / 0.06 | legacy |
+| FR-CAP-BLU1 | Cradle Arm Pillow | 62 | 6 | 0.57 / 0.07 / 0.11 | legacy |
+| FR-ACS-M-AQB-8 | Active Casual Sneakers | 48 | 19 | 1.1 / 0.18 / 0.25 | legacy |
+| FR-ACS-M-OWH-7 | Active Casual Sneakers | 0 | 11 | 0.6 / 0.1 / 0.13 | legacy |
+| FR-ACS-M-OWH-12 | Active Casual Sneakers | 54 | 13 | 0.73 / 0.13 / 0.17 | legacy |
+| FR-ACS-W-OWH-4 | Active Casual Sneakers | 13 | 9 | 0.6 / 0.11 / 0.15 | legacy |
+| FR-ACS-M-AQB-13 | Active Casual Sneakers | 45 | 14 | 0.7 / 0.13 / 0.17 | legacy |
+| FR-ACS-W-AQB-6 | Active Casual Sneakers | 5 | 5 | 0.2 / 0.04 / 0.06 | legacy |
+| FR-IMP-EESD-W-BWH1 | Ergoluxe Electric Standing Desk | 7 | 14 | 0.4 / 0.08 / 0.1 | legacy |
+| FR-ACS-M-AQB-12 | Active Casual Sneakers | 43 | 12 | 0.53 / 0.11 / 0.15 | legacy |
+| ASS-A2000-CW | Spare Parts | 174 | 21 | 0.9 / 0.19 / 0.32 | legacy |
+
+Full list: `summary.flags.list` in the payload.
+
+## r10 - current stock from the same page as the stock history
+- `SQL_NOW` now reads `production.inventory_daily_page`: latest day in the table (31 Dec 2026 on this run), per master SKU and facility, rtd + raw + raw_blocked over rows with a facility. That is the rule of the stock history (`SQL_STOCK_PAGE`), so "stock now" and the in-stock history can no longer disagree. The old UC-table stock query is gone; `summary.stockAsOf` = end of that page day and the header line reads "Data as of <build time> · stock <date>" (`src/demand/ui/freshness.js`).
+- Putaway is NOT in the page, so `putaway` still comes from `historical_inventory_till_date_UC` for the same day (new query `SQL_PUTAWAY`, putaway only, never stock). Open POs come from the POs query (the old `open_po` column of SQL_NOW was unused).
+- One page day later than the history: the history runs to the as-of date (30 Dec: last COMPLETE sales day), stock now is the page's latest day (31 Dec). The two agree on every SKU for the same day (see the page query below).
+- Mismatch SKUs resolved. r9 (UC stock vs the page's last history day 30 Dec): 563 SKUs with stock only in UC, 131 only in the page. r10 stock (page 31 Dec) vs the same 30 Dec page day: 33 and 9 (a one-day difference: stock arriving / going out between 30 and 31 Dec); on the same day the difference is 0 by construction.
+- Population: 2,913 SKUs (r9 3,064): 225 SKUs that only had stock in UC left the plan, 74 only in the page joined. SKUs present in both: 2,839, of which 1,914 have a different stock number than in r9 (different source and a day later).
+- 5-SKU check, payload stock (31 Dec) against the page query that Inventory Health > Historical inventory runs (read-only bq, 0.002 GB), same day; in-stock days from the history (`inStockDays90` of 70 known days):
+| SKU | Payload stock 31 Dec | Page 31 Dec (rtd + raw + raw_blocked) | Page 30 Dec | In stock now | In-stock days of 70 known |
+|---|---|---|---|---|---|
+| FR-OHP-BK-S1 | 10,765 | 10,765 (24 + 10,700 + 41) | 10,784 | yes | 70 |
+| FR-SGI-G-S1 | 5 | 5 | 5 | yes | 70 |
+| FR-NSP-15 | 7,691 | 7,691 (1,285 + 5,625 + 781) | 7,762 | yes | 70 |
+| FR-OPC-M1 | 11,187 | 11,187 (1,096 + 6,668 + 3,423) | 11,815 | yes | 70 |
+| FR-IMP-EHP1 | 4,933 | 4,933 (408 + 4,520 + 5) | 4,929 | yes | 69 (1 known out-of-stock day) |
+- Inventory Health's own current-stock file `public/inv-data.json` in this branch is the 28 Jul 2026 copy (the hourly job commits it on main only), so it cannot be compared today; the Historical inventory page shares this table and rule. Compare in the browser: Inventory > Health, filter each SKU, Total inventory should equal the Payload column (Health uses the hourly Supabase snapshot, which can be a few hours older than the page's day).
+- Previous UC stock for the same SKUs on 31 Dec: FR-OHP-BK-S1 245 (page 10,765): the UC table does not show the 10,700 raw units the page has from 30 Dec (cause not traced); this is the largest example of the 563 / 131 difference.
+
+## r10 - last 5 GRN rows, ErgoLuxe Executive Chair (to compare with Inventory > Inward)
+Run read-only with the Inward page's own query (`GRN_SQL` from `api/_inward_core.js`: `production.unicommerce_grn_refined`, GRN date from 1 Apr 2025, no PKG codes, no myfrido-Vadgaon_Traceability, no invoice marked WRONG, Internal vendors dropped, quantity x the RAW PO pack size), dates 1 Apr 2025 to 31 Dec 2026, last 5 rows per SKU (0.04 GB, dry run first). GRN no = `GRNCode`. Qty is `SUM(QuantityReceived x pack)` for the SKU on that GRN. FR-EEC-BE1 (Beige) and FR-EEC-TB1 (Teal Black) have no GRN rows in the Inward data.
+
+| SKU | GRN date | GRN no | Qty (x pack) | Vendor (Inward page name) | Facility |
+|---|---|---|---|---|---|
+| FR-EEC-A1 | 2026-05-30 | G0359 | 60 | Anji County Yuhang Furniture Co. Ltd | Frido_Sudhawadi |
+| FR-EEC-A1 | 2026-05-21 | G0286 | 69 | Anji County Yuhang Furniture Co. Ltd | Frido_Sudhawadi |
+| FR-EEC-A1 | 2026-02-04 | G7854 | 189 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+| FR-EEC-A1 | 2026-01-22 | G7578 | 110 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+| FR-EEC-A1 | 2025-12-12 | G6644 | 62 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+| FR-EEC-B1 | 2026-05-30 | G0359 | 105 | Anji County Yuhang Furniture Co. Ltd | Frido_Sudhawadi |
+| FR-EEC-B1 | 2026-05-21 | G0286 | 266 | Anji County Yuhang Furniture Co. Ltd | Frido_Sudhawadi |
+| FR-EEC-B1 | 2026-02-04 | G7854 | 293 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+| FR-EEC-B1 | 2026-01-22 | G7578 | 124 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+| FR-EEC-B1 | 2025-12-12 | G6644 | 85 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+| FR-EEC-T1 | 2026-12-23 | G0010 | 1 | Vadgaon_Mobility | Vadgaon_Mobility |
+| FR-EEC-T1 | 2026-05-30 | G0359 | 310 | Anji County Yuhang Furniture Co. Ltd | Frido_Sudhawadi |
+| FR-EEC-T1 | 2026-05-21 | G0286 | 332 | Anji County Yuhang Furniture Co. Ltd | Frido_Sudhawadi |
+| FR-EEC-T1 | 2026-02-04 | G7854 | 465 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+| FR-EEC-T1 | 2026-01-22 | G7578 | 98 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
+
+"Last GRN 23 Dec - 1 unit" on the product page is the latest date over all variants: FR-EEC-T1 (Tan), GRN G0010 at Vadgaon_Mobility, vendor "Vadgaon_Mobility" (not in vendor_mapping, so it shows as Unmapped on the Inward page, not Internal), 1 unit. The previous receipts are 30 May (G0359, 60 + 105 + 310 = 475 units across A1 / B1 / T1) and 21 May (G0286, 69 + 266 + 332 = 667). The generator sums every line of a SKU on the latest date, as the Inward page does per GRN.

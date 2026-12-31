@@ -13,7 +13,7 @@ import { DEMAND_RULES as R, isNonPushable, TRENDS_EXCLUDE_CATEGORIES } from '../
 import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
 import { INCOMING_SQL } from '../api/_inward_core.js'
-import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines } from './demandPure.mjs'
+import { unknownRule, FLAG_RULE, sanityFlags, KNOWN_DAYS_MIN, knownInStockDays, stockMode, DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines } from './demandPure.mjs'
 
 import { pickFrozenSeason, frozenBlock, buildFrozenSeason, applyFrozenBlock, SEASON_FROZEN_FILE } from './demandPure.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -135,7 +135,8 @@ const INV_ROWS = (from, to) => `inv_rows AS (
   WHERE h.inventory_date BETWEEN ${from} AND ${to} AND NOT REGEXP_CONTAINS(UPPER(h.ItemSkuCode), r'COUP|DFA')
   QUALIFY ROW_NUMBER() OVER (PARTITION BY h.inventory_date, h.Facility, h.ItemSkuCode ORDER BY h.Updated DESC) = 1)`
 
-const SQL_ASOF = `SELECT CAST(MAX(OrderDate) AS STRING) sales_max, (SELECT CAST(MAX(inventory_date) AS STRING) FROM \`${PROJECT}.production.historical_inventory_till_date_UC\` WHERE inventory_date >= DATE_SUB(CURRENT_DATE('Asia/Kolkata'), INTERVAL 7 DAY)) stock_max FROM \`${PROJECT}.production.fact_all_platform_sales_report\` WHERE OrderDate >= DATE_SUB(CURRENT_DATE('Asia/Kolkata'), INTERVAL 7 DAY)`
+// r10: the stock date is the latest day of production.inventory_daily_page (same source as the stock history), no longer the UC snapshot table.
+const SQL_ASOF = `SELECT CAST(MAX(OrderDate) AS STRING) sales_max, (SELECT CAST(MAX(inventory_date) AS STRING) FROM \`${PROJECT}.production.inventory_daily_page\` WHERE inventory_date >= DATE_SUB(CURRENT_DATE('Asia/Kolkata'), INTERVAL 7 DAY)) stock_max FROM \`${PROJECT}.production.fact_all_platform_sales_report\` WHERE OrderDate >= DATE_SUB(CURRENT_DATE('Asia/Kolkata'), INTERVAL 7 DAY)`
 
 const SQL_ITEMS = `${FN}
 SELECT norm_sku(Product_Code) AS k, ANY_VALUE(TRIM(Product_Code)) sku, ANY_VALUE(TRIM(Name)) name, ANY_VALUE(TRIM(Category_Name)) category, ANY_VALUE(TRIM(Sub_category)) sub_category,
@@ -170,10 +171,15 @@ GROUP BY k`
 // calendar of days that have page data (a day without rows = unknown). Starts a few days before STOCK_HISTORY_START to confirm the table's first day.
 const SQL_STOCK_DAYS = asof => `SELECT CAST(inventory_date AS STRING) d, COUNT(*) n, COUNT(DISTINCT facility) facs FROM ${PAGE_TABLE}
 WHERE inventory_date BETWEEN DATE_SUB(DATE '${STOCK_HISTORY_START}', INTERVAL 10 DAY) AND DATE '${asof}' GROUP BY d ORDER BY d`
-const SQL_NOW = asof => `${FN}
-WITH ${SKU_MAP}, ${LIVE}, ${INV_ROWS(`'${asof}'`, `'${asof}'`)}
-SELECT COALESCE(m.master, norm_sku(final_sku(code))) k, ANY_VALUE(code) code, Facility, SUM(units) units, SUM(putaway) putaway, SUM(open_po) open_po
-FROM inv_rows LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(code)) GROUP BY 1, Facility`
+// r10: stock now = the same page and the same rule as the stock history: the page's latest day, per master SKU and facility, rtd + raw + raw_blocked
+// (rows with a facility; pack size already applied when the page was built). Putaway is NOT in the page, so it still comes from historical_inventory_till_date_UC
+// for the same day (putaway only, never stock; 0 when that day is missing there). open_po is not used (open POs come from the POs query).
+const SQL_NOW = day => `SELECT master_sku k, ANY_VALUE(sku) code, facility Facility, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0) + IFNULL(raw_blocked, 0)) units
+FROM ${PAGE_TABLE} WHERE inventory_date = DATE '${day}' AND facility IS NOT NULL GROUP BY k, Facility`
+const SQL_PUTAWAY = day => `${FN}
+WITH ${SKU_MAP}, ${LIVE}, ${INV_ROWS(`'${day}'`, `'${day}'`)}
+SELECT COALESCE(m.master, norm_sku(final_sku(code))) k, SUM(putaway) putaway
+FROM inv_rows LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(code)) GROUP BY 1 HAVING putaway != 0`
 // Last GRN per SKU = the SAME table and filters as Inventory > Inward (api/_inward_core.js GRN_FILTERED_CTES + LAST_SKU_SQL):
 //   production.unicommerce_grn_refined, GRN date = GRNDate (first 10 chars), from 2025-04-01, no PKG codes, no myfrido-Vadgaon_Traceability, no invoice marked WRONG,
 //   Internal-vendor (intra-company transfer) receipts dropped, quantity x the "RAW PO<n>" pack size. A GRN is many partial lines, so r9 SUMS every line of the SKU on the
@@ -227,13 +233,13 @@ const costBand = base => (COGS_BANDS.find(b => base <= b.upTo) || { pct: 0 }).pc
 // ---------- main ----------
 async function main() {
   const t0 = Date.now()
-  const [ao] = await runQuery('asof', SQL_ASOF)
+  const [ao] = await runQuery('asof_r10', SQL_ASOF)
   const today = new Date().toISOString().slice(0, 10)
   if (DRY) {
     // estimates only: use today as the end date for the remaining dry runs
     const asof = iso(Date.now() - DAY)
     await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_page', SQL_STOCK_PAGE(asof)); await runQuery('stock_days', SQL_STOCK_DAYS(asof))
-    await runQuery('stock_now', SQL_NOW(asof)); await runQuery('grn', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
+    await runQuery('stock_now_r10', SQL_NOW(asof)); await runQuery('putaway_r10', SQL_PUTAWAY(asof)); await runQuery('grn', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
     { const { buildQuery } = await import('../api/_bq.js'); await runQuery('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asof))) }
     log(`DRY total ${(bytesTotal / 1e9).toFixed(3)} GB (cap 8 GB)`); return
   }
@@ -243,8 +249,8 @@ async function main() {
   log('asOf', asOf, 'stock snapshot', stockMax)
 
   const soft = (name, sql) => runQuery(name, sql).catch(e => { warnings.push(`Optional source "${name}" failed and was skipped: ${String(e.message).slice(0, 120)}`); return [] })
-  const [items, mapRows, sales, stockPage, stockDays, now] = await Promise.all([
-    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_page', SQL_STOCK_PAGE(asOf)), runQuery('stock_days', SQL_STOCK_DAYS(asOf)), runQuery('stock_now', SQL_NOW(stockMax)),
+  const [items, mapRows, sales, stockPage, stockDays, now, putawayRows] = await Promise.all([
+    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_page', SQL_STOCK_PAGE(asOf)), runQuery('stock_days', SQL_STOCK_DAYS(asOf)), runQuery('stock_now_r10', SQL_NOW(stockMax)), runQuery('putaway_r10', SQL_PUTAWAY(stockMax)),
   ])
   const { buildQuery } = await import('../api/_bq.js')
   const [grn, po, poLines, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn', SQL_GRN), soft('po', SQL_PO), soft('po_lines', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
@@ -322,10 +328,13 @@ async function main() {
   const stockNow = new Map()
   for (const row of now) {
     const k = resolve(row.k)
-    let s = stockNow.get(k); if (!s) { s = { stock: 0, putaway: 0, openPo: 0, wh: {}, code: row.code }; stockNow.set(k, s) }
+    let s = stockNow.get(k); if (!s) { s = { stock: 0, putaway: 0, wh: {}, code: row.code }; stockNow.set(k, s) }
     const u = +row.units || 0, wh = whOf.get(row.Facility) || row.Facility
-    s.stock += u; s.putaway += +row.putaway || 0; s.openPo += +row.open_po || 0
+    s.stock += u
     if (u) s.wh[wh] = (s.wh[wh] || 0) + u
+  }
+  for (const row of putawayRows) {   // putaway only (not in the page), same day, UC table; never adds stock
+    const k = resolve(row.k); const s = stockNow.get(k); if (s) s.putaway += +row.putaway || 0
   }
   // ---- ads (single-product campaigns only, by sub-category name) ----
   const adsBySub = new Map() // lower(sub) -> Float32Array(nDays)
@@ -362,7 +371,13 @@ async function main() {
   for (const k of popSel) { const p = prodOfK.get(k); let a = prodDaily.get(p); if (!a) { a = new Float32Array(nDays); prodDaily.set(p, a) } const d = skus.get(k).daily; for (let i = 0; i < nDays; i++) a[i] += d[i] }
 
   // ---- eligibility per SKU ----
-  const dtC = new Map(); const dayTypesCache = k => { let v = dtC.get(k); if (!v) { const r = skus.get(k); v = dayTypesPure(r.daily, insOf(k), r.firstSale ? dayIdx(r.firstSale) : null, nDays); dtC.set(k, v) } return v }
+  const modeC = new Map()   // r10: per SKU 'known' (>= KNOWN_DAYS_MIN known in-stock days since STOCK_HISTORY_START) or 'legacy' (unknown zero-sale days count as in-stock zero-demand days)
+  const modeOf = k => { let m = modeC.get(k); if (!m) { m = stockMode(knownInStockDays(insOf(k), shIdx, nDays)); modeC.set(k, m) } return m }
+  const dtC = new Map(); const dayTypesCache = k => { let v = dtC.get(k); if (!v) { const r = skus.get(k); v = dayTypesPure(r.daily, insOf(k), r.firstSale ? dayIdx(r.firstSale) : null, nDays, { unknown: unknownRule(modeOf(k)) }); dtC.set(k, v) } return v }
+  // r10: the known-days-only rule belongs to the CURRENT planning rates only (Now / Normal / Best / sigma / windows, via dayTypesCache). Everything that looks back
+  // over the pre-20-Oct period (YoY, growth, seasonality, per-SKU YoY, weekly rate series, push uplift, history weeks) uses dayTypesHist: every unknown day is an in-stock
+  // day (zero demand when nothing sold), no backlog / lost sales inferred (the pre-r9 behaviour).
+  const dtH = new Map(); const dayTypesHist = k => { let v = dtH.get(k); if (!v) { const r = skus.get(k); v = dayTypesPure(r.daily, insOf(k), r.firstSale ? dayIdx(r.firstSale) : null, nDays, { unknown: 'in' }); dtH.set(k, v) } return v }
   // category x month seasonality (30 Dec round 5): the demand of a category in a month = the SUM of its SKUs' stock-out-adjusted daily rates
   // (SKU units that month / SKU active days that month). Active = on sale (from the first sale) and known in stock or sold that day. r9: before
   // STOCK_HISTORY_START (and on page gap days) the stock status is unknown, so only days WITH a sale are active there (no stock assumption either way).
@@ -380,7 +395,7 @@ async function main() {
       else for (let dd = 0; dd < dim; dd++) {
         const t = mStart + dd * DAY; if (t < fs || t > dN) continue
         const i = Math.round((t - d0) / DAY)
-        if (ins[i] === 1 || r.daily[i] > 0) active++
+        if (ins[i] !== 0 || r.daily[i] > 0) active++   // r10: unknown (-1) counts as in stock; only a KNOWN out-of-stock day without sales is left out
       }
       if (active >= PRODUCT_SEAS.minActive) v.set(ym, { u, active, rate: u / active })
     }
@@ -431,6 +446,7 @@ async function main() {
     const productKey = `${category}::${subCategory}`
     const dtk = dayTypesCache(k)
     const { elig, zero, swo, stocked, startIdx } = dtk
+    const eligH = dayTypesHist(k).elig   // look-back eligibility (r10), see dayTypesHist
     const rateDays = rateDayIdx(elig, isSale, startIdx, nDays) // eligible, non-sale day indices (ascending)
     const last = n => rateDays.slice(-n).map(i => r.daily[i])
     const now30 = mean(last(R.nowDays))
@@ -480,7 +496,7 @@ async function main() {
         const i = i0 + j; if (i < 0 || i >= nDays || i > nDays - 1) continue
         units += r.daily[i]; rv += r.rev[i]; q += r.qp[i]
         if (i >= startIdx) { if (zero[i]) oos++; else if (stocked[i]) ins++; if (swo[i]) sw += r.daily[i] }
-        if (elig[i] && !isSale[i]) { un += r.daily[i]; nel++ } if (isSale[i]) sale++
+        if (eligH[i] && !isSale[i]) { un += r.daily[i]; nel++ } if (isSale[i]) sale++
       }
       weeks.push({ w: iso(w0), units, oos, ins, sw, price: q > 0 ? rv / q : null, un, nel, sale })
     }
@@ -509,7 +525,7 @@ async function main() {
     const cv = wr.length >= 8 && mean(wr) > 0 ? std(wr) / mean(wr) : null
     const xyz = cv == null ? 'Z' : cv < R.xyzCut[0] ? 'X' : cv <= R.xyzCut[1] ? 'Y' : 'Z'
     // YoY on eligible, non-sale days
-    const win = (from, to) => { const a = []; for (let i = from; i < to; i++) if (i >= startIdx && i >= 0 && i < nDays && elig[i] && !isSale[i]) a.push(r.daily[i]); return a }
+    const win = (from, to) => { const a = []; for (let i = from; i < to; i++) if (i >= startIdx && i >= 0 && i < nDays && eligH[i] && !isSale[i]) a.push(r.daily[i]); return a }
     const rateYoY = len => { const cur = win(nDays - len, nDays), ly = win(nDays - len - 365, nDays - 365); return cur.length >= 10 && ly.length >= 10 && mean(ly) > 0 ? mean(cur) / mean(ly) - 1 : null }
     const yoy30 = rateYoY(30), yoyQ = rateYoY(90)
     const firstSale = r.firstSale, lastSale = r.lastSale
@@ -562,7 +578,7 @@ async function main() {
       rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
       best, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),
       firstSale, lastSale, lastGrn: g?.grn_date || null, lastGrnQty: g ? Math.round(g.qty) : null,
-      inStockDays90, stockKnownDays90, oosDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
+      rateMode: modeOf(k), knownInStockDays: knownInStockDays(insOf(k), shIdx, nDays), inStockDays90, stockKnownDays90, oosDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
       asp: r2(asp), unitCost: r2(unitCost), cm1PerUnit: r2(cm1), cm2PerUnit: r2(cm2), costFrom, costEstimate: cmeta.costEstimate, costNote: cmeta.costNote,
       mrp: r2(mrp), priceNow: r2(priceNow), priceMax: r2(priceMax || null), discountPct: mrp && priceNow ? r4(1 - priceNow / mrp) : null,
       elasticity: { value: r2(elast), nSteps, estimated },
@@ -618,7 +634,7 @@ async function main() {
   const pooled = new Map() // lower(sub) -> { daily, elig, isSale }
   for (const s of out) {
     if (s.notForSale) continue
-    const sk = s.subCategory.toLowerCase(), r = skus.get(s._k), el = dayTypesCache(s._k).elig
+    const sk = s.subCategory.toLowerCase(), r = skus.get(s._k), el = dayTypesHist(s._k).elig
     let g = pooled.get(sk); if (!g) { g = { daily: new Float32Array(nDays), elig: new Uint8Array(nDays) }; pooled.set(sk, g) }
     for (let i = pFrom; i < pTo; i++) if (el[i]) { g.daily[i] += r.daily[i]; g.elig[i] = 1 }
   }
@@ -630,12 +646,18 @@ async function main() {
     if (u) { subPush.set(sk, rPush(u)); pushBySubCategory[out.find(s => s.subCategory.toLowerCase() === sk).subCategory] = { x: r2(u.x), daysOn: u.daysOn, daysOff: u.daysOff, threshold: r2(u.threshold) } }
   }
   for (const s of out) {
-    const sk = s.subCategory.toLowerCase(), r = skus.get(s._k), el = dayTypesCache(s._k).elig
+    const sk = s.subCategory.toLowerCase(), r = skus.get(s._k), el = dayTypesHist(s._k).elig
     const own = s.notForSale ? null : rPush(pushUplift({ daily: r.daily, elig: el, isSale, ad: adsBySub.get(sk), from: pFrom, to: pTo }))
     s.push = resolvePush(own, subPush.get(sk))
     if (s.lastAdPush) {
       const x = windowUplift({ daily: r.daily, elig: el, isSale, ws: dayIdx(s.lastAdPush.start), we: dayIdx(s.lastAdPush.end) })
       s.lastPush = { start: s.lastAdPush.start, end: s.lastAdPush.end, adSpend: s.lastAdPush.adSpend, x: r2(x) }
+      // r10: a push that ended less than 30 days ago is still running / not measurable: running = true; prev = the latest earlier push that ended 30+ days ago, measured the same way
+      if (dN - T(s.lastAdPush.end) < 30 * DAY) {
+        s.lastPush.running = true
+        const pv = (pushByProduct.get(s.product) || []).find(w => dN - T(w.end) >= 30 * DAY)
+        if (pv) s.lastPush.prev = { start: pv.start, end: pv.end, x: r2(windowUplift({ daily: r.daily, elig: el, isSale, ws: dayIdx(pv.start), we: dayIdx(pv.end) })) }
+      }
     } else s.lastPush = null
   }
 
@@ -650,7 +672,7 @@ async function main() {
   // Trend blocks (YoY demand, growth, seasonality per product, Sales-page YoY) for a set of SKUs: all of them, or one source's (summary.bySource[source]).
   const trendsFor = (outF, popF, full, srcName = 'all') => {
   const popSet = new Set(popF)
-  const itemsOf = s => { const dt = dayTypesCache(s._k); return { daily: skus.get(s._k).daily, elig: dt.elig, stocked: dt.stocked } }
+  const itemsOf = s => { const dt = dayTypesHist(s._k); return { daily: skus.get(s._k).daily, elig: dt.elig, stocked: dt.stocked } }
   const trendOk = s => !s.notForSale && !TRENDS_EXCLUDE_CATEGORIES.includes(s.category)
   const prodItems = new Map(), prodOk = new Map(), pIns = new Map(), stkIns = new Map(), allOk = []
   for (const s of outF) {
@@ -763,6 +785,22 @@ async function main() {
     seasonality, seasonMonths, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, yoy, growth, salesYoY, bySource, pushBySubCategory, warnings: [], products,
     skus: out.map(s => { const o = { ...s }; for (const k of Object.keys(o)) if (k.startsWith('_')) delete o[k]; o.skuIdx = undefined; delete o.skuIdx; return o }),
   }
+  // ---- r10: sanity flags (order qty > 5x the reference payload, forecast / now rate > 3x Normal). Flagged, never changed. ----
+  // Order qty = the planner's own number (src/demand/plan.js planSku with default controls). Reference = optional --ref-orders file { SKU: qty } (r7 payload).
+  {
+    const { planSku, defaultControls } = await import('../src/demand/plan.js')
+    const ref = opt('--ref-orders') ? JSON.parse(readFileSync(opt('--ref-orders'), 'utf8')) : null
+    const ctl = defaultControls(), today = iso(dN + DAY)
+    const flags = []
+    for (const s of summary.skus) {
+      const row = planSku(s, ctl, today, summary), q7 = ref ? (ref[s.sku] ?? 0) : null
+      const f = sanityFlags({ orderQty: row.orderQty, refQty: q7, now: s.rates.now, normal: s.rates.normal, forecast: s.rates.forecast })
+      if (f.length) flags.push({ sku: s.sku, f, q: row.orderQty, q7, now: s.rates.now, normal: s.rates.normal, fc: s.rates.forecast, mode: s.rateMode })
+    }
+    summary.flags = { rule: { qtyMult: FLAG_RULE.qtyMult, rateMult: FLAG_RULE.rateMult, minQty: FLAG_RULE.minQty }, ref: ref ? 'r7' : null, n: flags.length, list: flags }
+  }
+  summary.stockSource = 'production.inventory_daily_page'
+  summary.rateModes = { knownDaysMin: KNOWN_DAYS_MIN, known: summary.skus.filter(s => s.rateMode === 'known').length, legacy: summary.skus.filter(s => s.rateMode === 'legacy').length }
   const noCostList = out.filter(s => s.unitCost == null)
   const suspectList = out.filter(s => s.openPoSuspect)
   const noSize = out.filter(s => !s.sizeKnown).length
@@ -780,7 +818,7 @@ async function main() {
     `Size unknown for ${noSize} SKUs (shown as "size ?")`,
     `Size / colour: master ${attrN.master}, Shopify options ${attrN.shopify}, parsed from SKU ${attrN.sku}`,
     'Open PO (valid lines only; suspect placeholder lines excluded, see openPoRaw) = pending qty per open PO line, the SAME definition as Inventory > POs: one line per PO code + SKU (copies of one order count once), APPROVED, pending = ordered - GRN received (r9); openPoEta = earliest PO delivery date of the valid lines; backlog = units sold on zero-stock days in the last 30 days (inferred)',
-    `Stock history = Inventory Health > Historical inventory (inventory_daily_page) from ${STOCK_HISTORY_START}${stockGapDays.length ? `; no data on ${stockGapDays.join(', ')}` : ''}. Before that (and on gap days) stock status is UNKNOWN: a day with sales counts as in stock, a day without sales is left out of rates, no sold-while-out-of-stock / backlog is inferred. Best rate, seasonality and YoY use the older sales: stock data from ${STOCK_HISTORY_START}`,
+    `Stock history = Inventory Health > Historical inventory (inventory_daily_page) from ${STOCK_HISTORY_START}${stockGapDays.length ? `; no data on ${stockGapDays.join(', ')}` : ''}. Before that (and on gap days) stock status is UNKNOWN: SKUs with >= ${KNOWN_DAYS_MIN} known in-stock days since then (${summary.rateModes.known} SKUs) compute Now / Normal / Best / sigma from known days only (unknown days left out, also those with a sale); the others (${summary.rateModes.legacy} SKUs) count every unknown day as a normal in-stock day (zero demand when nothing sold); no sold-while-out-of-stock / lost sales / backlog is inferred on unknown days. Stock now = latest day of the same page (${stockMax}).${summary.flags.n ? ` ${summary.flags.n} SKUs are flagged for review (summary.flags).` : ''} Best rate, seasonality and YoY use the older sales: stock data from ${STOCK_HISTORY_START}`,
   ]
   if (opt('--lists')) {   // lists for DATA_CHECK.md (not committed)
     writeFileSync(opt('--lists'), JSON.stringify({

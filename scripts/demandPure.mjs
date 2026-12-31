@@ -33,21 +33,50 @@ export function knownCalendar(dates, startDate, dayIdx, nDays) {
   for (const d of dates) { if (d < startDate) continue; const i = dayIdx(d); if (i >= 0 && i < nDays) known[i] = 1 }
   return known
 }
+// ---------- r10: how unknown stock days are treated (Suraj, 31 Dec 2026) ----------
+// r9 left every unknown zero-sale day out of every rate; for SKUs with little stock history that inflated the rates (to-order doubled). Per SKU:
+//   >= KNOWN_DAYS_MIN (45) KNOWN in-stock days since STOCK_HISTORY_START -> "known" mode: Now / Normal / Best / sigma / windows use KNOWN days only. Unknown
+//                                                                      days are left out completely - a sale on an unknown day too (counting only the unknown days that
+//                                                                      had a sale, as r9 did, biases the rate upwards: e.g. FR-SGI-G-S1 sigma 303 from one old big day).
+//   otherwise -> "legacy" mode: before STOCK_HISTORY_START (and on gap days) a day without sales counts as a normal in-stock day with zero demand (the pre-r9
+//                behaviour). No backlog / lost sales / sold-while-out-of-stock is inferred on unknown days in either mode.
+// Rate, sigma and every window use the same `elig` days, so the safety stock always comes from the days the rate came from.
+export const KNOWN_DAYS_MIN = 45
+// Known in-stock days of one SKU over [from, to): ins = Int8Array 1 / 0 / -1 (or null = never stocked).
+export function knownInStockDays(ins, from, to) {
+  if (!ins) return 0
+  let n = 0; for (let i = Math.max(0, from); i < Math.min(ins.length, to); i++) if (ins[i] === 1) n++
+  return n
+}
+export const stockMode = (knownIn, min = KNOWN_DAYS_MIN) => (knownIn >= min ? 'known' : 'legacy')
+export const unknownRule = mode => (mode === 'known' ? 'drop' : 'in')
 // Day types of one SKU from its daily demand and tri-state stock status (both indexed by calendar day).
-//   elig = known in stock OR sold that day (counts for rates; an unknown day counts only when it had a sale)
+//   elig = counts for rates: known in stock, OR sold while known out of stock, OR an unknown day as opts.unknown says (see below)
 //   zero = known out of stock   swo = sold while known out of stock (pre-order / backlog)   unk = stock status unknown   stocked = known in stock
 // `ins` = Int8Array / Uint8Array (1 / 0 / -1); a missing `ins` means "no stock history for this SKU" = every day known out (legacy behaviour).
-// Days before the first sale are not typed. Sale-window days stay "eligible" here; the rate windows drop them with isSale.
-export function dayTypes(daily, ins, firstSaleIdx, nDays) {
+// opts.unknown: 'drop' = known mode (unknown days never count), 'in' = legacy mode (every unknown day counts), 'saleOnly' (default, the r9 rule; not used by the generator any more)
+// = an unknown day counts only when it had a sale. Days before the first sale are not typed. Sale-window days stay "eligible" here; the rate windows drop them with isSale.
+export function dayTypes(daily, ins, firstSaleIdx, nDays, opts = {}) {
+  const unknown = opts.unknown || 'saleOnly'
   const startIdx = firstSaleIdx == null ? nDays : Math.max(0, firstSaleIdx)
   const elig = new Uint8Array(nDays), zero = new Uint8Array(nDays), swo = new Uint8Array(nDays), unk = new Uint8Array(nDays), stocked = new Uint8Array(nDays)
   for (let i = startIdx; i < nDays; i++) {
     const st = ins ? (ins[i] === 1 ? 1 : ins[i] === STOCK_UNKNOWN ? STOCK_UNKNOWN : 0) : 0
-    if (st === STOCK_UNKNOWN) { unk[i] = 1; if (daily[i] > 0) elig[i] = 1; continue }
+    if (st === STOCK_UNKNOWN) { unk[i] = 1; if (unknown === 'in' || (unknown === 'saleOnly' && daily[i] > 0)) elig[i] = 1; continue }
     if (st === 1) { stocked[i] = 1; elig[i] = 1; continue }
     zero[i] = 1; if (daily[i] > 0) { swo[i] = 1; elig[i] = 1 }
   }
   return { elig, zero, swo, unk, stocked, startIdx }
+}
+// ---------- r10: sanity guard (FLAG, never silently change) ----------
+// A SKU is flagged when its order quantity is > 5x its reference value (the r7 payload; only when a reference is supplied and the new quantity is >= minQty units)
+// or when its forecast / now rate is > 3x its Normal rate (Normal > 0). Flagged SKUs keep their numbers and are listed in summary.flags + docs/demand/DATA_CHECK.md.
+export const FLAG_RULE = { qtyMult: 5, rateMult: 3, minQty: 20 }
+export function sanityFlags({ orderQty, refQty = null, now, normal, forecast }) {
+  const f = []
+  if (refQty != null && orderQty >= FLAG_RULE.minQty && orderQty > FLAG_RULE.qtyMult * refQty) f.push('qty')
+  if (normal > 0 && Math.max(now || 0, forecast || 0) > FLAG_RULE.rateMult * normal) f.push('rate')
+  return f
 }
 // Single-day label (same vocabulary as src/demand/rates.js typeDay).
 export const dayLabel = (i, { elig, zero, swo, unk }, isSale) => (isSale && isSale[i] ? 'sale' : swo[i] ? 'soldOos' : zero[i] ? 'oos' : elig[i] ? 'instock' : unk && unk[i] ? 'nodata' : 'pre')
