@@ -21,6 +21,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/inventory-oos` | `inventory*` | Inventory > OOS loss |
 | `/api/inward` | `inventory*` | Inventory > Inward (also checks inventory:inward itself) |
 | `/api/sales-allocation` | `inventory*` | Inventory > Sales & Allocation |
+| `/api/demand-plan` | `inventory:demand`, `inventory:demand:marketing` | Inventory > Demand planning (nightly per-SKU summary + per-product history). Own keys (Demand planning; Demand planning – Marketing plan, which serves the same read-only summary for marketing users), not the generic Inventory ones; admins always. Cost and CM1/CM2 fields are removed on the server for people without Inventory cost / P&L access |
 | `/api/cogs-monthly` | `pnl-channel`, `ads*`, `inventory:cost`, `inventory:inward` | P&L (COGS), Ads (breakeven ROAS needs real COGS), Inventory > Cost detail (inventory:cost), Inward value (inventory:inward) |
 | `/api/cogs-context` | `documents*` | Documents > COGS ledger |
 | `/api/packaging-products` | `documents*` | Documents > Packaging BOM |
@@ -29,6 +30,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/customer-support` | `customer:support` | Customer Support |
 | `/api/agent-activity` | `customer:agent-activity` | Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins |
 | `/api/actions-summary` | `overview` | Overview Top actions: the hourly cross-page cards, trimmed on the server to the person's access keys (no session: 401) |
+| `/api/targets` | `overview:targets` | Overview net revenue target card + Target plan page: month targets in rupees (also checks the Overview Sales section itself). No session: 401 |
 | `/api/return-analysis` | `overview`, `sales*` | Overview, Sales > return analysis |
 | `/api/email-controls` | `admin` | Scheduler pause / resume (also checks admin itself) |
 | `/api/permission-denials` | `admin` | Would-be denial log (also checks admin itself) |
@@ -60,6 +62,8 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `phase: "ads_detail"` | `ads*` |
 | `phase: "pnl_margin"` | `ads*`, `pnl-channel` |
 | `phase: "pnl_detail"` | `pnl-channel` |
+| `phase: "d2c_hourly"` | `overview`, `sales*` |
+| `phase: "intl_sales"` | `sales`, `sales:international` |
 | `adsMonthly` | `ads*` |
 | no phase (the full response, which includes the whole P&L) or an unknown phase | `pnl-channel` |
 

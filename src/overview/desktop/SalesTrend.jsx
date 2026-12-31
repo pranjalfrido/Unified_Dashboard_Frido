@@ -72,14 +72,19 @@ const dayLabel = d => { const x = new Date(`${d}T00:00:00Z`); return x.toLocaleD
 const axisLabel = (date, groupBy) => { const x = new Date(`${date}T00:00:00Z`); return groupBy === 'monthly' ? x.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }
 
 // limit (opt-in): a dashed red line at that value, e.g. the channel's Return % limit
-export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null, limit = null, estFrom = null }) {
+// Hourly options (opt-in, Sales > D2C > Hourly; all off by default, so the date charts are unchanged):
+//   xLabel(row, i) → axis text instead of the date · tipLabel(row, i) → tooltip heading · prevName → tooltip name of the dashed line
+//   metric.proj(row) → a dotted light-green projected line (today's hours still to come)
+//   now: { i, label } → a "Now" line at a (fractional) row index
+export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 280, shade = true, marks = null, limit = null, estFrom = null, xLabel = null, tipLabel = null, prevName = null, now = null }) {
   const ref = useRef(null)
   const [w, setW] = useState(900)
   const [hover, setHover] = useState(null)
   useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
   const H = height, L = 62, R = 18, T = 16, B = 30
   const cur = rows.map(metric.cur), prv = rows.map(metric.prev)
-  const top = niceMax(Math.max(0, limit || 0, ...cur.filter(v => v != null), ...prv.filter(v => v != null)))
+  const pj = metric.proj ? rows.map(metric.proj) : null
+  const top = niceMax(Math.max(0, limit || 0, ...cur.filter(v => v != null), ...prv.filter(v => v != null), ...(pj ? pj.filter(v => v != null) : [])))
   const n = rows.length, iw = w - L - R, ih = H - T - B
   const x = i => L + (n > 1 ? i / (n - 1) : 0.5) * iw
   const y = v => T + ih - (v / top) * ih
@@ -100,9 +105,12 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
   const hi = hover != null && rows[hover] ? hover : null
   const hr = hi != null ? rows[hi] : null
   const hv = hr ? metric.cur(hr) : null, hp = hr ? metric.prev(hr) : null
+  const hj = hr && pj ? pj[hi] : null
   const hdv = hv != null && hp ? deltaView(pctChange(hv, hp)) : null
   let prevLabel = 'previous period'
   if (hr && groupBy === 'daily' && prevStart) { const d = new Date(`${prevStart}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + hi); prevLabel = `prev (${dayLabel(d.toISOString().slice(0, 10))})` }
+  if (prevName) prevLabel = prevName
+  const projPts = pj ? line(pj) : []
   return (
     <div className="st-chart" ref={ref}>
       <style>{CHART_CSS}</style>
@@ -119,6 +127,8 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
           <line x1={x(est)} x2={x(est)} y1={T} y2={T + ih} stroke="#b9c2bd" strokeDasharray={EST.dash} />
           <text x={x(est) + 5} y={T + 10} fontSize="10.5" fill="#76807b">{EST.word}</text>
         </>}
+        {projPts.length > 1 && <polyline points={projPts.map(p => p.join(',')).join(' ')} fill="none" stroke={G} strokeOpacity=".6" strokeWidth="2.6" strokeDasharray="1 5" strokeLinecap="round" />}
+        {now && <g><line x1={x(now.i)} x2={x(now.i)} y1={T} y2={T + ih} stroke="#76807b" strokeDasharray="3 3" /><text x={Math.min(x(now.i) + 5, w - R - 60)} y={T + 10} fontSize="10.5" fontWeight="600" fill="#5d6762">{now.label}</text></g>}
         {main.length === 1 && <circle cx={main[0][0]} cy={main[0][1]} r="3.5" fill={G} />}
         {partialLast && main.length > 0 && cur[n - 1] != null && <>
           <line x1={main[main.length - 1][0]} y1={main[main.length - 1][1]} x2={x(n - 1)} y2={y(cur[n - 1])} stroke={G} strokeWidth="2.2" strokeDasharray={EST.dash} strokeOpacity={EST.fillOpacity} />
@@ -126,19 +136,22 @@ export function Chart({ rows, metric, groupBy, partialLast, prevStart, height = 
           <circle cx={x(n - 1)} cy={y(cur[n - 1])} r="4" fill="#fff" stroke={G} strokeWidth="2" />
           <g transform={`translate(${Math.min(x(n - 1) - 33, w - R - 70)},${Math.min(y(cur[n - 1]) + 10, H - B - 22)})`}><rect width="68" height="20" rx="6" fill="#fff" stroke="#e3e7e4" /><text x="34" y="14" fontSize="10.5" fill="#7b847f" textAnchor="middle">today · partial</text></g>
         </>}
-        {rows.map((r, i) => i % labelEvery === 0 ? <text key={r.date} x={x(i)} y={H - 10} fontSize="10.5" fill="#7b847f" textAnchor="middle">{axisLabel(r.date, groupBy)}</text> : null)}
+        {rows.map((r, i) => i % labelEvery === 0 ? <text key={xLabel ? i : r.date} x={x(i)} y={H - 10} fontSize="10.5" fill="#7b847f" textAnchor="middle">{xLabel ? xLabel(r, i) : axisLabel(r.date, groupBy)}</text> : null)}
         {marks?.best && cur[marks.best.i] != null && <circle cx={x(marks.best.i)} cy={y(cur[marks.best.i])} r="4.5" fill="#1f8a4c" stroke="#fff" strokeWidth="2"><title>{marks.best.title}</title></circle>}
         {marks?.low && cur[marks.low.i] != null && <circle cx={x(marks.low.i)} cy={y(cur[marks.low.i])} r="4.5" fill="#c0392b" stroke="#fff" strokeWidth="2"><title>{marks.low.title}</title></circle>}
         {hi != null && <>
           <line x1={x(hi)} x2={x(hi)} y1={T} y2={T + ih} stroke={G} strokeOpacity=".35" />
           {hv != null && <circle cx={x(hi)} cy={y(hv)} r="4.5" fill={G} stroke="#fff" strokeWidth="2" />}
+          {hv == null && hj != null && <circle cx={x(hi)} cy={y(hj)} r="4" fill="#fff" stroke={G} strokeOpacity=".6" strokeWidth="2" />}
           {hp != null && <circle cx={x(hi)} cy={y(hp)} r="3.5" fill="#fff" stroke="#9aa39e" strokeWidth="2" />}
         </>}
       </svg>
-      {hr && hv != null && (
+      {hr && (hv != null || hj != null) && (
         <div className="st-tip" style={{ left: Math.min(x(hi) + 14, w - 190), top: 22 }}>
-          <span className="m">{groupBy === 'daily' ? dayLabel(hr.date) : groupBy === 'weekly' ? `Week of ${axisLabel(hr.date, 'daily')}` : axisLabel(hr.date, 'monthly')}{partialLast && hi === n - 1 ? ' · partial' : ''}</span>
-          <b>{metric.fmt(hv)} {hdv && <span style={{ fontSize: 11, color: hdv.zero ? '#b9c2bd' : hdv.up ? '#7fd6a3' : '#ff9a8f', marginLeft: 6 }}>{hdv.arrow && `${hdv.arrow} `}{hdv.text}</span>}</b>
+          <span className="m">{tipLabel ? tipLabel(hr, hi) : groupBy === 'daily' ? dayLabel(hr.date) : groupBy === 'weekly' ? `Week of ${axisLabel(hr.date, 'daily')}` : axisLabel(hr.date, 'monthly')}{partialLast && hi === n - 1 ? ' · partial' : ''}</span>
+          {hv != null
+            ? <b>{metric.fmt(hv)} {hdv && <span style={{ fontSize: 11, color: hdv.zero ? '#b9c2bd' : hdv.up ? '#7fd6a3' : '#ff9a8f', marginLeft: 6 }}>{hdv.arrow && `${hdv.arrow} `}{hdv.text}</span>}</b>
+            : <b>{metric.fmt(hj)} <span style={{ fontSize: 11, color: '#b9c2bd', marginLeft: 6 }}>projected</span></b>}
           {hp != null && <span className="m">{prevLabel} {metric.fmt(hp)}</span>}
         </div>
       )}

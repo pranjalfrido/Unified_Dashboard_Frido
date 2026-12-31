@@ -50,6 +50,9 @@ const CSS = `
 .hc.rel{position:relative}.hc .olk{position:absolute;top:18px;right:22px;font:inherit;font-size:12.5px;font-weight:600;color:#1f5a3d;background:none;border:0;cursor:pointer;padding:0;flex:none;white-space:nowrap}.hc .olk:hover{text-decoration:underline}
 `
 
+// The hero card's look, also used by Sales > D2C > Hourly's hero (same .hc markup, hourly numbers).
+export { CSS as HEADLINE_CSS }
+
 // cfg (opt-in, channel tabs): { kpis: [keys], ret: {value,status,limit}, extras, chKey, name, lab (headline label), info }
 export default function HeadlineCard({ data, filters, prevState, label = 'Gross revenue incl. GST', cfg = null, showPace = true, onOpenSales = null, estimate = null }) {
   const { pr, prev, failed } = prevState
@@ -108,7 +111,8 @@ export default function HeadlineCard({ data, filters, prevState, label = 'Gross 
   const metric = sel === 'gross' ? { key: 'gross', label: 'Gross revenue', cur: r => r.revenue, prev: r => r.prevRevenue, fmt, axis: fmt } : (() => { const x = list.find(q => q.key === sel && !q.none) || kpis[0]; return { key: x.key, label: x.label, cur: x.cur, prev: x.prevF, fmt: x.f, axis: x.f } })()
   const curVals = series.map(metric.cur)
   const done = partialLast ? curVals.slice(0, -1) : curVals
-  const valid = done.map((v, i) => [v, i]).filter(([v]) => v != null)
+  // Today's (partial) day never counts as best / lowest, whatever the partial flag says: a row dated today or later is left out.
+  const valid = done.map((v, i) => [v, i]).filter(([v, i]) => v != null && !(groupBy === 'daily' && series[i]?.date && String(series[i].date).slice(0, 10) >= today))
   const avg = valid.length ? valid.reduce((s, [v]) => s + v, 0) / valid.length : 0
   const best = groupBy === 'daily' && valid.length > 2 ? valid.reduce((a, b) => (b[0] > a[0] ? b : a)) : null
   const low = groupBy === 'daily' && valid.length > 2 ? valid.reduce((a, b) => (b[0] < a[0] ? b : a)) : null

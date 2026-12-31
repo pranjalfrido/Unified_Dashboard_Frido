@@ -145,3 +145,22 @@ export function sameDaysLastMonth(today) {
   const from = `${py}-${String(pm).padStart(2, '0')}-01`
   return { from, to: addDays(from, Math.min(day, last) - 1) }
 }
+
+// PO date filter (Inventory → POs). Filters by the date a PO was raised. 'all' = no filter.
+// Financial year runs April → March.
+export const PO_DATE_PRESETS = [['all', 'All dates'], ['mtd', 'This month'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['fy', 'This FY'], ['lastfy', 'Last FY'], ['custom', 'Custom']]
+export function poDateRange(preset, today, custom = {}) {
+  if (!today || !preset || preset === 'all') return null
+  const y = Number(today.slice(0, 4)), fyStart = Number(today.slice(5, 7)) >= 4 ? y : y - 1
+  if (preset === 'mtd') return { from: `${today.slice(0, 7)}-01`, to: today }
+  if (preset === '30' || preset === '90') return { from: addDays(today, -Number(preset) + 1), to: today }
+  if (preset === 'fy') return { from: `${fyStart}-04-01`, to: today }
+  if (preset === 'lastfy') return { from: `${fyStart - 1}-04-01`, to: `${fyStart}-03-31` }
+  if (preset === 'custom') {
+    const from = custom.from || null, to = custom.to || null
+    if (!from && !to) return null
+    return from && to && from > to ? { from: to, to: from } : { from, to }
+  }
+  return null
+}
+export const inPoRange = (d, range) => !range || (!!d && (!range.from || d >= range.from) && (!range.to || d <= range.to))

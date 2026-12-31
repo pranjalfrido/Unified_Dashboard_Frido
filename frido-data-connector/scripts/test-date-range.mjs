@@ -503,12 +503,17 @@ const EXPECT = {
   465: "last_quarter 2026-07-01..2026-09-30",
   466: "null",
   467: "month 2027-03-01..2027-03-31",
-  468: "last_n_months 2026-06-01..2026-11-30",   // 31 Dec: ANALYST_DATA P&L trend (whole months)
-  469: "last_n_days 2026-10-20..2026-12-14",
-  470: "null",   // the analyst default (8 weeks)
-  471: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
-  472: "day 2026-12-25..2026-12-25",   // 31 Dec: escalation finder rows 472–477 — the finder reads its own window (lib/escalation/clues.js);
-  473: "null", 474: "null", 475: "null", 476: "null", 477: "null",   // the base resolver result is only recorded here
+  468: "today 2026-12-15..2026-12-15",   // 468–484: Demand planning rows from main (feat/demand-planning), resolver result recorded
+  469: "null", 470: "null", 471: "null", 472: "null", 473: "null", 474: "null", 475: "null", 476: "null",
+  477: "null", 478: "null", 479: "null", 480: "null", 481: "null", 482: "null",
+  483: "last_n_months 2025-12-01..2026-11-30",
+  484: "null",
+  485: "last_n_months 2026-06-01..2026-11-30",   // 31 Dec: ANALYST_DATA P&L trend (whole months)
+  486: "last_n_days 2026-10-20..2026-12-14",
+  487: "null",   // the analyst default (8 weeks)
+  488: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
+  489: "day 2026-12-25..2026-12-25",   // 31 Dec: escalation finder rows 489–494 — the finder reads its own window (lib/escalation/clues.js);
+  490: "null", 491: "null", 492: "null", 493: "null", 494: "null",   // the base resolver result is only recorded here
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

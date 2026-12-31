@@ -11,6 +11,7 @@ import { money, chColor } from './adsFmt.js'
 import { netRoas, netTotal, NET_PENDING_TIP } from '../../adsNetRevenue.js'
 import ViewAllModal from '../../shell/ViewAllModal.jsx'
 import { useViewAll } from '../../shell/useViewAll.js'
+import { useViewTracked } from '../../viewTrack.js'
 
 const TOP_N = 10
 
@@ -88,8 +89,9 @@ export function ChannelsTable({ title, subtitle, rows, total, kind, onOpen, note
   const salesChg = (cur, prev) => (prev > 0 ? <VsPill value={pctChange(cur, prev)} /> : dash)
   const share = v => (v == null ? dash : `${v.toFixed(1)}%`)
   const noBeTip = r => { const n = rowNotes[r.id]; return n && /breakeven/i.test(n) ? `${r.label}: ${n}. ROAS is shown without a breakeven.` : `No breakeven ROAS for ${r.label}: there is no P&L margin to base it on.` }
+  const viewAdsChannelsTable = useViewTracked('view_ads_channels_table')
   return (
-    <section className="card tcard" aria-label={title}>
+    <section ref={viewAdsChannelsTable} className="card tcard" aria-label={title}>
       <div className="ct"><div><h3>{title}</h3><span className="s">{subtitle}</span></div></div>
       <div className="tw ctw">
         <table className="atbl ctab ch11">

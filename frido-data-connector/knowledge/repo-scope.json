@@ -58,7 +58,15 @@
     "src/adsNetRevenue.js",
     "src/shell/partialDay.js",
     "scripts/inv-d2c365.mjs",
-    "src/salesCutFile.js"
+    "src/salesCutFile.js",
+    "api/demand-plan.js",
+    "src/demand/**",
+    "src/config/metricTargets.js",
+    "src/config/demandSaleWindows.js",
+    "scripts/generate-demand-plan.mjs",
+    "scripts/demandPure.mjs",
+    "docs/demand/**",
+    "api/data/demand/*"
   ],
   "blocked": [
     ".env",

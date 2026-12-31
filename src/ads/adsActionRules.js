@@ -1,4 +1,4 @@
-import { ADS_RULES, ACTION_ADS, ACTION_RULES } from '../config/metricTargets.js'
+import { ADS_RULES, ACTION_ADS, ACTION_RULES, isNonPushable } from '../config/metricTargets.js'
 import { makeAction, dataCheck, exportButton, inrShort, nameList } from '../actions/actionModel.js'
 
 // Ads "what to do" cards (ACTIONABLE_INSIGHTS_PLAN.md, Ads table). Pure: reads only what the Ads page already loads, builds action cards.
@@ -191,7 +191,7 @@ export function buildAdsActions(m) {
         }))
       }
     }
-    const prods = (m.productRows || []).map(r => {
+    const prods = (m.productRows || []).filter(r => !isNonPushable(r)).map(r => { // never scale ads on spare covers / raw materials
       const be = m.beByProd?.[r.subCategory], p = m.prevByProd?.[r.subCategory]
       if (!(be > 0) || !Number.isFinite(be) || !(r.spend >= A.scaleMinSpend) || !(r.roas >= be * lim)) return null
       if (p && p.spend > 0 && r.spend > p.spend * flat) return null

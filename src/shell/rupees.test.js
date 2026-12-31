@@ -19,12 +19,12 @@ describe('number rule: totals in Cr / L / K, per-unit in whole rupees', () => {
     expect(fmtUnit(null)).toBe('₹0')
     expect(rsUnit(null)).toBe('—')
   })
-  it('one unit per column', () => {
-    const vals = [18600000, 4500000, 45000, 0]
+  it('each total in a column picks its own unit', () => {
+    const vals = [314300000, 1490000, 45000, 840, 0, -320000]
     expect(totalUnit(vals)).toBe('Cr')
-    expect(vals.map(rsTotalCol(vals))).toEqual(['₹1.86\u202fCr', '₹0.45\u202fCr', '₹0.00\u202fCr', '₹0.00\u202fCr'])
-    expect(rsTotalCol([980000, 45000])(45000)).toBe('₹0.5\u202fL')
-    expect(rsTotalCol([800, 40])(40)).toBe('₹40')
+    expect(vals.map(rsTotalCol(vals))).toEqual(['₹31.43 Cr', '₹14.9 L', '₹45.0 K', '₹840', '₹0', '−₹3.2 L'])
+    expect(rsTotalCol([1])(null)).toBe('—')
+    expect(rsTotalCol([1], { dash: '' })(undefined)).toBe('')
   })
   it('the shared fmt() stays the totals format', () => {
     expect(fmt(-1240000)).toBe('−₹12.4\u202fL')

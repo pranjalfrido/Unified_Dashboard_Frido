@@ -27,6 +27,7 @@ export const API_RULES = [
   ['inventory-oos',     [ INV ], 'Inventory > OOS loss'],
   ['inward',            [ INV ], 'Inventory > Inward (also checks inventory:inward itself)'],
   ['sales-allocation',  [ INV ], 'Inventory > Sales & Allocation'],
+  ['demand-plan',       [ 'inventory:demand', 'inventory:demand:marketing' ], 'Inventory > Demand planning (nightly per-SKU summary + per-product history). Own keys (Demand planning; Demand planning – Marketing plan, which serves the same read-only summary for marketing users), not the generic Inventory ones; admins always. Cost and CM1/CM2 fields are removed on the server for people without Inventory cost / P&L access'],
   ['cogs-monthly',      [ PNL, ADS, 'inventory:cost', 'inventory:inward' ], 'P&L (COGS), Ads (breakeven ROAS needs real COGS), Inventory > Cost detail (inventory:cost), Inward value (inventory:inward)'],
   ['cogs-context',      [ DOCS ], 'Documents > COGS ledger'],
   ['packaging-products',[ DOCS ], 'Documents > Packaging BOM'],
@@ -35,6 +36,7 @@ export const API_RULES = [
   ['customer-support',  [ 'customer:support' ], 'Customer Support'],
   ['agent-activity',    [ 'customer:agent-activity' ], 'Customer > Agent Activity (CS KRA scores). Was missing from this map, so enforce would have shut it for everyone but admins'],
   ['actions-summary',   [ 'overview' ], 'Overview Top actions: the hourly cross-page cards, trimmed on the server to the person\'s access keys (no session: 401)'],
+  ['targets',           [ 'overview:targets' ], 'Overview net revenue target card + Target plan page: month targets in rupees (also checks the Overview Sales section itself). No session: 401'],
   ['return-analysis',   [ 'overview', SALES ], 'Overview, Sales > return analysis'],
   ['email-controls',    [ 'admin' ], 'Scheduler pause / resume (also checks admin itself)'],
   ['permission-denials',[ 'admin' ], 'Would-be denial log (also checks admin itself)'],
@@ -75,6 +77,8 @@ export const PHASE_RULES = {
     ads_detail:   [ ADS ],
     pnl_margin:   [ ADS, PNL ],
     pnl_detail:   [ PNL ],
+    d2c_hourly:   [ 'overview', SALES ],   // Sales > D2C > Today's hourly sales (linked from the Overview D2C row)
+    intl_sales:   [ 'sales', 'sales:international' ],   // Sales > International (its own tab key)
   },
 }
 export const BQ_NO_PHASE = [ PNL ]

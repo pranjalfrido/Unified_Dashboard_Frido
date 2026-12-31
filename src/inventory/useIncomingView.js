@@ -1,13 +1,14 @@
 // Inventory → Incoming: the browser-side derivation shared by the phone / old layout (IncomingPage.jsx) and the
 // new desktop layout (desktop/incoming/IncomingDesktopV2.jsx), so both show the same numbers.
-// `source` filters everything; `q` (search) filters only the Future POs and vendor tables.
+// `source` and `range` (PO raised date, from poDateRange; null = all dates) filter everything; `q` (search) filters only
+// the Future POs and vendor tables. The headline "booked this month vs last month" ignores `range` (it is a fixed comparison).
 import { useMemo } from 'react'
 import { stockIndex, attachStock, pctChange, dayDiff, SOURCE_TYPES } from './inwardUtils.js'
-import { decodeBooked, arrivalsByWeek, vendorPendency, bookedBetween, sameDaysLastMonth } from './incomingModel.js'
+import { decodeBooked, arrivalsByWeek, vendorPendency, bookedBetween, sameDaysLastMonth, inPoRange } from './incomingModel.js'
 
 const hit = (q, ...vals) => vals.some(v => String(v || '').toLowerCase().includes(q))
 
-export function useIncomingView({ data, invData, source, q, vendor }) {
+export function useIncomingView({ data, invData, source, q, vendor, range = null }) {
   const today = data?.today
   const statuses = useMemo(() => data?.statuses || [], [data])
   const labelOf = useMemo(() => Object.fromEntries(statuses.map(s => [s.id, s.label])), [statuses])
@@ -26,8 +27,10 @@ export function useIncomingView({ data, invData, source, q, vendor }) {
     return [...SOURCE_TYPES, 'Unmapped'].filter(s => have.has(s))
   }, [allBooked, allLines])
 
-  const lines = useMemo(() => (source === 'all' ? allLines : allLines.filter(l => l.sourceType === source)), [allLines, source])
-  const booked = useMemo(() => (source === 'all' ? allBooked : allBooked.filter(r => r.sourceType === source)), [allBooked, source])
+  const rFrom = range?.from || null, rTo = range?.to || null
+  const lines = useMemo(() => allLines.filter(l => (source === 'all' || l.sourceType === source) && inPoRange(l.raised, range)), [allLines, source, rFrom, rTo]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sourceBooked = useMemo(() => (source === 'all' ? allBooked : allBooked.filter(r => r.sourceType === source)), [allBooked, source])
+  const booked = useMemo(() => (range ? sourceBooked.filter(r => inPoRange(r.d, range)) : sourceBooked), [sourceBooked, rFrom, rTo]) // eslint-disable-line react-hooks/exhaustive-deps
   const needle = (q || '').trim().toLowerCase()
   const searched = useMemo(() => (needle ? lines.filter(l => hit(needle, l.po, l.sku, l.name, l.vendor, l.facility, l.subCategory)) : lines), [lines, needle])
 
@@ -37,7 +40,7 @@ export function useIncomingView({ data, invData, source, q, vendor }) {
     const sum = ls => ls.reduce((a, l) => a + (l.pending || 0), 0)
     const pos = ls => new Set(ls.map(l => l.po)).size
     const prevRange = sameDaysLastMonth(today)
-    const mtd = bookedBetween(booked, `${today.slice(0, 7)}-01`, today), prev = bookedBetween(booked, prevRange.from, prevRange.to)
+    const mtd = bookedBetween(sourceBooked, `${today.slice(0, 7)}-01`, today), prev = bookedBetween(sourceBooked, prevRange.from, prevRange.to)
     const due30 = open.filter(l => l.status === 'due30'), overdue = open.filter(l => l.status === 'arriving' || l.status === 'stale')
     const full = lines.filter(l => l.status === 'full')
     return {
@@ -47,7 +50,7 @@ export function useIncomingView({ data, invData, source, q, vendor }) {
       later: sum(open.filter(l => l.status === 'later')), arriving: sum(open.filter(l => l.status === 'arriving')), noeta: sum(open.filter(l => l.status === 'noeta')),
       toClosePos: pos(full), toCloseLines: full.length,
     }
-  }, [lines, booked, today])
+  }, [lines, sourceBooked, today])
 
   const arrivals = useMemo(() => (today ? arrivalsByWeek(lines, today) : []), [lines, today])
   const vendorRows = useMemo(() => vendorPendency(searched, data?.vendorPerf), [searched, data])

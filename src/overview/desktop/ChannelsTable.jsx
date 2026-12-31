@@ -10,6 +10,7 @@ import { channelReturnPcts, channelReturnParts } from './overviewDesktopData.js'
 import { todayIST } from './salesTrendData.js'
 import { salesMetrics } from '../overviewMetrics.js'
 import Info, { INFO_CSS } from './InfoTip.jsx'
+import HourlyLink from '../../sales/d2c/hourly/HourlyLink.jsx'
 import { UNITS_AS_ORDERS_TIP } from '../../unitsAsOrders.js'
 import SectionHeading from '../../shell/SectionHeading.jsx'
 
@@ -28,7 +29,8 @@ export const CT2_CSS = `
 .ct2 th.r{text-align:right}
 .ct2 tr:last-child td{border-bottom:0}
 .ct2 .ct2sc{max-height:640px;overflow:auto;scrollbar-width:thin}.ct2 .ct2sc::-webkit-scrollbar{width:4px}.ct2 .ct2sc::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
-.ct2 .ct2sc th{position:sticky;top:0;background:#fff;z-index:2}.ct2 .ct2sc tr.adj td{position:sticky;bottom:0;background:#fff;border-top:1px solid #eef1ef;z-index:1}
+.ct2 .ct2sc th{position:sticky;top:0;background:#fff;z-index:3}.ct2 .ct2sc tr.adj td{position:sticky;bottom:0;background:#fff;border-top:1px solid #eef1ef;z-index:3}
+.ct2 .ct2sc th:first-child,.ct2 .ct2sc tr.adj td:first-child{z-index:5}
 .ct2 .nm{display:flex;align-items:center;gap:9px;font-weight:600}.ct2 .nm img{width:20px;height:20px;object-fit:contain;border-radius:5px;background:#f5f5f5;flex:none}
 .ct2 .nm i.dt{width:8px;height:8px;border-radius:50%;background:#1f5a3d;flex:none;margin:0 6px 0 4px}.ct2 tr.um .nm i.dt{background:#6b7c86}
 .ct2 .nm .ph{width:20px;height:20px;border-radius:5px;background:#e6f0ea;color:#1f5a3d;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
@@ -81,7 +83,7 @@ function Row({ r, mode, cols, partial, logos, sub, groupName, onOpen, fV = fmt, 
     <tr className={cls} style={act && !group ? { cursor: 'pointer' } : undefined} onClick={act || undefined} tabIndex={act ? 0 : undefined}
       role={group ? 'button' : undefined} aria-expanded={group ? group.open : undefined} aria-label={group ? `${r.name}, ${r.children.length} channels, ${group.open ? 'collapse' : 'expand'}` : undefined}
       onKeyDown={act ? e => { if (e.key === 'Enter' || (group && e.key === ' ')) { e.preventDefault(); act() } } : undefined}>
-      <td><span className="nm">{name}</span></td>
+      <td><span className="nm">{name}{!group && r.key === 'Shopify' && <HourlyLink style={{ marginLeft: 4, fontWeight: 600 }} />}</span></td>
       <td className="r"><b>{fV(r.value)}</b></td>
       <td><span className="sh"><span className="b"><i style={{ width: `${Math.min(100, r.share)}%` }} /></span><span>{r.share.toFixed(1)}%</span>{sub && groupName && <span className="og">· {Math.round(r.shareOfGroup)}% of {groupName}</span>}</span></td>
       <td className="r"><Delta value={r.delta} blank={partial} /></td>

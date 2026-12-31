@@ -1,6 +1,6 @@
 // "Website vs warehouse" action cards (Inventory Health). Pure; reads the SKU rows the card already shows (website status, stock status, avg sale, RTD).
 // Thresholds: ACTION_WEBSITE in src/config/metricTargets.js. docs: docs/actions/sales_RULES.md
-import { ACTION_WEBSITE as W, ACTION_RULES } from '../config/metricTargets.js'
+import { ACTION_WEBSITE as W, ACTION_RULES, isNonPushable } from '../config/metricTargets.js'
 import { makeAction, dataCheck, exportButton, nameList, skuLabel } from '../actions/actionModel.js'
 import { stockOutRows } from './desktop/health/healthInsights.js'
 
@@ -15,7 +15,7 @@ export function websiteLists(skus = []) {
   const live = skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus) && num(s.avgSale) >= W.liveNoStockMinAvgSale).sort((a, b) => num(b.avgSale) - num(a.avgSale))
   const so = stockOutRows(skus)
   // the page's own rule (3+ D2C units in 12 months) applies when the field is loaded; the floors below always apply
-  const out = so.rows.filter(s => num(s.avgSale) >= W.minAvgSale && num(s.rtdInvt) >= W.minRtd)
+  const out = so.rows.filter(s => !isNonPushable(s) && num(s.avgSale) >= W.minAvgSale && num(s.rtdInvt) >= W.minRtd)
   return { live, out, d2cFiltered: so.filtered, outBeforeFloors: so.rows.length, liveBeforeFloor: skus.filter(s => s.websiteStatus === 'Live' && BAD.has(s.stockStatus)).length }
 }
 

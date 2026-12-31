@@ -33,7 +33,7 @@ describe('who stops receiving push alerts keyed to an umbrella-looking key (sing
   // can('k') used to be true for anyone holding any k:* leaf. Those users could not open the page the alert links to.
   const lost = k => LEAVES.filter(l => oldCan([l])(k) && !newCan([l])(k))
   it('overview (Overall revenue drop): the overview:* section keys, which are chips inside the Overview page, not a way to open it', () => {
-    expect(lost('overview').sort()).toEqual(['overview:ads', 'overview:customers', 'overview:inventory', 'overview:logistics', 'overview:sales'])
+    expect(lost('overview').sort()).toEqual(['overview:ads', 'overview:customers', 'overview:inventory', 'overview:logistics', 'overview:sales', 'overview:targets'])
   })
   it('logistics (Performance): the Cost Analytics keys, which open Cost, not Performance', () => {
     expect(lost('logistics').sort()).toEqual(['logistics:cost:all', 'logistics:cost:b2b', 'logistics:cost:b2c', 'logistics:cost:tpl'])
@@ -43,7 +43,7 @@ describe('who stops receiving push alerts keyed to an umbrella-looking key (sing
   })
   it('inventory: Sales & Allocation, Inward and Cost-detail keys lose the Health alerts; inventory:detail does NOT (it opens Health)', () => {
     const l = lost('inventory').filter(k => !INVENTORY_HEALTH_KEYS.includes(k))
-    expect(l.sort()).toEqual(['inventory:cost', 'inventory:inward', 'inventory:sales'])
+    expect(l.sort()).toEqual(['inventory:cost', 'inventory:demand', 'inventory:demand:marketing', 'inventory:inward', 'inventory:sales'])
     expect(gets(OOS, newCan(['inventory:detail']))).toBe(true)
     for (const k of l) expect(gets(OOS, newCan([k])), k).toBe(false)
   })

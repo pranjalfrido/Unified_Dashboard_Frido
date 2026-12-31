@@ -118,7 +118,7 @@ export default function BusinessStateMobile({ cust, custPrevKpis, ltvPrev, ltvPr
         <AlertRow label="Stockout risk" loading={!inv.loaded} value={inv.loaded ? `${fmtN(inv.criticalLowCount)} SKUs` : ''} note="Critical + low stock"
           status={metricStatus('stockoutRiskSkus', inv.criticalLowCount)} hint="Opens Inventory Health filtered to Critical and Low stock."
           onClick={() => onOpenInventory?.({ stockStatus: ['Critical', 'Low'] })} />
-        <AlertRow label="Dead stock" loading={!inv.loaded} value={inv.loaded ? `${fmtN(inv.deadStockUnits)} units` : ''} note={inv.loaded ? `${fmtN(inv.deadStockCount)} SKUs · no sale in 90 days` : ''}
+        <AlertRow label="Dead stock" loading={!inv.loaded} value={inv.loaded ? `${fmtN(inv.deadStockUnits)} units` : ''} note={inv.loaded ? `${fmtN(inv.deadStockCount)} SKUs · no sale in 90 days${inv.notForSaleUnits > 0 ? ` · Not for sale: ${fmtN(inv.notForSaleUnits)} units` : ''}` : ''}
           status={metricStatus('deadStockUnits', inv.deadStockUnits)} hint="Opens Inventory Health at the dead-stock list."
           onClick={() => onOpenInventory?.({ scrollTo: 'inv-dead-stock' })} />
       </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PASSWORD_RULE, passwordProblem } from './passwordRules.js'
 import { changeOwnPassword } from './profile/profileShared.js'
-import { supabase } from './supabase.js'
+import { signOutHard } from './supabase.js'
 import { weakFlag } from './weakFlag.js'
 
 export const WEAK_MAX_SKIPS = 3
@@ -55,7 +55,7 @@ export default function WeakPasswordGate({ session, profile, onFixed, onLater })
         {left > 0
           ? <button type="button" onClick={later} disabled={busy} style={{ background: 'none', border: 'none', color: '#6E6858', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Remind me later ({left} {left === 1 ? 'time' : 'times'} left)</button>
           : <div style={{ fontSize: 12.5, color: '#6E6858', textAlign: 'center' }}>You have used all reminders. Set a new password to continue.</div>}
-        <button type="button" onClick={() => supabase.auth.signOut()} style={{ background: 'none', border: 'none', color: '#6E6858', fontSize: 12.5, cursor: 'pointer' }}>Sign out</button>
+        <button type="button" onClick={() => signOutHard()} style={{ background: 'none', border: 'none', color: '#6E6858', fontSize: 12.5, cursor: 'pointer' }}>Sign out</button>
       </form>
     </div>
   )

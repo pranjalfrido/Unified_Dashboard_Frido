@@ -714,6 +714,7 @@ export function buildVendorSkusSupplied({ grnRows, start, end }) {
 //     name). Internal POs are left out; vendors not in the mapping are kept as type "Unmapped".
 //     Also excluded: the Vadgaon traceability facility, PKG SKUs, SKUs not in the SKU master.
 const TBL_PO = '`frido-429506.production.Unicommerce_Purchase_Orders`'
+const TBL_UC_ITEM = '`frido-429506.production.Unicommerce_Item_Master`'
 const BASE_PO = col => `REGEXP_REPLACE(REGEXP_REPLACE(TRIM(${col}), r'^\\.+|\\.+$', ''), r'([-_]RTD)?(-[0-9]{1,2})?$', '')`
 const FINAL_SKU = col => `TRIM(REGEXP_REPLACE(REGEXP_REPLACE(${col}, r'[-_]RAW[-_]?PO[-_]?[0-9]+$', ''), r'[-_]RAW$', ''))`
 const INCOMING_LOOKUP_CTES = `
@@ -795,14 +796,22 @@ grn AS (
   WHERE SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(g.GRNDate, 1, 10)) >= DATE '${GRN_FLOOR}'
     AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(g.GRNInvoiceNo AS STRING), '')), r'WRONG')
   GROUP BY 1, 2
+),
+-- Unicommerce's own item name: the fallback when the SKU master's name was saved with broken characters (see fixProductName).
+ucname AS (
+  SELECT TRIM(ProductCode) AS sku, ARRAY_AGG(TRIM(Name) IGNORE NULLS ORDER BY Updated DESC LIMIT 1)[SAFE_OFFSET(0)] AS name
+  FROM ${TBL_UC_ITEM}
+  WHERE TRIM(ProductCode) IN (SELECT sku FROM line)
+  GROUP BY 1
 )
-SELECT l.base_po AS po, l.sku AS s, l.name AS n, l.category AS c, l.sub_category AS sc,
+SELECT l.base_po AS po, l.sku AS s, l.name AS n, u.name AS un, l.category AS c, l.sub_category AS sc,
   l.vendor AS v, l.source_type AS t, l.facility AS f, l.carton AS ct,
   l.ordered_plain AS op, l.ordered_cartons AS oc_pcs, IFNULL(g.received, 0) AS r, g.grns AS gn,
   CAST(l.raised AS STRING) AS rd, CAST(l.eta AS STRING) AS eta, CAST(g.last_grn AS STRING) AS lg,
   l.copies AS cp, l.open_copies AS oc
 FROM line l
-LEFT JOIN grn g USING (base_po, sku)`
+LEFT JOIN grn g USING (base_po, sku)
+LEFT JOIN ucname u ON u.sku = l.sku`
 
 // Open lines left out because the SKU isn't in the SKU master (raw material, unmapped codes).
 export const INCOMING_UNRESOLVED_SQL = `
@@ -925,10 +934,52 @@ export function decodeIncomingLines(payload) {
 
 // SKU name / category / sub-category go once in `skus` (not on every line) to keep the response
 // well under Vercel's 4.5 MB body limit.
+// Product names. Some SKU-master names were saved through the wrong text encoding, so the text itself holds the damage:
+// UTF-8 read as Windows-1252 ("FridoÂ Knee Wrap", "Pillow â€“ Grey"), or a character that was already lost ("Frido Kidï¿½s",
+// which is U+FFFD read the same way). The source is not edited. For display: undo the Windows-1252 misreading when the whole
+// name decodes cleanly; if a character was lost, use Unicommerce's item name when that one is clean, else repair it
+// ("<lost>s" → "'s", any other lost character → a space). Curly quotes become straight, odd spaces become plain spaces.
+const CP1252 = new Map([[0x20AC, 0x80], [0x201A, 0x82], [0x0192, 0x83], [0x201E, 0x84], [0x2026, 0x85], [0x2020, 0x86], [0x2021, 0x87], [0x02C6, 0x88],
+  [0x2030, 0x89], [0x0160, 0x8A], [0x2039, 0x8B], [0x0152, 0x8C], [0x017D, 0x8E], [0x2018, 0x91], [0x2019, 0x92], [0x201C, 0x93], [0x201D, 0x94],
+  [0x2022, 0x95], [0x2013, 0x96], [0x2014, 0x97], [0x02DC, 0x98], [0x2122, 0x99], [0x0161, 0x9A], [0x203A, 0x9B], [0x0153, 0x9C], [0x017E, 0x9E], [0x0178, 0x9F]])
+const MOJIBAKE = /[\u00C2-\u00F4][\u0080-\u00BF\u0152-\u2122]/
+const LOST = /\uFFFD/
+function undoCp1252(s) {
+  if (!MOJIBAKE.test(s)) return s
+  const bytes = []
+  for (const ch of s) {
+    const c = ch.codePointAt(0)
+    const b = c < 0x100 ? c : CP1252.get(c)
+    if (b == null) return s
+    bytes.push(b)
+  }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bytes)) } catch { return s }
+}
+const tidyName = s => s.replace(/[\u2018\u2019\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u2033]/g, '"')
+  .replace(/[\u00A0\u2000-\u200B\u202F]/g, ' ').replace(/\s{2,}/g, ' ').trim()
+const isBroken = s => MOJIBAKE.test(s) || LOST.test(s)
+export function fixProductName(masterName, ucName) {
+  const raw = cleanLabel(masterName), uc = cleanLabel(ucName)
+  if (!raw) return { name: uc && !isBroken(uc) ? tidyName(uc) : '', broken: null }
+  if (!isBroken(raw)) return { name: tidyName(raw), broken: null }
+  const m = undoCp1252(raw)
+  if (!isBroken(m)) return { name: tidyName(m), broken: 'decoded' }
+  if (uc && !isBroken(uc)) return { name: tidyName(uc), broken: 'uc' }
+  const u2 = uc ? undoCp1252(uc) : ''
+  if (u2 && !isBroken(u2)) return { name: tidyName(u2), broken: 'uc' }
+  return { name: tidyName(m.replace(/\uFFFD(?=s(?![a-z]))/gi, "'").replace(/\uFFFD/g, ' ')), broken: 'repaired' }
+}
+
 export function buildIncomingPayload({ rows, unresolved, asOf, today, booked, vendorPerf }) {
   const skus = {}
+  const names = { broken: 0, decoded: 0, uc: 0, repaired: 0, lines: 0 }
   const lines = (rows || []).map(r => {
-    if (!skus[r.s]) skus[r.s] = { name: cleanLabel(r.n) || r.s, category: cleanLabel(r.c) || 'Uncategorized', subCategory: cleanLabel(r.sc) || 'Uncategorized' }
+    if (!skus[r.s]) {
+      const nm = fixProductName(r.n, r.un)
+      if (nm.broken) { names.broken++; names[nm.broken]++ }
+      skus[r.s] = { name: nm.name || r.s, category: cleanLabel(r.c) || 'Uncategorized', subCategory: cleanLabel(r.sc) || 'Uncategorized', ...(nm.broken ? { nameFixed: 1 } : {}) }
+    }
+    if (skus[r.s].nameFixed) names.lines++
     const unit = incomingUnit(r)
     const carton = unit === 'unclear'
     const ordered = carton ? null : Number(r.op) || 0
@@ -949,6 +1000,8 @@ export function buildIncomingPayload({ rows, unresolved, asOf, today, booked, ve
     // The browser rebuilds objects with decodeIncomingLines().
     lineCols: INCOMING_LINE_COLS, lines: lines.map(l => INCOMING_LINE_COLS.map(k => l[k])),
     unresolved: { lines: Number(unresolved?.lines) || 0, pos: Number(unresolved?.pos) || 0 },
+    // Product names repaired for display (Data quality): SKUs whose master name has broken characters, and the order lines they sit on.
+    nameFix: names,
     // [date, warehouse, source type, POs, order lines, pieces (known unit), lines with unit unclear]
     bookedCols: ['d', 'facility', 'sourceType', 'pos', 'lines', 'pcs', 'unclear'],
     booked: (booked || []).map(r => [r.d, r.f || 'Unknown', r.t || UNMAPPED_SOURCE, Number(r.pos) || 0, Number(r.ln) || 0, Math.round(Number(r.pcs) || 0), Number(r.uc) || 0]),

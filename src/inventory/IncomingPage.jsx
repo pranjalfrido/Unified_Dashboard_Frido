@@ -14,6 +14,8 @@ import { usePhone } from './useInward.js'
 import { Card, InwardTable, KpiDesk, Legend, InfoTip } from './InwardPage.jsx'
 import { fmtUnits, fmtDayYear, fmtPct, addDays, SOURCE_COLORS } from './inwardUtils.js'
 import { useIncomingView } from './useIncomingView.js'
+import PoDateFilter from './PoDateFilter.jsx'
+import { usePoDate } from './usePoDate.js'
 import IncomingMobile from './mobile/IncomingMobile.jsx'
 import { GRAINS, bucketLabel, bookingTrend, facilityBars } from './incomingModel.js'
 import { usePublishActions } from '../actions/useActions.js'
@@ -96,14 +98,15 @@ function IncomingPageLegacy({ data, loading, error, invData, invLoading }) {
   const [facMetric, setFacMetric] = useState('booked')
   const [facPeriod, setFacPeriod] = useState('90')
   const [vendor, setVendor] = useState(null)
+  const poDate = usePoDate(data?.today)
 
-  const { today, labelOf, allLines, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor })
+  const { today, labelOf, allLines, sources, lines, booked, kpi, arrivals, vendorRows, vendorLines, futureRows } = useIncomingView({ data, invData, source, q, vendor, range: poDate.range })
   // Late POs: published for the Actions panel only (nothing is drawn on this page)
   const actions = useMemo(() => rankActions(buildIncomingActions({ lines: allLines, vendorPerf: data?.vendorPerf })), [allLines, data?.vendorPerf])
   usePublishActions('inventory-incoming', actions, today ? `open POs to ${fmtDayYear(today)}` : '')
 
 
-  const trend = useMemo(() => bookingTrend(booked, grain, today), [booked, grain, today])
+  const trend = useMemo(() => bookingTrend(booked, grain, poDate.trendEnd), [booked, grain, poDate.trendEnd])
   const trendSources = useMemo(() => sources.filter(s => trend.some(p => p.bySource[s]?.[trendMetric] > 0)), [sources, trend, trendMetric])
   const trendData = useMemo(() => trend.map(p => ({ ...p, value: p[trendMetric], ...Object.fromEntries(trendSources.map(s => [`s_${s}`, p.bySource[s]?.[trendMetric] || 0])) })), [trend, trendMetric, trendSources])
   const showSourceLines = source === 'all' && trendSources.length > 1
@@ -200,6 +203,7 @@ function IncomingPageLegacy({ data, loading, error, invData, invLoading }) {
           ) : (
             <Seg label="Source" value={source} onChange={setSource} options={[{ value: 'all', label: 'All sources' }, ...sources.map(s => ({ value: s, label: s }))]} />
           )}
+          <div style={{ order: isPhone ? 2 : 1 }}><PoDateFilter state={poDate} compact={!isPhone} /></div>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search PO, SKU, product, vendor, warehouse" aria-label="Search incoming"
             title="Filters the Future POs and vendor tables"
             style={{ order: 2, width: isPhone ? '100%' : 300, boxSizing: 'border-box', minHeight: isPhone ? 44 : 32, fontSize: isPhone ? 16 : 12.5, padding: '0 12px', borderRadius: 9,

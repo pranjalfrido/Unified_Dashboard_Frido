@@ -8,6 +8,7 @@ import { sendMessage } from './mockData.js';
 import { addStep } from './thinkingSteps.js';
 import PulseMobile from './PulseMobile.jsx';
 import { useBreakpoint } from '../responsive/useBreakpoint.js';
+import { takeActionFilters } from '../actions/actionNav.js';
 import { cleanConversations, newChatId, titleFrom } from './pulseShared.js';
 
 // History is saved per user (frido_pulse_conversations_<userId>), so the next person on a shared
@@ -60,6 +61,12 @@ export default function AskFridoPage({ userProfile, session, areas, canFiles = f
   useEffect(() => {
     saveConversations(userId, conversations);
   }, [userId, conversations]);
+
+  // A question handed over by another page (e.g. Sales > D2C > Hourly's "Ask NavAI about today"): sent once, on arrival.
+  useEffect(() => {
+    const f = takeActionFilters('ask');
+    if (f?.q) handleSend(f.q);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once per arrival; handleSend reads the latest state itself
 
   // New question: back to the first view. Nothing is saved until a question is sent.
   function handleNew() {

@@ -506,3 +506,86 @@ export const ACTION_PRODUCT_COST = {
   fxMinInr: 100000,           // proposed: exchange-rate impact below this is ignored
   maxNames: 3,
 }
+
+// ── Not for sale: never pushed, scaled, discounted or counted as sellable excess ──
+// Business rule (Suraj, 26 Dec 2026): spare covers and raw materials are never pushed for sale. Names are matched exactly (case-insensitive)
+// against the category / sub-category names in the stock snapshot (inv-data.json) and the sales rows (skuRows). Matched in the data:
+//   category    "Sparepart (Chair & Mobility)"
+//   sub-category (spare covers) "Deep Sleep Pillow Cover", "Latex Pillow Cover - Cooling Cover", "Latex Pillow Cover - Organic Cotton Cover",
+//                "Wedge Cover", "Wedge Plus Cushion Cover"
+// No category or sub-category named "Raw materials" exists in the finished-goods data (raw stock is a column, rawInvt); a name containing
+// "raw material" is matched anyway so it is covered if one appears. Cast Covers, Mattress Protector and Joystick Cover are sold products and are NOT listed.
+// Supply-side items (raw stock not ready, raw material shortage) keep using these SKUs.
+export const NON_PUSHABLE_CATEGORIES = [
+  'Sparepart (Chair & Mobility)', 'Spare covers', 'Raw materials',
+  'Deep Sleep Pillow Cover', 'Latex Pillow Cover - Cooling Cover', 'Latex Pillow Cover - Organic Cotton Cover', 'Wedge Cover', 'Wedge Plus Cushion Cover',
+]
+const NP = new Set(NON_PUSHABLE_CATEGORIES.map(s => s.toLowerCase()))
+// row: anything with category and / or subCategory (stock SKU, sales row).
+// Name rules on top of the exact list (PROPOSED, 26 Dec 2026, Suraj to confirm): the stock file calls the category "Spare Parts" and has many cover
+// sub-categories the exact list does not name ("Air Cushion Cover", "Cervical Butterfly Pillow Cover", "Latex Pillow Cover", ...). A product is
+// never pushed when, case-insensitive:
+//   - its category or sub-category contains "spare" (Spare Parts, Sparepart (Chair & Mobility), Spare covers) or "raw material" or "refill" / "replacement"
+//   - it is in the category "Covers" and its sub-category ends in "Cover" (pillow / cushion / wedge covers; the sellable "Mattress Protector" is not matched)
+//   - its sub-category is a "Joystick Cover" (wheelchair accessory part)
+//   - its SKU code is "SPARE", contains "-COVER" / "COVER-" as a part, or is a wheelchair carry bag (…-BAG under Mobility)
+// Products that are sold as products stay pushable even if the word "cover" is in the name: "Mattress Protector", "Cast Covers",
+// "Ultimate Mattress Topper - Cooling Cover" (a topper), "Deep Sleep Pillow with Polycotton Cover" (a pillow).
+export const NON_PUSHABLE_NAME_RULES = { proposed: true }
+const NP_TEXT = /spare|raw materials?|\brefill|replacement/
+export const isNonPushable = row => {
+  const c = String(row?.category ?? '').trim().toLowerCase(), s = String(row?.subCategory ?? row?.sub_category ?? '').trim().toLowerCase()
+  if (NP.has(c) || NP.has(s) || NP_TEXT.test(c) || NP_TEXT.test(s)) return true
+  if (c === 'covers' && /cover\s*$/.test(s)) return true
+  if (/^joystick cover/.test(s)) return true
+  const k = String(row?.sku ?? row?.skuKey ?? '').trim().toUpperCase()
+  if (k) {
+    if (k === 'SPARE' || /^SP-/.test(k) || /(^|-)COVER(-|$)/.test(k) || /(^|-)REFILL(-|$)/.test(k)) return true
+    if (c === 'mobility' && /-BAG$/.test(k)) return true
+  }
+  return false
+}
+
+// ── Target plan: "Push products with extra stock" lever (PROPOSED thresholds, Suraj to confirm) ──
+// A product (sub-category) is suggested only when its SKUs hold meaningful extra stock: at least `minDoi` days of stock AND at least
+// `minSpareUnits` units above the days of cover kept for the rest of the month (`keepCoverDays`). Each product appears once (SKUs grouped).
+export const PUSH_LEVER_RULES = { proposed: true, minDoi: 30, minSpareUnits: 100, keepCoverDays: 30, uplift: 0.15 }
+
+// ── Demand planning (Inventory > Demand planning). ALL PROPOSED: change here, nothing else needs to change. ──
+export const DEMAND_RULES = {
+  proposed: true,
+  nowDays: 30, normalDays: 90, trimPct: 0.10, bestWindowDays: 15, bestPercentile: 0.8, bestLookbackDays: 365,
+  seasonalDamp: 0.5, trendDamp: 0.5, trendCap: [0.6, 1.6],
+  reviewDays: { Import: 30, Domestic: 14, 'In-house': 7 },
+  floorDays: { Import: 30, Domestic: 10, 'In-house': 7 },
+  defaultLeadTime: { Import: 75, Domestic: 25, 'In-house': 10 },        // used (and flagged) when Lead_Time is blank
+  z: { A: 1.65, B: 1.28, C: 1.04 },
+  abcCut: [0.80, 0.95], xyzCut: [0.5, 1.0],
+  newProductDays: 90, fallenStarDrop: 0.40,
+  orderSoonDays: 14, watchCoverLtMult: 1.5,
+  overstockDays: { Import: 180, other: 120 },
+  coverOkDays: 7,                         // a variant with cover <= 7 days counts as "out" for availability
+  effectivelyOosAvailability: 0.5,
+  // Variant balance / pricing guard rails
+  cm1Floor: 0.25,                          // discounts on extra-stock / slow variants keep CM1 >= 25%
+  cm2Min: 0,                               // CM2 (after ads) must stay >= 0: hard stop
+  priceRiseCap: 0.15, switchShare: 0.25, defaultElasticity: -1.2, minPriceSteps: 3,
+  maxExistingDiscount: 0.30,               // never applied to variants already discounted more than this
+  fastCoverDays: 14, slowCoverDays: 90,
+  payloadMaxBytesGzip: 2.5 * 1024 * 1024,
+}
+// Which variant attributes may substitute for each other (colour/pattern within the same size; sizes never swap).
+// Unknown category => no swap. PROPOSED.
+export const VARIANT_SUBSTITUTE_RULES = {
+  default: { swap: [], never: ['size'] },
+  Orthotics: { swap: ['colour'], never: ['size'] }, Insoles: { swap: ['colour'], never: ['size'] },
+  Footwear: { swap: ['colour'], never: ['size'] }, Pillows: { swap: ['colour'], never: ['size'] },
+  Cushions: { swap: ['colour'], never: ['size'] }, 'Mattress Topper': { swap: ['colour', 'cover'], never: ['size'] },
+  'Ergo Furniture': { swap: ['colour'], never: ['size'] }, Mobility: { swap: ['colour'], never: ['size'] },
+}
+
+// Trends tab (30 Dec 2026, Suraj; r9 31 Dec): spare parts are not sold as products, so the category is left out of Trends & seasonality (rows and the
+// demand totals). The category "Covers" is NOT excluded as a whole any more: covers sold as products (Mattress Protector, ...) stay in demand, and only the
+// spare / replacement covers (isNonPushable -> notForSale, a per-SKU rule) are left out. The sales-based Units / Revenue YoY headline counts every category,
+// as on the Sales page.
+export const TRENDS_EXCLUDE_CATEGORIES = ['Spare Parts']

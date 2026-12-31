@@ -2,7 +2,7 @@
 // an array of actions out (shape in src/actions/actionModel.js). Every threshold lives in ACTION_INVENTORY (config/metricTargets.js).
 // ₹ rules: a ₹ figure is "sales value lost in a week" (avg sale x ASP x 7, or the OOS file's daily loss x 7). Stock value (₹ tied up) needs the cost
 // sheet, which these pages do not load, so overstock cards quote units only. Docs: docs/actions/INVENTORY_RULES.md.
-import { ACTION_INVENTORY as A, ACTION_RULES } from '../config/metricTargets.js'
+import { ACTION_INVENTORY as A, ACTION_RULES, isNonPushable } from '../config/metricTargets.js'
 import { HEALTH_RULES, OOS_RULES, INV_COMMON, INWARD_INSIGHT_RULES as IW, SALES_INSIGHT_RULES as SR } from './inventoryInsightRules.js'
 import { makeAction, dataCheck, exportButton, nameList, inrShort, skuLabel } from '../actions/actionModel.js'
 
@@ -68,7 +68,7 @@ export function reorderTopSellers(skus, { asp = new Map() } = {}) {
   const weekly = rows.filter(r => asp.has(r.s.sku))
   const impact = weekly.length ? sum(weekly, r => r.s.avgSale * asp.get(r.s.sku) * WEEK) : null
   const bad = rows.some(r => r.s.stockStatus !== 'Low')
-  const exportRows = () => rows.map(r => ({ SKU: r.s.sku, Product: lab(r.s), 'Sub-category': r.s.subCategory, Status: r.s.stockStatus, 'Avg sale / day': r.s.avgSale, 'Stock': r.s.totalInvt, DOI: r.s.doi, 'Lead time (days)': r.s.leadTime ?? '', 'Reorder units (before open POs / inbound)': r.need, 'Or transfer from': r.donor?.location || '', 'Spare units there': r.donor?.spare ?? '' }))
+  const exportRows = () => rows.map(r => ({ SKU: r.s.sku, Product: lab(r.s), 'Sub-category': r.s.subCategory, Status: r.s.stockStatus, 'Avg sale / day': r.s.avgSale, 'Stock': r.s.totalInvt, DOI: r.s.doi, 'Lead time (days)': r.s.leadTime ?? '', 'Reorder units (before open POs / inbound)': r.need, 'Or transfer from': r.donor?.location || '', 'Extra units there': r.donor?.spare ?? '' }))
   return {
     rows,
     action: makeAction({
@@ -114,9 +114,10 @@ export function transferBeforeBuy(skus, { skip = new Set(), asp = new Map() } = 
   })
 }
 
+// Spare covers / spare parts / raw materials (isNonPushable) are left out of H3a and H3b: they are never offered for sale.
 // H3a: Excess SKUs (and warehouses in Excess) -> offer / ads push, stop reordering. Dead-stock SKUs are left to H3b.
 export function overstock(skus, locations, { deadSkus = new Set() } = {}) {
-  const rows = (skus || []).filter(s => s.stockStatus === 'Excess' && (s.totalInvt || 0) >= A.overstockMinUnits && !deadSkus.has(s.sku)).sort((a, b) => b.totalInvt - a.totalInvt)
+  const rows = (skus || []).filter(s => !isNonPushable(s) && s.stockStatus === 'Excess' && (s.totalInvt || 0) >= A.overstockMinUnits && !deadSkus.has(s.sku)).sort((a, b) => b.totalInvt - a.totalInvt)
   if (!rows.length) return null
   const units = sum(rows, r => r.totalInvt)
   const shown = (locations || []).filter(l => l.totalInvt > 0)
@@ -135,12 +136,13 @@ export function overstock(skus, locations, { deadSkus = new Set() } = {}) {
 }
 
 // H3b: dead stock by sub-category (the page's own Dead stock list).
-export function deadStock(dead) {
-  const top = [...(dead || [])].sort((a, b) => (b.totalInvt || 0) - (a.totalInvt || 0)).slice(0, HEALTH_RULES.deadTopN)
+export function deadStock(deadAll) {
+  const dead = (deadAll || []).filter(r => !isNonPushable(r)) // spare covers / raw materials are never offered for sale: not pushed, not counted
+  const top = [...dead].sort((a, b) => (b.totalInvt || 0) - (a.totalInvt || 0)).slice(0, HEALTH_RULES.deadTopN)
   const units = sum(top, r => r.totalInvt)
   if (!top.length || units < INV_COMMON.minUnits) return null
   const all = sum(dead, r => r.totalInvt)
-  const skuRows = (dead || []).flatMap(r => (r.skus || []).map(s => ({ ...s, subCategory: r.subCategory, category: r.category }))).sort((a, b) => (b.totalInvt || 0) - (a.totalInvt || 0))
+  const skuRows = (dead || []).flatMap(r => (r.skus || []).map(s => ({ ...s, subCategory: r.subCategory, category: r.category }))).filter(s => !isNonPushable(s)).sort((a, b) => (b.totalInvt || 0) - (a.totalInvt || 0))
   return makeAction({
     id: 'inv-dead', page: 'inventory', severity: 'warn', owner: 'Category', perm: PERM.health, nav: navTo('health'),
     problem: `Dead stock is led by ${top.map(r => r.subCategory).join(', ')}: ${n0(units)} units across the top ${top.length} sub-categories.`,

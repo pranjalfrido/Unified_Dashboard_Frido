@@ -49,6 +49,12 @@ describe('nav model: Inventory sub-items', () => {
   it('hides Inward and Incoming without Inward access', () => {
     expect(subsOf(false).map(s => s.id)).toEqual(['health', 'sales'])
   })
+  it('lists Demand planning last, only with the inventory:demand key', () => {
+    const withDemand = d => base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, docs: () => false, inward: () => true, inventory: () => true, demand: () => d } }).flatMap(x => x.items).find(i => i.id === 'inventory').subs
+    expect(withDemand(true).map(s => s.id)).toEqual(['health', 'sales', 'inward', 'incoming', 'demand'])
+    expect(withDemand(true).find(s => s.id === 'demand').href).toBe('/inventory/demand')
+    expect(withDemand(false).map(s => s.id)).not.toContain('demand')
+  })
 })
 
 describe('display scale (A1)', () => {

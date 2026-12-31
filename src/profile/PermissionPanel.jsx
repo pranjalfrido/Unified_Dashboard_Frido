@@ -1,11 +1,13 @@
-import { PERMISSION_TREE, getAllLeafKeys } from '../permissionTree.js'
+import { PERMISSION_TREE, getAllLeafKeys as allLeafKeys, BULK_EXCLUDED_KEYS } from '../permissionTree.js'
 import { PULSE_WHITELIST } from './profileShared.js'
+
+const getAllLeafKeys = node => allLeafKeys(node).filter(k => !BULK_EXCLUDED_KEYS.includes(k)) // bulk buttons skip keys that are ticked one by one
 
 function PermChip({ node, tabs, setTabs }) {
   const sel = tabs.includes(node.key)
   return (
     <button type="button" onClick={() => setTabs(prev => sel ? prev.filter(k => k !== node.key) : [...prev, node.key])}
-      aria-pressed={sel}
+      aria-pressed={sel} data-track={`permission_toggle:${node.key}`}
       style={{ fontSize: 12, fontWeight: 600, padding: '4px 11px', borderRadius: 100, border: '1px solid',
         cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s', whiteSpace: 'nowrap',
         // One style in every section (PROFILE_MOBILE_PROMPT.md): granted = soft green with ✓ and a soft
@@ -13,7 +15,7 @@ function PermChip({ node, tabs, setTabs }) {
         borderColor: sel ? 'rgba(31,90,61,.35)' : '#D5D0C4', background: sel ? 'rgba(31,90,61,.10)' : 'transparent',
         boxShadow: sel ? '0 0 8px 0 rgba(31,90,61,.18)' : 'none',
         color: sel ? '#1f5a3d' : '#4B534F' }}>
-      {sel ? '✓ ' : ''}{node.label}
+      {sel ? '✓ ' : ''}{node.label}{node.isNew && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, background: '#e3f3ea', color: '#1f5a3d' }}>NEW</span>}
     </button>
   )
 }

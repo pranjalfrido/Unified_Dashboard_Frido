@@ -1,6 +1,7 @@
 import { C, exportCSV } from '../utils.js'
 import { fmtSigned as fmt } from './pnlUtils.js'
 import { useSortableTable } from '../components.jsx'
+import { useViewTracked } from '../viewTrack.js'
 
 // EBO store-wise P&L drill-down, nested inside the EBO PnL tab (confirmed 2026-08-20 — a drill-
 // down within the existing EBO tab, not a separate top-level tab). One row per unifiedstorename,
@@ -21,9 +22,11 @@ const FIXED_KEYS = ['rent', 'utilities', 'employeeCost', 'cam', 'software', 'vol
 const MIN_REV_FOR_RATIOS = 100
 const pctOf = (n, d) => d > MIN_REV_FOR_RATIOS ? (n / d * 100) : null
 
-// stickyFirst: the store column stays in place while the table scrolls sideways (mobile full-screen view).
+// The store column stays in place while the table scrolls sideways, in the header, every row and the Total row alike
+// (explicit here: the shared data-stk rule in index.css pinned only the body cells, so they covered the next columns and
+// the header / Total row slid out of line). stickyFirst (mobile full-screen view) only narrows that column to 150 px.
 export default function StorePnLTable({ rows = [], stickyFirst = false }) {
-  const stick = z => (stickyFirst ? { position: 'sticky', left: 0, zIndex: z, background: C.card, boxShadow: `1px 0 0 ${C.border}` } : {})
+  const stick = z => ({ position: 'sticky', left: 0, zIndex: z, background: C.card, boxShadow: `1px 0 0 ${C.border}` })
   const { sort, sortRows, Th } = useSortableTable('gross')
 
   const getters = {
@@ -80,10 +83,11 @@ export default function StorePnLTable({ rows = [], stickyFirst = false }) {
   const thStyleL = { ...thStyle, textAlign: 'left' }
   const tdStyle = { fontSize: 11, padding: '4px 7px', textAlign: 'right', color: C.t1, borderBottom: `1px solid ${C.border}`, fontFamily: 'var(--mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
   const tdStyleL = { ...tdStyle, textAlign: 'left', fontFamily: 'inherit' }
-  const totalTdStyle = { ...tdStyle, padding: '6px 7px', fontWeight: 700, color: C.t1, borderBottom: 'none', position: 'sticky', bottom: 0, background: C.bg, borderTop: `1.5px solid ${C.border}`, zIndex: 1 }
+  const totalTdStyle = { ...tdStyle, padding: '6px 7px', fontWeight: 700, color: C.t1, borderBottom: 'none', position: 'sticky', bottom: 0, background: C.bg, borderTop: `1.5px solid ${C.border}`, zIndex: 3 }
 
+  const viewPnlStoreTable = useViewTracked('view_pnl_store_table')
   return (
-    <div className="kpi-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', marginTop: 16, minWidth: 0 }}>
+    <div ref={viewPnlStoreTable} className="kpi-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', marginTop: 16, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 13, color: C.t1 }}>Store-wise P&amp;L · EBO</div>
@@ -95,11 +99,12 @@ export default function StorePnLTable({ rows = [], stickyFirst = false }) {
         <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 2280 }}>
           <colgroup>
             <col style={{ width: stickyFirst ? 150 : '10%' }} />
-            {Array.from({ length: 23 }).map((_, i) => <col key={i} style={{ width: `${90 / 23}%` }} />)}
+            {/* 19 value columns: gross … CM2 % (10), 6 fixed costs, fixed total, EBITDA, EBITDA % */}
+            {Array.from({ length: 19 }).map((_, i) => <col key={i} style={{ width: `${90 / 19}%` }} />)}
           </colgroup>
           <thead className="tbl-head">
             <tr>
-              <Th label="Store" sortKey="storeName" style={{ ...thStyleL, position: 'sticky', top: 0, background: C.ach, zIndex: 3, ...(stickyFirst ? { left: 0, zIndex: 5, background: C.ach } : {}) }} align="left" />
+              <Th label="Store" sortKey="storeName" style={{ ...thStyleL, position: 'sticky', top: 0, background: C.ach, left: 0, zIndex: 5, boxShadow: `1px 0 0 ${C.border}` }} align="left" />
               <Th label="Gross (Inc GST)" sortKey="gross" style={{ ...thStyle, position: 'sticky', top: 0, background: C.ach, zIndex: 3 }} />
               <Th label="Units" sortKey="units" style={{ ...thStyle, position: 'sticky', top: 0, background: C.ach, zIndex: 3 }} />
               <Th label="Net Rev" sortKey="netRev" style={{ ...thStyle, position: 'sticky', top: 0, background: C.ach, zIndex: 3 }} />
@@ -154,7 +159,7 @@ export default function StorePnLTable({ rows = [], stickyFirst = false }) {
           </tbody>
           <tfoot className="tbl-foot">
             <tr>
-              <td style={{ ...totalTdStyle, textAlign: 'left', ...(stickyFirst ? { left: 0, zIndex: 4 } : {}) }}>Total</td>
+              <td style={{ ...totalTdStyle, textAlign: 'left', left: 0, zIndex: 6, boxShadow: `1px 0 0 ${C.border}` }}>Total</td>
               <td style={totalTdStyle}>{fmt(tot.gross)}</td>
               <td style={totalTdStyle}>{tot.units.toLocaleString('en-IN')}</td>
               <td style={totalTdStyle}>{fmt(tot.netRev)}</td>

@@ -4,7 +4,7 @@ import { LoadingLine } from './shell/Skeleton.jsx'
 import { PASSWORD_RULE, passwordProblem, passwordErrorText } from './passwordRules.js'
 import { unsubscribePush } from './push/pushClient.js'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { supabase } from './supabase.js'
+import { supabase, signOutHard } from './supabase.js'
 import PermissionPanel, { AdminPulseCard } from './profile/PermissionPanel.jsx'
 import { CreateUserModal } from './profile/CreateUser.jsx'
 import Avatar from './profile/Avatar.jsx'
@@ -560,7 +560,7 @@ export default function ProfilePage({ session, profile, onSignOut, onProfileUpda
     await supabase.from('login_activity').insert({ user_id: session.user.id, action: 'logout' })
     await supabase.from('user_profiles').update({ active_session_id: null }).eq('user_id', session.user.id)
     unsubscribePush().catch(() => {})
-    await supabase.auth.signOut()
+    await signOutHard()
     onSignOut()
   }
   const signOutRef = useRef(handleSignOut)

@@ -26,7 +26,7 @@ describe('Overview section defaults (code only)', () => {
   })
   it('the permission screen lists every section key', () => {
     const keys = getAllLeafKeys(PERMISSION_TREE.find(n => n.key === 'overview'))
-    expect(keys).toEqual(['overview', 'overview:sales', 'overview:ads', 'overview:customers', 'overview:inventory', 'overview:logistics'])
+    expect(keys).toEqual(['overview', 'overview:sales', 'overview:ads', 'overview:customers', 'overview:inventory', 'overview:logistics', 'overview:targets'])
   })
 })
 

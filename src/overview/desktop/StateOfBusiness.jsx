@@ -30,7 +30,7 @@ export default function StateOfBusiness({ inv, skuRows, error, onRetry }) {
         <div className="ct2-h"><h3>Inventory<span>all facilities combined{asOf ? ` · snapshot ${asOf}` : ''}</span></h3></div>
         {!t ? <CardState loading={!error} error={error} retry={onRetry} shape="tiles" tiles={5} height={80} label="Loading inventory snapshot" keepHeight={false} /> : <div className="tl">
           <Tile k="Stockout-risk SKUs" v={t ? fmtN(t.risk.value) : dash} s="Critical + Low stock status" status={t?.risk.status} />
-          <Tile k="Dead stock" v={t ? `${fmtN(t.dead.units)} units` : dash} s={t ? `${fmtN(t.dead.skus)} SKUs, no sale in 90d` : 'Loading inventory snapshot…'} />
+          <Tile k="Dead stock" v={t ? `${fmtN(t.dead.units)} units` : dash} s={t ? <>{`${fmtN(t.dead.skus)} SKUs, no sale in 90d`}{t.dead.nfsUnits > 0 && <><br />{`Not for sale: ${fmtN(t.dead.nfsUnits)} units`}</>}</> : 'Loading inventory snapshot…'} />
           <Tile k="Total inventory" v={t ? `${fmtN(t.total.units)} units` : dash} s={t ? `Across ${fmtN(t.total.skus)} SKUs` : ''} />
           <Tile k="Days of inventory" v={t?.doi ? `${t.doi.value}d` : dash} s={t?.doi ? t.doi.band : dash} info="Units in stock ÷ average daily sales, across all SKUs. Bands: up to 2 days Critical, up to 15 Low, up to 45 Sufficient, above 45 Excess." />
           <Tile k="DOI, top 20 SKUs" v={t?.top20 ? `${t.top20.doi}d` : dash} s={t?.top20 ? `Weighted by units, ${t.top20.matched} of 20 matched` : t ? 'No match' : 'Loading…'} status={t?.top20?.status} info="Days of inventory for the 20 SKUs with the most revenue in the range, weighted by units in stock. A stock-out on a best-seller costs more than on a long-tail SKU." />

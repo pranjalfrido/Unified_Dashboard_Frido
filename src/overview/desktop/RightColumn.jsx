@@ -6,6 +6,8 @@ import { deltaView } from './delta.js'
 import { monthPace, grossBreakdown, shareChanges, prevMonthOf, paceApplies } from './paceData.js'
 import { useSalesPrev } from './useSalesPrev.js'
 import { todayIST } from './salesTrendData.js'
+import NetTargetCard from '../../targets/NetTargetCard.jsx'
+import { useNetTargetCard } from '../../targets/useNetTargetCard.js'
 
 const CSS = `
 .rc{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -113,20 +115,22 @@ function BreakdownCard({ b, solo, changes }) {
   )
 }
 
-export default function RightColumn({ data, rows, filters, prevLoaders }) {
+export default function RightColumn({ data, rows, filters, prevLoaders, targetAccess, onOpenTargetPlan }) {
   const today = todayIST()
   const applies = paceApplies(filters?.start, filters?.end, today)
   const pm = applies ? prevMonthOf(filters.start) : null
   const last = useLastMonth(applies, pm?.start, pm?.end)
   const pace = applies ? monthPace({ start: filters.start, end: filters.end, rows, today, totalRev: data.totalRev, momRev: data.momRev, lastTotal: last?.total, lastDaily: last?.daily }) : null
+  // Net target card (states A-C) when the person has Targets access and the month has a target; otherwise today's pace card (state D).
+  const { view: ntView } = useNetTargetCard({ access: targetAccess, data, filters, prevLoaders, fmt, grossLast: last?.total ?? null, grossLastShort: pm ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][pm.m - 1] : '' })
   const b = grossBreakdown(data)
   const { prev } = useSalesPrev(data, filters, prevLoaders) // same request as the Sales trend; all-or-none: nothing here if it fails
   const changes = shareChanges(b.parts, prev?.parts)
   return (
     <div className="rc">
       <style>{CSS}{INFO_CSS}</style>
-      {pace && <MonthPaceCard pace={pace} loadingLast={!last} />}
-      <BreakdownCard b={b} solo={!pace} changes={changes} />
+      {ntView ? <NetTargetCard view={ntView} onOpenTargetPlan={onOpenTargetPlan} /> : pace && <MonthPaceCard pace={pace} loadingLast={!last} />}
+      <BreakdownCard b={b} solo={!pace && !ntView} changes={changes} />
     </div>
   )
 }

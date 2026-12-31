@@ -49,11 +49,16 @@ const CSS = `
 .pv2 .br .bar.total{background:#1f5a3d}.pv2 .br .bar.mid{background:#4f9a73}.pv2 .br .bar.cost{background:#c9826f;border:0}.pv2 .br .bar.cm2{background:#1f8a4c}.pv2 .br .bar.neg{background:#c0392b}
 .pv2 .br .col.minor .bar{width:40%;background:#9bbfae}
 .pv2 .br .val{position:absolute;left:-6px;right:-6px;text-align:center;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translateY(-100%);padding-bottom:3px}
-.pv2 .br .lb{width:100%;margin-top:8px;flex:1 1 auto;background:#eef1ef;border-radius:8px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;min-width:0}
-.pv2 .br .nm{font-size:12px;font-weight:700;display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
-.pv2 .br .sb{font-size:11px;color:#76807b;line-height:1.3;overflow-wrap:anywhere;text-align:center}
-.pv2 .br .ch{display:flex;justify-content:center;min-height:0}.pv2 .br .ch:empty{display:none}
+.pv2 .br .lb{width:100%;margin-top:8px;flex:1 1 auto;background:#eef1ef;border-radius:8px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;text-align:center;min-width:0}
+.pv2 .br .nm{font-size:12px;font-weight:700;display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:nowrap;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pv2 .br .sb{font-size:11px;color:#76807b;line-height:1.3;overflow-wrap:anywhere;text-align:center;min-height:14px}
+.pv2 .br .ch{display:flex;justify-content:center;min-height:16px}
 .pv2 .br .fn{font-size:11.5px;color:#76807b;margin-top:12px}
+.pv2 .br .bar.has-tip{cursor:pointer}
+.pv2 .br .bar-tip{display:none;position:absolute;left:50%;top:0;transform:translate(-50%,calc(-100% - 8px));background:#18221d;color:#fff;border-radius:10px;padding:8px 10px;font-size:12px;white-space:nowrap;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.pv2 .br .bar.has-tip:hover .bar-tip{display:block}
+.pv2 .br .bt-row{display:flex;gap:16px;justify-content:space-between;align-items:center;padding:2px 0;color:#d7ddd9}
+.pv2 .br .bt-row.bold{color:#fff;font-weight:700;border-top:1px solid rgba(255,255,255,.2);margin-top:3px;padding-top:5px}
 `
 
 const signedNum = v => (v == null ? null : v)
@@ -162,7 +167,20 @@ const TIPS = {
   gst: 'Gross minus returns minus net revenue: the GST in what was kept, plus a small reconciliation to the Sales net.',
   returns: "Cancellations + RTO + customer returns, incl. COD cancellations, as ₹ and % of gross. The last 15 days use each SKU's own 30-day rate, because returns take about 2 weeks to post. Same basis as Expected return % on Sales.",
 }
-const tipFor = s => (s.key === 'returns' && s.label === 'Credit notes' ? CN_TIP : TIPS[s.key])
+const tipFor = s => (typeof s.tip === 'string' ? s.tip : s.key === 'returns' && s.label === 'Credit notes' ? CN_TIP : TIPS[s.key])
+// Array tips (per-cost-type breakdown rows, see pnlV2Data.js breakdownTip) render as a hover tooltip
+// on the bar itself instead of the (i) click-popover, same dark style as the trend chart's tooltip.
+const fmtRs = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; if (a >= 1e7) return `${s}₹${(a / 1e7).toFixed(2)}Cr`; if (a >= 1e5) return `${s}₹${(a / 1e5).toFixed(1)}L`; return `${s}₹${Math.round(a).toLocaleString('en-IN')}` }
+function BarHoverTip({ rows }) {
+  if (!Array.isArray(rows) || !rows.length) return null
+  return (
+    <div className="bar-tip" role="tooltip">
+      {rows.map((r, i) => (
+        <div key={i} className={`bt-row${r.bold ? ' bold' : ''}`}><span>{r.label}</span><span>{fmtRs(r.value)}</span></div>
+      ))}
+    </div>
+  )
+}
 
 export function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
   const EST_KEYS = ['gross', 'returns', 'gst', 'net', 'actualNet']
@@ -186,10 +204,13 @@ export function PnLBridgeV2({ steps, prevLabel, estDays = 0 }) {
         {list.map(s => {
           const a = Math.max(s.from ?? 0, s.to ?? s.value ?? 0), b = Math.min(s.from ?? 0, s.to ?? s.value ?? 0)
           const topPct = pos(a), hPct = Math.max(0.8, pos(b) - pos(a))
+          const hasBarTip = Array.isArray(s.tip) && s.tip.length > 0
           return (
             <div key={s.key} className={`col${s.minor ? ' minor' : ''}`}>
               <div className="plot">
-                <div className={`bar ${cls(s)}`} style={{ top: `${topPct}%`, height: `${hPct}%` }} />
+                <div className={`bar ${cls(s)}${hasBarTip ? ' has-tip' : ''}`} style={{ top: `${topPct}%`, height: `${hPct}%` }}>
+                  {hasBarTip && <BarHoverTip rows={s.tip} />}
+                </div>
                 <div className="val" style={{ top: `${topPct}%` }}>{label(s)}</div>
               </div>
               <div className="lb">

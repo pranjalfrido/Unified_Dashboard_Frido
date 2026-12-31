@@ -49,6 +49,9 @@ const OFFLINE_TOOLS = [
   { id: 'b2bCosting', label: 'B2B Costing Calculator' },
   { id: 'poApproval', label: 'PO Approval Checker' },
 ]
+// Stockist sub-tab plus its per-person drilldown (Sayball / Ravi Shetty) — any of these three offlineSub
+// values should keep the "Stockist" pill highlighted and show the person-toggle beside it.
+const STOCKIST_GROUP = ['Stockist', 'Stockist_Sayball', 'Stockist_Ravi Shetty']
 // Mobile Tools card (PNL_MASTER_PLAN.md Part B §4): the same tools, with a one-line description.
 const MOBILE_TOOLS = {
   shopify: [
@@ -92,14 +95,18 @@ const PNL_TABS = [
   // under one Channel by the 2026-08 schema change) — India-scoped D2C/Amazon tabs no longer
   // carry these rows, so International gets its own top-level tab, same depth as every other
   // channel minus Marketing Spend/ROAS/CM2 (ad spend isn't attributable to international sales).
-  { id: 'international', label: 'International' },
+  { id: 'international', label: 'International', logo: '/logo-international.svg' },
   { id: 'offline', label: 'Offline Sales', logo: '/offline-sales.png' },
 ]
 const PNL_EBO_SUBS = [{ id: '', label: 'Overall' }, { id: 'EBO-MyFrido', label: 'MyFrido' }, { id: 'EBO-Mobility', label: 'Mobility' }]
 
 // Same shared per-row pick used by every existing FlatCategoryProductMatrix caller — kept
 // local (not imported) since it's a 2-line pure function, not worth a shared-module trip.
-const pick = v => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 })
+// grossUnits: Offline-only (Sales-only ItemQty, pre-Credit-Note) — carried through alongside the
+// standard `units` (already Sales − Credit Note for Offline) purely for display ("Sold Units" vs
+// "Net Units" in the Offline tables), same pairing as Gross Revenue/Net Revenue. Not consumed by
+// netRevenueOf()/COGS — those correctly keep using `units` (net) as before.
+const pick = v => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, grossUnits: v.grossUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 })
 
 // Aggregates every {category: {subCategory: d}} row's Net Revenue via the shared netRevenueOf()
 // formula (see ./pnlUtils.js) — no scName/mobility override passed here, since the Mobility
@@ -337,7 +344,10 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       all: build('savio', 'ravi', 'sayball'),
       b2b: build('savio'),
       Stockist: build('ravi', 'sayball'),
+      Stockist_Sayball: build('sayball'),
+      'Stockist_Ravi Shetty': build('ravi'),
       misc: { cm2: 0, cm3: 0, ebitda: 0 },
+      detail: offlineCostsRaw.detail || null,
     }
   }, [offlineCostsRaw])
 
@@ -1560,10 +1570,11 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const offSubCatData = {}
     filterOffSub(off.subCategoryRows || []).forEach(x => {
       if (!offSubCatData[x.category]) offSubCatData[x.category] = {}
-      if (!offSubCatData[x.category][x.subCategory]) offSubCatData[x.category][x.subCategory] = { rev: 0, excRev: 0, units: 0, returnRev: 0 }
+      if (!offSubCatData[x.category][x.subCategory]) offSubCatData[x.category][x.subCategory] = { rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 }
       offSubCatData[x.category][x.subCategory].rev += x.rev || 0
       offSubCatData[x.category][x.subCategory].excRev += x.excRev || 0
       offSubCatData[x.category][x.subCategory].units += x.units || 0
+      offSubCatData[x.category][x.subCategory].grossUnits += x.grossUnits || 0
       offSubCatData[x.category][x.subCategory].returnRev += Math.abs(x.cnRev || 0)
     })
     Object.keys(offSubCatData).forEach(cat => Object.keys(offSubCatData[cat]).forEach(sc => { offSubCatData[cat][sc] = pick(offSubCatData[cat][sc]) }))
@@ -1578,10 +1589,11 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     filterOffSub(off.skuRows || []).forEach(x => {
       const tab = offSubTabOf(x.subChannel)
       const k = `${tab}|${x.category}|${x.subCategory}|${x.sku}`
-      if (!offSkuAgg[k]) offSkuAgg[k] = { tab, cat: x.category, sc: x.subCategory, sku: x.sku, rev: 0, excRev: 0, units: 0, returnRev: 0 }
+      if (!offSkuAgg[k]) offSkuAgg[k] = { tab, cat: x.category, sc: x.subCategory, sku: x.sku, rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 }
       offSkuAgg[k].rev += x.rev || 0
       offSkuAgg[k].excRev += x.excRev || 0
       offSkuAgg[k].units += x.units || 0
+      offSkuAgg[k].grossUnits += x.grossUnits || 0
     })
     const offSkuList = Object.values(offSkuAgg)
     const offRevByGroup = {}, offRevByTab = {}
@@ -1609,8 +1621,8 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     offSkuList.forEach(r => {
       if (!offSkuData[r.cat]) offSkuData[r.cat] = {}
       if (!offSkuData[r.cat][r.sc]) offSkuData[r.cat][r.sc] = {}
-      const d = offSkuData[r.cat][r.sc][r.sku] || (offSkuData[r.cat][r.sc][r.sku] = { rev: 0, excRev: 0, units: 0, returnRev: 0 })
-      d.rev += r.rev; d.excRev += r.excRev; d.units += r.units; d.returnRev += r.returnRev
+      const d = offSkuData[r.cat][r.sc][r.sku] || (offSkuData[r.cat][r.sc][r.sku] = { rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 })
+      d.rev += r.rev; d.excRev += r.excRev; d.units += r.units; d.grossUnits += r.grossUnits; d.returnRev += r.returnRev
     })
     const offDaily = filterOffSub(off.daily || [])
 
@@ -2079,14 +2091,32 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const cm2 = cm1 - costs.cm2
     const cm3 = cm2 - costs.cm3
     const ebitda = cm3 - costs.ebitda
+    // Per-cost-type ₹ breakdown within each level (cm2/cm3/ebitda), for the bridge's hover tooltips
+    // ("what's inside Brand & Expo / Fixed costs") — summed across the teams that apply to the
+    // active offlineSub view, same team split TEAMS_FOR_SUB uses on the Cost mapping card.
+    const teamsOrder = offlineSub === 'b2b' ? ['savio'] : offlineSub === 'Stockist' ? ['sayball', 'ravi']
+      : offlineSub === 'misc' ? [] : offlineSub === 'Stockist_Sayball' ? ['sayball'] : offlineSub === 'Stockist_Ravi Shetty' ? ['ravi']
+      : ['savio', 'sayball', 'ravi']
+    const byLevel = { cm2: {}, cm3: {}, ebitda: {} }
+    const detail = offlineCostsRaw?.detail
+    if (detail) {
+      teamsOrder.forEach(team => {
+        (detail[team] || []).forEach(d => {
+          if (!byLevel[d.level]) return
+          const ct = d.cost_type || '—'
+          byLevel[d.level][ct] = (byLevel[d.level][ct] || 0) + (d.cost || 0)
+        })
+      })
+    }
     return {
       cm2Costs: costs.cm2, cm3Costs: costs.cm3, ebitdaCosts: costs.ebitda,
       cm2, cm3, ebitda,
       cm2Pct: net ? cm2 / net * 100 : null,
       cm3Pct: net ? cm3 / net * 100 : null,
       ebitdaPct: net ? ebitda / net * 100 : null,
+      costBreakdown: byLevel,
     }
-  }, [activeTab, offlineSub, offlineCosts, kpiSummary])
+  }, [activeTab, offlineSub, offlineCosts, offlineCostsRaw, kpiSummary])
 
   // CM1 by sub-channel for OfflineSubTable — COGS + S&D aggregated per subChannel from skuRows.
   // netRev per sub-channel comes from totalsBySub; this provides the cost side only.
@@ -2193,8 +2223,11 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   const setEboSub = id => setFilters?.(f => ((f.subChannel || '') === id ? f : { ...f, subChannel: id }))
   const subOpts = activeTab === 'shopify' ? [{ id: 'all', label: 'Overall' }, { id: 'MyFrido', label: 'MyFrido' }, { id: 'Mobility', label: 'Mobility' }].map(o => ({ ...o, active: !activeTool && d2cSubCh === o.id, onPick: () => { setActiveTool(null); setD2cSubCh(o.id) } }))
     : activeTab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }].map(o => ({ ...o, active: amzChannelView === o.id, onPick: () => setAmzChannelView(o.id) }))
-    : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && offlineSub === o.id, onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
+    : activeTab === 'offline' ? [{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map(o => ({ ...o, active: !activeTool && (o.id === 'Stockist' ? STOCKIST_GROUP.includes(offlineSub) : offlineSub === o.id), onPick: () => { setActiveTool(null); setOfflineSub(o.id) } }))
     : activeTab === 'ebo' && setFilters ? PNL_EBO_SUBS.map(o => ({ ...o, active: eboSub === o.id, onPick: () => setEboSub(o.id) }))
+    : null
+  const subExtra = activeTab === 'offline' && !activeTool && STOCKIST_GROUP.includes(offlineSub)
+    ? [{ id: 'Stockist', label: 'All' }, { id: 'Stockist_Sayball', label: 'Sayball' }, { id: 'Stockist_Ravi Shetty', label: 'Ravi Shetty' }].map(o => ({ ...o, active: offlineSub === o.id, onPick: () => setOfflineSub(o.id) }))
     : null
   const toolList = activeTab === 'shopify' ? PNL_TOOLS : activeTab === 'offline' ? OFFLINE_TOOLS : []
   const subTools = toolList.map(t => ({ id: t.id, label: t.label, active: activeTool === t.id, onPick: () => { setToolProduct(null); setActiveTool(activeTool === t.id ? null : t.id) } }))
@@ -2218,7 +2251,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           })}
         </ScrollTabs>
       )}
-      {newFrame && <PnLSubRow opts={subOpts} tools={activeTool ? null : subTools} />}
+      {newFrame && <PnLSubRow opts={subOpts} tools={activeTool ? null : subTools} extra={subExtra} />}
       {!phoneHeader && !newFrame && <div className="sales-tabs">
         {PNL_TABS.map(tab => {
           const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
@@ -2295,9 +2328,16 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
               {[{ id: 'all', label: 'Overall' }, { id: 'b2b', label: 'B2B' }, { id: 'Stockist', label: 'Stockist' }, { id: 'misc', label: 'Miscellaneous' }].map((opt, i) => (
                 <div key={opt.id} style={{ display: 'flex', alignItems: 'center' }}>
                   {i > 0 && <div style={{ width: 1, height: 14, background: '#E3E0D8', margin: '0 2px' }} />}
-                  <button onClick={() => { setActiveTool(null); setOfflineSub(opt.id) }} style={{ fontSize: 12, fontWeight: !activeTool && offlineSub === opt.id ? 700 : 500, padding: '5px 14px', borderRadius: 7, border: 'none', background: !activeTool && offlineSub === opt.id ? C.acs : 'transparent', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
+                  <button onClick={() => { setActiveTool(null); setOfflineSub(opt.id) }} style={{ fontSize: 12, fontWeight: !activeTool && STOCKIST_GROUP.includes(offlineSub) ? (opt.id === 'Stockist' ? 700 : 500) : (!activeTool && offlineSub === opt.id ? 700 : 500), padding: '5px 14px', borderRadius: 7, border: 'none', background: !activeTool && (offlineSub === opt.id || (opt.id === 'Stockist' && STOCKIST_GROUP.includes(offlineSub))) ? C.acs : 'transparent', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
                 </div>
               ))}
+              {!activeTool && STOCKIST_GROUP.includes(offlineSub) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 8, paddingLeft: 8, borderLeft: `1px solid ${C.border}` }}>
+                  {[{ id: 'Stockist', label: 'All' }, { id: 'Stockist_Sayball', label: 'Sayball' }, { id: 'Stockist_Ravi Shetty', label: 'Ravi Shetty' }].map(opt => (
+                    <button key={opt.id} onClick={() => setOfflineSub(opt.id)} style={{ fontSize: 11, fontWeight: offlineSub === opt.id ? 700 : 500, padding: '4px 10px', borderRadius: 6, border: `1px solid ${offlineSub === opt.id ? C.acs : C.border}`, background: offlineSub === opt.id ? C.acs : '#fff', color: C.t1, cursor: 'pointer' }}>{opt.label}</button>
+                  ))}
+                </div>
+              )}
               {/* Offline's own planning tool — same gold-brown pill treatment as D2C's tools,
                   pushed to the right (marginLeft: auto) since it's a forward pricing calculator
                   unrelated to the B2B/Stockist/Misc sub-channel toggle to its left. */}
@@ -2359,7 +2399,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           exportsRef={exportsRef}
           cogs={{ loading: cogsMonthlyMap == null, failed: cogsState.failed }}
           title={activeTabMeta?.label || 'PnL'}
-          note={activeTab === 'amazon' ? (amzChannelView === 'all' ? 'SC + VC' : amzChannelView === 'sc' ? 'Seller Central' : 'Vendor Central') : activeTab === 'offline' ? (offlineSub === 'all' ? undefined : offlineSub === 'misc' ? 'Miscellaneous' : offlineSub) : activeTab === 'shopify' ? (d2cSubCh === 'all' ? undefined : d2cSubCh) : undefined}
+          note={activeTab === 'amazon' ? (amzChannelView === 'all' ? 'SC + VC' : amzChannelView === 'sc' ? 'Seller Central' : 'Vendor Central') : activeTab === 'offline' ? (offlineSub === 'all' ? undefined : offlineSub === 'misc' ? 'Miscellaneous' : offlineSub === 'Stockist_Sayball' ? 'Stockist · Sayball' : offlineSub === 'Stockist_Ravi Shetty' ? 'Stockist · Ravi Shetty' : offlineSub) : activeTab === 'shopify' ? (d2cSubCh === 'all' ? undefined : d2cSubCh) : undefined}
           gross={activeData.gross}
           excRev={activeData.excRev}
           net={activeData.net}

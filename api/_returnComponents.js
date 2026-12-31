@@ -181,15 +181,23 @@ export function rollingSkuComponentsQuery(rollingStart, rollingEnd, whereClause,
 // rows, for the given component list. entityKeyFn defaults to r.sku (every existing caller is
 // SKU-grain); geography-grain callers (Top States/Top Cities, confirmed 2026-10-22) pass a
 // different key, e.g. r => r.state or r => `${r.city}::${r.state}`.
+// Rows that share a key are pooled (their gross and component revenue added up) before the rate is
+// taken. Several rows can land on one key: D2C moves a Mobility-storefront row of a non-Mobility SKU
+// onto its MyFrido key, and city-only keys repeat across states. The map used to keep whichever row
+// came last, and the queries have no ORDER BY, so BigQuery's row order picked the rate (Dec 2026).
 export function buildRollingRateMap(rollingRows, components, entityKeyFn = r => r.sku) {
-  const map = {}
+  const sums = new Map()
   rollingRows.forEach(r => {
     const gross = parseFloat(r.gross_inc_gst) || 0
     if (gross <= 0) return
-    const rates = {}
-    components.forEach(c => { rates[c.key] = (parseFloat(r[`${c.key}_rev`]) || 0) / gross })
-    map[entityKeyFn(r)] = rates
+    const key = entityKeyFn(r)
+    const acc = sums.get(key) || { gross: 0, rev: Object.fromEntries(components.map(c => [c.key, 0])) }
+    acc.gross += gross
+    components.forEach(c => { acc.rev[c.key] += parseFloat(r[`${c.key}_rev`]) || 0 })
+    sums.set(key, acc)
   })
+  const map = {}
+  for (const [key, acc] of sums) map[key] = Object.fromEntries(components.map(c => [c.key, acc.rev[c.key] / acc.gross]))
   return map
 }
 

@@ -1,82 +1,133 @@
 import { useState } from 'react'
-import { supabase } from './supabase.js'
+import { supabase, signOutHard } from './supabase.js'
 import { weakFlag } from './weakFlag.js'
+import { passwordProblem } from './passwordRules.js'
 import FridoNavigatorLogo from './shell/FridoNavigatorLogo.jsx'
 
-const TEAMS_WEBHOOK = 'https://default7e5ccb3af1894e3a95b25cfcc0e30f.90.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/31/workflows/0715b36892204da98ca1b3cf28e07959/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=hiUQCNVPEUhpc3ngXgLLnSSHj0_iunK4D9mTEgN3ee8'
+const BackLink = ({ onClick }) => (
+  <button onClick={onClick} style={{ background: 'none', border: 'none', color: '#6E6858', fontSize: 13, cursor: 'pointer', fontWeight: 600, marginBottom: 24, padding: 0 }}>← Back to sign in</button>
+)
 
-// ── Forgot Password ───────────────────────────────────────────────────────────
+async function callAuthAdmin(body) {
+  const r = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth-admin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await r.json().catch(() => ({}))
+  if (r.status === 429) throw new Error(j.error || 'Too many attempts. Try again in a minute.')
+  if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.')
+  return j
+}
+
+// ── Forgot Password: email → OTP → new password (x2) ─────────────────────────
 function ForgotPassword({ prefillEmail, onBack }) {
+  const [step, setStep] = useState('email') // 'email' | 'otp' | 'newpass'
   const [email, setEmail] = useState(prefillEmail || '')
+  const [otp, setOtp] = useState('')
+  const [pw1, setPw1] = useState('')
+  const [pw2, setPw2] = useState('')
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
   const [done, setDone] = useState(false)
 
-  async function handleSubmit(e) {
+  async function requestOtp(e) {
     e.preventDefault()
     if (!email.trim()) { setErr('Enter your email.'); return }
-    setLoading(true)
-    setErr('')
-    // The API looks up this one email (the browser can no longer read user_profiles before sign-in).
-    let data
+    setLoading(true); setErr('')
     try {
-      const r = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth-admin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'account_lookup', email: email.trim().toLowerCase() }) })
-      const j = await r.json()
-      if (r.status === 429) { setErr(j.error || 'Too many attempts. Try again in a minute.'); setLoading(false); return }
-      if (!r.ok) throw new Error(j.error)
-      data = j
-    } catch { setErr("Can't reach the server. Try again in a moment."); setLoading(false); return }
+      await callAuthAdmin({ action: 'request_otp', email: email.trim().toLowerCase() })
+      setStep('otp')
+    } catch (e2) { setErr(e2.message) }
+    setLoading(false)
+  }
 
-    // The server gives the same reply whether the email has an account or not. When it has not posted the Teams card
-    // itself (no webhook set there), the browser posts a card with the email only, for every request.
-    if (!data.notified) try {
-      await fetch(TEAMS_WEBHOOK, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'message',
-          attachments: [{
-            contentType: 'application/vnd.microsoft.card.adaptive',
-            content: {
-              type: 'AdaptiveCard',
-              version: '1.2',
-              body: [
-                { type: 'TextBlock', text: '🔐 Password Reset Request', weight: 'Bolder', size: 'Medium' },
-                { type: 'TextBlock', text: `${email.trim().toLowerCase()} has requested a password reset on the Frido Dashboard. Check Profile → Team Members: if the email is not listed, ignore this.`, wrap: true },
-                { type: 'TextBlock', text: 'Please reset their password from Profile → Team Members → Reset pw and share it with them.', wrap: true, color: 'Accent' },
-              ]
-            }
-          }]
-        })
-      })
-    } catch (_) {}
+  async function verifyOtp(e) {
+    e.preventDefault()
+    if (!/^\d{6}$/.test(otp.trim())) { setErr('Enter the 6-digit code.'); return }
+    setLoading(true); setErr('')
+    try {
+      await callAuthAdmin({ action: 'verify_otp', email: email.trim().toLowerCase(), otp: otp.trim() })
+      setStep('newpass')
+    } catch (e2) { setErr(e2.message) }
+    setLoading(false)
+  }
 
-    setDone(true)
+  async function setNewPassword(e) {
+    e.preventDefault()
+    if (pw1 !== pw2) { setErr('The two passwords do not match.'); return }
+    const bad = passwordProblem(pw1)
+    if (bad) { setErr(bad); return }
+    setLoading(true); setErr('')
+    try {
+      await callAuthAdmin({ action: 'reset_with_otp', email: email.trim().toLowerCase(), otp: otp.trim(), new_password: pw1 })
+      setDone(true)
+    } catch (e2) { setErr(e2.message) }
     setLoading(false)
   }
 
   if (done) return (
     <div>
-      <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#6E6858', fontSize: 13, cursor: 'pointer', fontWeight: 600, marginBottom: 24, padding: 0 }}>← Back to sign in</button>
+      <BackLink onClick={onBack} />
       <div className="eyebrow">Reset password</div>
-      <h2>Request sent!</h2>
-      <p className="sub">If this email has an account, your admin has been notified and will share a new password shortly.</p>
+      <h2>Password updated!</h2>
+      <p className="sub">You can now sign in with your new password.</p>
+      <button type="button" className="btn-signin" onClick={onBack}>Back to sign in</button>
+    </div>
+  )
+
+  if (step === 'otp') return (
+    <div>
+      <BackLink onClick={() => { setStep('email'); setErr('') }} />
+      <div className="eyebrow">Reset password</div>
+      <h2>Enter the code</h2>
+      <p className="sub">We sent a 6-digit code to <strong>{email.trim().toLowerCase()}</strong>. It expires in 2 minutes.</p>
+      {err && <div className="alert-error">{err}</div>}
+      <form onSubmit={verifyOtp}>
+        <div className="field">
+          <label>6-digit code</label>
+          <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6} placeholder="123456" value={otp}
+            onChange={e => { setOtp(e.target.value.replace(/\D/g, '').slice(0, 6)); setErr('') }} autoFocus
+            style={{ letterSpacing: '6px', fontSize: 18, textAlign: 'center' }} />
+        </div>
+        <button type="submit" className="btn-signin" style={{ opacity: loading ? 0.7 : 1 }} disabled={loading}>{loading ? 'Checking…' : 'Verify code'}</button>
+      </form>
+      <p className="footer-note">
+        <a href="#" onClick={e => { e.preventDefault(); setOtp(''); requestOtp(e) }}>Resend code</a>
+      </p>
+    </div>
+  )
+
+  if (step === 'newpass') return (
+    <div>
+      <BackLink onClick={() => { setStep('otp'); setErr('') }} />
+      <div className="eyebrow">Reset password</div>
+      <h2>Set a new password</h2>
+      <p className="sub">Enter your new password twice to confirm it.</p>
+      {err && <div className="alert-error">{err}</div>}
+      <form onSubmit={setNewPassword}>
+        <div className="field">
+          <label>New password</label>
+          <input type="password" placeholder="••••••••" value={pw1} onChange={e => { setPw1(e.target.value); setErr('') }} autoFocus autoComplete="new-password" />
+        </div>
+        <div className="field">
+          <label>Confirm new password</label>
+          <input type="password" placeholder="••••••••" value={pw2} onChange={e => { setPw2(e.target.value); setErr('') }} autoComplete="new-password" />
+        </div>
+        <button type="submit" className="btn-signin" style={{ opacity: loading ? 0.7 : 1 }} disabled={loading}>{loading ? 'Saving…' : 'Update password'}</button>
+      </form>
     </div>
   )
 
   return (
     <div>
-      <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#6E6858', fontSize: 13, cursor: 'pointer', fontWeight: 600, marginBottom: 24, padding: 0 }}>← Back to sign in</button>
+      <BackLink onClick={onBack} />
       <div className="eyebrow">Reset password</div>
       <h2>Forgot your password?</h2>
-      <p className="sub">Enter your work email and we'll notify your admin.</p>
+      <p className="sub">Enter your work email and we'll send you a one-time code.</p>
       {err && <div className="alert-error">{err}</div>}
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={requestOtp}>
         <div className="field">
           <label>Work email</label>
           <input type="email" placeholder="you@myfrido.com" value={email} onChange={e => { setEmail(e.target.value); setErr('') }} autoFocus />
         </div>
-        <button type="submit" className="btn-signin" style={{ opacity: loading ? 0.7 : 1 }} disabled={loading}>{loading ? 'Sending…' : 'Request password reset'}</button>
+        <button type="submit" className="btn-signin" style={{ opacity: loading ? 0.7 : 1 }} disabled={loading}>{loading ? 'Sending…' : 'Send code'}</button>
       </form>
     </div>
   )
@@ -90,7 +141,6 @@ export default function LoginPage({ onLogin, kickedOut }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
-  const [remember, setRemember] = useState(true)
   const [loading, setLoading] = useState(false)
   const [emailErr, setEmailErr] = useState('')
   const [passErr, setPassErr] = useState('')
@@ -120,7 +170,7 @@ export default function LoginPage({ onLogin, kickedOut }) {
     // Check if user is active
     const { data: profile } = await supabase.from('user_profiles').select('is_active').eq('user_id', data.user.id).single()
     if (profile && !profile.is_active) {
-      await supabase.auth.signOut()
+      await signOutHard()
       setGlobalErr('Your account has been revoked. Contact your admin.')
       setLoading(false)
       return
@@ -257,10 +307,7 @@ export default function LoginPage({ onLogin, kickedOut }) {
                   {passErr && <span style={{ fontSize: 12, color: '#C85C4A', marginTop: 4, display: 'block' }}>{passErr}</span>}
                 </div>
 
-                <div className="row-between">
-                  <label className="remember">
-                    <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember me
-                  </label>
+                <div className="row-between" style={{ justifyContent: 'flex-end' }}>
                   <a className="forgot" href="#" onClick={e => { e.preventDefault(); setGlobalErr(''); setForgotMode(true) }}>Forgot password?</a>
                 </div>
 

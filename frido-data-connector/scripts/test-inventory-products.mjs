@@ -46,6 +46,17 @@ const ind = n => Math.round(n).toLocaleString('en-IN');
 const ist = iso => { const d = new Date(new Date(iso).getTime() + 5.5 * 3600e3); return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} IST`; };
 const TIME = ist(data.lastSnapshotUpdated);
 
+// The footer's product names must be 3 real sub-categories from the same file, none of them the product whose SKU
+// table is shown (which product is biggest changes with the hourly stock snapshot, so no name is hard-coded).
+function footerOk(text) {
+  const line = (text.match(/^SKUs of the other 3 products: ask (.*)$/m) || [])[1];
+  if (!line) return false;
+  const names = [...line.matchAll(/"([^"]+)"/g)].map(m => m[1]).filter(n => n !== 'SKU wise');
+  const subs = new Set(data.skus.map(s => s.subCategory));
+  const shown = (text.match(/^\*\*([^:*]+):/m) || [])[1];
+  return names.length === 3 && names.every(n => n.trim() && subs.has(n) && n !== shown);
+}
+
 // Every SKU row of an answer's SKU table must equal the page's row.
 function skuRowsMatch(text, loc = null) {
   const rows = text.split('\n').filter(l => /^\| FR-|^\| [A-Z0-9]+-/.test(l));
@@ -187,7 +198,7 @@ const maxCols = t => Math.max(0, ...t.split('\n').filter(l => l.startsWith('|'))
 {
   const one = chatOf(Q1);
   check('Q1 "Posture corrector inventory": product table + SKU table of the biggest', one.a?.ok && one.a.kind === 'products' && hasSkuTable(one.a.text), one.a?.reason);
-  check('Q1: footer names the other products (real names, no blank name, no "Ask \'SKU wise\'")', /SKUs of the other 3 products: ask "Orthotics Posture Corrector Pro", /.test(one.a.text) && !/<product>|Ask ' SKU wise'|Ask 'SKU wise'/.test(one.a.text), (one.a.text.match(/^SKUs of the other.*$/m) || [''])[0]);
+  check('Q1: footer names the other products (real names, no blank name, no "Ask \'SKU wise\'")', footerOk(one.a.text) && !/<product>|Ask ' SKU wise'|Ask 'SKU wise'/.test(one.a.text), (one.a.text.match(/^SKUs of the other.*$/m) || [''])[0]);
   check('Q1: phone layout: product table = Product · Units · DOI · Status; SKU count in the headline', /^\| Product \| Units \| DOI \| Status \|$/m.test(one.a.text) && /products \(11 SKUs\) match/.test(headOf(one.a.text)));
   check('Q1: SKU table = SKU · Units · Avg/day · DOI · Status; website in one line under it', /^\| SKU \| Units \| Avg\/day \| DOI \| Status \|$/m.test(one.a.text) && !/are Live/.test(one.a.text));
   const two = chatOf(Q1, Q2);

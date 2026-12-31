@@ -28,7 +28,7 @@ const HERO_CSS = `.ovh{display:grid;grid-template-columns:minmax(0,1fr) clamp(30
 
 // Desktop Overview (>= 1024 px). Built section by section: the frame and "Needs attention" are new; the rest of
 // the page is still the existing OverviewPage (passed in as `legacy`) until each section is replaced.
-export default function OverviewDesktopV2({ sections, accessFailed, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, can, legacy }) {
+export default function OverviewDesktopV2({ sections, accessFailed, data, filters, invSnapshotData, prevLoaders, logos, onOpenPage, customerData, customerError, onRetryCustomer, invError, onRetryInv, canSeeAds, can, legacy, targetAccess, onOpenTargetPlan }) {
   // Which sections this person may see (src/overview/sectionAccess.js). A section that is off is not fetched, drawn or counted in "Needs attention"; the rest closes up.
   const sec = sections || { sales: true, ads: canSeeAds, customers: true, inventory: true, logistics: true }
   // Delivery numbers everywhere on this page come from forward shipments in the matured window, like the Logistics page.
@@ -57,7 +57,7 @@ export default function OverviewDesktopV2({ sections, accessFailed, data, filter
       {sec.sales && <div className="ovh">
         <style>{HERO_CSS}</style>
         <div className="sv2"><style>{SV2_CSS}</style><HeadlineCard data={data} filters={filters} prevState={prevState} showPace={false} onOpenSales={() => onOpenPage('sales')} /></div>
-        <RightColumn data={data} rows={dailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev)} filters={filters} prevLoaders={prevLoaders} />
+        <RightColumn data={data} rows={dailyRows(data.dailyArr, data.chMap, data.netRevenueCalc, data.totalRev)} filters={filters} prevLoaders={prevLoaders} targetAccess={targetAccess} onOpenTargetPlan={onOpenTargetPlan} />
       </div>}
       {sec.sales && <ChannelsTable data={data} filters={filters} logos={logos} onOpenSales={() => onOpenPage('sales')} />}
       {sec.sales && <ProductsStates data={data} filters={filters} onOpenSales={() => onOpenPage('sales')} />}

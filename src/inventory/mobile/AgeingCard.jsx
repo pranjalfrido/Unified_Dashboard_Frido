@@ -1,3 +1,4 @@
+import { notForSaleText } from '../notForSale.js'
 import { useState } from 'react'
 import { C } from '../../utils.js'
 import { fmtNum, fmtInt, fmtDays } from '../theme.jsx'
@@ -20,7 +21,7 @@ const SORTS = [
   { key: 'avg', label: 'Avg sale', value: r => r.avgSale, format: r => `${fmtNum(r.avgSale)}/day` },
 ]
 
-export default function AgeingCard({ slow, dead }) {
+export default function AgeingCard({ slow, dead, nfs = null }) {
   const [view, setView] = useState('slow')
   const [fullOpen, setFullOpen] = useState(false)
   const [sel, setSel] = useState(null)
@@ -36,6 +37,7 @@ export default function AgeingCard({ slow, dead }) {
           <RowText name={r.subCategory} sub={`${r.category} · avg ${fmtNum(r.avgSale)}/day`} value={fmtInt(r.totalInvt)} valueSub={`DOI ${fmtDays(r.doi)}d`} />
         </button>
       ))}
+      {nfs && nfs[view] > 0 && <div style={{ fontSize: 12, color: M.muted, marginTop: 8 }}>{notForSaleText(nfs[view])}</div>}
       {rows.length > TOP && <ShowAllButton onClick={() => setFullOpen(true)}>Show all {rows.length} →</ShowAllButton>}
 
       <FullScreenList open={fullOpen} onClose={() => setFullOpen(false)} title={view === 'slow' ? 'Slow moving' : 'Dead stock'} noun={noun} items={rows} sorts={SORTS}
