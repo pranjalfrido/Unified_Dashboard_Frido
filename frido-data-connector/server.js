@@ -61,6 +61,7 @@ import { chooseModel, OPUS, SONNET, allowsForcedTool } from './lib/modelChoice.j
 const FLOW_MODEL = 'claude-sonnet-4-6';
 import { detectFlow, preflightDenial, planMarkdown, resultMarkdown, parseSettingChange, classifyFollowUp, answerQuestion, phoneHints, isLiquidationTopic, ASK_LINE, ACK_LINE } from './lib/liquidationFlow.js';
 import { buildKnowledge, sectionsForTopics, TOPICS } from './lib/knowledgeSections.js';
+import { knowledgeTopics, loadKnowledgeDescription, loadKnowledge, withNotebookPointer } from './lib/notebook.js';   // analyst's notebook: no-ops unless NAVAI_NOTEBOOK=1
 import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseCheck.js';
 import { laneQuestion, parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
 import { checkToolSource } from './lib/metricRegistry.js';
@@ -111,7 +112,7 @@ const TOOL_DESCRIPTION = `Run a read-only command against Frido live data. Use f
 const KNOWLEDGE_FILES = { claude: CORE, map: readKnowledge('ENDPOINT_MAP.md'), playbook: readKnowledge('PULSE_PLAYBOOK.md'), metrics: readKnowledge('PULSE_METRICS.md') };
 const KB_CACHE = process.env.NAVAI_CACHE_TTL === '5m' ? { type: 'ephemeral' } : { type: 'ephemeral', ttl: '1h' };
 function buildSystemBlocks(userTexts) {
-  const kb = buildKnowledge(KNOWLEDGE_FILES, userTexts);
+  const kb = withNotebookPointer(buildKnowledge(KNOWLEDGE_FILES, userTexts));
   const head = `The assistant's name is NavAI. Refer to yourself only as NavAI, never as Pulse or Frido Pulse.
 
 You have access to the run_command tool which connects to Frido's live business data. NEVER answer business questions from memory — always use run_command to query live data first.
@@ -1187,8 +1188,8 @@ async function handleChat(req, res, inject = null) {
       },
     }, {
       name: 'load_knowledge',
-      description: 'Load the knowledge sections for a topic that the prompt says was left out (see "Knowledge not loaded"). Topics: ' + TOPICS.join(', ') + '. Returns the locked SQL / formulas for that topic. Not data: call it only when you need a formula or SQL that is not in your instructions.',
-      input_schema: { type: 'object', properties: { topics: { type: 'array', items: { type: 'string', enum: TOPICS } } }, required: ['topics'] },
+      description: loadKnowledgeDescription('Load the knowledge sections for a topic that the prompt says was left out (see "Knowledge not loaded"). Topics: ' + TOPICS.join(', ') + '. Returns the locked SQL / formulas for that topic. Not data: call it only when you need a formula or SQL that is not in your instructions.'),
+      input_schema: { type: 'object', properties: { topics: { type: 'array', items: { type: 'string', enum: knowledgeTopics(TOPICS) } } }, required: ['topics'] },
     }];
 
     if (flow) {
@@ -1408,7 +1409,7 @@ ${last.content}`;
           const doneTool = reusedHit || sqlStop ? () => {} : out.status(label);
           pendingTools.add(label);
           const work = (async () => sqlStop ? { ok: false, guard: true, text: sqlStop } : reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
-            ? { ok: true, text: sectionsForTopics(KNOWLEDGE_FILES, block.input?.topics) }
+            ? { ok: true, text: loadKnowledge(KNOWLEDGE_FILES, block.input?.topics) }
             : block.name === 'oos_loss'
             ? await executeOos(user, block.input, seenFormatted)
             : block.name === 'find_product'

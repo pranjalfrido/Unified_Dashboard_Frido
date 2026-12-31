@@ -1,0 +1,132 @@
+{
+  "_about": "Analyst's notebook: product families and the names people use for them. family = the business name; nicknames = short names / Hinglish / typos people type (from knowledge/glossary.json and lib/productMatch.js ALIASES / PHRASE_ALIASES); words = words that put a sub-category in the family (lowercase, all must appear); not = words that keep a sub-category out; codes = SKU-code families seen in the inventory files (FR-<code>-<size>); category = the SKU-master category. Business names only; no SKU-master item names, no numbers. A family groups sub-categories for analysis ('insoles', 'slippers'); the product match in code (lib/productMatch.js) stays the authority for what a question names.",
+  "families": [
+    {
+      "family": "Posture Corrector",
+      "category": "Orthotics",
+      "nicknames": ["opc", "posture corrector", "posture belt"],
+      "words": ["posture", "corrector"],
+      "not": ["pro", "seat", "chair"],
+      "codes": ["OPC"],
+      "note": "OPC = the SKU-code family FR-OPC-* (sub-category Orthotics Posture Corrector). Not the Pro and not the seat."
+    },
+    {
+      "family": "Posture Corrector Pro",
+      "category": "Orthotics",
+      "nicknames": ["pcp", "pc pro", "posture pro", "posture corrector pro"],
+      "words": ["posture", "corrector", "pro"],
+      "not": ["seat", "chair", "ultimate"],
+      "codes": ["OPPC"],
+      "note": "PCP / PC Pro / posture pro all mean this one (glossary). A code like FR-PCP-* does not exist: offer the real codes."
+    },
+    {
+      "family": "Nasal Strips",
+      "category": "Personal Care",
+      "nicknames": ["nasal strip", "nasal strips", "nose strip", "breathe strip"],
+      "words": ["nasal", "strip"],
+      "not": ["pro"],
+      "codes": ["NS"],
+      "note": "Nasal Strips and Nasal Strip Pro are two products; 'nasal strip' alone can mean either: ask or show both."
+    },
+    {
+      "family": "Nasal Strip Pro",
+      "category": "Personal Care",
+      "nicknames": ["nasal strip pro", "nsp"],
+      "words": ["nasal", "strip", "pro"],
+      "not": [],
+      "codes": ["NSP"]
+    },
+    {
+      "family": "Slippers",
+      "category": "Footwear",
+      "nicknames": ["slipper", "slippers", "chappal", "sleeper", "sliper", "slipr"],
+      "words": ["slipper"],
+      "not": [],
+      "codes": [],
+      "note": "'sleeper' / 'chappal' = slipper (lib/productMatch.js ALIASES). Puneri Chappal is a sandal-style product of its own."
+    },
+    {
+      "family": "Cloud Comfort Arch Support Slippers",
+      "category": "Footwear",
+      "nicknames": ["ccs", "cloud slippers", "cloud comfort slippers"],
+      "words": ["cloud", "comfort", "slipper"],
+      "not": [],
+      "codes": [],
+      "note": "CCS / cloud slippers (glossary). Combo packs are variants of the same family."
+    },
+    {
+      "family": "Insoles",
+      "category": "Insoles",
+      "nicknames": ["insole", "insoles", "insol", "inosle", "insloe"],
+      "words": ["insole"],
+      "not": [],
+      "codes": []
+    },
+    {
+      "family": "Cervical Pillow",
+      "category": "Pillows",
+      "nicknames": ["cervical pillow", "neck pillow"],
+      "words": ["cervical", "pillow"],
+      "not": ["cover"],
+      "codes": [],
+      "note": "'cervical pillow' = Ultimate Neck Contour Cervical Pillow (glossary). Pillow covers are the Covers category, not the pillow."
+    },
+    {
+      "family": "Seat & Coccyx Cushions",
+      "category": "Cushions",
+      "nicknames": ["seat cushion", "coccyx cushion", "cushion", "cusion", "cushon", "tailbone cushion"],
+      "words": ["seat", "cushion"],
+      "not": ["car", "bike", "cover"],
+      "codes": []
+    },
+    {
+      "family": "Car Cushions",
+      "category": "Cushions",
+      "nicknames": ["car cushion", "car backrest", "car seat cushion", "car combo"],
+      "words": ["car", "cushion"],
+      "not": ["cover"],
+      "codes": []
+    },
+    {
+      "family": "Ergo Chairs",
+      "category": "Ergo Furniture",
+      "nicknames": ["chair", "ergo chair", "office chair", "gaming chair"],
+      "words": ["chair"],
+      "not": ["massage", "floor"],
+      "codes": []
+    },
+    {
+      "family": "Standing Desks",
+      "category": "Ergo Furniture",
+      "nicknames": ["standing desk", "desk"],
+      "words": ["desk"],
+      "not": [],
+      "codes": []
+    },
+    {
+      "family": "Barefoot Shoes",
+      "category": "Footwear",
+      "nicknames": ["barefoot", "barefoot shoes"],
+      "words": ["barefoot"],
+      "not": [],
+      "codes": []
+    },
+    {
+      "family": "Socks",
+      "category": "Footwear",
+      "nicknames": ["socks", "sock"],
+      "words": ["socks"],
+      "not": [],
+      "codes": []
+    },
+    {
+      "family": "Wheelchairs",
+      "category": "Mobility",
+      "nicknames": ["wheelchair", "wheel chair", "commode wheelchair"],
+      "words": ["wheelchair"],
+      "not": [],
+      "codes": [],
+      "note": "The Mobility category (wheelchairs) is not the same as the Mobility D2C sub-channel: see trap mobility_word."
+    }
+  ]
+}
