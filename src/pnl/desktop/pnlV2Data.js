@@ -35,7 +35,10 @@ export function bridgeSteps({ gross, returnRev, net, kpi, prev, prevGross, flags
   const breakdownTip = level => {
     const m = offlinePnl?.costBreakdown?.[level]
     if (!m || !Object.keys(m).length) return null
-    const rows = Object.entries(m).filter(([, v]) => v !== 0).map(([label, value]) => ({ label, value }))
+    // Same denominator as each cost bar's own "X% of net" badge (k.cm1NetCovered, falling back to
+    // net) — so a breakdown row's % matches the % the surrounding tiles already show.
+    const base = k.cm1NetCovered || net
+    const rows = Object.entries(m).filter(([, v]) => v !== 0).map(([label, value]) => ({ label, value, pct: base > 0 ? Math.abs(value) / base * 100 : null }))
     return rows.length ? rows : null
   }
   costStep('cogs', 'COGS', k.cogs, k.cogsPct, 'cogs')
@@ -47,11 +50,15 @@ export function bridgeSteps({ gross, returnRev, net, kpi, prev, prevGross, flags
   // Offline extra levels: CM2 (Performance Mktg) → CM3 (Brand Mktg + Expo) → EBITDA (fixed costs)
   if (offlinePnl && has(offlinePnl.cm2)) {
     if (offlinePnl.cm2Costs > 0 || has(offlinePnl.cm2)) costStep('offCm2Costs', 'Performance Mktg', offlinePnl.cm2Costs, offlinePnl.cm2Costs > 0 && k.cm1 > 0 ? offlinePnl.cm2Costs / (k.cm1NetCovered || net) * 100 : null, null, breakdownTip('cm2'))
-    totalStep('offCm2', 'CM2', offlinePnl.cm2, offlinePnl.cm2Pct, null, [{ label: 'CM1', value: k.cm1 }, { label: '− Performance Mktg', value: -(offlinePnl.cm2Costs || 0) }, { label: '= CM2', value: offlinePnl.cm2, bold: true }])
+    // Same denominator as each level's own % badge (k.cm1NetCovered falling back to net) — cost
+    // rows show the positive magnitude since the row's own '−'/'=' label already carries the sign.
+    const totBase = k.cm1NetCovered || net
+    const totPct = v => totBase > 0 ? Math.abs(v) / totBase * 100 : null
+    totalStep('offCm2', 'CM2', offlinePnl.cm2, offlinePnl.cm2Pct, null, [{ label: 'CM1', value: k.cm1, pct: totPct(k.cm1) }, { label: '− Performance Mktg', value: -(offlinePnl.cm2Costs || 0), pct: totPct(offlinePnl.cm2Costs) }, { label: '= CM2', value: offlinePnl.cm2, pct: totPct(offlinePnl.cm2), bold: true }])
     if (offlinePnl.cm3Costs > 0 || has(offlinePnl.cm3)) costStep('offCm3Costs', 'Brand & Expo', offlinePnl.cm3Costs, offlinePnl.cm3Costs > 0 && k.cm1 > 0 ? offlinePnl.cm3Costs / (k.cm1NetCovered || net) * 100 : null, null, breakdownTip('cm3'))
-    totalStep('offCm3', 'CM3', offlinePnl.cm3, offlinePnl.cm3Pct, null, [{ label: 'CM2', value: offlinePnl.cm2 }, { label: '− Brand & Expo', value: -(offlinePnl.cm3Costs || 0) }, { label: '= CM3', value: offlinePnl.cm3, bold: true }])
+    totalStep('offCm3', 'CM3', offlinePnl.cm3, offlinePnl.cm3Pct, null, [{ label: 'CM2', value: offlinePnl.cm2, pct: totPct(offlinePnl.cm2) }, { label: '− Brand & Expo', value: -(offlinePnl.cm3Costs || 0), pct: totPct(offlinePnl.cm3Costs) }, { label: '= CM3', value: offlinePnl.cm3, pct: totPct(offlinePnl.cm3), bold: true }])
     if (offlinePnl.ebitdaCosts > 0 || has(offlinePnl.ebitda)) costStep('offEbitdaCosts', 'Fixed costs', offlinePnl.ebitdaCosts, offlinePnl.ebitdaCosts > 0 && k.cm1 > 0 ? offlinePnl.ebitdaCosts / (k.cm1NetCovered || net) * 100 : null, null, breakdownTip('ebitda'))
-    totalStep('offEbitda', 'EBITDA', offlinePnl.ebitda, offlinePnl.ebitdaPct, null, [{ label: 'CM3', value: offlinePnl.cm3 }, { label: '− Fixed costs', value: -(offlinePnl.ebitdaCosts || 0) }, { label: '= EBITDA', value: offlinePnl.ebitda, bold: true }])
+    totalStep('offEbitda', 'EBITDA', offlinePnl.ebitda, offlinePnl.ebitdaPct, null, [{ label: 'CM3', value: offlinePnl.cm3, pct: totPct(offlinePnl.cm3) }, { label: '− Fixed costs', value: -(offlinePnl.ebitdaCosts || 0), pct: totPct(offlinePnl.ebitdaCosts) }, { label: '= EBITDA', value: offlinePnl.ebitda, pct: totPct(offlinePnl.ebitda), bold: true }])
   }
   return steps
 }

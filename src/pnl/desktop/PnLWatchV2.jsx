@@ -11,6 +11,8 @@ import { matrixPoints } from '../../responsive/marginMatrixPoints.js'
 import { axisFor } from '../../shell/axisRule.js'
 import { useBoxSize } from '../../shell/useBoxSize.js'
 import EdgeArrow from '../../shell/EdgeArrow.jsx'
+import { authFetch } from '../../authFetch.js'
+import { getCogsForRange } from '../pnlUtils.js'
 
 // P&L desktop revamp, P1: "Where is margin leaking?" — the watchlist as a table (WatchlistV2) and the
 // margin matrix + biggest fixes pair (MatrixFixesV2). Purely presentational: the rule engine is
@@ -202,6 +204,58 @@ const pc = v => (v != null ? `${v.toFixed(1)}%` : '—')
 const FX_TOP = 10
 const dragTag = r => ((r.sndPct || 0) > (r.cogsPct || 0) * 0.5 ? 'S&D' : 'COGS')
 
+// "Biggest fixes" invoice-level export (Offline Sales only — see PnLChannelTabV2.jsx's
+// invoiceExport, built only when tab === 'offline'). Manager's ask: the one Export button on
+// this popup should give the individual orders behind these products, not a per-product
+// summary — for whatever date range is currently selected on the page (invoiceExport.startDate/
+// endDate, the same range the rest of the page is showing). Fetches api/bq's offline_invoice
+// phase lazily (one row per OrderId × SKU line, not loaded on page load), keeps only the SKUs
+// whose SubCategory is one of the "Biggest fixes" products, and computes the same COGS/S&D/CM1
+// a line at a time as the rest of this file does for a whole product (getCogsForRange's
+// month-aware per-unit rate; invoiceExport.sndBySku's SKU-wide total ÷ that SKU's own total
+// units across the exported lines, same per-unit-rate convention OfflinePartyTable uses, valid
+// because a SKU belongs to exactly one SubCategory).
+async function buildInvoiceLevelExport({ invoiceExport, productNames }) {
+  const { startDate, endDate, sndBySku, cogsMonthlyMap } = invoiceExport
+  const res = await authFetch(`${import.meta.env.VITE_API_URL || ''}/api/bq`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ start: startDate, end: endDate, phase: 'offline_invoice' }),
+  })
+  if (!res.ok) throw new Error('invoice fetch failed')
+  const data = await res.json()
+  const wantedProducts = new Set(productNames)
+  const lines = (data?.offline?.invoiceLines || []).filter(l => wantedProducts.has(l.subCategory))
+  // SKU-wide S&D total ÷ that SKU's own total units across these exported lines — a true
+  // per-unit rate, same derivation OfflinePartyTable's sndPerUnitBySku uses.
+  const unitsBySku = {}
+  lines.forEach(l => { unitsBySku[l.sku] = (unitsBySku[l.sku] || 0) + (l.units || 0) })
+  const sndPerUnitBySku = {}
+  Object.entries(sndBySku || {}).forEach(([sku, total]) => {
+    const u = unitsBySku[sku]
+    if (u > 0) sndPerUnitBySku[sku] = total / u
+  })
+  const rows = lines.map(l => {
+    const asp = l.units > 0 ? l.rev / l.units : 0
+    const { totalCogs } = getCogsForRange({ sku: l.sku, units: l.units, startDate, endDate, cogsMonthlyMap, asp })
+    const sndPerUnit = sndPerUnitBySku[l.sku]
+    const snd = sndPerUnit != null ? sndPerUnit * l.units : null
+    const gm = l.excRev - totalCogs
+    const cm1 = snd != null ? gm - snd : null
+    return {
+      'Order ID': l.orderId, Date: l.date, 'Sub-channel': l.subChannel, Party: l.party, SKU: l.sku,
+      Category: l.category, 'Sub-category': l.subCategory, Units: l.units,
+      'Revenue (incl. GST)': Math.round(l.rev), 'Revenue (exc. GST)': Math.round(l.excRev),
+      'Credit note (incl. GST)': Math.round(l.cnRev || 0),
+      'COGS ₹': Math.round(totalCogs), 'COGS %': l.excRev > 0 ? +((totalCogs / l.excRev) * 100).toFixed(1) : '',
+      'GM ₹': Math.round(gm), 'GM %': l.excRev > 0 ? +((gm / l.excRev) * 100).toFixed(1) : '',
+      'S&D ₹': snd != null ? Math.round(snd) : '', 'S&D %': snd != null && l.excRev > 0 ? +((snd / l.excRev) * 100).toFixed(1) : '',
+      'CM1 ₹': cm1 != null ? Math.round(cm1) : '', 'CM1 %': cm1 != null && l.excRev > 0 ? +((cm1 / l.excRev) * 100).toFixed(1) : '',
+    }
+  })
+  const headers = rows.length ? Object.keys(rows[0]) : ['Order ID', 'Date', 'Sub-channel', 'Party', 'SKU', 'Category', 'Sub-category', 'Units', 'Revenue (incl. GST)', 'Revenue (exc. GST)', 'Credit note (incl. GST)', 'COGS ₹', 'COGS %', 'GM ₹', 'GM %', 'S&D ₹', 'S&D %', 'CM1 ₹', 'CM1 %']
+  return { headers, rows: rows.map(r => headers.map(h => r[h] ?? '')) }
+}
+
 export function MatrixFixesV2({ m }) {
   const fxAll = useViewAll()
   const mg = m?.margin
@@ -253,7 +307,18 @@ export function MatrixFixesV2({ m }) {
             { key: 'cogs', label: 'COGS %', num: true, value: x => x.row.cogsPct, render: x => pc(x.row.cogsPct), text: x => pc(x.row.cogsPct) },
             { key: 'drag', label: 'Biggest drag', value: x => dragTag(x.row), render: x => dragTag(x.row) },
             { key: 'gap', label: `₹ below the ${bar}% bar`, num: true, value: x => x.impact, render: x => fxFmt(x.impact), text: x => fxFmt(x.impact) },
-          ]} />}
+          ]}
+          {...(m.invoiceExport ? {
+            exportGet: () => buildInvoiceLevelExport({ invoiceExport: m.invoiceExport, productNames: items.map(x => x.row.sc) }),
+            exportLabel: 'Export (invoice level)',
+            exportOnlyFormat: 'xlsx',
+            // downloadXlsx only swaps a trailing .csv for .xlsx — a bare name (every other
+            // ViewAllModal fileName="pnl_..." here has no extension) would save with none at
+            // all, so this one spells out .xlsx itself; also carries the exact range this
+            // export was run for (not just today's date), since it may be opened long after.
+            fileName: `pnl_biggest_fixes_invoice_level_${m.invoiceExport.startDate}_to_${m.invoiceExport.endDate}.xlsx`,
+          } : {})}
+          />}
           <p className="foot">Orange tag = the cost line dragging CM1 down most.{m.onSimulate ? ` Simulate opens ${simTitle === 'Simulate' ? 'the simulator' : `the ${simTitle}`} on that product.` : ''}</p>
         </div>
       </div>
