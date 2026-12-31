@@ -14,7 +14,7 @@
 import { ratingOf, feedbackEntry } from './feedback.js';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
-import { onboardOn, welcomeText } from './waOnboard.js';
+import { onboardOn, welcomeText, noQuestion, withTip } from './waOnboard.js';
 import { labelsOn, LABEL_LINE } from './answerLabel.js';
 import { auditOn, auditEntry } from './auditLog.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
@@ -148,12 +148,14 @@ export function createWhatsApp(deps = {}) {
     if (m.text == null || !String(m.text).trim()) { await meta.text(m.from, NON_TEXT); return L({ email, allowed: true, status: 'non_text' }); }
     let q = String(m.text).trim();
     if (RESET.test(q)) { store.reset(e164); await meta.text(m.from, RESET_DONE); return L({ email, allowed: true, status: 'reset' }); }
-    // onboarding (NAVAI_ONBOARD=1 only, lib/waOnboard.js): a number's first message gets a welcome + 5 examples from its own tabs;
-    // "help" / "hi" / "menu" show the same list instead of the quick-question menu. Off: the two lines above / below, unchanged.
+    // onboarding (NAVAI_ONBOARD=1 only, lib/waOnboard.js): "help" / "hi" / "menu", or a first message with no question in it,
+    // get the welcome + 5 examples from the person's own tabs instead of the quick-question menu. A first message that IS a
+    // question is answered first; the answer ends with one line "Tip: type help for examples". Off: unchanged.
+    let tipAfter = false;
     if (onboard) {
       const first = store.firstContact(e164);
-      if (GREETING.test(q)) { await meta.text(m.from, welcomeText({ name: who.user?.name, access: who.access, first })); return L({ email, allowed: true, status: first ? 'welcome' : 'help' }); }
-      if (first) await meta.text(m.from, welcomeText({ name: who.user?.name, access: who.access, first: true }));
+      if (GREETING.test(q) || (first && noQuestion(q))) { await meta.text(m.from, welcomeText({ name: who.user?.name, access: who.access, first })); return L({ email, allowed: true, status: first ? 'welcome' : 'help' }); }
+      tipAfter = first;
     }
     if (GREETING.test(q)) { await meta.interactive(m.from, menuMessage({ pnl: hasPnl(who.access) })); return L({ email, allowed: true, status: 'menu' }); }
     const lay = LAYOUT.exec(q);
@@ -198,7 +200,8 @@ export function createWhatsApp(deps = {}) {
     const fus = waNext && Array.isArray(r.followUps) ? r.followUps.filter(f => f && f.q && f.label).slice(0, 2) : [];
     lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q, followUps: fus });
     if (lastAns.size > 2000) lastAns.delete(lastAns.keys().next().value);
-    const sent = await meta.text(m.from, fus.length ? `${wa.text}\n\n${nextLine(fus)}` : wa.text);
+    const body = fus.length ? `${wa.text}\n\n${nextLine(fus)}` : wa.text;
+    const sent = await meta.text(m.from, tipAfter ? withTip(body) : body);
     if (sent?.id) { sentAns.set(sent.id, { q, markdown: r.text, lane, ms: now() - t0 }); if (sentAns.size > 4000) sentAns.delete(sentAns.keys().next().value); }
     { const la = lastAns.get(e164); if (la) { la.lane = lane; la.ms = now() - t0; } }
     store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });

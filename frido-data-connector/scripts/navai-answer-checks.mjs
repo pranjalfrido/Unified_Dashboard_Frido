@@ -13,3 +13,11 @@ export function genericCauses(text) {
   return sentences(text).filter(s => GENERIC_CAUSE.test(s) && !CANT_TELL.test(s));
 }
 export const noGenericCauses = text => genericCauses(text).length === 0;
+
+// WhatsApp warning count (canary fix 6, 31 Dec 2026): only WARNING LINES count — a line that starts with ⚠️ (after any list
+// number / bullet / italics). An inline ⚠️ flag inside a table row or a ranked line ("3. FR-X ⚠️ 2 days") is not a warning line.
+export const WARNING_LINE = /^\s*(?:\d{1,3}\.\s+|[-•·]\s+)?_?\*?⚠️/u;
+export const warningLines = text => String(text ?? '').split('\n').filter(l => WARNING_LINE.test(l)).length;
+// the "help" list must offer a "why" question (the why engine): the old quick menu said "Why did X change", the onboarding
+// list says "Why did <channel> sales change last week?"
+export const menuHasWhy = text => /\bWhy did (?:X|[A-Z][\w&]*(?: [\w&]+)?) (?:sales )?change\b/.test(String(text ?? ''));

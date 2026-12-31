@@ -5,7 +5,11 @@
 const TTL = 2 * 60 * 60 * 1000;
 const last = new Map();
 export function _clearExplain() { last.clear(); }
-const keyOf = user => `${String(user?.email || 'anon').toLowerCase()}|${user?.channel || 'dashboard'}`;
+import { createHash } from 'node:crypto';
+// one record per CONVERSATION: person + channel + the chat's user messages up to and including the answered question
+// (fix 31 Dec 2026: keyed by person only, a second chat's answer was explained instead of this chat's)
+const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+export const convKey = (user, userTexts = []) => createHash('sha256').update([String(user?.email || 'anon').toLowerCase(), user?.channel || 'dashboard', ...userTexts.map(norm)].join('\u0001')).digest('hex').slice(0, 32);
 
 const PATH_WORDS = {
   fast_lane: { how: 'read straight from the dashboard snapshot (refreshed hourly), no AI', src: 'the Sales / Overview pages' },
@@ -18,18 +22,21 @@ const PATH_WORDS = {
   agent: { how: 'the AI analyst read the dashboard pages / tools listed below and wrote the answer; every number was checked against what the tools returned', src: '' },
 };
 
-export function remember(user, rec, now = Date.now()) {
+// conv = the chat's user messages up to and including rec.question
+export function remember(user, rec, now = Date.now(), conv = [rec?.question]) {
   if (!rec || !rec.question) return;
-  last.set(keyOf(user), { ...rec, at: now });
+  last.set(convKey(user, conv), { ...rec, at: now });
   if (last.size > 5000) last.delete(last.keys().next().value);
 }
-export function recall(user, now = Date.now()) {
-  const r = last.get(keyOf(user));
+// conv = the chat's user messages BEFORE "how did you calculate this?" (so the last one is the answered question)
+export function recall(user, now = Date.now(), conv = []) {
+  if (!conv.length) return null;
+  const r = last.get(convKey(user, conv));
   return r && now - r.at < TTL ? r : null;
 }
 
 export function explainText(rec) {
-  if (!rec) return "I don't have a recent answer to explain. Ask your question again and then ask \"how did you calculate this?\".";
+  if (!rec) return "I don't have the details of an earlier answer in this chat. Ask your question again here, then ask \"how did you calculate this?\".";
   const p = PATH_WORDS[rec.path] || PATH_WORDS.agent;
   const lines = [`For "${String(rec.question).slice(0, 140)}":`];
   lines.push(`• How: ${rec.method || p.how}.`);

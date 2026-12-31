@@ -17,6 +17,8 @@ const HI = [
   ['नेज़ल', 'nasal'], ['नेजल', 'nasal'], ['स्ट्रिप', 'strip'], ['प्रो', 'pro'], ['पोस्चर', 'posture'], ['करेक्टर', 'corrector'], ['तकिया', 'pillow'], ['चप्पल', 'slipper'],
   ['रेवेन्यू', 'revenue'], ['यूनिट्स', 'units'], ['यूनिट', 'units'], ['महीनों', 'mahino'], ['ट्रेंड', 'trend'], ['टॉप', 'top'], ['मार्जिन', 'margin'], ['मार्जन', 'margin'], ['पीसीपी', 'pcp'], ['ओपीसी', 'opc'], ['कॉस्ट', 'cost'], ['प्रॉफिट', 'profit'], ['सीएम2', 'cm2'], ['रोस', 'roas'], ['आरटीओ', 'rto'], ['डीआरआर', 'drr'],
 ];
+// longest words first, so a short word ("तक") never cuts inside a longer one ("तकिया")
+const HI_LONGEST_FIRST = HI.slice().sort((a, b) => b[0].length - a[0].length);
 const HI_DIGITS = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
 export const DEVANAGARI = /[\u0900-\u097F]/;
 
@@ -68,7 +70,7 @@ export function normalize(raw = '') {
   const hadHindi = DEVANAGARI.test(text);
   if (hadHindi) {
     text = text.replace(/[०-९]/g, d => HI_DIGITS[d]);
-    for (const [h, r] of HI) text = text.split(h).join(` ${r} `);
+    for (const [h, r] of HI_LONGEST_FIRST) text = text.split(h).join(` ${r} `);
     text = text.replace(/[\u0900-\u097F]+/g, ' ');
   }
   text = text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();

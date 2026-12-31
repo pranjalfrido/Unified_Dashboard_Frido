@@ -22,7 +22,11 @@ const EXAMPLES = [
 
 const allowed = (user, area) => !user || user.access === undefined || user.access?.isAdmin || AREAS[area]?.ok(user);
 
+// a "why" question is always added for anyone with Sales (the why engine answers it), after the n examples
+const WHY_EXAMPLE = 'Why did Amazon sales change last week?';
+
 export function examplesFor(user, n = 5) {
+  const why = allowed(user, 'sales');
   const seen = new Set(), out = [];
   for (const [area, q] of EXAMPLES) {
     if (out.length >= n) break;
@@ -31,6 +35,7 @@ export function examplesFor(user, n = 5) {
   }
   // fill with more questions from areas already allowed
   for (const [area, q] of EXAMPLES) { if (out.length >= n) break; if (allowed(user, area) && !out.includes(q)) out.push(q); }
+  if (why) out.push(WHY_EXAMPLE);
   return out;
 }
 

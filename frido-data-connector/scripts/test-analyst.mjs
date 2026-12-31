@@ -6,7 +6,8 @@
 // user names the tab that would add more, and the series + answer caches never leak from an admin to that user.
 import { buildCatalog } from '../lib/productMatch.js';
 import { understand } from '../lib/understand/index.js';
-import { runAnalyst, analystTask, familyOf, analystOn, _clearAnalystMemo } from '../lib/analyst/engine.js';
+import { runAnalyst, analystTask, familyOf, analystOn, _clearAnalystMemo, strongAnalysis } from '../lib/analyst/engine.js';
+import { dropFamilyClarify } from '../lib/understand/step.js';
 import { getSeries, accessKey, _clearSeriesCache, _seriesCacheKeys, maySeries, allowedSeries } from '../lib/analyst/series.js';
 import { wantsProductWindows } from '../lib/productWindows.js';
 import { gateQuestion } from '../lib/permGate.js';
@@ -202,6 +203,42 @@ ok(!big.ok && /400 days/.test(big.missing), 'sales series capped at 400 days');
 }
 
 ok(answerLabel({ path: 'analyst', text: 'x\n\n_Analysis · m · Source: Sales_', fast: true }) === null && answerLabel({ path: 'understanding', text: 'Hi!', fast: true }) === null, 'labels (NAVAI_LABELS) skip analyst answers (own line) and understanding replies');
+
+// ── canary fixes 2 + 3 (31 Dec 2026) ─────────────────────────────────────────────────────────────
+{
+  // 2. a family in an analysis question: no "which one?", the whole family, products covered listed in one line
+  const famCat = buildCatalog([
+    ...R('Cloud Comfort Slippers', 'Footwear', 'FR-CCS-7'), ...R('Cloud Comfort Slippers Combo', 'Footwear', 'FR-CCSC-7'), ...R('Cloud Comfort Arch Support Slippers', 'Footwear', 'FR-CCAS-7'),
+    ...R('Arch Sports Insole', 'Insoles', 'FR-ASI-M'), ...R('Arch Support Insoles', 'Insoles', 'FR-ASU-M'), ...R('Dual Gel Insoles', 'Insoles', 'FR-DGI-M'),
+  ]);
+  const famNames = { products: famCat.products.map(p => ({ sub: p.sub, category: p.category })), categories: ['Footwear', 'Insoles'] };
+  const UF = q => understand(q, { now, names: famNames, catalog: famCat });
+  for (const q of ['is slipper demand seasonal?', 'which channel grew fastest for insoles last quarter']) {
+    const r = UF(q);
+    ok(r.clarify?.field === 'products' && r.families.length, `family reading would ask "which one?" before the fix: ${q}`, JSON.stringify(r.clarify));
+    dropFamilyClarify(r, q);
+    ok(!r.clarify && r.products.length === 3, `analysis question about a family → whole family, no clarify: ${q}`, JSON.stringify({ c: r.clarify, p: r.products }));
+    const out = await runAnalyst(q, { user: admin, reading: r, today, providers, now: now.getTime() });
+    ok(out?.text && /^Covers 3 products: /m.test(out.text) && out.text.split('\n').filter(l => /^Covers /.test(l)).length === 1, `one "Covers N products" line: ${q}`, out?.text || JSON.stringify(out));
+  }
+  // a non-analysis family question still asks
+  const plain = UF('slipper sales on amazon last month'); dropFamilyClarify(plain, 'slipper sales on amazon last month');
+  ok(plain.clarify?.field === 'products', 'plain lookup about a family still asks "which one?"', JSON.stringify(plain.clarify));
+  // a family that is itself unclear (nothing matched) still asks
+  const unk = UF('is zebra blanket demand seasonal?'); dropFamilyClarify(unk, 'is zebra blanket demand seasonal?');
+  ok(!unk.families.length ? true : !!unk.clarify, 'unknown family keeps its question', JSON.stringify(unk.clarify));
+}
+{
+  // 3. analysis ahead of the lanes only when it clearly asks for analysis
+  for (const q of ['how many days did nasal strip pro stay out of stock in the last 90 days?', 'is slipper demand seasonal?', 'did higher ad spend in Dec actually bring more D2C sales?', 'how has D2C revenue trended month by month this year?'])
+    ok(strongAnalysis(q), `strong analysis (runs ahead of stock / P&L lanes): ${q}`, analystTask(q));
+  for (const q of ['why did Myntra slow in Nov', 'which channel grew fastest for insoles last quarter', 'nasal strip pro stock', 'D2C CM2 last month', 'D2C revenue last 7 days', 'last 180 days best sales window of nasal strip atleast of 7 days', 'pcp sales on amazon last month'])
+    ok(!strongAnalysis(q), `not strong (existing lane / late analyst): ${q}`, analystTask(q));
+  // relationship: ads vs sales by day AND by week, not the P&L card
+  const a = answered.A15;
+  ok(a && /by day and by week/.test(a.meta.method) && (a.text.match(/^Week of /gm) || []).length >= 3, 'relationship shows weekly spend vs sales lines', a?.text);
+  ok(a && !/CM2|CM1|Gross margin/.test(a.text), 'relationship answer is not a P&L card', a?.text);
+}
 
 console.log(`test-analyst: ${n - bad}/${n} passed (${Object.keys(answered).length} answered in code)`);
 process.exit(bad ? 1 : 0);

@@ -17,17 +17,17 @@ ok(onboardOn({}) === false && onboardOn({ NAVAI_ONBOARD: '1' }) === true, 'NAVAI
 
 // ── examples per person ──
 const si = examplesFor({ isAdmin: false, tabs: TABS });
-ok(si.length === 5, `Sales + Inventory user: 5 examples (${si.length}): ${si.join(' | ')}`);
+ok(si.length === 6 && /^Why did D2C sales change last week\?$/.test(si[5]), `Sales + Inventory user: 5 examples + a "why" example (${si.length}): ${si.join(' | ')}`);
 ok(si.every(q => !BLOCKED_WORDS.test(q)), `Sales + Inventory user: no P&L / Ads / Logistics / Customer example: ${si.join(' | ')}`);
 const siUser = { email: 'x', access: normaliseAccess({ isAdmin: false, tabs: TABS }) };
 ok(si.every(q => !gateQuestion(siUser, q, null)), 'Sales + Inventory user: every example passes the permission gate');
 ok(si.some(q => /D2C/.test(q)) && si.some(q => /stock|SKU/i.test(q)) && si.some(q => /allocation/i.test(q)), `Sales + Inventory user: sales, stock and allocation examples: ${si.join(' | ')}`);
 const admin = examplesFor({ isAdmin: true, tabs: [] });
-ok(admin.length === 5 && admin.some(q => /P&L/.test(q)) && admin.some(q => /ad spend/i.test(q)), `admin: P&L and Ads examples: ${admin.join(' | ')}`);
+ok(admin.length === 6 && admin.some(q => /^Why did /.test(q)) && admin.some(q => /P&L/.test(q)) && admin.some(q => /ad spend/i.test(q)), `admin: P&L and Ads examples: ${admin.join(' | ')}`);
 const amazonOnly = examplesFor({ isAdmin: false, tabs: ['ask', 'sales:amazon'] });
 ok(amazonOnly.length >= 3 && amazonOnly.every(q => !/D2C/.test(q)) && amazonOnly.some(q => /Amazon/.test(q)), `Amazon-only user: Amazon examples, never D2C: ${amazonOnly.join(' | ')}`);
 const invOnly = examplesFor({ isAdmin: false, tabs: ['ask', 'inventory'] });
-ok(invOnly.length >= 2 && invOnly.every(q => !/revenue|sales|products by units|return %/i.test(q)), `Inventory-only user: no sales example: ${invOnly.join(' | ')}`);
+ok(invOnly.length >= 2 && invOnly.every(q => !/revenue|sales|products by units|return %|^Why did/i.test(q)), `Inventory-only user: no sales example: ${invOnly.join(' | ')}`);
 const pnlUser = examplesFor({ isAdmin: false, tabs: ['ask', 'pnl:shopify', 'logistics'] });
 ok(pnlUser.some(q => /P&L/.test(q)) && pnlUser.some(q => /RTO|NDR/.test(q)), `P&L + Logistics user: P&L and logistics examples: ${pnlUser.join(' | ')}`);
 for (const [name, acc] of [['amazon-only', { tabs: ['ask', 'sales:amazon'] }], ['inventory-only', { tabs: ['ask', 'inventory'] }], ['pnl+logistics', { tabs: ['ask', 'pnl:shopify', 'logistics'] }]]) {
@@ -59,10 +59,22 @@ function wa(flag) {
   ok(p.messages.length === 1 && !/Welcome/.test(p.messages[0].text) && si.every(q => p.messages[0].text.includes(q)) && p.status === 'help', `on: "help" → the same list (${p.status})`);
   p = await w.preview({ phone: '+919800000501', text: 'D2C gross revenue yesterday' });
   ok(p.messages.length === 1 && /₹1\.00 Cr/.test(p.messages[0].text) && !/Welcome/.test(p.messages[0].text), 'on: a later question is answered, no welcome again');
-  // a new number whose first message is a question: welcome first, then the answer
+  // a new number whose first message is a question: the answer first (headline on line 1), then ONE tip line, no welcome
   p = await w.preview({ phone: '+919800000502', text: 'D2C gross revenue yesterday' });
-  ok(p.messages.length === 2 && /^Welcome to NavAI/.test(p.messages[0].text) && /₹1\.00 Cr/.test(p.messages[1].text), `on: first message a question → welcome, then the answer (${p.messages.length} messages)`);
+  ok(p.messages.length === 1 && /^\*D2C gross revenue yesterday was ₹1\.00 Cr\*/.test(p.messages[0].text) && !/Welcome/.test(p.messages[0].text) && /\n\nTip: type help for examples$/.test(p.messages[0].text), `on: first message a question → answer first, tip line last (${p.messages.length} messages): ${p.messages[0]?.text}`);
   ok(answered.length === 2, 'on: both questions reached the answer pipeline');
+  // the tip is only on the first answer
+  p = await w.preview({ phone: '+919800000502', text: 'D2C gross revenue yesterday' });
+  ok(!/Tip: type help/.test(p.messages[0].text), 'on: the second answer has no tip');
+  // a first message with no question ("ok", "thanks", an emoji) → the welcome
+  for (const [ph, t] of [['+919800000505', 'ok'], ['+919800000506', 'thanks'], ['+919800000507', '👍🏽'], ['+919800000508', 'Namaste']]) {
+    p = await w.preview({ phone: ph, text: t });
+    ok(p.messages.length === 1 && /^Welcome to NavAI/.test(p.messages[0].text) && p.status === 'welcome', `on: first message "${t}" (no question) → welcome (${p.status})`);
+  }
+  ok(answered.length === 3, 'on: no-question messages never reach the answer pipeline');
+  // help lists a "why" example
+  p = await w.preview({ phone: '+919800000502', text: 'help' });
+  ok(/\d\. Why did D2C sales change last week\?/.test(p.messages[0].text), 'on: help lists a "why" example');
   ok(sent.length === 0, 'preview never sends through the real client');
 }
 {

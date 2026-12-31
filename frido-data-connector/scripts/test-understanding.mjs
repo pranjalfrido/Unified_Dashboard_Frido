@@ -221,7 +221,7 @@ if (process.env.WRITE_SAMPLE) {
   const salesInv = { name: 'Test User', access: { isAdmin: false, tabs: ['ask', 'sales:all', 'inventory', 'inventory:allocation'] } };
   const admin = { access: { isAdmin: true } };
   const ex = examplesFor(salesInv, 8).join(' | ');
-  ok(examplesFor(salesInv).length === 5 && !/CM2|ROAS|Ad spend|courier|Repeat rate|Cost per unit/i.test(ex), '6k help menu for Sales+Inventory never offers P&L / Ads / Logistics / Customer questions', ex);
+  ok(examplesFor(salesInv).length === 6 && examplesFor(salesInv)[5] === 'Why did Amazon sales change last week?' && !examplesFor({ access: { isAdmin: false, tabs: ['ask', 'inventory'] } }).some(q => /^Why/.test(q)) && !/CM2|ROAS|Ad spend|courier|Repeat rate|Cost per unit/i.test(ex), '6k help menu: 5 examples + a why example (Sales users only); Sales+Inventory never offers P&L / Ads / Logistics / Customer questions', ex);
   ok(/CM2|ROAS/.test(examplesFor(admin, 13).join(' ')), '6l admin menu includes everything');
   const g = nonDataReply('greeting', salesInv);
   ok(/^Hi Test!/.test(g.text) && !/₹|\d+%/.test(g.text), '6m greeting by name, no numbers', g.text);

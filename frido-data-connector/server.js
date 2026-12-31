@@ -87,10 +87,11 @@ import { contextUserTexts } from './lib/chatContext.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
+import { laneText } from './lib/understand/laneText.js';
 import { understand } from './lib/understand/index.js';
 import { remember, recall, explainText, EXPLAIN_LAST } from './lib/explain.js';
 import { targetAnswer } from './lib/targets.js';
-import { analystOn, analystTask, runAnalyst } from './lib/analyst/engine.js';
+import { analystOn, analystTask, runAnalyst, strongAnalysis } from './lib/analyst/engine.js';
 import { makeProviders, analystCap } from './lib/analyst/providers.js';
 import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
@@ -787,6 +788,17 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // a reply to a numbered clarification ("2", "pro", "both") becomes the full question with the picked option (Batch B item 3)
     const picked = resolveClarifyReply(messages);
     if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); }
+    // Devanagari / Hinglish sales words → the text the lanes read (NAVAI_UNDERSTAND=1 only; lib/understand/laneText.js)
+    if (understandOn()) {
+      let n = 0;
+      for (let i = 0; i < messages.length; i++) {
+        const m = messages[i];
+        if (m?.role !== 'user' || typeof (m.content ?? m.text) !== 'string') continue;
+        const lt = laneText(m.content ?? m.text);
+        if (lt.changed) { messages[i] = { ...m, content: lt.text, text: lt.text }; n++; }
+      }
+      if (n) T.set('lane_text', n);
+    }
     const lastUserMsg = String(messages[messages.length - 1]?.content ?? messages[messages.length - 1]?.text ?? '');
     // Model choice (lib/modelChoice.js): Sonnet by default; Opus for planning, file reasoning, and the number-check retry below.
     const lastAttached = Array.isArray(messages[messages.length - 1]?.attachments) ? messages[messages.length - 1].attachments : [];
@@ -809,6 +821,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // one ₹ unit rule on every answer, every channel (lib/format.js canonicalRupees, Batch A item 7)
     // Batch B: up to 3 suggested next questions (chips on the Ask page, reply buttons on WhatsApp) and one "Assuming: …" line
     // when NavAI filled in the channel / period / metric (lib/conversation.js). Not for lookups, refusals or errors.
+    const chatUserTexts = (Array.isArray(messages) ? messages : []).filter(m => m?.role === 'user').map(m => String(m.content ?? m.text ?? ''));   // this chat's questions (item 20 explain key)
     const conv = { intent: null, used: null, meta: {}, history: [] };
     { const sendRaw = out.send; out.send = (st, obj) => {
       if (!obj || typeof obj.text !== 'string') return sendRaw(st, obj);
@@ -831,7 +844,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       if (understandOn() && st === 200 && !obj.error && !meta.denied && meta.path !== 'understanding' && meta.path !== 'gate') {
         try {
           const per = conv.used?.period; const perText = per && typeof per === 'object' ? (per.start && per.end ? `${per.start} to ${per.end}` : per.label || null) : per || null;
-          remember(user, { question: lastUserMsg, path: meta.path || (obj.model ? 'agent' : 'fast_lane'), method: conv.meta.method || null, period: perText, filters: [conv.used?.channel, conv.used?.metric].filter(Boolean), source: conv.meta.source || null, tools: conv.meta.tools || null });
+          remember(user, { question: lastUserMsg, path: meta.path || (obj.model ? 'agent' : 'fast_lane'), method: conv.meta.method || null, period: perText, filters: [conv.used?.channel, conv.used?.metric].filter(Boolean), source: conv.meta.source || null, tools: conv.meta.tools || null }, Date.now(), chatUserTexts);
         } catch { /* never block an answer */ }
       }
       // "Verified · matches <page>" / "Analysis · <method>" as the last line (lib/answerLabel.js, NAVAI_LABELS=1 only)
@@ -935,7 +948,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         return;
       }
       if (EXPLAIN_LAST.test(lastUserMsg.trim())) {
-        const t = explainText(recall(user));
+        const t = explainText(recall(user, Date.now(), chatUserTexts.slice(0, -1)));
         sendMeta = { path: 'understanding' };
         log({ user: user.email, role: user.role, target: 'chat_understanding', allowed: true, kind: 'how_calculated', channel: user.channel || 'dashboard' });
         out.send(200, { text: t, waText: t, sql: null, model: null, tableKeys: [], followUps: [] });
@@ -998,6 +1011,44 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         return;
       }
     }
+    // Analyst mode (phase 2, NAVAI_ANALYST=1 only; lib/analyst): answered in code from permission-checked series; what it cannot
+    // cover goes to the agent with the analyst cost tier (₹100; ₹200 heavy for admins / founders). Runs once per message: EARLY
+    // (right after the windows lane, ahead of product sales / stock / P&L / fast lane) when the question clearly asks for analysis
+    // (out-of-stock days, seasonality, relationship, trend: strongAnalysis), otherwise LATE, after every lane and the understanding step.
+    let analystTried = false;
+    const analystLane = async r0 => {
+      if (analystTried || !analystOn() || flow || isAcknowledgement(lastUserMsg) || !analystTask(lastUserMsg)) return false;
+      analystTried = true;
+      const at0 = Date.now();
+      const aCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const cat = aCatalog && aCatalog !== TIMED_OUT ? aCatalog : null;
+      const reading = r0 || understand(lastUserMsg, { history: priorUserTexts, names: intentNames, catalog: cat });
+      const providers = makeProviders({
+        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { s: 'DATE', e: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PW_MAX_BYTES, jobTimeoutMs: 25000 }))[0],
+        grid: () => currentGrid(),
+        fetchAds: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { rows: f.ads.adsDailyByCategory } : null; },
+        catalog: cat,
+      });
+      out.status('Analysing the daily series');
+      let an = null;
+      try { an = await withDeadline(runAnalyst(lastUserMsg, { user, reading, today: istDates().today, providers }), B.left() - 1500); } catch (e) { an = { declined: `error: ${String(e?.message || e).slice(0, 80)}` }; }
+      if (an === TIMED_OUT) an = { declined: 'timeout' };
+      log({ user: user.email, role: user.role, target: 'chat_analyst', allowed: !an?.refused, mode: 'analyst', task: an?.meta?.task || analystTask(lastUserMsg), series: an?.meta?.series || null, declined: an?.declined || null, ms: Date.now() - at0, inr: 0, channel: user.channel || 'dashboard' });
+      if (an?.refused) {
+        sendMeta = { path: 'gate', denied: true };
+        out.send(200, { text: an.refused.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
+        return true;
+      }
+      if (an?.text) {
+        sendMeta = { path: 'analyst' };
+        conv.meta = { path: 'analyst', kind: an.meta.task, method: an.meta.method, source: an.meta.source };
+        out.send(200, { text: an.text, waText: an.waText, sql: null, model: null, tableKeys: [], fast: true });
+        return true;
+      }
+      conv.analystCap = analystCap(user, { heavy: /\b(?:deep|detailed|full) analysis\b/i.test(lastUserMsg) });
+      return false;
+    };
+    if (analystOn() && strongAnalysis(lastUserMsg) && await analystLane(null)) return;
     // Product sales lane (lib/productSales.js, 31 Dec 2026): product(s) / SKU(s) / category × channel(s) × any period → units, gross
     // revenue, orders and DRR with the previous equal period, from one fixed read-only query on the Sales page's own rows (no
     // model, no free SQL). Live miss: "Last 15 days drr on amazon for nasal strip and nasal strip pro" → the agent's SQL failed on
@@ -1150,38 +1201,8 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       }
       if (u.line) conv.readingLine = u.line;
     }
-    // Analyst mode (phase 2, NAVAI_ANALYST=1 only; lib/analyst): an open-ended question no lane answered ("is slipper demand
-    // seasonal?", "why did Myntra slow in Nov") is answered in code from permission-checked series; what it cannot cover goes to
-    // the agent below with the analyst cost tier (₹100; ₹200 heavy for admins / founders).
-    if (analystOn() && !flow && !isAcknowledgement(lastUserMsg) && analystTask(lastUserMsg)) {
-      const at0 = Date.now();
-      const aCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
-      const cat = aCatalog && aCatalog !== TIMED_OUT ? aCatalog : null;
-      const reading = uReading || understand(lastUserMsg, { history: priorUserTexts, names: intentNames, catalog: cat });
-      const providers = makeProviders({
-        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { s: 'DATE', e: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PW_MAX_BYTES, jobTimeoutMs: 25000 }))[0],
-        grid: () => currentGrid(),
-        fetchAds: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { rows: f.ads.adsDailyByCategory } : null; },
-        catalog: cat,
-      });
-      out.status('Analysing the daily series');
-      let an = null;
-      try { an = await withDeadline(runAnalyst(lastUserMsg, { user, reading, today: istDates().today, providers }), B.left() - 1500); } catch (e) { an = { declined: `error: ${String(e?.message || e).slice(0, 80)}` }; }
-      if (an === TIMED_OUT) an = { declined: 'timeout' };
-      log({ user: user.email, role: user.role, target: 'chat_analyst', allowed: !an?.refused, mode: 'analyst', task: an?.meta?.task || analystTask(lastUserMsg), series: an?.meta?.series || null, declined: an?.declined || null, ms: Date.now() - at0, inr: 0, channel: user.channel || 'dashboard' });
-      if (an?.refused) {
-        sendMeta = { path: 'gate', denied: true };
-        out.send(200, { text: an.refused.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
-        return;
-      }
-      if (an?.text) {
-        sendMeta = { path: 'analyst' };
-        conv.meta = { path: 'analyst', kind: an.meta.task, method: an.meta.method, source: an.meta.source };
-        out.send(200, { text: an.text, waText: an.waText, sql: null, model: null, tableKeys: [], fast: true });
-        return;
-      }
-      conv.analystCap = analystCap(user, { heavy: /\b(?:deep|detailed|full) analysis\b/i.test(lastUserMsg) });
-    }
+    // Analyst mode, late position (see analystLane above).
+    if (await analystLane(uReading)) return;
     const choice = chooseModel(lastUserMsg, lastAttached);
     const model = choice.model;
     const wantOpus = model === OPUS;

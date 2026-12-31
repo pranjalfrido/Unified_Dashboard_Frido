@@ -6,6 +6,8 @@
 //   onboardOn(env)                 → true only when NAVAI_ONBOARD=1
 //   examplesFor(access, n = 5)     → up to n example questions for this person's access ({ isAdmin, tabs })
 //   welcomeText({ name, access, first }) → the message (first = the welcome line; else the "help" heading)
+//   noQuestion(text) / TIP / withTip(text) → first-message rule: welcome only for a greeting / help / no question; a question
+//                                   is answered first and gets "Tip: type help for examples" as its last line
 // Pure: no I/O.
 import { checkEndpoint, checkSalesChannel, checkProductCost, mayReadAds, checkOos, normaliseAccess } from './pageAccess.js';
 import { gateQuestion } from './permGate.js';
@@ -41,6 +43,8 @@ export function examplesFor(access, n = 5) {
   const u = { email: 'onboard@navai', access: normaliseAccess(access) };
   const c = CHANNELS.find(([scope]) => checkSalesChannel(u, scope).ok && checkEndpoint(u, 'bq').ok);
   u.ch = c ? c[1] : null;
+  // a "why" example is always added for a Sales user (the why engine answers it), after the n examples
+  const why = u.ch ? `Why did ${u.ch} sales change last week?` : null;
   const out = [];
   for (const [, ok, q] of POOL) {
     if (out.length >= n) break;
@@ -49,8 +53,16 @@ export function examplesFor(access, n = 5) {
     if (out.includes(text) || gateQuestion(u, text, null)) continue;
     out.push(text);
   }
+  if (why && !out.includes(why) && !gateQuestion(u, why, null)) out.push(why);
   return out;
 }
+
+// The first message decides the welcome: a greeting / "help" / a message with no question in it gets the welcome list;
+// a real question is answered first, with TIP as one line after the answer.
+export const TIP = 'Tip: type help for examples';
+const NO_QUESTION = /^\s*(?:ok(?:ay)?|k|thanks?|thank you|thx|ty|yes|yeah|no|hmm+|namaste|namaskar|hii+|good (?:morning|afternoon|evening|night)|gm)\s*[!.]*\s*$/i;
+export const noQuestion = q => { const t = String(q ?? '').trim(); return !t || NO_QUESTION.test(t) || !/[\p{L}\p{N}]/u.test(t); };
+export const withTip = text => (String(text ?? '').includes(TIP) ? text : `${text}\n\n${TIP}`);
 
 export function welcomeText({ name = '', access, first = true } = {}) {
   const ex = examplesFor(access);

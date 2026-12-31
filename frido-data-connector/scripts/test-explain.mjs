@@ -7,13 +7,18 @@ for (const q of ['how did you calculate this?', 'How did you get that', 'kaise n
 for (const q of ['how is CM2 calculated?', 'how did you calculate CM2 for amazon last month', 'what is DRR', 'amazon sales kaise rahi']) ok(!EXPLAIN_LAST.test(q), `does not trigger: ${q}`);
 _clearExplain();
 const a = { email: 'a@x.com', channel: 'whatsapp' }, b = { email: 'b@x.com', channel: 'whatsapp' };
-remember(a, { question: 'why did Myntra slow in Nov', path: 'analyst', method: '₹ and units per day, period vs the month before', period: '2026-11-01 to 2026-11-30', filters: ['myntra'], source: 'sales' }, 1000);
-const t = explainText(recall(a, 2000));
-ok(/why did Myntra slow in Nov/.test(t) && /period vs the month before/.test(t) && /2026-11-01 to 2026-11-30/.test(t) && !/₹\d/.test(t), 'explains method / period / source, no numbers', t);
-ok(recall(b, 2000) === null && /don't have a recent answer/.test(explainText(recall(b, 2000))), 'another person never sees it');
-ok(recall({ email: 'a@x.com', channel: 'dashboard' }, 2000) === null, 'per channel');
-ok(recall(a, 1000 + 2 * 3600e3 + 1) === null, 'forgotten after 2 hours');
-remember(a, { question: 'amazon sales last 7 days', path: 'fast_lane' }, 3000);
-ok(/dashboard snapshot/.test(explainText(recall(a, 3001))), 'lane wording for the fast lane');
+const chat1 = ['amazon sales last 7 days', 'why did Myntra slow in Nov'];
+remember(a, { question: 'why did Myntra slow in Nov', path: 'analyst', method: '₹ and units per day, period vs the month before', period: '2026-11-01 to 2026-11-30', filters: ['myntra'], source: 'Sales' }, 1000, chat1);
+const t = explainText(recall(a, 2000, chat1));
+ok(/why did Myntra slow in Nov/.test(t) && /period vs the month before/.test(t) && /2026-11-01 to 2026-11-30/.test(t) && !/₹\s?\d/.test(t), 'explains method / period / source of this chat\'s last answer, no numbers', t);
+// another chat of the SAME person asked something else later: this chat still explains its own answer
+remember(a, { question: 'D2C revenue last 7 days', path: 'fast_lane' }, 1500, ['D2C revenue last 7 days']);
+ok(/why did Myntra slow in Nov/.test(explainText(recall(a, 2000, chat1))), 'a later answer in another chat does not replace this chat\'s (fix: match by conversation)');
+ok(/dashboard snapshot/.test(explainText(recall(a, 2000, ['D2C revenue last 7 days']))), 'the other chat explains its own answer');
+ok(recall(a, 2000, ['some question never answered here']) === null && /don't have the details of an earlier answer in this chat/.test(explainText(null)), 'a chat whose previous answer this server did not make → honest no-record reply');
+ok(recall(b, 2000, chat1) === null, 'another person never sees it');
+ok(recall({ email: 'a@x.com', channel: 'dashboard' }, 2000, chat1) === null, 'per channel');
+ok(recall(a, 1000 + 2 * 3600e3 + 1, chat1) === null, 'forgotten after 2 hours');
+ok(recall(a, 2000, []) === null, 'no earlier question → nothing to explain');
 console.log(`test-explain: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

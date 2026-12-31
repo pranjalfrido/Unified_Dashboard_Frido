@@ -90,8 +90,14 @@ for (let i = 1; i < order.length; i++) ok(at(order[i - 1][1]) > 0 && at(order[i 
 const u = at('if (understandOn() && !flow');
 ok(u > at('await tryFastLane(') && u < at('const choice = chooseModel('), 'understanding step sits after the fast lane, before the agent');
 ok(/export const understandOn = \(env = process\.env\) => env\.NAVAI_UNDERSTAND === '1'/.test(fs.readFileSync(path.join(root, 'lib', 'understand', 'step.js'), 'utf8')), 'understanding flag defaults off');
-const an = at('if (analystOn(');
-if (an > 0) ok(an > u && an < at('const choice = chooseModel('), 'analyst step sits after understanding, before the agent');
+// analyst: one closure, called EARLY only for clear analysis (strongAnalysis) right after the windows lane, and LATE after understanding
+const early = at('if (analystOn() && strongAnalysis(lastUserMsg) && await analystLane(null)) return;');
+ok(early > at('wantsProductWindows(intent, lastUserMsg)') && early < at('wantsProductSales(intent, lastUserMsg)') && early < at('await tryFastLane('), 'early analyst call: after windows, before product sales / P&L / fast lane');
+const late = at('if (await analystLane(uReading)) return;');
+ok(late > u && late < at('const choice = chooseModel('), 'late analyst call: after understanding, before the agent');
+ok(/if \(analystTried \|\| !analystOn\(\)/.test(src) && /analystTried = true;/.test(src), 'analyst runs at most once per message, behind its flag');
+const eng = fs.readFileSync(path.join(root, 'lib', 'analyst', 'engine.js'), 'utf8');
+ok(/STRONG_TASKS = new Set\(\['oos_days', 'seasonality', 'relationship', 'trend'\]\)/.test(eng), 'only OOS days / seasonality / relationship / trend run ahead of the lanes');
 
 console.log(`test-route-identity: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

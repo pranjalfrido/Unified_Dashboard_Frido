@@ -45,6 +45,11 @@ export const TASK_RES = [
   ['why_change', /^(?:why|kyun|kyon)\b|\bwhy (?:did|has|have|is|are|was)\b[^?]*\b(?:slow|drop|fall|fell|dip|down|decline|up|rise|rose|jump|grow|grew|increase|spike)\w*|\b(?:kyun|kyon) (?:gir|badh|kam|slow)\w*|\b(?:gir|badh|kam|slow)\w* (?:kyun|kyon)\b|\b(?:kyun|kyon)\??$/],
   ['trend', /\btrend(?:ed|ing|s)?\b|\bmonth[- ]by[- ]month\b|\bweek[- ]by[- ]week\b|\bhow (?:has|have|did) [^?]* (?:moved|move|trended|changed|gone)\b|\bkaisa raha\b/],
 ];
+// "clearly analysis" (fix 31 Dec 2026): these run ahead of the stock / P&L / product-sales / fast lanes, right after the
+// windows lane — out-of-stock days, seasonality, ad spend vs sales, trends ("why" keeps the why engine). Single-number questions
+// ("PCP stock", "D2C ad spend last month") never match and keep their lanes.
+export const STRONG_TASKS = new Set(['oos_days', 'seasonality', 'relationship', 'trend']);
+export const strongAnalysis = q => STRONG_TASKS.has(analystTask(q));
 export function analystTask(question) {
   const t = String(question || '').toLowerCase();
   for (const [task, re] of TASK_RES) if (re.test(t)) return task;
@@ -88,7 +93,8 @@ function previousPeriod(p) {
   return { start: addDay(p.start, -n), end: addDay(p.start, -1) };
 }
 const whatOf = (reading, scopes) => {
-  const w = [...(reading.products || []), ...(reading.categories || [])].join(' + ');
+  const fam = (reading.products || []).length > 2 && reading.families?.[0]?.text;
+  const w = fam ? `${fam.replace(/\b\w/g, ch => ch.toUpperCase())} (all ${reading.products.length})` : [...(reading.products || []), ...(reading.categories || [])].join(' + ');
   const c = scopes.length ? scopes.map(channelLabel).join(' + ') : '';
   return [w, c && `on ${c}`].filter(Boolean).join(' ') || 'all products, all channels';
 };
@@ -219,9 +225,17 @@ function relationship(sales, ads, { start, end, scope, what }) {
   const avg = (arr, m) => arr.reduce((a, d) => a + m.get(d), 0) / arr.length;
   const dSpend = avg(hi, sp) - avg(lo, sp), dRev = avg(hi, s) - avg(lo, s);
   const word = r >= 0.5 ? 'Yes, mostly' : r >= 0.25 ? 'Somewhat' : 'Not clearly';
-  return { text: [`${word} — on higher-spend days ${what} sold more: ${rupees(avg(hi, s))} a day on the ${half} highest-spend days vs ${rupees(avg(lo, s))} on the ${half} lowest (spend ${rupees(avg(hi, sp))} vs ${rupees(avg(lo, sp))}).`, '',
-    `Each extra ₹1 of spend went with about ₹${dSpend > 0 ? (dRev / dSpend).toFixed(1) : '0'} more sales on those days; daily correlation ${r.toFixed(2)}.`, 'This shows the two moved together, not proof that ads caused it (sale days raise both).'].join('\n'),
-  method: `daily ad spend (${scope ? channelLabel(scope) + ' platforms' : 'all platforms'}) vs daily ₹ sales, ${range(start, end)}; top half vs bottom half of spend days + Pearson r`, numbers: { r, dSpend, dRev } };
+  const head = r >= 0.25 ? `${word} — on higher-spend days ${what} sold more` : `${word} — ${what} did not reliably sell more on higher-spend days`;
+  // by week (Mon–Sun): spend vs sales, so one sale day does not decide it
+  const wk = new Map();
+  for (const d of s.keys()) { const k = addDay(d, -((dow(d) + 6) % 7)); const w = wk.get(k) || { sp: 0, rev: 0, n: 0 }; w.sp += sp.get(d); w.rev += s.get(d); w.n++; wk.set(k, w); }
+  const weeks = [...wk.entries()].filter(([, w]) => w.n >= 5);
+  const rw = weeks.length >= 3 ? pearson(weeks.map(([, w]) => w.sp), weeks.map(([, w]) => w.rev)) : null;
+  const wLines = weeks.slice(-6).map(([k, w]) => `Week of ${short(k)}: spend ${rupees(w.sp)} · sales ${rupees(w.rev)}`);
+  return { text: [`${head}: ${rupees(avg(hi, s))} a day on the ${half} highest-spend days vs ${rupees(avg(lo, s))} on the ${half} lowest (spend ${rupees(avg(hi, sp))} vs ${rupees(avg(lo, sp))}).`, '',
+    `Each extra ₹1 of spend went with about ₹${dSpend > 0 ? (dRev / dSpend).toFixed(1) : '0'} more sales on those days; daily correlation ${r.toFixed(2)}${rw != null ? `, weekly ${rw.toFixed(2)}` : ''}.`,
+    ...(wLines.length ? ['', ...wLines] : []), '', 'This shows the two moved together, not proof that ads caused it (sale days raise both).'].join('\n'),
+  method: `ad spend (${scope ? channelLabel(scope) + ' platforms' : 'all platforms'}) vs ₹ sales by day and by week, ${range(start, end)}; top half vs bottom half of spend days + Pearson r`, numbers: { r, rw, dSpend, dRev, weeks: weeks.length } };
 }
 
 function oosDays(stock, { start, end, skus, what }) {
@@ -327,6 +341,8 @@ export async function runAnalyst(question, { user, reading, today, providers = {
   if (res.declined) return res;
   const source = [...used].map(id => SERIES[id].label).join(' + ');
   const tail = `Analysis · ${res.method} · Source: ${source}`;
+  const covers = (reading.products || []).length > 1 ? `Covers ${reading.products.length} products: ${reading.products.slice(0, 8).join(', ')}${reading.products.length > 8 ? ` and ${reading.products.length - 8} more` : ''}.` : '';
+  if (covers) res.text = res.text.replace(/\n/, `\n${covers}\n`);
   const text = `${res.text}\n\n_${tail}_`;
   const waLines = res.text.split('\n').filter(Boolean);
   let wa = ''; for (const l of waLines) { if ((wa + l).length > 760) break; wa += (wa ? '\n' : '') + l; }

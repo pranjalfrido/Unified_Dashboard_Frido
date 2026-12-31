@@ -11,6 +11,17 @@ import { nonDataReply } from './replies.js';
 import { aiEnabled, needsAi, aiRead, mergeAi, AI_MAX_INR } from './aiReader.js';
 import { learn } from './learn.js';
 import { gateQuestion } from '../permGate.js';
+import { analystTask } from '../analyst/engine.js';
+
+// An analysis question about a family ("is slipper demand seasonal?", "which channel grew fastest for insoles") uses the whole
+// family (the analyst lists the products covered in one line): the "which one?" question is dropped. A family the matcher could
+// not find (didYouMean) still asks.
+export function dropFamilyClarify(reading, text) {
+  if (reading?.clarify?.field !== 'products' || !reading.families?.length || reading.didYouMean?.length) return reading;
+  if (!analystTask(text)) return reading;
+  reading.clarify = null;
+  return reading;
+}
 
 export const understandOn = (env = process.env) => env.NAVAI_UNDERSTAND === '1';
 
@@ -23,6 +34,7 @@ export async function understandStep(text, { user, history = [], priorText = nul
       ai = await aiRead(text, { client, model, products });
       if (ai.ok && ai.costInr <= AI_MAX_INR * 2) reading = mergeAi(reading, ai);
     }
+    dropFamilyClarify(reading, text);
     learn(reading, { user, channel, ai }, write);
     const out = { reading, ai };
     if (reading.nonData && reading.nonData !== 'empty') { out.reply = { ...nonDataReply(reading.nonData, user, { language: reading.language }), kind: reading.nonData }; return out; }
