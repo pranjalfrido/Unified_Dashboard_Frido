@@ -73,8 +73,10 @@ import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseC
 import { laneQuestion, parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
 import { checkToolSource } from './lib/metricRegistry.js';
 import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
-import { lossListAnswer } from './lib/lossList.js';
-import { topListAnswer } from './lib/topList.js';
+import { lossListAnswer, wantsLossList } from './lib/lossList.js';
+import { topListAnswer, wantsTopList } from './lib/topList.js';
+import { listFollowUp } from './lib/listFollowUp.js';
+import { listsOn } from './lib/listShared.js';
 import { stripInternal } from './lib/internalText.js';
 import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js';
 import { setSchemaRunner, refreshSchema, getSchema, fixColumns, fixFromError, columnsNote, describeRequest, describeText, technicalColumns, allowlistedTables } from './lib/sqlSchema.js';
@@ -669,7 +671,7 @@ export async function chatInProcess({ user, access, messages, recentFollowUps = 
   if (!cap.res.writableEnded) return { error: 'no_reply', usage };
   const { status, json } = cap.result();
   if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}`, usage };
-  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
+  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), ...(json.waAll === true ? { waAll: true } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
 }
 const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
@@ -809,6 +811,23 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       if (subs.length > 1) clarifyPin = { options: subs, subs, text };
       messages[messages.length - 1] = { ...messages[messages.length - 1], content: allFollow.question, text: allFollow.question };
       T.set('all_followup', subs.length);
+    }
+    // a list follow-up ("all 20 with asp, gm%, cm1%, cm2%", "those top 20 with mentioned details", "same list for Nov", "more") re-runs
+    // the conversation's ROOT list question — same items, period, channel, filter and sort — with the columns / rows asked; a
+    // period or channel named in the follow-up replaces the old one (lib/listFollowUp.js; 31 Dec 2026 top-20 loss chat)
+    let listOpts = null;
+    const listOrig = messages[messages.length - 1];
+    if (!picked && !allFollow && listsOn()) {
+      const uTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
+      const isListQ = q => { try { const i = parseIntent(q, {}); return !!(wantsLossList(i, q) || wantsTopList(i, q)); } catch { return false; } };
+      const lf = listFollowUp({ question: uTexts.at(-1), prior: uTexts.slice(0, -1), prevAssistant: prevAssistantText, isList: isListQ });
+      if (lf) {
+        let override = {};
+        try { const fi = parseIntent(uTexts.at(-1), {}); override = { ...(fi.period && !fi.period.empty && fi.period.source !== 'default' ? { period: fi.period } : {}), ...(fi.channel ? { channel: fi.channel } : {}) }; } catch { override = {}; }
+        listOpts = { n: lf.n, offset: lf.offset, detail: lf.detail, explicit: lf.explicit, override };
+        messages[messages.length - 1] = { ...listOrig, content: lf.question, text: lf.question };
+        T.set('list_followup', lf.via);
+      }
     }
     const loadCat = () => loadCatalog().then(c => withPin(c, clarifyPin));
     // every answer: never the same "which one" question twice in a row; a reply that matched no option says it covers all of them
@@ -1201,10 +1220,11 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     if (intent && !flow) {
       let lane = null;
       // loss / negative-margin lists (lib/lossList.js, 23 Dec 2026): ranked by the asked margin, negatives only, ₹ + % per line
-      try { lane = await withDeadline(lossListAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      const listIntent = listOpts ? { ...intent, ...listOpts.override } : intent;
+      try { lane = await withDeadline(lossListAnswer(listIntent, lastUserMsg, pnlDeps, listOpts || {}), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) lane = null;
       // ranked product / category lists by the asked metric (lib/topList.js, item D17): the P&L rows sorted in code, no model
-      if (!lane?.text) try { lane = await withDeadline(topListAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('top_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (!lane?.text) try { lane = await withDeadline(topListAnswer(listIntent, lastUserMsg, pnlDeps, listOpts || {}), B.left() - 1500); } catch (e) { T.set('top_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) lane = null;
       if (!lane?.text) try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) { lane = null; T.count('pnl_lane_timeout'); }
@@ -1214,10 +1234,12 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         const laneTiming = T.finish({ path: 'pnl_lane', kind: lane.meta?.kind || (lane.denied ? 'denied' : null), ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_pnl_lane', allowed: !lane.denied, kind: lane.meta?.kind || null, tab: lane.meta?.tab || null, source: lane.meta?.source || lane.meta?.sources || null, intent: intentLog(intent) });
         if (laneTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...laneTiming });
-        out.send(200, { text: lane.text, ...(lane.waText ? { waText: lane.waText } : {}), sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        out.send(200, { text: lane.text, ...(lane.waText ? { waText: lane.waText } : {}), ...(lane.waAll ? { waAll: true } : {}), ...(lane.files?.length ? { files: lane.files.slice(-1) } : {}), sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
     }
+    // a list follow-up no list lane took: the agent gets the person's own message back, unchanged
+    if (listOpts && messages[messages.length - 1] !== listOrig) { messages[messages.length - 1] = listOrig; listOpts = null; T.set('list_followup_missed', 1); }
     // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
     // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
     // a sub-channel question (MyFrido, Mobility, Amazon SC / VC, quick commerce) skips it: the snapshot holds whole channels

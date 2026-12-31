@@ -520,6 +520,7 @@ const EXPECT = {
   501: "last_month 2026-11-01..2026-11-30",
   502: "last_month 2026-11-01..2026-11-30",   // 31 Dec canary: P&L small family, "both" after an answer, did-you-mean, mixed types
   503: "null", 504: "null", 505: "last_month 2026-11-01..2026-11-30",
+  506: "mtd 2026-12-01..2026-12-14", 507: "null", 508: "null", 509: "null",   // 31 Dec live top-20 chat (list follow-ups re-run row 506; the follow-ups are recorded only)
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

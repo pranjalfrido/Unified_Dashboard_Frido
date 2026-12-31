@@ -213,10 +213,15 @@ export function headlineFirst(text) {
   // is not a share (22 Dec 2026: "▼ 13% — Returns, the largest of 13").
   const metricRows = /^(?:metric|metrics|kpi|kpis|line|line item|particulars?|measure)$/i.test(head[0] || '');
   const changeCol = h => /^(?:change|variance|var|diff|difference|delta|Δ|growth|mom|yoy|wow|vs\b.*|% ?change|change ?%)$/i.test(h);
-  const pcol = metricRows ? -1 : head.findIndex((h, j) => j > 0 && !changeCol(h) && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)));
+  // a margin / rate column (GM %, CM1 %, CM2 %, ASP …) is not a share: its highest row is not the business point (31 Dec 2026: "76.3% —
+  // 5, the largest of 10" over a top-20 loss list); a numbered list's name is the column after "#" (never the row number)
+  const v2 = process.env.NAVAI_LISTS === '1';   // off: the rule as before
+  const marginCol = h => v2 && /\b(?:gm|gross margin|cm\s?-?[123]|margin|ebitda|asp|roas|returns?|rto|ndr|conversion|growth|cogs|s\s?&\s?d|snd)\b/i.test(h);
+  const nameAt = !v2 ? 0 : /^(?:#|rank|no\.?|s\.?\s?no\.?|sr\.?)$/i.test(head[0] || '') || (data.length && data.every(r => /^\d{1,3}$/.test(plainCell(r[0] || '')))) ? 1 : 0;
+  const pcol = metricRows ? -1 : head.findIndex((h, j) => j > nameAt && !changeCol(h) && !marginCol(h) && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)));
   if (pcol > 0 && data.length) {
     const best = data.reduce((a, r) => ((pctOf(r[pcol]) ?? -Infinity) > (pctOf(a[pcol]) ?? -Infinity) ? r : a), data[0]);
-    headline = `**${plainCell(best[pcol])}** — ${plainCell(best[0])}, the largest of ${data.length}.`;
+    headline = `**${plainCell(best[pcol])}** — ${plainCell(best[nameAt])}, the largest of ${data.length}.`;
   } else if (total) {
     const j = total.findIndex((c, i) => i > 0 && /\d/.test(c));
     if (j > 0) headline = `**${plainCell(total[j])}** total ${head[j] ? head[j].toLowerCase() : ''} across ${data.length} rows.`.replace(/\s+across/, ' across');
