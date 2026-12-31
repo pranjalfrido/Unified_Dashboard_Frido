@@ -13,7 +13,7 @@ import { TABS } from './pnlTool.js';
 import { rowsFor, valuesOf, channelValues, productCard, compareCard, familyTable, projectionLine, periodName, fullPnlCard, altRows, compareLine, blendedAnswer, sumValues } from './pnlProduct.js';
 import { previousPeriod } from './dateRange.js';
 import { cachedPnlNames } from './pnlCache.js';
-import { cachedCatalogProducts } from './productMatch.js';
+import { cachedCatalogProducts, typesOf } from './productMatch.js';
 import { CHANNEL_LABEL, LIST_Q } from './intent.js';
 import { istDates } from './dates.js';
 import { normalizeText } from './normalize.js';
@@ -37,6 +37,15 @@ const CHANNEL_PNL = new Set(['pnl', 'cm1', 'cm2', 'cogs', 'gross_margin', 'snd',
 const PER_UNIT_PNL = new Set(['snd', 'cogs', 'ad_spend', 'cm1', 'cm2']);
 const MULTI_MONTH = new Set(['last_n_months', 'months']);
 
+// A family is answered here (each product + combined, "Covers: A, B") when it is 2–4 products of one type, or the person already
+// picked these products (a clarify reply / "both"); different types or > 4 products → null, so the understanding layer asks
+// which one (31 Dec 2026, Suraj: the small-family rule covers P&L metrics too).
+function answerFamily(entity) {
+  const n = entity?.names?.length || 0;
+  if (entity?.pinned) return n >= 1;
+  return n >= 2 && n <= 4 && typesOf(entity.names.map(sub => ({ sub }))) === 1;
+}
+
 export function wantsLane(intent, question) {
   // Hinglish too ("November mein CM2 kyu gira?" is a why): the normalised words are checked as well (25 Dec 2026)
   if (!intent || AGENT_WORDS.test(String(question || '')) || AGENT_WORDS.test(normalizeText(String(question || '')))) return null;
@@ -57,7 +66,7 @@ export function wantsLane(intent, question) {
   const blended = !intent.channel && !intent.channels?.length && metrics.every(m => PNL_ROW_METRICS.includes(m) && m !== 'pnl')
     && (!!intent.blended || (!!intent.perUnit && metrics.some(m => PER_UNIT_PNL.has(m))));
   if (blended && (lvl === 'product' || lvl === 'category' || !lvl)) {
-    if (lvl === 'product' && intent.entity.several && intent.entity.names.length >= 10) return null;
+    if (lvl === 'product' && intent.entity.several && !answerFamily(intent.entity)) return null;
     return { kind: 'blended', blended: true, explicit: !!intent.blended, metrics, months, pt };
   }
   if (lvl === 'product' || lvl === 'category') {
@@ -66,7 +75,7 @@ export function wantsLane(intent, question) {
     const channel = intent.channel || 'd2c';
     if (!PNL_CHANNELS.includes(channel)) return null;
     const several = lvl === 'product' && intent.entity.several;
-    if (several && intent.entity.names.length >= 10) return null;   // true ambiguity: the agent asks which product
+    if (several && !answerFamily(intent.entity)) return null;   // different product types or > 4 products: "which one?" is asked
     return { kind: months ? 'months' : several ? 'family' : lvl, channel, defaulted: !intent.channel, metrics, months, pt };
   }
   // ROAS of a marketplace channel = its P&L tab (25 Dec 2026, question bank: "Amazon ROAS last month" went to the agent);

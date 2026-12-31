@@ -14,7 +14,8 @@ import { resolveDateRange, CURRENT_RATE } from '../lib/dateRange.js';
 import { wantsProductSales, productSetFor, periodsFor, productSalesAnswer, _clearProductSalesMemo } from '../lib/productSales.js';
 import { understand, clarifyText } from '../lib/understand/index.js';
 import { understandStep } from '../lib/understand/step.js';
-import { resolveClarifyReply, pinIntent, dropRepeatClarify, sameClarify, clarifyFinish, clarifyOptions, clarifyBlock } from '../lib/conversation.js';
+import { resolveClarifyReply, resolveAllFollowUp, pinIntent, dropRepeatClarify, sameClarify, clarifyFinish, clarifyOptions, clarifyBlock } from '../lib/conversation.js';
+import { wantsLane } from '../lib/pnlLane.js';
 import { checkSalesChannel } from '../lib/pageAccess.js';
 import { toWhatsApp } from '../lib/waFormat.js';
 
@@ -170,7 +171,10 @@ const conv = (...turns) => turns.map((c, i) => ({ role: i % 2 ? 'assistant' : 'u
   const metricsQs = ['cozy pillow sales last month', 'cozy pillow units sold yesterday', 'cozy pillow stock', 'cozy pillow returns last month', 'cozy pillow ki bikri last 7 days'];
   for (const q of metricsQs) { const m = matchProducts(catalog, q).mentions[0]; ok(m?.small && !m.distinct, `4a small family, no question: "${q}"`, JSON.stringify(m)); }
   const cm2 = matchProducts(catalog, 'cozy pillow cm2 last month').mentions[0];
-  ok(!cm2.small && cm2.distinct, '4b a CM2 question (outside the rule) keeps the old behaviour', JSON.stringify(cm2));
+  ok(cm2.small && !cm2.distinct, '4b P&L metrics follow the rule too (Suraj 31 Dec): cozy pillow CM2 → no question', JSON.stringify(cm2));
+  for (const q of ['cozy pillow cm1 % last month', 'cozy pillow s&d last month', 'cozy pillow cogs', 'cozy pillow asp in d2c', 'cozy pillow gm% nov', 'cozy pillow p&l']) { const m = matchProducts(catalog, q).mentions[0]; ok(m?.small && !m.distinct, `4b small family + P&L metric, no question: "${q}"`, JSON.stringify(m)); }
+  const cmTypes = matchProducts(catalog, 'comfort cm2 last month').mentions[0];
+  ok(cmTypes && !cmTypes.small && cmTypes.distinct, '4b different product types + CM2 → still asks', JSON.stringify(cmTypes));
   const types = matchProducts(catalog, 'comfort sales last month').mentions[0];
   ok(types?.matches.length === 2 && typesOf(types.matches) === 2 && !types.small && types.distinct, '4c different product types (slippers vs seat cushion) → still asks', JSON.stringify(types));
   const many = matchProducts(catalog, 'pillow sales last month').mentions[0];
@@ -208,6 +212,53 @@ const conv = (...turns) => turns.map((c, i) => ({ role: i % 2 ? 'assistant' : 'u
   ok(/out\.send = \(st, b\) => send0\(st, clarifyFinish\(b, prevAssistantText, picked, clarifyExtra\)\)/.test(src), '6d every answer passes the clarify finish (dashboard and WhatsApp share /chat)');
   ok(/sameClarify\(u\.reply\.text, prevAssistantText\)/.test(src), '6e the understanding layer cannot ask the same question twice');
   ok(clarifyOptions(ASKED)?.text === 'cozy pillow', '6f the question\'s own words are read');
+}
+
+// ── 7. canary 00200-cab (31 Dec 2026): "both" after a normal answer; the P&L lane and small families ────────────────────
+{
+  // the exact WhatsApp chat: "cozy pillow cm2 last month in d2c" answered ONE product (no question, no Covers), then "both" came back
+  // as 'I couldn't find "both". Did you mean: 1. function sub() { [native code] } …'
+  const CM2Q = 'cozy pillow cm2 last month in d2c';
+  const ONE = '**CM2 % -1.3%** · Ultimate Cozy Pillow · D2C · Nov 2026 — CM2 -₹28.65 K.';
+  for (const w of ['both', 'Both', 'dono', 'all', 'sab', 'both.', 'all of them']) {
+    const f = resolveAllFollowUp([{ role: 'user', content: CM2Q }, { role: 'assistant', content: ONE }, { role: 'user', content: w }]);
+    ok(f?.question === CM2Q && f.covers === null, `7a lone "${w}" after a normal answer → the previous question re-run (products from its words)`, JSON.stringify(f));
+  }
+  const cov = resolveAllFollowUp([{ role: 'user', content: Q1 }, { role: 'assistant', content: `**DRR 409 units / day**\nCovers: ${COZY.join(', ')}\n\n| … |` }, { role: 'user', content: 'dono' }]);
+  ok(cov?.question === Q1 && cov.covers?.join('|') === COZY.join('|'), '7b the last answer\'s "Covers:" names are used as they are', JSON.stringify(cov));
+  ok(resolveAllFollowUp([{ role: 'user', content: Q1 }, { role: 'assistant', content: ASKED }, { role: 'user', content: 'both' }]) === null, '7c after a "which one" question it is a clarify reply, not this');
+  ok(resolveAllFollowUp([{ role: 'user', content: CM2Q }, { role: 'assistant', content: ONE }, { role: 'user', content: 'both products sales yesterday' }]) === null, '7d a longer message is a new question');
+  ok(resolveAllFollowUp([{ role: 'user', content: 'both' }]) === null, '7e no earlier question → nothing to re-run');
+  // the whole-family pin the server builds from the previous question's words
+  const m = matchProducts(catalog, CM2Q).mentions.find(x => x.kind !== 'sku');
+  ok(m?.matches.map(x => x.sub).sort().join('|') === [...COZY].sort().join('|'), '7f the re-run question\'s words match both cozy pillows (the pin)', JSON.stringify(m?.matches?.map(x => x.sub)));
+  // "both" / "dono" are never product words, so never 'I couldn't find "both"'
+  for (const w of ['both', 'dono', 'sab', 'saare']) { const r = matchProducts(catalog, w); ok(!r.mentions.length && !r.none.length, `7g "${w}" is not a product word`, JSON.stringify(r)); }
+  // "did you mean" options are names, never a function's source (String.prototype.sub)
+  for (const q of ['cozi pilo units', 'cozi pilo cm2 last month']) {
+    ok(matchProducts(catalog, q).none.some(n => n.closest.length && n.closest.every(c => typeof c === 'string')), `7h the matcher's closest names are plain strings (the path that broke): "${q}"`);
+    const r = understand(q, { now, names, catalog });
+    const opts = (r.didYouMean || []).flatMap(d => d.closest);
+    ok(opts.length >= 2 && opts.every(o => typeof o === 'string' && o.length && !/function|native code/.test(o)) && opts.includes('Ultimate Cozy Pillow'), `7h "did you mean" names are plain names: "${q}"`, JSON.stringify(r.didYouMean));
+    ok(!/function|native code/.test(clarifyText(r.clarify || { question: '', options: [] }) || ''), `7h no function text in the question: "${q}"`);
+  }
+  // the intent: words in order, gaps allowed → both cozy pillows; "posture corrector pro" still excludes Ultimate Pro Posture Corrector
+  const ie = parseIntent(CM2Q, { now, names }).entity;
+  ok(ie?.several && ie.names.slice().sort().join('|') === [...COZY].sort().join('|'), '7i intent: "cozy pillow" = both cozy pillows', JSON.stringify(ie));
+  const pcNames = { products: [...names.products, { sub: 'Orthotics Posture Corrector Pro', category: 'Orthotics' }, { sub: 'Ultimate Pro Posture Corrector', category: 'Orthotics' }], categories: [...names.categories, 'Orthotics'] };
+  const pe = parseIntent('posture corrector pro cm2 last month', { now, names: pcNames }).entity;
+  ok(pe?.names?.join('|') === 'Orthotics Posture Corrector Pro', '7j "posture corrector pro" ≠ Ultimate Pro Posture Corrector (order still matters)', JSON.stringify(pe));
+  // the P&L lane: a small family of one type is answered (each + combined, Covers); mixed types / > 4 products → the question
+  const lane = (q, ent) => wantsLane({ ...parseIntent(q, { now, names }), ...(ent ? { entity: ent } : {}) }, q);
+  ok(lane(CM2Q)?.kind === 'family', '7k P&L lane: cozy pillow CM2 → the family table (no question)', JSON.stringify(lane(CM2Q)));
+  for (const q of ['cozy pillow cm1 last month in d2c', 'cozy pillow s&d last month in d2c', 'cozy pillow asp last month in d2c', 'cozy pillow roas last month in d2c']) ok(lane(q)?.kind === 'family', `7k P&L lane family: "${q}"`, JSON.stringify(lane(q)));
+  ok(lane('comfort cm2 last month in d2c', { level: 'product', several: true, names: ['Cloud Comfort Slippers', 'Comfort Seat Cushion'], text: 'comfort' }) === null, '7l different product types → not the lane (the question is asked)');
+  ok(lane('pillow cm2 last month in d2c', { level: 'product', several: true, names: ['Ultimate Cozy Pillow', 'Ultimate Cozy Classic Pillow', 'Lapdesk Pillow', 'Cervical Pillow', 'Knee Pillow'], text: 'pillow' }) === null, '7m 5 products → not the lane (the question is asked)');
+  ok(lane('pillow cm2 last month in d2c', { level: 'product', several: true, pinned: true, names: ['Ultimate Cozy Pillow', 'Lapdesk Pillow', 'Cervical Pillow', 'Knee Pillow', 'Wedge Pillow'], text: 'pillow' })?.kind === 'family', '7n picked by the person (clarify reply / "both") → answered whatever the size');
+  ok(pinIntent(parseIntent(CM2Q, { now, names }), { subs: COZY, text: 'cozy pillow' }).entity.pinned === true, '7o a pinned intent is marked pinned');
+  // server wiring
+  const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  ok(/resolveAllFollowUp\(messages\)/.test(src) && /T\.set\('all_followup'/.test(src) && /content: allFollow\.question/.test(src), '7p server: a lone "both" after an answer re-runs the previous question with every matching product pinned');
 }
 
 console.log(bad ? `\ntest-clarify-loop: ${bad} of ${n} FAILED` : `\ntest-clarify-loop: all ${n} checks passed`);

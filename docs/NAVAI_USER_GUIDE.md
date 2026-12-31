@@ -13,9 +13,10 @@ answers to the same question.
 - **Ask follow-ups.** After an answer you can say "and Amazon?", "and last month?", "why?" — NavAI keeps the earlier channel, product
   and period.
 - **A product name that fits a few products** ("cozy pillow" = Ultimate Cozy Pillow and Ultimate Cozy Classic Pillow): for sales,
-  units, DRR, stock and returns NavAI answers for each of them plus the combined total and says "Covers: …". It asks "Which one?"
+  units, DRR, stock, returns and P&L numbers (CM1, CM2, S&D, COGS, ASP, GM %) NavAI answers for each of them plus the combined total and says "Covers: …". It asks "Which one?"
   only when the products are clearly different (a slipper and a seat cushion) or more than 4. Reply with the number, a name, or
   "both" / "all" / "dono"; NavAI answers your original question for exactly that choice and never asks the same question twice.
+  After any answer, "both" or "dono" on its own repeats your last question for all the products it matches.
 - **"Current DRR"** (also "current sales rate", "abhi ka DRR") means the last 7 complete days, compared with the 7 days before.
 - **Ask "why".** "Why did D2C sales drop last week?" gives the main reasons it can see in the data you have access to.
 - **Check the source.** Most answers end with a "Source:" line naming the dashboard page the number comes from, so you can open the

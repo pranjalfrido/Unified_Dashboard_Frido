@@ -102,7 +102,7 @@ import { analystOn, analystTask, runAnalyst, strongAnalysis } from './lib/analys
 import { makeProviders, analystCap } from './lib/analyst/providers.js';
 import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
-import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply, pinIntent, clarifyFinish, sameClarify, clarifyOptions } from './lib/conversation.js';
+import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply, resolveAllFollowUp, pinIntent, clarifyFinish, sameClarify, clarifyOptions } from './lib/conversation.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
 import { startSnapshotSchedule, setPayloadHook, setUnchangedHook, setBuiltHook } from './lib/snapshotLive.js';
 import { prefetchOn, prefetchPlan, runPrefetch } from './lib/analyst/prefetch.js';
@@ -800,6 +800,16 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     const picked = resolveClarifyReply(messages);
     let clarifyPin = picked?.pin || null;
     if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); if (picked.unresolved) T.set('clarify_unresolved', 1); }
+    // a lone "both" / "dono" / "all" after a normal answer = the previous question for ALL the products its words match (or the
+    // last answer's "Covers:" names), re-run unchanged — never a product called "both" (31 Dec 2026 canary)
+    const allFollow = picked ? null : resolveAllFollowUp(messages);
+    if (allFollow) {
+      let subs = allFollow.covers || [], text = null;
+      if (!subs.length) try { const cat = await loadCatalog(); const m = matchProducts(cat, allFollow.question).mentions.find(x => x.kind !== 'sku'); subs = (m?.matches || []).map(x => x.sub); text = m?.text || null; } catch { subs = []; }
+      if (subs.length > 1) clarifyPin = { options: subs, subs, text };
+      messages[messages.length - 1] = { ...messages[messages.length - 1], content: allFollow.question, text: allFollow.question };
+      T.set('all_followup', subs.length);
+    }
     const loadCat = () => loadCatalog().then(c => withPin(c, clarifyPin));
     // every answer: never the same "which one" question twice in a row; a reply that matched no option says it covers all of them
     let clarifyExtra = null;

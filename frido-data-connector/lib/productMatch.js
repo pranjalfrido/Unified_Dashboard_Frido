@@ -46,6 +46,7 @@ export function cachedSkuNames() {
 // Words that describe the question, not the product. A product word is never in this list.
 const STOP = new Set(('a an and any are as at be by can could did do does for from get give has have how i in is it its last list me my of on or our ' +
   'please show tell that the their them there these this those to us was we were what when which who why will with you your about across all also ' +
+  'both dono donon sab sabhi saare sare teeno tino everything ' +
   'compare comparison data details detail latest current currently now new old per than then up down vs versus ' +
   'inward inwarded inwards grn grns received receive receipt receipts stock inventory doi days day week weeks month months year years quarter ytd mtd wtd ' +
   'today yesterday tomorrow previous prev next first second third top bottom best worst highest lowest most least many much total totals overall ' +
@@ -253,10 +254,10 @@ export function typesOf(matches) {
   for (const m of matches || []) { const w = tokens(m.sub || '').filter(x => !VARIANT_WORDS.has(x) && !/^\d+$/.test(x)); keys.add(w.at(-1) || String(m.sub || '').toLowerCase()); }
   return keys.size;
 }
-// Sales / units / DRR / stock / returns questions about 2–4 products of one type are answered for each product + combined with
+// Sales / units / DRR / stock / returns and P&L (CM1 / CM2 / S&D / COGS / ASP / GM %) questions about 2–4 products of one type are answered for each product + combined with
 // one "Covers: A, B" line; no "which one?" question (31 Dec 2026 live miss: "current drr of cozy pillow in d2c" asked, then looped).
 // A match across clearly different product types, or more than 4 products, still asks.
-export const SIMPLE_METRIC_Q = /\b(?:sales?|sold|sell(?:ing)?|units?|drr|run ?rate|daily run|revenue|gmv|orders?|stock|inventory|doi|returns?|rto|bikri|bika|bike|becha|maal)\b/i;
+export const SIMPLE_METRIC_Q = /\b(?:sales?|sold|sell(?:ing)?|units?|drr|run ?rate|daily run|revenue|gmv|orders?|stock|inventory|doi|returns?|rto|bikri|bika|bike|becha|maal|cm ?[12]|contribution margin|s ?& ?d|snd|s and d|selling (?:and|&) distribution|cogs|asp|gm|gross margin|margins?|p ?& ?l|pnl|profit(?:ability)?|loss)\b/i;
 export function isSmallFamily(matches, text) {
   const n = (matches || []).length;
   return n >= 2 && n <= 4 && typesOf(matches) === 1 && SIMPLE_METRIC_Q.test(String(text || ''));

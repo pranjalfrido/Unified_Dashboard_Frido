@@ -185,6 +185,24 @@ export function resolveClarifyReply(messages = []) {
   return { question, picked: subs, pin: { options: real, subs, text: c.text }, all: subs.length === real.length && real.length > 1, unresolved };
 }
 
+// A lone "both" / "dono" / "all" / "sab" after a normal answer (not a "which one" question) = the products of the previous question,
+// all of them (31 Dec 2026 canary: "both" after a one-product CM2 answer went to the matcher as a product name and came back as
+// "I couldn't find \"both\""). → { question (the previous user question, re-run unchanged), covers (names from the last answer's
+// "Covers: A, B" line, else null: the caller pins every product the question's words match) } | null.
+export function resolveAllFollowUp(messages = []) {
+  if (messages.length < 3) return null;
+  const reply = textOf(messages.at(-1)).trim().toLowerCase().replace(/[.!?]+$/, '').trim();
+  if (!isUser(messages.at(-1)) || messages.at(-2)?.role !== 'assistant' || !ALL_WORDS.test(reply)) return null;
+  const prev = textOf(messages.at(-2));
+  if (clarifyOptions(prev)) return null;   // a reply to a "which one" question: resolveClarifyReply
+  let i = messages.length - 3;
+  while (i >= 0 && !(isUser(messages[i]) && !ALL_WORDS.test(textOf(messages[i]).trim().toLowerCase().replace(/[.!?]+$/, '').trim()))) i--;
+  if (i < 0) return null;
+  const cov = /^\s*_?Covers: (.+?)\.?_?\s*$/m.exec(prev);
+  const covers = cov ? cov[1].split(/,\s*/).map(x => x.trim()).filter(Boolean) : null;
+  return { question: textOf(messages[i]), covers: covers && covers.length > 1 ? covers : null };
+}
+
 // The note under an answer that came from a clarify reply covering several options (or a reply that matched none).
 export function clarifyNote(pick) {
   if (!pick || pick.picked.length < 2) return null;
@@ -195,7 +213,7 @@ export function clarifyNote(pick) {
 export function pinIntent(intent, pin) {
   if (!intent || !pin?.subs?.length) return intent;
   const subs = pin.subs;
-  return { ...intent, entity: { ...(intent.entity || {}), level: 'product', name: subs[0], names: subs, several: subs.length > 1, text: pin.text || intent.entity?.text || subs.join(' / ') } };
+  return { ...intent, entity: { ...(intent.entity || {}), level: 'product', name: subs[0], names: subs, several: subs.length > 1, pinned: true, text: pin.text || intent.entity?.text || subs.join(' / ') } };
 }
 
 // Loop guard for answers: never the same clarifying question twice in a row. When an answer ends with a numbered "which one"

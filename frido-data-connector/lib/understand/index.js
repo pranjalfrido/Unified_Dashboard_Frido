@@ -149,7 +149,7 @@ export function understand(text, deps = {}) {
         reading.didYouMean = [{ text: words, closest }];
       }
     }
-    if (m.none?.length) reading.didYouMean = m.none.map(n => ({ text: n.text, closest: (n.closest || []).slice(0, 3).map(c => c.sub || c.name || c) }));
+    if (m.none?.length) reading.didYouMean = m.none.map(n => ({ text: n.text, closest: (n.closest || []).slice(0, 3).map(c => (typeof c === 'string' ? c : c?.sub || c?.name || '')).filter(Boolean) }));
   }
   // documented nicknames (PCP, OPC, UPC) name one product: the family question is not asked for them
   for (const [sf, name] of Object.entries(NICKNAMES)) {

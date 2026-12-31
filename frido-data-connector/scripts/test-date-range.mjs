@@ -518,6 +518,8 @@ const EXPECT = {
   496: "null", 497: "null", 498: "null", 499: "null",   // clarify replies: the original question is re-run (lib/conversation.js)
   500: "last_n_days 2026-12-08..2026-12-14",   // "abhi ka drr"
   501: "last_month 2026-11-01..2026-11-30",
+  502: "last_month 2026-11-01..2026-11-30",   // 31 Dec canary: P&L small family, "both" after an answer, did-you-mean, mixed types
+  503: "null", 504: "null", 505: "last_month 2026-11-01..2026-11-30",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

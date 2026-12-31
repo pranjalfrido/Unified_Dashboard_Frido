@@ -103,9 +103,12 @@ function findEntity(text, names) {
       if (asCat) return { level: 'category', name: asCat, names: [asCat] };
       // the words in the order asked win over a word-set match: "posture corrector pro" is Orthotics Posture Corrector Pro,
       // not also Ultimate Pro Posture Corrector (22 Dec 2026). "posture corrector" is still all four (each has it in order).
-      const phrase = ` ${words} `;
+      // In order, gaps allowed (31 Dec 2026): "cozy pillow" is Ultimate Cozy Pillow AND Ultimate Cozy Classic Pillow (cozy … pillow),
+      // while "posture corrector pro" still excludes Ultimate Pro Posture Corrector (pro comes first there).
+      const want = tokens(m.text);
+      const inSeq = sub => { const have = tokens(sub); let k = 0; for (const w of have) if (w === want[k]) k++; return k === want.length; };
       const all = m.matches;
-      const inOrder = all.filter(x => ` ${tokens(x.sub).join(' ')} `.includes(phrase));
+      const inOrder = all.filter(x => inSeq(x.sub));
       const picked = inOrder.length && inOrder.length < all.length ? inOrder : all;
       const subs = picked.map(x => x.sub);
       return { level: 'product', name: subs[0], names: subs, category: picked[0].category, several: subs.length > 1, text: m.text };
