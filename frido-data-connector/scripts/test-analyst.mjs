@@ -221,9 +221,12 @@ ok(answerLabel({ path: 'analyst', text: 'x\n\n_Analysis · m · Source: Sales_',
     const out = await runAnalyst(q, { user: admin, reading: r, today, providers, now: now.getTime() });
     ok(out?.text && /^Covers 3 products: /m.test(out.text) && out.text.split('\n').filter(l => /^Covers /.test(l)).length === 1, `one "Covers N products" line: ${q}`, out?.text || JSON.stringify(out));
   }
-  // a non-analysis family question still asks
-  const plain = UF('slipper sales on amazon last month'); dropFamilyClarify(plain, 'slipper sales on amazon last month');
-  ok(plain.clarify?.field === 'products', 'plain lookup about a family still asks "which one?"', JSON.stringify(plain.clarify));
+  // a non-analysis family question outside sales / units / DRR / stock / returns still asks (31 Dec 2026: 2–4 products of one type
+  // for a sales question are answered together with "Covers: …", lib/productMatch.js isSmallFamily)
+  const plain = UF('slipper cm2 last month'); dropFamilyClarify(plain, 'slipper cm2 last month');
+  ok(plain.clarify?.field === 'products', 'plain CM2 lookup about a family still asks "which one?"', JSON.stringify(plain.clarify));
+  const sales = UF('slipper sales on amazon last month'); dropFamilyClarify(sales, 'slipper sales on amazon last month');
+  ok(!sales.clarify && sales.covers?.length === 3, 'sales lookup about a small family (3 slippers) → no question, covers all 3', JSON.stringify({ c: sales.clarify, v: sales.covers }));
   // a family that is itself unclear (nothing matched) still asks
   const unk = UF('is zebra blanket demand seasonal?'); dropFamilyClarify(unk, 'is zebra blanket demand seasonal?');
   ok(!unk.families.length ? true : !!unk.clarify, 'unknown family keeps its question', JSON.stringify(unk.clarify));

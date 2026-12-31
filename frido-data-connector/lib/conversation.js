@@ -3,7 +3,7 @@
 //   withAssumption(text, line)                             → the line under the headline, once                 (item 2)
 //   suggestFollowUps({ question, text, intent, meta })     → up to 3 next questions (chips / WhatsApp buttons) (items 4, 5, 7)
 //   clarifyBlock(question, options)                        → numbered options, max 4, one question             (item 3)
-//   resolveClarifyReply(messages)                          → the question rewritten with the picked option(s)  (item 3)
+//   resolveClarifyReply(messages)                          → the original question + the picked option(s) pinned (item 3)
 import { resolveDateRange, previousPeriod } from './dateRange.js';
 import { isEmptyAnswer } from './chatContext.js';
 import { normalizeText } from './normalize.js';
@@ -126,46 +126,104 @@ export function pickFollowUp(reply, fus = []) {
 }
 
 // ── item 3: clarify only when the answer would differ ──
-const ALL_WORDS = /^(?:both|all|all of them|dono|sab|sabhi|teeno|every one|everything)$/i;
+const ALL_WORDS = /^(?:both|both of them|all|all of them|all of these|all three|all 3|everything|every one|dono|donon|dono ka|dono ki|dono ke|sab|sabhi|saare|sare|sab ka|sab ki|teeno|teeno ka|tino)$/i;
 export const CLARIFY_HEAD = 'Which one did you mean? Reply with a number or a name:';
 export function clarifyBlock(question, options) {
   const opts = options.slice(0, 3);
   const all = options.length === 2 ? 'Both' : 'All of them';
   return [CLARIFY_HEAD, ...opts.map((o, i) => `${i + 1}. ${o}`), `${opts.length + 1}. ${all}`].join('\n');
 }
-// The last assistant message asked CLARIFY_HEAD (or "which one … 1. … 2. …"); the user replied "2", "pro", "both".
-// → { question, picked: [names] } | null. The question is the one asked before the clarification, with the shared words of the
-// options replaced by the picked name(s).
-export function resolveClarifyReply(messages = []) {
-  if (messages.length < 3) return null;
-  const reply = String(messages.at(-1)?.content ?? messages.at(-1)?.text ?? '').trim();
-  const asked = String(messages.at(-2)?.content ?? messages.at(-2)?.text ?? '');
-  if (messages.at(-2)?.role !== 'assistant' || !/which one/i.test(asked) || reply.length > 60) return null;
+// A numbered "which one" question → { opts (as numbered, incl. Both / All of them), real (the product options), text (the
+// words it was about: 'by "cozy pillow"'), head (its first line) } | null.
+export function clarifyOptions(asked) {
+  const t = String(asked || '');
+  if (!/which one|did you mean/i.test(t)) return null;
   const opts = [];
-  for (const l of asked.split('\n')) { const m = /^\s*(\d)[.)]\s+(.+?)\s*$/.exec(l); if (m) opts[Number(m[1]) - 1] = m[2].replace(/\*\*/g, ''); }
+  for (const l of t.split('\n')) { const m = /^\s*(\d)[.)]\s+(.+?)\s*$/.exec(l); if (m) opts[Number(m[1]) - 1] = m[2].replace(/\*\*/g, ''); }
   const real = opts.filter(o => o && !/^(?:both|all of them)$/i.test(o));
   if (real.length < 2) return null;
+  const head = (t.split('\n').find(l => /which one|did you mean/i.test(l)) || '').trim();
+  return { opts, real, text: (/\bby "([^"]+)"/.exec(t) || [])[1] || null, head };
+}
+// A reply that is its own question ("D2C sales yesterday", "what is the weather?") is not a reply to the clarification.
+const NEW_QUESTION = /\?|\b(?:what|how|why|show|give|tell|sales?|revenue|stock|drr|units?|orders?|returns?|rto|cm[12]|margin|roas|spend|yesterday|today|last|this|month|week)\b/i;
+const isUser = m => m?.role === 'user';
+const textOf = m => String(m?.content ?? m?.text ?? '');
+
+// The last assistant message asked a numbered "which one" question; the user replied "2", "pro", "both", "dono", "All of them" or
+// an option's name. → { question, picked, pin, all, unresolved } | null (not a reply to a clarification).
+// The ORIGINAL question is re-run unchanged and `pin` = { options, subs, text } makes its product words match exactly the picked
+// option(s) (lib/productMatch.js withPin) — option text is never added to the question (31 Dec 2026 live loop: "3" turned "current
+// drr of cozy pillow" into "drr of cozy Ultimate Cozy Pillow and Ultimate Cozy Classic Pillow", which asked the same question again).
+// Loop guard: a short reply that matches no option (and is not a new question) answers for ALL the options (unresolved: true).
+export function resolveClarifyReply(messages = []) {
+  if (messages.length < 3) return null;
+  const reply = textOf(messages.at(-1)).trim();
+  if (!isUser(messages.at(-1)) || messages.at(-2)?.role !== 'assistant' || reply.length > 60) return null;
+  const c = clarifyOptions(textOf(messages.at(-2)));
+  if (!c) return null;
+  const { opts, real } = c;
   const r = reply.toLowerCase().replace(/[.!?]+$/, '').trim();
   let picked = null;
   if (/^\d$/.test(r)) { const o = opts[Number(r) - 1]; picked = !o ? null : /^(?:both|all of them)$/i.test(o) ? real : [o]; }
   else if (ALL_WORDS.test(r)) picked = real;
-  else {
+  else if (r) {
+    const exact = real.filter(o => o.toLowerCase() === r);
     const hits = real.filter(o => o.toLowerCase().split(/\s+/).some(w => w.length >= 2 && w === r) || o.toLowerCase().includes(r) && r.length >= 3);
     // "pro" fits only "…Corrector Pro"; a word in every option is not a pick
     const strict = real.filter(o => new RegExp(`\\b${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(o));
-    picked = strict.length === 1 ? strict : hits.length === 1 ? hits : null;
+    picked = exact.length === 1 ? exact : strict.length === 1 ? strict : hits.length === 1 ? hits : null;
   }
-  if (!picked) return null;
-  const users = messages.filter(m => m.role === 'user');
-  const orig = String(users.at(-2)?.content ?? users.at(-2)?.text ?? '');
-  // shared words of the options (e.g. "posture corrector") → the picked name(s)
-  const words = orig.split(/\s+/);
-  let best = null;
-  for (let i = 0; i < words.length; i++) for (let j = words.length; j > i; j--) {
-    const ph = words.slice(i, j).join(' ').replace(/[?.,!]+$/, '');
-    if (ph.length >= 3 && real.every(o => o.toLowerCase().includes(ph.toLowerCase())) && (!best || ph.length > best.length)) best = ph;
-  }
-  const name = picked.join(' and ');
-  const question = best ? orig.replace(best, name) : `${orig} (${name})`;
-  return { question, picked };
+  // the original question: the user message before the clarification (past an earlier clarify reply, if the question was asked twice)
+  let i = messages.length - 3;
+  while (i >= 2 && isUser(messages[i]) && textOf(messages[i]).trim().length <= 60 && clarifyOptions(textOf(messages[i - 1]))) i -= 2;
+  if (!isUser(messages[i])) return null;
+  const question = textOf(messages[i]);
+  const unresolved = !picked;
+  if (unresolved && (NEW_QUESTION.test(r) || r.split(/\s+/).length > 3)) return null;
+  const subs = picked || real;
+  return { question, picked: subs, pin: { options: real, subs, text: c.text }, all: subs.length === real.length && real.length > 1, unresolved };
+}
+
+// The note under an answer that came from a clarify reply covering several options (or a reply that matched none).
+export function clarifyNote(pick) {
+  if (!pick || pick.picked.length < 2) return null;
+  return pick.unresolved ? `I couldn't match your reply to one option, so this covers all of them: ${pick.picked.join(', ')}.` : null;
+}
+
+// The intent of the re-run question names exactly the picked products (lanes that read intent.entity).
+export function pinIntent(intent, pin) {
+  if (!intent || !pin?.subs?.length) return intent;
+  const subs = pin.subs;
+  return { ...intent, entity: { ...(intent.entity || {}), level: 'product', name: subs[0], names: subs, several: subs.length > 1, text: pin.text || intent.entity?.text || subs.join(' / ') } };
+}
+
+// Loop guard for answers: never the same clarifying question twice in a row. When an answer ends with a numbered "which one"
+// question with the same options as the previous assistant message, the question is dropped and "Covers: …" is said instead
+// (the answer above it is already for all of them: the matcher's rule is total + one row per product, then the question).
+export function dropRepeatClarify(text, prevAssistant) {
+  const was = clarifyOptions(prevAssistant);
+  const now = clarifyOptions(text);
+  if (!was || !now || typeof text !== 'string') return text;
+  const same = now.real.length === was.real.length && now.real.every(o => was.real.includes(o));
+  if (!same) return text;
+  const lines = text.split('\n');
+  const at = lines.findIndex(l => /which one|did you mean/i.test(l));
+  const kept = lines.slice(0, at).join('\n').trim();
+  return `${kept ? `${kept}\n\n` : ''}Covers: ${now.real.join(', ')}.`;
+}
+
+// Same numbered options as the previous assistant message (the same clarifying question again).
+export function sameClarify(text, prevAssistant) {
+  const a = clarifyOptions(text), b = clarifyOptions(prevAssistant);
+  return !!(a && b && a.real.length === b.real.length && a.real.every(o => b.real.includes(o)));
+}
+
+// Every /chat answer body passes here: a repeated "which one" question is dropped (dropRepeatClarify) and the clarify note is added
+// once ({ text, waText } bodies; anything else is returned as it is).
+export function clarifyFinish(body, prevAssistant, pick, extra = null) {
+  if (!body || typeof body.text !== 'string' || body.error) return body;
+  const note = extra || clarifyNote(pick);
+  const fix = t => { if (typeof t !== 'string') return t; let x = prevAssistant ? dropRepeatClarify(t, prevAssistant) : t; if (note && !x.includes(note)) x = `${x}\n\n_${note}_`; return x; };
+  return { ...body, text: fix(body.text), ...(typeof body.waText === 'string' ? { waText: fix(body.waText) } : {}) };
 }

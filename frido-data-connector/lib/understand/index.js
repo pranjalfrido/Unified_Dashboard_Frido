@@ -133,7 +133,9 @@ export function understand(text, deps = {}) {
     for (const x of m.mentions || []) {
       if (x.kind === 'sku') reading.skus.push(x.matches[0].sku);
       else for (const y of x.matches) if (!reading.products.includes(y.sub)) reading.products.push(y.sub);
-      if (x.kind === 'several') reading.families.push({ text: x.text, options: x.matches.map(y => y.sub) });
+      // a small family (2–4 products of one type, sales / stock / returns question) or a pinned clarify pick is answered whole: no question
+      if (x.kind === 'several' && !x.small && !x.pinned) reading.families.push({ text: x.text, options: x.matches.map(y => y.sub) });
+      if (x.kind === 'several' && (x.small || x.pinned)) reading.covers = x.matches.map(y => y.sub);
     }
     // a product-like phrase nothing matched ("sales of zebra blanket on amazon") → closest 3 business names
     if (!m.mentions?.length && !m.none?.length && !intent?.entity) {

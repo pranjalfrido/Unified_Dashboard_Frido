@@ -47,7 +47,7 @@ import { periodInfo, resolveDateRange, previousPeriod } from './lib/dateRange.js
 import { captureSalesDaily, periodCompare, planCompare, compareShareFix, perUnitWholeFix, categoryProductFix, weekendFix, categoryTotals, planCategory } from './lib/periodCompare.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
+import { loadCatalog, withPin, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown, claimWholes, fixTableCells } from './lib/numberCheck.js';
 import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
@@ -102,7 +102,7 @@ import { analystOn, analystTask, runAnalyst, strongAnalysis } from './lib/analys
 import { makeProviders, analystCap } from './lib/analyst/providers.js';
 import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
-import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
+import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply, pinIntent, clarifyFinish, sameClarify, clarifyOptions } from './lib/conversation.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
 import { startSnapshotSchedule, setPayloadHook, setUnchangedHook, setBuiltHook } from './lib/snapshotLive.js';
 import { prefetchOn, prefetchPlan, runPrefetch } from './lib/analyst/prefetch.js';
@@ -311,9 +311,9 @@ async function inventoryIndex() {
   return idx;
 }
 
-async function productMatchBlock(messages, user) {
+async function productMatchBlock(messages, user, pin = null) {
   try {
-    const catalog = await loadCatalog();
+    const catalog = withPin(await loadCatalog(), pin);
     const users = messages.filter(m => m.role === 'user');
     const latest = String(users.at(-1)?.content ?? users.at(-1)?.text ?? '');
     // "ok" / "thanks" is not a question: never re-run the product of an earlier one (10 Dec 2026: "Ok" re-answered an old wheelchair question).
@@ -794,8 +794,16 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     const anthropic = T.wrap(new Anthropic({ apiKey, dangerouslyAllowBrowser: true }));
 
     // a reply to a numbered clarification ("2", "pro", "both") becomes the full question with the picked option (Batch B item 3)
+    // The ORIGINAL question is re-run and the picked products are pinned for its product words (catalog.pin, intent.entity); option
+    // text is never added to the question. A short reply that matches no option answers for all of them (loop guard, 31 Dec 2026).
+    const prevAssistantText = messages.at(-2)?.role === 'assistant' ? String(messages.at(-2)?.content ?? messages.at(-2)?.text ?? '') : '';
     const picked = resolveClarifyReply(messages);
-    if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); }
+    let clarifyPin = picked?.pin || null;
+    if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); if (picked.unresolved) T.set('clarify_unresolved', 1); }
+    const loadCat = () => loadCatalog().then(c => withPin(c, clarifyPin));
+    // every answer: never the same "which one" question twice in a row; a reply that matched no option says it covers all of them
+    let clarifyExtra = null;
+    { const send0 = out.send.bind(out); out.send = (st, b) => send0(st, clarifyFinish(b, prevAssistantText, picked, clarifyExtra)); }
     // Devanagari / Hinglish sales words → the text the lanes read (NAVAI_UNDERSTAND=1 only; lib/understand/laneText.js)
     if (understandOn()) {
       let n = 0;
@@ -958,8 +966,8 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     conv.history = priorUserTexts;
     let intent = null;
     let intentNames = pnlNames();
-    if (!intentNames && !flow) { const c = await withDeadline(loadCatalog().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
-    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    if (!intentNames && !flow) { const c = await withDeadline(loadCat().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
+    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : pinIntent(parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }), clarifyPin); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
     if (intent) T.set('intent', intentLog(intent));
     conv.intent = intent;
     // Permission gate (lib/permGate.js, 26 Dec 2026): a question whose metric (its own, or the chat's earlier one for a follow-up)
@@ -1024,7 +1032,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let pw = null;
       const pwDeps = {
         match: async () => {
-          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          const catalog = await withDeadline(loadCat().catch(() => null), 4000);
           return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
         },
         access: scope => checkSalesChannel(user, scope),
@@ -1058,7 +1066,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       if (analystTried || !analystOn() || flow || isAcknowledgement(lastUserMsg) || !analystTask(lastUserMsg)) return false;
       analystTried = true;
       const at0 = Date.now();
-      const aCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const aCatalog = await withDeadline(loadCat().catch(() => null), 3000);
       const cat = aCatalog && aCatalog !== TIMED_OUT ? aCatalog : null;
       const reading = r0 || understand(lastUserMsg, { history: priorUserTexts, names: intentNames, catalog: cat });
       const providers = makeProviders({
@@ -1103,7 +1111,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       const psDeps = {
         // the product set: the question's own words, or for a follow-up ("and on flipkart?") the latest earlier question that named products
         match: async () => {
-          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          const catalog = await withDeadline(loadCat().catch(() => null), 4000);
           return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
         },
         access: scope => checkSalesChannel(user, scope),
@@ -1142,7 +1150,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let pcA = null;
       const pcDeps = {
         access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPurchaseCost(user); },
-        catalog: () => loadCatalog().catch(() => null),
+        catalog: () => loadCat().catch(() => null),
         load: () => loadPurchaseData({ pg: sql => queryParams(sql, []), bq: async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 15000 }))[0], bundle: () => import('./vendor/pc/pc-bundle.mjs') }),
         today: istDates().today,
       };
@@ -1163,7 +1171,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let uc = null;
       const ucDeps = {
         access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkProductCost(user); },
-        catalog: () => loadCatalog().catch(() => null),
+        catalog: () => loadCat().catch(() => null),
         cogsRows: async b => (await fetchEndpoint('cogs-monthly', b)).data?.rows || [],
         // net units per SKU = the weights of the average (fixed read-only SQL, capped at 500 MB, 6 s)
         units: async ({ skus, from, to }) => (await getBQ().query({ query: UNITS_SQL, params: typedParams({ skus, from, to }, { from: 'DATE', to: 'DATE' }), types: { from: 'DATE', to: 'DATE', skus: ['STRING'] }, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 6000 }))[0],
@@ -1228,7 +1236,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // reading gets ONE clarifying question, and a medium-confidence reading adds "Reading this as: ..." to the agent's answer.
     let uReading = null;
     if (understandOn() && !flow && !isAcknowledgement(lastUserMsg)) {
-      const uCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const uCatalog = await withDeadline(loadCat().catch(() => null), 3000);
       const u = await understandStep(lastUserMsg, { user, history: priorUserTexts, priorText: prevUserMsg || null, names: intentNames, catalog: uCatalog && uCatalog !== TIMED_OUT ? uCatalog : null, client: anthropic, model: HAIKU, channel: user.channel || 'dashboard' });
       uReading = u.reading || null;
       if (u.ai?.usage) await trackUsage({ model: HAIKU, inputTokens: u.ai.usage.input_tokens || 0, outputTokens: u.ai.usage.output_tokens || 0, user }).catch(() => {});
@@ -1237,6 +1245,13 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         sendMeta = { path: 'gate', denied: true };
         out.send(200, { text: u.refuse.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
         return;
+      }
+      if (u.reply?.kind === 'clarify' && sameClarify(u.reply.text, prevAssistantText)) {
+        const all = clarifyOptions(u.reply.text).real;
+        clarifyPin = { options: all, subs: all };
+        clarifyExtra = `Covers: ${all.join(', ')} (one answer for all of them; this question was already asked).`;
+        T.set('clarify_repeat_blocked', 1);
+        u.reply = null;
       }
       if (u.reply) {
         sendMeta = { path: 'understanding' };
@@ -1431,7 +1446,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       const OMITTED = '[Earlier NavAI answer: the stock liquidation plan / lists, already shown to the user, left out here.]';
       let loopMessages = messages.map(m => (m.role === 'assistant' && parseHidden(String(m.content ?? m.text ?? '')) ? { role: m.role, content: OMITTED } : { role: m.role, content: buildContent(m) }));
       T.mark('before_product_match');
-      const { block: matchBlock, computed } = await productMatchBlock(messages, user);
+      const { block: matchBlock, computed } = await productMatchBlock(messages, user, clarifyPin);
       T.mark('product_match');
       const userTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
       const { blocks: systemBlocks, kb } = buildSystemBlocks(userTexts);

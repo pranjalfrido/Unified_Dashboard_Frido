@@ -246,6 +246,41 @@ export function familiesOf(matches) {
   return keys.size;
 }
 
+// The product TYPE is the last word of the name that is not a variant word: "Ultimate Cozy Pillow" and "Ultimate Cozy Classic
+// Pillow" are both pillows; "Posture Corrector" and "Posture Corrector Seat" are a corrector and a seat (31 Dec 2026).
+export function typesOf(matches) {
+  const keys = new Set();
+  for (const m of matches || []) { const w = tokens(m.sub || '').filter(x => !VARIANT_WORDS.has(x) && !/^\d+$/.test(x)); keys.add(w.at(-1) || String(m.sub || '').toLowerCase()); }
+  return keys.size;
+}
+// Sales / units / DRR / stock / returns questions about 2–4 products of one type are answered for each product + combined with
+// one "Covers: A, B" line; no "which one?" question (31 Dec 2026 live miss: "current drr of cozy pillow in d2c" asked, then looped).
+// A match across clearly different product types, or more than 4 products, still asks.
+export const SIMPLE_METRIC_Q = /\b(?:sales?|sold|sell(?:ing)?|units?|drr|run ?rate|daily run|revenue|gmv|orders?|stock|inventory|doi|returns?|rto|bikri|bika|bike|becha|maal)\b/i;
+export function isSmallFamily(matches, text) {
+  const n = (matches || []).length;
+  return n >= 2 && n <= 4 && typesOf(matches) === 1 && SIMPLE_METRIC_Q.test(String(text || ''));
+}
+export const coversLine = subs => `Covers: ${subs.join(', ')}`;
+
+// A clarify reply pins the product set of ONE mention (lib/conversation.js resolveClarifyReply): the original question is re-run
+// and that mention matches exactly the picked products — the option text is never added to the question. catalog.pin =
+// { options: [every option offered], subs: [the picked ones], text? }.
+export const withPin = (catalog, pin) => (catalog && pin?.subs?.length ? { ...catalog, pin } : catalog);
+function applyPin(catalog, result) {
+  const pin = catalog?.pin;
+  const real = new Set((catalog?.products || []).map(p => p.sub));
+  const subs = (pin?.subs || []).filter(x => real.has(x));   // an option that is not a product name (agent-written) pins nothing
+  if (!subs.length) return result;
+  const opts = new Set([...(pin.options || []), ...subs]);
+  const objOf = sub => { const p = (catalog.products || []).find(x => x.sub === sub); return { sub, category: p?.category || null, skus: (p?.skus || []).map(x => x.code || x), score: 1, exact: true }; };
+  const pinned = m => { const matches = subs.map(sub => m?.matches?.find(x => x.sub === sub) || objOf(sub)); return { text: m?.text || pin.text || subs.join(' / '), kind: subs.length === 1 ? 'one' : 'several', distinct: false, small: subs.length > 1, pinned: true, matches, also: [] }; };
+  let hit = false;
+  const mentions = result.mentions.map(m => { if (hit || m.kind === 'sku' || !m.matches.some(x => opts.has(x.sub))) return m; hit = true; return pinned(m); });
+  if (!hit) mentions.push(pinned(null));
+  return { ...result, mentions, none: hit ? result.none : [] };
+}
+
 // ── facility names ───────────────────────────────────────────────────────────────────────────────────────────
 // A facility / warehouse name is never a product (10 Dec 2026: "stock in Vadgaon Mobility" matched "Cruise Mobility Scooter" and
 // "Mobility Transfer Lift" and answered 328 units for 2 products instead of the whole facility). These phrases are blanked before
@@ -324,7 +359,8 @@ export function matchProducts(catalog, text0) {
     const matches = (exact.length ? exact : hits).sort((a, b) => b.score - a.score || a.sub.localeCompare(b.sub));
     const sameSet = mentions.find(m => m.kind !== 'sku' && m.matches.map(x => x.sub).join('|') === matches.map(x => x.sub).join('|'));
     if (sameSet) continue;
-    mentions.push({ text: s.words.join(' '), kind: matches.length === 1 ? 'one' : 'several', distinct: familiesOf(matches) > 1, matches, also: exact.length && hits.length > exact.length ? hits.filter(h => !h.exact).map(h => h.sub) : [] });
+    const small = isSmallFamily(matches, raw);
+    mentions.push({ text: s.words.join(' '), kind: matches.length === 1 ? 'one' : 'several', distinct: familiesOf(matches) > 1 && !small, small, matches, also: exact.length && hits.length > exact.length ? hits.filter(h => !h.exact).map(h => h.sub) : [] });
   }
 
   // 3. leftover product-looking words that resemble a product name: a typo -> "no match", with the closest names
@@ -335,7 +371,7 @@ export function matchProducts(catalog, text0) {
     if (c.length) none.push({ text: left.join(' '), closest: c });
   }
   for (const c of unknownCodes) none.push({ text: c, code: true, closest: closestCodes(catalog, c) });
-  return { mentions, none, codeWords: [...codeWords], unknownCodes };
+  return applyPin(catalog, { mentions, none, codeWords: [...codeWords], unknownCodes });
 }
 
 // The block that goes in front of the model's question. Empty string = no product in the question.
@@ -354,10 +390,10 @@ export function describeMatch(result, { skuDetail = false } = {}) {
       lines.push(`- "${m.text}" matches ${m.matches.length} products. Do NOT guess one. Use ALL of them, in this order:`);
       if (m.matches.length <= MANY) {
         for (const x of m.matches) lines.push(`    * "${x.sub}" (${x.category || '-'}), ${x.skus.length} SKU${x.skus.length === 1 ? '' : 's'}: ${x.skus.join(', ')}`);
-        lines.push(`  Answer with the TOTAL across all of them first, then a short table with one row per product above (same order, same columns, a Total row)${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then up to 3 of these products numbered 1. 2. 3. (full names) and a last numbered line "Both" (2 products) or "All of them"' : '. These are variants / combos of the same product, so do NOT ask which one they meant'}. Never drop a product and never add one.`);
+        lines.push(`  Answer with the TOTAL across all of them first, then a short table with one row per product above (same order, same columns, a Total row)${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then up to 3 of these products numbered 1. 2. 3. (full names) and a last numbered line "Both" (2 products) or "All of them"' : (m.pinned ? `. The person already picked exactly these products in reply to a "which one" question: do NOT ask again; add one line "${coversLine(m.matches.map(x => x.sub))}"` : m.small ? `. These are products of one type: do NOT ask which one they meant; add one line "${coversLine(m.matches.map(x => x.sub))}"` : '. These are variants / combos of the same product, so do NOT ask which one they meant')}. Never drop a product and never add one.`);
       } else {
         for (const x of m.matches) lines.push(`    * "${x.sub}" (${x.category || '-'}), ${x.skus.length} SKUs`);
-        lines.push(`  That is a long list, so filter by the master Sub_category (join the SKU master) with exactly these ${m.matches.length} names, never by a SKU list you write yourself. Answer with the TOTAL across all of them first, then a table of the TOP 10 products by the metric asked (ties: name A to Z) plus an "Other ${m.matches.length - 10} products" row and a Total row${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then the 3 biggest of these products numbered 1. 2. 3. (full names) and a last numbered line "All of them"' : '. These are variants / combos of the same product, so do NOT ask which one they meant'}. Never drop a product and never add one.`);
+        lines.push(`  That is a long list, so filter by the master Sub_category (join the SKU master) with exactly these ${m.matches.length} names, never by a SKU list you write yourself. Answer with the TOTAL across all of them first, then a table of the TOP 10 products by the metric asked (ties: name A to Z) plus an "Other ${m.matches.length - 10} products" row and a Total row${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then the 3 biggest of these products numbered 1. 2. 3. (full names) and a last numbered line "All of them"' : (m.pinned ? `. The person already picked exactly these products in reply to a "which one" question: do NOT ask again; add one line "${coversLine(m.matches.map(x => x.sub))}"` : m.small ? `. These are products of one type: do NOT ask which one they meant; add one line "${coversLine(m.matches.map(x => x.sub))}"` : '. These are variants / combos of the same product, so do NOT ask which one they meant')}. Never drop a product and never add one.`);
       }
     }
   }

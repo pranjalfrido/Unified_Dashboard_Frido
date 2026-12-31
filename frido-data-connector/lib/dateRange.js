@@ -176,6 +176,8 @@ function multiMonth(t, today) {
 //  (b) a definition / explanation question names "today" as a thing, not as its period ("Why is today left out of 'best day'?",
 //      "how is DOI calculated today", row 360): no period, so no answer is pinned to today's partial numbers.
 const VS_SPLIT = /\s(?:vs\.?|versus|v\/s|compared (?:to|with)|against)\s/i;
+// A run-rate word with "current / abhi / right now": the last 7 complete days, never today's partial day.
+export const CURRENT_RATE = /\b(?:current|currently|present|abhi(?: ka| ki| wala| wali)?|aaj ?kal(?: ka| ki)?)\s+(?:drr|daily run ?rate|run ?rate|sales? rate|rate of sales?|selling rate|daily sales?|per day sales?|bikri)\b|\b(?:drr|run ?rate|sales? rate|daily sales?)\s+(?:right now|currently|abhi|as of now|now)\b/;
 const RELATIVE_KINDS = new Set(['mtd', 'last_month', 'wtd', 'last_week', 'today', 'yesterday', 'last_n_days', 'compare']);
 export const DEFINITION_Q = /^\s*(?:why (?:is|are|does|do|was) today\b|(?:is|does|do) today(?:'s)? (?:count|get|show|appear|includ|exclud|left)|how (?:is|are|do(?:es)?|do we|does navai|does the (?:page|dashboard)) [^?]*\b(?:calculated|computed|defined|measured|worked out|counted|derived|calculate|compute|define|measure|work)\b|what (?:does|do) [^?]*\bmean\b|what(?:'s| is) the (?:definition|formula|meaning|logic)\b|(?:define|explain|meaning of|definition of)\b)/i;
 const TODAY_AS_THING = /\btoday(?:'s)?\s+(?:is|isn't|was|gets?|left out|excluded|faded|partial|counted|shown|drawn)\b|\bwhy (?:is|are|was) today\b|\bis today (?:counted|included|excluded|left)\b/i;
@@ -271,6 +273,9 @@ function resolveCore(text, now = nowInstant()) {
   // 5. Relative phrases.
   const rel = [
     [/\bmtd\b|\bmonth to date\b|\bthis month\b|\bcurrent month\b|\bmonth so far\b/, () => mk('mtd', ymd(today.getUTCFullYear(), today.getUTCMonth(), 1), yest, 'this month till yesterday')],
+    // "Current DRR" / "current sales rate" / "abhi ka DRR" = the last 7 complete days (31 Dec 2026), compared with the 7 days before;
+    // the phrase says so in the answer. Before "right now" (= today) so "DRR right now" is a rate, not today's partial day.
+    [CURRENT_RATE, () => mk('last_n_days', addDays(today, -7), yest, 'current rate (last 7 complete days)', { days: 7, current: true })],
     [/\btoday\b|\bright now\b|\bso far today\b/, () => mk('today', today, today, 'today')],
     [/\bday before yesterday\b/, () => mk('day', addDays(today, -2), addDays(today, -2), 'day before yesterday')],
     [/\byesterday(?:'s)?\b/, () => mk('yesterday', yest, yest, 'yesterday')],

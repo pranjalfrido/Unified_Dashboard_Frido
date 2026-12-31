@@ -514,6 +514,10 @@ const EXPECT = {
   488: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
   489: "day 2026-12-25..2026-12-25",   // 31 Dec: escalation finder rows 489–494 — the finder reads its own window (lib/escalation/clues.js);
   490: "null", 491: "null", 492: "null", 493: "null", 494: "null",   // the base resolver result is only recorded here
+  495: "last_n_days 2026-12-08..2026-12-14",   // 31 Dec: "current drr" = the last 7 complete days (clarify loop rows 495–501)
+  496: "null", 497: "null", 498: "null", 499: "null",   // clarify replies: the original question is re-run (lib/conversation.js)
+  500: "last_n_days 2026-12-08..2026-12-14",   // "abhi ka drr"
+  501: "last_month 2026-11-01..2026-11-30",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
