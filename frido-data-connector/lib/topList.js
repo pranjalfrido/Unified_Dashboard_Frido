@@ -91,6 +91,12 @@ export function topListText({ summary, want, start, end, asOf, notes = [] }) {
   pool.sort((a, b) => (want.dir === 'asc' ? a.v[want.field] - b.v[want.field] : b.v[want.field] - a.v[want.field]));
   const scope = `${ch}${want.inCategory ? ` · ${want.inCategory}` : ''}`;
   const when = periodName(start, end);
+  // QA fix F5 (31 Dec 2026, NAVAI_QA_FIXES=1): products with sales but no value for the asked metric = the metric is not on this
+  // channel's P&L tab (Myntra / Offline have no product CM1 / CM2) — say so and name what the tab has, never "No products with CM2"
+  if (!pool.length && items.length && process.env.NAVAI_QA_FIXES === '1' && !items.some(x => x.v[want.field] != null && Number.isFinite(x.v[want.field]))) {
+    const has = [['net', 'net revenue'], ['gross', 'gross revenue'], ['units', 'units'], ['gmPct', 'GM %'], ['cm1', 'CM1'], ['cm2', 'CM2']].filter(([k]) => k !== want.field && items.some(x => Number.isFinite(x.v[k]))).map(([, l]) => l);
+    return { text: [`**${want.label} is not on the P&L page for ${scope} ${what} in ${when}** — the ${ch} tab does not compute it per ${want.level === 'category' ? 'category' : 'product'}.`, `${items.length} ${what} have sales there${has.length ? `; ask for the top ${ch} ${what} by ${has.slice(0, 3).join(', ')} instead` : ''}.`, ...notes, '', src].join('\n'), tableKeys: [], facts: [] };
+  }
   if (!pool.length) return { text: [`**No ${scope} ${what} with ${want.label} in ${when}.**`, ...notes, '', src].join('\n'), tableKeys: [], facts: [] };
   const off = Math.max(0, want.offset || 0);
   const shown = pool.slice(off, off + want.n);

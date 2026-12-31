@@ -218,19 +218,28 @@ export function headlineFirst(text) {
   const v2 = process.env.NAVAI_LISTS === '1';   // off: the rule as before
   const marginCol = h => v2 && /\b(?:gm|gross margin|cm\s?-?[123]|margin|ebitda|asp|roas|returns?|rto|ndr|conversion|growth|cogs|s\s?&\s?d|snd)\b/i.test(h);
   const nameAt = !v2 ? 0 : /^(?:#|rank|no\.?|s\.?\s?no\.?|sr\.?)$/i.test(head[0] || '') || (data.length && data.every(r => /^\d{1,3}$/.test(plainCell(r[0] || '')))) ? 1 : 0;
-  const pcol = metricRows ? -1 : head.findIndex((h, j) => j > nameAt && !changeCol(h) && !marginCol(h) && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)));
-  if (pcol > 0 && data.length) {
+  // QA fix F2 (31 Dec 2026, NAVAI_QA_FIXES=1): "the largest of N" only for a SHARE column (header says share / of total / mix /
+  // split, or the rows add up to ~100%) — never a rate (S&D % of net, return %, CM1 %), and never a cell that is not a number
+  // ("**21.9%** — Flipkart, the largest of 8" over an S&D table; "**not available** — 1, the largest of 10")
+  const qa = process.env.NAVAI_QA_FIXES === '1';
+  const sumsTo100 = j => { const v = data.map(r => pctOf(r[j] || '')); return v.every(x => x !== null) && Math.abs(v.reduce((a, x) => a + x, 0) - 100) <= 2; };
+  const shareCol = (h, j) => !qa || /share|of total|% of all|\bmix\b|split|contribution/i.test(h) || sumsTo100(j);
+  const pcol = metricRows ? -1 : head.findIndex((h, j) => j > nameAt && !changeCol(h) && !marginCol(h) && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)) && shareCol(h, j));
+  const bestOk = pcol > 0 && data.length && (!qa || data.some(r => pctOf(r[pcol] || '') !== null));
+  if (bestOk) {
     const best = data.reduce((a, r) => ((pctOf(r[pcol]) ?? -Infinity) > (pctOf(a[pcol]) ?? -Infinity) ? r : a), data[0]);
     headline = `**${plainCell(best[pcol])}** — ${plainCell(best[nameAt])}, the largest of ${data.length}.`;
   } else if (total) {
     const j = total.findIndex((c, i) => i > 0 && /\d/.test(c));
     if (j > 0) headline = `**${plainCell(total[j])}** total ${head[j] ? head[j].toLowerCase() : ''} across ${data.length} rows.`.replace(/\s+across/, ' across');
   } else if (data.length) {
-    const j = data[0].findIndex((c, i) => i > 0 && /\d/.test(c));
+    // QA fix F2: in a numbered list the name is the column after "#" (never the row number), and the value a number
+    const nm = qa && /^(?:#|rank|no\.?|s\.?\s?no\.?|sr\.?)$/i.test(head[0] || '') ? 1 : 0;
+    const j = data[0].findIndex((c, i) => i > nm && /\d/.test(c));
     // "top of N" only on a ranked list; a P&L / metric table's first row is not "the top" of anything (22 Dec 2026). The
     // column name keeps its case (month names: "Gross Revenue (Nov 2026)", never "(nov 2026)").
     const col = head[j] ? head[j].replace(/^[A-Z][a-z]+(?=\s|$)/, w => (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*$/i.test(w) ? w : w.toLowerCase())) : 'top row';
-    if (j > 0) headline = !metricRows && isRankedList(head, data) ? `**${plainCell(data[0][j])}** — ${plainCell(data[0][0])} (${col}), top of ${data.length}.` : `**${plainCell(data[0][j])}** — ${plainCell(data[0][0])} (${col}).`;
+    if (j > 0) headline = !metricRows && isRankedList(head, data) ? `**${plainCell(data[0][j])}** — ${plainCell(data[0][nm])} (${col}), top of ${data.length}.` : `**${plainCell(data[0][j])}** — ${plainCell(data[0][nm])} (${col}).`;
   }
   if (!headline) return String(text);
   return [headline, '', ...lines.slice(first)].join('\n').replace(/\n{3,}/g, '\n\n').trim();

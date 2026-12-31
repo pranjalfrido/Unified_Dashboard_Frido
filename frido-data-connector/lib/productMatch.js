@@ -225,6 +225,27 @@ export function closestCodes(catalog, code, limit = 3) {
   for (const r of rest) add(r.x);
   return out.map(fmt);
 }
+// everyday words that are never a product name, however close they are spelt to one (QA fix F1)
+export const COMMON_WORDS = new Set(('came come comes coming went go goes going track tracking tracked trace status phone mobile number numbers customer customers ' +
+  'order orders awb awbs shipment kahan kaha kidhar kaise kaisa kaisi kaun kya kyu kyun kab nikalte nikalo nikal nikala hota hoti hote hain hai tha thi ' +
+  'batao bata btao dikhao dikha bhejo bhej inward inwards grn received receive require required requirement need needed want wanted detail details ' +
+  'complete actual actually exactly tell show send please pls much many what when where which who why update latest current previous trend issue ' +
+  'issues problem problems complaint complaints reason reasons happen happened doing done make made take taken calculate calculated calculation ' +
+  'formula mean means meaning define definition explain work works working check checked report reports data info information summary today ' +
+  'yesterday week weeks month months year years daily weekly monthly number value values amount count total overall breakdown split compare ' +
+  'comparison versus against since till until upto between during average avg growth change changes increase decrease drop dropped fell rise ' +
+  'rose higher lower highest lowest best worst good bad more less full list lists table excel download file sheet').split(' '));
+// a leftover word is a possible typo of a product word: not an everyday word, ≥ 3 letters, and spelt within 1 in 4 letters of a
+// product-name word, whole or as its start ("cozi" → cozy, "pilo" → pillow; "track" ≠ travel, "came" is everyday)
+export function typoOfProductWord(catalog, w) {
+  if (!w || w.length < 3 || COMMON_WORDS.has(w) || /^\d+$/.test(w)) return false;
+  const th = w.length >= 7 ? 0.7 : 0.75;   // as the matcher's own typo step (long words may be two letters off)
+  for (const v of catalog.vocab) {
+    if (sim(w, v) >= th) return true;
+    if (v.length > w.length && v.startsWith(w.slice(0, 3)) && sim(w, v.slice(0, w.length)) >= th) return true;
+  }
+  return false;
+}
 function closest(catalog, words, limit = 4) {
   const scored = [];
   for (const p of catalog.products) {
@@ -366,7 +387,10 @@ export function matchProducts(catalog, text0) {
 
   // 3. leftover product-looking words that resemble a product name: a typo -> "no match", with the closest names
   const none = [];
-  const left = toks.filter((w, i) => !taken.has(i) && !isStop(w) && !isGeneric(w) && !catalog.vocab.has(w));
+  let left = toks.filter((w, i) => !taken.has(i) && !isStop(w) && !isGeneric(w) && !catalog.vocab.has(w));
+  // QA fix F1 (31 Dec 2026, NAVAI_QA_FIXES=1): only a word that looks like a misspelt product word asks "did you mean" — not
+  // an everyday English / Hinglish word ("kaise nikalte", "inward came", "track awb", "customer phone" asked about products)
+  if (process.env.NAVAI_QA_FIXES === '1') left = left.filter(w => typoOfProductWord(catalog, w));
   if (!mentions.length && left.length) {
     const c = closest(catalog, left);
     if (c.length) none.push({ text: left.join(' '), closest: c });

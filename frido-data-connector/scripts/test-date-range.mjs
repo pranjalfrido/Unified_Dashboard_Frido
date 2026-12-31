@@ -520,7 +520,9 @@ const EXPECT = {
   501: "last_month 2026-11-01..2026-11-30",
   502: "last_month 2026-11-01..2026-11-30",   // 31 Dec canary: P&L small family, "both" after an answer, did-you-mean, mixed types
   503: "null", 504: "null", 505: "last_month 2026-11-01..2026-11-30",
-  506: "mtd 2026-12-01..2026-12-14", 507: "null", 508: "null", 509: "null",   // 31 Dec live top-20 chat (list follow-ups re-run row 506; the follow-ups are recorded only)
+  506: "mtd 2026-12-01..2026-12-14", 507: "null", 508: "null", 509: "null",
+  510: "null", 511: "last_week 2026-12-07..2026-12-13", 512: "yesterday 2026-12-14..2026-12-14",   // 31 Dec QA run fixes (NAVAI_QA_FIXES)
+  513: "null", 514: "last_week 2026-12-07..2026-12-13", 515: "null",   // 31 Dec live top-20 chat (list follow-ups re-run row 506; the follow-ups are recorded only)
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

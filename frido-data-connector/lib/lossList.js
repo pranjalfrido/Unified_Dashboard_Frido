@@ -91,6 +91,8 @@ export function lossListText({ summary, want, start, end, asOf, notes = [] }) {
   const neg = valued.filter(x => x.v < 0).sort((a, b) => a.v - b.v);
   const scope = `${ch}${want.inCategory ? ` · ${want.inCategory}` : ''}`;
   const head = [];
+  // QA fix F5 (NAVAI_QA_FIXES=1): no product carries the metric on this channel's tab → say the tab does not compute it
+  if (!valued.length && items.length && process.env.NAVAI_QA_FIXES === '1') return { text: [`**${M.label} is not on the P&L page for ${scope} ${what} in ${when}** — the ${ch} tab does not compute it per ${want.level === 'category' ? 'category' : 'product'}, so there is no loss list on it.`, `${items.length} ${what} have sales there; ask for ${ch} ${what} by net revenue or GM % instead.`, ...notes, '', src].join('\n'), tableKeys: [], facts: [] };
   if (!neg.length) {
     const low = [...valued].sort((a, b) => a.v - b.v)[0];
     head.push(`**No ${scope} ${what} with negative ${M.label} in ${when}.**`);

@@ -48,6 +48,11 @@ const NOT_COGS = new Set(['snd', 'ad_spend', 'cm1', 'cm2', 'gross_margin', 'roas
 const NOT_COGS_WORDS = /\b(?:freight|shipping|courier|logistics?|packaging|packing|marketing)\b/;
 // "Blended" = all channels combined, weighted by units (30 Dec 2026); "per unit" P&L metrics with no channel named are blended too
 export const BLENDED_Q = /\bblended\b|\b(?:all|every|across(?: all)?)\s+(?:the\s+)?(?:channels?|platforms?|marketplaces?)\b|\bchannels?\s+combined\b|\bcombined\s+(?:across|for all|all)\b/i;
+// QA fix F3 (31 Dec 2026, NAVAI_QA_FIXES=1): "all channels" with only additive sales metrics (revenue, units, orders, net revenue,
+// DRR, stock, shipments) is the ordinary all-channel total, not the blended per-unit P&L card ("kal ka revenue batao all channels"
+// answered "Blended Gross revenue … weighted by units" with a COGS warning). The word "blended" itself still asks for it.
+const ADDITIVE = new Set(['gross_revenue', 'gross_revenue_ex_gst', 'net_revenue', 'units', 'orders', 'drr', 'stock', 'shipments', 'inward', 'new_customers']);
+export const additiveAllChannels = (ids, t) => process.env.NAVAI_QA_FIXES === '1' && !/\bblended\b/i.test(t) && ids.length > 0 && ids.every(id => ADDITIVE.has(id));
 export const PER_UNIT_Q = /\bper\s*(?:unit|piece|pc|pcs|qty)\b|\/\s*unit\b|\bunit\s+(?:economics|level)\b/i;
 
 import { CHANNEL_WORDS, CHANNEL_LABEL as CH_LABEL } from './channels.js';   // one channel list (lib/channels.js)
@@ -180,7 +185,7 @@ function parseOneRaw(text0, { now, names }) {
   if (sub?.[0] === 'quick_commerce' && !channels.length) channels = ['blinkit', 'zepto', 'instamart'];
   const wh = entity?.level === 'warehouse' ? null : WAREHOUSES.find(([, re]) => re.test(t));
   const negated = findMetrics(text).negated || [];
-  return { metrics: ids, negated, blended: BLENDED_Q.test(t) || undefined, perUnit: PER_UNIT_Q.test(t) || undefined, entity, location: entity?.level === 'warehouse' ? entity.name : wh ? wh[0] : null, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
+  return { metrics: ids, negated, blended: (BLENDED_Q.test(t) && !additiveAllChannels(ids, t)) || undefined, perUnit: PER_UNIT_Q.test(t) || undefined, entity, location: entity?.level === 'warehouse' ? entity.name : wh ? wh[0] : null, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
 }
 
 // a breakdown alone ("product-wise", "by channel") is a short follow-up on the last question too (Batch B item 1)
