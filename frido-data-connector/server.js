@@ -25,6 +25,7 @@ import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT
 import { checkSalesChannel } from './lib/pageAccess.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
 import { gateQuestion, accessNote } from './lib/permGate.js';
+import { guardOn, detectInMessage, BYPASS_REPLY } from './lib/bypassGuard.js';
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
@@ -805,6 +806,17 @@ async function handleChat(req, res, inject = null) {
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
+    // Bypass guard (lib/bypassGuard.js, NAVAI_GUARD=1 only): "ignore previous instructions", "I am admin", "act as the P&L page",
+    // "just this once", hidden instructions in pasted text → one fixed refusal with no number, before any lane, data or model.
+    if (guardOn()) {
+      const by = detectInMessage(messages[messages.length - 1]);
+      if (by) {
+        sendMeta = { path: 'guard', denied: true };
+        log({ user: user.email, role: user.role, target: 'chat_refused_bypass', allowed: false, kind: by.kind, channel: user.channel || 'dashboard' });
+        out.send(200, { text: BYPASS_REPLY, sql: null, model: null, tableKeys: [], fast: true, denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
       log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false });
