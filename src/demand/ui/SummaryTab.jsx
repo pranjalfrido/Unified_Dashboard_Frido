@@ -4,6 +4,7 @@ import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogT
 import { stockNote } from './diveHelpers.js'
 import { Card, Kpi, TableSearch, ProductLink, SourceChip, cleanName, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
 import { KPI_INFO } from './infoText.js'
+import { investigateRows, INVESTIGATE_TEXT } from '../investigate.js'
 import { searchFilter, productFields } from './plannerModel.js'
 import { marketingTileText, MARKETING_TILE_INFO, monthLabel } from './marketingLink.js'
 
@@ -56,6 +57,7 @@ export default function SummaryTab({ d, phone, marketing }) {
   const tot = gb.total.lastQuarter ?? k.forecast90.growthTotal ?? null
   const margin = !!d.access?.margin
   const orderNowValue = useMemo(() => (margin ? orderNowSalesValue(plan.rows) : null), [plan, margin])
+  const investigateN = useMemo(() => (summary.investigate?.n != null ? summary.investigate.n : investigateRows(summary.skus).length), [summary])
   const poSuspectN = useMemo(() => plan.rows.filter(r => r.poSuspect && !r.notForSale).length, [plan])
   const mk = marketing ?? d.marketing ?? d.controls?.marketing
   const ms = useMemo(() => {
@@ -68,6 +70,7 @@ export default function SummaryTab({ d, phone, marketing }) {
     <>
       <div className="dp-kpis">
         <Kpi tone="bad" label="Critical now" value={phone ? n0(k.criticalCount) : `${n0(k.criticalCount)} products`} sub="A/B items that run out before a new order can arrive" hint="products that run out before new stock can arrive" info={KPI_INFO.criticalNow} onClick={() => open('critical')} />
+        {!d.access?.marketingOnly && <Kpi tone="warn" label="Investigate" value={phone ? n0(investigateN) : `${n0(investigateN)} SKUs`} sub="selling far below usual while in stock" hint="in stock on 20+ of the last 30 days but Now is under 10% of the 12-month Best" info={INVESTIGATE_TEXT + '. SKU in stock on at least 20 of the last 30 days, Now under 10% of its 12-month Best (Best at least 1 unit/day).'} />}
         <Kpi tone="bad" label={phone ? '₹ lost in gap' : '₹ lost in stock-out gap'} value={inrShort(k.gapLossTotal)} sub={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk in 30 d`} hint="sales missed while out of stock, if ordered today" info={KPI_INFO.overdue} />
         <Kpi label="Lost to stock-outs · last 90 days" value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" hint="sales missed in the last 90 days while out of stock" info={KPI_INFO.lost90 + stockNote(summary, 'lost')} />
         <Kpi tone="warn" label="To order now" value={margin ? `${inrShort(orderNowValue)}` : `${n0(k.toOrderNow.units)} units`} sub={margin ? `${n0(k.toOrderNow.units)} units · ${n0(k.toOrderNow.skus)} SKUs · est. at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} hint={margin ? `${n0(k.toOrderNow.units)} units across ${n0(k.toOrderNow.skus)} SKUs · est. at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} info={phone ? TO_ORDER_INFO : KPI_INFO.toOrderNow} />

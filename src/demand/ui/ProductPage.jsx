@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { CheckChip, MutedTag } from './phoneUi.jsx'
+import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
+import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 import { DpStyle, Info, TableSearch, Skel, Sheet, StatusPill, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
 import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
@@ -233,7 +234,7 @@ export default function ProductPage({ d, p }) {
           {shown.length === 0 && <div className="dp-mut" style={{ fontSize: 12 }}>No SKU matches your search.</div>}
           {vis.map(r => (
             <div key={r.sku} className="dp-pp-sku" data-testid="pp-sku">
-              <div className="hd"><div><div className="nm">{r.sku}<CheckChip chip={checkChip(summary, [r], admin)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}</div><div className="sb">{[r.colour, r.size].filter(Boolean).join(' · ') || '–'}</div></div><StatusPill status={r.status} /></div>
+              <div className="hd"><div><div className="nm">{r.sku}<CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}</div><div className="sb">{[r.colour, r.size].filter(Boolean).join(' · ') || '–'}</div></div><StatusPill status={r.status} /></div>
               <div className="g"><div><span className="k">Stock</span><b>{n0(r.stock)}</b></div><div><span className="k">Rate/day</span><b>{n1(r.rate)}</b></div><div><span className="k">Order qty</span><b>{n0(r.orderQty)}</b></div></div>
               <div className="g" data-testid="pp-sku-inbound"><div><span className="k">Inbound</span><b>{n0(r.openPo)}</b>{r.openPo > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> · {r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</span>}</div><div><span className="k">Cover</span><b className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? 'OOS' : coverText(r)}</b></div><div><span className="k">Gap</span><b className={r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.inboundGapDays > 0 ? `${n0(r.inboundGapDays)} d` : '–'}</b></div></div>
               {r.inboundGapDays > 0 && <div className="dp-bad" style={{ fontSize: 11.5, marginTop: 4 }}>Runs out {n0(r.inboundGapDays)} days before the inbound arrives.</div>}

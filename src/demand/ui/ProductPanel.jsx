@@ -14,7 +14,8 @@ import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
 import ProductPage, { WhyMix } from './ProductPage.jsx'
 import { productOrderMix, expediteLine, mixHeading } from '../product.js'
-import { CheckChip, MutedTag } from './phoneUi.jsx'
+import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
+import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
@@ -230,7 +231,7 @@ function Body({ d, p, phone }) {
         {phone ? <div>
           {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
             <div key={r.sku} className="dp-vc">
-              <div className="h"><span style={{ minWidth: 0 }}><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</span><StatusPill status={r.status} /></div>
+              <div className="h"><span style={{ minWidth: 0 }}><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</span><StatusPill status={r.status} /></div>
               <div className="g">
                 <div><span className="k">Stock</span>{n0(r.stock)}</div>
                 <div><span className="k">Cover</span><span className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}</span>{backlogText(r) && <span className="dp-bad" style={{ fontSize: 11 }}> · {backlogText(r)}</span>}</div>
@@ -245,7 +246,7 @@ function Body({ d, p, phone }) {
             </div>) })}
         </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Inbound</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
           {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
-            <tr key={r.sku}><td className="vl"><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
+            <tr key={r.sku}><td className="vl"><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td><td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}{r.expedite && <div style={{ fontSize: 11, fontWeight: 700 }} data-testid="pp-expedite">{expediteLine(r, dateShort)}</div>}{admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11 }}>Blocked {n0(r.blockedStock)}<Info text={BLOCKED_INFO} label="About blocked stock" /></div>}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
         </tbody></table></div>}
       </section>
