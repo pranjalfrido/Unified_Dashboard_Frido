@@ -44,12 +44,24 @@ const SUPABASE_STUBS = `
     ('${USERS.docs}', 'documents'), ('${USERS.importer}', 'documents:import-orders'), ('${USERS.outsider}', 'sales');
 `;
 
-export async function freshDb() {
+// extraSkus: more SKUs for the SKU master (the real-file tests load every SKU in the files).
+// The migrated database is built once per SKU list and each test gets a clone (starting PGlite is slow).
+const templates = new Map();
+async function build(extraSkus) {
   const db = new PGlite();
   await db.exec(SUPABASE_STUBS);
-  await db.exec(sql("scripts/sql/import-orders/001_import_orders_schema.sql"));
-  await db.exec(sql("scripts/sql/import-orders/002_import_orders_engine.sql"));
+  if (extraSkus.length) {
+    await db.query("INSERT INTO public.item_master (product_code, name) SELECT x, x FROM unnest($1::text[]) x", [extraSkus]);
+  }
+  for (const f of ["001_import_orders_schema.sql", "002_import_orders_engine.sql", "003_import_orders_reads.sql"]) {
+    await db.exec(sql(`scripts/sql/import-orders/${f}`));
+  }
   return db;
+}
+export async function freshDb({ extraSkus = [] } = {}) {
+  const key = extraSkus.join(",");
+  if (!templates.has(key)) templates.set(key, build(extraSkus));
+  return (await templates.get(key)).clone();
 }
 
 // Run fn as a signed-in user (role authenticated, auth.uid() = that user); back to the
@@ -61,16 +73,30 @@ export async function as(db, uid, fn) {
   }
 }
 
-// The three functions the page calls, as a given user.
+// The functions the page calls, as a given user. Each returns the jsonb result.
+const fn = (name, types) => (db, uid, ...args) => as(db, uid, async () => (await db.query(
+  `SELECT public.${name}(${types.map((t, i) => `$${i + 1}::${t}`).join(", ")}) AS r`,
+  args.map((a, i) => (types[i] === "jsonb" ? JSON.stringify(a ?? null) : a ?? null)))).rows[0].r);
+
 export const call = {
-  save: (db, uid, rows, opts = {}) => as(db, uid, async () => (await db.query(
-    "SELECT public.import_orders_save($1::jsonb, $2, $3, $4, $5) AS r",
-    [JSON.stringify(rows), opts.source ?? "upload", opts.fileName ?? null, opts.dryRun ?? false, opts.confirmStale ?? false])).rows[0].r),
-  search: (db, uid, opts = {}) => as(db, uid, async () => (await db.query(
-    "SELECT public.import_orders_search($1::text[], $2, $3) AS r",
-    [opts.orderNumbers ?? null, opts.query ?? null, opts.limit ?? 200])).rows[0].r),
-  tracker: (db, uid, today) => as(db, uid, async () => (await db.query(
-    "SELECT public.import_orders_tracker($1::date) AS r", [today ?? null])).rows[0].r),
+  orders: (db, uid, rows, opts = {}) => fn("import_orders_save_orders", ["jsonb", "jsonb"])(db, uid, rows, { dry_run: false, ...opts }),
+  shipments: (db, uid, rows, opts = {}) => fn("import_orders_save_shipments", ["jsonb", "jsonb"])(db, uid, rows, { dry_run: false, ...opts }),
+  link: fn("import_orders_link", ["jsonb"]),
+  piAction: fn("import_orders_pi_action", ["text[]", "text", "jsonb"]),
+  saveShipment: fn("import_orders_save_shipment", ["jsonb"]),
+  shipmentAction: fn("import_orders_shipment_action", ["text", "text"]),
+  shipmentDetail: fn("import_orders_shipment_detail", ["text"]),
+  lineShipments: fn("import_orders_order_line_shipments", ["uuid"]),
+  nextShipmentId: fn("import_orders_next_shipment_id", []),
+  nextBatches: fn("import_orders_next_batches", ["text[]"]),
+  undo: fn("import_orders_undo_upload", ["uuid", "boolean"]),
+  uploads: fn("import_orders_uploads", ["int"]),
+  context: fn("import_orders_context", []),
+  orderRows: fn("import_orders_order_rows", ["text", "text[]", "int"]),
+  shipmentRows: fn("import_orders_shipment_rows", ["text", "text[]", "int"]),
+  tracker: fn("import_orders_tracker", ["date"]),
+  needsLinking: fn("import_orders_needs_linking", []),
+  legacyCheck: fn("import_orders_legacy_check", []),
 };
 
 export async function fails(promise) {

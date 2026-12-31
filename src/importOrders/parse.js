@@ -1,88 +1,85 @@
-// Reading an Import Orders sheet (.xlsx or .csv) into rows for import_orders_save.
+// Reading an Import Orders file (.xlsx or .csv) into raw rows. No cleaning here (see clean.js).
 //
-// - Order numbers, PO, PI, SKU, batch, shipment id and BOE No are read as the text shown in the cell,
-//   so "0045" stays "0045" (CSV cells are never converted to numbers).
-// - Dates: Excel dates, DD-MM-YYYY (or / .), YYYY-MM-DD. Anything else is passed on as typed and the
-//   database reports it as an invalid date with the row number.
-// - Blank rows are skipped. Each row carries `line`, its row number in the sheet.
+// Each cell keeps both its stored value (v: number / text, so Excel dates stay serial numbers) and
+// the text Excel shows (s: so PI / SKU / MBL numbers keep their leading zeros and are not turned
+// into 8.6E+10). Old-file columns that are not template fields are kept in `orig` for legacy_data.
 import * as XLSX from "xlsx";
-import { KINDS, EXPORT_EXTRA, headerMap, normHead } from "./schema.js";
+import { KINDS, headerMap, normHead, detectKind, ORDER_CALC_HEADERS } from "./schema.js";
 
-const pad = (n) => String(n).padStart(2, "0");
+const CALC_NORMS = new Set(ORDER_CALC_HEADERS.map(normHead));
 
-export function excelSerialToIso(n) {
-  const d = XLSX.SSF.parse_date_code(n);
-  return d && d.y ? `${d.y}-${pad(d.m)}-${pad(d.d)}` : null;
-}
-
-export function normDate(v) {
-  if (v == null || v === "") return "";
-  if (typeof v === "number") return excelSerialToIso(v) ?? String(v);
-  const s = String(v).trim();
-  if (!s) return "";
-  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
-  if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
-  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
-  if (m) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
-  if (/^\d{4,6}(\.\d+)?$/.test(s)) return excelSerialToIso(Number(s)) ?? s; // a date serial typed as text
-  return s;
-}
-
-const normNum = (v) => (v == null ? "" : typeof v === "number" ? String(v) : String(v).trim().replace(/,/g, ""));
-
-// rows: array of arrays (first sheet). Returns { rows, missing, headerLine } where missing lists
-// required header columns that were not found.
-export function rowsFromAoa(kind, aoa) {
+// aoa / shown: arrays of rows (stored values / shown text). savedMaps: remembered header mappings.
+// overrides: { <normalised header>: field | "-" } chosen in the preview for unknown headers.
+export function parseAoa(kind, aoa, shown = aoa, savedMaps = [], overrides = {}) {
   const spec = KINDS[kind];
-  const hm = headerMap(kind);
-  // The header row: the first of the top 10 rows naming the key columns.
-  let hi = -1, cols = null;
+  const hm = headerMap(kind, savedMaps);
+  for (const [h, fld] of Object.entries(overrides)) hm.set(h, fld === "-" ? "~ignore" : fld);
+
+  // Header row: the first of the top 10 rows naming at least two of the key columns.
+  let hi = -1;
   for (let i = 0; i < Math.min(10, aoa.length); i++) {
-    const c = (aoa[i] || []).map((h) => hm.get(normHead(h)) ?? null);
-    if (spec.headerKeys.every((k) => c.includes(k))) { hi = i; cols = c; break; }
+    const keys = new Set((aoa[i] || []).map((h) => hm.get(normHead(h))));
+    if (spec.keyFields.filter((k) => keys.has(k)).length >= 2) { hi = i; break; }
   }
-  if (hi < 0) {
-    return { rows: [], missing: spec.headerKeys.map((k) => spec.fields.find((f) => f.key === k).label), headerLine: null };
-  }
-  const byKey = Object.fromEntries(spec.fields.map((f) => [f.key, f]));
+  if (hi < 0) return { headerLine: null, columns: [], rows: [], legacy: false, unknown: [], ignored: [] };
+
+  const used = new Set();
+  const columns = (aoa[hi] || []).map((h, index) => {
+    const header = String(h ?? "").replace(/\s+/g, " ").trim();
+    const norm = normHead(header);
+    let key = header ? hm.get(norm) ?? null : "~ignore";
+    if (key && !key.startsWith("~")) { if (used.has(key)) key = "~legacy"; else used.add(key); }
+    return { index, header, norm, key };
+  });
+  const unknown = columns.filter((c) => c.header && c.key == null).map((c) => ({ header: c.header, norm: c.norm }));
+  const legacy = columns.some((c) => c.key === "~legacy");
+  // Shipped / Pending … in an Orders file: never read (worked out from shipments).
+  const ignored = kind === "orders" ? columns.filter((c) => c.header && CALC_NORMS.has(c.norm)).map((c) => c.header) : [];
+
   const rows = [];
   for (let i = hi + 1; i < aoa.length; i++) {
-    const src = aoa[i] || [];
-    const row = { line: i + 1 };
+    const src = aoa[i] || [], txt = shown[i] || [];
+    const cells = {}, orig = {};
     let any = false;
-    cols.forEach((key, c) => {
-      if (!key) return;
-      const v = src[c];
-      if (v == null || String(v).trim() === "") return;
+    for (const c of columns) {
+      const v = src[c.index];
+      if (v == null || String(v).trim() === "") continue;
       any = true;
-      const f = byKey[key];
-      if (!f) row[key] = String(v).trim(); // the id / timestamp columns of an export
-      else if (f.type === "date") row[key] = normDate(v);
-      else if (f.type === "num") row[key] = normNum(v);
-      else row[key] = String(v).trim();
-    });
-    if (any) rows.push(row);
+      if (c.header) orig[c.header] = typeof v === "string" ? v.trim() : v;
+      if (c.key && !c.key.startsWith("~")) cells[c.key] = { v, s: txt[c.index] == null ? String(v) : String(txt[c.index]) };
+    }
+    if (any) rows.push({ line: i + 1, cells, orig });
   }
-  return { rows, missing: [], headerLine: hi + 1 };
+  return { headerLine: hi + 1, columns, rows, legacy, unknown, ignored };
 }
 
-// .xlsx: text columns use the cell's displayed text (keeps leading zeros of text cells and of
-// numbers formatted like 0000); date columns use the stored value (Excel serial) when it is a number.
-export function readWorkbook(kind, buffer, fileName = "") {
+// The first sheet of an .xlsx / .csv as stored values and shown text.
+export function readSheet(buffer, fileName = "") {
   const isCsv = /\.csv$/i.test(fileName);
   const wb = XLSX.read(buffer, { type: "array", raw: isCsv, cellDates: false, dense: false });
   const ws = wb.Sheets[wb.SheetNames[0]];
-  if (!ws) return { rows: [], missing: ["a sheet"], headerLine: null };
-  const raw = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "", blankrows: true });
-  if (isCsv) return rowsFromAoa(kind, raw.map((r) => r.map((v) => (v == null ? "" : String(v)))));
+  if (!ws) return { aoa: [], shown: [] };
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "", blankrows: true });
+  if (isCsv) { const t = aoa.map((r) => r.map((v) => (v == null ? "" : String(v)))); return { aoa: t, shown: t }; }
   const shown = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", blankrows: true });
-  const spec = KINDS[kind];
-  const textKeys = new Set(spec.fields.filter((f) => f.type === "text" || f.type === "choice").map((f) => f.key));
-  // Merge: text columns from the displayed text, the rest from raw values. Header row decides columns.
-  const first = rowsFromAoa(kind, raw);
-  if (first.headerLine == null) return first;
-  const hm = headerMap(kind);
-  const hdr = (raw[first.headerLine - 1] || []).map((h) => hm.get(normHead(h)) ?? null);
-  const merged = raw.map((r, i) => (i < first.headerLine ? r : r.map((v, c) => (textKeys.has(hdr[c]) || EXPORT_EXTRA.includes(hdr[c]) ? shown[i]?.[c] ?? v : v))));
-  return rowsFromAoa(kind, merged);
+  // Error cells (#N/A, #REF!) are dropped by sheet_to_json: put their text back so cleaning can
+  // read them as blank with a warning.
+  const start = XLSX.utils.decode_range(ws["!ref"] || "A1").s;
+  for (const addr of Object.keys(ws)) {
+    if (addr[0] === "!" || ws[addr]?.t !== "e") continue;
+    const { r, c } = XLSX.utils.decode_cell(addr);
+    const ri = r - start.r, ci = c - start.c;
+    if (!aoa[ri]) continue;
+    aoa[ri][ci] = ws[addr].w || "#N/A";
+    if (shown[ri]) shown[ri][ci] = ws[addr].w || "#N/A";
+  }
+  return { aoa, shown };
 }
+
+// kind null = detect Orders or Shipments from the headers (the user can change it in the preview).
+export const readWorkbook = (kind, buffer, fileName, savedMaps, overrides) => {
+  const { aoa, shown } = readSheet(buffer, fileName);
+  const detected = detectKind(aoa, savedMaps).kind;
+  const k = kind || detected;
+  return { ...parseAoa(k, aoa, shown, savedMaps, overrides), kind: k, detected };
+};
