@@ -310,3 +310,20 @@ export function productOrderLines(rows) {
   const lt = Math.round(Math.max(0, ...src.map(r => r.lt || 0))), review = Math.round(Math.max(0, ...src.map(r => r.review || 0)))
   return { need, safety, backlog, avail, qty, round, lt, review, rate: sum(live, r => r.rate) }
 }
+
+// r12: per-SKU need vs coming vs extra/short, for the "Why order N" card. Same numbers as the planner (plan rows; qty = edited qty when the buyer edited it).
+//   need = rate x target days (lead + review + safety); have = stock + putaway + open PO - backlog; extra = have - need (negative = short);
+//   order = the SKU's order qty; rounding = order - max(0, need - have) (carton rounding or a buyer edit), shown on the line.
+// total = sum of the SKU orders = the headline. mixOff = the product as a whole is covered (sum have >= sum need) but some SKU still has to order.
+export function productOrderMix(rows, edits = null) {
+  const live = sellable(rows)   // same rows as the headline (p.orderUnits): not-for-sale SKUs are never ordered
+  const qtyOf = r => (edits?.[r.sku]?.qty != null ? edits[r.sku].qty : r.orderQty) || 0
+  const lines = live.map(r => {
+    const need = (r.rate || 0) * (r.targetDoi || 0), have = (r.stock || 0) + (r.putaway || 0) + (r.openPo || 0) - (r.backlog || 0)
+    const order = qtyOf(r)
+    return { sku: r.sku, need, stock: r.stock || 0, inbound: r.openPo || 0, have, extra: have - need, order, rounding: order - Math.max(0, need - have) }
+  }).sort((a, b) => b.order - a.order || a.extra - b.extra)
+  const total = sum(lines, l => l.order), needTotal = sum(lines, l => l.need), haveTotal = sum(lines, l => l.have)
+  const enough = haveTotal >= needTotal - 1e-9
+  return { lines, total, needTotal, haveTotal, enough, mixOff: enough && total > 0 && lines.some(l => l.extra > 0.5), extraTotal: sum(lines.filter(l => l.extra > 0), l => l.extra), shortTotal: sum(lines.filter(l => l.extra < 0), l => -l.extra) }
+}

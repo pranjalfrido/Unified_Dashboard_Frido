@@ -37,7 +37,12 @@ describe('phone product page', () => {
     expect([...page.querySelectorAll('.dp-pp-t .k')].map(x => x.textContent)).toEqual(['Stock', 'Inbound', 'Cover', 'Order'])
     expect(page.querySelectorAll('.dp-pp-r').length).toBe(4)
     const why = page.textContent
-    expect(why).toContain(`Why order`); expect(why).toContain('Safety stock'); expect(why).toContain('Sold while out of stock'); expect(why).toContain('Stock in hand and inbound'); expect(why).toContain('At Best rate')
+    expect(why).toContain(`Why order`); expect(why).toContain('At Best rate')
+    if (page.querySelector('[data-testid="why-mix"]')) {   // r12: product covered in total but the mix is off -> per-SKU table whose orders add up to the headline
+      expect(why).toContain('the mix is off')
+      const orders = [...page.querySelectorAll('[data-testid="why-mix-row"] td:last-child b')].map(b => Number(b.textContent.replace(/,/g, '')))
+      expect(orders.reduce((a, b) => a + b, 0)).toBe(Number(page.querySelector('.dp-pp-t:last-child .v').textContent.replace(/,/g, '')))
+    } else { expect(why).toContain('Safety stock'); expect(why).toContain('Sold while out of stock'); expect(why).toContain('Stock in hand and inbound') }
     expect(page.querySelector('.dp-pp-foot').textContent).toContain('Add to PO draft')
     expect(page.textContent).not.toMatch(/COGS|CM1|CM2|unit cost/i)
   })

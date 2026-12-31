@@ -34,7 +34,8 @@ export const KPI_INFO = {
 export const RATE_INFO = {
   now: 'What it is selling right now: average of the last 30 in-stock days.',
   normal: 'A typical day without spikes: the last 90 in-stock days with the top and bottom 10% of days removed.',
-  best: 'What it can do when stocked and pushed: the 80th percentile of all 15-day in-stock windows in the last 12 months.',
+  best: 'Best = strong 30-day rate seen in the last 12 months (80th percentile, in-stock days only).',
+  peak: 'Peak = highest qualifying 30-day rate in the last 12 months (reference only; sale-event days excluded).',
   forecast: 'What we expect for the coming weeks: Normal x the month seasonality index x trend (Now vs Normal, damped).',
   planning: 'The number used for ordering. Pick the method for all products or per product; Custom lets you type a number.',
 }

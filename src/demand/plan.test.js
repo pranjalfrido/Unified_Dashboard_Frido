@@ -80,7 +80,7 @@ describe('order maths (hand calculated)', () => {
 describe('statuses', () => {
   const st = o => planSku(base(o), C, TODAY).status
   it('Critical: A/B and runs out (with inbound) before a new order could arrive', () => expect(st({})).toBe('Critical'))
-  it('class C is never Critical: becomes Overdue (stock-out gap > 0)', () => expect(st({ abc: 'C' })).toBe('Overdue'))
+  it('class C is never Critical by class: becomes Overdue (stock-out gap > 0); only running out before an inbound makes it Critical (r12)', () => { expect(st({ abc: 'C', openPo: 0 })).toBe('Overdue'); expect(st({ abc: 'C' })).toBe('Critical') })
   it('Order now: order-by within 7 days, no gap', () => expect(st({ abc: 'C', stock: 230, putaway: 0, openPo: 0, backlog: 0 })).toBe('Order now'))
   it('Order soon: order-by within 14 days', () => {
     // cover 12+? availableDays = lt + safety + 10 = 40 -> available 400 -> order qty > 0 (target 44 -> 440)

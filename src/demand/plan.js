@@ -123,6 +123,7 @@ export const runOutDays = (stock, putaway, backlog, rate) => (rate > 0 ? Math.ma
 export function statusOf(c, rules = RULES) {
   if (c.notForSale) return 'Not for sale'
   if (c.rate <= 0) return c.stock + c.putaway > 0 ? 'Overstock' : 'OK'
+  if (c.inboundGapDays > 0) return 'Critical'   // r12: stock runs out BEFORE the inbound PO arrives
   if ((c.abc === 'A' || c.abc === 'B') && c.availableDays < c.lt) return 'Critical'
   const gap = c.gapDays ?? (Number.isFinite(c.availableDays) ? Math.max(0, c.lt - c.availableDays) : 0)
   if (c.orderQty > 0 && gap > 0) return 'Overdue'
@@ -199,6 +200,10 @@ function compute(sku, controls, today, mk = null) {
   const gap = finite(availableDays) ? gapBefore + Math.max(0, lt - (availableDays + gapBefore)) : 0
   const gap30 = finite(availableDays) ? Math.max(0, Math.min(lt, RULES.salesAtRiskHorizonDays) - availableDays) : 0
   if (openPo > 0 && !sku.openPoEta) flags.push('Open PO counted without arrival date')
+  // r12: stock runs out before the inbound arrives -> Critical, with the gap in days (inbound ETA - run-out date). Needs a planning rate and a valid open PO.
+  // No ETA on the PO: assume it arrives at today + the SKU's lead time (documented fallback), so the SKU is not hidden from Critical.
+  const inboundEtaDays = openPo > 0 && rate > 0 ? (sku.openPoEta ? Math.max(0, daysBetween(today, sku.openPoEta)) : Math.round(lt)) : null
+  const inboundGapDays = inboundEtaDays != null && finite(stockoutDays) ? Math.max(0, inboundEtaDays - Math.floor(stockoutDays)) : 0
   if ((sku.soldWhileOos90 || 0) > 0) flags.push('Includes inferred pre-orders')
 
   const row = {
@@ -216,13 +221,14 @@ function compute(sku, controls, today, mk = null) {
     gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
     unitCost, asp, forecastRate: fc,
     gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0,
+    inboundGapDays, inboundEtaAssumed: inboundEtaDays != null && !sku.openPoEta, inboundEtaUsed: inboundEtaDays != null ? addDays(today, inboundEtaDays) : null,
     gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,
     costKnown: unitCost != null, costEstimate: sku.costEstimate === true, costNote: sku.costNote ?? null, sizeKnown: sku.sizeKnown ?? null,
     marketingPush: !!mk, marketingApplied: pushApplied, marketingX: mk ? mk.x : null, marketingFrom: mk ? mk.from : null, marketingOverridden: !!mk && mk.overridden,
     flags,
   }
   row.status = statusOf({
-    notForSale: row.notForSale, rate, stock, putaway, abc, availableDays, lt, gapDays: gap, orderQty, daysToOrderBy, source, coverDays, lifecycle: row.lifecycle,
+    notForSale: row.notForSale, rate, stock, putaway, abc, availableDays, lt, gapDays: gap, inboundGapDays, orderQty, daysToOrderBy, source, coverDays, lifecycle: row.lifecycle,
   })
   return row
 }

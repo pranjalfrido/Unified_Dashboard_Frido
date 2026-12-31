@@ -68,6 +68,104 @@ export function dayTypes(daily, ins, firstSaleIdx, nDays, opts = {}) {
   }
   return { elig, zero, swo, unk, stocked, startIdx }
 }
+// ---------- r12: SKUs with little in-stock history (31 Dec 2026, Anti-Slip Bath Mat bug) ----------
+// 1) "In stock" for the RATE (Health's stock > 0 rule is NOT changed): a known day with stock > 0 but fewer units than one typical sale day of the SKU
+//    (TINY_STOCK: ref = mean units on its sale days in the last 90 days) and NO sale that day is "likely out of stock" and never a zero-demand day.
+// 2) A SKU with >= KNOWN_DAYS_MIN effective known in-stock days keeps its own rate (r10 rule). A SKU with fewer gets its share of the PRODUCT rate:
+//    product rate (all SKUs per day together; a day is in stock for the product when ANY SKU is; product mode known / legacy by the same >= 45 rule)
+//    x the SKU's weight / sum of all SKU weights, weight = SKU units / product units over the days the SKU was in stock (or sold), within the same window
+//    as the rate (Now: last 30 rate days, Normal + sigma: last 90, Best: the window itself). Its own zero-sale days never enter its rate.
+export const TINY_STOCK = { refDays: 90 }
+export function saleDayRef(daily, from, to) {
+  let u = 0, n = 0; for (let i = Math.max(0, from); i < Math.min(daily.length, to); i++) if (daily[i] > 0) { u += daily[i]; n++ }
+  return n ? u / n : 0
+}
+// ins: Int8Array 1/0/-1 (Health rule). qty: Float32Array of stock units per day (only read where ins === 1). Returns a NEW Int8Array (1 only for effectively stocked days).
+export function effectiveStock(ins, qty, daily, ref) {
+  const a = Int8Array.from(ins)
+  if (!(ref > 1)) return a
+  for (let i = 0; i < a.length; i++) if (a[i] === 1 && daily[i] <= 0 && qty[i] < ref) a[i] = 0
+  return a
+}
+// Product tri-state: 1 if any SKU stocked, else 0 if any SKU known out, else -1.
+export function productStockStatus(insList, nDays) {
+  const a = new Int8Array(nDays).fill(STOCK_UNKNOWN)
+  for (const ins of insList) for (let i = 0; i < nDays; i++) { if (ins[i] === 1) a[i] = 1; else if (ins[i] === 0 && a[i] !== 1) a[i] = 0 }
+  return a
+}
+// ---------- r12: Best / Peak = 30-day windows over the last 12 months (31 Dec 2026) ----------
+// Rolling 30-day windows ending on each of the last 365 days. Sale-event days are left out of every window. A window with KNOWN stock days (>= 20 Oct 2026) counts when it has
+// >= BEST_RULE.minDays known days; its rate = units / known in-stock days (a known day out of stock with a sale counts, as everywhere). A window with NO known day (before 20 Oct)
+// counts only when >= BEST_RULE.preSalesShare of its non-sale days had sales (likely in stock) and has >= minDays non-sale days; rate = units / non-sale days. Others are skipped.
+// Best = 80th percentile of the qualifying windows, Peak = the highest one (reference only). ins = Int8Array 1 / 0 / -1.
+export const BEST_RULE = { len: 30, lookback: 365, minDays: 21, preSalesShare: 0.8, percentile: 0.8 }
+export function bestWindows(daily, ins, isSale, nDays, { len = BEST_RULE.len, lookback = BEST_RULE.lookback, minDays = BEST_RULE.minDays, preSalesShare = BEST_RULE.preSalesShare } = {}) {
+  const res = []
+  for (let e = nDays - 1; e >= Math.max(len - 1, nDays - lookback); e--) {
+    let known = 0, elig = 0, eu = 0, ns = 0, sd = 0, nu = 0
+    for (let i = e - len + 1; i <= e; i++) {
+      if (isSale[i]) continue
+      ns++; nu += daily[i]; if (daily[i] > 0) sd++
+      const st = ins ? ins[i] : STOCK_UNKNOWN
+      if (st !== STOCK_UNKNOWN) { known++; if (st === 1 || daily[i] > 0) { elig++; eu += daily[i] } }
+    }
+    if (known > 0) { if (known >= minDays && elig > 0) res.push({ e, rate: eu / elig, days: elig, kind: 'known' }) }
+    else if (ns >= minDays && sd >= preSalesShare * ns) res.push({ e, rate: nu / ns, days: ns, kind: 'pre' })
+  }
+  return res
+}
+// -> { best, peak, bestWin, peakWin } (windows are { e, rate }); null best / peak when nothing qualifies.
+export function bestAndPeak(wins, percentile = BEST_RULE.percentile) {
+  if (!wins.length) return { best: null, peak: null, bestWin: null, peakWin: null }
+  const best = pct(wins.map(x => x.rate), percentile)
+  let bw = wins[0], pw = wins[0]
+  for (const x of wins) { if (Math.abs(x.rate - best) < Math.abs(bw.rate - best)) bw = x; if (x.rate > pw.rate) pw = x }
+  return { best, peak: pw.rate, bestWin: bw, peakWin: pw }
+}
+// skus: [{ key, daily, ins, firstSaleIdx }] (ins = effective tri-state). rules = DEMAND_RULES. Returns
+//   { productMode, productKnownIn, product: { now, normal, best, sigma, nRateDays }, perSku: Map(key -> { source: 'own' | 'split', knownIn, weight, share, now, normal, best, sigma, bestWins, rateDays }) }
+// 'own' entries carry only knownIn / weight / share (the caller computes the SKU's own rate); 'split' entries carry the SKU's rates.
+export function splitProductRate({ skus, isSale, nDays, shIdx, rules, minKnown = KNOWN_DAYS_MIN }) {
+  const P = new Float64Array(nDays); for (const s of skus) for (let i = 0; i < nDays; i++) P[i] += s.daily[i]
+  const insP = productStockStatus(skus.map(s => s.ins), nDays)
+  let firstP = null; for (const s of skus) if (s.firstSaleIdx != null && (firstP == null || s.firstSaleIdx < firstP)) firstP = s.firstSaleIdx
+  const productKnownIn = knownInStockDays(insP, shIdx, nDays), productMode = stockMode(productKnownIn, minKnown)
+  const dt = dayTypes(P, insP, firstP, nDays, { unknown: unknownRule(productMode) })
+  const rd = rateDayIdx(dt.elig, isSale, dt.startIdx, nDays)
+  const lastV = n => rd.slice(-n).map(i => P[i])
+  const now = mean(lastV(rules.nowDays)), normal = trimmed(lastV(rules.normalDays), rules.trimPct), sigma = std(lastV(rules.normalDays))
+  const wins = len => winStats(P, dt.elig, isSale, dt.startIdx, nDays, len, len === rules.bestWindowDays ? 10 : Math.ceil(len * 0.7))
+  const bp = bestAndPeak(bestWindows(P, insP, isSale, nDays))
+  // Floor (a Best / Peak below the current Normal / Best would mislead on growing or newly launched products): best >= normal, peak >= best.
+  const best = Math.max(bp.best != null ? bp.best : 0, normal, bp.best != null ? 0 : now), peak = Math.max(bp.peak != null ? bp.peak : 0, best)
+  const bestFloored = bp.best == null || bp.best < normal, peakFloored = bp.peak == null || bp.peak < best
+  // weights over a set of day indices
+  const inDay = (s, i) => s.ins[i] === 1 || s.daily[i] > 0 || (s.ins[i] === STOCK_UNKNOWN && s.firstSaleIdx != null && i >= s.firstSaleIdx)
+  const weights = days => skus.map(s => { let u = 0, p = 0; for (const i of days) if (inDay(s, i)) { u += s.daily[i]; p += P[i] } return p > 0 ? u / p : 0 })
+  const winDays = (e, len) => { const a = []; for (let i = e - len + 1; i <= e; i++) if (i >= 0 && dt.elig[i] && !isSale[i]) a.push(i); return a }
+  const split = (rate, w, i) => { const t = w.reduce((x, y) => x + y, 0); return t > 0 ? rate * w[i] / t : 0 }
+  const wNow = weights(rd.slice(-rules.nowDays)), wNorm = weights(rd.slice(-rules.normalDays))
+  let wBest = null
+  let wPeak = null
+  const winDaysB = w => { const a = []; for (let i = w.e - BEST_RULE.len + 1; i <= w.e; i++) if (i >= 0 && !isSale[i]) a.push(i); return a }
+  if (bp.bestWin && !bestFloored) wBest = weights(winDaysB(bp.bestWin))
+  if (bp.peakWin && !peakFloored) wPeak = weights(winDaysB(bp.peakWin))
+  const bw = {}
+  for (const len of [7, 15, 30]) {
+    const w = wins(len); if (!w.length) { bw[len] = null; continue }
+    const b = w.reduce((m, x) => (x.rate > m.rate ? x : m)); bw[len] = { e: b.e, rate: b.rate, w: weights(winDays(b.e, len)) }
+  }
+  const perSku = new Map()
+  skus.forEach((s, i) => {
+    const knownIn = knownInStockDays(s.ins, shIdx, nDays)
+    const t = wNorm.reduce((x, y) => x + y, 0)
+    const base = { knownIn, weight: wNorm[i], share: t > 0 ? wNorm[i] / t : 0 }
+    if (knownIn >= minKnown) { perSku.set(s.key, { source: 'own', ...base }); return }
+    const bestWins = {}; for (const len of [7, 15, 30]) bestWins[len] = bw[len] ? { e: bw[len].e, rate: split(bw[len].rate, bw[len].w, i) } : null
+    perSku.set(s.key, { source: 'split', ...base, now: split(now, wNow, i), normal: split(normal, wNorm, i), sigma: split(sigma, wNorm, i), best: wBest ? split(best, wBest, i) : split(best, wNorm, i), peak: wPeak ? split(peak, wPeak, i) : split(peak, wNorm, i), peakWin: peakFloored ? null : bp.peakWin, bestWins, rateDays: rd })
+  })
+  return { productMode, productKnownIn, product: { now, normal, best, peak, sigma, nRateDays: rd.length }, perSku }
+}
 // ---------- r10: sanity guard (FLAG, never silently change) ----------
 // A SKU is flagged when its order quantity is > 5x its reference value (the r7 payload; only when a reference is supplied and the new quantity is >= minQty units)
 // or when its forecast / now rate is > 3x its Normal rate (Normal > 0). Flagged SKUs keep their numbers and are listed in summary.flags + docs/demand/DATA_CHECK.md.
