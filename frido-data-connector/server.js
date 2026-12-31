@@ -1961,6 +1961,8 @@ ${last.content}`;
       const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop, ...out.timingExtra(), ...(draftShadow ? { draft_shadow: draftShadow } : {}) });
       if (timing) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...timing });
       const stats = getStats();
+      // last pass of the contradiction fix (NAVAI_CHECKER): the code fixes above can rewrite a sentence after the checker ran
+      if (checkerOn() && finalText) { try { const cx = fixContradictions(finalText, toolTexts.join('\n')); if (cx.fixes.length) { finalText = cx.text; T.count('checker_contradiction_fixed_late'); log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, contradictions: cx.fixes.map(f => f.rule), late: true }); } } catch { /* never block an answer */ } }
       out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });
     } catch (err) {
       console.error('Chat error:', err);

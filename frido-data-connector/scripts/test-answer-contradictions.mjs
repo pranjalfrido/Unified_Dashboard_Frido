@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { fixContradictions as F, checkAnswer } from '../lib/answerChecker.js';
 import { ensureChangeLine } from '../lib/changeLine.js';
 import { toWhatsApp } from '../lib/waFormat.js';
+import { claimCheck } from '../lib/answerFix.js';
 
 let n = 0, bad = 0;
 const ok = (c, m, x = '') => { n++; if (!c) { bad++; console.log(`FAIL ${m}${x ? ` :: ${String(x).slice(0, 700)}` : ''}`); } };
@@ -51,6 +52,25 @@ for (const t of ['units grew 83.6% (+₹5.32 Cr volume effect)', 'units grew 21.
   ok(F(t, EVID).fixes.length === 0, `untouched: "${t}"`);
 // checkAnswer is unchanged by this (contradictions are fixed before it, in code)
 ok(checkAnswer({ reading: null, answer: 'Orders grew 91.2%.' }).ok, 'checkAnswer still passes a clean answer');
+
+// root cause on canary 00194-lib: the model wrote "Orders nearly doubled (+91.2%), but AOV fell ₹1,765 → ₹1,421"; the existing
+// claim check judged "doubled" on the AOV pair (1.24×) and wrote "grew 24%". Now only the claim's own clause counts.
+{
+  const c = claimCheck('Orders nearly doubled (+91.2%), but AOV fell ₹1,765 → ₹1,421.');
+  ok(c.fixes.length === 0 && /nearly doubled \(\+91\.2%\)/.test(c.text), 'golden 00194: "doubled (+91.2%)" is not judged on the AOV pair in the next clause', c.text);
+  ok(claimCheck('Orders nearly doubled (36,039 → 68,922) with AOV dropping ₹1,765 → ₹1,421.').fixes.length === 0, 'doubled with its own pair (1.91×): kept');
+  ok(claimCheck('Orders doubled, while AOV fell ₹1,765 → ₹1,421.').fixes.length === 0, 'no numbers in the claim\'s clause: left alone (no guessing from another clause)');
+  ok(/grew 50%/.test(claimCheck('Spend doubled from ₹4.00 L to ₹6.00 L.').text), 'a wrong "doubled" on its own values is still fixed');
+  ok(/grew 24%/.test(claimCheck('Orders doubled (+24%), but AOV fell.').text), 'a wrong "doubled" against its own % is fixed');
+  ok(claimCheck('Returns halved (−48%) since Oct.').fixes.length === 0, 'halved with its own −48%: kept');
+  // and whatever path writes "grew 24% (+91.2%)", the late pass corrects it before sending
+  ok(F('Orders nearly grew 24% (+91.2%), but AOV fell ₹1,765 → ₹1,421.', EVID).text === 'Orders grew 91.2%, but AOV fell ₹1,765 → ₹1,421.', 'the canary 00194 sentence itself is corrected by the contradiction fix');
+}
+{
+  const src0 = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const late = src0.indexOf("T.count('checker_contradiction_fixed_late')"), send = src0.indexOf('out.send(200, { text: finalText, sql: usedSql,');
+  ok(late > 0 && send > late && send - late < 600 && /if \(checkerOn\(\) && finalText\) \{ try \{ const cx = fixContradictions\(finalText, toolTexts\.join/.test(src0.slice(late - 400, late)), 'server: a last contradiction pass right before the agent answer is sent (after every code fix)');
+}
 
 // server: runs first in the checker block, on the agent answer, with the tool results as evidence; behind NAVAI_CHECKER
 const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');

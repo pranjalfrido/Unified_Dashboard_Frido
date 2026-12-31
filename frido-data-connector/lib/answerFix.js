@@ -327,10 +327,19 @@ export function claimCheck(text, opts = {}) {
       }
       const mm = MULT_CLAIM.exec(s);
       if (mm) {
-        const ns = numsIn(s).filter(n => !n.pct && n.v > 0);
-        if (ns.length >= 2) {
-          const [a, b] = ns, hi = Math.max(a.v, b.v), lo = Math.min(a.v, b.v), r = hi / lo;
-          const w = mm[1].toLowerCase();
+        // only the claim's own clause counts (31 Dec 2026, canary 00194: "Orders nearly doubled (+91.2%), but AOV fell ₹1,765 →
+        // ₹1,421" was judged on the AOV pair and became "grew 24%"); a % right after the claim is its own evidence
+        const B = /,\s|;\s|\s(?:but|while|whereas|with|as|and)\s|\s[—–]\s/gi;
+        let from = 0, to = s.length;
+        for (const m of s.matchAll(B)) { if (m.index + m[0].length <= mm.index) from = m.index + m[0].length; else if (m.index >= mm.index + mm[0].length) { to = m.index; break; } }
+        const clause = s.slice(from, to);
+        const after = /^\s*\(\s*([+−-])?\s?(\d+(?:\.\d+)?)\s?%/.exec(s.slice(mm.index + mm[0].length));
+        const ns = numsIn(clause).filter(n => !n.pct && n.v > 0);
+        const w0 = mm[1].toLowerCase();
+        const rOwn = after ? (/halved/.test(w0) ? 1 / Math.max(0.01, 1 - Number(after[2]) / 100) : 1 + (after[1] === '−' || after[1] === '-' ? -1 : 1) * Number(after[2]) / 100) : null;
+        if (rOwn != null || ns.length >= 2) {
+          const [a, b] = ns, hi = rOwn != null ? rOwn : Math.max(a.v, b.v), lo = rOwn != null ? 1 : Math.min(a.v, b.v), r = hi / lo;
+          const w = w0;
           const want = /tripled|three/.test(w) ? 3 : 2;
           if (Math.abs(r - want) / want > 0.1) {
             const rep = /halved/.test(w) ? `fell ${Math.round((1 - lo / hi) * 100)}%` : /twice|three/.test(w) ? `${r.toFixed(1)}× as ${w.split(/\s+/).at(-1)}` : `grew ${Math.round((r - 1) * 100)}%`;
