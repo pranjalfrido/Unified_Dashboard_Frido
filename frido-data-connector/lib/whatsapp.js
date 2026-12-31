@@ -14,6 +14,7 @@
 import { ratingOf, feedbackEntry } from './feedback.js';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
+import { onboardOn, welcomeText } from './waOnboard.js';
 import { labelsOn, LABEL_LINE } from './answerLabel.js';
 import { auditOn, auditEntry } from './auditLog.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
@@ -122,6 +123,7 @@ export function createWhatsApp(deps = {}) {
   const baseUrl = env.NAVIGATOR_URL || env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
   const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
   const waNext = env.NAVAI_WA_NEXT === '1';
+  const onboard = onboardOn(env);
   const labels = labelsOn(env);
   const lastAns = new Map();   // number → { markdown, rest, link, q } of its last answer (for more / full / excel)
   const sentAns = new Map();   // sent message id (wamid) → { q, markdown, lane, ms }: what a 👍 / 👎 reaction refers to
@@ -146,6 +148,13 @@ export function createWhatsApp(deps = {}) {
     if (m.text == null || !String(m.text).trim()) { await meta.text(m.from, NON_TEXT); return L({ email, allowed: true, status: 'non_text' }); }
     let q = String(m.text).trim();
     if (RESET.test(q)) { store.reset(e164); await meta.text(m.from, RESET_DONE); return L({ email, allowed: true, status: 'reset' }); }
+    // onboarding (NAVAI_ONBOARD=1 only, lib/waOnboard.js): a number's first message gets a welcome + 5 examples from its own tabs;
+    // "help" / "hi" / "menu" show the same list instead of the quick-question menu. Off: the two lines above / below, unchanged.
+    if (onboard) {
+      const first = store.firstContact(e164);
+      if (GREETING.test(q)) { await meta.text(m.from, welcomeText({ name: who.user?.name, access: who.access, first })); return L({ email, allowed: true, status: first ? 'welcome' : 'help' }); }
+      if (first) await meta.text(m.from, welcomeText({ name: who.user?.name, access: who.access, first: true }));
+    }
     if (GREETING.test(q)) { await meta.interactive(m.from, menuMessage({ pnl: hasPnl(who.access) })); return L({ email, allowed: true, status: 'menu' }); }
     const lay = LAYOUT.exec(q);
     if (lay) {
