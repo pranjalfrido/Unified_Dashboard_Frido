@@ -88,6 +88,7 @@ import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } fr
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
 import { laneText } from './lib/understand/laneText.js';
+import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer } from './lib/answerChecker.js';
 import { understand } from './lib/understand/index.js';
 import { remember, recall, explainText, EXPLAIN_LAST } from './lib/explain.js';
 import { targetAnswer } from './lib/targets.js';
@@ -1810,6 +1811,30 @@ ${last.content}`;
       if (finalText && toolTexts.length) {
         const cells = fixTableCells(finalText, toolTexts);
         if (cells.fixed.length) { T.count('answer_fix_cells'); log({ user: user.email, role: user.role, target: 'answer_cells_fixed', allowed: true, fixed: cells.fixed.length }); finalText = cells.text; }
+      }
+
+      // Answer checker (item 17, NAVAI_CHECKER=1 only; lib/answerChecker.js): every part of a multi-part question answered, numbers
+      // traceable, sanity rules (rate > 100%, margin beyond ±100%, negative counts, per-day above total). ONE self-correction rewrite
+      // when the budget allows; what is still wrong after it is handled in code (missing part → one honest line, bad line removed).
+      if (checkerOn() && finalText && !hardStop) {
+        const ckReading = uReading || understand(lastUserMsg, { history: priorUserTexts, names: intentNames });
+        let ck = checkAnswer({ reading: ckReading, answer: finalText, check: shadowCheck });
+        if (!ck.ok) {
+          T.count('checker_fired');
+          log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, missing: ck.missing.length, untraced: ck.untraced.length, sanity: ck.sanity.map(x => x.rule) });
+          if (B.rewriteOk() && !costCapped) {
+            let retry = await withDeadline(anthropic.messages.create({ model, max_tokens: 4096, system: systemBlocks, tools, tool_choice: { type: 'none' },
+              messages: [...loopMessages, { role: 'assistant', content: finalText }, { role: 'user', content: correctionPrompt(ck) }] }).catch(() => null), B.left() - 1500);
+            if (retry === TIMED_OUT) retry = null;
+            if (retry) {
+              addUse(model, retry.usage);
+              let t2 = '';
+              for (const block of retry.content) if (block.type === 'text') t2 = block.text;
+              if (t2) { const ck2 = checkAnswer({ reading: ckReading, answer: t2, check: shadowCheck }); if (ck2.untraced.length <= ck.untraced.length) { finalText = t2; ck = ck2; T.count('checker_self_corrected'); } }
+            }
+          }
+          if (!ck.ok) { const fin = finalizeAnswer(finalText, ck); for (const f of fin.fixes) T.count(`checker_${f}`); finalText = fin.text; }
+        }
       }
 
       // Final-answer guard (lib/answerGuard.js): raw-rupee values, internal names, separators, filler, the Unverified prefix on page data,

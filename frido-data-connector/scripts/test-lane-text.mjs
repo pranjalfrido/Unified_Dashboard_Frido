@@ -33,6 +33,6 @@ const changed = csv.split('\n').slice(1).map(l => l.split(',')[2] || '').filter(
 ok(changed.length === 0, 'no other question-bank row is rewritten', changed.join(' | '));
 // server wiring: behind the flag, before lastUserMsg is read
 const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-ok(src.indexOf('const lt = laneText(') > 0 && src.indexOf('const lt = laneText(') < src.indexOf('const lastUserMsg = String(') && /if \(understandOn\(\)\) \{\n\s+let n = 0;/.test(src), 'server: rewrite behind NAVAI_UNDERSTAND, before the question is read');
+ok(src.indexOf('const lt = laneText(') > 0 && src.indexOf('const lt = laneText(') < src.indexOf('const lastUserMsg = String(') && /if \(understandOn\(\)\) \{\r?\n\s+let n = 0;/.test(src), 'server: rewrite behind NAVAI_UNDERSTAND, before the question is read');
 console.log(`test-lane-text: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);
