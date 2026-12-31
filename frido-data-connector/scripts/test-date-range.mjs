@@ -501,6 +501,8 @@ const EXPECT = {
   463: "null",
   464: "month 2026-11-01..2026-11-30",
   465: "last_quarter 2026-07-01..2026-09-30",
+  466: "null",
+  467: "month 2027-03-01..2027-03-31",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

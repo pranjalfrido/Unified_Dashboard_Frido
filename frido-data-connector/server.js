@@ -84,6 +84,8 @@ import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } fr
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
 import { understand } from './lib/understand/index.js';
+import { remember, recall, explainText, EXPLAIN_LAST } from './lib/explain.js';
+import { targetAnswer } from './lib/targets.js';
 import { analystOn, analystTask, runAnalyst } from './lib/analyst/engine.js';
 import { makeProviders, analystCap } from './lib/analyst/providers.js';
 import { currentGrid } from './lib/salesGrid.js';
@@ -808,6 +810,13 @@ async function handleChat(req, res, inject = null) {
           if (Array.isArray(followUps)) followUps = followUps.filter(f => !gateQuestion(user, String(f?.q || f || ''), null));
         } catch { /* never block an answer */ }
       }
+      // item 20: remember how this answer was made (never its numbers) for "how did you calculate this?"
+      if (understandOn() && st === 200 && !obj.error && !meta.denied && meta.path !== 'understanding' && meta.path !== 'gate') {
+        try {
+          const per = conv.used?.period; const perText = per && typeof per === 'object' ? (per.start && per.end ? `${per.start} to ${per.end}` : per.label || null) : per || null;
+          remember(user, { question: lastUserMsg, path: meta.path || (obj.model ? 'agent' : 'fast_lane'), method: conv.meta.method || null, period: perText, filters: [conv.used?.channel, conv.used?.metric].filter(Boolean), source: conv.meta.source || null, tools: conv.meta.tools || null });
+        } catch { /* never block an answer */ }
+      }
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
@@ -862,6 +871,24 @@ async function handleChat(req, res, inject = null) {
         log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, areas: gate.areas, channel: user.channel || 'dashboard', intent: intent ? intentLog(intent) : null });
         if (gTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...gTiming });
         out.send(200, { text: gate.text, sql: null, model: null, tableKeys: [], fast: true, denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // item 20 (NAVAI_UNDERSTAND=1): "how did you calculate this?" explains the last answer this person got (never its numbers)
+    if (!flow && understandOn()) {
+      // item 28: "what is the target for March 2027" / "2027 targets" (admins + the 'targets' key only; no number for anyone else)
+      if (/^(?:what(?:'s| is| are)? (?:the )?|show (?:me )?(?:the )?)?(?:net revenue )?targets?\b[^?]*\b(?:2027|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\b[^?]*\??$|^2027 targets?\??$/i.test(lastUserMsg.trim())) {
+        const ta = targetAnswer(lastUserMsg, user);
+        sendMeta = ta.denied ? { path: 'gate', denied: true } : { path: 'understanding' };
+        log({ user: user.email, role: user.role, target: 'chat_targets', allowed: !ta.denied, channel: user.channel || 'dashboard' });
+        out.send(200, { text: ta.text, waText: ta.text, sql: null, model: null, tableKeys: [], followUps: [], ...(ta.denied ? { denied: true, fast: true } : {}) });
+        return;
+      }
+      if (EXPLAIN_LAST.test(lastUserMsg.trim())) {
+        const t = explainText(recall(user));
+        sendMeta = { path: 'understanding' };
+        log({ user: user.email, role: user.role, target: 'chat_understanding', allowed: true, kind: 'how_calculated', channel: user.channel || 'dashboard' });
+        out.send(200, { text: t, waText: t, sql: null, model: null, tableKeys: [], followUps: [] });
         return;
       }
     }
@@ -1099,7 +1126,7 @@ async function handleChat(req, res, inject = null) {
       }
       if (an?.text) {
         sendMeta = { path: 'analyst' };
-        conv.meta = { path: 'analyst', kind: an.meta.task };
+        conv.meta = { path: 'analyst', kind: an.meta.task, method: an.meta.method, source: an.meta.source };
         out.send(200, { text: an.text, waText: an.waText, sql: null, model: null, tableKeys: [], fast: true });
         return;
       }
