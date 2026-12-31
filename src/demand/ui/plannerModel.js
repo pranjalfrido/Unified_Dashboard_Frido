@@ -49,7 +49,7 @@ export function stockoutRows(rows, skuIdx) {
   if (typeof demand.stockoutBeforeInbound === 'function') return demand.stockoutBeforeInbound(rows)
   return rows.filter(r => !r.notForSale && num(r.gapDays) > 0).map(r => ({
     sku: r.sku, product: r.product, subCategory: r.subCategory, label: skuLabel(r), stockoutDate: r.runsOutDate, inboundEta: skuIdx?.get(r.sku)?.openPoEta ?? null,
-    gapDays: r.gapDays, lostRupees: r.gapLoss, poSuspect: r.poSuspect,
+    gapDays: r.gapDays, lostRupees: r.gapLoss, poSuspect: r.poSuspect, poAssumed: r.poAssumed,
   })).sort((a, b) => num(b.lostRupees) - num(a.lostRupees))
 }
 

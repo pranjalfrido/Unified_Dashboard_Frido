@@ -6,7 +6,7 @@ import { useBoxSize } from '../../shell/useBoxSize.js'
 import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
-import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, Skel, Sheet, StatusPill, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
+import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, Skel, Sheet, StatusPill, PoAssumedBadge, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
 import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
 import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
@@ -243,6 +243,7 @@ export default function ProductPage({ d, p }) {
           <Line short label="Vendor (last PO)" v={vendor || '–'} />
           <Line short label="Last GRN" v={grn?.date ? `${dateShort(grn.date)} · ${n0(grn.qty)} units` : '–'} />
           <Line short label={<>Open POs<Info text={INFO2.openPos} label="About open POs" /></>} v={inbound > 0 ? `${n0(inbound)} units${nextEta ? ` · ${dateShort(nextEta)}` : ''}` : 'None'} />
+          {rows.some(r => r.poAssumed) && <div style={{ textAlign: 'right' }}><PoAssumedBadge /></div>}
           {draft > 0 && <div className="dp-mut" data-testid="draft-po-line" style={{ fontSize: 11.5, textAlign: 'right' }}>Draft PO: {n0(draft)} units (not counted)</div>}
         </section>
 

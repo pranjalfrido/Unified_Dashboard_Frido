@@ -314,6 +314,10 @@ export function EstTag({ text = COL_INFO.estimate }) { return <span className="d
 export function PoBadge({ qty }) {
   return <span className="dp-chk" title="PO quantity looks wrong">PO quantity looks wrong{qty ? ` (${Number(qty).toLocaleString('en-IN')})` : ''}<Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /></span>
 }
+// r19: open PO of this SKU used a carton conversion (or a carton line was left out): the quantity is an assumption, a buyer should check it (list: "PO qty assumed" CSV).
+export function PoAssumedBadge() {
+  return <span className="dp-chk" title="PO qty assumed - check" data-testid="po-assumed">PO qty assumed — check<Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /></span>
+}
 // Search box in a table's own header (top-right of the card; top of the list on phone). Shows "N of M" while filtering.
 export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category', small = false }) {
   const on = String(value || '').trim() !== ''
