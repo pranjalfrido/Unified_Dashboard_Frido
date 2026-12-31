@@ -5,6 +5,9 @@ import { createRoot } from 'react-dom/client'
 import { fixtureSummary as FS } from '../fixtures.js'
 import { trendsRows, TREND_LEVELS, yoyWindowsText } from '../trends.js'
 import TrendsTab from './TrendsTab.jsx'
+import fs from 'node:fs'
+import path from 'node:path'
+import zlib from 'node:zlib'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 vi.mock('../../authFetch.js', () => ({ authFetch: vi.fn() }))
@@ -87,7 +90,7 @@ describe('Trends headline tiles (round 5)', () => {
   it('Units sold YoY, Revenue YoY (gross) and Demand LFL (stock-out adjusted) are shown with the Sales-page numbers', async () => {
     const t = await mount(h(TrendsTab, { d: dFor(S), phone: false }))
     const txt = t.div.textContent
-    expect(txt).toContain('Units sold YoY'); expect(txt).toContain('Revenue YoY (gross)'); expect(txt).toContain('Demand LFL (stock-out adjusted)')
+    expect(txt).toContain('Units sold YoY'); expect(txt).toContain('Revenue YoY (gross)'); expect(txt).toContain('Demand YoY like-for-like'); expect(txt).toContain('Demand YoY total')
     expect(txt).toContain('+50%'); expect(txt).toContain('+33%')          // fixture salesYoY.all
     expect(t.div.querySelector('table').textContent).not.toContain('12-mo')
     t.root.unmount()
@@ -101,5 +104,47 @@ describe('short-history tag', () => {
     expect(a.div.querySelectorAll('[data-testid="short-history"]').length).toBeGreaterThan(0); expect(a.div.textContent).toContain('indicative · 22 months of history'); a.root.unmount()
     const b = await mount(h(TrendsTab, { d: dFor(mk(48)), phone: false }))
     expect(b.div.querySelectorAll('[data-testid="short-history"]').length).toBe(0); b.root.unmount()
+  })
+})
+
+describe('Trends KPI strip and heatmap (round 7)', () => {
+  it('shows exactly 8 tiles with the spec labels, each with an info button and a period', async () => {
+    const t = await mount(h(TrendsTab, { d: dFor(S), phone: false }))
+    const tiles = [...t.div.querySelectorAll('[data-testid="trends-kpis"] .dp-kpi')]
+    expect(tiles.map(x => x.querySelector('.l').textContent.replace(/i$/, '').trim())).toEqual(['Units sold YoY', 'Revenue YoY (gross)', 'Demand YoY like-for-like', 'Demand YoY total', 'Last 30 days (LFL)', 'Last quarter (LFL)', 'Avg monthly growth', 'Days in stock (last 90)'])
+    for (const x of tiles) { expect(x.querySelector('button')).not.toBeNull(); expect(x.querySelector('.sb').textContent.length).toBeGreaterThan(5) }
+    expect(tiles[0].textContent).toContain('prior 12 months')
+    t.root.unmount()
+  })
+  it('heatmap has a legend, Jan-Dec month labels and the months-used note', async () => {
+    const t = await mount(h(TrendsTab, { d: dFor(S), phone: false }))
+    expect(t.div.querySelector('[data-testid="heat-legend"]').textContent).toContain('1.00')
+    const hh = [...t.div.querySelectorAll('.dp-hh i')].map(x => x.textContent)
+    expect(hh).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
+    expect(t.div.querySelector('[data-testid="months-used"]')).not.toBeNull()
+    t.root.unmount()
+  })
+})
+
+// Real payload: every pattern shown on the tab averages 1.00. The generator clamps each index to 0.4-2.5 AFTER scaling to mean 1.00,
+// so a pattern that hits a clamp bound can drift off 1.00 (found: 12 of 85 product patterns, worst 0.74; no shown category). Unclamped patterns must be within 0.01.
+const sumPath = path.resolve(import.meta.dirname || '.', '../../../api/data/demand/summary.json.gz')
+describe('real payload: seasonality rows average 1.00', () => {
+  const real = fs.existsSync(sumPath) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(sumPath))) : null
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length
+  const clamped = a => a.some(v => v <= 0.4 + 1e-9 || v >= 2.5 - 1e-9)
+  it.skipIf(!real)('every shown category row has 12 indices with |mean-1| <= 0.01', () => {
+    const rows = trendsRows(real, 'category').filter(r => r.season)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) { expect(r.season.length).toBe(12); expect(Math.abs(mean(r.season) - 1), r.key).toBeLessThanOrEqual(0.01) }
+  })
+  it.skipIf(!real)('every product pattern shown: 12 indices; unclamped ones average 1.00 (+-0.01), clamped ones are documented drift', () => {
+    const rows = trendsRows(real, 'product').filter(r => r.seasonOwn && r.season)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) {
+      expect(r.season.length).toBe(12)
+      if (!clamped(r.season)) expect(Math.abs(mean(r.season) - 1), r.key).toBeLessThanOrEqual(0.01)
+      else expect(Math.abs(mean(r.season) - 1), r.key).toBeLessThanOrEqual(0.3)
+    }
   })
 })

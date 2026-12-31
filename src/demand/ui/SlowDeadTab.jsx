@@ -1,107 +1,157 @@
-// Slow & dead stock: same rules as Inventory Health (computed in the nightly build), clearance prices checked against CM1 floor / CM2 >= 0.
+// Slow & dead stock: same rules as Inventory Health (computed in the nightly build). Product = sub-category; click a product to open its variants
+// (SKU code) in a fixed-height area with a note per variant. No cost / CM1 / CM2 is shown on this tab; clearance prices only for P&L users.
 import { useMemo, useState } from 'react'
-import { RULES, slowDeadRollup, slowDeadRows, marginAt, BELOW_FLOOR_TEXT, sortVariantRows, coverText } from '../index.js'
+import { slowDeadRollup, slowDeadRows, productVariantRows, VARIANT_NOTE, sortVariantRows, coverText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { cleanName, Card, Kpi, Info, Seg, Pill, SkelCard, ProductLink, VirtualRows, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
-import { skuLabel, pctSigned, VariantCss, CostTag } from './variantUi.jsx'
+import { Card, Kpi, Info, Seg, Pill, SkelCard, TableSearch, ProductLink, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
+import { pctSigned, VariantCss } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
+import { matchSearch, searchActive } from '../search.js'
 
 const KIND = { Slow: ['#8a6d0b', '#fbf5da'], Dead: ['#b5483b', '#fbeceb'] }
-const actionOf = (kind, c) => (c?.belowFloor ? BELOW_FLOOR_TEXT : c?.price == null ? (c?.note || '–') : kind === 'Dead' ? 'Marketplace deal or bundle' : 'Discount + ads push')
+const NOTE_COL = { clear: '#b5483b', restock: '#1f7a4d', balanced: 'var(--mu)', none: 'var(--mu)' }
+const NOTE_INFO = `Each variant is compared with its own product. Cover = stock / normal daily sale. "high stock \u00b7 low sale \u2192 clear": cover is ${VARIANT_NOTE.highRel}x the product's cover or more (or it has stock but no sale). "low stock \u00b7 high sale \u2192 restock": cover is ${VARIANT_NOTE.lowRel}x the product's cover or less and under ${VARIANT_NOTE.lowDays} days. Otherwise "balanced".`
+const CSS = `
+.dp-sd{border:1px solid var(--ln);border-radius:10px;overflow:auto;max-height:640px;background:#fff}
+.dp-sd .r{display:grid;align-items:center;gap:0 10px;padding:8px 12px;border-bottom:1px solid #eef2ef;font-size:12.5px;font-variant-numeric:tabular-nums}
+.dp-sd .r>*{min-width:0}.dp-sd .n{text-align:right}.dp-sd .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-sd .h{position:sticky;top:0;z-index:3;background:#f8faf9;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);font-weight:600;padding:6px 12px;line-height:1.25}
+.dp-sd .p{background:#fff;cursor:pointer}.dp-sd .p:hover{background:#f4f9f6}.dp-sd .p.on{background:#e9f3ed}
+.dp-sdx{background:#fafcfb;border-bottom:1px solid var(--ln);padding:8px 12px 10px 36px}
+.dp.phone .dp-sdx{padding:8px 6px 10px}
+.dp-sdv{height:320px;overflow:auto;border:1px solid var(--ln);border-radius:8px;background:#fff}
+.dp-sdv .r{padding:6px 10px}.dp-sdv .h{padding:5px 10px}
+.dp-sdv .r:last-child{border-bottom:0}
+.dp-sdvh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.dp.phone .dp-sdvh{display:block}.dp.phone .dp-sdvh .dp-tsearch{margin-top:6px}
+`
 
 export default function SlowDeadTab({ d, phone }) {
   const [kind, setKind] = useState('all')
   const [open, setOpen] = useState(() => new Set())
+  const [q, setQ] = useState('')
+  const [vq, setVq] = useState({})   // variant search per open product (independent of the product search)
   const roll = useLazyCompute(() => (d.summary ? slowDeadRollup(d.summary.skus) : null), [d.summary])
+  const margin = false   // clearance prices are derived from the margin floor, so they are not shown to anyone (privacy rule)
   const skuBy = useMemo(() => new Map((d.summary?.skus || []).map(s => [s.sku, s])), [d.summary])
-  const cost = d.access?.cost, margin = d.access?.margin
+  const rollBy = useMemo(() => new Map((roll?.rows || []).map(r => [r.sku, r])), [roll])
   const view = useMemo(() => {
-    if (!roll) return { rows: [], clearRev: 0, clearUnits: 0 }
+    if (!roll) return { prods: [], clearRev: 0, clearUnits: 0 }
     let clearRev = 0, clearUnits = 0
     for (const r of roll.rows) if (r.clearance?.price != null && !r.clearance.belowFloor && skuBy.get(r.sku)?.unitCost != null) { clearRev += r.units * r.clearance.price; clearUnits += r.units }
-    const rows = []
+    const prods = []
     for (const p of roll.products) {
       if (kind !== 'all' && p.kind !== kind) continue
-      const pr0 = kind === 'all' ? p.rows : p.rows.filter(r => r.kind === kind)
-      if (!pr0.length) continue
-      // colour then size, labelled colour · size · code
-      const pr = sortVariantRows(pr0.map(r => { const q = skuBy.get(r.sku) || {}; return { ...r, colour: r.colour ?? q.colour, size: r.size ?? q.size, sizeKnown: q.sizeKnown } }))
-      rows.push({ t: 'p', p, pr })
-      if (open.has(p.key)) for (const r of pr) rows.push({ t: 'v', r, p })
+      const pr = kind === 'all' ? p.rows : p.rows.filter(r => r.kind === kind)
+      if (pr.length) prods.push({ p, pr })
     }
-    return { rows, clearRev, clearUnits }
-  }, [roll, kind, open, skuBy])
+    return { prods, clearRev, clearUnits }
+  }, [roll, kind, skuBy])
+  const variantsOf = useMemo(() => {
+    const by = new Map()
+    for (const s of d.summary?.skus || []) { if (!by.has(s.product)) by.set(s.product, []); by.get(s.product).push(s) }
+    return key => sortVariantRows(productVariantRows(by.get(key) || []))
+  }, [d.summary])
   if (!roll) return <><SkelCard rows={1} title={false} /><SkelCard rows={8} /></>
+  const shownProds = searchActive(q) ? view.prods.filter(({ p, pr }) => matchSearch(q, p.name, p.category, p.key, pr.map(r => r.sku), variantsOf(p.key).map(s => s.sku))) : view.prods
   const toggle = k => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   const T = roll.totals
-
-  const clearCell = (c, price, noCost) => {
-    if (noCost) return <span className="dp-mut">no cost</span>
-    if (c?.price == null) return <span className={c?.belowFloor ? 'dp-warn' : 'dp-mut'}>{c?.belowFloor ? 'Below floor' : '–'}</span>
-    return <b>{price ? pctSigned(c.price / price - 1) : '–'} <span className="dp-mut" style={{ fontWeight: 400 }}>₹{n0(c.price)}</span></b>
-  }
-  const header = phone
-    ? ['Product / variant', 'Status', 'Stock']
-    : ['Product / variant', 'Status', 'Stock', cost && '₹ at cost', <>Cover<Info text={INFO2.sdCover} /></>, 'Last sale', 'Last GRN', margin && <>Clearance<Info text={INFO2.sdClearPrice} /></>, margin && <>CM1 / CM2<Info text={INFO2.sdAfter} /></>, 'Action'].filter(x => x !== false && x !== undefined)
-  const cols = phone ? 'minmax(0,1fr) 78px 64px' : `minmax(230px,2.2fr) 78px 80px ${cost ? '124px ' : ''}78px 84px 84px ${margin ? '150px ' : ''}${margin ? '110px ' : ''}minmax(200px,1.6fr)`
   const pill = k => <Pill color={KIND[k][0]} bg={KIND[k][1]}>{k}</Pill>
-  const renderRow = row => {
-    if (row.t === 'p') {
-      const { p, pr } = row
-      const units = pr.reduce((a, r) => a + r.units, 0)
-      const priced = pr.filter(r => r.clearance?.price != null && !r.clearance.belowFloor)
-      const pu = priced.reduce((a, r) => a + r.units, 0)
-      const avgDisc = pu ? priced.reduce((a, r) => a + r.units * (r.clearance.price / (r.priceNow || r.clearance.price) - 1), 0) / pu : null
-      const doi = pr.map(r => r.doi).filter(x => x != null)
-      const lastSale = pr.map(r => r.lastSale).filter(Boolean).sort().pop()
-      const nBelow = pr.filter(r => r.clearance?.belowFloor).length
-      const cells = [
-        <span key="a" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <button type="button" className="dp-btn" style={{ padding: '0 6px', lineHeight: '18px' }} aria-expanded={open.has(p.key)} aria-label={`Toggle variants of ${p.name}`} onClick={() => toggle(p.key)}>{open.has(p.key) ? '–' : '+'}</button>
-          <span style={{ minWidth: 0, display: 'block' }}><div className="dp-clamp" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', whiteSpace: 'normal', lineHeight: 1.25 }}><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="dp-mut" style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}>{!phone && <>{p.category} · </>}{pr.length} variant{pr.length > 1 ? 's' : ''}{phone && margin && (avgDisc != null ? <> · clear <b>{pctSigned(avgDisc)}</b></> : nBelow ? ' · below floor' : '')}</div></span></span>,
-        pill(p.kind), n0(units),
-      ]
-      if (phone) return cells
-      const out = [...cells]
-      const pEst = pr.some(r => r.cost != null && skuBy.get(r.sku)?.costEstimate === true)
-      if (cost) out.push(p.costMissing >= pr.length || (!p.cost && p.costMissing) ? <span className="dp-mut">no cost</span> : <>{inrShort(p.cost)}{p.costMissing ? '*' : ''}{pEst && <CostTag row={{ unitCost: 1, costEstimate: true }} info={false} />}</>)
-      out.push(doi.length ? coverText({ coverDays: Math.min(...doi), stock: units }) : '–', lastSale ? dateShort(lastSale) : '–', p.lastGrn ? dateShort(p.lastGrn) : '–')
-      if (margin) out.push(avgDisc != null ? <b>{pctSigned(avgDisc)} <span className="dp-mut" style={{ fontWeight: 400 }}>avg</span></b> : nBelow ? <span className="dp-warn">Below floor</span> : '–')
-      if (margin) out.push('–')
-      out.push(<span className="dp-mut">{nBelow ? `${nBelow} below floor` : 'all variants'}</span>)
-      return out
-    }
-    const { r } = row
-    const s = skuBy.get(r.sku)
-    const noCost = s?.unitCost == null, est = !noCost && s?.costEstimate === true
-    const m = r.clearance?.price != null && s && !noCost ? marginAt(s, r.clearance.price) : null
-    const cells = [<span key="v" style={{ paddingLeft: phone ? 8 : 30, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, display: 'block', minWidth: 0 }}><div className={phone ? 'dp-clamp' : undefined} style={phone ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', whiteSpace: 'normal', lineHeight: 1.25 } : undefined}><b>{cleanName(skuLabel({ ...(s || {}), ...r }))}</b></div>{phone && margin && <div style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}><span className="dp-mut">clear at </span>{clearCell(r.clearance, r.priceNow, noCost)}</div>}</span>, pill(r.kind), n0(r.units)]
-    if (phone) return cells
-    const out = [...cells]
-    if (cost) out.push(r.cost != null ? <>{inrShort(r.cost)}{est && <CostTag row={s} info={false} />}</> : <CostTag row={s || {}} info={false} />)
-    out.push(r.doi != null ? coverText({ coverDays: r.doi, stock: r.units }) : '–', r.lastSale ? dateShort(r.lastSale) : '–', r.lastGrn ? dateShort(r.lastGrn) : '–')
-    if (margin) out.push(clearCell(r.clearance, r.priceNow, noCost))
-    if (margin) out.push(noCost ? <CostTag row={s || {}} info={false} /> : m ? <>{`${m.cm1Pct != null ? Math.round(m.cm1Pct * 100) + '%' : '–'} / ${m.cm2 != null ? '₹' + n0(m.cm2) : '–'}`}{est && <CostTag row={s} info={false} />}</> : '–')
-    out.push(<span className={r.clearance?.belowFloor && !noCost && margin ? 'dp-warn' : 'dp-mut'} title={margin ? r.clearance?.note : undefined}>{!margin ? (r.kind === 'Dead' ? 'Marketplace deal or bundle' : 'Discount + ads push') : noCost ? "no cost: can't check CM1/CM2" : actionOf(r.kind, r.clearance)}{r.handledInVariantBalance ? ' (see Variant balance)' : ''}</span>)
-    return out
+  const cols = phone ? 'minmax(0,1fr) 62px 58px' : `minmax(220px,2.2fr) 70px 80px 90px 84px 84px ${margin ? '130px ' : ''}minmax(150px,1.2fr)`
+  const vcols = phone ? 'minmax(0,1fr) 62px 58px' : `minmax(150px,1.4fr) 70px 70px 90px 84px 84px ${margin ? '110px ' : ''}minmax(190px,1.6fr)`
+  const csv = () => exportCSV(slowDeadRows(roll, { withClearance: margin }), 'slow_dead_stock.csv')
+  const head = (c, phoneCols, extra) => (
+    <div className="r h" style={{ gridTemplateColumns: c }}>
+      {phone ? <>{phoneCols[0]}<span className="n">{phoneCols[1]}</span><span className="n">{phoneCols[2]}</span></> : extra}
+    </div>)
+  const HP = ['Product', 'Status', 'Stock']
+  const clearCell = (c, price) => (c?.price == null ? <span className={c?.belowFloor ? 'dp-warn' : 'dp-mut'}>{c?.belowFloor ? 'Below floor' : '–'}</span> : <b>{price ? pctSigned(c.price / price - 1) : '–'} <span className="dp-mut" style={{ fontWeight: 400 }}>₹{n0(c.price)}</span></b>)
+
+  const variantArea = (p) => {
+    const all = variantsOf(p.key), vtxt = vq[p.key] || ''
+    const vs = searchActive(vtxt) ? all.filter(s => matchSearch(vtxt, s.sku, s.colour, s.size, p.name, p.category)) : all
+    return (
+      <div className="dp-sdx">
+        <div className="dp-sdvh"><span className="dp-mut" style={{ fontSize: 11.5 }}>{all.length} variant{all.length === 1 ? '' : 's'} · note compares each with its siblings<Info text={NOTE_INFO} /></span>
+          <TableSearch value={vtxt} onChange={v => setVq(m => ({ ...m, [p.key]: v }))} shown={vs.length} total={all.length} label={`Search variants of ${p.name}`} placeholder="Search SKU, colour, size" /></div>
+        <div className="dp-sdv" role="table" aria-label={`Variants of ${p.name}`}>
+          <div className="r h" style={{ gridTemplateColumns: vcols }}>
+            {phone ? <><span>SKU / note</span><span>Status</span><span className="n">Stock</span></>
+              : <><span>SKU</span><span>Status</span><span className="n">Stock</span><span className="n">Cover</span><span className="n">Last sale</span><span className="n">Last GRN</span>{margin && <span className="n">Clearance</span>}<span>Note</span></>}
+          </div>
+          {vs.length === 0 && <div className="dp-mut" style={{ padding: 10, fontSize: 12 }}>No variant matches your search.</div>}
+          {vs.map(s => {
+            const rr = rollBy.get(s.sku), rate = s.rates?.normal || 0
+            const note = <span className="t" style={{ color: NOTE_COL[s.note.code] }} title={s.note.text}>{s.note.text}</span>
+            if (phone) return (
+              <div key={s.sku} className="r" style={{ gridTemplateColumns: vcols }}>
+                <span style={{ minWidth: 0 }}><b className="t" style={{ display: 'block' }} title={s.sku}>{s.sku}</b><span style={{ fontSize: 11, display: 'block' }}>{note}</span></span>
+                <span>{s.slowDead ? pill(s.slowDead) : <span className="dp-mut">–</span>}</span><span className="n">{n0(s.stock || 0)}</span>
+              </div>)
+            return (
+              <div key={s.sku} className="r" style={{ gridTemplateColumns: vcols }}>
+                <b className="t" title={s.sku}>{s.sku}</b>
+                <span>{s.slowDead ? pill(s.slowDead) : <span className="dp-mut">–</span>}</span>
+                <span className="n">{n0(s.stock || 0)}</span>
+                <span className="n">{rate > 0 && s.stock > 0 ? coverText({ coverDays: s.stock / rate, stock: s.stock }) : '–'}</span>
+                <span className="n">{s.lastSale ? dateShort(s.lastSale) : '–'}</span>
+                <span className="n">{s.lastGrn ? dateShort(s.lastGrn) : '–'}</span>
+                {margin && <span className="n">{rr ? clearCell(rr.clearance, rr.priceNow) : '–'}</span>}
+                {note}
+              </div>)
+          })}
+        </div>
+      </div>)
   }
+
   return (
     <>
-      <VariantCss />
+      <VariantCss /><style>{CSS}</style>
       <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: `repeat(${margin ? 4 : 3},1fr)` }}>
-        <Kpi label="Slow-moving" value={`${n0(T.slow.skus)} SKUs`} sub={cost ? `${inrShort(T.slow.cost)} at cost · same rule as Inventory Health` : 'same rule as Inventory Health'} info={INFO2.sdSlow} />
-        <Kpi label="Dead stock" value={`${n0(T.dead.skus)} SKUs`} tone="bad" sub={cost ? `${inrShort(T.dead.cost)} at cost · no sale in 90 days` : 'no sale in 90 days'} info={INFO2.sdDead} />
-        {margin && <Kpi label="Clear with suggested prices" value={`${inrShort(view.clearRev)} revenue`} tone="good" sub={`${n0(view.clearUnits)} units · CM2 stays at or above 0`} info={INFO2.sdClear} />}
+        <Kpi label="Slow-moving" value={`${n0(T.slow.skus)} SKUs`} sub={`${n0(T.slow.units)} units · same rule as Inventory Health`} info={INFO2.sdSlow} />
+        <Kpi label="Dead stock" value={`${n0(T.dead.skus)} SKUs`} tone="bad" sub={`${n0(T.dead.units)} units · no sale in 90 days`} info={INFO2.sdDead} />
+        {margin && <Kpi label="Clear with suggested prices" value={`${inrShort(view.clearRev)} revenue`} tone="good" sub={`${n0(view.clearUnits)} units`} info={INFO2.sdClear} />}
         <Kpi label="Not for sale (separate)" value={`${n0(T.notForSale.units)} units`} sub="spare parts, raw materials" info={INFO2.sdNfs} />
       </div>
-      <Card title="Slow & dead stock" sub="rolled up product → variant · expand with +" info={INFO2.sdSlow}
-        ctl={<span style={{ display: 'inline-flex', gap: 8 }}><Seg value={kind} onChange={setKind} label="Filter" options={[['all', 'All'], ['Slow', 'Slow'], ['Dead', 'Dead']]} />
-          <button type="button" className="dp-btn" onClick={() => exportCSV(slowDeadRows(roll, { withCost: cost }), 'slow_dead_stock.csv')}>Export</button></span>}>
-        {view.rows.length ? (
-          <VirtualRows rows={view.rows} rowH={phone ? 72 : 58} height={phone ? 480 : 580} cols={cols} header={header} minWidth={phone ? 0 : 1210}
-            rowKey={r => (r.t === 'p' ? `p${r.p.key}` : `v${r.r.sku}`)} rowClass={r => (r.t === 'v' ? 'dp-subrow' : '')} renderRow={renderRow} />
-        ) : <div className="dp-mut">No slow or dead stock in this view.</div>}
-        <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>{cost && '* some variants have no unit cost. '}{cost && <><span className="dp-cst">est.</span> = cost from the July rate card or last PO price (plus the cost band)<Info text={INFO2.vbCostEst} />; no-cost variants get no suggested price. </>}{margin && <>Clearance prices respect the CM1 floor ({Math.round(RULES.cm1Floor * 100)}%) and CM2 ≥ 0. </>}Not-for-sale items are excluded.</div>
+      <Card title="Slow & dead stock" sub="by product (sub-category) · click a product for its variants" info={INFO2.sdSlow}
+        ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{!phone && <TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" />}<Seg value={kind} onChange={setKind} label="Filter" options={[['all', 'All'], ['Slow', 'Slow'], ['Dead', 'Dead']]} />
+          <button type="button" className="dp-btn" onClick={csv}>Export</button></span>}>
+        {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" /></div>}
+        {shownProds.length ? (
+          <div className="dp-sd" role="table">
+            {head(cols, HP, <><span>Product</span><span>Status</span><span className="n">Stock</span><span className="n">Cover<Info text={INFO2.sdCover} /></span><span className="n">Last sale</span><span className="n">Last GRN</span>{margin && <span className="n">Clearance<Info text={INFO2.sdClearPrice} /></span>}<span>Action</span></>)}
+            {shownProds.map(({ p, pr }) => {
+              const isOpen = open.has(p.key)
+              const units = pr.reduce((a, r) => a + r.units, 0)
+              const priced = pr.filter(r => r.clearance?.price != null && !r.clearance.belowFloor)
+              const pu = priced.reduce((a, r) => a + r.units, 0)
+              const avgDisc = pu ? priced.reduce((a, r) => a + r.units * (r.clearance.price / (r.priceNow || r.clearance.price) - 1), 0) / pu : null
+              const doi = pr.map(r => r.doi).filter(x => x != null)
+              const lastSale = pr.map(r => r.lastSale).filter(Boolean).sort().pop()
+              const nBelow = pr.filter(r => r.clearance?.belowFloor).length
+              const title = (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <button type="button" className="dp-btn" style={{ padding: '0 6px', lineHeight: '18px' }} aria-expanded={isOpen} aria-label={`Toggle variants of ${p.name}`} onClick={e => { e.stopPropagation(); toggle(p.key) }}>{isOpen ? '–' : '+'}</button>
+                  <span style={{ minWidth: 0 }}><span className="t" style={{ display: 'block' }} title={p.name}><ProductLink d={d} k={p.key}>{p.name}</ProductLink></span>
+                    <span className="dp-mut t" style={{ display: 'block', fontSize: 11 }}>{!phone && <>{p.category} · </>}{pr.length} slow/dead variant{pr.length > 1 ? 's' : ''}{phone && margin && avgDisc != null && <> · clear <b>{pctSigned(avgDisc)}</b></>}</span></span>
+                </span>)
+              return (
+                <div key={p.key}>
+                  <div className={`r p${isOpen ? ' on' : ''}`} style={{ gridTemplateColumns: cols }} onClick={() => toggle(p.key)}>
+                    {title}<span>{pill(p.kind)}</span><span className="n">{n0(units)}</span>
+                    {!phone && <>
+                      <span className="n">{doi.length ? coverText({ coverDays: Math.min(...doi), stock: units }) : '–'}</span>
+                      <span className="n">{lastSale ? dateShort(lastSale) : '–'}</span>
+                      <span className="n">{p.lastGrn ? dateShort(p.lastGrn) : '–'}</span>
+                      {margin && <span className="n">{avgDisc != null ? <b>{pctSigned(avgDisc)} <span className="dp-mut" style={{ fontWeight: 400 }}>avg</span></b> : nBelow ? <span className="dp-warn">Below floor</span> : '–'}</span>}
+                      <span className="dp-mut t" title={nBelow && margin ? `${nBelow} below floor` : 'all variants'}>{nBelow && margin ? `${nBelow} below floor` : 'all variants'}</span></>}
+                  </div>
+                  {isOpen && variantArea(p)}
+                </div>)
+            })}
+          </div>
+        ) : <div className="dp-mut">{view.prods.length ? 'No product matches your search.' : 'No slow or dead stock in this view.'}</div>}
+        <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>{margin && 'Clearance prices respect the CM1 floor. '}Not-for-sale items are excluded.</div>
       </Card>
     </>
   )

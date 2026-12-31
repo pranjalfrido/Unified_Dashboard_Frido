@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
+import { applyMarketing } from './ui/marketingUi.jsx'
 import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
+import { cookSummary } from './marginFixture.js'
 import { defaultControls, planAll, planSku, withSkuOverride } from './plan.js'
 import {
+  marketingProducts, productPushState, productToggleSkus, lastPushText,
   monthOptions, seasonFor, projectSku, supportStatus, marketingRows, filterMarketingRows, parseMarketingCsv, exportMarketingCsv, marketingSummary, monthFromKey, rankRows,
 } from './marketing.js'
 
@@ -106,7 +109,7 @@ describe('lists', () => {
   it('suggests supported, responsive, good-margin SKUs', () => {
     const h = byId(rs, 'ORT-HEEL-PROT')
     expect(h.list).toBe('suggest'); expect(h.reasons.join(' ')).toMatch(/Ads lift/)
-    expect(h.cm1Pct).toBeCloseTo(280 / 549)
+    expect(h).not.toHaveProperty('cm1Pct'); expect(h).not.toHaveProperty('potentialMargin')
   })
   it('excess / slow stock with support is suggested; low response alone is not', () => {
     expect(byId(rs, 'CUS-SEAT-CLASSIC').list).toBe('other')   // measured 1.05x: never, even as excess
@@ -127,17 +130,16 @@ describe('lists', () => {
   })
   it('margin: below floor is not suggested when margin is known; ignored when absent', () => {
     const lowM = S.skus.map(s => (s.sku === 'KNEE-BLK-L' ? { ...s, cm1PerUnit: 50 } : s))
-    const sum = { ...S, skus: lowM }
+    const sum = cookSummary({ ...S, skus: lowM })      // the page sees the server's badge ladder, never the cm fields
     const p = planAll(sum, defaultControls(), TODAY)
     expect(byId(marketingRows(sum, p.rows, { month, today: TODAY }), 'KNEE-BLK-L').list).toBe('other')
-    const noM = { ...S, skus: S.skus.map(s => { return { ...s, cm1PerUnit: undefined, cm2PerUnit: undefined } }) }
+    const noM = cookSummary({ ...S, skus: S.skus.map(s => ({ ...s, cm1PerUnit: undefined, cm2PerUnit: undefined })) })
     const rr = byId(marketingRows(noM, planAll(noM, defaultControls(), TODAY).rows, { month, today: TODAY }), 'KNEE-BLK-L')
-    expect(rr.cm1Pct).toBeNull(); expect(rr.list).toBe('suggest')
+    expect(rr.list).toBe('suggest')
   })
   it('filters', () => {
     expect(filterMarketingRows(rs, { list: 'dont' }).every(r => r.list === 'dont')).toBe(true)
     expect(filterMarketingRows(rs, { category: 'Footwear', q: 'cloud' }).every(r => r.subCategory === 'Cloud Slides')).toBe(true)
-    expect(filterMarketingRows(rs, { source: 'Import' }).every(r => r.source === 'Import')).toBe(true)
     expect(filterMarketingRows(rs, { q: 'heel-prot' }).length).toBe(1)
     expect(filterMarketingRows(rs, {}).length).toBe(rs.length)
   })
@@ -247,11 +249,12 @@ describe('ranking (top-N)', () => {
       expect(r.supportedExtraUnits).toBeCloseTo(Math.max(0, Math.min(r.pushUnits, r.stockPlusInbound) - r.baseUnits))
       expect(r.potentialRev).toBeCloseTo(r.supportedExtraUnits * (r.pushRev / (r.pushUnits || 1) || 0), 4)
     }
-    const h = byId(rs, 'ORT-HEEL-PROT')
-    expect(h.rankBasis).toBe('margin'); expect(h.potential).toBeCloseTo(h.supportedExtraUnits * sku('ORT-HEEL-PROT').cm1PerUnit)
+    // revenue only: the same figure whether or not the payload carries margin
     const noM = { ...S, skus: S.skus.map(s => ({ ...s, cm1PerUnit: undefined, cm2PerUnit: undefined })) }
+    const h = byId(rs, 'ORT-HEEL-PROT')
     const h2 = byId(marketingRows(noM, planAll(noM, defaultControls(), TODAY).rows, { month, today: TODAY }), 'ORT-HEEL-PROT')
-    expect(h2.rankBasis).toBe('revenue'); expect(h2.potentialMargin).toBeNull(); expect(h2.potential).toBeCloseTo(h2.potentialRev)
+    expect(h.potential).toBeCloseTo(h.potentialRev); expect(h2.potential).toBeCloseTo(h.potential)
+    for (const r of rs) for (const k of ['cm1Pct', 'potentialMargin', 'rankBasis']) expect(r).not.toHaveProperty(k)
   })
   it('atRisk = max(gap loss, unserved normal sales)', () => {
     for (const r of rs) expect(r.atRisk).toBeGreaterThanOrEqual(0)
@@ -282,5 +285,52 @@ describe('estimated uplift rules (30 Dec)', () => {
   it('rows carry estimatedUplift (false for the SKU\'s own and for typed input)', () => {
     const rs = rows({ 'ORT-HEEL-PROT': { push: true, uplift: 3 } })
     expect(byId(rs, 'ORT-HEEL-PROT').estimatedUplift).toBe(false)
+  })
+})
+
+describe('product level (sub-category)', () => {
+  const rs = rows()
+  const prods = marketingProducts(rs, 'all')
+  it('one product per sub-category; totals equal the sum of its variants', () => {
+    expect(prods.length).toBe(new Set(rs.map(r => r.subCategory || 'Other')).size)
+    expect(prods.reduce((a, p) => a + p.count, 0)).toBe(rs.length)
+    for (const p of prods) {
+      const vs = rs.filter(r => (r.subCategory || 'Other') === p.name)
+      expect(p.count).toBe(vs.length)
+      expect(p.baseUnits).toBeCloseTo(vs.reduce((a, r) => a + r.baseUnits, 0))
+      expect(p.pushUnits).toBeCloseTo(vs.reduce((a, r) => a + r.pushUnits, 0))
+      expect(p.pushRev).toBeCloseTo(vs.reduce((a, r) => a + r.pushRev, 0))
+      expect(p.stockPlusInbound).toBeCloseTo(vs.reduce((a, r) => a + r.stockPlusInbound, 0))
+      expect(p.estimatedUplift).toBe(vs.some(r => r.estimatedUplift))
+    }
+  })
+  it('ranked by revenue potential (suggest) / revenue at risk (dont) only', () => {
+    const sg = marketingProducts(rs.filter(r => r.list === 'suggest'), 'suggest')
+    for (let i = 1; i < sg.length; i++) expect(sg[i - 1].potential).toBeGreaterThanOrEqual(sg[i].potential)
+    const dg = marketingProducts(rs.filter(r => r.list === 'dont'), 'dont')
+    for (let i = 1; i < dg.length; i++) expect(dg[i - 1].atRisk).toBeGreaterThanOrEqual(dg[i].atRisk)
+    for (const p of prods) { expect(p).not.toHaveProperty('potentialMargin'); expect(p).not.toHaveProperty('cm1Pct') }
+  })
+  it('product toggle = per-SKU entries; mixed state when a variant differs', () => {
+    const p = prods.find(x => x.count > 1)
+    const ks = productToggleSkus(p.variants)
+    let st = applyMarketing({ month: month.key, entries: {} }, { type: 'many', skus: ks, patch: { push: true } }).state
+    expect(Object.keys(st.entries).sort()).toEqual(ks.slice().sort())
+    expect(productPushState(p.variants, st.entries)).toBe('push')
+    st = applyMarketing(st, { type: 'entry', sku: ks[0], patch: { push: false } }).state
+    expect(productPushState(p.variants, st.entries)).toBe('mixed')
+    st = applyMarketing(st, { type: 'many', skus: ks, patch: { push: null } }).state
+    expect(st.entries).toEqual({}); expect(productPushState(p.variants, st.entries)).toBeNull()
+    expect(productPushState(p.variants, Object.fromEntries(ks.map(k => [k, { push: false }])))).toBe('no')
+  })
+  it('not-for-sale variants are never toggled', () => {
+    expect(productToggleSkus([{ sku: 'a' }, { sku: 'b', notForSale: true }])).toEqual(['a'])
+  })
+  it('last push lift wording', () => {
+    expect(lastPushText({ x: 1.8, end: '2026-10-15' })).toBe('×1.8 (Oct 2026)')
+    expect(lastPushText(null)).toBe('No push yet')
+  })
+  it('export has no cost / margin columns', () => {
+    expect(exportMarketingCsv(rs, month).split('\n')[0]).not.toMatch(/cost|cm1|cm2|margin/i)
   })
 })

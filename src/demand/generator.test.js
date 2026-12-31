@@ -340,3 +340,22 @@ describe('own uplift equal to the pooled sub-category result', () => {
     expect(r.from).toBe('sku'); expect(r.x).toBe(4.59)
   })
 })
+
+describe('generator: demand channels (EBO counted, 31 Dec 2026)', () => {
+  const src = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'scripts', 'generate-demand-plan.mjs'), 'utf8')
+  const list = name => [...new RegExp(`const ${name} = \\[(.*?)\\]`).exec(src)[1].matchAll(/'(\w+)'/g)].map(m => m[1])
+  const demandCh = list('DEMAND_CH')
+  it('EBO is a demand channel, B2B and International are not', () => {
+    expect(demandCh).toContain('EBO'); expect(demandCh).not.toContain('B2B'); expect(demandCh).not.toContain('Intl')
+    expect(demandCh).toEqual(['D2C', 'Amazon', 'Flipkart', 'QC', 'Mkt', 'EBO'])
+  })
+  it('ALL_CH lists every bucket once (no EBO double count) and the SQL maps Retail to EBO', () => {
+    expect(src).toMatch(/const ALL_CH = \[\.\.\.DEMAND_CH, 'B2B', 'Intl'\]/)
+    expect(src).toMatch(/Channel = 'Retail' THEN 'EBO'/)
+    expect(src).toMatch(/const tot = dem \+ u\.B2B \+ u\.Intl/)
+  })
+  it('inbound comes from the PO table only: the snapshot OpenPurchase is not in the output', () => {
+    expect(src).toMatch(/openPo: poSplit\.openPo/)
+    expect(src).not.toMatch(/openPo: sn\.openPo/)
+  })
+})

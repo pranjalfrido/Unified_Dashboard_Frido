@@ -4,6 +4,7 @@
 // "Below floor: liquidate via B2B or marketplace deal" and no loss-making price is ever suggested.
 // Assumptions (PROPOSED): a price change flows rupee-for-rupee into CM1 and CM2 per unit; demand follows constant elasticity q ~ p^e.
 import { RULES, VARIANT_SUBSTITUTE_RULES } from './rules.js'
+import { marginBadge, ladderMinPrice } from './access.js'
 
 export const BELOW_FLOOR_TEXT = 'Below floor: liquidate via B2B or marketplace deal'
 const norm = s => (s == null || String(s).trim() === '' ? null : String(s).trim().toLowerCase())
@@ -67,26 +68,23 @@ export function medianDaysToClear(evals) {
 }
 
 export const priceOf = s => (isNum(s.priceNow) ? s.priceNow : isNum(s.asp) ? s.asp : null)
+// Margin view of a price (privacy: no cost or margin rupees reach the browser). badge = 'OK' | 'Low' | 'Below floor' | null from the server's badge ladder;
+// cm1Pct (P&L users only) = CM1 % at that price, from the CM1 % at today's price: cm1(p) = 1 - (1 - cm1Pct0) * p0 / p.
 export function marginAt(sku, price) {
   const p0 = priceOf(sku)
-  if (p0 == null || !isNum(price)) return { cm1: null, cm1Pct: null, cm2: null }
-  const d = price - p0
-  const cm1 = isNum(sku.cm1PerUnit) ? sku.cm1PerUnit + d : null
-  const cm2 = isNum(sku.cm2PerUnit) ? sku.cm2PerUnit + d : null
-  return { cm1, cm1Pct: cm1 != null && price > 0 ? cm1 / price : null, cm2 }
+  if (p0 == null || !isNum(price)) return { cm1Pct: null, badge: null }
+  const cm1Pct = isNum(sku.cm1Pct) && price > 0 ? 1 - (1 - sku.cm1Pct) * p0 / price : null
+  return { cm1Pct, badge: marginBadge(sku, price) }
 }
 
-// Lowest price keeping CM1 >= floor and CM2 >= cm2Min (rounded UP to a whole rupee); highest = +15% (never above MRP).
-export function priceBounds(sku, { cm1Floor = RULES.cm1Floor, rules = RULES } = {}) {
+// Lowest price that keeps the margin badge off "Below floor" (whole rupee, on the server's 5 % ladder); highest = +15% (never above MRP).
+export function priceBounds(sku, { rules = RULES } = {}) {
   const p0 = priceOf(sku)
   if (p0 == null) return { minPrice: null, maxPrice: null, canDiscount: false, canRaise: false, known: false }
-  const known = isNum(sku.cm1PerUnit) && isNum(sku.cm2PerUnit)
   let maxPrice = Math.floor(p0 * (1 + rules.priceRiseCap) + 1e-9)
   if (isNum(sku.mrp) && sku.mrp > 0) maxPrice = Math.min(maxPrice, Math.floor(sku.mrp))
-  if (!known) return { minPrice: null, maxPrice, canDiscount: false, canRaise: false, known: false }
-  const byCm1 = (p0 - sku.cm1PerUnit) / (1 - cm1Floor)
-  const byCm2 = p0 - sku.cm2PerUnit + rules.cm2Min
-  const minPrice = Math.ceil(Math.max(byCm1, byCm2) - 1e-9)
+  const minPrice = ladderMinPrice(sku)
+  if (minPrice == null) return { minPrice: null, maxPrice, canDiscount: false, canRaise: false, known: false }
   return { minPrice, maxPrice, canDiscount: minPrice < p0, canRaise: maxPrice > p0, known: true }
 }
 
@@ -122,13 +120,13 @@ export function variantTrigger(skus, rules = RULES) {
 }
 
 // Clearance price for a slow / dead SKU with the same guard rails. Returns { price, belowFloor, note, daysToClear }.
-export function clearancePrice(sku, { cm1Floor = RULES.cm1Floor, targetDays = RULES.clearTargetDays, rules = RULES } = {}) {
+export function clearancePrice(sku, { targetDays = RULES.clearTargetDays, rules = RULES } = {}) {
   const p0 = priceOf(sku)
   const ex = excluded(sku, rules)
   if (sku.notForSale) return { price: null, belowFloor: false, note: 'Not for sale', daysToClear: null }
   if (ex) return { price: null, belowFloor: true, note: `${ex}: ${BELOW_FLOOR_TEXT}`, daysToClear: null }
-  const b = priceBounds(sku, { cm1Floor, rules })
-  if (!b.known) return { price: null, belowFloor: false, note: 'Needs P&L access (CM1 / CM2) to check profit floors', daysToClear: null }
+  const b = priceBounds(sku, { rules })
+  if (!b.known) return { price: null, belowFloor: false, note: 'No margin data for this SKU: profit floor cannot be checked', daysToClear: null }
   const stock = (sku.stock || 0) + (sku.putaway || 0)
   const r0 = sku.rates?.normal || 0
   const { e } = elastic(sku)
@@ -155,7 +153,7 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
   const inp = { ...defaultInputs(rules), ...inputs, pricesBySku: inputs.pricesBySku || {} }
   const key = skus?.[0]?.product ?? null
   const trig = variantTrigger(skus, rules)
-  const out = { key, name: skus?.[0]?.subCategory ?? null, category: skus?.[0]?.category ?? null, ...trig, inputs: inp, rows: [], notes: [], revenueGain30: 0, cm2Gain30: 0, daysGained: 0, daysToClear: null, revenueKept: 0 }
+  const out = { key, name: skus?.[0]?.subCategory ?? null, category: skus?.[0]?.category ?? null, ...trig, inputs: inp, rows: [], notes: [], revenueGain30: 0, daysGained: 0, daysToClear: null, revenueKept: 0 }
   if (!skus?.length) return out
   const liveEvent = opts.liveSaleEvent === true || (opts.saleProducts && opts.saleProducts.has?.(key))
   if (liveEvent) out.notes.push('Product is in a live sale event: no price changes')
@@ -170,8 +168,8 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
     const ex = excluded(s, rules)
     const manual = inp.pricesBySku[s.sku]
     if (liveEvent || ex || p0 == null) { blocked[s.sku] = liveEvent ? 'Live sale event' : ex; if (ex) note[s.sku] = ex; continue }
-    const b = priceBounds(s, { cm1Floor: inp.cm1Floor, rules })
-    if (!b.known) { note[s.sku] = 'Needs P&L access (CM1 / CM2) to check profit floors'; continue }
+    const b = priceBounds(s, { rules })
+    if (!b.known) { note[s.sku] = 'No margin data for this SKU: profit floor cannot be checked'; continue }
     const r0 = s.rates?.normal || 0
     const { e } = elastic(s)
     let target = p0
@@ -197,9 +195,9 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
     if (target < p0 && (target < b.minPrice || !b.canDiscount)) { target = p0; belowFloor[s.sku] = true; note[s.sku] = BELOW_FLOOR_TEXT }
     if (target !== p0) {
       const m = marginAt(s, target), disc = target < p0
-      if (m.cm2 == null || m.cm2 < rules.cm2Min - 1e-9 || (disc && m.cm1Pct < inp.cm1Floor - 1e-9)) {
+      if (m.badge == null || (disc && m.badge === 'Below floor')) {
         target = p0
-        note[s.sku] = disc ? BELOW_FLOOR_TEXT : 'Margin is negative at the current price: fix cost or price first'
+        note[s.sku] = disc ? BELOW_FLOOR_TEXT : 'Margin is below the floor at the current price: fix cost or price first'
         if (disc) belowFloor[s.sku] = true
       }
     }
@@ -228,13 +226,12 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
     const p0 = priceOf(s), p1 = price[s.sku]
     const r0 = s.rates?.normal || 0, r1 = after[s.sku]
     const st = (s.stock || 0) + (s.putaway || 0)
-    const m0 = p0 != null ? marginAt(s, p0) : { cm1: null, cm1Pct: null, cm2: null }
+    const m0 = p0 != null ? marginAt(s, p0) : { cm1Pct: null, badge: null }
     const m1 = p1 != null ? marginAt(s, p1) : m0
     const u0 = Math.min(r0 * 30, st), u1 = Math.min(r1 * 30, st)
     const inScope = p0 != null
     const rev = inScope ? u1 * p1 - u0 * p0 : 0
-    const cm2g = inScope && m1.cm2 != null && m0.cm2 != null ? u1 * m1.cm2 - u0 * m0.cm2 : 0
-    out.revenueGain30 += rev; out.cm2Gain30 += cm2g
+    out.revenueGain30 += rev
     out.revenueKept += inScope ? u1 * p1 : 0
     const role = fastSet.has(s.sku) ? 'fast' : slowSet.has(s.sku) ? 'slow' : 'other'
     const coverBefore = cover(s, r0), coverAfter = r1 > 0 ? st / r1 : st > 0 ? Infinity : 0
@@ -245,9 +242,10 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
     out.rows.push({
       sku: s.sku, name: s.name, size: s.size ?? null, colour: s.colour ?? null, code: s.sku, label: variantLabel(s).text, sizeKnown: variantLabel(s).sizeKnown, role, stock: st,
       priceNow: p0, newPrice: p1, changePct: p0 ? p1 / p0 - 1 : 0, changed: p1 !== p0,
-      cm1PctBefore: m0.cm1Pct, cm1PctAfter: m1.cm1Pct, cm2Before: m0.cm2, cm2After: m1.cm2,
+      cm1PctAfter: m1.cm1Pct,
+      marginAfter: m1.badge,
       rateBefore: r0, rateAfter: r1, coverBefore: isFinite(coverBefore) ? coverBefore : null, coverAfter: isFinite(coverAfter) ? coverAfter : null,
-      daysToClear, revenueGain30: rev, cm2Gain30: cm2g,
+      daysToClear, revenueGain30: rev,
       estimated, belowFloor: !!belowFloor[s.sku], blocked: blocked[s.sku] || null,
       note: note[s.sku] || '',
     })
@@ -259,6 +257,13 @@ export function suggestPrices(skus, inputs = {}, opts = {}) {
   return out
 }
 
+// 'Margin after' badge for a price suggestion: OK / Low (within 5 points of the CM1 floor) / Below floor. null = cannot tell (no cost data).
+export function marginAfterStatus(r, floor = RULES.cm1Floor) {
+  if (r?.belowFloor) return 'Below floor'
+  const p = r?.cm1PctAfter
+  if (p == null || !Number.isFinite(p)) return null
+  return p < floor - 1e-9 ? 'Below floor' : p < floor + 0.05 ? 'Low' : 'OK'
+}
 // All products to rebalance, sorted by revenue kept (desc). summary = payload; inputsByProduct = { [productKey]: inputs }.
 export function groupByProduct(skus) {
   const m = new Map()

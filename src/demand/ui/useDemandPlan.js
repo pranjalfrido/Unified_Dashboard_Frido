@@ -14,6 +14,7 @@ import { rollupProducts } from '../index.js'
 import { fixtureSummary, fixtureToday } from '../fixtures.js'
 import { marketingRows } from '../marketing.js'
 import { applyMarketing, nextMonthOf } from './marketingUi.jsx'
+import { filterSummary, readSourceFromUrl, writeSourceToUrl } from '../source.js'
 
 const API = import.meta.env.VITE_API_URL || ''
 export const USE_FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
@@ -37,7 +38,10 @@ export function accessOf(summary, opts = {}) {
 
 export function useDemandPlan(opts = {}) {
   const { isAdmin = true, allowedTabs = null, access: accessProp = null } = opts
-  const [summary, setSummary] = useState(null)
+  const [rawSummary, setRawSummary] = useState(null)
+  const [source, setSourceState] = useState(() => readSourceFromUrl())
+  const summary = useMemo(() => filterSummary(rawSummary, source), [rawSummary, source])
+  const sourceRef = useRef(source)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [cp, setCp] = useState(null)              // { controls, plan }
@@ -58,10 +62,11 @@ export function useDemandPlan(opts = {}) {
         if (!res.ok) throw new Error(j.error || `API error ${res.status}`)
         s = j
       }
-      sumRef.current = s
-      setSummary(s)
+      setRawSummary(s)
+      const v = filterSummary(s, sourceRef.current)
+      sumRef.current = v
       const controls = { ...defaultControls(), marketing: { month: nextMonthOf(toDateStr(today)), entries: {} } }
-      setCp({ controls, plan: planAll(s, controls, toDateStr(today)) })
+      setCp({ controls, plan: planAll(v, controls, toDateStr(today)) })
     } catch (e) { setError(e.message || 'Could not load') } finally { setLoading(false) }
   }, [today])
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -75,6 +80,16 @@ export function useDemandPlan(opts = {}) {
     })
   }, [today])
 
+  // Global Source filter: re-plan the same controls on that source's SKUs (kept in the URL so a link opens with the same source).
+  const rawRef = useRef(null)
+  useEffect(() => { rawRef.current = rawSummary }, [rawSummary])
+  const setSource = useCallback(next => {
+    sourceRef.current = next; setSourceState(next); writeSourceToUrl(next)
+    const v = filterSummary(rawRef.current, next)
+    if (!v) return
+    sumRef.current = v
+    setCp(prev => (prev ? { controls: prev.controls, plan: planAll(v, prev.controls, today) } : prev))
+  }, [today])
   const setControls = useCallback(patch => apply(c => withGlobal(c, patch)), [apply])
   const setSkuOverride = useCallback((sku, patch) => apply(c => withSkuOverride(c, sku, patch), new Set([sku])), [apply])
   const setProductOverride = useCallback((key, patch) => {
@@ -138,7 +153,7 @@ export function useDemandPlan(opts = {}) {
   }, [])
 
   return {
-    summary, loading, error, reload: load, plan, products, controls, setControls, setSkuOverride, setProductOverride, clearSkuOverride: clearSku, clearOverrides,
+    summary, rawSummary, source, setSource, loading, error, reload: load, plan, products, controls, setControls, setSkuOverride, setProductOverride, clearSkuOverride: clearSku, clearOverrides,
     qtyEdits, setQtyEdit, editedCount, today: toDateStr(today), access,
     openProduct: setOpenKey, closeProduct: useCallback(() => setOpenKey(null), []), openKey, loadHistory,
     plannerFilter, setPlannerFilter,

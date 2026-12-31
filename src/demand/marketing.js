@@ -1,6 +1,7 @@
 // Marketing plan (Inventory > Demand planning, tab 8). Pure functions: projection for a month, push uplift, stock support, lists, CSV, summary.
 // See src/demand/README.md "Marketing plan" for shapes. No React, no fetch.
 import { RULES } from './rules.js'
+import { marginBadge } from './access.js'
 import { addDays, toDateStr, resolveUplift, usedUplift, seasonAtMonth, DEFAULT_PUSH_X } from './plan.js'
 import { skuLabel } from './format.js'
 
@@ -88,11 +89,10 @@ const stillSells = sku => (sku?.rates?.forecast ?? 0) > 0 || Object.values(sku?.
 const isExcess = (row, sku) => !!sku?.slowDead || row.status === 'Overstock' ||
   (row.coverDays != null && row.coverDays > (row.source === 'Import' ? RULES.overstockDays.Import : RULES.overstockDays.other))
 
-// One row per SKU for the month. list: 'suggest' | 'dont' | 'other' (see README for the rules). cm1Pct is a fraction (0.38 = 38%), null when margin is not in the payload.
+// One row per SKU for the month. list: 'suggest' | 'dont' | 'other' (see README for the rules). Margin is only used inside the list rule when the payload carries it; it is never put on the row.
 export function marketingRows(summary, planRows, { month, today, entries = {} } = {}) {
   const mo = asMonth(month)
   const bySku = new Map((summary?.skus || []).map(s => [s.sku, s]))
-  const floor = RULES.cm1Floor ?? 0.25
   const out = []
   for (const r of planRows || []) {
     const sku = bySku.get(r.sku)
@@ -101,7 +101,7 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
     const p = projectSku(sku, r, mo, { uplift: entry?.uplift ?? null, summary })
     const sup = supportStatus(r, sku, mo, p.push, today, { baseUnits: p.base })
     const asp = sku.asp ?? r.asp ?? 0
-    const cm1Pct = sku.cm1PerUnit != null && asp > 0 ? sku.cm1PerUnit / asp : null
+    const marginBelowFloor = marginBadge(sku, sku.priceNow ?? sku.asp) === 'Below floor'   // server badge ladder: same for every user, no cost reaches the browser
     // measured response: the SKU's (or its sub-category's) own data, not the 1.5x default and not a typed expectation
     const own = resolveUplift(sku, summary, null)
     const measured = own.from === 'sku' || own.from === 'subcategory'
@@ -118,12 +118,11 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
       if (r.status === 'Critical' || r.status === 'Overdue') dont.push(`Status is ${r.status}`)
       if (dont.length) { list = 'dont'; reasons.push(...dont) }
       else if (sup.status === 'yes' || sup.status === 'partly') {
-        const marginOk = cm1Pct == null || cm1Pct >= floor
+        const marginOk = !marginBelowFloor
         if (noResp) reasons.push(own.x < 1 ? 'Ads showed no response in the last 12 months' : `Ads lift sales only ${own.x.toFixed(1)}x`)
         else if (responds && marginOk && p.base >= MIN_BASE_UNITS) {
           list = 'suggest'
           reasons.push(sup.status === 'yes' ? 'Stock supports a push' : `Stock lasts about until ${sup.runsOut}`, `Ads lift sales ${own.x.toFixed(1)}x`)
-          if (cm1Pct != null) reasons.push('Margin is good')
         } else if (isExcess(r, sku) && sup.status === 'yes' && stillSells(sku) && p.base >= MIN_BASE_UNITS && (r.stock || 0) >= MIN_EXCESS_STOCK) { list = 'suggest'; reasons.push('Excess stock marketing could clear')
         } else {
           if (responds && marginOk && p.base < MIN_BASE_UNITS) reasons.push('Sells too few units a month to matter')
@@ -132,26 +131,25 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
         }
       }
     }
-    // ranking: extra units stock can really support, valued at price (x margin per unit when the user has margin access)
+    // ranking: extra units stock can really support, valued at selling price (revenue only, for everybody: no margin-weighted figure)
     const supportedExtraUnits = Math.max(0, Math.min(p.push, sup.stockPlusInbound) - p.base)
     const potentialRev = supportedExtraUnits * asp
-    const potentialMargin = sku.cm1PerUnit != null ? supportedExtraUnits * sku.cm1PerUnit : null
     const atRisk = Math.max(r.gapLoss || 0, Math.max(0, p.base - sup.stockPlusInbound) * asp)
     out.push({
-      supportedExtraUnits, potentialRev, potentialMargin, potential: potentialMargin ?? potentialRev, rankBasis: potentialMargin != null ? 'margin' : 'revenue', atRisk,
+      supportedExtraUnits, potentialRev, potential: potentialRev, atRisk,
       sku: r.sku, product: r.product, productName: sku.name || r.name, subCategory: r.subCategory, category: r.category, source: r.source,
       label: skuLabel({ sku: r.sku, name: sku.name || r.name, subCategory: r.subCategory }),
       baseUnits: p.base, pushUnits: p.push, baseRev: p.baseRev, pushRev: p.pushRev, gainRev: p.pushRev - p.baseRev, x: p.x, measuredX: p.measuredX, noResponse: p.noResponse, xFrom: p.xFrom, estimated: p.estimated, estimatedUplift: p.estimatedUplift,
       stockPlusInbound: sup.stockPlusInbound, inbound: sup.inbound, support: { status: sup.status, runsOut: sup.runsOut },
       lastPushX: sku.lastPush?.x ?? null, lastPush: sku.lastPush ?? null,
-      cm1Pct, list, reasons, entry, notForSale: !!r.notForSale,
+      list, reasons, entry, notForSale: !!r.notForSale,
     })
   }
   return out
 }
 
 // Rank a list for the top-N view. Pure; returns a new array.
-//   suggest: ₹ potential desc (margin-weighted when the user has margin access, else revenue), tie: gainRev desc. Not-for-sale rows are never ranked.
+//   suggest: ₹ revenue potential desc (same for every user), tie: gainRev desc. Not-for-sale rows are never ranked.
 //   dont: ₹ at risk desc = max(₹ lost in the stock-out gap, units normal sales exceed stock + inbound by x price), tie: gainRev desc.
 //   all (or anything else): current order kept.
 export function rankRows(rows, list) {
@@ -161,13 +159,12 @@ export function rankRows(rows, list) {
   return a
 }
 
-export function filterMarketingRows(rows, { list = 'all', category, subCategory, source, q } = {}) {
+export function filterMarketingRows(rows, { list = 'all', category, subCategory, q } = {}) {
   const needle = String(q || '').trim().toLowerCase()
   return (rows || []).filter(r =>
     (!list || list === 'all' || r.list === list) &&
     (!category || category === 'all' || r.category === category) &&
     (!subCategory || subCategory === 'all' || r.subCategory === subCategory) &&
-    (!source || source === 'all' || r.source === source) &&
     (!needle || `${r.sku} ${r.productName} ${r.subCategory} ${r.label}`.toLowerCase().includes(needle)))
 }
 
@@ -263,4 +260,52 @@ export function exportMarketingCsv(rows, month) {
     lines.push([r.sku, r.productName, key, Math.round(r.baseUnits), Math.round(r.pushUnits), r.entry?.push ? 'yes' : 'no', r.entry?.adSpend ?? '', r.entry?.uplift ?? '', r.support?.status ?? '', Math.round(r.stockPlusInbound)].map(q).join(','))
   }
   return lines.join('\n') + '\n'
+}
+
+// ── product level (product = sub-category) ──
+// "Last push lift": "×1.8 (Oct 2026)" or "No push yet".
+export function lastPushText(lastPush) {
+  if (!lastPush || !Number.isFinite(Number(lastPush.x))) return 'No push yet'
+  const x = `×${(Math.round(Number(lastPush.x) * 10) / 10).toLocaleString('en-IN')}`
+  const m = /^(\d{4})-(\d{2})/.exec(String(lastPush.end || lastPush.start || ''))
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${x} (${MONTHS[+m[2] - 1]} ${m[1]})` : x
+}
+// Push state of a product from its variants' entries: 'push' (all on) | 'no' (all off) | 'mixed' | null (nothing set). Not-for-sale variants are ignored.
+export function productPushState(variants, entries = {}) {
+  const v = (variants || []).filter(r => !r.notForSale)
+  if (!v.length) return null
+  const on = v.filter(r => entries[r.sku]?.push === true).length, off = v.filter(r => entries[r.sku]?.push === false).length
+  if (on === v.length) return 'push'
+  if (off === v.length) return 'no'
+  return on || off ? 'mixed' : null
+}
+// SKUs a product-level Push / No push click changes (not-for-sale variants are never pushed).
+export const productToggleSkus = variants => (variants || []).filter(r => !r.notForSale).map(r => r.sku)
+// Product-level support from its variants: all yes -> yes, all no -> no, otherwise partly (earliest run-out date among the others).
+function productSupport(vs) {
+  const st = vs.map(r => r.support?.status)
+  if (st.every(s => s === 'yes')) return { status: 'yes', runsOut: null }
+  if (st.every(s => s === 'no')) return { status: 'no', runsOut: vs.map(r => r.support?.runsOut).filter(Boolean).sort()[0] || null }
+  return { status: 'partly', runsOut: vs.filter(r => r.support?.status !== 'yes').map(r => r.support?.runsOut).filter(Boolean).sort()[0] || null }
+}
+// Group variant rows (already filtered / listed) into product rows, one per sub-category, with totals. Variants are ranked inside by the list's own key.
+export function marketingProducts(rows, list = 'all') {
+  const by = new Map()
+  for (const r of rows || []) { const k = r.subCategory || 'Other'; if (!by.has(k)) by.set(k, []); by.get(k).push(r) }
+  const sum = (vs, f) => vs.reduce((a, r) => a + (Number(f(r)) || 0), 0)
+  const out = []
+  for (const [name, vs0] of by) {
+    const vs = list === 'suggest' || list === 'dont' ? rankRows(vs0, list) : vs0.slice().sort((a, b) => b.baseUnits - a.baseUnits)
+    const estCount = vs.filter(r => r.estimatedUplift).length
+    out.push({
+      key: name, name, category: vs[0].category, variants: vs, count: vs.length,
+      baseUnits: sum(vs, r => r.baseUnits), pushUnits: sum(vs, r => r.pushUnits), baseRev: sum(vs, r => r.baseRev), pushRev: sum(vs, r => r.pushRev),
+      gainRev: sum(vs, r => r.gainRev), potentialRev: sum(vs, r => r.potentialRev), potential: sum(vs, r => r.potentialRev), supportedExtraUnits: sum(vs, r => r.supportedExtraUnits),
+      atRisk: sum(vs, r => r.atRisk), stockPlusInbound: sum(vs, r => r.stockPlusInbound), inbound: sum(vs, r => r.inbound),
+      support: productSupport(vs), estCount, estimatedUplift: estCount > 0, notForSale: vs.every(r => r.notForSale),
+    })
+  }
+  if (list === 'suggest') return out.filter(p => !p.notForSale).sort((x, y) => y.potential - x.potential || y.gainRev - x.gainRev)
+  if (list === 'dont') return out.sort((x, y) => y.atRisk - x.atRisk || y.gainRev - x.gainRev)
+  return out.sort((x, y) => y.baseRev - x.baseRev)
 }

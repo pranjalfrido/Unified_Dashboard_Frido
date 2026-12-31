@@ -3,17 +3,19 @@
 import { useMemo, useState } from 'react'
 import * as DM from '../index.js'
 import { trendsRows, TREND_LEVELS, monthsUsedText, yoyWindowsText } from '../trends.js'
-import { Card, Kpi, Info, Seg, SkelCard, Table, ProductLink, useLazyCompute, inrShort, n0 } from './kit.jsx'
-import { heatColor, MONTHS, growthText } from './diveHelpers.js'
+import { Card, Kpi, Info, Seg, SkelCard, TableSearch, Table, ProductLink, useLazyCompute, inrShort, n0 } from './kit.jsx'
+import { matchSearch, searchActive } from '../search.js'
+import { heatColor, MONTHS as MLET, growthText } from './diveHelpers.js'
 import { VariantCss } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 
+const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pctCls = v => (v == null ? 'dp-mut' : v >= 0 ? 'dp-good' : 'dp-bad')
 const T_INFO = {
   months: 'Seasonality: 1.00 = an average month, higher = busier. Month demand is the sum of each SKU\'s units per in-stock day. A product with at least 18 months of stock history shows its own pattern; otherwise its category pattern is shown, lighter and tagged "category pattern".',
   unitsYoy: 'Units sold, year on year: ALL units sold on all channels (all order statuses) in the last 12 complete months compared with the 12 months before. Same query as the Sales page, so it equals the Sales page for the same dates and filters. Not stock-out adjusted.',
   revYoy: 'Gross revenue (inc GST), year on year: the same months, channels and statuses as the Sales page, so it equals the Sales page / Overview gross revenue for the same dates. Not stock-out adjusted.',
-  yoyL: 'Demand year on year, like-for-like and stock-out adjusted: for each SKU, units sold divided by the days it was in stock, added up over the SKUs that sold in BOTH years, this year compared with last year. Demand channels only (D2C, Amazon, Flipkart, quick commerce, other marketplaces).',
+  yoyL: 'Demand year on year, like-for-like and stock-out adjusted: for each SKU, units sold divided by the days it was in stock, added up over the SKUs that sold in BOTH years, this year compared with last year. Demand channels only (D2C, Amazon, Flipkart, quick commerce, other marketplaces and EBO own retail stores).',
   yoyT: 'Demand year on year, total: the same measure over ALL SKUs. Total minus like-for-like is exactly the demand of new SKUs less dropped SKUs, so the two cannot contradict each other. For a single SKU, like-for-like and total are the same.',
   short: 'This pattern is built from under 3 years of history, so each calendar month has been seen only once or twice and a launch ramp can look like seasonality. Use it as a hint, not as a forecast.',
   mix: 'More than half of this year\'s demand comes from SKUs that were not in the like-for-like set (launched or restarted since last year). Read like-for-like for the existing range.',
@@ -22,29 +24,44 @@ const T_INFO = {
 }
 const CSS = `
 .dp-ts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.dp-hm{display:flex;gap:2px;align-items:center}.dp-hm i{display:block;flex:1 1 0;min-width:20px;max-width:30px;height:22px;border-radius:4px;font-style:normal;font-size:10px;font-weight:600;text-align:center;line-height:22px}
+.dp-hm{display:flex;gap:3px;align-items:center}.dp-hm i{display:block;flex:1 1 0;min-width:34px;max-width:44px;height:28px;border-radius:5px;font-style:normal;font-size:11px;font-weight:600;text-align:center;line-height:28px;font-variant-numeric:tabular-nums}
 .dp-hm.lt i{opacity:.55}
-.dp-hh{display:flex;gap:2px}.dp-hh i{display:block;flex:1 1 0;min-width:20px;max-width:30px;text-align:center;font-style:normal}
-.dp.phone .dp-hm i{width:auto;flex:1;height:18px;line-height:18px;font-size:8.5px;border-radius:2px}.dp.phone .dp-hm{gap:1px;margin-top:6px}
+.dp-hh{display:flex;gap:3px;margin-top:4px}.dp-hh i{display:block;flex:1 1 0;min-width:34px;max-width:44px;text-align:center;font-style:normal;font-size:10.5px;color:var(--mu);font-weight:600;text-transform:none;letter-spacing:0}
+.dp.phone .dp-hm i{min-width:0;max-width:none;height:20px;line-height:20px;font-size:0;border-radius:3px}.dp.phone .dp-hm{gap:2px;margin-top:6px}
+.dp-hl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--mu);margin:0 0 10px}
+.dp-hl .sw{display:inline-flex;gap:2px}.dp-hl .sw i{display:block;width:30px;height:14px;border-radius:3px}
+.dp-hl b{color:#18221d;font-weight:600}
+.dp.phone .dp-hmm{display:flex;gap:2px;margin-top:2px}.dp.phone .dp-hmm i{flex:1;text-align:center;font-style:normal;font-size:9px;color:var(--mu)}
+.dp-kpis.k8{grid-template-columns:repeat(4,1fr);row-gap:16px}
+.dp-kpis.k8 .dp-kpi:nth-child(4n+1){border-left:0}
+.dp.phone .dp-kpis.k8{grid-template-columns:1fr 1fr;gap:10px}
+.dp-kpis.k8 .dp-kpi .sb{line-height:1.35}
+.dp-nm{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dp-nm .dp-link{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
+.dp-tt td,.dp-tt th{font-variant-numeric:tabular-nums}
 .dp-tw{overflow:auto;max-height:min(70vh,860px);border:1px solid var(--ln);border-radius:10px}
 .dp-tt{width:100%;border-collapse:collapse;font-size:12.5px}
-.dp-tt th{position:sticky;top:0;z-index:2;background:#f8faf9;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--ln);vertical-align:bottom;line-height:1.25}
+.dp-tt th{position:sticky;top:0;z-index:2;background:#f8faf9;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);font-weight:600;text-align:right;padding:8px 10px;border-bottom:1px solid var(--ln);vertical-align:bottom;line-height:1.25}
 .dp-tt th:first-child,.dp-tt td:first-child{text-align:left}
-.dp-tt td{padding:6px 8px;border-bottom:1px solid #eef2ef;text-align:right;vertical-align:middle}
-.dp-tt .hm{min-width:260px;text-align:left}.dp-tt th.hm{text-align:left}
+.dp-tt td{padding:8px 10px;border-bottom:1px solid #eef2ef;text-align:right;vertical-align:middle}
+.dp-tt .hm{min-width:470px;text-align:left}.dp-tt th.hm{text-align:left}
 .dp-gn{font-variant-numeric:tabular-nums;font-weight:600}
 .dp-cp{display:inline-block;margin-left:6px;font-size:9.5px;color:var(--mu);font-weight:500;white-space:nowrap}
 .dp-mixchg{font-size:11px;color:var(--mu);font-weight:600;white-space:nowrap}
 .dp-mo{font-size:11.5px;color:var(--mu);margin-top:10px;line-height:1.5}
 `
 
+function HeatLegend() {
+  const stops = [0.6, 0.8, 1.0, 1.2, 1.4, 1.6]
+  return <div className="dp-hl" data-testid="heat-legend" aria-label="Colour legend"><b>Seasonality index</b><span>Low</span><span className="sw">{stops.map(v => <i key={v} style={{ background: heatColor(v).bg }} title={v.toFixed(2)} />)}</span><span>High</span><span>· 1.00 = average month (middle colour); 1.30 = 30% above average</span></div>
+}
 function Heat({ r, showNums }) {
   if (!r.season) return <span className="dp-mut" style={{ fontSize: 11 }}>no pattern yet</span>
   return (
     <span style={{ display: 'block' }}>
       <span className={`dp-hm${r.seasonOwn ? '' : ' lt'}`} aria-label={`Seasonality of ${r.label}`}>
-        {r.season.map((v, i) => { const c = heatColor(v); return <i key={i} style={{ background: c.bg, color: c.fg }} title={`${r.seasonOwn ? r.label : r.category} ${MONTHS[i]}: ${v?.toFixed(2)}`}>{showNums ? v.toFixed(1) : ''}</i> })}
+        {r.season.map((v, i) => { const c = heatColor(v); return <i key={i} style={{ background: c.bg, color: c.fg }} title={`${r.seasonOwn ? r.label : r.category} ${MONS[i]}: ${v?.toFixed(2)}`}>{showNums ? v.toFixed(2) : ''}</i> })}
       </span>
+      {!showNums && <span className="dp-hmm" aria-hidden="true">{MLET.map((m, i) => <i key={i}>{m}</i>)}</span>}
       {!r.seasonOwn && <span className="dp-cp" style={{ display: 'block', marginLeft: 0, marginTop: 2 }} data-testid="cat-pattern">category pattern</span>}
       {r.seasonOwn && r.histMonths != null && r.histMonths < 36 && <span className="dp-cp" style={{ display: 'block', marginLeft: 0, marginTop: 2 }} data-testid="short-history">indicative · {r.histMonths} months of history<Info text={T_INFO.short} label="About short history" /></span>}
     </span>
@@ -60,42 +77,47 @@ export default function TrendsTab({ d, phone }) {
   const summary = d.summary
   const all = useLazyCompute(() => (summary ? Object.fromEntries(TREND_LEVELS.map(([k]) => [k, trendsRows(summary, k, { productGrowth: DM.productGrowth })])) : null), [summary])
   const gb = useMemo(() => (summary ? DM.growthBoth(summary) : null), [summary])
-  const rows = useMemo(() => {
+  const { rows, total } = useMemo(() => {
     let r = all?.[level] || []
-    const s = q.trim().toLowerCase()
-    if (s) r = r.filter(x => x.label.toLowerCase().includes(s) || (x.category || '').toLowerCase().includes(s))
     const val = x => x.lfl.last30 ?? x.total.last30
     if (sort === 'up') r = [...r].filter(x => val(x) != null).sort((a, b) => val(b) - val(a))
     else if (sort === 'down') r = [...r].filter(x => val(x) != null).sort((a, b) => val(a) - val(b))
-    return level === 'sku' ? r.slice(0, 300) : r
+    const total = r.length
+    if (searchActive(q)) r = r.filter(x => matchSearch(q, x.label, x.category, x.product, x.sub, x.key))
+    return { rows: level === 'sku' ? r.slice(0, 300) : r, total: level === 'sku' ? Math.min(total, 300) : total }
   }, [all, level, sort, q])
   if (!all || !gb) return <><div className="dp-kpis"><SkelCard rows={1} title={false} /></div><SkelCard rows={8} /></>
   const g = summary.growth || {}
   const sy = summary.salesYoY?.all || null, yAll = summary.yoy?.all || null
-  const yw = summary.salesYoY?.windows || summary.yoy?.windows
-  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  const mt = d => (d ? `${MON[+d.slice(5, 7) - 1]} ${d.slice(2, 4)}` : '')
-  const winText = yw ? `${mt(yw.thisStart)} – ${mt(yw.thisEnd)} vs year before` : '12 months vs year before'
+  const ymName = x => (x ? `${MONS[+x.slice(5, 7) - 1]} ${x.slice(0, 4)}` : '')
+  const span = (st, en) => `${ymName(st)}–${ymName(en)}`
+  const sw = summary.salesYoY?.windows, yw2 = summary.yoy?.windows
+  const salesPer = sw ? `${span(sw.thisStart, sw.thisEnd)} vs prior 12 months` : '12 months vs prior 12 months'
+  const demPer = yw2?.thisStart ? `${span(yw2.thisStart, yw2.thisEnd)} vs prior 12 months` : salesPer
   const L = gb.likeForLike, Tt = gb.total
   const name = r => (level === 'product' ? <ProductLink d={d} k={r.key}>{r.label}</ProductLink> : level === 'sku' ? <ProductLink d={d} k={r.product}>{r.label}</ProductLink> : <b>{r.label}</b>)
+  const tone = v => (v == null ? '' : v >= 0 ? 'good' : 'bad')
   return (
     <>
       <style>{CSS}</style><VariantCss />
-      <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: 'repeat(4,1fr)' }}>
-        <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={sy?.unitsYoy >= 0 ? 'good' : 'bad'} sub={<>all channels · {winText}<br />same as the Sales page</>} info={`${T_INFO.unitsYoy} All categories.`} />
-        <Kpi label="Revenue YoY (gross)" value={growthText(sy?.revYoy)} tone={sy?.revYoy >= 0 ? 'good' : 'bad'} sub={<>inc GST · {winText}<br />same as Sales / Overview</>} info={`${T_INFO.revYoy} All categories.`} />
-        <Kpi label="Demand LFL (stock-out adjusted)" value={growthText(yAll?.lfl)} tone={yAll?.lfl >= 0 ? 'good' : 'bad'} sub={<>like-for-like · Total (incl. new SKUs): <b>{growthText(yAll?.total)}</b></>} info={`${T_INFO.yoyL} For-sale products only; Spare Parts and Covers are left out.`} />
-        <Kpi label="Last 30 days vs last year" value={growthText(L.last30)} tone={L.last30 >= 0 ? 'good' : 'bad'} sub={<>like-for-like · Total (incl. new SKUs): <b>{growthText(Tt.last30)}</b></>} info={`${INFO2.gLast30} ${INFO2.gLikeForLike}`} />
-        <Kpi label="Last quarter vs last year" value={growthText(L.lastQuarter)} tone={L.lastQuarter >= 0 ? 'good' : 'bad'} sub={<>like-for-like · Total: <b>{growthText(Tt.lastQuarter)}</b></>} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike}`} />
-        <Kpi label="Average monthly growth (12m)" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={g.avgMonthlyGrowth12m >= 0 ? 'good' : 'bad'} sub="month on month, like-for-like" info={INFO2.gAvgMonthly} />
-        <Kpi label="Days in stock (last 90)" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub="rest of the days had no stock" info={INFO2.gInStock} />
+      <div className="dp-kpis k8" data-testid="trends-kpis">
+        <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={tone(sy?.unitsYoy)} sub={<>{salesPer}<br />all channels, as on the Sales page</>} info={`${T_INFO.unitsYoy} All categories.`} />
+        <Kpi label="Revenue YoY (gross)" value={growthText(sy?.revYoy)} tone={tone(sy?.revYoy)} sub={<>{salesPer}<br />inc GST, as on Sales / Overview</>} info={`${T_INFO.revYoy} All categories.`} />
+        <Kpi label="Demand YoY like-for-like" value={growthText(yAll?.lfl)} tone={tone(yAll?.lfl)} sub={<>{demPer}<br />stock-out adjusted</>} info={`${T_INFO.yoyL} For-sale products only; Spare Parts and Covers are left out.`} />
+        <Kpi label="Demand YoY total" value={growthText(yAll?.total)} tone={tone(yAll?.total)} sub={<>{demPer}<br />incl. new SKUs</>} info={`${T_INFO.yoyT} For-sale products only; Spare Parts and Covers are left out.`} />
+        <Kpi label="Last 30 days (LFL)" value={growthText(L.last30)} tone={tone(L.last30)} sub={<>vs same 30 days last year<br />total: <b>{growthText(Tt.last30)}</b></>} info={`${INFO2.gLast30} ${INFO2.gLikeForLike}`} />
+        <Kpi label="Last quarter (LFL)" value={growthText(L.lastQuarter)} tone={tone(L.lastQuarter)} sub={<>vs same quarter last year<br />total: <b>{growthText(Tt.lastQuarter)}</b></>} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike}`} />
+        <Kpi label="Avg monthly growth" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={tone(g.avgMonthlyGrowth12m)} sub={<>last 12 months<br />month on month, like-for-like</>} info={INFO2.gAvgMonthly} />
+        <Kpi label="Days in stock (last 90)" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={<>last 90 days<br />rest had no stock</>} info={INFO2.gInStock} />
       </div>
       <Card title="Trends & seasonality" sub={level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}`}
         ctl={<span className="dp-ts">
           <Seg value={level} onChange={setLevel} label="Level" options={TREND_LEVELS} />
           <Seg value={sort} onChange={setSort} label="Sort" options={[['size', 'Biggest'], ['up', 'Growing'], ['down', 'Falling']]} />
-          {level !== 'category' && <input className="dp-in" style={{ width: phone ? 120 : 160 }} placeholder="Search" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} />}
+          {!phone && <TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" />}
         </span>}>
+        {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" /></div>}
+        <HeatLegend />
         {phone ? (
           <Table rows={rows} cols={[]} phone fill rowH={44} limit={20} rowKey={r => r.key} empty="Nothing to show for this view."
             phoneRow={r => (
@@ -114,7 +136,7 @@ export default function TrendsTab({ d, phone }) {
           <div className="dp-tw"><table className="dp-tt">
             <thead><tr>
               <th>{TREND_LEVELS.find(x => x[0] === level)[1]}</th>
-              <th className="hm">Seasonality<Info text={T_INFO.months} label="About seasonality" /><span className="dp-hh">{MONTHS.map((m, i) => <i key={i}>{m}</i>)}</span></th>
+              <th className="hm">Seasonality<Info text={T_INFO.months} label="About seasonality" /><span className="dp-hh">{MONS.map((m, i) => <i key={i}>{m}</i>)}</span></th>
               <th>Units sold<br />YoY<Info text={T_INFO.unitsYoy} label="About units sold year on year" /></th>
               <th>Revenue<br />YoY (gross)<Info text={T_INFO.revYoy} label="About revenue year on year" /></th>
               <th>Demand YoY ·<br />like-for-like<Info text={T_INFO.yoyL} label="About demand year on year like-for-like" /></th>
@@ -126,7 +148,7 @@ export default function TrendsTab({ d, phone }) {
             </tr></thead>
             <tbody>{rows.map(r => (
               <tr key={r.key}>
-                <td>{name(r)}{r.sub && <div className="dp-mut" style={{ fontSize: 11 }}>{r.sub} · {inrShort(r.rev12m)} / 12m</div>}</td>
+                <td><div className="dp-nm" title={r.label}>{name(r)}</div>{r.sub && <div className="dp-mut dp-nm" title={`${r.sub} · ${inrShort(r.rev12m)} / 12m`} style={{ fontSize: 11 }}>{r.sub} · {inrShort(r.rev12m)} / 12m</div>}</td>
                 <td className="hm"><Heat r={r} showNums /></td>
                 <td><G v={r.sales.unitsYoy} /></td><td><G v={r.sales.revYoy} /></td><td><G v={r.yoy.lfl} /></td><td><Yt y={r.yoy} /></td><td><G v={r.lfl.last30} /></td><td><G v={r.total.last30} /></td><td><G v={r.lfl.lastQuarter} /></td><td><G v={r.total.lastQuarter} /></td>
               </tr>))}</tbody>

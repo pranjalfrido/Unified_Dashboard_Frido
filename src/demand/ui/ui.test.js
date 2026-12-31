@@ -50,7 +50,7 @@ async function mount(el) {
 }
 
 describe('page with fixture data', () => {
-  it('summary renders; planner edits recompute; cost columns follow access', async () => {
+  it('summary renders; planner edits recompute; no cost column for anyone', async () => {
     vi.stubEnv('VITE_DEMAND_FIXTURE', '1')
     const { useDemandPlan } = await import('./useDemandPlan.js')
     const { fixtureSummary } = await import('../fixtures.js')
@@ -79,7 +79,7 @@ describe('page with fixture data', () => {
     expect(dd.plan.rows[0].targetDoi).toBe(before)
     a.root.unmount()
     const b = await mount(h(Probe, { cost: true, tab: 'planner' }))
-    expect(b.div.textContent).toContain('₹ at cost')
+    expect(b.div.textContent).not.toContain('₹ at cost')
     b.root.unmount()
     const c = await mount(h(Probe, { cost: false, tab: 'planner' }))
     expect(c.div.textContent).not.toContain('₹ at cost')

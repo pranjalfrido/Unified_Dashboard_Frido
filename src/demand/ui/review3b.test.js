@@ -63,7 +63,8 @@ describe('variant panel for a user with access', () => {
     const skus = skusOf(S0, key)
     function Probe() { const vi = useVariantInputs(); return h(VariantBody, { d: dFor(S0, acc), ev: evaluateProduct(skus, vi.get(key)), skus, inp: vi.get(key), vi }) }
     const t = await mount(h(Probe))
-    for (const w of ['Share of demand', 'Stock', 'Cover', 'Backlog', 'Price now', 'Suggested', 'Change', 'CM1 after', 'CM2 after', 'Effect']) expect(t.div.textContent).toContain(w)
+    for (const w of ['Share of demand', 'Stock', 'Cover', 'Backlog', 'Price now', 'Suggested', 'Change', 'Margin after', 'Effect']) expect(t.div.textContent).toContain(w)
+    expect(t.div.textContent).not.toMatch(/CM2|at cost/)
     expect(t.div.querySelectorAll('input[type=range]').length).toBeGreaterThan(0)
     const first = t.div.querySelector('tbody tr td b').textContent
     expect(skus.map(s => s.sku)).toContain(first)

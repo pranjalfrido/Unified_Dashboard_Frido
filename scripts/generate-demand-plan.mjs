@@ -23,8 +23,8 @@ const DRY = flag('--dry'), SAMPLE = opt('--sample') ? +opt('--sample') : null
 const OUT = opt('--out') || join(ROOT, 'api', 'data', 'demand')
 const PER_QUERY_CAP = 3e9, RUN_CAP = 8e9
 const PROJECT = 'frido-429506', LOCATION = 'asia-south1'
-const DEMAND_CH = ['D2C', 'Amazon', 'Flipkart', 'QC', 'Mkt']          // counted as demand (DECISIONS: B2B, EBO, International shown separately)
-const ALL_CH = [...DEMAND_CH, 'B2B', 'EBO', 'Intl']
+const DEMAND_CH = ['D2C', 'Amazon', 'Flipkart', 'QC', 'Mkt', 'EBO']    // counted as demand (EBO = own retail stores, added 31 Dec 2026; B2B / offline and International stay separate)
+const ALL_CH = [...DEMAND_CH, 'B2B', 'Intl']
 const STOCK_START = '2024-05-01'
 const SND_PCT = 0.189, GST = 1.18                                     // assumed (flagged): D2C S&D share of net (Oct-26 P&L), ASP inc-GST -> ex-GST
 const SLOW_DOI = 45, DEAD_DOI = 200, SUBCAT_QTY_FLOOR = 50            // Inventory Health (scripts/generate-inv-cache.mjs) - same constants
@@ -301,7 +301,7 @@ async function main() {
     const d = row.d
     const u = {}; let dem = 0
     for (const c of ALL_CH) { u[c] = +row['u_' + c] || 0; if (DEMAND_CH.includes(c)) dem += u[c] }
-    const tot = dem + u.B2B + u.EBO + u.Intl
+    const tot = dem + u.B2B + u.Intl
     if (tot > 0) { if (!r.firstSale || d < r.firstSale) r.firstSale = d; if (!r.lastSale || d > r.lastSale) r.lastSale = d }
     const i = dayIdx(d)
     const ym = d.slice(0, 7)
@@ -372,7 +372,6 @@ async function main() {
   // category x month seasonality (30 Dec round 5): the demand of a category in a month = the SUM of its SKUs' stock-out-adjusted daily rates
   // (SKU units that month / SKU active days that month). Active = on sale (from the first sale) and in stock or sold that day; days before the stock
   // history (3 May 2024) are assumed in stock. A SKU-month needs >= PRODUCT_SEAS.minActive (7) active days.
-  const seasonality = {}, seasonalityYoY = {}, seasonMonths = {}
   const skuMonthC = new Map()
   const skuMonth = k => {   // ym -> { u, active, rate }
     let v = skuMonthC.get(k); if (v) return v
@@ -391,9 +390,11 @@ async function main() {
     }
     return v
   }
-  {
+  // Per category: seasonality index + months of history, from the SKUs in `keys` (all SKUs, or only one source's).
+  const seasonFor = keys => {
+    const seasonality = {}, seasonMonths = {}
     const catRate = new Map() // cat -> Map(ym -> summed SKU rate)
-    for (const k of popSel) {
+    for (const k of keys) {
       const cat = catOf(k).category
       const m = catRate.get(cat) || catRate.set(cat, new Map()).get(cat)
       for (const [ym, x] of skuMonth(k)) m.set(ym, (m.get(ym) || 0) + x.rate)
@@ -405,7 +406,9 @@ async function main() {
       const si = seasonalityIndex(full.map(ym => ({ ym, rate: m.get(ym) })))
       if (si.idx) seasonality[cat] = si.idx
     }
+    return { seasonality, seasonMonths }
   }
+  const { seasonality, seasonMonths } = seasonFor(popSel)
   const seasOf = (cat, mo) => (seasonality[cat] ? seasonality[cat][mo - 1] : 1)
   const monthsAhead = cat => { // average season index over the next 30 days
     let s = 0; for (let j = 1; j <= 30; j++) s += seasOf(cat, +iso(dN + j * DAY).slice(5, 7)); return s / 30
@@ -638,10 +641,13 @@ async function main() {
   const yw = yoyWindows(asOf)
   const YW = { a0: dayIdx(yw.thisStart), a1: dayIdx(yw.thisEnd) + 1, b0: dayIdx(yw.lastStart), b1: dayIdx(yw.lastEnd) + 1 }
   const W30 = { a0: nDays - 30, a1: nDays, b0: nDays - 395, b1: nDays - 365 }, WQ = { a0: nDays - 90, a1: nDays, b0: nDays - 455, b1: nDays - 365 }
+  // Trend blocks (YoY demand, growth, seasonality per product, Sales-page YoY) for a set of SKUs: all of them, or one source's (summary.bySource[source]).
+  const trendsFor = (outF, popF, full) => {
+  const popSet = new Set(popF)
   const itemsOf = s => { const dt = dayTypesCache(s._k); return { daily: skus.get(s._k).daily, elig: dt.elig, stocked: Uint8Array.from(dt.zero, (z, i) => (i >= dt.startIdx && !z ? 1 : 0)) } }
   const trendOk = s => !s.notForSale && !TRENDS_EXCLUDE_CATEGORIES.includes(s.category)
   const prodItems = new Map(), prodOk = new Map(), pIns = new Map(), stkIns = new Map(), allOk = []
-  for (const s of out) {
+  for (const s of outF) {
     const it = itemsOf(s)
     ;(prodItems.get(s.product) || prodItems.set(s.product, []).get(s.product)).push(it)
     if (trendOk(s)) { (prodOk.get(s.product) || prodOk.set(s.product, []).get(s.product)).push(it); allOk.push(it) }
@@ -649,7 +655,7 @@ async function main() {
   for (const [p, items] of prodItems) { pIns.set(p, productInStock(items, nDays)); stkIns.set(p, productInStock(items.map(x => ({ elig: x.stocked })), nDays)) }
   const accOf = items => ({ y: demandAcc(items, nDays, YW), d30: demandAcc(items, nDays, W30), q: demandAcc(items, nDays, WQ) })
   const mergeAcc = list => ({ y: demandMerge(list.map(a => a.y)), d30: demandMerge(list.map(a => a.d30)), q: demandMerge(list.map(a => a.q)) })
-  const catOfProd = new Map(out.map(s => [s.product, s.category]))
+  const catOfProd = new Map(outF.map(s => [s.product, s.category]))
   const prodAcc = new Map(), catAccs = new Map()
   for (const [p, items] of prodOk) { const a = accOf(items); prodAcc.set(p, a); const c = catOfProd.get(p); (catAccs.get(c) || catAccs.set(c, []).get(c)).push(a) }
   const gRound = G => G && ({ lfl: r4(G.lfl), total: r4(G.total), rateThis: r4(G.rateThis), rateLast: r4(G.rateLast), lflRateThis: r4(G.lflRateThis), lflRateLast: r4(G.lflRateLast), enteringRate: r4(G.enteringRate), leavingRate: r4(G.leavingRate), newShare: r4(G.newShare), mixChanged: G.mixChanged, skusAll: G.skusAll, skusBoth: G.skusBoth, skusEntering: G.skusEntering, skusLeaving: G.skusLeaving })
@@ -661,8 +667,8 @@ async function main() {
   for (const [c, l] of catAccs) { const f = fin(mergeAcc(l)); yoy.byCategory[c] = gRound(f.y); byCategory[c] = { ...gFields(f), yoyLfl: f.y ? r4(f.y.lfl) : null, yoyTotal: f.y ? r4(f.y.total) : null, yoyMixChanged: f.y ? f.y.mixChanged : null } }
   const allF = fin(mergeAcc([...prodAcc.values()]))
   yoy.all = gRound(allF.y)
-  for (const s of out) { const Y = demandFinish(demandAcc([itemsOf(s)], nDays, YW)); s.yoy12 = Y ? r4(Y.total) : null }
-  if (opt('--dump-yoy')) {   // per-SKU units / in-stock days of one category in the two 12-month windows (docs/demand/YOY_EXAMPLES.md); not committed output
+  if (full) for (const s of out) { const Y = demandFinish(demandAcc([itemsOf(s)], nDays, YW)); s.yoy12 = Y ? r4(Y.total) : null }
+  if (full && opt('--dump-yoy')) {   // per-SKU units / in-stock days of one category in the two 12-month windows (docs/demand/YOY_EXAMPLES.md); not committed output
     const cat = opt('--dump-cat') || 'Insoles', rows = []
     for (const s of out) {
       if (s.category !== cat || !trendOk(s)) continue
@@ -671,17 +677,17 @@ async function main() {
     }
     writeFileSync(opt('--dump-yoy'), JSON.stringify(rows))
   }
-  for (const c of Object.keys(seasonalityYoY)) delete seasonalityYoY[c]
+  const seasonalityYoY = {}
   for (const cat of Object.keys(yoy.byCategory)) if (yoy.byCategory[cat]) seasonalityYoY[cat] = r2(1 + yoy.byCategory[cat].total)
   // month-on-month: last 12 blocks of 30 days, like-for-like, averaged
   const mg = []
   for (let m = 0; m < 12; m++) { const to = nDays - m * 30; const g = demandFinish(demandAcc(allOk, nDays, { a0: to - 30, a1: to, b0: to - 60, b1: to - 30 })); if (g && g.lfl != null) mg.push(g.lfl) }
-  const sumShare = (() => { let n = 0, d = 0; for (const s of out) { if (s.notForSale || !(s.rates.normal > 0)) continue; n += s.inStockDays90; d += 90 } return d ? n / d : null })()
+  const sumShare = (() => { let n = 0, d = 0; for (const s of outF) { if (s.notForSale || !(s.rates.normal > 0)) continue; n += s.inStockDays90; d += 90 } return d ? n / d : null })()
   // per-product seasonality + 12-month trend: product demand = sum of its SKUs' monthly rates (needs >= 18 months; below that the UI uses the category pattern)
   const seasonalityByProduct = {}, trend12ByProduct = {}, productHistory = {}
   {
     const asOfYm = asOf.slice(0, 7)
-    const prodK = new Map(); for (const k of popSel) { const p = prodOfK.get(k); (prodK.get(p) || prodK.set(p, []).get(p)).push(k) }
+    const prodK = new Map(); for (const k of popF) { const p = prodOfK.get(k); (prodK.get(p) || prodK.set(p, []).get(p)).push(k) }
     for (const [p, list] of prodK) {
       const cat = catOfProd.get(p); if (cat === 'Others') continue
       const m = new Map(); for (const k of list) for (const [ym, x] of skuMonth(k)) m.set(ym, (m.get(ym) || 0) + x.rate)
@@ -691,6 +697,7 @@ async function main() {
       if (ps_.idx) { seasonalityByProduct[p] = ps_.idx; trend12ByProduct[p] = yoy.byProduct[p] ? yoy.byProduct[p].total : null }
     }
   }
+  const ss = full ? { seasonality, seasonMonths } : seasonFor(popF)
   const g30 = allF.d30, gq = allF.q
   const growth = {
     last30VsLY: r4(g30?.lfl), lastQuarterVsLY: r4(gq?.lfl), likeForLikeSkus: g30 ? g30.skusBoth : 0, unitsLast30VsLY: r4(g30?.total), avgMonthlyGrowth12m: r4(mg.length ? mean(mg) : null), inStockDaysShare90: r4(sumShare),
@@ -706,16 +713,30 @@ async function main() {
     const all = z(), cat = {}, prod = {}, bySkuK = new Map()
     const add = (a, T_, u, v) => { if (T_) { a.uT += u; a.rT += v } else { a.uL += u; a.rL += v } }
     for (const row of salesPage) {
+      if (!full && !(row.sku && popSet.has(resolve(normKey(row.sku))))) continue   // per-source: only rows tied to one of its SKUs
       const T_ = row.per === 'T', u = +row.units || 0, v = +row.rev || 0, c = row.cat || 'Others'
       add(all, T_, u, v); add(cat[c] || (cat[c] = z()), T_, u, v); add(prod[`${c}::${row.sub || 'Others'}`] || (prod[`${c}::${row.sub || 'Others'}`] = z()), T_, u, v)
       if (row.sku) { const k = resolve(normKey(row.sku)); add(bySkuK.get(k) || bySkuK.set(k, z()).get(k), T_, u, v) }
     }
     const fz = a => ({ unitsThis: Math.round(a.uT), unitsLast: Math.round(a.uL), revThis: Math.round(a.rT), revLast: Math.round(a.rL), unitsYoy: a.uL > 0 ? r4(a.uT / a.uL - 1) : null, revYoy: a.rL > 0 ? r4(a.rT / a.rL - 1) : null })
     const mapObj = o => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, fz(a)]))
-    const skuOfK = new Map(out.map(s => [s._k, s.sku])), bySku = {}
+    const skuOfK = new Map(outF.map(s => [s._k, s.sku])), bySku = {}
     for (const [k, a] of bySkuK) { const sku = skuOfK.get(k); if (sku) bySku[sku] = [Math.round(a.uT), Math.round(a.uL), Math.round(a.rT), Math.round(a.rL)] }
     return { windows: yw, basis: 'Sales tab: all channels, all order statuses (gross, inc GST), order date, same SQL as the Sales page', all: fz(all), byCategory: mapObj(cat), byProduct: mapObj(prod), bySku }
   })()
+
+  return { yoy, growth, salesYoY, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, seasonality: ss.seasonality, seasonMonths: ss.seasonMonths, pIns, stkIns, prodAcc, allOk }
+  }
+  const T0 = trendsFor(out, popSel, true)
+  const { yoy, growth, salesYoY, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, pIns, stkIns } = T0
+  const bySource = {}
+  for (const src of ['Import', 'Domestic', 'In-house']) {
+    const outS = out.filter(x => (x.source || 'Domestic') === src)
+    if (!outS.length) continue
+    const keysS = new Set(outS.map(x => x._k))
+    const t = trendsFor(outS, popSel.filter(k => keysS.has(k)), false)
+    bySource[src] = { growth: t.growth, yoy: t.yoy, salesYoY: t.salesYoY, seasonality: t.seasonality, seasonMonths: t.seasonMonths, seasonalityYoY: t.seasonalityYoY, seasonalityByProduct: t.seasonalityByProduct, trend12ByProduct: t.trend12ByProduct, productHistory: t.productHistory }
+  }
 
   // ---- slugs, history, summary ----
   const used = new Set(), slugs = new Map()
@@ -725,7 +746,7 @@ async function main() {
     asOf, stockAsOf: new Date(T(stockMax) + 86399000).toISOString(), generatedAt: new Date().toISOString(),
     firstSalesDate: '2022-02-12', firstStockDate: '2024-05-03',
     sourceDefaults: { Import: { lt: R.defaultLeadTime.Import, review: R.reviewDays.Import, floorDays: R.floorDays.Import }, Domestic: { lt: R.defaultLeadTime.Domestic, review: R.reviewDays.Domestic, floorDays: R.floorDays.Domestic }, 'In-house': { lt: R.defaultLeadTime['In-house'], review: R.reviewDays['In-house'], floorDays: R.floorDays['In-house'] }, proposed: true },
-    seasonality, seasonMonths, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, yoy, growth, salesYoY, pushBySubCategory, warnings: [], products,
+    seasonality, seasonMonths, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, yoy, growth, salesYoY, bySource, pushBySubCategory, warnings: [], products,
     skus: out.map(s => { const o = { ...s }; for (const k of Object.keys(o)) if (k.startsWith('_')) delete o[k]; o.skuIdx = undefined; delete o.skuIdx; return o }),
   }
   const noCostList = out.filter(s => s.unitCost == null)

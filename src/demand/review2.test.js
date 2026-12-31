@@ -93,10 +93,13 @@ describe('no cost / CM in responses without access', () => {
       }
     })
   }
-  it('pnl, inventory:cost and admin keep them', async () => {
+  it('pnl, inventory:cost and admin: still no cost or CM Rs, only CM1 % + price thresholds', async () => {
     for (const a of [{ tabs: ['inventory:demand', 'pnl:amazon'] }, { tabs: ['inventory:demand', 'inventory:cost'] }, { isAdmin: true }]) {
-      const r = await run(mkAdmin(a), 'summary'); expect(r.b.skus[0].unitCost).not.toBeUndefined(); expect(r.b.skus[0].cm1PerUnit).not.toBeUndefined(); expect(r.b.access).toEqual({ cost: true, margin: true })
-      const h = await run(mkAdmin(a), 'history'); expect(keysOf(h.b)).toContain('"unitCost"')
+      const r = await run(mkAdmin(a), 'summary')
+      for (const k of BAD) expect(keysOf(r.b).includes(`"${k}"`), `summary leaks ${k}`).toBe(false)
+      expect(r.b.skus[0].cm1Pct).not.toBeUndefined(); expect(r.b.access).toEqual({ cost: false, margin: true })
+      const h = await run(mkAdmin(a), 'history')
+      for (const k of BAD) expect(keysOf(h.b).includes(`"${k}"`), `history leaks ${k}`).toBe(false)
     }
   })
   it('trimSummary drops cost-text warnings and moneyAllowed reads access', () => {

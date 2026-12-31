@@ -6,7 +6,7 @@ The page has two parts. A nightly job (generate-demand-plan) reads sales, stock,
 
 ## 1. Which sales count as demand
 
-- Demand = units sold through D2C, Amazon, Flipkart, Quick commerce and Marketplace. B2B, EBO (own stores) and International are shown separately and not counted as demand.
+- Demand = units sold through D2C, Amazon, Flipkart, Quick commerce, Marketplace and EBO (our own retail stores; added 31 Dec 2026). B2B / offline sales and International are shown separately and not counted as demand.
 - Sales history starts 12 Feb 2022. Daily stock history starts 3 May 2024. Before that date we do not know the stock, so those days are assumed in stock (used for seasonality only).
 - Not-for-sale items (spare parts, covers, refills, raw material, some bags) are left out of ordering, ranking and totals.
 
@@ -73,7 +73,7 @@ Note: the nightly file sets lifecycle. The helper `lifecycleOf` in src/demand/ra
 
 ## 7. Stock numbers
 
-- **Stock** = units in live warehouses. **Putaway** = received, not yet shelved. **Open PO** = pending quantity of approved/created/amended POs created in the last 180 days. **Inbound** = putaway + open PO.
+- **Stock** = units in live warehouses. **Putaway** = received, not yet shelved. **Open PO** = pending quantity of approved/created/amended POs created in the last 180 days. It comes only from the Unicommerce purchase-order table (with its ETA); the stock snapshot's OpenPurchase column is never used or added (see DATA_CHECK.md). **Inbound** = putaway + open PO.
 - **Suspect PO**: a PO line is left out when it is 10,000 or more units and looks like a placeholder (99,990, 99,999, multiples of 10,000, repeated digits), or is above the larger of 2,000 units and 3 times the SKU's 12-month units. Suspect lines are not counted as stock; the SKU shows a "PO quantity looks wrong" flag and appears in the data check.
 - **Backlog** = units sold while out of stock in the last 30 days (orders waiting to ship).
 - **Available** = stock + putaway + open PO - backlog.

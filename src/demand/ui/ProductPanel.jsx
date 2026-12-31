@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { DpStyle, Info, Skel, SkelCard, Sheet, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
+import { DpStyle, Info, TableSearch, Skel, SkelCard, Sheet, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
 import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares } from './diveHelpers.js'
 import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
 import * as DM from '../index.js'
@@ -10,6 +10,7 @@ import { productGrowthOf } from '../trends.js'
 
 const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
+import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
@@ -77,6 +78,7 @@ function Body({ d, p, phone }) {
   const live = skus.filter(s => !s.notForSale)
   const primary = useMemo(() => [...(live.length ? live : skus)].sort((a, b) => (d.plan?.bySku?.[b.sku]?.orderQty || 0) - (d.plan?.bySku?.[a.sku]?.orderQty || 0) || (b.rev12m || 0) - (a.rev12m || 0))[0], [live, skus, d.plan])
   const [selSku, setSelSku] = useState(null)
+  const [vq, setVq] = useState('')
   const sku = skus.find(s => s.sku === selSku) || primary
   const row = d.plan?.bySku?.[sku?.sku]
   const [res, setRes] = useState({ key: null, h: null, err: null })
@@ -110,6 +112,9 @@ function Body({ d, p, phone }) {
   const firstSale = skus.map(s => s.firstSale).filter(Boolean).sort()[0]
   const lt = row?.lt
   if (!sku || !row) return <SkelCard rows={6} />
+  const vAll = sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } }))
+  const vRows = searchActive(vq) ? vAll.filter(r => matchSearch(vq, r.sku, r.colour, r.size, p.name, p.category)) : vAll
+  const vSearch = <TableSearch value={vq} onChange={setVq} shown={vRows.length} total={vAll.length} label="Search variants" placeholder="Search SKU, colour, size" />
   const cost = d.access?.cost
   const method = row.method
   const rc = sku.rates || {}
@@ -203,9 +208,11 @@ function Body({ d, p, phone }) {
       </div>
 
       <section className="dp-card">
-        <div className="dp-ct"><div><h3>Variants</h3><Info text={INFO2.dvVariants} label="About variants" /></div></div>
+        <div className="dp-ct"><div><h3>Variants</h3><Info text={INFO2.dvVariants} label="About variants" /></div>{!phone && <div>{vSearch}</div>}</div>
+        {phone && <div className="dp-tsearch-row">{vSearch}</div>}
+        {vRows.length === 0 && <div className="dp-mut" style={{ padding: '10px 0', fontSize: 12 }}>No variant matches your search.</div>}
         {phone ? <div>
-          {sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } })).map(r => { const s = skus.find(x => x.sku === r.sku); return (
+          {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
             <div key={r.sku} className="dp-vc">
               <div className="h"><span style={{ minWidth: 0 }}><b>{r.sku}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</span><StatusPill status={r.status} /></div>
               <div className="g">
@@ -217,7 +224,7 @@ function Body({ d, p, phone }) {
               </div>
             </div>) })}
         </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
-          {sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } })).map(r => { const s = skus.find(x => x.sku === r.sku); return (
+          {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
             <tr key={r.sku}><td className="vl"><b>{r.sku}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
         </tbody></table></div>}

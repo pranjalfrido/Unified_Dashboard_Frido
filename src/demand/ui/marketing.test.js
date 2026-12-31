@@ -58,9 +58,9 @@ describe('access model', () => {
     expect(marketingControls(a).upload).toBe(true)
   })
   it('no marketing view: tab is hidden', () => { expect(marketingTabs({ marketingView: false })).not.toContain('marketing') })
-  it('CM1 column only with margin access', () => {
+  it('no CM1 / cost column for anybody', () => {
     expect(marketingColumns({ margin: false })).not.toContain('cm1')
-    expect(marketingColumns({ margin: true })).toContain('cm1')
+    expect(marketingColumns({ margin: true })).not.toContain('cm1')
   })
 })
 
@@ -73,7 +73,8 @@ describe('helpers', () => {
   it('filters and counts', () => {
     expect(filterMk(rows, { category: 'Home' }).map(r => r.sku)).toEqual(['A', 'C'])
     expect(filterMk(rows, { search: 'beta' }).map(r => r.sku)).toEqual(['B'])
-    expect(filterMk(rows, { source: 'Domestic', subCategory: 'Mats' }).map(r => r.sku)).toEqual(['C'])
+    expect(filterMk(rows, { subCategory: 'Mats' }).map(r => r.sku)).toEqual(['A', 'C'])
+    expect(filterMk(rows, { source: 'Domestic' }).length).toBe(3)   // Source is a global filter now: ignored here
     expect(listCounts(rows)).toEqual({ suggest: 1, dont: 1, all: 3 })
     expect(inList(rows, 'dont').map(r => r.sku)).toEqual(['B'])
   })
@@ -88,7 +89,7 @@ describe('helpers', () => {
     expect(normMonths(monthOptions('2026-12-30'), 'x')[0]).toEqual(['2027-01', 'Jan 2027'])
   })
   it('every column / filter / control has an info text of at most 400 characters', () => {
-    for (const k of ['sku', 'base', 'push', 'revenue', 'stock', 'support', 'lastPush', 'uplift', 'cm1', 'pushToggle', 'adSpend', 'expUplift', 'category', 'subCategory', 'source', 'search', 'month', 'csvUpload', 'csvExport', 'listSuggested', 'listDont', 'listAll']) {
+    for (const k of ['sku', 'base', 'push', 'revenue', 'stock', 'support', 'lastPush', 'uplift', 'pushToggle', 'adSpend', 'expUplift', 'category', 'subCategory', 'source', 'search', 'month', 'csvUpload', 'csvExport', 'listSuggested', 'listDont', 'listAll']) {
       expect(MK_INFO[k]?.length).toBeGreaterThan(5); expect(MK_INFO[k].length).toBeLessThanOrEqual(400)
     }
   })

@@ -11,7 +11,7 @@ Flags: `--dry` (byte estimates only), `--sample N`, `--cli` (use the authenticat
 `--cache DIR` (keep raw query results to re-run the maths without BigQuery), `--validate FILE` (the sold-while-out-of-stock check).
 
 Sources: sales `production.fact_all_platform_sales_report` (since Feb 2022, demand channels D2C, Amazon, Flipkart, quick commerce, other
-marketplaces; B2B / EBO / International kept in `channels90` but not in the rates), stock `production.historical_inventory_till_date_UC`
+marketplaces and EBO (own retail stores, since 31 Dec 2026); B2B / International kept in `channels90` but not in the rates), stock `production.historical_inventory_till_date_UC`
 (live warehouses, from 3 May 2024, same SKU resolution and "_POxx" pack rule as `api/data/inventory_oos.sql`), item master + SKU mapping,
 `production.Unicommerce_Purchase_Orders` (open PO, vendor, delivery date), `production.Unicommerce_GRN_Report` (last GRN),
 `production.fact_all_platform_ads_report` (ad spend of single-product campaigns, matched by sub-category name), Shopify product tables

@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { Pill, STATUS_COL, Info, dateShort } from './kit.jsx'
 import { MK_INFO } from './marketingInfo.js'
-import { rankRows } from '../marketing.js'
+import { rankRows, lastPushText } from '../marketing.js'
+import { matchSearch } from '../search.js'
 
 export const TOP_N = 25
 // Top-N of a (already filtered) list in its ranking order; all = true shows everything.
@@ -26,9 +27,9 @@ export function marketingControls(access = {}) {
   const edit = access.marketingEdit !== false
   return { toggle: edit, adSpend: edit, uplift: edit, select: edit, upload: edit, bulk: edit, export: true, readOnlyNote: !edit }
 }
-// Column keys in order; CM1 only with margin access. Read-only people see the push / ad spend / uplift choices as text.
-export function marketingColumns({ margin = false } = {}) {
-  return ['sku', 'base', 'push', 'revenue', 'stock', 'support', 'lastPush', 'uplift', ...(margin ? ['cm1'] : []), 'pushToggle', 'adSpend', 'expUplift']
+// Column keys in order. No cost / margin columns for anybody. Read-only people see the push / ad spend / uplift choices as text.
+export function marketingColumns() {
+  return ['sku', 'base', 'push', 'revenue', 'stock', 'support', 'lastPush', 'uplift', 'pushToggle', 'adSpend', 'expUplift']
 }
 
 // ── plan state: { month, entries:{[sku]:{push,adSpend,uplift,note}} } ──
@@ -80,17 +81,23 @@ export function normMonths(list, fallback) {
 
 // ── filtering ──
 export const LISTS = [['suggest', 'Suggested to push'], ['dont', "Don't push"], ['all', 'All']]
+// The Source filter is global (tab strip); the tab only filters category / sub-category / search.
 export function filterMk(rows, f = {}, meta = new Map()) {
   const q = (f.search || '').trim().toLowerCase()
   return rows.filter(r => {
     const m = meta.get(r.sku) || {}
     if (f.category && (r.category ?? m.category) !== f.category) return false
     if (f.subCategory && r.subCategory !== f.subCategory) return false
-    if (f.source && (r.source ?? m.source) !== f.source) return false
     if (q && !`${r.sku} ${r.productName || ''} ${r.subCategory || ''} ${r.label || ''}`.toLowerCase().includes(q)) return false
     return true
   })
 }
+// Table search (product rows): every word matches the sub-category, category or any of its variants' SKU codes / colour / size.
+export const productMatches = (p, q) => matchSearch(q, p.name, p.category, p.variants.map(r => [r.sku, r.label, r.productName]))
+// Variant search inside one expanded product: SKU, colour / size (label), product and category.
+export const variantMatches = (r, q, p) => matchSearch(q, r.sku, r.label, r.productName, p?.name, r.category ?? p?.category)
+export const searchProducts = (products, q) => (String(q || '').trim() ? products.filter(p => productMatches(p, q)) : products)
+export const searchVariants = (p, q) => (String(q || '').trim() ? p.variants.filter(r => variantMatches(r, q, p)) : p.variants)
 export const inList = (rows, list) => (list === 'all' ? rows : rows.filter(r => r.list === list))
 export function listCounts(rows) { return { suggest: rows.filter(r => r.list === 'suggest').length, dont: rows.filter(r => r.list === 'dont').length, all: rows.length } }
 
@@ -135,6 +142,20 @@ export function PushToggle({ value, onChange, disabled }) {
     </span>
   )
 }
+// Product-level push toggle: state 'push' | 'no' | 'mixed' | null (see productPushState). Clicking the active side clears all its variants.
+export function ProductPush({ state, onChange, disabled, count }) {
+  const set = x => { if (!disabled) onChange(state === x ? null : x === 'push') }
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <span className="dp-seg" role="group" aria-label="Push decision for all variants">
+        <button type="button" className={state === 'push' ? 'on' : ''} aria-pressed={state === 'push'} disabled={disabled} onClick={() => set('push')}>Push</button>
+        <button type="button" className={state === 'no' ? 'on' : ''} aria-pressed={state === 'no'} disabled={disabled} onClick={() => set('no')}>No push</button>
+      </span>
+      {state === 'mixed' && <span className="dp-est" style={{ margin: 0 }} data-testid="mk-mixed" title={`Some of the ${count} variants are set to Push, some to No push or not set. Open the product to change a variant.`}>mixed</span>}
+    </span>
+  )
+}
+export const lastPushLift = row => lastPushText(row?.lastPush)
 export function NumIn({ value, onChange, label, w = 74, placeholder, disabled }) {
   const [txt, setTxt] = useState(null)
   return <input className={`dp-in${value != null ? ' ed' : ''}`} aria-label={label} inputMode="decimal" style={{ width: w }} placeholder={placeholder} disabled={disabled}

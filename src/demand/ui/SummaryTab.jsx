@@ -1,8 +1,9 @@
 // View 1: Summary (management). KPIs, health matrix, top critical products, why sales are below normal.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogText, skuLabel } from '../index.js'
-import { Card, Kpi, EstTag, ProductLink, SourceChip, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
+import { Card, Kpi, TableSearch, ProductLink, SourceChip, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
 import { KPI_INFO } from './infoText.js'
+import { searchFilter, productFields } from './plannerModel.js'
 import { marketingTileText, MARKETING_TILE_INFO, monthLabel } from './marketingLink.js'
 
 // marketingSummary() lives in ../marketing.js (maths agent). Loaded if present so this tab still builds before it lands.
@@ -22,10 +23,14 @@ function WhyBar({ label, sub, v, max, color }) {
 }
 
 export default function SummaryTab({ d, phone, marketing }) {
-  const { plan, products, summary, today, access } = d
+  const { plan, products, summary, today } = d
   const k = useMemo(() => summaryKpis(plan, products, summary, today), [plan, products, summary, today])
   const matrix = useMemo(() => healthMatrix(products), [products])
-  const top = useMemo(() => topCritical(products, phone ? 3 : 5, today), [products, today, phone])
+  const [q, setQ] = useState('')
+  const allCrit = useMemo(() => topCritical(products, 100000, today), [products, today])
+  const prodByKey = useMemo(() => new Map(products.map(p => [p.key, p])), [products])
+  // Not searching: the top 5 (3 on phone). Searching: every critical product that matches.
+  const top = useMemo(() => (q.trim() ? searchFilter(allCrit, q, t => productFields(prodByKey.get(t.key) || { name: t.name, rows: [] })) : allCrit.slice(0, phone ? 3 : 5)), [allCrit, prodByKey, q, phone])
   const fallen = useMemo(() => {
     const list = products.filter(p => p.bucket === 'fallenStar')
     const ex = list.map(p => p.rows.find(r => r.lifecycle === 'Fallen star')).filter(Boolean)[0]
@@ -39,9 +44,7 @@ export default function SummaryTab({ d, phone, marketing }) {
   const pctSigned = x => (x == null ? 'n/a' : `${x >= 0 ? '+' : ''}${pctText(x)}`)
   const lfl = gb.likeForLike.lastQuarter ?? k.forecast90.growthLikeForLike ?? null
   const tot = gb.total.lastQuarter ?? k.forecast90.growthTotal ?? null
-  const estNow = useMemo(() => plan.rows.some(r => r.costEstimate && r.orderQty > 0 && ['Critical', 'Overdue', 'Order now'].includes(r.status)), [plan])
   const poSuspectN = useMemo(() => plan.rows.filter(r => r.poSuspect && !r.notForSale).length, [plan])
-  const cost = access.cost
   const mk = marketing ?? d.marketing ?? d.controls?.marketing
   const ms = useMemo(() => {
     if (!mk || typeof MK.marketingSummary !== 'function') return { pushed: 0, needMoreStock: 0 }
@@ -50,13 +53,13 @@ export default function SummaryTab({ d, phone, marketing }) {
   const tile = marketingTileText(ms)
   const goMarketing = () => d.goTab('marketing')
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <>
       <div className="dp-kpis">
         <Kpi tone="bad" label="Critical now" value={`${n0(k.criticalCount)} products`} sub="A/B items that run out before a new order can arrive" info={KPI_INFO.criticalNow} onClick={() => open('critical')} />
         <Kpi tone="bad" label="₹ lost in stock-out gap" value={inrShort(k.gapLossTotal)} sub={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk in 30 d`} info={KPI_INFO.overdue} />
         <Kpi label="Lost to stock-outs · last 90 days" value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" info={KPI_INFO.lost90} />
-        <Kpi tone="warn" label="To order now" value={cost ? inrShort(k.toOrderNow.cost) : `${n0(k.toOrderNow.units)} units`} sub={<>{n0(k.toOrderNow.skus)} SKUs{cost ? ` · ${n0(k.toOrderNow.units)} units at cost` : ''}{cost && estNow && <EstTag />}</>} info={KPI_INFO.toOrderNow} />
-        <Kpi label="Overstock" value={cost ? inrShort(k.overstock.cost) : `${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days of cover`} info={KPI_INFO.overstock} />
+        <Kpi tone="warn" label="To order now" value={`${n0(k.toOrderNow.units)} units`} sub={`${n0(k.toOrderNow.skus)} SKUs to order now`} info={KPI_INFO.toOrderNow} />
+        <Kpi label="Overstock" value={`${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days of cover`} info={KPI_INFO.overstock} />
         <Kpi tone="good" label="Forecast · next 90 days" value={inrShort(k.forecast90.revenue)} sub={<>Like-for-like {pctSigned(lfl)} · Total {pctSigned(tot)}<Info text={`${KPI_INFO.growth}${gb.note ? ` ${gb.note}` : ''}`} label="About growth" /><br />vs same quarter last year</>} info={KPI_INFO.forecast90} />
       </div>
       <div className="dp-card" role="button" tabIndex={0} data-testid="mk-summary-tile" onClick={goMarketing} onKeyDown={e => { if (e.key === 'Enter') goMarketing() }}
@@ -86,8 +89,9 @@ export default function SummaryTab({ d, phone, marketing }) {
           </div>
           <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>Click a box to filter the Order planner.</div>
         </Card>
-        <Card title="Top critical products" ctl={<button type="button" className="dp-link dp-good" onClick={() => d.goTab('critical')}>All {k.criticalCount} →</button>} info={KPI_INFO.topCritical}>
-          {top.length === 0 && <div className="dp-mut">No critical products.</div>}
+        <Card title="Top critical products" ctl={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>{!phone && <TableSearch value={q} onChange={setQ} shown={top.length} total={allCrit.length} label="Search top critical products" />}<button type="button" className="dp-link dp-good" onClick={() => d.goTab('critical')}>All {k.criticalCount} →</button></span>} info={KPI_INFO.topCritical}>
+          {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={top.length} total={allCrit.length} label="Search top critical products" /></div>}
+          {top.length === 0 && <div className="dp-mut">{q.trim() ? 'No critical product matches.' : 'No critical products.'}</div>}
           <div className="dp-list">
             {top.map(t => (
               <div key={t.key} className="dp-li">
@@ -110,13 +114,12 @@ export default function SummaryTab({ d, phone, marketing }) {
           </div>
         </Card>
       </div>
-      {(summary.warnings?.length > 0 || poSuspectN > 0 || k.noCostCount > 0) && (
+      {(summary.warnings?.length > 0 || poSuspectN > 0) && (
         <div className="dp-mut" style={{ fontSize: 11.5, display: 'grid', gap: 4 }}>
           {poSuspectN > 0 && <div><Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /> {n0(poSuspectN)} SKU{poSuspectN > 1 ? 's have' : ' has'} a suspect PO quantity (left out of Available).</div>}
-          {k.noCostCount > 0 && <div><Info text={KPI_INFO.noCost} label="About SKUs with no cost" /> {n0(k.noCostCount)} SKU{k.noCostCount > 1 ? "s have" : " has"} no cost (shown as “no cost”, left out of cost totals).</div>}
           {summary.warnings?.length > 0 && <div><Info text={summary.warnings.join(' · ')} label="Data notes" /> {summary.warnings.length} data note{summary.warnings.length > 1 ? 's' : ''}: {summary.warnings[0]}</div>}
         </div>
       )}
-    </div>
+    </>
   )
 }

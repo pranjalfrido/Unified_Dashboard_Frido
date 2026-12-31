@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { heatColor, buildHistorySeries, niceMax, axisTicks, whatIfs, airShip, growthText, demoHistory, splitShares, categoryYoy } from './diveHelpers.js'
 import { defaultControls, planSku } from '../plan.js'
 import { fixtureSummary, fixtureToday } from '../fixtures.js'
+import { cookSummary } from '../marginFixture.js'
+import { marginBadge } from '../access.js'
 import { effectText, evaluateProduct, skusOf } from './variantUi.jsx'
 
 describe('heatColor', () => {
@@ -68,21 +70,15 @@ describe('misc helpers', () => {
 
 describe('variant evaluation wiring', () => {
   const key = fixtureSummary.skus.find(s => s.sku === 'KNEE-BLK-M').product
-  const skus = skusOf(fixtureSummary, key)
-  it('CM2 never goes below zero whatever the floor slider says; manual price below the floor is lifted', () => {
-    for (const cm1Floor of [0, 0.25, 0.5]) {
-      const ev = evaluateProduct(skus, { cm1Floor, switchShare: 0.25, elasticity: null, pricesBySku: {} })
-      for (const r of ev.rows) if (r.cm2After != null) expect(r.cm2After).toBeGreaterThanOrEqual(0)
-    }
-    const ev = evaluateProduct(skus, { cm1Floor: 0.25, switchShare: 0.25, elasticity: null, pricesBySku: { 'KNEE-BEI-M': 1 } })
+  const skus = skusOf(cookSummary(fixtureSummary), key)
+  it('no price change lands Below floor; a manual price below the minimum is lifted', () => {
+    const ev0 = evaluateProduct(skus, { switchShare: 0.25, elasticity: null, pricesBySku: {} })
+    for (const r of ev0.rows) if (r.changed && r.newPrice < r.priceNow) expect(marginBadge(skus.find(x => x.sku === r.sku), r.newPrice)).not.toBe('Below floor')
+    const ev = evaluateProduct(skus, { switchShare: 0.25, elasticity: null, pricesBySku: { 'KNEE-BEI-M': 1 } })
     const r = ev.rows.find(x => x.sku === 'KNEE-BEI-M')
     expect(r.newPrice).toBeGreaterThan(1)
-    expect(r.cm1PctAfter).toBeGreaterThanOrEqual(0.25 - 1e-9)
-  })
-  it('a higher floor never lowers a price further', () => {
-    const lo = evaluateProduct(skus, { cm1Floor: 0.1, switchShare: 0.25, elasticity: null, pricesBySku: {} }).rows.find(x => x.sku === 'KNEE-BEI-M')
-    const hi = evaluateProduct(skus, { cm1Floor: 0.4, switchShare: 0.25, elasticity: null, pricesBySku: {} }).rows.find(x => x.sku === 'KNEE-BEI-M')
-    expect(hi.newPrice).toBeGreaterThanOrEqual(lo.newPrice)
+    expect(marginBadge(skus.find(x => x.sku === 'KNEE-BEI-M'), r.newPrice)).not.toBe('Below floor')
+    expect(r).not.toHaveProperty('cm2After')
   })
   it('effectText shows the below-floor rule verbatim', () => {
     expect(effectText({ belowFloor: true, role: 'slow' })).toBe('Below floor: liquidate via B2B or marketplace deal')

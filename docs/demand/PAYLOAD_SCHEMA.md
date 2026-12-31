@@ -1,7 +1,7 @@
 # Demand plan payload (contract between scripts/generate-demand-plan.mjs, /api/demand-plan and src/demand/*)
 
 Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product=<productKey>`. Session + `inventory:demand` required.
-Money fields marked [COST] are removed by the API for people without the Inventory cost access; [PNL] (CM1/CM2) without access. Both now use ONE rule: admin, inventory:cost, or any pnl: tab (not pnl:product-cost*). The API strips unitCost, costFrom, costEstimate, costNote, cm1PerUnit, cm2PerUnit (and any cm1/cm2/cost key at any depth, also in history) and adds `access: { cost, margin }` to the summary.
+**Privacy (r7, stronger rule).** The generator still writes cost / margin fields to the files, but `/api/demand-plan` (src/demand/access.js `trimSummary` / `trimHistory`) removes them at any depth for EVERYONE, in summary and history: unitCost, costFrom, costEstimate, costNote, orderCost, unitCostAfter, costKnown, noCostSkus, noCost, cogs, snd, cm1PerUnit, cm2PerUnit, cm1, cm2, cm1After, cm2After, margin, marginPct (and warnings that mention cost / CM / margin / S&D). `access.cost` is always false. What replaces them, per SKU, for Variant balance only: `floorPrice` and `lowPrice` (whole-rupee price thresholds at the default 25% CM1 floor and CM2 >= 0; badge = Below floor under floorPrice, Low under lowPrice, else OK; see `marginBadge`) for every user, and `cm1Pct` (CM1 as a share of the current price) only when `access.margin` (any P&L tab, inventory:cost, admin). Exports never carry cost columns.
 
 ## summary.json
 ```

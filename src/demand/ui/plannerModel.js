@@ -1,6 +1,7 @@
 import { STATUS_ORDER } from '../rules.js'
 import { skuLabel } from '../format.js'
 import * as demand from '../index.js'
+import { matchSearch, searchActive } from '../search.js'
 
 export { skuLabel }
 const num = v => (v == null || !Number.isFinite(Number(v)) ? 0 : Number(v))
@@ -115,3 +116,10 @@ export function sortProducts(prods, key = 'gapLoss', dir = -1, edits = {}) {
 
 export const CAL_TITLE = 'Latest safe date to place each PO (run-out date − lead time − safety days), by week'
 export const CAL_INFO = 'For each item with something to order, this is the last day you can place the PO and still get stock before it runs out: run-out date minus lead time minus safety days. Items are grouped by the week of that date. Overdue = that date has already passed. Colour shows where it comes from: Import, Domestic or In-house. Click a bar to see the items.'
+
+// Table search helper: keeps the items whose fields (SKU code, product / sub-category, category, variant SKUs) match every typed word.
+export const searchFilter = (list, q, fields) => (searchActive(q) ? list.filter(x => matchSearch(q, ...fields(x))) : list)
+// Fields to match for a product row: product name, category, and every variant's SKU code / sub-category.
+export const productFields = p => [p.name, p.category, p.rows.map(r => r.sku), p.rows.map(r => r.subCategory), p.rows.map(r => r.category)]
+// Fields for a SKU-level row; the plan row (if known) supplies sub-category and category.
+export const skuFields = (r, plan) => { const pr = plan?.bySku?.[r.sku] || r; return [r.sku, r.label, pr.subCategory || r.subCategory, pr.category || r.category, r.name] }

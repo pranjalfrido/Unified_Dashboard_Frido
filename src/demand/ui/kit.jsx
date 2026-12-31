@@ -38,7 +38,21 @@ export const DP_CSS = `
 .dp *{box-sizing:border-box}
 .dp-wrap{padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px;width:100%}
 .dp.phone .dp-wrap{padding:10px 12px 90px;gap:12px}
-.dp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dp-head{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.dp-asof{font-size:12px;color:var(--mu);white-space:nowrap}
+.dp-tabstrip{position:sticky;top:0;z-index:4;background:#eef2f0;margin:0 -24px;padding:0 24px}
+.dp-tabstrip.under-frame{top:49px;margin-top:-18px}
+.dp.phone .dp-tabstrip{margin:0 -12px;padding:8px 12px}
+.dp-tabstrip{align-items:center}.dp-sp{flex:1;min-width:8px}
+.dp-srcseg{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--ln);border-radius:10px;padding:3px;margin:5px 0;flex-shrink:0}
+.dp-srcseg .dp-srclbl{font-size:11px;color:var(--mu);padding:0 8px 0 6px;text-transform:uppercase;letter-spacing:.03em}
+.dp-srcseg button{border:0;background:none;font:inherit;font-size:12.5px;padding:5px 11px;border-radius:7px;color:#4a5750;cursor:pointer}
+.dp-srcseg button.on{background:var(--g);color:#fff;font-weight:600}
+.dp-srcseg button:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.dp-srcpill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--g);border-radius:999px;padding:4px 10px;background:#fff;font-size:13px;flex-shrink:0;color:var(--g)}
+.dp-pills .dp-srcpill{order:-1}.dp-pills .dp-sp{display:none}
+.dp-srcpill select{border:0;background:none;font:inherit;font-weight:700;color:var(--g);padding:0}
+.dp-panel{flex-direction:column;gap:16px}.dp.phone .dp-panel{gap:12px}
 .dp-head h2{margin:0;font-size:22px;font-weight:700}
 .dp-head .sub{font-size:12px;color:var(--mu)}
 .dp-btn{border:1px solid var(--ln);background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--tx)}
@@ -99,7 +113,21 @@ export const DP_CSS = `
 .dp-sheet h4{margin:0 0 10px;font-size:15px}
 .dp-in{border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;width:70px;text-align:right;background:#fff;color:inherit}
 .dp-in.ed,.dp-sel.ed{border-color:var(--g);background:#f1f8f4}
-.dp-sel{border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;background:#fff;color:inherit}
+/* r7 Order planner controls */
+.dp-cbar{display:flex;flex-direction:column;gap:10px}.dp-crow{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+.dp-cgrp{display:inline-flex;align-items:center;gap:8px}.dp-cgrp.dp-cend{margin-left:auto}.dp-clabel{font-size:12px;white-space:nowrap}
+.dp-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--ln);font-size:12.5px}
+.dp-chip{border:1px solid var(--g);background:#e4f1e9;color:#1f5a3d;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.dp-chip:hover{background:#d3eadc}.dp.phone .dp-cgrp{flex-wrap:wrap}.dp.phone .dp-cgrp.dp-cend{margin-left:0}
+.dp-sel,.dp select.dp-sel{border:1px solid var(--ln);border-radius:8px;padding:4px 24px 4px 8px;font:inherit;font-size:12.5px;color:inherit;appearance:none;-webkit-appearance:none;-moz-appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%2376807b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 8px center;cursor:pointer}
+.dp-tsearch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ln);border-radius:9px;background:#fff;padding:0 8px;height:30px;min-width:190px;max-width:280px}
+.dp-tsearch:focus-within{border-color:var(--g);box-shadow:0 0 0 2px rgba(31,90,61,.12)}
+.dp-tsearch input{border:0;outline:0;background:none;font:inherit;font-size:12.5px;min-width:0;flex:1;padding:0}
+.dp-tsearch svg{flex-shrink:0;color:var(--mu)}
+.dp-tsearch .dp-tcount{font-size:11px;color:var(--mu);white-space:nowrap}
+.dp-tsearch .dp-tx{border:0;background:none;cursor:pointer;color:var(--mu);padding:0 2px;font-size:14px;line-height:1}
+.dp.phone .dp-tsearch{display:flex;max-width:none;width:100%;height:36px}
+.dp-tsearch-row{display:flex;margin-bottom:10px}
 .dp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--g);margin-right:4px;vertical-align:middle}
 .dp-bar{height:9px;border-radius:5px;background:#eef2ef;overflow:hidden}.dp-bar>i{display:block;height:100%;border-radius:5px}
 .dp-note{background:#eef6f1;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45}
@@ -175,6 +203,18 @@ export function EstTag({ text = COL_INFO.estimate }) { return <span className="d
 // Data-check badge for a suspect open-PO quantity.
 export function PoBadge({ qty }) {
   return <span className="dp-chk" title="PO quantity looks wrong">PO quantity looks wrong{qty ? ` (${Number(qty).toLocaleString('en-IN')})` : ''}<Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /></span>
+}
+// Search box in a table's own header (top-right of the card; top of the list on phone). Shows "N of M" while filtering.
+export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category' }) {
+  const on = String(value || '').trim() !== ''
+  return (
+    <label className="dp-tsearch" title={placeholder}>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" aria-label={label} placeholder={placeholder} value={value || ''} onChange={e => onChange(e.target.value)} />
+      {on && <span className="dp-tcount">{shown} of {total}</span>}
+      {on && <button type="button" className="dp-tx" aria-label="Clear search" onClick={() => onChange('')}>×</button>}
+    </label>
+  )
 }
 export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-chip" style={{ color: c, background: b }}>{source}</span> }
 

@@ -3,7 +3,7 @@
 -- Inventory > Demand planning (same logic as scripts/generate-demand-plan.mjs, SQL_SALES).
 -- Units = ordered units excluding Cancelled and Credit Note lines. Revenue = SellingPrice_Inc_GST (line total).
 -- Channel bucket: D2C (Shopify), Amazon, Flipkart, QC (Blinkit/Zepto/Instamart), Mkt (other marketplaces), B2B (offline_sales),
---                 EBO (Retail), Intl (International). Demand channels = D2C, Amazon, Flipkart, QC, Mkt (proposed).
+--                 EBO (Retail), Intl (International). Demand channels = D2C, Amazon, Flipkart, QC, Mkt, EBO (EBO added 31 Dec 2026; B2B and Intl stay separate).
 {{ config(materialized='incremental', unique_key=['sku_key', 'order_date', 'channel_bucket'], partition_by={'field': 'order_date', 'data_type': 'date'}, cluster_by=['sku_key']) }}
 
 WITH f AS (

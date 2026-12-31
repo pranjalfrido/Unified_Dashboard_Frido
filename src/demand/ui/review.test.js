@@ -78,9 +78,6 @@ describe('rendered', () => {
     expect(p.div.querySelector('.dp-noclip')).toBeTruthy()
     p.root.unmount()
 
-    const e = await mount(h(Probe, { tab: 'planner', filter: { search: 'RF-EST-COST' } }))
-    expect(e.div.textContent).toContain('est.')
-    e.root.unmount()
 
     const rows = dd.plan.rows
     expect(rows.some(r => r.poSuspect)).toBe(true)

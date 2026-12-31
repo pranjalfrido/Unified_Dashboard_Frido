@@ -19,22 +19,20 @@ export function actionSummary(ev, { margin = true } = {}) {
 
 // summary = payload; inputsByProduct = { [productKey]: inputs } (live slider values); opts = { margin, cost }.
 export function variantProductList(summary, inputsByProduct = {}, opts = {}) {
-  const margin = opts.margin !== false, cost = opts.cost !== false
+  const margin = opts.margin !== false
   const bySku = groupByProduct(summary?.skus)
   const evals = rebalanceList(summary, inputsByProduct)
   return evals.map(ev => {
     const skus = bySku.get(ev.key) || []
-    const by = new Map(skus.map(s => [s.sku, s]))
     const slowRows = ev.rows.filter(r => r.role === 'slow')
     const slowUnits = slowRows.reduce((a, r) => a + r.stock, 0)
-    let slowCost = 0, missing = 0, est = false
-    for (const r of slowRows) { const s = by.get(r.sku); if (s?.unitCost != null) { slowCost += r.stock * s.unitCost; if (s.costEstimate === true) est = true } else missing++ }
     const av = productAvailability(skus)
     return {
       key: ev.key, name: ev.name, category: ev.category,
       availability: av.availability, effectivelyOos: av.effectivelyOos,
       fast: ev.fast.length, slow: ev.slow.length, slowUnits,
-      slowCost: cost ? slowCost : null, slowCostMissing: cost ? missing : 0, slowCostEstimate: cost && est,
+      // cost is never exposed on this page (margin privacy): kept as null fields for older callers
+      slowCost: null, slowCostMissing: 0, slowCostEstimate: false,
       action: actionSummary(ev, { margin }),
       revenueKept: margin ? Math.max(0, ev.revenueGain30) : null,
       daysToClear: ev.daysToClear, ev,

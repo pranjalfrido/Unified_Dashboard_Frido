@@ -166,7 +166,7 @@ function compute(sku, controls, today, mk = null) {
   if (orderQtyRaw > 0 && !carton) flags.push('Carton size unknown')
   const orderQty = orderQtyRaw > 0 ? (carton > 1 ? Math.ceil(orderQtyRaw / carton - 1e-9) * carton : Math.ceil(orderQtyRaw - 1e-9)) : 0
   const unitCost = sku.unitCost ?? null
-  if (orderQty > 0 && unitCost == null) flags.push('Unit cost missing')
+  if (orderQty > 0 && sku.unitCost === null) flags.push('Unit cost missing')   // the payload no longer carries unit cost (undefined): no flag
   const orderCost = unitCost != null ? orderQty * unitCost : null
 
   const availableDays = rate > 0 ? Math.max(0, available / rate) : Infinity

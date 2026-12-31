@@ -1,9 +1,9 @@
 // Inventory > Demand planning data. Served ONLY here (never from public/): the nightly build (scripts/generate-demand-plan.mjs)
 // writes api/data/demand/summary.json.gz and api/data/demand/history/<slug>.json.gz. No live BigQuery on a request.
-//   GET /api/demand-plan?part=summary                -> per-SKU summary (cost / CM1 / CM2 fields removed without access)
+//   GET /api/demand-plan?part=summary                -> per-SKU summary (cost / CM fields removed for everyone; CM1 % + margin-badge thresholds per access)
 //   GET /api/demand-plan?part=history&product=<slug> -> weekly history of one product
 // No session: 401. Signed in without inventory:demand or inventory:demand:marketing (admins always): 403. Marketing-only people get the same
-// summary + history, read-only, with cost / CM fields removed unless they also hold P&L or Inventory cost access.
+// summary + history, read-only, with the same stripping: no cost / CM figure for anyone, CM1 % only with P&L / Inventory cost access.
 import { readFileSync, existsSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { join, dirname } from 'node:path'

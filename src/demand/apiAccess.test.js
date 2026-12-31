@@ -15,9 +15,10 @@ describe('demand plan access', () => {
     expect(demandAccess({ tabs: ['inventory:demand'] }).page).toBe(true)
     expect(demandAccess({ isAdmin: true }).page).toBe(true)
   })
-  it('cost behind inventory:cost, CM1/CM2 behind P&L access', () => {
+  it('cost is never allowed; CM1 % behind P&L / inventory:cost / admin', () => {
     const a = demandAccess({ tabs: ['inventory:demand'] }); expect(a.cost).toBe(false); expect(a.margin).toBe(false)
-    expect(demandAccess({ tabs: ['inventory:demand', 'inventory:cost'] }).cost).toBe(true)
+    expect(demandAccess({ tabs: ['inventory:demand', 'inventory:cost'] }).cost).toBe(false)
+    expect(demandAccess({ tabs: ['inventory:demand', 'inventory:cost'] }).margin).toBe(true)
     expect(demandAccess({ tabs: ['inventory:demand', 'pnl:amazon'] }).margin).toBe(true)
     expect(demandAccess({ tabs: ['inventory:demand', 'pnl:product-cost:import'] }).margin).toBe(false)
   })
@@ -28,13 +29,13 @@ describe('demand plan access', () => {
 })
 describe('marketing access', () => {
   const A = (isAdmin, tabs) => demandAccess({ isAdmin, tabs })
-  it('admin: everything', () => { const a = A(true, []); expect(a.page).toBe(true); expect(a.marketing).toEqual({ view: true, edit: true }); expect(a.marketingOnly).toBe(false); expect(a.cost && a.margin).toBe(true) })
+  it('admin: everything', () => { const a = A(true, []); expect(a.page).toBe(true); expect(a.marketing).toEqual({ view: true, edit: true }); expect(a.marketingOnly).toBe(false); expect(a.margin).toBe(true); expect(a.cost).toBe(false) })
   it('demand-only: sees the tab read-only', () => { const a = A(false, ['inventory:demand']); expect(a.page).toBe(true); expect(a.marketing).toEqual({ view: true, edit: false }); expect(a.marketingOnly).toBe(false) })
   it('marketing-only: this tab only, can edit, no page', () => { const a = A(false, ['inventory:demand:marketing']); expect(a.page).toBe(false); expect(a.marketing).toEqual({ view: true, edit: true }); expect(a.marketingOnly).toBe(true); expect(a.margin).toBe(false) })
   it('neither: nothing', () => { const a = A(false, ['inventory']); expect(a.marketing).toEqual({ view: false, edit: false }); expect(a.marketingOnly).toBe(false) })
   it('marketing + P&L sees CM; marketing without P&L / cost does not', () => {
     expect(A(false, ['inventory:demand:marketing', 'pnl:amazon']).margin).toBe(true)
-    expect(A(false, ['inventory:demand:marketing', 'inventory:cost']).cost).toBe(true)
+    expect(A(false, ['inventory:demand:marketing', 'inventory:cost']).margin).toBe(true)
     const a = A(false, ['inventory:demand:marketing']); expect(a.cost || a.margin).toBe(false)
   })
 })
@@ -50,7 +51,7 @@ describe('/api/demand-plan for marketing users', () => {
   })
   it('marketing + P&L sees CM1; neither key gets 403', async () => {
     const r = await run(mkAdmin({ tabs: ['inventory:demand:marketing', 'pnl:amazon'] }))
-    expect(r.b.skus[0].cm1PerUnit).toBe(1)
+    expect(r.b.skus[0].cm1PerUnit).toBeUndefined(); expect(r.b.skus[0].cm1Pct).toBe(0.01)
     expect((await run(mkAdmin({ tabs: ['inventory:cost', 'inventory:sales'] }))).c).toBe(403)
   })
 })
@@ -60,7 +61,7 @@ describe('/api/demand-plan', () => {
     expect((await call(mkAdmin({ user: false }))).c).toBe(401)
     expect((await call(mkAdmin({ tabs: ['inventory'] }))).c).toBe(403)
     const ok = await call(mkAdmin({ tabs: ['inventory:demand'] })); expect(ok.c).toBe(200); expect(ok.b.skus[0].unitCost).toBeUndefined()
-    const adm = await call(mkAdmin({ isAdmin: true })); expect(adm.b.skus[0].cm2PerUnit).toBe(1)
+    const adm = await call(mkAdmin({ isAdmin: true })); expect(adm.b.skus[0].cm2PerUnit).toBeUndefined()
   })
   it('rejects a bad product slug', async () => { expect((await call(mkAdmin({ isAdmin: true }), { query: { part: 'history', product: '../x' } })).c).toBe(400) })
   it('permission map: its own key only', () => { expect(requirementFor('/api/demand-plan').specs).toEqual(['inventory:demand', 'inventory:demand:marketing']) })
