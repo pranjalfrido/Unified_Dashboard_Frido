@@ -21,6 +21,7 @@ const COLS = [
   { label: "UOM", key: "uom" },
   { label: "Status", key: "status", chip: true },
   { label: "Shipment", key: "shipment_id" },
+  { label: "Batch", key: "batch" },
   { label: "Mode", key: "mode" },
   { label: "Readiness", key: "readiness_date", date: true },
   { label: "Expected Arrival", key: "expected_arrival", date: true },

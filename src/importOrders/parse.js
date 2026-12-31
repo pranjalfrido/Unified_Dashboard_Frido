@@ -4,7 +4,9 @@
 // the text Excel shows (s: so PI / SKU / MBL numbers keep their leading zeros and are not turned
 // into 8.6E+10). Old-file columns that are not template fields are kept in `orig` for legacy_data.
 import * as XLSX from "xlsx";
-import { KINDS, headerMap, normHead } from "./schema.js";
+import { KINDS, headerMap, normHead, detectKind, ORDER_CALC_HEADERS } from "./schema.js";
+
+const CALC_NORMS = new Set(ORDER_CALC_HEADERS.map(normHead));
 
 // aoa / shown: arrays of rows (stored values / shown text). savedMaps: remembered header mappings.
 // overrides: { <normalised header>: field | "-" } chosen in the preview for unknown headers.
@@ -19,7 +21,7 @@ export function parseAoa(kind, aoa, shown = aoa, savedMaps = [], overrides = {})
     const keys = new Set((aoa[i] || []).map((h) => hm.get(normHead(h))));
     if (spec.keyFields.filter((k) => keys.has(k)).length >= 2) { hi = i; break; }
   }
-  if (hi < 0) return { headerLine: null, columns: [], rows: [], legacy: false, unknown: [] };
+  if (hi < 0) return { headerLine: null, columns: [], rows: [], legacy: false, unknown: [], ignored: [] };
 
   const used = new Set();
   const columns = (aoa[hi] || []).map((h, index) => {
@@ -31,6 +33,8 @@ export function parseAoa(kind, aoa, shown = aoa, savedMaps = [], overrides = {})
   });
   const unknown = columns.filter((c) => c.header && c.key == null).map((c) => ({ header: c.header, norm: c.norm }));
   const legacy = columns.some((c) => c.key === "~legacy");
+  // Shipped / Pending … in an Orders file: never read (worked out from shipments).
+  const ignored = kind === "orders" ? columns.filter((c) => c.header && CALC_NORMS.has(c.norm)).map((c) => c.header) : [];
 
   const rows = [];
   for (let i = hi + 1; i < aoa.length; i++) {
@@ -46,7 +50,7 @@ export function parseAoa(kind, aoa, shown = aoa, savedMaps = [], overrides = {})
     }
     if (any) rows.push({ line: i + 1, cells, orig });
   }
-  return { headerLine: hi + 1, columns, rows, legacy, unknown };
+  return { headerLine: hi + 1, columns, rows, legacy, unknown, ignored };
 }
 
 // The first sheet of an .xlsx / .csv as stored values and shown text.
@@ -72,7 +76,10 @@ export function readSheet(buffer, fileName = "") {
   return { aoa, shown };
 }
 
+// kind null = detect Orders or Shipments from the headers (the user can change it in the preview).
 export const readWorkbook = (kind, buffer, fileName, savedMaps, overrides) => {
   const { aoa, shown } = readSheet(buffer, fileName);
-  return parseAoa(kind, aoa, shown, savedMaps, overrides);
+  const detected = detectKind(aoa, savedMaps).kind;
+  const k = kind || detected;
+  return { ...parseAoa(k, aoa, shown, savedMaps, overrides), kind: k, detected };
 };

@@ -15,7 +15,7 @@ export const ALERTS = [
   { key: "missing_info", label: "Missing information", tone: "grey" },
 ];
 
-export const STATUSES = ["Under Production", "Readiness Overdue", "Ready", "Hold", "Closed", "Dispatch Planned", "In Transit", "Arrived", "BOE Filed", "Inwarded"];
+export const STATUSES = ["Under Production", "Readiness Overdue", "Ready", "Hold", "Closed", "Cancelled", "In Transit", "Arrived", "BOE Filed", "Inwarded"];
 
 export const alertCounts = (rows) => {
   const c = Object.fromEntries(ALERTS.map((a) => [a.key, 0]));
@@ -63,7 +63,7 @@ export const monthLabel = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleString(
 
 // Incoming Stock: one row per SKU (or description when there is no SKU yet). In Transit = shipment
 // lines not inwarded, by expected-arrival month ("Date not known" when there is none), including
-// items not on an order. Pending = order qty not shipped yet on Open lines (Hold, Closed and
+// items not on an order (cancelled shipments are left out). Pending = order qty not shipped yet on Open lines (Hold, Closed and
 // Cancelled lines are left out).
 export function incomingStock(rows) {
   const items = new Map();
@@ -78,7 +78,7 @@ export function incomingStock(rows) {
   for (const r of rows) {
     const qty = Number(r.qty) || 0;
     if (!qty) continue;
-    if (r.kind === "shipment" && r.status !== "Inwarded") {
+    if (r.kind === "shipment" && r.status !== "Inwarded" && r.status !== "Cancelled") {
       const it = get(r);
       if (r.expected_arrival) { const m = monthKey(r.expected_arrival); months.add(m); it.byMonth[m] = (it.byMonth[m] ?? 0) + qty; }
       else it.unknown += qty;

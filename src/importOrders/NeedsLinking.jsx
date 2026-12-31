@@ -107,7 +107,7 @@ export default function NeedsLinking({ flash, onChanged }) {
         <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
           <thead><tr>
             <th style={th("left", { width: 30 })}><input type="checkbox" aria-label="Tick all shown" checked={!!shown.length && shown.every((r) => sel.has(r.shipment_line_id))} onChange={(e) => setSel(e.target.checked ? new Set(shown.map((r) => r.shipment_line_id)) : new Set())} /></th>
-            {["Shipment", "Status", "Supplier", "SKU", "Product", "Category", "Qty", "PI / Order No. / Invoice on the row", "Link to order line"].map((h) => <th key={h} style={th(h === "Qty" ? "right" : "left")}>{h}</th>)}
+            {["Shipment", "Status", "Supplier", "SKU", "Product", "Category", "Qty", "PI / Batch / Order No. / Invoice on the row", "Link to order line"].map((h) => <th key={h} style={th(h === "Qty" ? "right" : "left")}>{h}</th>)}
           </tr></thead>
           <tbody>
             {!rows && <tr><td colSpan={10} style={{ padding: 24 }}><LoadingLine rows={3} label="Loading">Loading…</LoadingLine></td></tr>}
@@ -124,7 +124,7 @@ export default function NeedsLinking({ flash, onChanged }) {
                   <td style={{ ...td, maxWidth: 240 }}>{r.product_description}</td>
                   <td style={td}>{r.category}</td>
                   <td style={{ ...td, textAlign: "right", fontFamily: "monospace" }}>{fmtNum(r.dispatched_qty)} {r.uom}</td>
-                  <td style={{ ...td, fontSize: 12, color: C.t2 }}>{[r.link_pi_number, r.link_order_no && `Order ${r.link_order_no}`, r.invoice_no && `Inv ${r.invoice_no}`].filter(Boolean).join(" · ") || "—"}</td>
+                  <td style={{ ...td, fontSize: 12, color: C.t2 }}>{[r.link_pi_number, r.batch && `Batch ${r.batch}`, r.link_order_no && `Order ${r.link_order_no}`, r.invoice_no && `Inv ${r.invoice_no}`].filter(Boolean).join(" · ") || "—"}</td>
                   <td style={{ ...td, minWidth: 320 }}>
                     <div style={{ display: "flex", gap: 6 }}>
                       <select aria-label="Order line" value={pick[r.shipment_line_id] ?? ""} onChange={(e) => setPick((p) => ({ ...p, [r.shipment_line_id]: e.target.value }))}

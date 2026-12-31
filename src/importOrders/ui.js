@@ -22,7 +22,6 @@ export const STATUS_TONE = {
   Hold: { bg: "#F3F4F6", fg: "#374151" },
   Closed: { bg: "#F3F4F6", fg: "#6B7280" },
   Cancelled: { bg: "#F3F4F6", fg: "#6B7280" },
-  "Dispatch Planned": { bg: "#E0E7FF", fg: "#3730A3" },
   "In Transit": { bg: "#DBEAFE", fg: "#1E40AF" },
   Arrived: { bg: "#CFFAFE", fg: "#155E75" },
   "BOE Filed": { bg: "#EDE9FE", fg: "#5B21B6" },
@@ -51,6 +50,6 @@ export const fmtNum = (v, d = 2) => (v === "" || v == null || !Number.isFinite(N
 export const overlay = { position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 };
 export const modal = (w = 980) => ({ background: C.card, borderRadius: 12, width: `min(${w}px, 100%)`, maxHeight: "88vh", display: "flex", flexDirection: "column", boxShadow: "0 20px 60px rgba(0,0,0,.25)", border: `1px solid ${C.border}` });
 
-// Form label + input (PI actions, Ship this PI, Update shipment).
+// Form label + input (PI actions, shipment editor).
 export const field = { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: C.t2 };
 export const input = { fontSize: 12.5, padding: "6px 8px", border: `1px solid ${C.border}`, borderRadius: 6, background: C.card, color: C.t1, fontFamily: "inherit" };

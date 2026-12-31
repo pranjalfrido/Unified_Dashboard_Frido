@@ -1,13 +1,16 @@
 // Reading and cleaning upload files in the browser (section 6 cleaning rules, section 8 old files).
 // The last block runs the team's two real files when they are on this machine (IMPORT_ORDERS_FILES
 // = folder with import_orders_sample.xlsx and Import_orders_intransit.xlsx); it is skipped otherwise.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { parseDate, parseNum, fixGarbled, piKey, aliasKey, itemKey, skuBlank, parseList, supplierSimilarity, cleanFile, openQuestions } from "../clean.js";
 import { parseAoa, readWorkbook } from "../parse.js";
 import { freshDb, call, USERS } from "./pgHarness.js";
+
+// PGlite is slow to start on some machines: the first test builds the database.
+vi.setConfig({ testTimeout: 120000, hookTimeout: 180000 });
 
 describe("cell cleaning", () => {
   it("dates: day first; month first only when day first is impossible (with a warning); bad years blank", () => {
@@ -88,6 +91,10 @@ describe.skipIf(!FILES)("the team's real files (old format, first load)", () => 
     const read = (kind, f) => readWorkbook(kind, new Uint8Array(readFileSync(resolve(DIR, f))), f);
     const po = read("orders", "import_orders_sample.xlsx"), ps = read("shipments", "Import_orders_intransit.xlsx");
     expect(po.legacy && ps.legacy).toBe(true);
+    // One Upload button: the type is detected from the headers
+    expect(read(null, "import_orders_sample.xlsx").kind).toBe("orders");
+    expect(read(null, "Import_orders_intransit.xlsx").kind).toBe("shipments");
+    expect(po.ignored).toEqual(expect.arrayContaining(["Intransit"]));
     const co = cleanFile("orders", po, {}, { dups: { "*": "separate" } });
     expect(co.skipped.map((s) => s.line).sort((a, b) => a - b)).toEqual([65, 66, 331]);
     expect(openQuestions(co.questions)).toHaveLength(0);
@@ -109,5 +116,11 @@ describe.skipIf(!FILES)("the team's real files (old format, first load)", () => 
     expect(b).toMatchObject({ saved: true, summary: { errors: 0, added: cs.rows.length } });
     expect(b.summary.linked + b.summary.needs_linking + b.summary.not_on_order).toBe(cs.rows.length);
     expect((await call.shipments(db, U, cs.rows, { source: "upload", dry_run: true, suppliers: cs.suppliers })).summary).toMatchObject({ unchanged: cs.rows.length });
-  }, 120000);
+
+    // FSH26047 (register rows 388–394): Order 9 and Order 10 in one shipment with one BOE
+    const fsh = await call.shipmentDetail(db, U, "FSH26047");
+    expect(fsh.lines.length).toBe(cs.rows.filter((r) => r.shipment_id === "FSH26047").length);
+    expect(new Set(fsh.lines.map((l) => l.link_order_no))).toEqual(new Set(["9", "10"]));
+    expect(fsh.boes.map((b) => b.boe_no)).toEqual(["4978701"]);
+  }, 900000);
 });

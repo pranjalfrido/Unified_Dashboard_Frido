@@ -26,7 +26,15 @@ export const trackerRows = () => rpc("import_orders_tracker", {});
 export const needsLinking = () => rpc("import_orders_needs_linking");
 export const linkLines = (items) => rpc("import_orders_link", { p_items: items });
 export const piAction = (piNumbers, action, values = {}) => rpc("import_orders_pi_action", { p_pi_keys: piNumbers, p_action: action, p_values: values });
-export const updateShipment = (shipmentId, values, lastUpdatedAt, confirmStale = false) =>
-  rpc("import_orders_update_shipment", { p_shipment_id: shipmentId, p_values: values, p_last_updated_at: lastUpdatedAt ?? null, p_confirm_stale: confirmStale });
+// Create / Edit shipment (one form), Cancel / Restore, each PI's next batch number.
+export const saveShipment = (p) => rpc("import_orders_save_shipment", { p });
+export const shipmentAction = (shipmentId, action) => rpc("import_orders_shipment_action", { p_shipment_id: shipmentId, p_action: action });
+export const shipmentDetail = (shipmentId) => rpc("import_orders_shipment_detail", { p_shipment_id: shipmentId });
+export const nextBatches = (piNumbers) => rpc("import_orders_next_batches", { p_pi_keys: piNumbers });
+// "Shipped" on an order line: the shipments counted in it.
+export const orderLineShipments = (orderLineId) => rpc("import_orders_order_line_shipments", { p_order_line_id: orderLineId });
+// Saved uploads and Undo upload (confirm = go ahead although rows were changed afterwards).
+export const uploadsList = (limit = 50) => rpc("import_orders_uploads", { p_limit: limit });
+export const undoUpload = (uploadId, confirm = false) => rpc("import_orders_undo_upload", { p_upload_id: uploadId, p_confirm: confirm });
 export const nextShipmentId = () => rpc("import_orders_next_shipment_id");
 export const legacyCheck = () => rpc("import_orders_legacy_check");

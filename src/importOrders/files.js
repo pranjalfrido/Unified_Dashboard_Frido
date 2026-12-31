@@ -23,8 +23,8 @@ const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 const head = (bg, fg = "000000") => ({ font: { bold: true, color: { rgb: fg }, sz: 11 }, fill: { patternType: "solid", fgColor: { rgb: bg } } });
 const HEAD = {
-  template: { order: head("FFD600"), shipment: head("BFDBFE"), line: head("FDE68A") },
-  export: { order: head("1F5C4A", "FFFFFF"), shipment: head("1E40AF", "FFFFFF"), line: head("2F6F5E", "FFFFFF") },
+  template: { order: head("FFD600"), shipment: head("BFDBFE"), line: head("FDE68A"), boe: head("DDD6FE") },
+  export: { order: head("1F5C4A", "FFFFFF"), shipment: head("1E40AF", "FFFFFF"), line: head("2F6F5E", "FFFFFF"), boe: head("5B21B6", "FFFFFF") },
   extra: head("6B7280", "FFFFFF"),
   error: head("B91C1C", "FFFFFF"),
 };

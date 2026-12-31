@@ -4,8 +4,9 @@
 //
 // type: text · upper (text in capitals) · digits (only the digits are kept: "ORDER NO. 9" → 9) ·
 //       num · int · date · choice · bool
-// group: which part of the data the column belongs to (order / line, or shipment / line). The
-//        order (PI) and shipment columns are stored once and shown on every line.
+// group: which part of the data the column belongs to (order / line, or shipment / boe / line). The
+//        order (PI) and shipment columns are stored once and shown on every line. A shipment can carry
+//        several PIs and suppliers, so supplier, PI, batch and invoice belong to the line.
 
 export const CHOICES = {
   inco_term: ["EXW", "FCA", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"],
@@ -47,12 +48,12 @@ const ORDER_FIELDS = [
 
 const SHIPMENT_FIELDS = [
   f("shipment_id", "Shipment Id", "upper", "shipment", { req: true, w: 110, aliases: ["Shipemnt Id", "Shipment No", "Shipment"] }),
-  f("supplier_name", "Company Name", "text", "shipment", { req: true, w: 220, aliases: ["Vendor Name", "Vendor", "Supplier", "Supplier Name"] }),
+  f("supplier_name", "Company Name", "text", "line", { req: true, w: 220, aliases: ["Vendor Name", "Vendor", "Supplier", "Supplier Name"], desc: "The supplier of this line. One shipment can carry goods of several suppliers." }),
   f("link_pi_number", "PI Number", "text", "line", { w: 150, aliases: ["PI No", "PI"], desc: "Used to find the order line. 'XH20260522-FY8-3' (PI + batch) is understood." }),
+  f("batch", "Batch", "digits", "line", { w: 70, aliases: ["Batch No"], desc: "The batch of the PI. Only the digits are kept: BATCH NO. 2 → 2." }),
   f("link_order_no", "Order No.", "digits", "line", { w: 80, aliases: ["Order Number"] }),
   f("sku", "SKU", "upper", "line", { w: 150, aliases: ["SKU Code"] }),
   f("product_description", "Product Description", "text", "line", { w: 240, aliases: ["Description", "Product"] }),
-  f("batch", "Batch", "digits", "shipment", { w: 70, aliases: ["Batch No"] }),
   f("dispatched_qty", "Dispatched Qty", "num", "line", { w: 100, aliases: ["Qty", "Quantity"] }),
   f("uom", "UOM", "upper", "line", { w: 80, aliases: ["Unit"], choices: "uom" }),
   f("rate_usd", "Rate ($)", "num", "line", { w: 90, aliases: ["Rate", "Rate USD"] }),
@@ -63,9 +64,9 @@ const SHIPMENT_FIELDS = [
   f("actual_arrival_date", "Actual Arrival Date", "date", "shipment", { w: 130, aliases: ["Actual ETA"] }),
   f("mbl_no", "MBL No", "text", "shipment", { w: 130, aliases: ["MBL"] }),
   f("hbl_no", "HBL No", "text", "shipment", { w: 130, aliases: ["HBL"] }),
-  f("supplier_invoice_no", "Invoice No", "text", "shipment", { w: 140, aliases: ["Supplier Invoice No", "Invoice Number"] }),
-  f("boe_no", "BOE No", "text", "shipment", { w: 100 }),
-  f("boe_date", "BOE Date", "date", "shipment", { w: 130 }),
+  f("supplier_invoice_no", "Invoice No", "text", "line", { w: 140, aliases: ["Supplier Invoice No", "Invoice Number"] }),
+  f("boe_no", "BOE No", "text", "boe", { w: 100, desc: "One BOE for the whole shipment, or one per supplier. Several BOEs are added in the shipment editor." }),
+  f("boe_date", "BOE Date", "date", "boe", { w: 130 }),
   f("inward_date", "Inward Date", "date", "shipment", { w: 130, aliases: ["Factory Arrival Date"] }),
   f("inward_qty", "Inward Qty", "num", "line", { w: 90 }),
   f("forwarder", "Forwarder", "upper", "shipment", { w: 120 }),
@@ -77,13 +78,17 @@ const SHIPMENT_FIELDS = [
   f("port_of_loading", "Port of Loading", "upper", "shipment", { w: 120, aliases: ["POL"] }),
   f("port_of_discharge", "Port of Discharge", "upper", "shipment", { w: 120, aliases: ["POD"] }),
   f("inco_term", "Inco Term", "choice", "shipment", { w: 90, aliases: ["Incoterms", "Inco Terms"] }),
-  f("supplier_invoice_date", "Invoice Date", "date", "shipment", { w: 130 }),
-  f("line_no", "Line No.", "int", "line", { w: 70, desc: "Leave blank. 2, 3 … only when the same product is in one shipment more than once as separate lines." }),
+  f("supplier_invoice_date", "Invoice Date", "date", "line", { w: 130 }),
+  f("line_no", "Line No.", "int", "line", { w: 70, desc: "Leave blank. 2, 3 … only when the same product of the same PI and batch is in one shipment more than once as separate lines." }),
 ];
 
 // Old-file columns kept only in legacy_data (never typed into a field). Their presence marks the
 // file as an old file (first-time load rules, section 8 of the spec).
 const ORDER_LEGACY = ["S no", "Intransit", "Under production", "Total quote", "ETD (departure)", "ETA (arrival)", "Shipment Status"];
+// Worked out from shipments, never read from a file (Shipped and Pending are read-only on Orders).
+// The old file's Intransit / Under production stay in legacy_data only for the first-load check.
+export const ORDER_CALC_HEADERS = ["Shipped", "Shipped Qty", "Pending", "Pending Qty", "In Transit", "In Transit Qty", "Intransit",
+  "Under production", "Inwarded", "Inwarded Qty", "Closed Short", "Closed Short Qty", "Order Value ($)", "Supplier Delay (days)", "Needs info"];
 const SHIPMENT_LEGACY = [
   "Sr. no", "Status", "Invoice Value (USD)", "BL Date", "Inv Value USD", "Inv Value (INR)", "FCY", "Ex. Rate", "Ass. Value",
   "HS Code", "BCD(%)", "SWS", "AIDC", "CHCESS", "IGST", "ADD", "Freight (USD)", "Freight INR", "Insurance (INR)",
@@ -109,6 +114,7 @@ export const KINDS = {
     notes: [
       "One row per product in a PI. The PI's own columns (Order No., dates, supplier, payment) repeat on every row of that PI.",
       "Uploading a row that is already saved updates it. Rows missing from the file are never deleted.",
+      "Shipped, Pending and In Transit are worked out from shipments. Such columns in a file are ignored.",
       "A blank cell keeps the saved value. To clear a value, clear it in the dashboard grid.",
       "SKU NEW SKU (or blank) is fine: the line is saved with its description and gets the real SKU later.",
       "Dates: DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD or an Excel date.",
@@ -127,6 +133,7 @@ export const KINDS = {
     ],
     notes: [
       "One row per product in a shipment. The shipment's own columns (mode, dates, MBL, BOE, inward) repeat on every row of that shipment and are stored once.",
+      "One shipment can carry several PIs, batches and suppliers. Company Name, PI Number and Batch are per row.",
       "PI Number / Order No. are used to link the row to its order line. Rows that cannot be linked are saved as Needs linking.",
       "Spare parts, samples and moulds that are not on any order are fine: mark them Not on an order on the Needs Linking screen.",
       "Uploading a row that is already saved updates it. Rows missing from the file are never deleted. A blank cell keeps the saved value.",
@@ -146,6 +153,7 @@ export const normHead = (h) => String(h ?? "").toUpperCase().replace(/[^A-Z0-9]/
 export function headerMap(kind, savedMaps = []) {
   const spec = KINDS[kind];
   const m = new Map();
+  if (kind === "orders") for (const h of ORDER_CALC_HEADERS) m.set(normHead(h), "~calc");
   for (const h of spec.legacyHeaders) m.set(normHead(h), "~legacy");
   for (const fl of spec.fields) for (const a of [fl.label, ...(fl.aliases || [])]) m.set(normHead(a), fl.key);
   for (const k of EXPORT_EXTRA) m.set(normHead(k), k);
@@ -154,3 +162,20 @@ export function headerMap(kind, savedMaps = []) {
 }
 
 export const fieldOf = (kind, key) => KINDS[kind].fields.find((x) => x.key === key);
+
+// Which file is it? Scores each kind by how many of its columns the top 10 rows name; the columns
+// only one kind has (Order Qty / Payment Status vs Shipment Id / Dispatched Qty / MBL) decide.
+export function detectKind(aoa, savedMaps = []) {
+  const score = {};
+  for (const kind of Object.keys(KINDS)) {
+    const hm = headerMap(kind, savedMaps);
+    let best = 0;
+    for (let i = 0; i < Math.min(10, aoa.length); i++) {
+      const keys = new Set((aoa[i] || []).map((h) => hm.get(normHead(h))).filter((k) => k && !k.startsWith("~")));
+      const own = [...keys].filter((k) => !KINDS[kind === "orders" ? "shipments" : "orders"].fields.some((x) => x.key === k)).length;
+      best = Math.max(best, own * 3 + keys.size);
+    }
+    score[kind] = best;
+  }
+  return { kind: score.shipments > score.orders ? "shipments" : "orders", score };
+}

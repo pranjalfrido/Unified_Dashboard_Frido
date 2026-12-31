@@ -436,11 +436,15 @@ export function cleanFile(kind, parsed, ctx = {}, decisions = {}) {
     else if (ans?.startsWith("same:")) suppliersOut[k] = { same_as: ans.slice(5) };
   }
 
-  // 9. The same product twice in one PI / one shipment
+  // 9. The same product twice in one PI / one shipment. A shipment can carry several orders and
+  //    batches: the same SKU of two PIs (or two batches of one PI) is never a duplicate.
+  const orderRef = (v) => (v.link_pi_number ? piKey(v.link_pi_number)
+    : v.supplier_name && v.link_order_no ? `${aliasKey(v.supplier_name)}/${v.link_order_no}` : "");
   const groups = new Map();
   for (const r of rows) {
     const v = r.vals;
-    const parent = kind === "orders" ? piKey(v.pi_number) : piKey(v.shipment_id);
+    const parent = kind === "orders" ? piKey(v.pi_number)
+      : v.shipment_id ? [piKey(v.shipment_id), orderRef(v), v.batch ? `B${v.batch}` : ""].filter(Boolean).join(" / ") : "";
     const ik = itemKey(v.sku, v.product_description);
     if (!parent || !ik) continue;
     const g = `${parent}|${ik}|${v.line_no ?? ""}`;

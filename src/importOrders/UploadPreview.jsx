@@ -5,9 +5,12 @@
 // Unchanged, Warnings, Errors, plus every automatic fix and every skipped row. Errors block Save;
 // warnings do not. After an old register is saved, the calculated quantities are compared with the
 // old order sheet (section 8 of the spec).
+//
+// One Upload button for both files: the type (Orders / Shipments) is detected from the headers and
+// shown at the top; the user can change it. Every saved upload can be undone from Uploads.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X, Save, Download, RefreshCw, CheckCircle2 } from "lucide-react";
-import { KINDS } from "./schema.js";
+import { KINDS, detectKind } from "./schema.js";
 import { readSheet, parseAoa } from "./parse.js";
 import { cleanFile, openQuestions } from "./clean.js";
 import { getContext, saveHeaderMap, saveRows, legacyCheck } from "./api.js";
@@ -17,13 +20,18 @@ import { C, overlay, modal, ghostBtn, primaryBtn, disabled, banner, th, fmtNum }
 const EXTRA_LABELS = { supplier_id: "Company Name", order_line_id: "Linked order line", link_status: "Link", line_no: "Line No.", legacy_data: "Original file data" };
 const groupKey = (msg) => msg.replace(/"[^"]*"/g, "…").replace(/\([^)]*\)/g, "(…)").replace(/\b[A-Z0-9][A-Z0-9/.-]*\d[A-Z0-9/.-]*\b/g, "#").replace(/\d+(\.\d+)?/g, "#");
 
-export default function UploadPreview({ kind, file, onClose, onSaved }) {
-  const spec = KINDS[kind];
-  const labels = useMemo(() => ({ ...EXTRA_LABELS, ...Object.fromEntries(spec.fields.map((f) => [f.key, f.label])) }), [spec]);
+const NO_DECISIONS = { suppliers: {}, dups: {}, drags: {}, swaps: {} };
+
+export default function UploadPreview({ file, onClose, onSaved }) {
   const [sheet, setSheet] = useState(null);
   const [ctx, setCtx] = useState(null);
+  const [chosen, setChosen] = useState(null);
+  const detected = useMemo(() => (sheet && ctx ? detectKind(sheet.aoa, ctx.header_maps).kind : null), [sheet, ctx]);
+  const kind = chosen ?? detected ?? "orders";
+  const spec = KINDS[kind];
+  const labels = useMemo(() => ({ ...EXTRA_LABELS, ...Object.fromEntries(spec.fields.map((f) => [f.key, f.label])) }), [spec]);
   const [overrides, setOverrides] = useState({});
-  const [decisions, setDecisions] = useState({ suppliers: {}, dups: {}, drags: {}, swaps: {} });
+  const [decisions, setDecisions] = useState(NO_DECISIONS);
   // The check result belongs to one cleaned file: changing an answer makes it stale (shown as none).
   const [resultOf, setResultOf] = useState(null);
   const [busy, setBusy] = useState("");
@@ -40,6 +48,7 @@ export default function UploadPreview({ kind, file, onClose, onSaved }) {
     return () => { live = false; };
   }, [file]);
 
+  const changeKind = (k) => { setChosen(k); setOverrides({}); setDecisions(NO_DECISIONS); setTab(null); setErr(""); };
   const parsed = useMemo(() => (sheet && ctx ? parseAoa(kind, sheet.aoa, sheet.shown, ctx.header_maps, overrides) : null), [sheet, ctx, kind, overrides]);
   const cleaned = useMemo(() => (parsed && parsed.headerLine != null ? cleanFile(kind, parsed, ctx, decisions) : null), [parsed, ctx, kind, decisions]);
   const result = resultOf && resultOf.of === cleaned ? resultOf.res : null;
@@ -125,6 +134,14 @@ export default function UploadPreview({ kind, file, onClose, onSaved }) {
             <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>{report ? "Saved" : "Check before saving"} · {spec.label}</div>
             <div style={{ fontSize: 12, color: C.t3 }}>{file.name}{cleaned?.legacy ? " · old file: first-time load rules" : ""}</div>
           </div>
+          {!report && detected && (
+            <label style={{ marginLeft: 16, fontSize: 12.5, color: C.t2, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              File type
+              <select aria-label="File type" value={kind} disabled={!!busy} onChange={(e) => changeKind(e.target.value)} style={sel}>
+                {Object.values(KINDS).map((k) => <option key={k.kind} value={k.kind}>{k.label}{k.kind === detected ? " (detected)" : ""}</option>)}
+              </select>
+            </label>
+          )}
           <button onClick={onClose} aria-label="Close" style={{ ...ghostBtn, marginLeft: "auto", padding: 6 }}><X size={14} /></button>
         </div>
 
@@ -139,6 +156,12 @@ export default function UploadPreview({ kind, file, onClose, onSaved }) {
           {report ? <Report kind={kind} report={report} cleaned={cleaned} warnTypes={warnTypes} /> : cleaned && (
             <>
               <Summary cleaned={cleaned} parsed={parsed} result={result} />
+
+              {parsed.ignored.length > 0 && (
+                <div style={banner("warn")}>
+                  Ignored: {parsed.ignored.join(", ")}. Shipped, Pending and In Transit are worked out from the shipments, so these columns are not read.
+                </div>
+              )}
 
               {parsed.unknown.length > 0 && (
                 <Section title={`Columns not recognised (${parsed.unknown.length})`} note="Pick the field each column belongs to, or ignore it. Your choice is remembered for next time.">
@@ -356,12 +379,12 @@ function Report({ kind, report, cleaned, warnTypes }) {
   const s = res.summary;
   const lines = [
     ["Rows saved", s.rows], ["New lines", s.added], ["Updated", s.updated], ["Unchanged", s.unchanged],
-    ...(kind === "orders" ? [["PIs created", s.orders_added]] : [["Shipments created", s.shipments_added], ["Linked", s.linked], ["Needs linking", s.needs_linking]]),
+    ...(kind === "orders" ? [["PIs created", s.orders_added]] : [["Shipments created", s.shipments_added], ["BOEs added", s.boes_added], ["Linked", s.linked], ["Needs linking", s.needs_linking]]),
     ["Suppliers created", s.suppliers_added], ["Empty rows ignored", cleaned.empty], ["Rows skipped", cleaned.skipped.length],
   ];
   return (
     <div>
-      <div style={banner("ok")}><CheckCircle2 size={14} style={{ verticalAlign: -2 }} /> Saved. {s.added.toLocaleString("en-IN")} added, {s.updated.toLocaleString("en-IN")} updated, {s.unchanged.toLocaleString("en-IN")} unchanged.</div>
+      <div style={banner("ok")}><CheckCircle2 size={14} style={{ verticalAlign: -2 }} /> Saved. {s.added.toLocaleString("en-IN")} added, {s.updated.toLocaleString("en-IN")} updated, {s.unchanged.toLocaleString("en-IN")} unchanged.{res.upload_id ? " To take this upload back, use Uploads → Undo." : ""}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         {lines.map(([k, v]) => (
           <div key={k} style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 10px", minWidth: 100 }}>

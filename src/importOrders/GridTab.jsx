@@ -1,19 +1,20 @@
-// Orders tab and Shipments tab: search, Bulk Search, template, upload (with preview), export, and
-// the editable grid with one Save / Update. Every grid save goes through the same database
-// function as an upload (source 'grid': a cleared cell clears the value).
-// Orders: tick rows → Update Payment / Readiness, Hold, Close, Reopen for their PIs; Ship this PI.
-// Shipments: tick a row → Update shipment (one form for the whole shipment).
+// Orders tab and Shipments tab: search, Bulk Search, template, export, and the editable grid with
+// one Save / Update. Every grid save goes through the same database function as an upload (source
+// 'grid': a cleared cell clears the value). Upload is one button on the page (ImportOrdersPage).
+// Orders: tick rows → PI actions (payment, readiness, hold, close, reopen); Create shipment for the
+//         ticked PIs. Shipped / Pending are read-only (worked out from shipments); click Shipped
+//         to see the shipments behind it.
+// Shipments: tick a row → Edit shipment (details, BOEs, every line); Create shipment.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Save, RefreshCw, Search, ListPlus, FileSpreadsheet, Upload, Download, X, Ship, CreditCard, PencilLine } from "lucide-react";
+import { Plus, Save, RefreshCw, Search, ListPlus, FileSpreadsheet, Download, X, Ship, CreditCard, PencilLine } from "lucide-react";
 import { LoadingLine } from "../shell/Skeleton.jsx";
 import { KINDS, CHOICES } from "./schema.js";
 import { saveRows, searchRows } from "./api.js";
 import { downloadTemplate, exportRows } from "./files.js";
-import UploadPreview from "./UploadPreview.jsx";
 import BulkSearch from "./BulkSearch.jsx";
 import PiActions from "./PiActions.jsx";
-import ShipPiDialog from "./ShipPiDialog.jsx";
-import ShipmentForm from "./ShipmentForm.jsx";
+import ShipmentEditor from "./ShipmentEditor.jsx";
+import LineShipments from "./LineShipments.jsx";
 import { C, ghostBtn, primaryBtn, chipBtn, chipHot, disabled, banner, th, fmtNum } from "./ui.js";
 import { Chip } from "./Chip.jsx";
 
@@ -29,19 +30,18 @@ const isNewWithContent = (spec, r) => !r.orig && spec.fields.some((f) => String(
 const toSave = (f, v) => (v === "" ? null : f.type === "bool" ? (v === "Yes" ? "true" : v === "No" ? "false" : v) : v);
 const GROUP_LABEL = {
   orders: { order: "PI (same on every line of a PI)", line: "Product", calc: "Calculated" },
-  shipments: { shipment: "Shipment (same on every line of a shipment)", line: "Product", calc: "Calculated" },
+  shipments: { shipment: "Shipment (same on every line of a shipment)", line: "Line", boe: "BOE", calc: "Calculated" },
 };
 
-export default function GridTab({ kind, onDirtyChange, flash, onChanged }) {
+export default function GridTab({ kind, onDirtyChange, flash, onChanged, refreshKey = 0 }) {
   const spec = KINDS[kind];
   const [rows, setRows] = useState(null);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
   const [applied, setApplied] = useState({ query: "", list: null, notFound: [] });
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState(null); // bulk | upload {file} | pi | ship | shipment
+  const [dialog, setDialog] = useState(null); // bulk | pi | create {pis} | edit {shipmentId} | shipped {orderLineId}
   const [selected, setSelected] = useState(new Set());
-  const fileInput = useRef(null);
 
   const dirtyCount = useMemo(() => (rows || []).filter((r) => (r.orig && dirtyKeys(spec, r).length) || isNewWithContent(spec, r)).length, [rows, spec]);
   useEffect(() => { onDirtyChange?.(dirtyCount); }, [dirtyCount, onDirtyChange]);
@@ -51,6 +51,10 @@ export default function GridTab({ kind, onDirtyChange, flash, onChanged }) {
     (e) => { setRows([]); flash("error", `Couldn't load ${spec.label.toLowerCase()}: ${e.message}`); }), [kind, spec, flash]);
   const load = useCallback((a = applied) => { setRows(null); return fetchRows(a); }, [applied, fetchRows]);
   useEffect(() => { fetchRows({ query: "", list: null, notFound: [] }); }, [fetchRows]);
+  // Refetch after a save elsewhere on the page (upload, undo, shipment editor): no Realtime here.
+  const appliedRef = useRef(applied);
+  useEffect(() => { appliedRef.current = applied; }, [applied]);
+  useEffect(() => { if (refreshKey) fetchRows(appliedRef.current); }, [refreshKey, fetchRows]);
 
   const guard = () => !dirtyCount || window.confirm(`You have ${dirtyCount} unsaved row${dirtyCount === 1 ? "" : "s"}. Discard the changes?`);
   const runSearch = (a) => { if (guard()) load(a); };
@@ -103,18 +107,6 @@ export default function GridTab({ kind, onDirtyChange, flash, onChanged }) {
     } finally { setBusy(false); }
   };
 
-  // ── Upload ──
-  const onFile = (e) => {
-    const file = e.target.files?.[0];
-    if (fileInput.current) fileInput.current.value = "";
-    if (!file) return;
-    if (!/\.(xlsx|csv)$/i.test(file.name)) { flash("error", "Upload an .xlsx or .csv file."); return; }
-    if (!guard()) return;
-    const reader = new FileReader();
-    reader.onload = () => setDialog({ type: "upload", file: { name: file.name, buffer: new Uint8Array(reader.result) } });
-    reader.readAsArrayBuffer(file);
-  };
-
   // ── Export: every row matching the current search or bulk list ──
   const doExport = async (format) => {
     setBusy(true);
@@ -147,8 +139,6 @@ export default function GridTab({ kind, onDirtyChange, flash, onChanged }) {
         <button style={ghostBtn} onClick={() => setDialog({ type: "bulk" })}><ListPlus size={13} /> Bulk Search</button>
         <span style={{ flex: 1 }} />
         <button style={ghostBtn} onClick={() => downloadTemplate(kind)}><FileSpreadsheet size={13} /> Template</button>
-        <button style={disabled(ghostBtn, busy)} disabled={busy} onClick={() => fileInput.current?.click()}><Upload size={13} /> Upload</button>
-        <input ref={fileInput} type="file" accept=".xlsx,.csv" onChange={onFile} style={{ display: "none" }} aria-label={`Upload ${spec.label} file`} />
         <button style={disabled(ghostBtn, busy)} disabled={busy} onClick={() => doExport("csv")}><Download size={13} /> CSV</button>
         <button style={disabled(primaryBtn, busy)} disabled={busy} onClick={() => doExport("xlsx")}><Download size={13} /> Excel</button>
       </div>
@@ -168,11 +158,14 @@ export default function GridTab({ kind, onDirtyChange, flash, onChanged }) {
         {kind === "orders" && (
           <>
             <button style={disabled(chipBtn, !selPis.length)} disabled={!selPis.length} onClick={() => setDialog({ type: "pi" })}><CreditCard size={13} /> PI actions{selPis.length ? ` (${selPis.length} PI)` : ""}</button>
-            <button style={disabled(chipBtn, selPis.length !== 1)} disabled={selPis.length !== 1} onClick={() => setDialog({ type: "ship" })} title="Tick lines of one PI"><Ship size={13} /> Ship this PI</button>
+            <button style={disabled(chipBtn, !selPis.length)} disabled={!selPis.length} onClick={() => setDialog({ type: "create", pis: selPis })} title="Tick lines of one or more PIs"><Ship size={13} /> Create shipment{selPis.length ? ` (${selPis.length} PI)` : ""}</button>
           </>
         )}
         {kind === "shipments" && (
-          <button style={disabled(chipBtn, selShipments.length !== 1)} disabled={selShipments.length !== 1} onClick={() => setDialog({ type: "shipment" })} title="Tick a line of one shipment"><PencilLine size={13} /> Update shipment</button>
+          <>
+            <button style={disabled(chipBtn, selShipments.length !== 1)} disabled={selShipments.length !== 1} onClick={() => setDialog({ type: "edit", shipmentId: selShipments[0] })} title="Tick a line of one shipment"><PencilLine size={13} /> Edit shipment</button>
+            <button style={chipBtn} onClick={() => setDialog({ type: "create", pis: [] })}><Ship size={13} /> Create shipment</button>
+          </>
         )}
         <span style={{ fontSize: 11, color: C.t3, fontFamily: "monospace", marginLeft: 4 }}>
           {loading ? "loading…" : applied.list ? `${rows.length} rows` : `${rows.filter((r) => r.orig).length} of ${total.toLocaleString("en-IN")} rows${applied.query ? " (filtered)" : ""}${total > PAGE ? " · search or export for the rest" : ""}`}
@@ -226,7 +219,7 @@ export default function GridTab({ kind, onDirtyChange, flash, onChanged }) {
                     const cellDirty = dirty.has(f.key) || (isNew && String(r.vals[f.key] ?? "").trim() !== "");
                     const tdStyle = { padding: 0, borderBottom: "1px solid #F0ECE3", background: r.errors.length ? "#FEF2F2" : cellDirty ? "#FEF3C7" : C.card,
                       borderLeft: i && cols[i - 1].group !== f.group ? `2px solid ${C.border}` : undefined };
-                    if (!f.edit) return <td key={f.key} style={{ ...tdStyle, padding: "8px 12px", textAlign: f.type === "num" ? "right" : "left", fontFamily: f.type === "num" ? "monospace" : "inherit", color: C.t2, whiteSpace: "nowrap" }}><Calc f={f} row={r.orig} /></td>;
+                    if (!f.edit) return <td key={f.key} style={{ ...tdStyle, padding: "8px 12px", textAlign: f.type === "num" ? "right" : "left", fontFamily: f.type === "num" ? "monospace" : "inherit", color: C.t2, whiteSpace: "nowrap" }}><Calc f={f} row={r.orig} onShipped={() => r.orig && setDialog({ type: "shipped", orderLineId: r.orig.row_id })} /></td>;
                     return <td key={f.key} style={tdStyle}><Cell f={f} row={r} onChange={(v) => setCell(r._uid, f.key, v)} /></td>;
                   })}
                   <td style={{ padding: "0 4px", borderBottom: "1px solid #F0ECE3", textAlign: "center" }}>
@@ -249,24 +242,34 @@ export default function GridTab({ kind, onDirtyChange, flash, onChanged }) {
 
       <p style={{ fontSize: 11.5, color: C.t3, marginTop: 12, lineHeight: 1.6 }}>
         {kind === "orders"
-          ? <><strong style={{ color: C.t2 }}>One row per product in a PI.</strong> Changing a PI column (payment, dates, Order No.) on one line changes it for the whole PI. Grey readiness dates are calculated (order date + lead time); type a date to set it.</>
-          : <><strong style={{ color: C.t2 }}>One row per product in a shipment.</strong> Changing a shipment column (mode, dates, BOE, inward) on one line changes it for the whole shipment. Link rows to order lines on the Needs Linking tab.</>}
+          ? <><strong style={{ color: C.t2 }}>One row per product in a PI.</strong> Changing a PI column (payment, dates, Order No.) on one line changes it for the whole PI. Grey readiness dates are calculated (order date + lead time); type a date to set it. Shipped and Pending come from the shipments: click Shipped to see them.</>
+          : <><strong style={{ color: C.t2 }}>One row per product in a shipment.</strong> A shipment can carry several PIs, batches and suppliers. Changing a shipment column (mode, dates, inward) on one line changes it for the whole shipment; use Edit shipment for several BOEs. Link rows to order lines on the Needs Linking tab.</>}
         {" "}Rows missing from an upload are never deleted; a blank cell in a file keeps the saved value, a cell cleared here clears it.
         {" "}Unsaved cells are <span style={{ background: "#FEF3C7", padding: "0 4px", borderRadius: 3 }}>highlighted</span>.
       </p>
 
       <datalist id="io-uom">{CHOICES.uom.map((u) => <option key={u} value={u} />)}</datalist>
       {dialog?.type === "bulk" && <BulkSearch kind={kind} initial={applied.list || []} onClose={() => setDialog(null)} onSearch={(list) => { setDialog(null); runSearch({ query: "", list, notFound: [] }); }} />}
-      {dialog?.type === "upload" && <UploadPreview kind={kind} file={dialog.file} onClose={() => setDialog(null)} onSaved={afterChange} />}
       {dialog?.type === "pi" && <PiActions pis={selPis} onClose={() => setDialog(null)} onDone={(msg) => { setDialog(null); flash("ok", msg); afterChange(); }} />}
-      {dialog?.type === "ship" && <ShipPiDialog pi={selPis[0]} onClose={() => setDialog(null)} onDone={(msg) => { setDialog(null); flash("ok", msg); afterChange(); }} />}
-      {dialog?.type === "shipment" && <ShipmentForm row={selRows[0]} onClose={() => setDialog(null)} onDone={(msg) => { setDialog(null); flash("ok", msg); afterChange(); }} />}
+      {(dialog?.type === "create" || dialog?.type === "edit") && (
+        <ShipmentEditor key={dialog.shipmentId ?? "new"} mode={dialog.type} pis={dialog.pis} shipmentId={dialog.shipmentId} onClose={() => setDialog(null)}
+          onDone={(msg, tone = "ok") => { setDialog(null); flash(tone, msg); afterChange(); }} />
+      )}
+      {dialog?.type === "shipped" && <LineShipments orderLineId={dialog.orderLineId} onClose={() => setDialog(null)} onOpenShipment={(id) => setDialog({ type: "edit", shipmentId: id })} />}
     </>
   );
 }
 
-function Calc({ f, row }) {
+function Calc({ f, row, onShipped }) {
   const v = row?.[f.key];
+  if (f.key === "shipped_qty" && row) {
+    return (
+      <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+        {row.waiting_link > 0 && <span title={`${row.waiting_link} shipment line(s) of this supplier and order number are waiting to be linked`} style={{ fontSize: 10.5, fontFamily: "inherit", background: "#FEF3C7", color: "#92400E", borderRadius: 999, padding: "1px 6px" }}>{row.waiting_link} waiting</span>}
+        <button onClick={onShipped} title="See the shipments" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: C.accent, textDecoration: "underline dotted", fontFamily: "monospace", fontSize: "inherit" }}>{fmtNum(v ?? 0)}</button>
+      </span>
+    );
+  }
   if (f.type === "list") return (v || []).length ? <span style={{ color: "#92400E", fontSize: 11.5 }}>{v.join(", ")}</span> : null;
   if (f.key === "order_value" && row && row.rate_usd == null) return <span style={{ color: "#92400E", fontFamily: "inherit" }}>Rate missing</span>;
   if (f.key === "pending_status" || f.key === "status" || f.key === "link_status") return <Chip value={v} />;

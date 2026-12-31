@@ -45,7 +45,9 @@ const SUPABASE_STUBS = `
 `;
 
 // extraSkus: more SKUs for the SKU master (the real-file tests load every SKU in the files).
-export async function freshDb({ extraSkus = [] } = {}) {
+// The migrated database is built once per SKU list and each test gets a clone (starting PGlite is slow).
+const templates = new Map();
+async function build(extraSkus) {
   const db = new PGlite();
   await db.exec(SUPABASE_STUBS);
   if (extraSkus.length) {
@@ -55,6 +57,11 @@ export async function freshDb({ extraSkus = [] } = {}) {
     await db.exec(sql(`scripts/sql/import-orders/${f}`));
   }
   return db;
+}
+export async function freshDb({ extraSkus = [] } = {}) {
+  const key = extraSkus.join(",");
+  if (!templates.has(key)) templates.set(key, build(extraSkus));
+  return (await templates.get(key)).clone();
 }
 
 // Run fn as a signed-in user (role authenticated, auth.uid() = that user); back to the
@@ -76,8 +83,14 @@ export const call = {
   shipments: (db, uid, rows, opts = {}) => fn("import_orders_save_shipments", ["jsonb", "jsonb"])(db, uid, rows, { dry_run: false, ...opts }),
   link: fn("import_orders_link", ["jsonb"]),
   piAction: fn("import_orders_pi_action", ["text[]", "text", "jsonb"]),
-  updateShipment: fn("import_orders_update_shipment", ["text", "jsonb", "text", "boolean"]),
+  saveShipment: fn("import_orders_save_shipment", ["jsonb"]),
+  shipmentAction: fn("import_orders_shipment_action", ["text", "text"]),
+  shipmentDetail: fn("import_orders_shipment_detail", ["text"]),
+  lineShipments: fn("import_orders_order_line_shipments", ["uuid"]),
   nextShipmentId: fn("import_orders_next_shipment_id", []),
+  nextBatches: fn("import_orders_next_batches", ["text[]"]),
+  undo: fn("import_orders_undo_upload", ["uuid", "boolean"]),
+  uploads: fn("import_orders_uploads", ["int"]),
   context: fn("import_orders_context", []),
   orderRows: fn("import_orders_order_rows", ["text", "text[]", "int"]),
   shipmentRows: fn("import_orders_shipment_rows", ["text", "text[]", "int"]),

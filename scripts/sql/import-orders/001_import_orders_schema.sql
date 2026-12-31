@@ -9,9 +9,21 @@
 --   import_orders              PI (supplier order confirmation) pi_key
 --   import_order_lines         product in a PI                 import_order_id + item_key + line_no
 --   import_shipments           shipment (FSH26001…)            shipment_id
---   import_shipment_lines      product line in a shipment      import_shipment_id + item_key + line_no
+--   import_shipment_lines      product, per batch, per order,  import_shipment_id + order_ref + batch
+--                              inside a shipment               + item_key + line_no
+--   import_shipment_boes       BOE of a shipment               import_shipment_id + boe_no
 --   import_header_maps         remembered header → field map   kind + header_key
---   import_orders_history      every insert/update of the above (append-only)
+--   import_uploads             one upload (for Undo upload)
+--   import_orders_history      every insert/update/delete of the above (append-only)
+--
+-- Orders and shipments are many-to-many: one order line ships in many batches / shipments, and
+-- one shipment carries lines of many orders and suppliers. Supplier, batch and invoice therefore
+-- live on the shipment line; the shipment holds only what is typed once (mode, dates, inward …).
+--
+-- Views (security_invoker, so they follow the tables' row access):
+--   import_shipment_status     status of each shipment
+--   import_order_line_totals   shipped / in transit / inwarded / pending / closed short per order
+--                              line, calculated live from shipment lines (never stored)
 --
 -- Same access model as the v1 preview and the CN module: Import Orders users can SELECT; nothing
 -- can INSERT/UPDATE/DELETE directly. All writes go through SECURITY DEFINER functions, one
@@ -27,6 +39,8 @@
 --              sku is NULL and item_key = 'DESC:' || normalised description
 --   alias_key  supplier name uppercase, letters and digits only
 --   supplier_order_no, batch: digits only
+--   order_ref  what the shipment file said about the order, kept after linking: the PI key, else
+--              supplier alias_key || '/' || order no, else ''
 
 -- ── Access ───────────────────────────────────────────────────────────────────
 
@@ -118,8 +132,6 @@ CREATE INDEX IF NOT EXISTS import_order_lines_sku ON public.import_order_lines (
 CREATE TABLE IF NOT EXISTS public.import_shipments (
   id                     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   shipment_id            text NOT NULL UNIQUE CHECK (shipment_id = upper(btrim(shipment_id)) AND shipment_id <> ''),
-  supplier_id            uuid REFERENCES public.import_suppliers (id) ON DELETE RESTRICT,  -- NULL only on old rows with no vendor
-  batch                  text CHECK (batch ~ '^[0-9]+$'),
   mode                   text CHECK (mode IN ('Sea','Air','Road','Courier')),
   load_type              text,          -- LCL / FCL / 1 X 20 …
   port_of_loading        text,
@@ -131,14 +143,11 @@ CREATE TABLE IF NOT EXISTS public.import_shipments (
   actual_arrival_date    date,
   mbl_no                 text,
   hbl_no                 text,
-  supplier_invoice_no    text,
-  supplier_invoice_date  date,
-  boe_no                 text,
-  boe_date               date,
   inward_date            date,          -- the register's FACTORY ARRIVAL DATE
   forwarder              text,
   cha                    text,
   warehouse              text,
+  is_cancelled           boolean NOT NULL DEFAULT false,   -- a cancelled shipment counts for nothing
   is_legacy              boolean NOT NULL DEFAULT false,   -- grouped from old register rows (OLD-… ids)
   legacy_status          text CHECK (legacy_status IN ('CLOSED','INTRANSIT')),  -- the register's Status; used by the status rules
   legacy_data            jsonb,
@@ -146,14 +155,16 @@ CREATE TABLE IF NOT EXISTS public.import_shipments (
   updated_at             timestamptz NOT NULL DEFAULT now(),
   updated_by             uuid
 );
-CREATE INDEX IF NOT EXISTS import_shipments_boe ON public.import_shipments (boe_no);
 
--- ── Shipment lines (one per product line in a shipment) ──────────────────────
+-- ── Shipment lines (one per product, per batch, per order, in a shipment) ─────
 
 CREATE TABLE IF NOT EXISTS public.import_shipment_lines (
   id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   import_shipment_id   uuid NOT NULL REFERENCES public.import_shipments (id) ON DELETE RESTRICT,
   order_line_id        uuid REFERENCES public.import_order_lines (id) ON DELETE RESTRICT,
+  supplier_id          uuid REFERENCES public.import_suppliers (id) ON DELETE RESTRICT,  -- NULL only on old rows with no vendor
+  order_ref            text NOT NULL DEFAULT '',
+  batch                text NOT NULL DEFAULT '' CHECK (batch = '' OR batch ~ '^[0-9]+$'),
   sku                  text,
   product_description  text,
   item_key             text NOT NULL,
@@ -163,20 +174,37 @@ CREATE TABLE IF NOT EXISTS public.import_shipment_lines (
   uom                  text,
   rate_usd             numeric(14,4) CHECK (rate_usd >= 0),
   inward_qty           numeric(14,3) CHECK (inward_qty >= 0),
-  link_pi_number       text,           -- PI / invoice / order no. typed on the row: used to find the order line
+  supplier_invoice_no  text,
+  supplier_invoice_date date,
+  link_pi_number       text,           -- PI / order no. typed on the row: used to find the order line
   link_order_no        text,
-  link_invoice_no      text,
   link_status          text NOT NULL DEFAULT 'Needs linking' CHECK (link_status IN ('Linked','Needs linking','Not on an order')),
   legacy_data          jsonb,
   created_at           timestamptz NOT NULL DEFAULT now(),
   updated_at           timestamptz NOT NULL DEFAULT now(),
   updated_by           uuid,
-  CONSTRAINT import_shipment_lines_key UNIQUE (import_shipment_id, item_key, line_no),
+  CONSTRAINT import_shipment_lines_key UNIQUE (import_shipment_id, order_ref, batch, item_key, line_no),
   CONSTRAINT import_shipment_lines_link CHECK ((link_status = 'Linked') = (order_line_id IS NOT NULL)),
   CONSTRAINT import_shipment_lines_item CHECK (sku IS NOT NULL OR btrim(coalesce(product_description,'')) <> '')
 );
 CREATE INDEX IF NOT EXISTS import_shipment_lines_order_line ON public.import_shipment_lines (order_line_id);
 CREATE INDEX IF NOT EXISTS import_shipment_lines_sku ON public.import_shipment_lines (sku);
+CREATE INDEX IF NOT EXISTS import_shipment_lines_supplier ON public.import_shipment_lines (supplier_id);
+
+-- ── BOEs (one by default; more only when suppliers clear separately) ─────────
+
+CREATE TABLE IF NOT EXISTS public.import_shipment_boes (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  import_shipment_id  uuid NOT NULL REFERENCES public.import_shipments (id) ON DELETE RESTRICT,
+  supplier_id         uuid REFERENCES public.import_suppliers (id) ON DELETE RESTRICT,  -- NULL = the whole shipment
+  boe_no              text NOT NULL CHECK (btrim(boe_no) <> ''),
+  boe_date            date,             -- set = filed
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  updated_by          uuid,
+  CONSTRAINT import_shipment_boes_key UNIQUE (import_shipment_id, boe_no)
+);
+CREATE INDEX IF NOT EXISTS import_shipment_boes_no ON public.import_shipment_boes (boe_no);
 
 -- ── Remembered header mappings ("map this unknown header to a field") ────────
 
@@ -190,6 +218,20 @@ CREATE TABLE IF NOT EXISTS public.import_header_maps (
   PRIMARY KEY (kind, header_key)
 );
 
+-- ── Uploads (one row per saved upload; Undo upload restores from history) ─────
+
+CREATE TABLE IF NOT EXISTS public.import_uploads (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind        text NOT NULL CHECK (kind IN ('orders','shipments')),
+  file_name   text,
+  summary     jsonb,
+  created_by  uuid,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  undone_at   timestamptz,
+  undone_by   uuid,
+  undo_result jsonb
+);
+
 -- ── History ──────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS public.import_orders_history (
@@ -197,13 +239,16 @@ CREATE TABLE IF NOT EXISTS public.import_orders_history (
   table_name  text NOT NULL,
   row_id      uuid,                  -- NULL for tables keyed by text (aliases, header maps)
   old_data    jsonb,                 -- NULL for an insert
-  new_data    jsonb NOT NULL,
-  source      text NOT NULL CHECK (source IN ('upload','grid','bulk action')),
+  new_data    jsonb,                 -- NULL for a delete (Undo upload, a line removed in Edit shipment)
+  source      text NOT NULL CHECK (source IN ('upload','grid','bulk action','undo')),
   file_name   text,
+  upload_id   uuid,                  -- the upload that made this change (Undo upload)
   changed_by  uuid,
-  changed_at  timestamptz NOT NULL DEFAULT now()
+  changed_at  timestamptz NOT NULL DEFAULT now(),
+  CHECK (old_data IS NOT NULL OR new_data IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS import_orders_history_row ON public.import_orders_history (table_name, row_id, changed_at DESC);
+CREATE INDEX IF NOT EXISTS import_orders_history_upload ON public.import_orders_history (upload_id) WHERE upload_id IS NOT NULL;
 
 -- ── Triggers ─────────────────────────────────────────────────────────────────
 -- The save functions set import_orders.source / import_orders.file_name for their transaction.
@@ -236,12 +281,13 @@ BEGIN
   IF src IS NULL THEN
     RAISE EXCEPTION 'Import Orders tables are written only through the save functions';
   END IF;
-  BEGIN rid := (to_jsonb(NEW)->>'id')::uuid; EXCEPTION WHEN others THEN rid := NULL; END;
-  INSERT INTO public.import_orders_history (table_name, row_id, old_data, new_data, source, file_name, changed_by)
+  BEGIN rid := (to_jsonb(CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END)->>'id')::uuid; EXCEPTION WHEN others THEN rid := NULL; END;
+  INSERT INTO public.import_orders_history (table_name, row_id, old_data, new_data, source, file_name, upload_id, changed_by)
   VALUES (TG_TABLE_NAME, rid,
-          CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) END,
-          to_jsonb(NEW), src,
+          CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN to_jsonb(OLD) END,
+          CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END, src,
           nullif(current_setting('import_orders.file_name', true), ''),
+          nullif(current_setting('import_orders.upload_id', true), '')::uuid,
           auth.uid());
   RETURN NULL;
 END $$;
@@ -250,11 +296,11 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['import_suppliers','import_supplier_aliases','import_orders','import_order_lines',
-                           'import_shipments','import_shipment_lines','import_header_maps'] LOOP
+                           'import_shipments','import_shipment_lines','import_shipment_boes','import_header_maps'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_touch', t);
     EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.import_orders_touch()', t || '_touch', t);
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_log', t);
-    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.import_orders_log()', t || '_log', t);
+    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.import_orders_log()', t || '_log', t);
   END LOOP;
 END $$;
 
@@ -268,7 +314,8 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['import_suppliers','import_supplier_aliases','import_orders','import_order_lines',
-                           'import_shipments','import_shipment_lines','import_header_maps','import_orders_history'] LOOP
+                           'import_shipments','import_shipment_lines','import_shipment_boes','import_header_maps',
+                           'import_uploads','import_orders_history'] LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
     EXECUTE format('GRANT SELECT ON public.%I TO authenticated', t);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
@@ -276,3 +323,58 @@ BEGIN
     EXECUTE format('CREATE POLICY import_orders_read ON public.%I FOR SELECT USING (public.import_orders_can_use())', t);
   END LOOP;
 END $$;
+
+-- ── Calculated views (security_invoker: the reader's own row access applies) ──
+-- Shipment status, first match wins: Cancelled; inward date or old status CLOSED = Inwarded;
+-- every BOE filed (has a date) and every supplier in the shipment covered by a BOE = BOE Filed;
+-- actual arrival date = Arrived; otherwise In Transit.
+CREATE OR REPLACE VIEW public.import_shipment_status WITH (security_invoker = true) AS
+SELECT s.id AS import_shipment_id,
+       CASE WHEN s.is_cancelled THEN 'Cancelled'
+            WHEN s.inward_date IS NOT NULL OR s.legacy_status = 'CLOSED' THEN 'Inwarded'
+            WHEN b.n > 0 AND b.undated = 0
+                 AND (b.whole > 0 OR NOT EXISTS (
+                       SELECT 1 FROM public.import_shipment_lines sl
+                        WHERE sl.import_shipment_id = s.id AND sl.supplier_id IS NOT NULL
+                          AND NOT EXISTS (SELECT 1 FROM public.import_shipment_boes x
+                                           WHERE x.import_shipment_id = s.id AND x.supplier_id = sl.supplier_id))) THEN 'BOE Filed'
+            WHEN s.actual_arrival_date IS NOT NULL THEN 'Arrived'
+            ELSE 'In Transit' END AS status,
+       coalesce(s.actual_arrival_date, s.est_arrival_date) AS expected_arrival,
+       coalesce(b.n, 0) AS boe_count,
+       coalesce(b.n - b.undated, 0) AS boes_filed
+  FROM public.import_shipments s
+  LEFT JOIN (SELECT import_shipment_id, count(*) n, count(*) FILTER (WHERE boe_date IS NULL) undated,
+                    count(*) FILTER (WHERE supplier_id IS NULL) whole
+               FROM public.import_shipment_boes GROUP BY import_shipment_id) b ON b.import_shipment_id = s.id;
+
+-- Per order line, from linked shipment lines only (cancelled shipments count for nothing):
+--   shipped     sum of dispatched qty, all batches and shipments (counts as soon as it is saved)
+--   in transit  dispatched qty on shipments not inwarded
+--   inwarded    inward qty (else dispatched qty) on inwarded shipments
+--   pending     order qty − shipped; 0 when the line is Closed or Cancelled
+--   closed short  Closed lines only: order qty − shipped
+CREATE OR REPLACE VIEW public.import_order_line_totals WITH (security_invoker = true) AS
+SELECT l.id AS order_line_id,
+       coalesce(t.shipped, 0) AS shipped_qty,
+       coalesce(t.in_transit, 0) AS in_transit_qty,
+       coalesce(t.inwarded, 0) AS inwarded_qty,
+       CASE WHEN l.line_state IN ('Closed', 'Cancelled') THEN 0
+            WHEN l.order_qty IS NULL THEN NULL
+            ELSE greatest(l.order_qty - coalesce(t.shipped, 0), 0) END AS pending_qty,
+       CASE WHEN l.line_state = 'Closed' AND l.order_qty IS NOT NULL THEN greatest(l.order_qty - coalesce(t.shipped, 0), 0) END AS closed_short_qty,
+       coalesce(t.shipments, 0) AS shipment_count
+  FROM public.import_order_lines l
+  LEFT JOIN (
+    SELECT sl.order_line_id,
+           sum(sl.dispatched_qty) AS shipped,
+           coalesce(sum(sl.dispatched_qty) FILTER (WHERE st.status <> 'Inwarded'), 0) AS in_transit,
+           coalesce(sum(coalesce(sl.inward_qty, sl.dispatched_qty)) FILTER (WHERE st.status = 'Inwarded'), 0) AS inwarded,
+           count(DISTINCT sl.import_shipment_id) AS shipments
+      FROM public.import_shipment_lines sl
+      JOIN public.import_shipment_status st ON st.import_shipment_id = sl.import_shipment_id
+     WHERE sl.order_line_id IS NOT NULL AND st.status <> 'Cancelled'
+     GROUP BY sl.order_line_id) t ON t.order_line_id = l.id;
+
+REVOKE ALL ON public.import_shipment_status, public.import_order_line_totals FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.import_shipment_status, public.import_order_line_totals TO authenticated;
