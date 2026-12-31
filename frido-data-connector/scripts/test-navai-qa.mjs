@@ -59,5 +59,10 @@ ok(cl.length === 2 && cl[0].key === 'false_unavailable · agent' && cl[0].n === 
 ok(pathOf({ status: 200, model: 'claude-sonnet-4-6' }) === 'agent' && pathOf({ status: 200, fast: true }) === 'lane' && pathOf({ status: 200, denied: true }) === 'refusal' && pathOf({ status: 500 }) === 'error', '6b answer path');
 ok(ROLES.restricted.isAdmin === false && ROLES.restricted.tabs.includes('inventory') && !ROLES.restricted.tabs.some(t => /pnl|ads|logistics/.test(t)), '6c restricted = Sales + Inventory only');
 
+// question bank
+const fsx = await import('node:fs');
+const bank = JSON.parse(fsx.readFileSync(new URL('./navai-qa-bank.json', import.meta.url), 'utf8'));
+ok(bank.length >= 20 && bank.every(c => c.id && c.turns.length && ['admin', 'restricted'].includes(c.role)) && !bank.some(c => c.turns.some(q => /\[(?:id|phone|email)\]|@|\b\d{10}\b/.test(q))), '7a question bank from QA failures: masked, no placeholders / contacts', bank.length);
+ok(/navai-qa-bank\.json/.test(fsx.readFileSync(new URL('./navai-qa.mjs', import.meta.url), 'utf8')), '7b the runner replays the bank with --simulate / --bank');
 console.log(bad ? `\ntest-navai-qa: ${bad} of ${n} FAILED` : `\ntest-navai-qa: all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

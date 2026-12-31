@@ -30,7 +30,7 @@ const CAP_INR = Number(arg('cap', 1000)), INR = Number(arg('inr', 88)), LABEL = 
 const CONC = Number(arg('concurrency', 3)), MAXC = Number(arg('max-convs', 1e9)), REVERY = Number(arg('restricted-every', 4));
 const OUTDIR = 'C:\\temp\\navai-qa', REPORT = String(arg('report', 'C:\\temp\\NAVAI_QA_REPORT.md'));
 const key = process.env.CONNECTOR_API_KEY;
-if (!base || !key) { console.error('usage: node --env-file=.env navai-qa.mjs --url <base> [--replay] [--simulate] [--feedback] [--cap 1000]  (needs CONNECTOR_API_KEY)'); process.exit(2); }
+if (!arg('rejudge') && (!base || !key)) { console.error('usage: node --env-file=.env navai-qa.mjs --url <base> [--replay] [--simulate] [--feedback] [--cap 1000]  (needs CONNECTOR_API_KEY)'); process.exit(2); }
 fs.mkdirSync(OUTDIR, { recursive: true });
 const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 const JUDGE = 'claude-haiku-5-5';
@@ -47,7 +47,10 @@ if (arg('rerun')) {
   const all = [...byConv.values()], failed = all.filter(c => c.min < FAIL_BELOW), passed = all.filter(c => c.min >= FAIL_BELOW);
   convs = [...failed, ...passed.slice(0, Number(arg('control', failed.length)))];
 } else {
-  const seeds = arg('simulate') || arg('replay') ? SEEDS : [];
+  // question bank (scripts/navai-qa-bank.json): the conversations that failed in earlier runs (masked), replayed every time
+  const bankFile = new URL('./navai-qa-bank.json', import.meta.url);
+  const bank = (arg('simulate') || arg('bank')) && fs.existsSync(bankFile) ? JSON.parse(fs.readFileSync(bankFile, 'utf8')) : [];
+  const seeds = arg('simulate') || arg('replay') ? [...SEEDS, ...bank] : bank;
   const sim = arg('simulate') ? simulateConversations(Number(arg('sim', 300))) : [];
   const rep = arg('replay') ? replayConversations(logs.filter(e => e.jsonPayload?.question)) : [];
   const fb = arg('feedback') ? feedbackConversations(logs) : [];
@@ -60,6 +63,8 @@ if (arg('rerun')) {
 convs = convs.slice(0, MAXC);
 console.log(`${convs.length} conversations (${convs.reduce((s, c) => s + c.turns.length, 0)} turns) → ${base} · cap ₹${CAP_INR}`);
 
+// ── --rejudge <results.json>: score saved answers again (same rubric as a new run; no /chat call, judge cost only) ──
+const REJ = arg('rejudge') ? readJson(String(arg('rejudge'))) : null;
 // ── run ──
 let spentUsd = 0, serverSpentUsd = 0, judgeUsd = 0, stopped = null, liveMonthUsd = null;
 const capUsd = CAP_INR / INR;
@@ -117,7 +122,24 @@ async function worker() {
   }
 }
 const t0 = Date.now();
-await Promise.all(Array.from({ length: CONC }, worker));
+if (REJ) {
+  convs.length = 0; queue.length = 0;
+  for (const c of REJ.convs) doneConvs.push(c);
+  const byConv = new Map();
+  for (const r of REJ.turns) { const k = `${r.conv}|${r.role}`; if (!byConv.has(k)) byConv.set(k, []); byConv.get(k).push(r); }
+  const lists = [...byConv.values()].map(l => l.sort((a, b) => a.turn - b.turn));
+  await Promise.all(Array.from({ length: Math.max(CONC, 6) }, async () => {
+    for (let l; (l = lists.shift());) {
+      let prevHead = '';
+      for (const r of l) {
+        const j = await judge({ role: r.role, prior: r.prior, question: r.q, text: r.answer, codeTags: r.codeTags, prevHead });
+        turns.push({ ...r, judge: j, score: turnScore(j, r.codeTags) });
+        prevHead = String(r.answer || '').split('\n').filter(x => x.trim()).slice(0, 2).join(' / ').slice(0, 300);
+      }
+    }
+  }));
+  serverSpentUsd = 0;
+} else await Promise.all(Array.from({ length: CONC }, worker));
 const mins = ((Date.now() - t0) / 60e3).toFixed(1);
 
 // ── results + report ──
