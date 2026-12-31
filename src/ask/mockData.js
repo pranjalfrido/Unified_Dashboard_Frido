@@ -69,6 +69,7 @@ export async function sendMessage(conversationMessages, callerToken, onStatus) {
     tableKeys: Array.isArray(data.tableKeys) ? data.tableKeys : null,
     followUps: normFollowUps(data.followUps), // suggested next questions (chips): [{ label, q }]
     files: Array.isArray(data.files) && data.files.length ? data.files : null, // made by a tool (the Excel of the liquidation analysis); not saved in history
+    chart: data.chart && data.chart.type === 'line' && Array.isArray(data.chart.x) ? data.chart : null, // trend chart (connector NAVAI_CHARTS=1)
   };
 }
 
