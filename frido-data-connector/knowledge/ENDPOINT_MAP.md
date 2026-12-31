@@ -331,3 +331,6 @@ Privacy: phone → last 4, email → first letter + domain, address → city + p
 
 ## Understanding layer (connector only, `lib/understand`, 31 Dec 2026; flag `NAVAI_UNDERSTAND=1`, default off)
 Runs only after every lane has declined. Reads Hinglish / Devanagari / typos / short forms (PCP, S&D, DRR, MTD, LY…) into one structured reading; greetings, thanks and "help" get a menu built from the person's own tabs; an unsure product / cost gets ONE numbered clarifying question; a defaulted or medium reading adds "Reading this as: …". Named sale periods come from `knowledge/business_calendar.json` (editable). `NAVAI_UNDERSTAND_AI=1` adds a small-model backup reader (≤ ₹0.50 per use, validated, logged as target `understanding`).
+
+## Analyst mode (connector only, `lib/analyst`, 31 Dec 2026; flag `NAVAI_ANALYST=1`, default off)
+After every lane: seasonality, fastest growth / decline by channel, "why did X slow", trends, weekday vs weekend, ad spend vs sales, out-of-stock days are computed in code from permission-checked daily series (Sales grid / product rows, Ads file, Inventory history); each answer ends "Analysis · <method> · Source: …". Series a person cannot open are never read; a "why" names the tab that would add more. Not connected yet (agent answers as today): P&L monthly, returns by reason, logistics per courier, tickets.

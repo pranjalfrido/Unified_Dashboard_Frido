@@ -82,6 +82,9 @@ import { contextUserTexts } from './lib/chatContext.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
+import { understand } from './lib/understand/index.js';
+import { analystOn, analystTask, runAnalyst } from './lib/analyst/engine.js';
+import { makeProviders, analystCap } from './lib/analyst/providers.js';
 import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
@@ -1049,9 +1052,11 @@ async function handleChat(req, res, inject = null) {
     // Understanding layer (phase 1, NAVAI_UNDERSTAND=1 only; lib/understand/step.js): runs only after every lane above has
     // declined. Non-data messages (greeting / thanks / help / unclear) get a reply built from this person's tabs, an unsure
     // reading gets ONE clarifying question, and a medium-confidence reading adds "Reading this as: ..." to the agent's answer.
+    let uReading = null;
     if (understandOn() && !flow && !isAcknowledgement(lastUserMsg)) {
       const uCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
       const u = await understandStep(lastUserMsg, { user, history: priorUserTexts, priorText: prevUserMsg || null, names: intentNames, catalog: uCatalog && uCatalog !== TIMED_OUT ? uCatalog : null, client: anthropic, model: HAIKU, channel: user.channel || 'dashboard' });
+      uReading = u.reading || null;
       if (u.ai?.usage) await trackUsage({ model: HAIKU, inputTokens: u.ai.usage.input_tokens || 0, outputTokens: u.ai.usage.output_tokens || 0, user }).catch(() => {});
       if (u.refuse) {
         log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, areas: u.refuse.areas, channel: user.channel || 'dashboard', via: 'understanding' });
@@ -1066,6 +1071,38 @@ async function handleChat(req, res, inject = null) {
         return;
       }
       if (u.line) conv.readingLine = u.line;
+    }
+    // Analyst mode (phase 2, NAVAI_ANALYST=1 only; lib/analyst): an open-ended question no lane answered ("is slipper demand
+    // seasonal?", "why did Myntra slow in Nov") is answered in code from permission-checked series; what it cannot cover goes to
+    // the agent below with the analyst cost tier (₹100; ₹200 heavy for admins / founders).
+    if (analystOn() && !flow && !isAcknowledgement(lastUserMsg) && analystTask(lastUserMsg)) {
+      const at0 = Date.now();
+      const aCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const cat = aCatalog && aCatalog !== TIMED_OUT ? aCatalog : null;
+      const reading = uReading || understand(lastUserMsg, { history: priorUserTexts, names: intentNames, catalog: cat });
+      const providers = makeProviders({
+        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { s: 'DATE', e: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PW_MAX_BYTES, jobTimeoutMs: 25000 }))[0],
+        grid: () => currentGrid(),
+        fetchAds: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { rows: f.ads.adsDailyByCategory } : null; },
+        catalog: cat,
+      });
+      out.status('Analysing the daily series');
+      let an = null;
+      try { an = await withDeadline(runAnalyst(lastUserMsg, { user, reading, today: istDates().today, providers }), B.left() - 1500); } catch (e) { an = { declined: `error: ${String(e?.message || e).slice(0, 80)}` }; }
+      if (an === TIMED_OUT) an = { declined: 'timeout' };
+      log({ user: user.email, role: user.role, target: 'chat_analyst', allowed: !an?.refused, mode: 'analyst', task: an?.meta?.task || analystTask(lastUserMsg), series: an?.meta?.series || null, declined: an?.declined || null, ms: Date.now() - at0, inr: 0, channel: user.channel || 'dashboard' });
+      if (an?.refused) {
+        sendMeta = { path: 'gate', denied: true };
+        out.send(200, { text: an.refused.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
+        return;
+      }
+      if (an?.text) {
+        sendMeta = { path: 'analyst' };
+        conv.meta = { path: 'analyst', kind: an.meta.task };
+        out.send(200, { text: an.text, waText: an.waText, sql: null, model: null, tableKeys: [], fast: true });
+        return;
+      }
+      conv.analystCap = analystCap(user, { heavy: /\b(?:deep|detailed|full) analysis\b/i.test(lastUserMsg) });
     }
     const choice = chooseModel(lastUserMsg, lastAttached);
     const model = choice.model;
@@ -1351,7 +1388,8 @@ ${last.content}`;
       let lastStop = '';
       const reuse = new Map();
       // cost cap per answer (lib/answerCost.js): ₹30 by default; when it trips, no more tools and a short answer
-      const CL = costLimits(process.env);
+      const CL0 = costLimits(process.env);
+      const CL = conv.analystCap ? { ...CL0, capInr: Math.max(CL0.capInr, conv.analystCap) } : CL0;
       let costCapped = null;    // null | 'cost' | 'tools'
       let toolCalls = 0;
       let capNoted = false;
