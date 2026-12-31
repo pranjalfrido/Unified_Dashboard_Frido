@@ -11,6 +11,7 @@ import { aiRead, mergeAi, needsAi, aiCostInr, aiEnabled, AI_MAX_INR } from '../l
 import { nonDataReply, examplesFor } from '../lib/understand/replies.js';
 import { mask, learn, shouldLearn } from '../lib/understand/learn.js';
 import { understandStep, understandOn, withReadingLine } from '../lib/understand/step.js';
+import { set2 } from './understand-set-2.mjs';
 
 let n = 0, bad = 0;
 const ok = (c, name, extra = '') => { n++; if (!c) { bad++; console.log(`FAIL ${name}${extra ? ` :: ${String(extra).slice(0, 500)}` : ''}`); } };
@@ -122,6 +123,8 @@ const H = [
   ['products above 1.5 cr sales last month', { amounts: [15000000] }], ['orders above 20k value', { amounts: [20000] }], ['15 L ad spend', { amounts: [1500000] }],
 ];
 for (const [q, want] of H) cases.push({ q, lang: want.language || (/[\u0900-\u097F]/.test(q) ? 'hindi' : 'en_or_hinglish'), want });
+// part 2 (item c, 31 Dec 2026): 240+ phrasings in new sentence shapes (scripts/understand-set-2.mjs)
+cases.push(...set2());
 
 // ── 3. score ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const fieldScore = { total: 0, right: 0 }, byField = {}, byLang = {}, misses = [];
@@ -150,7 +153,7 @@ console.log(`understanding: ${cases.length} phrasings, ${fieldScore.total} field
 console.log('by field:', Object.entries(byField).map(([f, x]) => `${f} ${pct(x)}% (${x.total})`).join(' · '));
 console.log('by language:', Object.entries(byLang).map(([f, x]) => `${f} ${pct(x)}% (${x.total})`).join(' · '));
 if (misses.length) console.log('misreadings:\n  ' + misses.slice(0, 40).join('\n  '));
-ok(cases.length >= 200, '3a at least 200 phrasings', cases.length);
+ok(cases.length >= 500, '3a at least 500 phrasings', cases.length);
 ok(fieldScore.right / fieldScore.total >= 0.97, '3b ≥ 97% field accuracy overall', pct(fieldScore));
 for (const [lang, x] of Object.entries(byLang)) ok(x.right / x.total >= 0.97, `3c ≥ 97% for ${lang}`, pct(x));
 if (process.env.WRITE_SAMPLE) {
