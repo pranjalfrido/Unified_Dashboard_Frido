@@ -185,13 +185,20 @@ export async function moreAnalysis({ fam, task, question, reading, user, today, 
       const r = s.rows[0];
       const list = (r.monthly || []).filter(x => x[key] != null).map(x => ({ k: String(x.month).slice(0, 7), v: x[key] })).sort((a, b) => a.k.localeCompare(b.k));
       if (list.length < 3) return { declined: 'fewer than 3 months of returns to see a trend' };
-      const first = list[0], last = list[list.length - 1];
-      const reasons = (r.reasons || []).slice().sort((a, b) => b.count - a.count).slice(0, 3);
-      const tot = (r.reasons || []).reduce((t, x) => t + x.count, 0);
-      const lines = [`D2C ${label}: ${Math.abs(last.v - first.v) < 0.5 ? 'flat' : last.v > first.v ? 'up' : 'down'} ${pp(last.v - first.v)} — ${pc(first.v)} in ${monthName(first.k)} → ${pc(last.v)} in ${monthName(last.k)}.`, '', ...list.map(x => `${monthName(x.k)}: ${pc(x.v)}`)];
+      // whole months only in the headline: the current month (to date, returns still maturing) and a first month the period
+      // starts inside are listed but marked
+      const partOf = x => (x.k === today.slice(0, 7) || x.k === y.slice(0, 7) && monthEnd(x.k) > y ? 'month to date, still maturing' : x.k === start.slice(0, 7) && start.slice(8) !== '01' ? `from ${short(start)} only` : null);
+      const whole = list.filter(x => !partOf(x));
+      if (whole.length < 2) return { declined: 'fewer than 2 whole months of returns to see a trend' };
+      const first = whole[0], last = whole[whole.length - 1];
+      const merged = new Map();
+      for (const x of r.reasons || []) { const name = String(x.reason || '').trim().replace(/\.+$/, ''); if (!name) continue; const k = name.toLowerCase(); const o = merged.get(k) || { reason: name, count: 0 }; o.count += Number(x.count) || 0; merged.set(k, o); }
+      const reasons = [...merged.values()].sort((a, b) => b.count - a.count).slice(0, 3);
+      const tot = [...merged.values()].reduce((t, x) => t + x.count, 0);
+      const lines = [`D2C ${label}: ${Math.abs(last.v - first.v) < 0.5 ? 'flat' : last.v > first.v ? 'up' : 'down'} ${pp(last.v - first.v)} — ${pc(first.v)} in ${monthName(first.k)} → ${pc(last.v)} in ${monthName(last.k)} (whole months).`, '', ...list.map(x => `${monthName(x.k)}: ${pc(x.v)}${partOf(x) ? ` (${partOf(x)})` : ''}`)];
       if (reasons.length && tot) lines.push('', `Top return reasons: ${reasons.map(x => `${x.reason} ${((x.count / tot) * 100).toFixed(0)}%`).join(' · ')}.`);
-      lines.push('', 'The latest 15 days are still maturing (returns keep coming in).');
-      return { text: lines.join('\n'), method: `monthly ${label} from Return Analysis (actual statuses, D2C)`, numbers: { list, reasons }, used: ['returns'] };
+      lines.push('', 'The latest 15 days are still maturing (returns keep coming in); the headline compares whole months only.');
+      return { text: lines.join('\n'), method: `monthly ${label} from Return Analysis (actual statuses, D2C); headline from whole months`, numbers: { list, whole: whole.map(x => x.k), reasons }, used: ['returns'] };
     }
     // growth_rank by category: cur vs prev period (same length)
     const cur = reading.period ? { start: reading.period.start, end: reading.period.end > y ? y : reading.period.end } : { start: addDay(y, -29), end: y };
@@ -254,15 +261,20 @@ export async function moreAnalysis({ fam, task, question, reading, user, today, 
     const r = s.rows[0];
     const list = (r.weeks || []).filter(x => x.k >= weekOf(start)).sort((a, b) => a.k.localeCompare(b.k));
     if (list.length < 3) return { declined: 'fewer than 3 weeks of tickets to see a trend' };
+    // whole Mon–Sun weeks only in the headline: a first week the period starts inside and a last week not over yet are part weeks
+    const daysIn = k => { const a = k < start ? start : k, b = addDay(k, 6) > end ? end : addDay(k, 6); return Math.round((Date.parse(b) - Date.parse(a)) / DAY) + 1; };
+    const whole = list.filter(x => daysIn(x.k) === 7);
+    if (whole.length < 2) return { declined: 'fewer than 2 whole weeks of tickets to see a trend' };
     const topic = new Map(); for (const x of r.topics || []) topic.set(x.topic, (topic.get(x.topic) || 0) + x.n);
     topic.delete('(blank)'); topic.delete('');   // no disposition: not a topic, not in the shares
     const tot = [...topic.values()].reduce((a, b) => a + b, 0);
-    const tops = [...topic.entries()].filter(([t]) => t && t !== '(blank)').sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const first = list[0], last = list[list.length - 1];
-    const lines = [`Support interactions: ${first.n.toLocaleString('en-IN')} in the week of ${short(first.k)} → ${last.n.toLocaleString('en-IN')} in the week of ${short(last.k)}.`, '', ...list.map(x => `Week of ${short(x.k)}: ${x.n.toLocaleString('en-IN')}`)];
+    const tops = [...topic.entries()].filter(([t]) => t && t !== '(blank)').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, v]) => [String(t).trim().replace(/\.+$/, ''), v]);
+    const first = whole[0], last = whole[whole.length - 1];
+    const lines = [`Support interactions: ${first.n.toLocaleString('en-IN')} in the week of ${short(first.k)} → ${last.n.toLocaleString('en-IN')} in the week of ${short(last.k)} (whole weeks).`, '', ...list.map(x => `Week of ${short(x.k)}: ${x.n.toLocaleString('en-IN')}${daysIn(x.k) < 7 ? ` (part week: ${daysIn(x.k)} days)` : ''}`)];
     if (tops.length && tot) lines.push('', `Top topics: ${tops.map(([t, v]) => `${t} ${((v / tot) * 100).toFixed(0)}%`).join(' · ')}.`);
     if ((reading.products || []).length || (reading.categories || []).length) lines.push('', 'Support tickets are not split by product on the Customer Support page, so these are all tickets.');
-    return { text: lines.join('\n'), method: 'weekly interactions (all channels) and dispositions from the Customer Support page', numbers: { list, topics: tops }, used: ['tickets'] };
+    if (whole.length < list.length) lines.push('', 'Part weeks are listed but not used in the headline (they hold fewer days).');
+    return { text: lines.join('\n'), method: 'weekly interactions (all channels) and dispositions from the Customer Support page; headline from whole weeks', numbers: { list, whole: whole.map(x => x.k), topics: tops }, used: ['tickets'] };
   }
   return { declined: 'not built' };
 }

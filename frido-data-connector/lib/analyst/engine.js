@@ -349,7 +349,8 @@ export async function runAnalyst(question, { user, reading, today, providers = {
   if (res.declined) return res;
   const source = [...used].map(id => SERIES[id].label).join(' + ');
   const tail = `Analysis · ${res.method} · Source: ${source}`;
-  const covers = (reading.products || []).length > 1 ? `Covers ${reading.products.length} products: ${reading.products.slice(0, 8).join(', ')}${reading.products.length > 8 ? ` and ${reading.products.length - 8} more` : ''}.` : '';
+  // product-level series only (sales / stock): a tickets / logistics / returns / P&L channel answer is not per product
+  const covers = ['sales', 'stock'].includes(fam) && (reading.products || []).length > 1 ? `Covers ${reading.products.length} products: ${reading.products.slice(0, 8).join(', ')}${reading.products.length > 8 ? ` and ${reading.products.length - 8} more` : ''}.` : '';
   if (covers) res.text = res.text.replace(/\n/, `\n${covers}\n`);
   const text = `${res.text}\n\n_${tail}_`;
   const waLines = res.text.split('\n').filter(Boolean);

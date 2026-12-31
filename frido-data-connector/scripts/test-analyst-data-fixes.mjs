@@ -180,6 +180,32 @@ const waitIdle = async () => { for (let i = 0; i < 100 && _pnlLoading().length; 
   ok(d?.declined && /closed weeks/.test(d.declined), '3c no closed weeks → declined (no headline from open weeks)', JSON.stringify(d));
 }
 
+// ── 4. tickets / returns headlines from whole periods (canary 00193-bug: "7,979 in the week of 2 Nov → 8,162 in the week of
+//      28 Dec" compared two part weeks; returns ended on the month to date; "Comfort Issue" listed twice; "Covers 18 products")
+{
+  const wk = [['2026-11-02', 7979], ['2026-11-09', 15440], ['2026-11-16', 15032], ['2026-11-23', 14015], ['2026-11-30', 18929], ['2026-12-07', 19513], ['2026-12-14', 14195], ['2026-12-21', 15387], ['2026-12-28', 8162]];
+  const monthly = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map((m, i) => ({ month: m, totalReturnPct: [16.8, 20, 20.4, 19.7, 21.1, 22.4, 21.8, 19, 19.1, 19.5, 21.4, 16.6][i] }));
+  const providers = makeMoreProviders({ getSummary, pnlTabs: pnlTabsFor(admin), rowsFor, channelValues, fetch: async ep => (
+    ep === 'customer-support' ? { tickets: wk.map(([b, n]) => ({ bucket: b, ch: 'All', interactions: n })), dispositions: [{ bucket: '2026-12-07', dispo: 'Order Status Query.', n: 18 }, { bucket: '2026-12-07', dispo: 'Exchange.', n: 17 }] }
+    : ep === 'return-analysis' ? { kpis: {}, monthlyTable: monthly, returnReasons: [{ reason: 'Comfort Issue', count: 100 }, { reason: 'Comfort Issue', count: 70 }, { reason: 'Not as expected', count: 60 }, { reason: 'comfort issue.', count: 5 }], categoryTable: [] } : null) });
+  const go = q => { process.env.NAVAI_ANALYST_DATA = '1'; _clearAnalystMemo(); _clearSeriesCache(); return runAnalyst(q, { user: admin, reading: U(q), today, providers, now: now.getTime() }); };
+  const t = await go('support tickets trend last 8 weeks');
+  ok(t?.text && /^Support interactions: 15,440 in the week of 9 Nov → 15,387 in the week of 21 Dec \(whole weeks\)\./.test(t.text), '4a tickets headline from whole weeks (not the part weeks 7,979 → 8,162)', t?.text || JSON.stringify(t));
+  ok(/^Week of 2 Nov: 7,979 \(part week: \d days\)$/m.test(t.text) && /^Week of 28 Dec: 8,162 \(part week: 3 days\)$/m.test(t.text) && /Part weeks are listed but not used in the headline/.test(t.text), '4a part weeks marked with their days', t?.text);
+  process.env.NAVAI_ANALYST_DATA = '1'; _clearAnalystMemo(); _clearSeriesCache();
+  const rd = { ...U('support tickets trend last 8 weeks'), products: ['Knee Support', 'Lumbar Support Belt', 'Arch Support Insoles'] };
+  const tp = await runAnalyst('support tickets trend last 8 weeks', { user: admin, reading: rd, today, providers, now: now.getTime() });
+  ok(tp?.text && !/Covers \d+ products/.test(tp.text) && /Support tickets are not split by product/.test(tp.text), '4a "support" matched 3 products: no "Covers N products" line, says tickets are not per product', tp?.text || JSON.stringify(tp));
+  ok(/Top topics: Order Status Query 51% · Exchange 49%\./.test(t.text), '4a topic names without trailing dots', t?.text);
+  const r = await go('D2C return % trend this year');
+  ok(r?.text && /^D2C Return %: up \+4\.6 pp — 16\.8% in Jan 2026 → 21\.4% in Nov 2026 \(whole months\)\./.test(r.text), '4b returns headline ends on the last whole month (Nov), not Dec to date', r?.text || JSON.stringify(r));
+  ok(/^Dec 2026: 16\.6% \(month to date, still maturing\)$/m.test(r.text) && /the headline compares whole months only/.test(r.text), '4b current month marked "month to date, still maturing"', r?.text);
+  ok(/Top return reasons: Comfort Issue 74% · Not as expected 26%\./.test(r.text) && (r.text.match(/Comfort Issue/g) || []).length === 1, '4b the same reason is merged (case / trailing dot), listed once', r?.text);
+  // a sales answer still names the products it covers
+  const src0 = fs.readFileSync(new URL('../lib/analyst/engine.js', import.meta.url), 'utf8');
+  ok(/const covers = \['sales', 'stock'\]\.includes\(fam\) && /.test(src0), '4c "Covers N products" only on sales / stock answers');
+}
+
 // ── server / prefetch wiring ─────────────────────────────────────────────────────────────────────────────────────────────
 {
   const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
