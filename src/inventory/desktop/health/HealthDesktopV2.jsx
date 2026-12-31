@@ -1,4 +1,3 @@
-import CapView from '../../../shell/CapView.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, Seg, Tile, Group, SplitBox, Stands, ExportMenu, Chips, Info, QuickPills } from '../shared/ivKit.jsx'
 import { TabControls } from '../frame/InventoryFrameV2.jsx'
@@ -19,8 +18,8 @@ import { notForSaleText } from '../../notForSale.js'
 
 // Inventory Health, new desktop layout. Every number comes from the same derived values the old page uses (passed in as `m` by
 // InventoryHealthPage.jsx): this file only lays them out. Nothing here fetches except the OOS file the OOS view already reads.
-const SORT_KEYS = ['category', 'subCategory', 'sku', 'rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSale', 'doi', 'stockStatus', 'websiteStatus']
-const SHORT = { category: 'Category', subCategory: 'Sub-category', sku: 'Product ID', rtdInvt: 'RTD', rawInvt: 'RAW', rawBlockedInvt: 'Blocked', totalInvt: 'Total', avgSale: 'Avg sale', doi: 'DOI', stockStatus: 'Status', websiteStatus: 'Website' }
+const SORT_KEYS = ['category', 'subCategory', 'sku', 'rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSaleAll', 'avgSale', 'bestWindowSale', 'doi', 'stockStatus', 'websiteStatus']
+const SHORT = { category: 'Category', subCategory: 'Sub-category', sku: 'Product ID', rtdInvt: 'RTD', rawInvt: 'RAW', rawBlockedInvt: 'Blocked', totalInvt: 'Total', avgSaleAll: 'Avg sale', avgSale: 'D2C avg', bestWindowSale: 'Best window', doi: 'DOI', stockStatus: 'Status', websiteStatus: 'Website' }
 const doiBand = d => (d == null ? '' : d <= 2 ? 'Critical' : d <= 15 ? 'Low' : d <= 45 ? 'Sufficient' : 'Excess')
 const dd = v => (v === '—' || v == null || v === '' ? '—' : `${v}d`)
 const BAD = new Set(['Out of Stock', 'Critical'])
@@ -108,8 +107,8 @@ function WarehouseCards({ locations, filters }) {
 
 // ── Inventory detail ──────────────────────────────────────────────────────────────────────────────────────────────────
 function DetailCard({ m }) {
-  const { data, filters, setFilters, regularSkus, rawSkus, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays } = m
-  const [hidden, setHidden] = useState(() => new Set())
+  const { data, filters, setFilters, regularSkus, rawSkus, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, DEFAULT_HIDDEN_COLS, saleAll, fmtDays } = m
+  const [hidden, setHidden] = useState(() => new Set(DEFAULT_HIDDEN_COLS))
   const baseOrder = DEFAULT_COL_ORDER.filter(k => SORT_KEYS.includes(k))
   const [order, setOrder] = useState(baseOrder)
   const [dragKey, setDragKey] = useState(null)
@@ -146,8 +145,12 @@ function DetailCard({ m }) {
   // has no inner scroll box. Row height is fixed (34 px); an expanded SKU adds its location rows (30 px each).
   // Only the first 50 rows are drawn; "Show 50 more" adds 50. Search, filters and status chips act on the full list, and Export uses the full list.
   // New layout: the card shows the first 10 rows; View all opens the whole list in a window (search / filters / status chips act on the full list, Export uses it).
-  const shownSkus = useMemo(() => detailSkus.slice(0, 10), [detailSkus])
+  // "View all" expands the same table in place: the box keeps its fixed height (.iv-dscroll) and scrolls, so there is no popup.
+  const [showAll, setShowAll] = useState(false)
+  const shownSkus = useMemo(() => (showAll ? detailSkus : detailSkus.slice(0, 10)), [detailSkus, showAll])
+  const more = detailSkus.length > 10
   const tblRef = useRef(null)
+  useEffect(() => { const el = tblRef.current && tblRef.current.closest('.iv-dscroll'); if (el && !showAll) el.scrollTop = 0 }, [showAll])
   const [win, setWin] = useState({ s: 0, e: 80 })
   const exIdx = expandedSku == null ? -1 : shownSkus.findIndex(s => s.skuKey === expandedSku)
   const exExtra = exIdx < 0 ? 0 : (Math.max(1, regularLocations(shownSkus[exIdx]).filter(l => l.totalInvt > 0 || l.avgSale > 0).length)) * 30
@@ -177,7 +180,7 @@ function DetailCard({ m }) {
   const wS = Math.min(win.s, shownSkus.length), wE = Math.min(Math.max(win.e, wS), shownSkus.length)
   const topH = wS * 34 + (exIdx >= 0 && exIdx < wS ? exExtra : 0)
   const botH = (shownSkus.length - wE) * 34 + (exIdx >= wE ? exExtra : 0)
-  const WID0 = { category: 9, subCategory: 21, sku: 14, rtdInvt: 7, rawInvt: 8, rawBlockedInvt: 8, totalInvt: 8, avgSale: 10, doi: 7, stockStatus: 11, websiteStatus: 9 }
+  const WID0 = { category: 9, subCategory: 21, sku: 14, rtdInvt: 7, rawInvt: 8, rawBlockedInvt: 8, totalInvt: 8, avgSaleAll: 10, avgSale: 10, bestWindowSale: 10, doi: 7, stockStatus: 11, websiteStatus: 9 }
   const WID = { ...WID0, ...wOver }
   const widSum = cols.reduce((a, k) => a + (WID[k] || 8), 0) || 1
   const cell = (s, k) => {
@@ -189,7 +192,9 @@ function DetailCard({ m }) {
       case 'rawInvt': return fmtInt(s.rawInvt)
       case 'rawBlockedInvt': return fmtInt(s.rawBlockedInvt)
       case 'totalInvt': return <b>{fmtInt(s.totalInvt)}</b>
+      case 'avgSaleAll': return <span title="All channels (B2C + B2B + PO) per day. DOI divides by this.">{fmtInt(saleAll(s))}</span>
       case 'avgSale': return fmtInt(s.avgSale)
+      case 'bestWindowSale': return <span title="Best average per day over any 7+ day run in the last 90 days, all channels">{s.bestWindowSale == null ? '—' : fmtInt(s.bestWindowSale)}</span>
       case 'doi': return <b>{dd(fmtDays(s.doi))}</b>
       case 'stockStatus': return <StatusLabel s={s.stockStatus} />
       case 'websiteStatus': return <WebChip status={s.websiteStatus} stock={s.stockStatus} />
@@ -203,11 +208,12 @@ function DetailCard({ m }) {
     if (k === 'rawInvt') return fmtInt(tableTotals.rawInvt)
     if (k === 'rawBlockedInvt') return fmtInt(tableTotals.rawBlockedInvt)
     if (k === 'totalInvt') return fmtInt(tableTotals.totalInvt)
+    if (k === 'avgSaleAll') return fmtInt(tableTotals.avgSaleAll)
     if (k === 'avgSale') return fmtInt(tableTotals.avgSale)
     if (k === 'doi') return dd(fmtDays(tableTotals.doi))
     return null
   }
-  const isNum = k => ['rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSale', 'doi'].includes(k)
+  const isNum = k => ['rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSaleAll', 'avgSale', 'bestWindowSale', 'doi'].includes(k)
   const detailTbl = limited => (
         <div className={limited ? 'iv-dscroll' : undefined}>
         <table className="iv-tbl iv-dtl" ref={limited ? tblRef : null}>
@@ -242,6 +248,7 @@ function DetailCard({ m }) {
                       else if (k === 'rawInvt') v = fmtInt(l.rawInvt)
                       else if (k === 'rawBlockedInvt') v = fmtInt(l.rawBlockedInvt)
                       else if (k === 'totalInvt') v = <b>{fmtInt(l.totalInvt)}</b>
+                      else if (k === 'avgSaleAll') v = fmtInt(l.avgSaleAll ?? l.avgSale)
                       else if (k === 'avgSale') v = fmtInt(l.avgSale)
                       else if (k === 'doi') v = <b>{dd(fmtDays(l.doi))}</b>
                       else if (k === 'stockStatus') v = <StatusLabel s={l.stockStatus} />
@@ -267,9 +274,15 @@ function DetailCard({ m }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
         <QuickPills label="Stock status" value={stValue} options={stOptions} onChange={v => setFilters(f => ({ ...f, stockStatus: v === '__all' ? [] : [v] }))} />
         {rtdOpts.length > 0 && <QuickPills label="RTD level" value={rtdValue} options={[['__all', 'RTD level: all'], ...rtdOpts.map(o => [o, o])]} onChange={v => setFilters(f => ({ ...f, rtdLevel: v === '__all' ? [] : [v] }))} />}
-        <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set()); setOrder(baseOrder); setWOver({}) }} labels={labels} />
+        <ColumnsMenu order={order} hidden={hidden} toggle={toggleCol} reset={() => { setHidden(new Set(DEFAULT_HIDDEN_COLS)); setOrder(baseOrder); setWOver({}) }} labels={labels} />
       </div>
-      <CapView total={detailSkus.length} topN={10} noun="SKUs" title="Inventory detail" sub="Click a SKU to see its stock by location" width={1250} render={detailTbl} />
+      {detailTbl(true)}
+      {more && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 4px 0', fontSize: 12, color: '#76807b' }}>
+          <span>{showAll ? `All ${fmtInt(detailSkus.length)} SKUs · scroll inside the table` : `Top 10 of ${fmtInt(detailSkus.length)} SKUs`}</span>
+          <button type="button" onClick={() => setShowAll(v => !v)} style={{ border: 'none', background: 'none', color: '#1f5a3d', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'var(--font)', padding: '2px 0' }}>{showAll ? 'Show top 10 ↑' : `View all ${fmtInt(detailSkus.length)} →`}</button>
+        </div>
+      )}
     </Card>
   )
 }

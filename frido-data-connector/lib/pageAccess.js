@@ -177,6 +177,24 @@ export function checkLookup(user, type, channel = null) {
   return anyOf(acc, keys) ? { ok: true } : deny;
 }
 
+// Product sales lane (lib/productSales.js, 31 Dec 2026): product sales by channel need that channel's Sales tab ('sales:amazon' …)
+// or Sales → Overall ('sales:all'), as on the dashboard. Overview / Ads / P&L keys do not open product sales by channel.
+// scope = a channel id of lib/channels.js; an id with no Sales tab (a channel the data has but the page has no tab for) needs
+// Sales → Overall.
+const SALES_SCOPE_TAB = { d2c: 'sales:shopify', amazon: 'sales:amazon', flipkart: 'sales:flipkart', myntra: 'sales:myntra', blinkit: 'sales:blinkit', zepto: 'sales:zepto', instamart: 'sales:instamart', ebo: 'sales:ebo', cred: 'sales:cred', firstcry: 'sales:firstcry', nykaa: 'sales:nykaa', scapia: 'sales:scapia', offline: 'sales:offline', international: 'sales:international' };
+const SALES_SCOPE_LABEL = { d2c: 'D2C', ebo: 'EBO', offline: 'Offline Sales', cred: 'CRED' };
+export function checkSalesChannel(user, scope) {
+  if (!hasAccess(user)) return { ok: true };
+  const hid = checkHidden(user, 'bq');
+  if (!hid.ok) return hid;
+  const acc = user.access;
+  if (acc.isAdmin || acc.tabs.includes('sales:all')) return { ok: true };
+  const tab = SALES_SCOPE_TAB[scope];
+  if (tab && acc.tabs.includes(tab)) return { ok: true };
+  const name = scope === 'all' || !tab ? 'Overall' : SALES_SCOPE_LABEL[scope] || scope.charAt(0).toUpperCase() + scope.slice(1);
+  return refuse(`Sales → ${name}`);
+}
+
 // inventory_cost tool: Inventory Health → "Inventory cost detail" card (permission inventory:cost).
 export function checkInventoryCost(user) {
   if (!hasAccess(user)) return { ok: true };

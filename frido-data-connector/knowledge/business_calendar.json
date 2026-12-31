@@ -1,0 +1,15 @@
+{
+  "_note": "Editable business calendar for NavAI (Understanding layer, lib/understand/time.js). One entry per event and year: name, aliases (lower-case words people use, English / Hinglish), start and end (YYYY-MM-DD, inclusive), channel (optional: the channel the event belongs to). Dates are planning dates: correct them when the real sale dates are announced. Owner: Suraj.",
+  "events": [
+    { "name": "Republic Day sale 2026", "aliases": ["republic day sale", "republic day", "26 jan sale"], "start": "2026-01-17", "end": "2026-01-26" },
+    { "name": "Holi 2026", "aliases": ["holi", "holi week"], "start": "2026-02-28", "end": "2026-03-06" },
+    { "name": "Prime Day 2026", "aliases": ["prime day", "prime day sale"], "start": "2026-07-12", "end": "2026-07-14", "channel": "amazon" },
+    { "name": "Independence Day sale 2026", "aliases": ["independence day sale", "15 aug sale", "freedom sale"], "start": "2026-08-08", "end": "2026-08-15" },
+    { "name": "Big Billion Days 2026", "aliases": ["big billion days", "bbd", "big billion"], "start": "2026-09-23", "end": "2026-10-02", "channel": "flipkart" },
+    { "name": "Great Indian Festival 2026", "aliases": ["great indian festival", "gif sale", "amazon festival sale"], "start": "2026-09-23", "end": "2026-10-22", "channel": "amazon" },
+    { "name": "Diwali week 2026", "aliases": ["diwali week", "diwali", "deepavali", "diwali sale"], "start": "2026-11-05", "end": "2026-11-11" },
+    { "name": "Black Friday 2026", "aliases": ["black friday", "black friday sale", "bfcm"], "start": "2026-11-27", "end": "2026-11-30" },
+    { "name": "Christmas 2026", "aliases": ["christmas", "christmas week", "xmas"], "start": "2026-12-20", "end": "2026-12-26" },
+    { "name": "Republic Day sale 2027", "aliases": ["republic day sale", "republic day", "26 jan sale"], "start": "2027-01-16", "end": "2027-01-26" }
+  ]
+}

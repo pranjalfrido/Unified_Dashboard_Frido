@@ -1,69 +1,69 @@
 {
-  "generatedAt": "2026-12-30T03:22:57.212Z",
+  "generatedAt": "2026-12-31T07:22:59.909Z",
   "logistics": {
-    "windowStart": "2026-12-09",
-    "windowEnd": "2026-12-15",
-    "rangeLabel": "Orders 9–15 Dec",
-    "total": 35222,
-    "delivered": 31539,
-    "rto": 3286,
-    "deliveryPct": 89.54,
-    "rtoPct": 9.33,
-    "slaBreachPct": 15.62,
-    "slaBreachAvailable": true
-  },
-  "returns": {
     "windowStart": "2026-12-10",
     "windowEnd": "2026-12-16",
     "rangeLabel": "Orders 10–16 Dec",
-    "gross": 53704470.609999806,
-    "cancelPct": 5.87,
-    "rtoPct": 9.49,
-    "cirPct": 5.68,
-    "exchangePct": 5.32,
-    "totalReturnPct": 21.04
+    "total": 33681,
+    "delivered": 30122,
+    "rto": 3190,
+    "deliveryPct": 89.43,
+    "rtoPct": 9.47,
+    "slaBreachPct": 14.64,
+    "slaBreachAvailable": true
+  },
+  "returns": {
+    "windowStart": "2026-12-11",
+    "windowEnd": "2026-12-17",
+    "rangeLabel": "Orders 11–17 Dec",
+    "gross": 54384446.009999804,
+    "cancelPct": 5.43,
+    "rtoPct": 10,
+    "cirPct": 5.51,
+    "exchangePct": 5.38,
+    "totalReturnPct": 20.94
   },
   "zeroOrders": {
-    "date": "2026-12-29",
+    "date": "2026-12-30",
     "ordersByChannel": {
       "Shopify": {
-        "date": "2026-12-30",
-        "orders": 989
+        "date": "2026-12-31",
+        "orders": 969
       },
       "Amazon": {
-        "date": "2026-12-30",
-        "orders": 191
+        "date": "2026-12-31",
+        "orders": 153
       },
       "Flipkart": {
-        "date": "2026-12-27",
-        "orders": 345
+        "date": "2026-12-28",
+        "orders": 310
       },
       "Blinkit": {
-        "date": "2026-12-29",
-        "orders": 337
+        "date": "2026-12-30",
+        "orders": 296
       },
       "Zepto": {
-        "date": "2026-12-30",
-        "orders": 6
+        "date": "2026-12-31",
+        "orders": 4
       },
       "Instamart": {
-        "date": "2026-12-29",
-        "orders": 40
+        "date": "2026-12-30",
+        "orders": 37
       },
       "Myntra": {
-        "date": "2026-12-28",
-        "orders": 212
+        "date": "2026-12-29",
+        "orders": 206
       }
     },
     "zeroChannels": []
   },
   "d2cPnl": {
-    "windowStart": "2026-12-10",
-    "windowEnd": "2026-12-16",
-    "rangeLabel": "Orders 10–16 Dec",
-    "netRevenue": 38099550,
+    "windowStart": "2026-12-11",
+    "windowEnd": "2026-12-17",
+    "rangeLabel": "Orders 11–17 Dec",
+    "netRevenue": 38607671,
     "cogsPct": null,
-    "sndPct": 16.58,
+    "sndPct": 16.56,
     "cm1Pct": null
   }
 }

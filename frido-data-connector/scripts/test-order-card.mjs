@@ -225,7 +225,7 @@ ok(paymentWords({ pay: 'Prepaid', financial: 'partially_refunded', refunded: tru
 {
   const server = readFileSync(join(here, '..', 'server.js'), 'utf8');
   const waSrc = readFileSync(join(here, '..', 'lib', 'whatsapp.js'), 'utf8');
-  ok(/text: lk\.text, \.\.\.\(lk\.waText \? \{ waText: lk\.waText \} : \{\}\)/.test(server) && /waText: json\.waText/.test(server) && /waText: canonicalRupees\(obj\.waText\)/.test(server), 'W server sends waText for lookups and passes it to WhatsApp');
+  ok(/text: lk\.text, \.\.\.\(lk\.waText \? \{ waText: lk\.waText \} : \{\}\)/.test(server) && /waText: json\.waText/.test(server) && /waText: canonicalRupees\(stripTechnical\(obj\.waText\)\)/.test(server), 'W server sends waText for lookups and passes it to WhatsApp');
   ok(/toWhatsApp\(r\.waText \|\| r\.text, \{ baseUrl, question: q, detailsHint: !!r\.waText \}\)/.test(waSrc) && /lastAns\.set\(e164, \{ markdown: r\.text/.test(waSrc), 'W WhatsApp sends the short form; "details" sends the full answer');
 }
 

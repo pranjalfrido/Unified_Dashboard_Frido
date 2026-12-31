@@ -135,6 +135,7 @@ export const PERMISSION_TREE = [
       { key: 'documents:logistics-cn',       label: 'Logistics Credit Notes' },
       { key: 'documents:cn-manage',          label: 'Credit notes: manage (masters, edits, rollback)' },
       { key: 'documents:purchase-ledger',    label: 'Purchase Ledger' },
+      { key: 'documents:import-orders',      label: 'Import Orders' },
       { key: 'documents:packaging-bom',      label: 'Packaging BOM' },
     ],
   },

@@ -30,11 +30,25 @@ export function findMetrics(text) {
   const taken = [];
   for (const f of found) if (!taken.some(g => f.i < g.i + g.n && g.i < f.i + f.n)) taken.push(f);
   taken.sort((a, b) => a.i - b.i);
-  const ids = [...new Set(taken.map(f => f.id))];
+  // a metric the person rules out ("S&D detail not cogs", "instead of COGS", "rather than ad spend") is not asked (30 Dec 2026)
+  const negated = [...new Set(taken.filter(f => NEGATED_BEFORE.test(t.slice(Math.max(0, f.i - 24), f.i))).map(f => f.id))];
+  // "per unit" / "per order" after a metric is how that metric is shown, not the units / orders metric ("S&D per unit")
+  const kept = taken.filter(f => !(['units', 'orders'].includes(f.id) && /(?:\bper|\/)\s*$/.test(t.slice(Math.max(0, f.i - 6), f.i))) && !negated.includes(f.id));
+  let ids = [...new Set(kept.map(f => f.id))];
+  // A named cost metric decides the metric (30 Dec 2026, live WhatsApp: "Blended S&d cost per unit for lapdesk pillow" answered
+  // COGS): "cost per unit" alone means the COGS rate card only when no other metric is named. S&D, ad spend / marketing, CM1 / CM2,
+  // gross margin, ROAS, or freight / shipping / courier / logistics / packaging words → never the COGS rate card.
+  if (ids.includes('unit_cost') && (ids.some(id => NOT_COGS.has(id)) || NOT_COGS_WORDS.test(t))) ids = ids.filter(id => id !== 'unit_cost');
   // "P&L" with named P&L lines keeps only the named lines; "sales" next to a more specific sales metric is dropped
-  const out = ids.length > 1 ? ids.filter(id => !(id === 'gross_revenue' && taken.find(f => f.id === id && /^ ?sales ?$/.test(t.slice(f.i, f.i + f.n))) && ids.some(x => x !== id && METRICS[x].family !== 'inventory'))) : ids;
-  return { ids: out, spans: taken };
+  const out = ids.length > 1 ? ids.filter(id => !(id === 'gross_revenue' && kept.find(f => f.id === id && /^ ?sales ?$/.test(t.slice(f.i, f.i + f.n))) && ids.some(x => x !== id && METRICS[x].family !== 'inventory'))) : ids;
+  return { ids: out, spans: kept, negated };
 }
+const NEGATED_BEFORE = /\b(?:not|no|instead of|rather than|other than|except|without|n't want|dont want|don't need|dont need)\s+(?:the\s+|a\s+|any\s+)?$/;
+const NOT_COGS = new Set(['snd', 'ad_spend', 'cm1', 'cm2', 'gross_margin', 'roas', 'breakeven_roas']);
+const NOT_COGS_WORDS = /\b(?:freight|shipping|courier|logistics?|packaging|packing|marketing)\b/;
+// "Blended" = all channels combined, weighted by units (30 Dec 2026); "per unit" P&L metrics with no channel named are blended too
+export const BLENDED_Q = /\bblended\b|\b(?:all|every|across(?: all)?)\s+(?:the\s+)?(?:channels?|platforms?|marketplaces?)\b|\bchannels?\s+combined\b|\bcombined\s+(?:across|for all|all)\b/i;
+export const PER_UNIT_Q = /\bper\s*(?:unit|piece|pc|pcs|qty)\b|\/\s*unit\b|\bunit\s+(?:economics|level)\b/i;
 
 import { CHANNEL_WORDS, CHANNEL_LABEL as CH_LABEL } from './channels.js';   // one channel list (lib/channels.js)
 export const CHANNELS = CHANNEL_WORDS;
@@ -144,7 +158,7 @@ function parseOneRaw(text0, { now, names }) {
   const range = resolveDateRange(text, now);
   let period = null, comparison = null;
   if (range && range.kind !== 'all') {
-    period = { kind: range.base_kind || range.kind, start: range.start, end: range.end, label: range.label, ...(range.days ? { days: range.days } : {}), ...(range.months ? { months: range.months } : {}), ...(range.empty ? { empty: true } : {}) };
+    period = { kind: range.base_kind || range.kind, start: range.start, end: range.end, label: range.label, ...(range.days ? { days: range.days } : {}), ...(range.months ? { months: range.months } : {}), ...(range.toDate ? { toDate: true } : {}), ...(range.empty ? { empty: true } : {}) };
     if (range.kind === 'compare' && range.compare) {
       const d = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 864e5) + 1;
       comparison = { current: { start: range.start, end: range.end, label: range.label }, previous: { start: range.compare.start, end: range.compare.end, label: range.compare.label }, days: d(range.start, range.end), previousDays: d(range.compare.start, range.compare.end) };
@@ -162,7 +176,8 @@ function parseOneRaw(text0, { now, names }) {
   if (sub?.[2] && !channels.includes(sub[2])) channels = [...channels, sub[2]];
   if (sub?.[0] === 'quick_commerce' && !channels.length) channels = ['blinkit', 'zepto', 'instamart'];
   const wh = entity?.level === 'warehouse' ? null : WAREHOUSES.find(([, re]) => re.test(t));
-  return { metrics: ids, entity, location: entity?.level === 'warehouse' ? entity.name : wh ? wh[0] : null, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
+  const negated = findMetrics(text).negated || [];
+  return { metrics: ids, negated, blended: BLENDED_Q.test(t) || undefined, perUnit: PER_UNIT_Q.test(t) || undefined, entity, location: entity?.level === 'warehouse' ? entity.name : wh ? wh[0] : null, channel: channels.length === 1 ? channels[0] : null, channels, subChannel: sub ? sub[0] : null, period, comparison, breakdown, list: LIST_Q.test(t), whyChange: WHY_CHANGE.test(t) || undefined };
 }
 
 // a breakdown alone ("product-wise", "by channel") is a short follow-up on the last question too (Batch B item 1)
@@ -176,13 +191,20 @@ export function isFollowUp(text, cur) {
   // a short message that names only some of metric / entity / channel / period ("Amazon?", "last 3 months", "CM2?").
   // Item B12 (24 Dec 2026): a metric WITH a period or a product is a complete new question even when short ("Amazon sales
   // yesterday", "D2C ROAS last month", "PCP returns") — it starts fresh and never inherits an earlier product or breakdown.
+  // a correction that rules a metric out and names no period / product ("Require S&d detail not cogs") changes only the metric
+  if (cur.negated?.length && cur.metrics.length && !cur.period && !cur.entity && words <= 14) return true;
   return words <= 5 && !isEmpty(cur) && !(cur.metrics.length && (cur.period || cur.entity));
 }
 
 function merge(prior, cur) {
   if (!prior) return cur;
   return {
-    metrics: cur.metrics.length ? cur.metrics : prior.metrics,
+    metrics: cur.metrics.length ? cur.metrics : prior.metrics.filter(m => !(cur.negated || []).includes(m)),
+    negated: cur.negated || [],
+    // the earlier question's scope stays on a follow-up / correction (30 Dec 2026: "Require S&d detail not cogs" after a blended
+    // Oct + Nov question kept D2C + Oct): blended stays unless a channel is named now; per unit stays
+    blended: cur.channels.length ? undefined : (cur.blended || prior.blended || undefined),
+    perUnit: cur.perUnit || prior.perUnit || undefined,
     // "in BLR?" after a product stock question: the product stays, BLR is where (25 Dec 2026, paraphrase test)
     entity: cur.entity?.level === 'warehouse' && prior.entity && ['product', 'category', 'sku'].includes(prior.entity.level) ? prior.entity
       : cur.entity || (cur.channels.length && prior.entity && ['courier', 'warehouse'].includes(prior.entity.level) ? null : prior.entity),

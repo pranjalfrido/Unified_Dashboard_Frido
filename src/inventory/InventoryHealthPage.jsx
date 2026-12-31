@@ -42,7 +42,7 @@ function LazyOnView({ children, minHeight = 120 }) {
 const DETAIL_EXPORT_COLS = [
   { label: 'Category', key: 'category' }, { label: 'Sub-category', key: 'subCategory' }, { label: 'Product ID', key: 'sku' }, { label: 'Location', key: 'location' },
   { label: 'RTD Inventory', key: 'rtdInvt' }, { label: 'RAW Inventory', key: 'rawInvt' }, { label: 'RAW Blocked Inventory', key: 'rawBlockedInvt' },
-  { label: 'Total Inventory', key: 'totalInvt' }, { label: 'Avg Sale (B2C)', key: 'avgSale' }, { label: 'DOI', key: 'doi' },
+  { label: 'Total Inventory', key: 'totalInvt' }, { label: 'Avg Sale (all channels)', key: 'avgSaleAll' }, { label: 'Avg Sale (D2C / B2C)', key: 'avgSale' }, { label: 'Best window avg sale', key: 'bestWindowSale' }, { label: 'DOI', key: 'doi' },
   { label: 'Stock Status', key: 'stockStatus' }, { label: 'Website Status', key: 'websiteStatus' },
 ]
 const PIVOT_EXPORT_COLS = [
@@ -178,6 +178,18 @@ function WhCarousel({ locations, filters, facilityTypes }) {
   )
 }
 
+// Hover text for DOI cells: DOI divides stock by max(B2C avg sale, all-channel order allocation), not by the
+// Avg Sale column alone — so show the actual per-day demand used. Mirrors scripts/generate-inv-cache.mjs.
+function doiBasisTip(totalInvt, avgSale, orderAllocation) {
+  const basis = Math.ceil(Math.max(avgSale || 0, orderAllocation || 0))
+  if (!(basis > 0)) return 'No sale in the window, so DOI does not apply'
+  return `DOI = Total ${Math.round(totalInvt).toLocaleString('en-IN')} ÷ ${basis}/day demand. Demand = the higher of B2C Avg sale (${Math.round(avgSale || 0)}) and all-channel order allocation (B2C + B2B + PO, ${Math.round(orderAllocation || 0)}/day), so it can be above the Avg sale column.`
+}
+
+// Per-day demand DOI divides by: max(B2C avg sale, all-channel order allocation), rounded up. Cache files written after 30 Dec 2026
+// carry it as avgSaleAll (SKU and location rows); older files and the API fallback get it from the fields they do have.
+export const saleAll = s => s.avgSaleAll ?? Math.ceil(Math.max(s.avgSale || 0, s.orderAllocation || 0))
+
 // DOI bands — must match _inventory_shared.js DOI_BANDS + stockStatus logic.
 const REG_DOI_BANDS = { critical: 2, low: 15, sufficient: 45 }
 function regStockStatus(doi, avgSale, totalInvt) {
@@ -208,7 +220,7 @@ function regularLocations(s) {
     if (f.facilityType !== 'Regular') continue
     const loc = f.location
     if (!allowedLocs.has(loc)) continue
-    if (!byLoc.has(loc)) byLoc.set(loc, { location: loc, totalInvt: 0, rtdInvt: 0, rawInvt: 0, rawBlockedInvt: 0, avgSale: null, doi: null, stockStatus: null })
+    if (!byLoc.has(loc)) byLoc.set(loc, { location: loc, totalInvt: 0, rtdInvt: 0, rawInvt: 0, rawBlockedInvt: 0, avgSale: null, avgSaleAll: null, doi: null, stockStatus: null })
     const acc = byLoc.get(loc)
     acc.totalInvt += f.totalInvt || 0
     acc.rtdInvt += f.rtdInvt || 0
@@ -222,7 +234,8 @@ function regularLocations(s) {
     if (byLoc.has(l.location)) {
       const acc = byLoc.get(l.location)
       acc.avgSale = l.avgSale
-      const denom = Math.ceil(acc.avgSale || 0)
+      acc.avgSaleAll = l.avgSaleAll ?? Math.ceil(acc.avgSale || 0)
+      const denom = acc.avgSaleAll
       acc.doi = acc.totalInvt > 0 && denom === 0 ? null : (denom > 0 ? Math.floor(acc.totalInvt / denom) : 0)
       acc.stockStatus = acc.doi == null ? regStockStatus(0, acc.avgSale, acc.totalInvt) : regStockStatus(acc.doi, acc.avgSale, acc.totalInvt)
     }
@@ -368,7 +381,7 @@ const MEASURE_COL_WIDTH = 88
 const DEFAULT_COL_WIDTHS = {
   category: 92, subCategory: 170, sku: 140,
   rtdInvt: MEASURE_COL_WIDTH, rawInvt: MEASURE_COL_WIDTH, rawBlockedInvt: MEASURE_COL_WIDTH,
-  totalInvt: MEASURE_COL_WIDTH, avgSale: MEASURE_COL_WIDTH, doi: 64, stockStatus: 118, websiteStatus: 108,
+  totalInvt: MEASURE_COL_WIDTH, avgSaleAll: MEASURE_COL_WIDTH, avgSale: 0, bestWindowSale: 0, doi: 64, stockStatus: 118, websiteStatus: 108,
 }
 
 // Columns are grouped so drag-to-reorder only swaps within the same group:
@@ -382,12 +395,16 @@ const COLUMN_DEFS = {
   rawInvt: { label: 'RAW Invt', group: 'measure', align: 'right' },
   rawBlockedInvt: { label: 'RAW Blocked', group: 'measure', align: 'right' },
   totalInvt: { label: 'Total Invt', group: 'measure', align: 'right' },
-  avgSale: { label: 'Avg Sale (B2C)', group: 'measure', align: 'right' },
+  avgSaleAll: { label: 'Avg Sale (all channels)', group: 'measure', align: 'right' },
+  avgSale: { label: 'Avg Sale (D2C / B2C)', group: 'measure', align: 'right' },
+  bestWindowSale: { label: 'Best window avg sale', group: 'measure', align: 'right' },
   doi: { label: 'DOI', group: 'measure', align: 'right' },
   stockStatus: { label: 'Status', group: 'measure', align: 'right' },
   websiteStatus: { label: 'Website Status', group: 'measure', align: 'right' },
 }
-const DEFAULT_COL_ORDER = ['category', 'subCategory', 'sku', 'rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSale', 'doi', 'stockStatus', 'websiteStatus']
+const DEFAULT_COL_ORDER = ['category', 'subCategory', 'sku', 'rtdInvt', 'rawInvt', 'rawBlockedInvt', 'totalInvt', 'avgSaleAll', 'avgSale', 'bestWindowSale', 'doi', 'stockStatus', 'websiteStatus']
+// Shown only when picked from the Columns menu. Avg sale (all channels) is the figure DOI divides by.
+const DEFAULT_HIDDEN_COLS = ['avgSale', 'bestWindowSale']
 
 // Severity order for the Stock Status tiles — worst first, so the sidebar reads as a triage list.
 const STOCK_STATUS_ORDER = ['Out of Stock', 'Critical', 'Low', 'Sufficient', 'Excess', 'Dead / No Sale', 'No Demand']
@@ -1065,7 +1082,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   const [colOrder, setColOrder] = useState(DEFAULT_COL_ORDER)
   const hiddenCols = useMemo(() => new Set(colOrder.filter(k => (colWidths[k] ?? DEFAULT_COL_WIDTHS[k]) === 0)), [colOrder, colWidths])
   const [dragCol, setDragCol] = useState(null)
-  const [sort, setSort] = useState({ key: 'avgSale', dir: 'desc' })
+  const [sort, setSort] = useState({ key: 'avgSaleAll', dir: 'desc' })
   const [pivotSearch, setPivotSearch] = useState('')
   const [slowSearch, setSlowSearch] = useState('')
   const [deadSearch, setDeadSearch] = useState('')
@@ -1222,7 +1239,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
     const { key, dir } = sort
     const sign = dir === 'asc' ? 1 : -1
     rows = [...rows].sort((a, b) => {
-      const av = a[key], bv = b[key]
+      const av = key === 'avgSaleAll' ? saleAll(a) : a[key], bv = key === 'avgSaleAll' ? saleAll(b) : b[key]
       if (av == null && bv == null) return 0
       if (av == null) return 1
       if (bv == null) return -1
@@ -1243,7 +1260,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   // whatever's currently visible (search + slicers applied), so it reads as "total for
   // what I'm looking at," not the whole unfiltered dataset.
   const tableTotals = useMemo(() => {
-    const t = { rtdInvt: 0, rawInvt: 0, rawBlockedInvt: 0, totalInvt: 0, avgSale: 0, orderAllocation: 0 }
+    const t = { rtdInvt: 0, rawInvt: 0, rawBlockedInvt: 0, totalInvt: 0, avgSale: 0, orderAllocation: 0, avgSaleAll: 0 }
     for (const s of detailSkus) {
       t.rtdInvt += s.rtdInvt
       t.rawInvt += s.rawInvt
@@ -1251,6 +1268,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
       t.totalInvt += s.totalInvt
       t.avgSale += s.avgSale
       t.orderAllocation += s.orderAllocation
+      t.avgSaleAll += saleAll(s)
     }
     const denominator = Math.ceil(Math.max(t.avgSale, t.orderAllocation))
     t.doi = denominator > 0 ? Math.floor(t.totalInvt / denominator) : null
@@ -1315,7 +1333,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
         .map(l => ({
           category: s.category, subCategory: s.subCategory, sku: s.sku, location: l.location,
           rtdInvt: l.rtdInvt, rawInvt: l.rawInvt, rawBlockedInvt: l.rawBlockedInvt,
-          totalInvt: l.totalInvt, avgSale: l.avgSale, doi: l.doi, stockStatus: l.stockStatus,
+          totalInvt: l.totalInvt, avgSaleAll: l.avgSaleAll ?? saleAll(l), avgSale: l.avgSale, bestWindowSale: s.bestWindowSale ?? '', doi: l.doi, stockStatus: l.stockStatus,
           websiteStatus: s.websiteStatus,
         }))
     )
@@ -1364,7 +1382,7 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
     return (
       <HealthDesktopV2 m={{ historyNode,
         data, filters, setFilters, v2: { open: v2.oosOpen, setOpen: v2.setOosOpen, active: v2.active }, rawSkus: v2.rawSkus, regularSummary, whLocations: facilityScopedLocations || data.locations, regularSkus,
-        asOf, lastSalesDate, showDetailOnly, FilterPanel: FilterSidebar, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, fmtDays,
+        asOf, lastSalesDate, showDetailOnly, FilterPanel: FilterSidebar, detailSkus, tableTotals, sort, onSort, expandedSku, toggleExpandedSku, regularLocations, COLUMN_DEFS, DEFAULT_COL_ORDER, DEFAULT_HIDDEN_COLS, saleAll, fmtDays,
         handleSearchChange, exportCsv, DETAIL_EXPORT_COLS, PIVOT_EXPORT_COLS, AGEING_EXPORT_COLS,
         exportRows: { detail: inventoryDetailExportRows, pivot: pivotExportRows, slow: slowMovingExportRows, dead: deadStockExportRows },
         costNode, pivotSearch, setPivotSearch, filteredPivot, PivotTable: PivotV2, SubCatStockTable: SubCatV2, slowSearch, setSlowSearch, deadSearch, setDeadSearch, filteredSlow: filteredSlowMoving, filteredDead: filteredDeadStock, nfs,
@@ -1512,8 +1530,10 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
                         if (key === 'rawInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(s.rawInvt)}</td>
                         if (key === 'rawBlockedInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.status.Low.c }}>{fmtInt(s.rawBlockedInvt)}</td>
                         if (key === 'totalInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmtInt(s.totalInvt)}</td>
+                        if (key === 'avgSaleAll') return <td key={key} title="All channels (B2C + B2B + PO), per day. DOI divides by this." style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(saleAll(s))}</td>
                         if (key === 'avgSale') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(s.avgSale)}</td>
-                        if (key === 'doi') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{fmtDays(s.doi)}d</td>
+                        if (key === 'bestWindowSale') return <td key={key} title="Best average per day over any 7+ day run in the last 90 days, all channels" style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{s.bestWindowSale == null ? '—' : fmtInt(s.bestWindowSale)}</td>
+                        if (key === 'doi') return <td key={key} title={doiBasisTip(s.totalInvt, s.avgSale, s.orderAllocation)} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: IC.t1 }}>{fmtDays(s.doi)}d</td>
                         if (key === 'stockStatus') return <td key={key} style={cellStyle}><StatusChip status={s.stockStatus} /></td>
                         if (key === 'websiteStatus') return <td key={key} style={cellStyle}><WebsiteStatusBadge status={s.websiteStatus} stockStatus={s.stockStatus} /></td>
                         return null
@@ -1539,7 +1559,9 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
                           if (key === 'rawInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.t2 }}>{fmtInt(l.rawInvt)}</td>
                           if (key === 'rawBlockedInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.status.Low.c }}>{fmtInt(l.rawBlockedInvt)}</td>
                           if (key === 'totalInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.t1, fontWeight: 700 }}>{fmtInt(l.totalInvt)}</td>
+                          if (key === 'avgSaleAll') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.t2 }}>{fmtInt(l.avgSaleAll ?? l.avgSale)}</td>
                           if (key === 'avgSale') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.t2 }}>{fmtInt(l.avgSale)}</td>
+                          if (key === 'bestWindowSale') return <td key={key} style={cellStyle} />
                           if (key === 'doi') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums', color: IC.t1, fontWeight: 700 }}>{fmtDays(l.doi)}d</td>
                           if (key === 'stockStatus') return <td key={key} style={cellStyle}><StatusChip status={l.stockStatus} /></td>
                           if (key === 'websiteStatus') return <td key={key} style={cellStyle} />
@@ -1578,8 +1600,10 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
                   if (key === 'rawInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.rawInvt)}</td>
                   if (key === 'rawBlockedInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.rawBlockedInvt)}</td>
                   if (key === 'totalInvt') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.totalInvt)}</td>
+                  if (key === 'avgSaleAll') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.avgSaleAll)}</td>
                   if (key === 'avgSale') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtInt(tableTotals.avgSale)}</td>
-                  if (key === 'doi') return <td key={key} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtDays(tableTotals.doi)}d</td>
+                  if (key === 'bestWindowSale') return <td key={key} style={cellStyle} />
+                  if (key === 'doi') return <td key={key} title={doiBasisTip(tableTotals.totalInvt, tableTotals.avgSale, tableTotals.orderAllocation)} style={{ ...cellStyle, fontVariantNumeric: 'tabular-nums' }}>{fmtDays(tableTotals.doi)}d</td>
                   if (key === 'stockStatus') return <td key={key} style={cellStyle} />
                   if (key === 'websiteStatus') return <td key={key} style={cellStyle} />
                   return null

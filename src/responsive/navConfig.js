@@ -19,6 +19,7 @@ export const NAV_PAGES = [
   { id: 'logistics-ledger', label: 'Logistics Bill Ledger', group: 'tools', desc: 'Freight and courier invoices' },
   { id: 'logistics-cn', label: 'Logistics Credit Notes', group: 'tools', desc: 'Credit notes received' },
   { id: 'purchase-ledger', label: 'Purchase Ledger', group: 'tools', desc: 'Domestic, import and packaging purchases' },
+  { id: 'import-orders', label: 'Import Orders', group: 'tools', desc: 'Import orders, shipments, BOE and inward' },
   { id: 'packaging-bom', label: 'Packaging BOM', group: 'tools', desc: 'Packaging per product' },
 ]
 
@@ -31,7 +32,7 @@ export const NAV_KEYWORDS = {
   stock: 'inventory', doi: 'inventory', allocation: 'inventory', warehouse: 'inventory',
   return: 'sales', revenue: 'sales', orders: 'sales', channel: 'sales',
   feedback: 'feedback', bug: 'feedback', report: 'feedback',
-  cogs: 'cogs', cost: 'cogs', invoice: 'logistics-ledger', cn: 'logistics-cn', 'credit note': 'logistics-cn', freight: 'logistics-ledger', purchase: 'purchase-ledger', packaging: 'packaging-bom',
+  cogs: 'cogs', cost: 'cogs', invoice: 'logistics-ledger', cn: 'logistics-cn', 'credit note': 'logistics-cn', freight: 'logistics-ledger', purchase: 'purchase-ledger', 'import order': 'import-orders', boe: 'import-orders', packaging: 'packaging-bom',
 }
 
 export const DEFAULT_DOCK = ['overview', 'sales', 'pnl', 'inventory', 'logistics', 'customer']

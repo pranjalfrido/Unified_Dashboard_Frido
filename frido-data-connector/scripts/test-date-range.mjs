@@ -34,7 +34,7 @@ const EXPECT = {
   4: "last_week 2026-12-07..2026-12-13",
   5: "range 2026-10-01..2026-10-28",
   6: "range 2026-10-01..2026-10-28",
-  7: "last_n_days 2026-11-16..2026-12-15",
+  7: "last_n_days 2026-11-15..2026-12-14",
   8: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
   9: "range 2026-10-01..2026-10-28",
   10: "month 2026-09-01..2026-09-30",
@@ -106,7 +106,7 @@ const EXPECT = {
   76: "range 2026-10-01..2026-10-31",
   77: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
   78: "mtd 2026-12-01..2026-12-14",
-  79: "last_n_days 2026-11-16..2026-12-15",
+  79: "last_n_days 2026-11-15..2026-12-14",
   80: "mtd 2026-12-01..2026-12-14",
   81: "mtd 2026-12-01..2026-12-14",
   82: "mtd 2026-12-01..2026-12-14",
@@ -242,7 +242,7 @@ const EXPECT = {
   206: "last_month 2026-11-01..2026-11-30",
   207: "last_month 2026-11-01..2026-11-30",
   208: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
-  209: "last_n_days 2026-09-17..2026-12-15",
+  209: "last_n_days 2026-09-16..2026-12-14",
   210: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14",
   // 22 Dec 2026 canary fixes (sub-channel, list, the tab's own product name)
   211: "last_month 2026-11-01..2026-11-30",
@@ -411,7 +411,7 @@ const EXPECT = {
   373: "month 2026-10-01..2026-10-31",
   374: "yesterday 2026-12-14..2026-12-14",
   375: "yesterday 2026-12-14..2026-12-14",
-  376: "last_n_days 2026-09-17..2026-12-15",
+  376: "last_n_days 2026-09-16..2026-12-14",
   377: "null",
   378: "null",   // Batch B (24 Dec 2026): follow-ups carry the period from the earlier turn (scripts/test-batch-b.mjs)
   379: "null",
@@ -421,7 +421,7 @@ const EXPECT = {
   383: "last_month 2026-11-01..2026-11-30",
   384: "year 2019-01-01..2019-12-31",
   385: "null",
-  386: "last_n_days 2026-09-17..2026-12-15",   // B11: the ads lane then uses the 90 complete days to the file's last day
+  386: "last_n_days 2026-09-16..2026-12-14",   // B11: the ads lane then uses the 90 complete days to the file's last day
   387: "last_month 2026-11-01..2026-11-30",
   388: "null",   // B12: definition question
   389: "null",   // E2: critical low stock (point in time)
@@ -459,6 +459,50 @@ const EXPECT = {
   421: "null",
   422: "null",   // Myntra return % (no period: this month, said by the lane)
   423: "null",
+  424: "months 2026-10-01..2026-11-30",   // 30 Dec: "oct nov" = both months (live miss read Oct only)
+  425: "null",   // correction follow-up: keeps the earlier period
+  426: "last_n_months 2026-10-01..2026-11-30",
+  427: "months 2026-10-01..2026-12-14",   // Dec to date
+  428: "last_n_days 2026-11-30..2026-12-14",   // 31 Dec 2026: last N days = N complete days (today excluded)
+  429: "last_n_days 2026-11-30..2026-12-14",
+  430: "last_n_days 2026-12-08..2026-12-14",
+  431: "last_n_days 2026-11-30..2026-12-14",
+  432: "last_n_days 2026-11-30..2026-12-14",
+  433: "last_n_days 2026-11-30..2026-12-14",
+  434: "last_n_days 2026-11-15..2026-12-14",
+  435: "last_n_days 2026-11-30..2026-12-14",
+  436: "mtd 2026-12-01..2026-12-14",
+  437: "last_n_days 2026-11-15..2026-12-14",
+  438: "last_n_days 2026-12-08..2026-12-14",
+  439: "last_month 2026-11-01..2026-11-30",
+  440: "last_n_days 2026-11-30..2026-12-14",
+  441: "yesterday 2026-12-14..2026-12-14",
+  442: "month 2026-11-01..2026-11-30",
+  443: "last_week 2026-12-07..2026-12-13",
+  444: "last_n_days 2026-12-08..2026-12-14",
+  445: "last_n_days 2026-12-01..2026-12-14",
+  446: "last_n_days 2026-11-30..2026-12-14",
+  447: "last_n_days 2026-11-30..2026-12-14",
+  448: "compare 2026-11-30..2026-12-14 vs 2026-11-15..2026-11-29",
+  449: "last_n_days 2026-06-18..2026-12-14",   // 31 Dec 2026: product windows (lookback; the window size is not a period)
+  450: "last_n_months 2026-09-01..2026-11-30",
+  451: "null",
+  452: "last_n_days 2026-09-16..2026-12-14",
+  453: "last_n_months 2026-09-01..2026-11-30",
+  454: "last_n_days 2026-10-16..2026-12-14",
+  455: "last_n_days 2026-07-18..2026-12-14",
+  456: "last_n_days 2026-09-22..2026-12-14",
+  457: "last_n_days 2026-08-17..2026-12-14",
+  458: "last_n_days 2026-11-15..2026-12-14",
+  459: "last_n_days 2026-06-18..2026-12-14",
+  460: "null",
+  461: "null", // Devanagari: the base resolver reads no date; the understanding layer (lib/understand/time.js) reads "last month"
+  462: "last_month 2026-11-01..2026-11-30",
+  463: "null",
+  464: "month 2026-11-01..2026-11-30",
+  465: "last_quarter 2026-07-01..2026-09-30",
+  466: "null",
+  467: "month 2027-03-01..2027-03-31",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
@@ -472,9 +516,9 @@ console.log(`test set: ${rows.length} rows (${Object.values(EXPECT).filter(v => 
 const EXTRA = [
   ['D2C revenue yesterday', 'yesterday 2026-12-14..2026-12-14'],
   ['revenue day before yesterday', 'day 2026-12-13..2026-12-13'],
-  ['orders last 7 days', 'last_n_days 2026-12-09..2026-12-15'],
-  ['RTO in the past 30 days', 'last_n_days 2026-11-16..2026-12-15'],
-  ['last 15 days sales', 'last_n_days 2026-12-01..2026-12-15'],
+  ['orders last 7 days', 'last_n_days 2026-12-08..2026-12-14'],   // last N days = N complete days, today excluded (31 Dec 2026)
+  ['RTO in the past 30 days', 'last_n_days 2026-11-15..2026-12-14'],
+  ['last 15 days sales', 'last_n_days 2026-11-30..2026-12-14'],
   ['sales last week', 'last_week 2026-12-07..2026-12-13'],
   ['sales this week', 'wtd 2026-12-14..2026-12-14'],   // Monday till yesterday (complete days, like MTD)
   // Item 17 (20 Dec): weeks are whole Mon–Sun weeks; "this week" compares the same weekdays of last week.
@@ -505,7 +549,7 @@ const EXTRA = [
   ['Jan vs Dec revenue', 'compare 2026-01-01..2026-01-31 vs 2025-12-01..2025-12-31'],
   ['Dec vs Nov revenue', 'compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14'],
   ['this month vs last month revenue', 'compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14'],
-  ['last 7 days vs previous period', 'compare 2026-12-09..2026-12-15 vs 2026-12-02..2026-12-08'],
+  ['last 7 days vs previous period', 'compare 2026-12-08..2026-12-14 vs 2026-12-01..2026-12-07'],
   ['revenue from 25 Nov to 3 Dec', 'range 2026-11-25..2026-12-03'],
   ['revenue from 25 Dec to 3 Jan', 'range 2025-12-25..2026-01-03'],
   ['revenue 2026-11-01 to 2026-11-15', 'range 2026-11-01..2026-11-15'],

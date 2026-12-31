@@ -1,0 +1,275 @@
+{
+  "_about": "Analyst's notebook: data traps. Each trap: id, title, rule (what to do / say), topics (knowledge topics), metrics (lib/metricRegistry.js ids; [] = any), channels (lib/channels.js ids; [] = any). Rules only, no business numbers. Source of each rule in 'ref'.",
+  "traps": [
+    {
+      "id": "amazon_partial_posting",
+      "title": "Amazon's latest day may be partly posted",
+      "topics": ["sales"],
+      "metrics": ["gross_revenue", "units", "orders", "drr"],
+      "channels": ["amazon"],
+      "ref": "lib/salesTotals.js notPostedChannels (item E3)",
+      "rule": "Amazon's feed can land late: a completed recent day well under its usual level is 'partly posted', not a real drop. Name it and say the day may still rise; never explain a 'drop' on such a day."
+    },
+    {
+      "id": "amazon_qty_zero_rows",
+      "title": "Amazon rows with quantity 0",
+      "topics": ["sales"],
+      "metrics": ["units", "orders"],
+      "channels": ["amazon"],
+      "ref": "api/bq.js (ItemQty = 0 lines)",
+      "rule": "ItemQty = 0 lines are adjustment / placeholder rows with no real quantity or revenue. They add nothing to units, and per-line logic (weight shares, line counts, SKU lists) must leave them out."
+    },
+    {
+      "id": "late_posting_fk_myntra",
+      "title": "Flipkart and Myntra post their latest days late",
+      "topics": ["sales"],
+      "metrics": ["gross_revenue", "gross_revenue_ex_gst", "units", "drr"],
+      "channels": ["flipkart", "myntra"],
+      "ref": "lib/salesTotals.js, PULSE_METRICS 14j",
+      "rule": "The latest 2-3 days arrive late. The Sales page adds a 7-day rolling estimate for them in the gross; its category / product / location tables and NavAI's daily grid use reported days only. Say those days may still rise."
+    },
+    {
+      "id": "not_posted_recent_days",
+      "title": "Yesterday / today: some channels not posted yet",
+      "topics": ["sales"],
+      "metrics": ["gross_revenue", "units", "orders", "drr"],
+      "channels": [],
+      "ref": "lib/salesTotals.js item B9",
+      "rule": "A channel that sells most days but shows nothing (or very little) on one of the latest 2 days has not posted that day yet. Name the channel instead of giving a silently low total; today is always a day in progress."
+    },
+    {
+      "id": "gst_basis",
+      "title": "Incl. GST vs ex GST",
+      "topics": ["sales", "pnl"],
+      "metrics": [],
+      "channels": [],
+      "ref": "PULSE_PLAYBOOK (revenue = gross incl GST unless net asked), PULSE_METRICS 1, 2, 36",
+      "rule": "'Revenue' / 'sales' = gross incl. GST unless net is asked. Net revenue, every ROAS, P&L lines and purchase cost are ex GST. Never compare an incl.-GST number with an ex-GST one; label the basis."
+    },
+    {
+      "id": "net_provisional_15d",
+      "title": "Net revenue and expected return % are provisional for 15 days",
+      "topics": ["sales", "returns"],
+      "metrics": ["net_revenue", "returns_pct"],
+      "channels": [],
+      "ref": "PULSE_METRICS 2, 7",
+      "rule": "Days older than 15 days use real statuses; the latest 15 days use each SKU's rolling 30-day rate. A recent period's net can still move; say so for ranges ending in the last 15 days."
+    },
+    {
+      "id": "cancellation_full",
+      "title": "Cancellations: full amount in net, prepaid-only in Overall Return %",
+      "topics": ["sales", "returns"],
+      "metrics": ["net_revenue", "returns_pct"],
+      "channels": [],
+      "ref": "PULSE_METRICS 2, 9; memory: net revenue formula",
+      "rule": "Net revenue deducts the full cancellation (COD included). Cancellation % is revenue-based on Overview / Return Analysis, but order-based on the Flipkart and Amazon SC tabs. Say which one."
+    },
+    {
+      "id": "return_components_by_channel",
+      "title": "Return components differ by channel",
+      "topics": ["returns", "sales"],
+      "metrics": ["net_revenue", "returns_pct", "cir_pct"],
+      "channels": [],
+      "ref": "PULSE_METRICS 2 (api/_returnComponents.js)",
+      "rule": "D2C: RTO + CIR + Cancel. Amazon SC / Flipkart / Myntra / EBO: RTO + Return + CIR + Cancel. CRED / Firstcry: Return + Cancel. Amazon VC: Return only. Blinkit / Zepto / Instamart: none (net = gross ex GST). Offline: credit notes. Only D2C and EBO carry CIR."
+    },
+    {
+      "id": "no_return_data_qc",
+      "title": "Channels without return data",
+      "topics": ["returns"],
+      "metrics": ["returns_pct"],
+      "channels": ["blinkit", "zepto", "instamart", "international"],
+      "ref": "PULSE_METRICS 59, ENDPOINT_MAP (Return %)",
+      "rule": "Blinkit, Instamart, Zepto and International have no return data: Return % is 'Not available', never 0%."
+    },
+    {
+      "id": "rto_two_meanings",
+      "title": "RTO % is a logistics number",
+      "topics": ["returns", "logistics"],
+      "metrics": ["rto_pct", "returns_pct"],
+      "channels": [],
+      "ref": "PULSE_METRICS 15, CLAUDE.md (no revenue-based RTO)",
+      "rule": "RTO % = RTO shipments ÷ forward shipments (Logistics → Performance). The RTO share inside a return % (Sales returns card) is revenue-based and a different number; name the page."
+    },
+    {
+      "id": "logistics_statuses_settle",
+      "title": "Shipment statuses keep moving for ~15 days",
+      "topics": ["logistics"],
+      "metrics": ["rto_pct", "delivered_pct", "ndr_pct", "fasr_pct", "s2d_days"],
+      "channels": [],
+      "ref": "lib/metricRegistry.js (logistics.api note)",
+      "rule": "A recent range still has shipments in transit, so its delivered % reads low and RTO % may rise. Compare settled periods, or say the recent one is still moving."
+    },
+    {
+      "id": "logistics_created_date",
+      "title": "Logistics counts by shipment created date",
+      "topics": ["logistics"],
+      "metrics": ["rto_pct", "delivered_pct", "ndr_pct", "shipments"],
+      "channels": [],
+      "ref": "PULSE_METRICS 15, 20",
+      "rule": "Shipments are counted by created date, so 'NDRs today' or 'RTOs delivered today' cannot be answered from the Performance page; say what the range means."
+    },
+    {
+      "id": "orders_are_units_vc_qc",
+      "title": "Amazon VC and quick commerce report units, not orders",
+      "topics": ["sales"],
+      "metrics": ["orders", "aov", "units"],
+      "channels": ["amazon", "blinkit", "zepto", "instamart"],
+      "ref": "PULSE_METRICS 3, 14i, 14k",
+      "rule": "Their order id is made up per line, so 'orders' there = units sold. Amazon orders = Seller Central orders + Vendor Central units; Amazon AOV is Seller Central only."
+    },
+    {
+      "id": "myntra_cred_firstcry_gaps",
+      "title": "Myntra, CRED and Firstcry: thinner data",
+      "topics": ["sales", "pnl", "returns"],
+      "metrics": ["snd", "returns_pct", "ad_spend"],
+      "channels": ["myntra", "cred", "firstcry"],
+      "ref": "lib/pnlProduct.js (no S&D rows), PULSE_METRICS 9, 14k, 35",
+      "rule": "CRED, Firstcry and Myntra carry no S&D on their P&L rows (blended S&D per unit leaves them out). Myntra cancellation is live revenue, not provisional; Myntra Return % uses its own resolved returns. CRED marketing is in the Ads Overall headline. Say what is missing instead of reading a blank as zero."
+    },
+    {
+      "id": "snd_missing_channels",
+      "title": "S&D not available on some channels",
+      "topics": ["pnl"],
+      "metrics": ["snd", "cm1", "cm2", "pnl"],
+      "channels": ["myntra", "cred", "firstcry"],
+      "ref": "lib/pnlProduct.js",
+      "rule": "When a channel's rows carry no S&D, CM1 / CM2 there are before S&D; say so rather than comparing them with channels that carry it."
+    },
+    {
+      "id": "myfrido_vs_mobility",
+      "title": "D2C = MyFrido + Mobility",
+      "topics": ["sales"],
+      "metrics": ["gross_revenue", "net_revenue", "orders", "units"],
+      "channels": ["d2c"],
+      "ref": "PULSE_METRICS 64, ENDPOINT_MAP (MyFrido vs Mobility)",
+      "rule": "D2C (Shopify India) has two sub-channels: MyFrido and Mobility. D2C net = MyFrido net + Mobility net, and Mobility uses its own whitelist net. A sub-channel question is answered for that sub-channel, never for D2C; there is no sub-channel P&L."
+    },
+    {
+      "id": "mobility_word",
+      "title": "\"Mobility\" means two things",
+      "topics": ["sales", "inventory"],
+      "metrics": [],
+      "channels": ["d2c"],
+      "ref": "PULSE_METRICS 64; SKU master category Mobility",
+      "rule": "Mobility is a D2C sub-channel (with MyFrido) and also a product category (wheelchairs and other mobility aids). \"Mobility sales\" with a channel word or next to MyFrido = the sub-channel; with a product word (wheelchair) or in a stock question = the category. Ask when it is unclear."
+    },
+    {
+      "id": "d2c_scope",
+      "title": "D2C excludes International and Retail stores",
+      "topics": ["sales", "pnl"],
+      "metrics": [],
+      "channels": ["d2c"],
+      "ref": "PULSE_METRICS 52",
+      "rule": "D2C = Shopify India only (MyFrido + Mobility). International is its own channel since 19 Dec 2026; EBO (Retail stores) is its own channel. Customer metrics (CAC, repeat rate, LTV) are D2C only."
+    },
+    {
+      "id": "international_separate",
+      "title": "International is its own channel",
+      "topics": ["sales"],
+      "metrics": ["gross_revenue"],
+      "channels": ["international", "d2c"],
+      "ref": "PULSE_METRICS 1, 52",
+      "rule": "International sits in Overall but not in D2C. Comparing D2C across 19 Dec 2026 compares the same definition only when International is left out of both periods."
+    },
+    {
+      "id": "offline_credit_notes",
+      "title": "Offline net and credit notes",
+      "topics": ["sales"],
+      "metrics": ["net_revenue"],
+      "channels": ["offline"],
+      "ref": "PULSE_METRICS 58, 14l",
+      "rule": "Offline net = ex-GST sales − ex-GST credit notes, booked on the credit-note date (no link to the original invoice). A month with a big credit note can show a low or negative net that is not a sales drop."
+    },
+    {
+      "id": "cogs_carried_forward",
+      "title": "COGS carried forward",
+      "topics": ["pnl"],
+      "metrics": ["cogs", "gross_margin", "cm1", "cm2", "unit_cost", "breakeven_roas", "pnl"],
+      "channels": [],
+      "ref": "PULSE_METRICS 39, 47; CLAUDE.md (COGS and P&L answers)",
+      "rule": "Months without an upload reuse the last uploaded month's per-SKU cost. Every COGS / margin answer says which month's cost was used ('carried forward') and that it is an estimate. Fallback for a SKU: its sub-category average, then a share of ASP."
+    },
+    {
+      "id": "pnl_one_channel",
+      "title": "P&L is one channel at a time",
+      "topics": ["pnl"],
+      "metrics": ["pnl", "cm1", "cm2", "cogs", "snd"],
+      "channels": [],
+      "ref": "lib/metricRegistry.js PNL_CHANNELS",
+      "rule": "The P&L tool answers one channel tab at a time; there is no sub-channel P&L. A product's P&L is its Financial View row (the drawer)."
+    },
+    {
+      "id": "ads_90d_file",
+      "title": "The ads file is a rolling 90 days",
+      "topics": ["pnl"],
+      "metrics": ["ad_spend", "roas", "cm2"],
+      "channels": [],
+      "ref": "lib/metricRegistry.js checkToolSource rule 1",
+      "rule": "The ads-data file answers 'last 90 days' only. Any other period reads that period's own source (Ads page for the dates, or the P&L product rows)."
+    },
+    {
+      "id": "ads_unattributed",
+      "title": "Unattributed ad spend",
+      "topics": ["pnl"],
+      "metrics": ["ad_spend", "roas"],
+      "channels": [],
+      "ref": "ENDPOINT_MAP (Ads category / product tables)",
+      "rule": "Spend not linked to a product is one 'Unattributed' row: totals include it, product and category ROAS do not."
+    },
+    {
+      "id": "scope_named",
+      "title": "Name the scope of AOV / ASP",
+      "topics": ["sales"],
+      "metrics": ["aov", "asp"],
+      "channels": [],
+      "ref": "PULSE_METRICS 5, 6",
+      "rule": "The headline AOV and ASP have fixed scopes (AOV: D2C + Amazon SC; ASP: all channels). Write the scope next to the number."
+    },
+    {
+      "id": "inventory_regular_only",
+      "title": "Stock = Live Regular facilities",
+      "topics": ["inventory", "oos", "plan"],
+      "metrics": ["stock", "doi"],
+      "channels": [],
+      "ref": "PULSE_METRICS 25, 28",
+      "rule": "Stock and DOI count Live Regular facilities only, excl. COUP / DFA / Uncategorized. Stock is a point in time: always 'as of <time>'."
+    },
+    {
+      "id": "avg_sale_window",
+      "title": "Avg daily sale has several windows",
+      "topics": ["inventory", "oos", "plan"],
+      "metrics": ["doi"],
+      "channels": [],
+      "ref": "PULSE_METRICS 29, 29a, 33",
+      "rule": "Inventory Health uses 7 days by default (15 / 30 on the toggle), ending on the last complete day. Planning uses the best window of the last 90 days. OOS loss uses the longest in-stock run. Say which one."
+    },
+    {
+      "id": "facility_not_product",
+      "title": "A warehouse name is not a product",
+      "topics": ["inventory"],
+      "metrics": ["stock"],
+      "channels": [],
+      "ref": "PULSE_PLAYBOOK, Inventory V5 source notes",
+      "rule": "Facility words (Vadgaon, Hexalog, Beyond, Losung ...) name a location; never match them to a product."
+    },
+    {
+      "id": "long_range_grid",
+      "title": "Long ranges come from the daily grid",
+      "topics": ["sales"],
+      "metrics": ["gross_revenue", "gross_revenue_ex_gst", "units", "orders", "drr"],
+      "channels": [],
+      "ref": "PULSE_PLAYBOOK 2m, ENDPOINT_MAP (long ranges)",
+      "rule": "Ranges over 62 days (FY, YTD, quarter) are summed from the daily sales grid, not the Sales page call. The grid has no late-posting estimate, so its last days can read a little lower than the page."
+    },
+    {
+      "id": "business_calendar",
+      "title": "Sale events and festivals",
+      "topics": ["sales"],
+      "metrics": ["gross_revenue", "units", "orders"],
+      "channels": [],
+      "ref": "knowledge/business_calendar.json",
+      "rule": "Before calling a week or a month unusual, check knowledge/business_calendar.json for sale events, festivals and month-end effects, and compare like with like."
+    }
+  ]
+}
