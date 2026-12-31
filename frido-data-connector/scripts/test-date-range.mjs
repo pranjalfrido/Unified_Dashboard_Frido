@@ -484,6 +484,17 @@ const EXPECT = {
   446: "last_n_days 2026-11-30..2026-12-14",
   447: "last_n_days 2026-11-30..2026-12-14",
   448: "compare 2026-11-30..2026-12-14 vs 2026-11-15..2026-11-29",
+  449: "last_n_days 2026-06-18..2026-12-14",   // 31 Dec 2026: product windows (lookback; the window size is not a period)
+  450: "last_n_months 2026-09-01..2026-11-30",
+  451: "null",
+  452: "last_n_days 2026-09-16..2026-12-14",
+  453: "last_n_months 2026-09-01..2026-11-30",
+  454: "last_n_days 2026-10-16..2026-12-14",
+  455: "last_n_days 2026-07-18..2026-12-14",
+  456: "last_n_days 2026-09-22..2026-12-14",
+  457: "last_n_days 2026-08-17..2026-12-14",
+  458: "last_n_days 2026-11-15..2026-12-14",
+  459: "last_n_days 2026-06-18..2026-12-14",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
