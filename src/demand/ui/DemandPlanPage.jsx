@@ -2,7 +2,8 @@
 import { Suspense, useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { lazyRetry } from '../../lazyRetry.js'
 import { useDemandPlan } from './useDemandPlan.js'
-import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx, Sheet, PlanningLine } from './kit.jsx'
+import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx, Sheet, PlanningLine, Info } from './kit.jsx'
+import { planningChipText } from '../rateChoice.js'
 import { marketingTabs, defaultTab } from './marketingUi.jsx'
 import { poDraftRows } from '../index.js'
 import { freshness } from './freshness.js'
@@ -89,12 +90,17 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
     const el = stripRef.current?.querySelector('.dp-tab.on')
     if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' })
   }, [phone, tab])
+  // r18 laptop v3: row 1 (next to the Inventory pills) = planning chip (only when not default) + Source + Export; row 2 = tabs + "Data as of".
+  const chipText = !phone && d.rateChoice ? planningChipText(d.rateChoice, Object.keys(d.controls?.overrides || {}).length + Object.keys(d.controls?.productOverrides || {}).length) : null
+  const resetAll = () => { d.resetRateChoice(); d.setControls({ overrides: {}, productOverrides: {} }) }
   const controls = phone ? null : (
     <>
-      {d.summary && <span className="dp-asof" title="When the nightly demand file was built. Sales in it run up to the date shown; stock is the latest warehouse snapshot at build time.">{fresh.label} · sales to {dateShort(d.summary.asOf)}</span>}
-      {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={exportPo} disabled={!d.plan}>⤓ Export</button>}
+      {chipText && <span className="dp-planchip" data-testid="planning-chip" role="status">{chipText}<button type="button" onClick={resetAll}>Reset</button></span>}
+      <div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div>
+      {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={() => { if (!runExport(tab)) exportPo() }} disabled={!d.plan}>⤓ Export</button>}
     </>
   )
+  const asOf = !phone && d.summary ? <span className="dp-asof" data-testid="dp-asof">{fresh.since ? `Data as of ${fresh.since}` : fresh.label}<Info text={`Stock ${fresh.stockDay || '–'} · sales to ${dateShort(d.summary.asOf)} · refreshes nightly. The time is when the nightly demand file was built; stock is the latest warehouse snapshot at build time.`} label="About data freshness" /></span> : null
 
   // r10: on the phone the source chip sits OUTSIDE the horizontally scrolling strip (its own slot at the left), so it can never cover a pill
   const stripEl = (
@@ -102,7 +108,7 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`dp-tab${tab === id ? ' on' : ''}`} onClick={() => goTab(id)}>{phone ? PHONE_LABEL[id] : label}</button>)}
             {phone
               ? null
-              : <><span className="dp-sp" /><div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div></>}
+              : <><span className="dp-sp" />{asOf}</>}
           </div>
   )
   return (
@@ -120,7 +126,7 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
           )}
           {phone ? <div className="dp-striprow">{d.source !== 'All' && <button type="button" className="dp-srcchip" aria-label={`Source filter ${d.source}, tap to clear`} onClick={() => d.setSource('All')}>{d.source} <span aria-hidden="true">✕</span></button>}{stripEl}</div> : stripEl}
 
-          {d.summary && d.plan && !d.access.marketingOnly && <PlanningLine d={d} />}
+          {phone && d.summary && d.plan && !d.access.marketingOnly && <PlanningLine d={d} />}
 
           {d.error && !d.summary && (
             <Card title="Could not load demand planning"><div className="dp-bad" style={{ marginBottom: 10 }}>{d.error}</div><div><button type="button" className="dp-btn pri" onClick={d.reload}>Retry</button></div></Card>

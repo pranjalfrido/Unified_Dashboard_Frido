@@ -24,6 +24,14 @@ export function planningLabel(choice) {
   const extra = c.method !== 'custom' && (nProd || nSku) ? ` + custom rate on ${[nProd ? `${nProd} product${nProd > 1 ? 's' : ''}` : '', nSku ? `${nSku} SKU${nSku > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}` : ''
   return `Planning at: ${base} (your choice)${extra} · Reset to Forecast`
 }
+// r18 laptop chip: 'Forecast · 1 custom rate' (shown only when something differs from the default; null otherwise). rateEdits = per-row rate overrides edited in the Order planner.
+export function planningChipText(choice, rateEdits = 0) {
+  const c = choice || defaultChoice()
+  const nCustom = Object.keys(c.custom?.product || {}).length + Object.keys(c.custom?.sku || {}).length + (rateEdits || 0)
+  if (isDefault(c) && !rateEdits) return null
+  const base = c.method === 'best' ? `Best ${c.window}d${c.excludeSale ? ' · no sale days' : ''}` : c.method === 'custom' ? 'Custom' : c.method.charAt(0).toUpperCase() + c.method.slice(1)
+  return `${[base, ...(nCustom ? [`${nCustom} custom rate${nCustom > 1 ? 's' : ''}`] : [])].join(' · ')} · `
+}
 export const showPlanningLabel = choice => !isDefault(choice)
 
 // ── Best window of one SKU / product entry (payload bestW / bestWx) ──

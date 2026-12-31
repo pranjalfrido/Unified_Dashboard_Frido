@@ -27,6 +27,10 @@ const CSS = `
 .dp-vpc .g{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:8px}.dp-vpc .g i{display:block;font-style:normal;font-size:10.5px;color:var(--mu)}.dp-vpc .g b{font-size:13px}
 .dp-vpc .a{display:block;font-size:12px;margin-top:7px;line-height:1.35}
 .dp-vpc .ch{font-size:22px;color:var(--mu);flex:none}
+.dp:not(.phone) .dp-vbtw{max-height:560px}
+.dp:not(.phone) .dp-vbtw td{height:48px}
+.dp:not(.phone) .dp-vbtw td.act{white-space:normal;min-width:300px;max-width:none;text-align:left;color:#46514b;padding-top:6px;padding-bottom:6px;line-height:1.35}
+.dp:not(.phone) .dp-vbtw td.pn{white-space:normal;max-width:320px}
 `
 
 function PanelHead({ d, ap, ev, onClose, phone }) {
@@ -95,7 +99,7 @@ export default function VariantBalanceTab({ d, phone }) {
   const revenue = rows.reduce((a, r) => a + (r.revenueKept || 0), 0)
   const clear = medianDaysToClear(rows.map(r => r.ev))
   const money = r => (r.slowUnits ? `${n0(r.slowUnits)} units` : '–')
-  const avail = r => <span className={r.effectivelyOos ? 'dp-bad' : ''}>{r.availability != null ? pctText(r.availability) : '–'}</span>
+  const availBar = r => { if (r.availability == null) return '–'; const v = Math.round(r.availability * 100); return <span className="dp-avail"><span className="dp-mbar"><i style={{ width: `${Math.min(100, Math.max(0, v))}%`, background: v < 50 ? '#b8372b' : v < 80 ? '#d39a2e' : '#5d977a' }} /></span><span className={v < 50 ? 'dp-bad' : ''}>{v}%</span></span> }
   const csv = () => exportCSV(priceListRows(rows.map(r => r.ev), { withMargin: margin }), 'price_list_all.csv')
   return (
     <>
@@ -106,10 +110,10 @@ export default function VariantBalanceTab({ d, phone }) {
         {margin && <Kpi label="Revenue kept" value={`${inrShort(revenue)} / month`} tone="good" sub="estimated, see assumptions" info={INFO2.vbRevenue} />}
         {margin && <Kpi label="Days to clear slow variants (median)" value={clear != null ? daysText(clear) : '–'} sub="typical product, with suggested prices" info={INFO2.vbDays} />}
       </div>
-      <Card title="Products to rebalance" sub={`${n0(rows.length)} products · click one to see its variants`} info={INFO2.vbAll}
+      <Card title="Products to rebalance" sub={phone ? `${n0(rows.length)} products · click one to see its variants` : `${n0(rows.length)} products · open one to see its variants`} info={INFO2.vbAll}
         ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {!phone && <TableSearch value={q} onChange={setQ} shown={shownRows.length} total={rows.length} label="Search products" />}
-          {margin && rows.length > 0 && <button type="button" className="dp-btn" onClick={csv}>Export all price lists</button>}</span>}>
+          {margin && rows.length > 0 && <button type="button" className="dp-btn" onClick={csv}>{phone ? 'Export all price lists' : '⤓ Export price lists'}</button>}</span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownRows.length} total={rows.length} label="Search products" /></div>}
         {phone ? (
           shownRows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{rows.length ? 'No product matches your search.' : 'No product has fast variants out while a same-size variant holds extra stock.'}</div> : (
@@ -124,18 +128,19 @@ export default function VariantBalanceTab({ d, phone }) {
               {shownRows.length > more && <button type="button" className="dp-btn" style={{ marginTop: 10, minHeight: 40 }} onClick={() => setMore(m => m + 20)}>Show more ({shownRows.length - more})</button>}
             </div>)
         ) : shownRows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{rows.length ? 'No product matches your search.' : 'No product has fast variants out while a same-size variant holds extra stock.'}</div> : (
-          <div className="dp-tw"><table className="dp-tt">
+          <div className="dp-tw dp-flush dp-vbtw"><table className="dp-tt">
             <thead><tr>
               <th>Product</th><th>Availability<Info text={INFO2.vbAvail || "Share of the product's normal demand that sits in variants with more than 7 days of stock."} /></th>
-              <th>Stock in slow variants</th><th className="l">Suggested action</th>{margin && <th>Revenue kept / month<Info text={INFO2.vbRevenue} /></th>}
+              <th>Fast · slow variants</th><th>Stock in slow variants</th><th className="l">Suggested action</th>{margin && <th>Revenue kept / month<Info text={INFO2.vbRevenue} /></th>}
             </tr></thead>
             <tbody>{shownRows.slice(0, dmore).map(r => (
               <tr key={r.key} className={`dp-vrow${sel === r.key ? ' on' : ''}`} tabIndex={0} role="button" aria-label={`Open variants of ${r.name}`}
                 onClick={() => setSel(r.key)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(r.key) } }}>
-                <td className="pn" title={r.name}><b>{r.name}</b><div className="dp-mut" style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.category} · {r.fast} fast, {r.slow} slow variant{r.slow === 1 ? '' : 's'}</div></td>
-                <td>{avail(r)}</td>
-                <td>{money(r)}</td>
-                <td className="l" style={{ maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.action}>{r.action}</td>
+                <td className="pn" title={r.name}><b>{r.name}</b><div className="dp-mut" style={{ fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.category}</div></td>
+                <td>{availBar(r)}</td>
+                <td>{r.fast} · {r.slow}</td>
+                <td><b>{money(r)}</b></td>
+                <td className="l act" title={r.action}>{r.action}</td>
                 {margin && <td><b className="dp-good">{inrShort(r.revenueKept)}</b></td>}
               </tr>))}</tbody>
           </table></div>

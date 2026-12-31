@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseMarketingCsv, exportMarketingCsv, monthOptions, marketingProducts, productPushState, productToggleSkus } from '../marketing.js'
 import { exportCSV } from '../../utils.js'
-import { cleanName, TableSearch, Card, Kpi, Info, Sheet, SkelCard, useLazyCompute, n0, inrShort } from './kit.jsx'
+import { cleanName, TableSearch, Card, Kpi, Info, Seg, Sheet, SkelCard, useLazyCompute, n0, inrShort } from './kit.jsx'
 import { MK_INFO, MK_NOTE_SAVE, MK_NOTE_VIEW } from './marketingInfo.js'
 import { searchActive } from '../search.js'
 import { LISTS, filterMk, inList, kpisOf, normMonths, marketingControls, unitsShort, productLastPush, supportWord, runOutWarning, variantRowLabel, SupportPill, UpliftCell, xText, PushToggle, ProductPush, PushReadOnly, NumIn, ReportPanel, ListTag, H, TOP_N, lastPushLift, searchProducts, searchVariants, NoLiftTag, PushRunningTag } from './marketingUi.jsx'
@@ -44,6 +44,18 @@ const CSS = `
 .mk-pvh{position:sticky;top:0;background:#eef3f0;padding:6px 10px;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);display:flex;justify-content:space-between;z-index:2}
 .mk-pvr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 10px;border-bottom:1px solid #eef2ef;font-size:12px;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;font-family:inherit;cursor:pointer;color:inherit}
 
+.dp:not(.phone) .mk-wrap{max-height:560px;border:0;border-top:1px solid var(--ln);border-radius:0}
+.dp:not(.phone) .mk-h{text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:600;height:36px}
+.dp:not(.phone) .mk-p{height:56px}
+.dp:not(.phone) .mk-p>div:first-child .dp-link{font-weight:600}
+.dp:not(.phone) .mk-var3{height:auto;max-height:none;overflow:visible;padding:8px 16px 12px 40px;background:#fbfcfb}
+.dp:not(.phone) .mk-var3 .mk-vs{height:auto;border:0;padding:0 0 8px;display:block;position:static}
+.dp:not(.phone) .mk-vin{background:#fff;border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.dp:not(.phone) .mk-vin .mk-vh{position:static;text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:600;height:34px;background:#f8faf9}
+.dp:not(.phone) .mk-vin .mk-v{height:44px;background:#fff}.dp:not(.phone) .mk-vin .mk-v>div:first-child{padding-left:0}
+.dp:not(.phone) .mk-vin .mk-v>div{overflow:visible}
+.dp:not(.phone) .dp-mknote{max-width:440px;height:auto;min-height:22px;white-space:normal;line-height:1.3;padding:2px 8px}
+.dp:not(.phone) .dp-fb{display:inline-flex;align-items:center;gap:4px}
 /* r8 C */
 .mkp-set{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mkp-fld{display:block;border:1px solid var(--ln);border-radius:10px;background:#fff;padding:6px 10px;position:relative;min-height:40px}
@@ -142,26 +154,18 @@ export default function MarketingPlanTab({ d, phone }) {
   const setPush = (sku, v) => d.setMarketingEntry(sku, { push: v })
   const setProductPush = (p, v) => d.setMarketingMany(productToggleSkus(p.variants), { push: v })
   const name = r => cleanName(r.productName || r.label)
-  const rankVal = r => (list === 'dont' ? r.atRisk : r.potential)
   const pState = p => productPushState(p.variants, marketing.entries)
-  const adSum = p => { const v = p.variants.map(r => entry(r.sku).adSpend).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null }
   const estTag = p => (p.estimatedUplift ? <span className="dp-est" data-testid="est-uplift" style={{ display: 'block', margin: 0, width: 'fit-content' }} title={`Estimated uplift: ${p.estCount} of ${p.count} variants have no measured ad result of their own (30+ days with and without ads needed). Sub-category estimates are capped at 2.5x; default 1.5x.`}>estimated uplift{p.estCount < p.count ? ` · ${p.estCount} of ${p.count}` : ''}</span> : null)
-  const rowEst = r => (r.estimatedUplift ? <span className="dp-est" data-testid="est-uplift" style={{ display: 'block', margin: 0, width: 'fit-content' }} title="Estimated uplift: no measured ad result of its own (30+ days with and without ads needed). Sub-category estimates are capped at 2.5x; default 1.5x.">estimated uplift</span> : null)
 
   // ── pieces ──
   const monthSel = <Sel value={marketing.month} onChange={d.setMarketingMonth} options={months} label="Month" all="Month" />
   const kpis = (
     <div className="dp-kpis">
       <Kpi label="SKUs pushed" value={n0(kp.pushed)} sub={`for ${months.find(m => m[0] === marketing.month)?.[1] || marketing.month}`} info={MK_INFO.kpiPushed} />
-      <Kpi label={kp.scopeIsPushed ? 'Units: base → push' : 'Units: base → push (suggested)'} value={<span style={{ fontSize: phone ? 17 : 20 }}>{n0(kp.baseUnits)} → {n0(kp.pushUnits)}</span>} sub={kp.baseUnits ? `+${n0(kp.pushUnits - kp.baseUnits)} units` : ' '} tone="good" info={MK_INFO.kpiUnits} />
+      <Kpi label={kp.scopeIsPushed ? 'Units base → push' : 'Units base → push'} value={<span style={{ fontSize: phone ? 17 : 20 }}>{n0(kp.baseUnits)} → {n0(kp.pushUnits)}</span>} sub={kp.baseUnits ? `+${n0(kp.pushUnits - kp.baseUnits)} units` : ' '} tone="good" info={MK_INFO.kpiUnits} />
       <Kpi label="₹ sales: base → push" value={<span style={{ fontSize: phone ? 17 : 20 }}>{inrShort(kp.baseRev)} → {inrShort(kp.pushRev)}</span>} sub={kp.pushRev ? `+${inrShort(kp.pushRev - kp.baseRev)}` : ' '} info={MK_INFO.kpiRevenue} />
       <Kpi label="Stock can support" value={n0(kp.supportYes)} sub={`of ${n0(kp.pushed)} pushed SKUs`} tone="good" info={MK_INFO.kpiSupport} />
       <Kpi label="Need more stock" value={n0(kp.needMore)} sub={`${n0(kp.suggested)} SKUs suggested to push`} tone={kp.needMore ? 'bad' : ''} info={MK_INFO.kpiNeed} />
-    </div>
-  )
-  const chips = (
-    <div className="dp-chips" role="group" aria-label="List">
-      {LISTS.map(([k, l]) => <span key={k} style={{ display: 'inline-flex', alignItems: 'center' }}><button type="button" className={`dp-ch${list === k ? ' on' : ''}`} aria-pressed={list === k} onClick={() => { setList(k); setMore(30); setShowAll(false) }}>{l}<span className="c">{n0(counts[k])}</span></button><Info text={MK_INFO[k === 'suggest' ? 'listSuggested' : k === 'dont' ? 'listDont' : 'listAll']} label={`About ${l}`} /></span>)}
     </div>
   )
   const setFv = (k, v) => { setF(x => ({ ...x, [k]: v })); setMore(30); setShowAll(false) }
@@ -282,81 +286,95 @@ export default function MarketingPlanTab({ d, phone }) {
     )
   }
 
-  // ── laptop ──
+  // ── laptop (r18 v3): 7 columns, variants as an inner table, ad spend / expected uplift in a per-row edit sheet ──
   const cols = [
-    { w: 'minmax(220px,1.6fr)', h: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label="Select all shown" checked={allShownSel} onChange={() => toggleSel(viewSkus)} />}{H('Product · variants', 'sku')}</span> },
-    ...(ranked ? [{ w: '150px', r: 1, h: H(rankLabel, list === 'dont' ? 'atRisk' : 'potentialRevenue') }] : []),
-    { w: '84px', r: 1, h: H('Base units', 'base') },
-    { w: '92px', r: 1, h: H('With push', 'push') },
-    { w: '130px', r: 1, h: H('₹ base / push', 'revenue') },
-    { w: '126px', r: 1, h: H('Stock + inbound', 'stock') },
-    { w: '176px', h: H('Can support push', 'support') },
-    { w: '118px', r: 1, h: H('Last push lift', 'lastPush') },
-    { w: '132px', r: 1, h: H('Uplift used', 'uplift') },
-    { w: '190px', h: H('Push decision', 'pushToggle') },
-    { w: '92px', r: 1, h: H('Ad spend ₹', 'adSpend') },
-    { w: '84px', r: 1, h: H('Expected ×', 'expUplift') },
+    { w: 'minmax(250px,1.7fr)', h: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.select && <input type="checkbox" aria-label="Select all shown" checked={allShownSel} onChange={() => toggleSel(viewSkus)} />}{H('Product', 'sku')}</span> },
+    { w: '150px', r: 1, h: H('Units: base → push', 'push') },
+    { w: '120px', r: 1, h: H('Extra revenue', 'revenue') },
+    { w: '124px', r: 1, h: H('Stock + inbound', 'stock') },
+    { w: '190px', h: H('Stock enough?', 'support') },
+    { w: '190px', r: 1, h: H('Uplift used', 'uplift') },
+    { w: '178px', h: H('Decision', 'pushToggle') },
   ]
   const tpl = cols.map(c => c.w).join(' ')
-  const minW = cols.reduce((a, c) => a + (parseInt(c.w.replace(/^minmax\((\d+)px.*/, '$1'), 10) || 0), 0) + cols.length * 8 + 24
+  const vcols = ['minmax(210px,1.5fr)', '150px', '120px', '124px', '120px', '120px', '190px', '210px']
+  const vtpl = vcols.join(' ')
+  const minW = 1180
   const cell = (c, i, node) => <div key={i} className={c.r ? 'dp-r' : ''}>{node}</div>
+  const upSub = p => (p.estimatedUplift ? 'estimated' : productLastPush(p))
+  const gainOf = r => (r.noLift ? null : (r.gainRev != null ? r.gainRev : r.pushRev - r.baseRev))
   const productRow = p => {
     const isOpen = open.has(p.key), st = pState(p), ks = p.variants.map(r => r.sku)
     const cells = [
       <span className="nm"><button type="button" className="ch" aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${p.name}`} aria-expanded={isOpen} onClick={() => toggleOpen(p.key)}>▶</button>
         {ctl.select && <input type="checkbox" aria-label={`Select ${p.name}`} checked={ks.every(k => sel.has(k))} onChange={() => toggleSel(ks)} />}
-        <button type="button" className="dp-link" title={`${cleanName(p.name)} · ${p.count} variants`} onClick={() => toggleOpen(p.key)} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cleanName(p.name)}<span className="sub" style={{ display: 'block' }}>{n0(p.count)} variants</span></button></span>,
-      ...(ranked ? [<><b>{p.noLift && list !== 'dont' ? '–' : inrShort(rankVal(p))}</b>{estTag(p)}</>] : []),
-      n0(p.baseUnits), <b>{n0(p.pushUnits)}</b>, <>{inrShort(p.baseRev)} / <b>{inrShort(p.pushRev)}</b></>,
+        <button type="button" className="dp-link" title={`${cleanName(p.name)} · ${p.count} variants`} onClick={() => toggleOpen(p.key)} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cleanName(p.name)}<span className="sub" style={{ display: 'block' }}>{n0(p.count)} variant{p.count === 1 ? '' : 's'}{p.noLiftCount > 0 ? ` · ${p.noLift ? 'no lift' : `${p.noLiftCount} no lift`}` : ''}</span></button></span>,
+      <>{n0(p.baseUnits)} → <b>{n0(p.pushUnits)}</b></>,
+      p.noLift ? <span className="dp-mut">–</span> : <b className="dp-good">{inrShort(p.gainRev != null ? p.gainRev : p.pushRev - p.baseRev)}</b>,
       <span title={`Inbound ${n0(p.inbound)}`}>{n0(p.stockPlusInbound)}</span>, <SupportPill support={p.support} />,
-      p.noLiftCount > 0 ? <NoLiftTag text={p.noLift ? 'no lift' : `${p.noLiftCount} of ${p.count} no lift`} /> : <span className="dp-mut">–</span>,
-      <span title="Average with-push / base across the variants in this list">{p.baseUnits ? `${xText(p.pushUnits / p.baseUnits)} avg` : '–'}</span>,
+      <span style={{ lineHeight: 1.25, display: 'inline-block' }}><b title="Average with-push / base across the variants in this list">{p.baseUnits ? xText(p.pushUnits / p.baseUnits) : '–'}</b><span className="dp-mut" style={{ display: 'block', fontSize: 11 }}>{upSub(p)}</span></span>,
       ctl.toggle ? <ProductPush state={st} count={p.count} onChange={v => setProductPush(p, v)} /> : <PushReadOnly value={st === 'push' ? true : st === 'no' ? false : null} />,
-      adSum(p) != null ? n0(adSum(p)) : '–', <span className="dp-mut">–</span>,
     ]
+    const vs = isOpen ? searchVariants(p, vsearch[p.key]) : []
     return (
       <div key={p.key}>
         <div className={`mk-p${isOpen ? ' open' : ''}`} style={{ gridTemplateColumns: tpl }} role="row">{cells.map((n, i) => cell(cols[i], i, n))}</div>
         {isOpen && (
-          <div className="mk-var" style={{ height: Math.min(searchVariants(p, vsearch[p.key]).length * 40 + 32 + 40, 320) }} role="region" aria-label={`Variants of ${p.name}`}>
-            <div className="mk-vsb"><div className="mk-vs">{vsBox(p)}</div>
-            <div className="mk-vh" style={{ gridTemplateColumns: tpl }}>{['SKU', ...(ranked ? [rankLabel] : []), 'Base units', 'With push', '₹ base / push', 'Stock + inbound', 'Can support push', 'Last push lift', 'Uplift used', 'Push decision', 'Ad spend ₹', 'Expected ×'].map((h, i) => <div key={i} className={cols[i].r ? 'dp-r' : ''}>{h}</div>)}</div></div>
-            {searchVariants(p, vsearch[p.key]).map(r => {
-              const e = entry(r.sku)
-              const vc = [
-                <span className="nm" style={{ display: 'flex', alignItems: 'center', gap: 6 }} title={`${r.sku} · ${name(r)}${r.reasons?.length ? ` — ${r.reasons.join(' · ')}` : ''}`}>{ctl.select && <input type="checkbox" aria-label={`Select ${r.sku}`} checked={sel.has(r.sku)} onChange={() => toggleSel([r.sku])} />}<b>{r.sku}</b></span>,
-                ...(ranked ? [<><b>{r.noLift && list !== 'dont' ? '–' : inrShort(rankVal(r))}</b>{rowEst(r)}</>] : []),
-                n0(r.baseUnits), <b>{n0(r.pushUnits)}</b>, <>{inrShort(r.baseRev)} / <b>{inrShort(r.pushRev)}</b>{r.estimated && r.xFrom !== 'entry' && <span className="dp-est">est.</span>}</>,
-                <span title={`Inbound ${n0(r.inbound)}`}>{n0(r.stockPlusInbound)}</span>, <SupportPill support={r.support} />,
-                <span title={r.lastPush ? `Ad spend ₹${n0(r.lastPush.adSpend)}` : 'No past push found'}>{lastPushLift(r)}<PushRunningTag row={r} />{r.noLift && <NoLiftTag text="no lift" />}</span>,
-                <UpliftCell row={r} />,
-                ctl.toggle ? <PushToggle value={e.push} onChange={v => setPush(r.sku, v)} /> : <PushReadOnly value={e.push} />,
-                ctl.adSpend ? <NumIn value={e.adSpend} onChange={v => d.setMarketingEntry(r.sku, { adSpend: v })} label={`Ad spend ${r.sku}`} w={72} /> : e.adSpend != null ? n0(e.adSpend) : '–',
-                ctl.uplift ? <NumIn value={e.uplift} onChange={v => d.setMarketingEntry(r.sku, { uplift: v })} label={`Expected uplift ${r.sku}`} w={60} /> : e.uplift != null ? xText(e.uplift) : '–',
-              ]
-              return <div key={r.sku} className="mk-v" style={{ gridTemplateColumns: tpl }} role="row">{vc.map((n, i) => <div key={i} className={cols[i].r ? 'dp-r' : ''}>{n}</div>)}</div>
-            })}
+          <div className="mk-var mk-var3" role="region" aria-label={`Variants of ${p.name}`}>
+            {p.count > 3 && <div className="mk-vs">{vsBox(p)}</div>}
+            <div className="mk-vin">
+              <div className="mk-vh" style={{ gridTemplateColumns: vtpl }}>{['SKU', 'Units: base → push', 'Extra revenue', 'Stock + inbound', 'Enough?', 'Uplift', 'Last push', 'Decision'].map((h, i) => <div key={i} className={i === 1 || i === 2 || i === 3 || i === 5 ? 'dp-r' : ''}>{h}</div>)}</div>
+              {vs.map(r => {
+                const e = entry(r.sku)
+                const g = gainOf(r)
+                const vc = [
+                  <span className="nm" style={{ display: 'flex', alignItems: 'center', gap: 6 }} title={`${r.sku} · ${name(r)}${r.reasons?.length ? ` — ${r.reasons.join(' · ')}` : ''}`}>{ctl.select && <input type="checkbox" aria-label={`Select ${r.sku}`} checked={sel.has(r.sku)} onChange={() => toggleSel([r.sku])} />}<b>{variantRowLabel(r)}</b></span>,
+                  <>{n0(r.baseUnits)} → <b>{n0(r.pushUnits)}</b></>,
+                  g == null ? <span className="dp-mut">–</span> : <b className="dp-good">{inrShort(g)}</b>,
+                  <span title={`Inbound ${n0(r.inbound)}`}>{n0(r.stockPlusInbound)}</span>, <SupportPill support={r.support} />,
+                  <UpliftCell row={r} />,
+                  <span title={r.lastPush ? `Ad spend ₹${n0(r.lastPush.adSpend)}` : 'No past push found'}>{r.pushRunning ? <PushRunningTag row={r} block={false} /> : r.lastPush ? <span className="dp-tag run">{lastPushLift(r)}</span> : <span className="dp-mut">–</span>}{r.noLift && <NoLiftTag text="no lift" block={false} />}</span>,
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ctl.toggle ? <PushToggle value={e.push} onChange={v => setPush(r.sku, v)} /> : <PushReadOnly value={e.push} />}<button type="button" className="dp-btn sm" aria-label={`Edit ad spend and expected uplift for ${r.sku}`} title="Ad spend and expected uplift" onClick={() => setSheet(r.sku)}>Edit</button></span>,
+                ]
+                return <div key={r.sku} className="mk-v" style={{ gridTemplateColumns: vtpl }} role="row">{vc.map((n, i) => <div key={i} className={i === 1 || i === 2 || i === 3 || i === 5 ? 'dp-r' : ''}>{n}</div>)}</div>
+              })}
+              {vs.length === 0 && <div className="dp-mut" style={{ padding: 10, fontSize: 12 }}>No SKU matches your search.</div>}
+            </div>
           </div>
         )}
       </div>
     )
   }
+  const editRow = sheet ? rows.find(r => r.sku === sheet) : null
   return (
     <>
       <style>{CSS}</style>
       {kpis}
-      <Card title="Marketing plan" sub="Product-wise projection with and without a push; open a product for its variants" info={MK_INFO.tab} ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{tsearch}{monthSel}<Info text={MK_INFO.month} label="About month" />{actions}</span>}>
-        <div style={{ display: 'grid', gap: 10 }}>
-          <div className="dp-fb">{chips}<span style={{ flex: 1 }} />{filters}</div>
-          {notes}{bar}{topBar}
-          {products.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{searching ? 'No products match your search.' : 'No products in this list.'}</div> : (
-            <div className="mk-wrap" role="table"><div style={{ minWidth: minW }}>
-              <div className="mk-h" style={{ gridTemplateColumns: tpl }} role="row">{cols.map((c, i) => <div key={i} className={c.r ? 'dp-r' : ''}>{c.h}</div>)}</div>
-              {view.map(productRow)}
-            </div></div>
-          )}
+      <Card inlineSub title="Marketing plan" sub={`· ${months.find(m => m[0] === marketing.month)?.[1] || marketing.month}`} info={MK_INFO.tab}
+        ctl={<>{tsearch}{monthSel}<Info text={MK_INFO.month} label="About month" />{actions}</>}>
+        <div className="dp-frow">
+          <div className="dp-fl">
+            <span className="dp-fb"><Seg dark label="List" value={list} onChange={k => { setList(k); setMore(30); setShowAll(false) }} options={LISTS.map(([k, l]) => [k, `${l} ${n0(counts[k])}`])} />
+              <Info text={MK_INFO.listSuggested} label="About the lists" /></span>
+            {filters}
+          </div>
+          <span className="dp-tag run dp-mknote" title={MK_NOTE_SAVE}>{MK_NOTE_SAVE}</span>
         </div>
+        {(ctl.readOnlyNote || report || bar || topBar) && <div style={{ display: 'grid', gap: 8, paddingBottom: 8 }}>
+          {ctl.readOnlyNote && <div className="dp-note" role="note">{MK_NOTE_VIEW}</div>}
+          <ReportPanel report={report} onClose={() => setReport(null)} />{bar}{topBar}
+        </div>}
+        {products.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{searching ? 'No products match your search.' : 'No products in this list.'}</div> : (
+          <div className="mk-wrap dp-flush" role="table"><div style={{ minWidth: minW }}>
+            <div className="mk-h" style={{ gridTemplateColumns: tpl }} role="row">{cols.map((c, i) => <div key={i} className={c.r ? 'dp-r' : ''}>{c.h}</div>)}</div>
+            {view.map(productRow)}
+          </div></div>
+        )}
+        {products.length > 0 && <div className="dp-tfoot"><span>Showing {n0(view.length)} of {n0(products.length)}{ranked && !showAll && !searching && products.length > TOP_N ? ` · biggest ${rankLabel} first` : ''}</span>{ranked && !searching && products.length > TOP_N && <button type="button" className="dp-btn" onClick={() => setShowAll(a => !a)}>{showAll ? `Show top ${TOP_N}` : `Show all ${n0(products.length)}`}</button>}</div>}
       </Card>
+      <Sheet pop open={!!editRow} onClose={() => setSheet(null)} title={editRow ? editRow.label : ''}>
+        {editRow && <RowSheet r={editRow} e={entry(editRow.sku)} ctl={ctl} d={d} />}
+      </Sheet>
     </>
   )
 }
