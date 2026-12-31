@@ -81,7 +81,7 @@ import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAll
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql, typedParams } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
-import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
+import { tryFastLane, fastLaneOn, configureSalesGrid, salesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
@@ -100,7 +100,8 @@ import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
-import { startSnapshotSchedule, setPayloadHook, setUnchangedHook } from './lib/snapshotLive.js';
+import { startSnapshotSchedule, setPayloadHook, setUnchangedHook, setBuiltHook } from './lib/snapshotLive.js';
+import { prefetchOn, prefetchPlan, runPrefetch } from './lib/analyst/prefetch.js';
 import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
 import { createWhatsApp, captureRes } from './lib/whatsapp.js';
@@ -1987,6 +1988,22 @@ httpServer.listen(PORT, () => {
     return daily || warm ? { ...(warm || {}), ...(daily ? { sales_daily: daily } : {}) } : null;
   });
   setUnchangedHook((name, asOf) => touchWarm(name, asOf));   // unchanged P&L file: keep its warm summaries
+  // prefetch of common analyst series after each hourly snapshot (NAVAI_PREFETCH=1 only; lib/analyst/prefetch.js): shared source
+  // caches only (sales grid, Ads file hourly; Return Analysis / Logistics / Support / D2C P&L once a day from 08:00 IST), 2 min after the build
+  if (prefetchOn()) {
+    let lastDailyDay = null, running = false;
+    setBuiltHook(() => { setTimeout(async () => {
+      if (running) return; running = true;
+      try {
+        const { today } = istDates();
+        const hourIst = Number(new Date(Date.now() + 5.5 * 3600000).toISOString().slice(11, 13));
+        const plan = prefetchPlan({ today, hourIst, lastDailyDay });
+        const r = await runPrefetch(plan, { grid: () => (process.env.NAVAI_GRID === '0' ? null : salesGrid({ waitMs: 60000 })), fetchEndpoint: (ep, p) => fetchEndpoint(ep, p), pnl: (tab, s, e) => getPnlSummary(tab, s, e), heapMb: () => process.memoryUsage().heapUsed / 1048576 });
+        if (plan.daily && r.done.length) lastDailyDay = today;
+        log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, ...r });
+      } catch (e) { log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, error: String(e?.message || e).slice(0, 120) }); } finally { running = false; }
+    }, 120000); });
+  }
   if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
   // daily sales grid (lib/salesGrid.js): built now in the background (~8 s, ~1 GB read), then every 3 h on use; feeds the fast lane's
   // long-range totals and the /api/bq long-range guard. NAVAI_GRID=0 turns it off (both then answer "not available right now").
