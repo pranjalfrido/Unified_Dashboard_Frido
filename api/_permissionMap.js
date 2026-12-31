@@ -14,7 +14,7 @@
 // Overview sections (api/_overviewSections.js has the defaults): Sales and Logistics come with 'overview'; Ad spend,
 // Customers and the Inventory snapshot need their own key (the snapshot also opens for anyone with an Inventory page).
 const OV_ADS = 'overview:ads', OV_CUST = 'overview:customers', OV_INV = 'overview:inventory'
-const SALES = 'sales*', ADS = 'ads*', PNL = 'pnl-channel', INV = 'inventory*', COST = 'logistics:cost*', DOCS = 'documents*'
+const SALES = 'sales*', ADS = 'ads*', PNL = 'pnl-channel', INV = 'inventory*', COST = 'logistics:cost*', ALLOC = 'logistics:courier-alloc', DOCS = 'documents*'
 
 // [route, specs, note]
 export const API_RULES = [
@@ -22,7 +22,7 @@ export const API_RULES = [
   ['logistics',         [ 'overview', 'logistics' ], 'Overview logistics tile, Logistics > Performance'],
   ['returns',           [ 'logistics' ], 'Logistics > Performance returns block'],
   ['logistics-cost',    [ COST ], 'Cost Analytics (read + CSV export). fileClaim / updateClaim / invalidate: admin only (see ACTION_RULES)'],
-  ['courier-allocation',[ COST ], 'Courier allocation, opened from Cost Analytics'],
+  ['courier-allocation',[ ALLOC ], 'Courier allocation (own key, granted independently of Cost Analytics)'],
   ['inventory',         [ INV ], 'Inventory Health (live fallback when inv-data.json is stale). mode: history (Historical inventory) is admin only, see MODE_RULES'],
   ['inventory-oos',     [ INV ], 'Inventory > OOS loss'],
   ['inward',            [ INV ], 'Inventory > Inward (also checks inventory:inward itself)'],
@@ -128,7 +128,7 @@ export const FILE_RULES = [
   [ '/return-analysis-data.json',              [ 'overview', SALES ], 'Pre-built /api/return-analysis answers (this month, last month): same keys as the route' ],
   [ '/inward-data.json',                       [ INV ], 'Inventory > Inward' ],
   [ '/logistics-cost-data.json',               [ COST ], 'Cost Analytics cache' ],
-  [ /^\/alloc\/.+\.json$/,                    [ COST ], 'Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same people as Cost Analytics and /api/courier-allocation' ],
+  [ /^\/alloc\/.+\.json$/,                    [ ALLOC ], 'Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same key as /api/courier-allocation' ],
   [ '/logistics-data.json',                    [ 'overview', 'logistics' ], 'Logistics cache (Overview tile + Performance)' ],
   [ /^\/logistics-data-[a-z-]+\.json$/,        [ 'logistics' ], 'Logistics > Performance forward / reverse / COD / prepaid cuts' ],
   [ '/sales-alloc-data.json',                  [ OV_INV, INV ], 'Overview inventory snapshot (overview:inventory), Inventory > Sales & Allocation' ],

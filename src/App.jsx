@@ -12,7 +12,7 @@ import { LOCAL_MODE } from './feedback/feedbackApi.js'
 import { localSession, isLocalSession, localProfileFor } from './feedback/localAuth.js'
 import LocalPicker from './feedback/LocalPicker.jsx'
 import { NAV_PAGES } from './responsive/navConfig.js'
-import { logisticsPhoneTabs, hasCostAccess as costAccess } from './responsive/logisticsTabs.js'
+import { logisticsPhoneTabs, hasCostAccess as costAccess, hasCourierAllocAccess as courierAllocAccess } from './responsive/logisticsTabs.js'
 import { publishNavStat } from './responsive/navStats.js'
 import { geoMercator, geoPath } from 'd3-geo'
 import { feature as topojsonFeature } from 'topojson-client'
@@ -3704,7 +3704,7 @@ function Sidebar({ page, setPage, invTab, setInvTab, allowedTabs, profile, theme
     if (i.id === 'sales') return hasSalesAccess(allowedTabs)
     if (i.id === 'ads') return hasAdsAccess(allowedTabs)
 if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Channel-wise P&L or Product Cost
-    if (i.id === 'logistics') return allowedTabs.includes('logistics') || hasCostAccess(allowedTabs)
+    if (i.id === 'logistics') return allowedTabs.includes('logistics') || hasCostAccess(allowedTabs) || hasCourierAllocAccess(allowedTabs)
     if (i.id === 'inventory') return hasInventoryAccess(allowedTabs)
     if (i.id === 'customer') return allowedTabs.includes('customer') || allowedTabs.includes('customer:support')
     if (i.id === 'documents') return hasDocsAccess(allowedTabs)
@@ -3782,6 +3782,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
         if (item.id === 'logistics') {
           const hasPerf = !allowedTabs || allowedTabs.includes('logistics')
           const hasCost = !allowedTabs || hasCostAccess(allowedTabs)
+          const hasAlloc = !allowedTabs || hasCourierAllocAccess(allowedTabs)
           // Which cost sub-tab to land on — respects granular permissions (b2b-only → FTL/PTL)
           const defaultCostScope = !allowedTabs || allowedTabs.includes('logistics:cost') || allowedTabs.includes('logistics:cost:all') ? 'all'
             : allowedTabs.includes('logistics:cost:b2c') ? 'b2c'
@@ -3790,12 +3791,13 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
           const logSubTabs = [
             ...(hasPerf ? [{ id: 'logistics', label: 'Performance Analytics' }] : []),
             ...(hasCost ? [{ id: 'logistics-cost', label: 'Cost Analytics' }] : []),
+            ...(hasAlloc ? [{ id: 'courier-allocation', label: 'Courier Allocation' }] : []),
           ]
-          const defaultLogPage = hasPerf ? 'logistics' : 'logistics-cost'
-          // courier-allocation and cn-received included so the Logistics group stays expanded and
-          // highlighted while they are open — both are reached from Cost Analytics, not the sidebar.
+          const defaultLogPage = hasPerf ? 'logistics' : hasCost ? 'logistics-cost' : 'courier-allocation'
+          // cn-received included so the Logistics group stays expanded and highlighted while it is
+          // open — it is reached from Cost Analytics, not the sidebar.
           const logActive = page === 'logistics' || page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received'
-          const showPopup = hasBoth || (hasCost && logSubTabs.length > 0)
+          const showPopup = hasBoth || logSubTabs.length > 1 || (hasAlloc && logSubTabs.length > 0 && !hasBoth)
           return (
             <Fragment key="logistics">
             <div onClick={() => setPage(defaultLogPage)}
@@ -3974,10 +3976,11 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
     if (id === 'sales') return hasSalesAccess(allowedTabs)
     if (id === 'ads') return hasAdsAccess(allowedTabs)
     if (id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost
-    if (id === 'logistics') return allowedTabs.includes('logistics') || hasCostAccess(allowedTabs)
+    if (id === 'logistics') return allowedTabs.includes('logistics') || hasCostAccess(allowedTabs) || hasCourierAllocAccess(allowedTabs)
     if (id === 'inventory') return hasInventoryAccess(allowedTabs)
     if (id === 'customer') return allowedTabs.includes('customer') || allowedTabs.includes('customer:support')
-    if (id === 'courier-allocation' || id === 'cn-received') return hasCostAccess(allowedTabs)
+    if (id === 'courier-allocation') return hasCourierAllocAccess(allowedTabs)
+    if (id === 'cn-received') return hasCostAccess(allowedTabs)
     if (id === 'cogs') return hasDocSubAccess(allowedTabs, 'cogs')
     if (id === 'logistics-ledger') return hasDocSubAccess(allowedTabs, 'logistics-ledger')
     if (id === 'logistics-cn') return hasDocSubAccess(allowedTabs, 'logistics-cn')
@@ -21393,6 +21396,7 @@ function hasSalesAccess(allowedTabs) { return !allowedTabs || SALES_KEYS.some(k 
 function hasAdsAccess(allowedTabs) { return !allowedTabs || ADS_KEYS.some(k => allowedTabs.includes(k)) }
 function hasPnlAccess(allowedTabs) { return !allowedTabs || PNL_KEYS.some(k => allowedTabs.includes(k)) }
 function hasCostAccess(allowedTabs) { return costAccess(allowedTabs) }
+function hasCourierAllocAccess(allowedTabs) { return courierAllocAccess(allowedTabs) }
 // Full 'documents' key grants all; individual keys grant specific sub-tabs
 function hasDocsAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('documents') || DOCS_KEYS.some(k => allowedTabs.includes(k)) }
 function hasDocSubAccess(allowedTabs, subKey) { return !allowedTabs || allowedTabs.includes('documents') || allowedTabs.includes(`documents:${subKey}`) }
@@ -21648,10 +21652,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'target-plan' ? true : // the page itself shows "No access" (direct URL) and /api/targets refuses without overview:targets
       page === 'feedback' ? true :
       page === 'logistics' ? (!allowedTabs || allowedTabs.includes('logistics')) :
-      // Shares Cost Analytics' permission: there is no separate allowedTabs entry for it,
-      // so without this branch the generic allowedTabs.includes(page) test fails and a
-      // user with cost access is bounced straight back to their default page.
-      page === 'courier-allocation' ? hasCostAccess(allowedTabs) :
+      // Has its own key ('logistics:courier-alloc'), checked here because the generic
+      // allowedTabs.includes(page) test looks for the page id itself, not the permission key.
+      page === 'courier-allocation' ? hasCourierAllocAccess(allowedTabs) :
       page === 'cn-received' ? hasCostAccess(allowedTabs) :
       page === 'logistics-cost' ? hasCostAccess(allowedTabs) :
       page === 'customer-support' ? (!allowedTabs || allowedTabs.includes('customer:support')) :
@@ -22760,7 +22763,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
   const navGroups = !newShell ? null : buildNavModel({
     allowedTabs, canProductCost, isAdmin: !!profile?.is_admin, page: page === 'target-plan' ? 'overview' : page, invTab, pnlSub: page === 'pnl' ? pnlActiveTab : null,
-    access: { sales: hasSalesAccess, ads: hasAdsAccess, pnl: hasPnlAccess, cost: hasCostAccess, docs: hasDocsAccess, inward: hasInwardAccess, inventory: hasInventoryAccess },
+    access: { sales: hasSalesAccess, ads: hasAdsAccess, pnl: hasPnlAccess, cost: hasCostAccess, courierAlloc: hasCourierAllocAccess, docs: hasDocsAccess, inward: hasInwardAccess, inventory: hasInventoryAccess },
     pnlPagesFor,
     go: { setPage, setInvTab, pnlSub: id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab) },
     defaults: { sales: defaultSalesTab, pnl: defaultPnlTab, ads: defaultAdsPlatform },
@@ -22905,9 +22908,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
                 onOpenAllocation={() => goTo('courier-allocation')} onOpenCreditNotes={() => goTo('cn-received')} />
             </div>
           )}
-          {/* Gated behind the same permission as Cost Analytics: it is built from the same
-              invoice ledger and opens only from that tab. */}
-          {page === 'courier-allocation' && hasCostAccess(allowedTabs) && (
+          {/* Gated on its own 'logistics:courier-alloc' key, independent of Cost Analytics. */}
+          {page === 'courier-allocation' && hasCourierAllocAccess(allowedTabs) && (
             newShell ? (
               <div className="ca-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
                 <Suspense fallback={<PageSkeleton layout="alloc" label="Loading courier allocation" />}>

@@ -16,7 +16,7 @@ Generated from `api/_permissionMap.js` by `node scripts/security/gen-permission-
 | `/api/logistics` | `overview`, `logistics` | Overview logistics tile, Logistics > Performance |
 | `/api/returns` | `logistics` | Logistics > Performance returns block |
 | `/api/logistics-cost` | `logistics:cost*` | Cost Analytics (read + CSV export). fileClaim / updateClaim / invalidate: admin only (see ACTION_RULES) |
-| `/api/courier-allocation` | `logistics:cost*` | Courier allocation, opened from Cost Analytics |
+| `/api/courier-allocation` | `logistics:courier-alloc` | Courier allocation (own key, granted independently of Cost Analytics) |
 | `/api/inventory` | `inventory*` | Inventory Health (live fallback when inv-data.json is stale). mode: history (Historical inventory) is admin only, see MODE_RULES |
 | `/api/inventory-oos` | `inventory*` | Inventory > OOS loss |
 | `/api/inward` | `inventory*` | Inventory > Inward (also checks inventory:inward itself) |
@@ -95,7 +95,7 @@ There is no separate "manage" key in the permission tree for Cost Analytics, and
 | `/return-analysis-data.json` | `overview`, `sales*` | Pre-built /api/return-analysis answers (this month, last month): same keys as the route |
 | `/inward-data.json` | `inventory*` | Inventory > Inward |
 | `/logistics-cost-data.json` | `logistics:cost*` | Cost Analytics cache |
-| `^/alloc/.+\.json$` | `logistics:cost*` | Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same people as Cost Analytics and /api/courier-allocation |
+| `^/alloc/.+\.json$` | `logistics:courier-alloc` | Courier allocation page data (nightly job, public/alloc/*.json incl. accounts/): same key as /api/courier-allocation |
 | `/logistics-data.json` | `overview`, `logistics` | Logistics cache (Overview tile + Performance) |
 | `^/logistics-data-[a-z-]+\.json$` | `logistics` | Logistics > Performance forward / reverse / COD / prepaid cuts |
 | `/sales-alloc-data.json` | `overview:inventory`, `inventory*` | Overview inventory snapshot (overview:inventory), Inventory > Sales & Allocation |
