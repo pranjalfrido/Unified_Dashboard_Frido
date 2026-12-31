@@ -200,6 +200,7 @@ check('SQL: ticket subject is never read', /Subject/i.test(SQL.tickets), false);
 check('SQL: no customer address column is read', Object.values(SQL).some(q => /\b(?:pickup_address|drop_address|shipping_address|address1)\b/i.test(q)), false);
 check('SQL: every name search filters D2C ids and uses @toks/@need', ['retByName', 'shipByName', 'fulfilByName'].every(k => /\(\?:MF\|FM\)/.test(SQL[k]) && /@toks/.test(SQL[k]) && /@need/.test(SQL[k])), true);
 check('SQL: partitioned sources filtered by partition', [/partition_date BETWEEN @from AND @to/.test(SQL.retByName), /partition_date BETWEEN @from AND @to/.test(SQL.shipByName), /partition_date IN UNNEST\(@days\) AND order_id IN UNNEST\(@ids\)/.test(SQL.shipTrack), /OrderDate BETWEEN @from AND @to/.test(SQL.orderLines)], [true, true, true, true]);
+check('SQL: every name read is ordered before its LIMIT (the same rows on every run; canary 00197: a common name gave a different candidate set per run)', [...CACHED].every(k => /ORDER BY [^\n]+\n\s*LIMIT \d+`?$/.test(SQL[k].trim())), true);
 check('SQL: name reads are the cached ones', [...CACHED].sort(), ['fulfilByName', 'ordersByCustomer', 'profileByName', 'retByName', 'shipByName']);
 check('budget = 1 GB', BUDGET, 1024 ** 3);
 _resetEscalationCache();

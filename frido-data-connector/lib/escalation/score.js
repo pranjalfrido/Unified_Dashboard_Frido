@@ -125,7 +125,7 @@ export function score(f, clues, today = istToday()) {
   }
   const w = clues.window || {};
   if (w.issueFrom) {
-    const ev = [[f.reqDay, `${(f.kind || 'request').toLowerCase()} raised`], [f.orderDay, 'ordered'], [iso(f.delivered), 'delivered'],
+    const ev = [[f.reqDay, 'request raised'], [f.orderDay, 'ordered'], [iso(f.delivered), 'delivered'],
       ...(f.rev?.attempts || []).map(a => [iso(a), 'pickup attempt'])].filter(e => e[0]);
     const hit = ev.find(([d]) => d >= w.issueFrom && d <= w.issueTo);
     const near = ev.find(([d]) => d >= addD(w.issueFrom, -4) && d <= addD(w.issueTo, 4));

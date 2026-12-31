@@ -50,25 +50,30 @@ export const SQL = {
     FROM ${T.rawRet}
     WHERE partition_date BETWEEN @from AND @to AND ${D2C('forward_order_id')} AND ${NAME_MATCH('pickup_name')}
     QUALIFY ROW_NUMBER() OVER (PARTITION BY awb ORDER BY data_date DESC, ingested_at DESC) = 1
-    LIMIT 300`,
+    ORDER BY day DESC, awb
+    LIMIT 1000`,
   // forward shipments: keys only (4 columns keep the 60-day read under ~300 MB); detail comes from shipTrack
   shipByName: `SELECT DISTINCT awb, order_id, drop_name AS nm, CAST(partition_date AS STRING) AS day
     FROM ${T.rawShip}
     WHERE partition_date BETWEEN @from AND @to AND ${NOT_REVERSE} AND ${D2C('order_id')} AND ${NAME_MATCH('drop_name')}
-    LIMIT 400`,
+    ORDER BY day DESC, awb
+    LIMIT 2000`,
   profileByName: `SELECT customer_id, CONCAT(IFNULL(first_name, ''), ' ', IFNULL(last_name, '')) AS nm, phone AS ph, city, pincode AS pin
     FROM ${T.profile}
     WHERE ${NAME_MATCH("CONCAT(IFNULL(first_name, ''), ' ', IFNULL(last_name, ''))")}
-    LIMIT 300`,
+    ORDER BY customer_id
+    LIMIT 1000`,
   ordersByCustomer: `SELECT DISTINCT OrderId, CAST(OrderDate AS STRING) AS OrderDate, CAST(CustomerId AS STRING) AS cid
     FROM ${T.fact}
     WHERE OrderDate BETWEEN @from AND @to AND Channel = 'Shopify' AND CAST(CustomerId AS STRING) IN UNNEST(@cids) AND NOT REGEXP_CONTAINS(OrderId, r'_EX')
+    ORDER BY OrderDate DESC, OrderId
     LIMIT 300`,
   fulfilByName: `SELECT order_id, awb, customer_name AS nm, customer_phone AS ph, drop_city AS city, CAST(drop_pincode AS STRING) AS pin, sku, courier_partner,
       CAST(DATE(order_creation_date) AS STRING) AS day
     FROM ${T.fulfil}
     WHERE DATE(order_creation_date) BETWEEN @from AND @to AND ${D2C('order_id')} AND ${NAME_MATCH('customer_name')}
-    LIMIT 300`,
+    ORDER BY day DESC, order_id
+    LIMIT 1000`,
   orderLines: `SELECT OrderId, SubChannel, CAST(OrderDate AS STRING) AS OrderDate, masterskucode, SubCategory, ItemQty, SellingPrice_Inc_GST, payment_type,
       Order_Status, Clickpost_Status, Unicommerce_Status, RefundStatus, CAST(Dispatch_Date AS STRING) AS Dispatch_Date,
       CAST(Delivered_Date AS STRING) AS Delivered_Date, CAST(Cancelled_At AS STRING) AS Cancelled_At, City, Pincode
@@ -151,7 +156,7 @@ export function liveRunners({ getBQ, budget = BUDGET }) {
       const est = Math.max(MIN_BILL, Number(dry?.metadata?.statistics?.totalBytesProcessed || 0));
       if (est > left) { stats.skipped.push(name); return []; }
       const [job] = await getBQ().createQueryJob({ ...base, maximumBytesBilled: String(Math.max(MIN_BILL, Math.floor(left))), jobTimeoutMs: JOB_TIMEOUT_MS, useQueryCache: true });
-      const [rows, , res] = await job.getQueryResults({ autoPaginate: false, maxResults: 3000 });
+      const [rows, , res] = await job.getQueryResults({ autoPaginate: false, maxResults: 3000 });   // ≥ every LIMIT above
       stats.bytes += Math.max(MIN_BILL, Number(res?.totalBytesProcessed || 0)); stats.queries++;
       const out = (rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' && 'value' in v ? v.value : v])));
       cachePut(name, params, out);
