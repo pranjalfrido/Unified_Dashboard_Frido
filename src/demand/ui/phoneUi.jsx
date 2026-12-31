@@ -86,4 +86,9 @@ export function CheckChip({ chip }) {
   if (!chip) return null
   return <span className="dp-check" data-testid="check-chip" title={chip.title} aria-label={chip.title} style={{ display: 'inline-block', marginLeft: 6, padding: '0 6px', borderRadius: 6, fontSize: 10.5, fontWeight: 700, color: '#8a5a00', background: '#fdf1d6', whiteSpace: 'nowrap', cursor: 'help' }}>{chip.text}</span>
 }
+// r14: 'Investigate' chip (admins + buyers; never marketing-only). chip = investigateChip(...) from src/demand/investigate.js.
+export function InvestigateChip({ chip }) {
+  if (!chip) return null
+  return <span className="dp-investigate" data-testid="investigate-chip" title={chip.title} aria-label={chip.title} style={{ display: 'inline-block', marginLeft: 6, padding: '0 6px', borderRadius: 6, fontSize: 10.5, fontWeight: 700, color: '#7a5d1e', background: '#f5ecd9', whiteSpace: 'nowrap', cursor: 'help' }}>{chip.text} ⓘ</span>
+}
 export const MutedTag = ({ children, testid }) => <span className="dp-mut" data-testid={testid} style={{ display: 'inline-block', marginLeft: 6, fontSize: 10.5, whiteSpace: 'nowrap' }}>{children}</span>

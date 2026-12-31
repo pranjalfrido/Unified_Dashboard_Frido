@@ -7,7 +7,8 @@ import { Card, Seg, TableSearch, Info, StatusPill, SourceChip, PoBadge, VirtualR
 import { effQty, flatItems, groupCover, sortProducts, plannerCols, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
-import { ProductCard, StatusChip, CardList, OptionSheet, Field, useRegisterExport, GAPPED, CheckChip, MutedTag } from './phoneUi.jsx'
+import { ProductCard, StatusChip, CardList, OptionSheet, Field, useRegisterExport, GAPPED, CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
+import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, draftNote, notInStock, NOT_IN_STOCK_TAG } from './checkFlags.js'
 
 const METHODS = [['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast'], ['custom', 'Custom']]
@@ -109,7 +110,8 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
 
   // r11: admin-only Check chip, draft PO note and 'Not in stock table' tag for a set of SKU rows.
   const admin = !!d.access?.admin
-  const adminChip = rs => <CheckChip chip={checkChip(summary, rs, admin)} />
+  const invChip = rs => <InvestigateChip chip={investigateChipFor(skuIdx, rs, !d.access?.marketingOnly)} />
+  const adminChip = rs => <><CheckChip chip={checkChip(summary, rs, admin)} />{invChip(rs)}</>
   const noteTags = (rs, sku) => {
     const dr = draftOf(skuIdx, rs)
     return <>{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}{sku && rs.some(r => notInStock(skuIdx, r)) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}</>
@@ -223,9 +225,9 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       ? [['Gap', p.gapDays > 0 ? `${n0(p.gapDays)} d` : '0', p.gapDays > 0 ? 'bad' : ''], ['₹ lost in gap', p.gapLoss > 0 ? inrShort(p.gapLoss) : '–', p.gapLoss > 0 ? 'bad' : ''], ['Order qty', n0(qty)]]
       : [['Order by', ob ? (overdue ? 'Overdue' : dateShort(ob)) : '–', overdue ? 'bad' : ''], ['Cover', cover == null ? '–' : coverText({ coverDays: cover })], ['Order qty', n0(qty)]]
     const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
-    const dr = draftOf(skuIdx, p.rows), chk = checkChip(summary, p.rows, admin)
+    const dr = draftOf(skuIdx, p.rows), chk = checkChip(summary, p.rows, admin), inv = investigateChipFor(skuIdx, p.rows, !d.access?.marketingOnly)
     return <ProductCard key={p.key} name={cleanNm(p.name)} meta={meta} chip={<StatusChip status={p.status} />} boxes={boxes} onOpen={() => d.openProduct(p.key)}
-      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush) || dr > 0 || chk || expLine(p.rows)) ? <div>{expLine(p.rows) && <div className="dp-bad" data-testid="pl-expedite" style={{ fontSize: 12, fontWeight: 700 }}>{expLine(p.rows)}</div>}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<CheckChip chip={chk} />{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}</div> : null} />
+      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush) || dr > 0 || chk || inv || expLine(p.rows)) ? <div>{expLine(p.rows) && <div className="dp-bad" data-testid="pl-expedite" style={{ fontSize: 12, fontWeight: 700 }}>{expLine(p.rows)}</div>}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<CheckChip chip={chk} /><InvestigateChip chip={inv} />{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}</div> : null} />
   }
   const renderPhoneBody = () => (
     <>

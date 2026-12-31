@@ -61,7 +61,7 @@ describe('tab tables each have their own search', () => {
     expect(m.div.textContent).toBe(rowsBefore)
     m.root.unmount()
   })
-  it.each([['SummaryTab', 1], ['CriticalTab', 4], ['SupplyDemandTab', 2]])('%s has %i independent search boxes', async (tab, n) => {
+  it.each([['SummaryTab', 1], ['CriticalTab', 5], ['SupplyDemandTab', 2]])('%s has %i independent search boxes', async (tab, n) => {
     const m = await run(tab, false)
     expect(boxes(m.div).length).toBe(n)
     await type(boxes(m.div)[0], 'zzzz-no-such')

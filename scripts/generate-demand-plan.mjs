@@ -13,6 +13,7 @@ import { DEMAND_RULES as R, isNonPushable, TRENDS_EXCLUDE_CATEGORIES } from '../
 import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
 import { INCOMING_SQL } from '../api/_inward_core.js'
+import { investigateRule, INVESTIGATE_RULE, INVESTIGATE_TEXT } from '../src/demand/investigate.js'
 import { isSuspectPoQty, unknownRule, FLAG_RULE, sanityFlags, KNOWN_DAYS_MIN, knownInStockDays, stockMode, DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines, saleDayRef, effectiveStock, bestWindows, bestAndPeak, splitProductRate, TINY_STOCK } from './demandPure.mjs'
 
 import { pickFrozenSeason, frozenBlock, buildFrozenSeason, applyFrozenBlock, SEASON_FROZEN_FILE } from './demandPure.mjs'
@@ -634,7 +635,11 @@ async function main() {
     const cm1 = net != null && unitCost != null ? net * (1 - SND_PCT) - unitCost : null
     const cm2 = cm1 != null ? cm1 - adPerUnit : null
     const nfs = isNonPushable({ category, subCategory, sku: it.sku })
+    // r14: Investigate chip. Known SELLABLE in-stock days (the rates' own flag, incl. the tiny-stock rule) in the last 30 days; rule in src/demand/investigate.js.
+    let inStockDays30 = 0; { const ir = insR(k); for (let i = Math.max(0, nDays - INVESTIGATE_RULE.window); i < nDays; i++) if (ir[i] === 1) inStockDays30++ }
+    const investigate = investigateRule(r2(bestRate), r2(now30), inStockDays30, nfs)
     out.push({
+      inStockDays30, investigate,
       sku: it.sku, _k: k, product: productKey, name: it.name, category, subCategory, source,
       size, colour, sizeKnown, attrFrom, vendor: p?.vendor || null, carton: packOf(sn.code || it.sku), moq: null,
       lt: ltOk ? it.lead_time : R.defaultLeadTime[srcForDef], ltFrom: ltOk ? 'master' : 'default',
@@ -863,6 +868,7 @@ async function main() {
       const f = sanityFlags({ orderQty: row.orderQty, refQty: q7, now: s.rates.now, normal: s.rates.normal, forecast: s.rates.forecast })
       if (f.length) flags.push({ sku: s.sku, f, q: row.orderQty, q7, now: s.rates.now, normal: s.rates.normal, fc: s.rates.forecast, mode: s.rateMode })
     }
+    summary.investigate = { n: summary.skus.filter(s => s.investigate).length, products: new Set(summary.skus.filter(s => s.investigate).map(s => s.product)).size, rule: { ...INVESTIGATE_RULE, text: INVESTIGATE_TEXT } }
     summary.flags = { rule: { qtyMult: FLAG_RULE.qtyMult, rateMult: FLAG_RULE.rateMult, minQty: FLAG_RULE.minQty }, ref: ref ? 'r7' : null, n: flags.length, list: flags }
   }
   summary.stockSource = 'production.inventory_daily_page'
