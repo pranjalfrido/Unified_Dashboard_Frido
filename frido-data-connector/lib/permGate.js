@@ -58,6 +58,21 @@ const WORDS = [
 
 const hasAccess = user => user && user.access !== undefined && !user.access.isAdmin;
 
+// NAVAI_GATE_PLUS=1 (Track B access add-on, 31 Dec 2026; default OFF = the gate above unchanged): words the registry and WORDS
+// miss that still need a page — "customer intelligence", "customer segments", support tickets / CSAT, "logistics performance",
+// "average delivery time" — refused here naming the tab instead of reaching the agent (whose tools refuse them as the second
+// line). Its own areas (support) are kept out of AREAS so accessNote — the agent prompt — stays byte-identical.
+export const gatePlusOn = (env = process.env) => env.NAVAI_GATE_PLUS === '1';
+const EXTRA_AREAS = {
+  support: { label: 'Customer Support', what: 'support tickets', ok: u => checkEndpoint(u, 'customer-support').ok },
+};
+const PLUS_WORDS = [
+  ['customers', /\bcustomer intelligence\b|\bcustomer (?:segments?|segmentation|insights?|analytics|base|mix|cohorts?)\b|\brfm\b|\bnew vs (?:repeat|returning)\b|\brepeat (?:customers?|purchases?|buyers?|purchase rate)\b|\breturning customers?\b|\bone[- ]time (?:buyers?|customers?)\b/],
+  ['support', /\b(?<!average |avg |order )(?:support |cs |customer |freshdesk |open |closed |pending )?tickets?\b(?! size| value)|\bcsat\b|\bfirst response time\b|\bresolution time\b|\bcustomer support\b|\bcustomer complaints?\b|\bfreshdesk\b/],
+  ['logistics', /\blogistics (?:performance|metrics|kpis?|report|summary|numbers)\b|\b(?:average |avg )?delivery (?:time|tat|days|speed|performance|sla)\b|\bndr\b|\brto (?:by|per|wise|across|for each) couriers?\b|\bcourier[- ]?wise\b|\bpickup (?:tat|time|delay)\b|\bdispatch (?:tat|time)\b|\bships? to delivery\b/],
+];
+const areaOf = a => AREAS[a] || EXTRA_AREAS[a];
+
 // the areas a question needs: the merged intent's metrics (follow-ups carry the earlier metric) + the extra words of this message
 export function areasFor(text, intent = null) {
   const t = String(text || '').toLowerCase();
@@ -70,6 +85,7 @@ export function areasFor(text, intent = null) {
   if (out.has('allocation') && /\bsales allocation\b/.test(t)) out.delete('sales');
   // inventory value is its own permission, not the stock page
   if (out.has('inventory_cost')) out.delete('inventory');
+  if (gatePlusOn()) for (const [area, re] of PLUS_WORDS) if (re.test(t)) out.add(area);
   // "returns on ad spend" etc. are handled by the registry; "sales" next to a gated area is not asked on its own
   return [...out];
 }
@@ -81,10 +97,10 @@ export const needsPnlData = (text, intent = null) => areasFor(text, intent).some
 
 export function gateQuestion(user, text, intent = null) {
   if (!hasAccess(user)) return null;
-  const blocked = areasFor(text, intent).filter(a => !AREAS[a].ok(user));
+  const blocked = areasFor(text, intent).filter(a => !areaOf(a).ok(user));
   if (!blocked.length) return null;
-  const tabs = [...new Set(blocked.map(a => AREAS[a].label))];
-  const what = [...new Set(blocked.map(a => AREAS[a].what))];
+  const tabs = [...new Set(blocked.map(a => areaOf(a).label))];
+  const what = [...new Set(blocked.map(a => areaOf(a).what))];
   const tabText = tabs.length === 1 ? tabs[0] : `${tabs.slice(0, -1).join(', ')} and ${tabs.at(-1)}`;
   return { text: `You don't have access to ${tabText} on the dashboard, so NavAI can't answer ${what.join(' / ')} for you. Ask your admin for access to that tab.`, areas: blocked };
 }
