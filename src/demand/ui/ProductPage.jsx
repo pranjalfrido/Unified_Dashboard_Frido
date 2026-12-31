@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
 import { CheckChip, MutedTag } from './phoneUi.jsx'
-import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG } from './checkFlags.js'
+import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 import { DpStyle, Info, TableSearch, Skel, Sheet, StatusPill, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
 import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
 import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { productGrowthOf } from '../trends.js'
-import { productStatusLine, productOrderLines, productOrderMix } from '../product.js'
+import { productStatusLine, productOrderLines, productOrderMix, expediteLine, mixHeading, mixText } from '../product.js'
 import { coverText } from '../plan.js'
 import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
@@ -80,13 +80,13 @@ function MiniChart({ series, loading }) {
 export function WhyMix({ mix }) {
   return (
 <div data-testid="why-mix">
-    <div className="dp-mut" style={{ fontSize: 12.5, lineHeight: 1.5, marginBottom: 6 }}>Total stock + inbound covers the product; the mix is off. Some SKUs have extra while others are short, so each SKU is ordered for its own need.</div>
+    <div className="dp-mut" data-testid="why-mix-text" style={{ fontSize: 12.5, lineHeight: 1.5, marginBottom: 6 }}>{mixText(mix)}</div>
     <style>{'.dp-wm{width:100%;border-collapse:collapse}.dp-wm th,.dp-wm td{padding:4px 4px;text-align:right;font-size:12px;border-top:1px solid var(--ln)}.dp-wm th{font-size:10.5px;color:var(--mu);font-weight:600;border-top:0}.dp-wm .tot td{border-top:2px solid var(--ln)}'}</style>
     <table className="dp-wm"><thead><tr><th style={{ textAlign: 'left' }}>SKU</th><th>Need</th><th>Inbound</th><th>Extra / short</th><th>Order</th></tr></thead><tbody>
-      {mix.lines.map(l => <tr key={l.sku} data-testid="why-mix-row"><td style={{ textAlign: 'left', wordBreak: 'break-all' }}>{l.sku.replace(/^FR-/, '')}</td><td>{n0(l.need)}</td><td>{n0(l.inbound)}</td><td className={l.extra < -0.5 ? 'dp-bad' : ''}>{l.extra >= 0.5 ? '+' : l.extra <= -0.5 ? '−' : ''}{n0(Math.abs(l.extra))}</td><td><b>{n0(l.order)}</b>{Math.abs(l.rounding) >= 1 && l.order > 0 && <div className="dp-mut" style={{ fontSize: 10.5 }}>{l.rounding > 0 ? '+' : '−'}{n0(Math.abs(l.rounding))} rounding</div>}</td></tr>)}
+      {mix.lines.map(l => <tr key={l.sku} data-testid="why-mix-row"><td style={{ textAlign: 'left', wordBreak: 'break-all' }}>{l.sku.replace(/^FR-/, '')}</td><td>{n0(l.need)}</td><td>{n0(l.inbound)}{l.inbound > 0 && l.inboundEta && <div className="dp-mut" style={{ fontSize: 10.5 }}>{l.etaAssumed ? '~' : ''}{dateShort(l.inboundEta)}</div>}</td><td className={l.extra < -0.5 ? 'dp-bad' : ''}>{l.extra >= 0.5 ? '+' : l.extra <= -0.5 ? '−' : ''}{n0(Math.abs(l.extra))}{l.shortUntil >= 1 && <div className="dp-bad" data-testid="why-mix-short" style={{ fontSize: 10.5 }}>short {n0(l.shortUntil)} u until {dateShort(l.inboundEta)}</div>}</td><td><b>{n0(l.order)}</b>{Math.abs(l.rounding) >= 1 && l.order > 0 && <div className="dp-mut" style={{ fontSize: 10.5 }}>{l.rounding > 0 ? '+' : '−'}{n0(Math.abs(l.rounding))} rounding</div>}</td></tr>)}
       <tr className="tot"><td style={{ textAlign: 'left' }}><b>Total</b></td><td>{n0(mix.needTotal)}</td><td>{n0(mix.lines.reduce((a, l) => a + l.inbound, 0))}</td><td>{mix.haveTotal - mix.needTotal >= 0 ? '+' : '−'}{n0(Math.abs(mix.haveTotal - mix.needTotal))}</td><td><b>{n0(mix.total)}</b></td></tr>
     </tbody></table>
-    <div className="dp-mut" style={{ fontSize: 11, marginTop: 4 }}>Need = rate x (lead + review) + safety. Extra / short = stock + putaway + inbound - backlog - need.</div>
+    <div className="dp-mut" style={{ fontSize: 11, marginTop: 4 }}>Need = rate x (lead + review) + safety. Extra / short = stock + putaway + inbound - backlog - need. "Short until" = units sold before the inbound lands that stock does not cover.</div>
   </div>)
 }
 
@@ -207,7 +207,7 @@ export default function ProductPage({ d, p }) {
         </section>
 
         <section className="dp-card" aria-label="Why order">
-          <div className="dp-ct"><div><h3>Why order {n0(orderTotal)}</h3></div><Info text={INFO2.dvOrderMaths} label="About order maths" /></div>
+          <div className="dp-ct"><div><h3>{mix.mixOff ? mixHeading(mix) : `Why order ${n0(orderTotal)}`}</h3></div><Info text={INFO2.dvOrderMaths} label="About order maths" /></div>
           {mix.mixOff ? <WhyMix mix={mix} /> : <>
           <Line label={`Need for ${lines.lt} d lead + ${lines.review} d review (${n1(lines.rate)}/day)`} v={n0(lines.need)} />
           <Line label="+ Safety stock" v={sgn(lines.safety)} />
@@ -237,6 +237,8 @@ export default function ProductPage({ d, p }) {
               <div className="g"><div><span className="k">Stock</span><b>{n0(r.stock)}</b></div><div><span className="k">Rate/day</span><b>{n1(r.rate)}</b></div><div><span className="k">Order qty</span><b>{n0(r.orderQty)}</b></div></div>
               <div className="g" data-testid="pp-sku-inbound"><div><span className="k">Inbound</span><b>{n0(r.openPo)}</b>{r.openPo > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> · {r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</span>}</div><div><span className="k">Cover</span><b className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? 'OOS' : coverText(r)}</b></div><div><span className="k">Gap</span><b className={r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.inboundGapDays > 0 ? `${n0(r.inboundGapDays)} d` : '–'}</b></div></div>
               {r.inboundGapDays > 0 && <div className="dp-bad" style={{ fontSize: 11.5, marginTop: 4 }}>Runs out {n0(r.inboundGapDays)} days before the inbound arrives.</div>}
+              {r.expedite && <div className="dp-bad" data-testid="pp-expedite" style={{ fontSize: 12, fontWeight: 700, marginTop: 2 }}>{expediteLine(r, dateShort)}</div>}
+              {admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11.5, marginTop: 2 }}><MutedTag>Blocked {n0(r.blockedStock)}</MutedTag><Info text={BLOCKED_INFO} label="About blocked stock" /></div>}
             </div>))}
           {!all && !searchActive(q) && shown.length > SHOW_FIRST && <button type="button" className="dp-pp-more" onClick={() => setAll(true)}>Show {shown.length - SHOW_FIRST} more SKUs</button>}
         </section>

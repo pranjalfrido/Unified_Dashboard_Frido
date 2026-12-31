@@ -1,5 +1,6 @@
 // View 2: Order planner (buyers). Global controls, filters, editable virtualised table (product > variants > warehouses), PO draft export.
 import { useMemo, useState } from 'react'
+import { productExpedite, expediteLine } from '../product.js'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { Card, Seg, TableSearch, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
@@ -20,6 +21,7 @@ const COVER_OPTS = [['auto', 'Lead + review'], ['60', '60 days'], ['90', '90 day
 const NO_FILTER = { category: '', abc: '', lifecycle: '', status: '' }   // a typed search is not a filter chip (it lives in the table header)
 const COLS = plannerCols(false)   // privacy: no cost column for anyone
 const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0)
+const expLine = rows => productExpedite(rows, dateShort)?.text || null   // r13: Critical only because the inbound is late (order 0)
 
 function Sel({ value, onChange, options, ed, label, style }) {
   return <select className={`dp-sel${ed ? ' ed' : ''}`} aria-label={label} value={value} onChange={e => onChange(e.target.value)} style={style}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -134,12 +136,12 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const first = it.t === 'p'
       ? <span title={fullName} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16 }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><ProductLink d={d} k={key}>{it.p.name}</ProductLink><br /><span className="dp-mut" style={{ fontSize: 11 }}>{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span>{suspect.length > 0 && <> <PoBadge /></>}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <><br /><MarketingTag rows={it.p.rows} month={mkMonth} /></>}</span>
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><ProductLink d={d} k={key}>{it.p.name}</ProductLink><br /><span className="dp-mut" style={{ fontSize: 11 }}>{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span>{expLine(it.p.rows) && <><br /><span className="dp-bad" data-testid="pl-expedite" style={{ fontSize: 11, fontWeight: 700 }}>{expLine(it.p.rows)}</span></>}{suspect.length > 0 && <> <PoBadge /></>}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <><br /><MarketingTag rows={it.p.rows} month={mkMonth} /></>}</span>
           {it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad">●</span>}
         </span>
       : <span title={fullName} style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'center' }}>
           <button type="button" className="dp-link" onClick={() => toggle(it.r.sku)} aria-label="Warehouses" style={{ width: 14 }}>{expanded.has(it.r.sku) ? '▾' : '▸'}</button>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{rowName(it.r)}{adminChip([it.r])}{noteTags([it.r], true)}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}{it.r.marketingPush && <><br /><MarketingTag row={it.r} month={mkMonth} compact /></>}</span></span>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{rowName(it.r)}{adminChip([it.r])}{noteTags([it.r], true)}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}{it.r.expedite && <><br /><span className="dp-bad" data-testid="pl-expedite" style={{ fontSize: 11, fontWeight: 700 }}>{expediteLine(it.r, dateShort)}</span></>}{it.r.marketingPush && <><br /><MarketingTag row={it.r} month={mkMonth} compact /></>}</span></span>
     const r0 = it.t === 'v' ? it.r : (it.p.rows.length === 1 ? it.p.rows[0] : { ...rs[0], lifecycle: it.p.lifecycle, abc: it.p.abc, xyz: rs[0].xyz })
     const bl = backlogText({ backlogDays: backlog })
     return cellsFor({
@@ -223,7 +225,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
     const dr = draftOf(skuIdx, p.rows), chk = checkChip(summary, p.rows, admin)
     return <ProductCard key={p.key} name={cleanNm(p.name)} meta={meta} chip={<StatusChip status={p.status} />} boxes={boxes} onOpen={() => d.openProduct(p.key)}
-      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush) || dr > 0 || chk) ? <div>{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<CheckChip chip={chk} />{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}</div> : null} />
+      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush) || dr > 0 || chk || expLine(p.rows)) ? <div>{expLine(p.rows) && <div className="dp-bad" data-testid="pl-expedite" style={{ fontSize: 12, fontWeight: 700 }}>{expLine(p.rows)}</div>}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<CheckChip chip={chk} />{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}</div> : null} />
   }
   const renderPhoneBody = () => (
     <>

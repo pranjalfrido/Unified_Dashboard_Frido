@@ -164,15 +164,19 @@ FROM f GROUP BY k, d`
 // (Regular + Live facilities, pack size already applied by rollupInventory when the page was built) is > 0 (Health's SKU query keeps st != 0; negatives are treated as no stock).
 // Returns one row per master SKU: the day offsets (from STOCK_HISTORY_START) with stock. Small: only the stock columns of ~70 daily partitions.
 const PAGE_TABLE = `\`${PROJECT}.production.inventory_daily_page\``
+// r13: for DEMAND the day counts as in stock only with SELLABLE stock = rtd + raw (raw_blocked, the only blocked bucket of the page, is excluded); a day with only blocked stock = out of stock.
+// Inventory Health keeps rtd + raw + raw_blocked (api/_inventoryHistory.js, unchanged). New cache names (stock_page_r13 / stock_qty_r13 / stock_now_r13).
 const SQL_STOCK_PAGE = asof => `SELECT master_sku k, STRING_AGG(CAST(DATE_DIFF(d, DATE '${STOCK_HISTORY_START}', DAY) AS STRING), ',' ORDER BY d) days
-FROM (SELECT inventory_date d, master_sku, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0) + IFNULL(raw_blocked, 0)) st FROM ${PAGE_TABLE}
+FROM (SELECT inventory_date d, master_sku, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0)) st FROM ${PAGE_TABLE}
   WHERE inventory_date BETWEEN DATE '${STOCK_HISTORY_START}' AND DATE '${asof}' AND facility IS NOT NULL GROUP BY d, master_sku HAVING st > 0)
 GROUP BY k`
 // r12: the same page and rule, but with the stock UNITS per day ("dayOffset:units,..." for days with stock > 0): a day whose stock is smaller than one typical sale day
 // of the SKU (and without a sale) is treated as likely out of stock for the RATES only (demandPure.effectiveStock). Same ~37 MB scan as stock_page.
-const SQL_STOCK_QTY = asof => `SELECT master_sku k, STRING_AGG(CONCAT(CAST(DATE_DIFF(d, DATE '${STOCK_HISTORY_START}', DAY) AS STRING), ':', CAST(CAST(ROUND(st) AS INT64) AS STRING)), ',' ORDER BY d) q
-FROM (SELECT inventory_date d, master_sku, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0) + IFNULL(raw_blocked, 0)) st FROM ${PAGE_TABLE}
-  WHERE inventory_date BETWEEN DATE '${STOCK_HISTORY_START}' AND DATE '${asof}' AND facility IS NOT NULL GROUP BY d, master_sku HAVING st > 0)
+// r13: sellable units; column b = day offsets with ONLY blocked stock (sellable <= 0, raw_blocked > 0) = known out of stock ("blocked-only days").
+const SQL_STOCK_QTY = asof => `SELECT master_sku k, STRING_AGG(IF(st > 0, CONCAT(CAST(DATE_DIFF(d, DATE '${STOCK_HISTORY_START}', DAY) AS STRING), ':', CAST(CAST(ROUND(st) AS INT64) AS STRING)), NULL), ',' ORDER BY d) q,
+  STRING_AGG(IF(st <= 0 AND bl > 0, CAST(DATE_DIFF(d, DATE '${STOCK_HISTORY_START}', DAY) AS STRING), NULL), ',' ORDER BY d) b
+FROM (SELECT inventory_date d, master_sku, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0)) st, SUM(IFNULL(raw_blocked, 0)) bl FROM ${PAGE_TABLE}
+  WHERE inventory_date BETWEEN DATE '${STOCK_HISTORY_START}' AND DATE '${asof}' AND facility IS NOT NULL GROUP BY d, master_sku HAVING st > 0 OR bl > 0)
 GROUP BY k`
 // calendar of days that have page data (a day without rows = unknown). Starts a few days before STOCK_HISTORY_START to confirm the table's first day.
 const SQL_STOCK_DAYS = asof => `SELECT CAST(inventory_date AS STRING) d, COUNT(*) n, COUNT(DISTINCT facility) facs FROM ${PAGE_TABLE}
@@ -180,7 +184,7 @@ WHERE inventory_date BETWEEN DATE_SUB(DATE '${STOCK_HISTORY_START}', INTERVAL 10
 // r10: stock now = the same page and the same rule as the stock history: the page's latest day, per master SKU and facility, rtd + raw + raw_blocked
 // (rows with a facility; pack size already applied when the page was built). Putaway is NOT in the page, so it still comes from historical_inventory_till_date_UC
 // for the same day (putaway only, never stock; 0 when that day is missing there). open_po is not used (open POs come from the POs query).
-const SQL_NOW = day => `SELECT master_sku k, ANY_VALUE(sku) code, facility Facility, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0) + IFNULL(raw_blocked, 0)) units
+const SQL_NOW = day => `SELECT master_sku k, ANY_VALUE(sku) code, facility Facility, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0)) units, SUM(IFNULL(raw_blocked, 0)) blocked
 FROM ${PAGE_TABLE} WHERE inventory_date = DATE '${day}' AND facility IS NOT NULL GROUP BY k, Facility`
 const SQL_PUTAWAY = day => `${FN}
 WITH ${SKU_MAP}, ${LIVE}, ${INV_ROWS(`'${day}'`, `'${day}'`)}
@@ -257,8 +261,8 @@ async function main() {
   if (DRY) {
     // estimates only: use today as the end date for the remaining dry runs
     const asof = iso(Date.now() - DAY)
-    await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_page', SQL_STOCK_PAGE(asof)); await runQuery('stock_days', SQL_STOCK_DAYS(asof)); await runQuery('stock_qty_r12', SQL_STOCK_QTY(asof))
-    await runQuery('stock_now_r10', SQL_NOW(asof)); await runQuery('putaway_r10', SQL_PUTAWAY(asof)); await runQuery('grn_r11', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines_r11', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
+    await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_page_r13', SQL_STOCK_PAGE(asof)); await runQuery('stock_days', SQL_STOCK_DAYS(asof)); await runQuery('stock_qty_r13', SQL_STOCK_QTY(asof))
+    await runQuery('stock_now_r13', SQL_NOW(asof)); await runQuery('putaway_r10', SQL_PUTAWAY(asof)); await runQuery('grn_r11', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines_r11', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
     { const { buildQuery } = await import('../api/_bq.js'); await runQuery('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asof))) }
     log(`DRY total ${(bytesTotal / 1e9).toFixed(3)} GB (cap 8 GB)`); return
   }
@@ -269,7 +273,7 @@ async function main() {
 
   const soft = (name, sql) => runQuery(name, sql).catch(e => { warnings.push(`Optional source "${name}" failed and was skipped: ${String(e.message).slice(0, 120)}`); return [] })
   const [items, mapRows, sales, stockPage, stockDays, now, putawayRows, stockQty] = await Promise.all([
-    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_page', SQL_STOCK_PAGE(asOf)), runQuery('stock_days', SQL_STOCK_DAYS(asOf)), runQuery('stock_now_r10', SQL_NOW(stockMax)), runQuery('putaway_r10', SQL_PUTAWAY(stockMax)), runQuery('stock_qty_r12', SQL_STOCK_QTY(asOf)),
+    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_page_r13', SQL_STOCK_PAGE(asOf)), runQuery('stock_days', SQL_STOCK_DAYS(asOf)), runQuery('stock_now_r13', SQL_NOW(stockMax)), runQuery('putaway_r10', SQL_PUTAWAY(stockMax)), runQuery('stock_qty_r13', SQL_STOCK_QTY(asOf)),
   ])
   const { buildQuery } = await import('../api/_bq.js')
   const [grn, po, poLines, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn_r11', SQL_GRN), soft('po', SQL_PO), soft('po_lines_r11', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
@@ -349,9 +353,9 @@ async function main() {
   const stockNow = new Map()
   for (const row of now) {
     const k = resolve(row.k)
-    let s = stockNow.get(k); if (!s) { s = { stock: 0, putaway: 0, wh: {}, code: row.code }; stockNow.set(k, s) }
+    let s = stockNow.get(k); if (!s) { s = { stock: 0, blocked: 0, putaway: 0, wh: {}, code: row.code }; stockNow.set(k, s) }
     const u = +row.units || 0, wh = whOf.get(row.Facility) || row.Facility
-    s.stock += u
+    s.stock += u; s.blocked += Math.max(0, +row.blocked || 0)
     if (u) s.wh[wh] = (s.wh[wh] || 0) + u
   }
   for (const row of putawayRows) {   // putaway only (not in the page), same day, UC table; never adds stock
@@ -402,6 +406,8 @@ async function main() {
   const modeOf = k => { let m = modeC.get(k); if (!m) { m = stockMode(knownInStockDays(insOf(k), shIdx, nDays)); modeC.set(k, m) } return m }
   // r12: effective stock for the RATES (see demandPure.splitProductRate): a known stocked day with fewer units than one typical sale day and no sale = likely out of stock.
   const qtyRows = new Map(stockQty.map(r => [resolve(r.k), r.q]))
+  const blkRows = new Map(stockQty.map(r => [resolve(r.k), r.b]))   // r13: day offsets with blocked-only stock
+  const blkDaysC = new Map(); const blockedOnlyDays = (k) => { let v = blkDaysC.get(k); if (v == null) { v = 0; const b = blkRows.get(k); if (b) for (const o of String(b).split(',')) { const i = shIdx + +o; if (o !== '' && i >= nDays - 90 && i < nDays && knownCal[i] === 1) v++ } blkDaysC.set(k, v) } return v }
   const insRC = new Map(), tinyDaysC = new Map()
   const insR = k => {
     let v = insRC.get(k); if (v) return v
@@ -638,7 +644,7 @@ async function main() {
       rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), peak: r2(peakRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
       best: { ...best, peak: peakInfo }, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),
       firstSale, lastSale, lastGrn: g?.grn_date || null, lastGrnQty: g ? Math.round(g.qty) : null,
-      rateMode: sp ? sp.productMode : rateModeOf(k), rateSource: sp ? 'split' : 'own', rateInStockDays: knownInStockDays(insR(k), shIdx, nDays), tinyStockDays90: tinyDaysC.get(k) || 0, rateShare: splitByK.get(k) ? r4(splitByK.get(k).share) : null, productRates: sp ? { now: r2(sp.product.now), normal: r2(sp.product.normal), best: r2(sp.product.best), peak: r2(sp.product.peak), mode: sp.productMode, knownInStockDays: splitByK.get(k) && prodSplit.get(prodOfK.get(k)).productKnownIn } : null, knownInStockDays: knownInStockDays(insOf(k), shIdx, nDays), inStockDays90, stockKnownDays90, oosDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
+      blockedStock: Math.round(sn.blocked || 0), blockedOnlyDays90: blockedOnlyDays(k), rateMode: sp ? sp.productMode : rateModeOf(k), rateSource: sp ? 'split' : 'own', rateInStockDays: knownInStockDays(insR(k), shIdx, nDays), tinyStockDays90: tinyDaysC.get(k) || 0, rateShare: splitByK.get(k) ? r4(splitByK.get(k).share) : null, productRates: sp ? { now: r2(sp.product.now), normal: r2(sp.product.normal), best: r2(sp.product.best), peak: r2(sp.product.peak), mode: sp.productMode, knownInStockDays: splitByK.get(k) && prodSplit.get(prodOfK.get(k)).productKnownIn } : null, knownInStockDays: knownInStockDays(insOf(k), shIdx, nDays), inStockDays90, stockKnownDays90, oosDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
       asp: r2(asp), unitCost: r2(unitCost), cm1PerUnit: r2(cm1), cm2PerUnit: r2(cm2), costFrom, costEstimate: cmeta.costEstimate, costNote: cmeta.costNote,
       mrp: r2(mrp), priceNow: r2(priceNow), priceMax: r2(priceMax || null), discountPct: mrp && priceNow ? r4(1 - priceNow / mrp) : null,
       elasticity: { value: r2(elast), nSteps, estimated },

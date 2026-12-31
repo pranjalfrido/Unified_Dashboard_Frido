@@ -148,8 +148,11 @@ export function splitProductRate({ skus, isSale, nDays, shIdx, rules, minKnown =
   let wBest = null
   let wPeak = null
   const winDaysB = w => { const a = []; for (let i = w.e - BEST_RULE.len + 1; i <= w.e; i++) if (i >= 0 && !isSale[i]) a.push(i); return a }
-  if (bp.bestWin && !bestFloored) wBest = weights(winDaysB(bp.bestWin))
-  if (bp.peakWin && !peakFloored) wPeak = weights(winDaysB(bp.peakWin))
+  // r13: a SKU with sales / stock in the normal window but none inside the product's Best / Peak window would get 0 from that window's weights (Best 0 below its Normal):
+  // then the whole product is split by the Normal-window weights instead (the identity sum of SKU rates = product rate still holds).
+  const winW = (win) => { const w = weights(winDaysB(win)); return wNorm.some((x, i) => x > 0 && !(w[i] > 0)) ? null : w }
+  if (bp.bestWin && !bestFloored) wBest = winW(bp.bestWin)
+  if (bp.peakWin && !peakFloored) wPeak = winW(bp.peakWin)
   const bw = {}
   for (const len of [7, 15, 30]) {
     const w = wins(len); if (!w.length) { bw[len] = null; continue }

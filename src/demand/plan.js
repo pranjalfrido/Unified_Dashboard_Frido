@@ -120,6 +120,14 @@ export function safetyStock({ rate, sigma, lt, abc, source, rule = 'statistical'
 // Product level = sum of the variants' max(0, stock + putaway - backlog) / sum of their planning rates (one variant's shortage is not paid for by another's stock).
 export const runOutDays = (stock, putaway, backlog, rate) => (rate > 0 ? Math.max(0, (stock || 0) + (putaway || 0) - (backlog || 0)) / rate : Infinity)
 
+// r13: which open PO to expedite. Counted lines only (suspect lines are not in the open PO), earliest ETA first, then the largest pending.
+export function expeditePo(sku) {
+  const ls = (sku.openPoLines || []).filter(l => l.counted !== false && +l.pending > 0 && l.po)
+  if (!ls.length) return null
+  const best = [...ls].sort((x, y) => (x.eta ? 0 : 1) - (y.eta ? 0 : 1) || String(x.eta || '').localeCompare(String(y.eta || '')) || (+y.pending) - (+x.pending))[0]
+  return { po: best.po, eta: best.eta || null, pending: +best.pending }
+}
+
 export function statusOf(c, rules = RULES) {
   if (c.notForSale) return 'Not for sale'
   if (c.rate <= 0) return c.stock + c.putaway > 0 ? 'Overstock' : 'OK'
@@ -204,7 +212,12 @@ function compute(sku, controls, today, mk = null) {
   // No ETA on the PO: assume it arrives at today + the SKU's lead time (documented fallback), so the SKU is not hidden from Critical.
   const inboundEtaDays = openPo > 0 && rate > 0 ? (sku.openPoEta ? Math.max(0, daysBetween(today, sku.openPoEta)) : Math.round(lt)) : null
   const inboundGapDays = inboundEtaDays != null && finite(stockoutDays) ? Math.max(0, inboundEtaDays - Math.floor(stockoutDays)) : 0
+  // r13: units this SKU is short before its inbound lands = rate x days until the ETA - sellable stock (only when it runs out first)
+  const shortUntilInbound = inboundGapDays > 0 ? Math.max(0, rate * inboundEtaDays - Math.max(0, stock + putaway - backlog)) : 0
   if ((sku.soldWhileOos90 || 0) > 0) flags.push('Includes inferred pre-orders')
+  // r13: Critical only because the inbound arrives late (nothing to order): the action is to expedite the PO the rule used.
+  // PO chosen = the counted open PO line with the earliest ETA (the one behind openPoEta); ties (or no ETA at all) -> the largest pending qty.
+  const expedite = inboundGapDays > 0 && !(orderQty > 0) ? (expeditePo(sku) || { po: null, eta: null, pending: 0 }) : null
 
   const row = {
     sku: sku.sku, product: sku.product, name: sku.name, category: sku.category, subCategory: sku.subCategory, source, vendor: sku.vendor ?? null,
@@ -221,6 +234,7 @@ function compute(sku, controls, today, mk = null) {
     gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
     unitCost, asp, forecastRate: fc,
     gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0,
+    shortUntilInbound, expedite, blockedStock: num(sku.blockedStock) ?? 0,
     inboundGapDays, inboundEtaAssumed: inboundEtaDays != null && !sku.openPoEta, inboundEtaUsed: inboundEtaDays != null ? addDays(today, inboundEtaDays) : null,
     gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,
     costKnown: unitCost != null, costEstimate: sku.costEstimate === true, costNote: sku.costNote ?? null, sizeKnown: sku.sizeKnown ?? null,

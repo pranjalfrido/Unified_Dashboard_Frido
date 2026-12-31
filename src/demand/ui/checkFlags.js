@@ -46,3 +46,6 @@ export const draftOf = (idx, rows) => rows.reduce((a, r) => a + (Number((idx ins
 export const draftNote = n => `Draft PO ${n0(n)} units (not counted)`
 export const NOT_IN_STOCK_TAG = 'Not in stock table'
 export const notInStock = (idx, r) => !!((idx instanceof Map ? idx.get(r.sku) : null)?.notInStockTable ?? r.notInStockTable)
+
+// r13: blocked stock (admins only)
+export const BLOCKED_INFO = 'Blocked stock cannot be sold and is not counted in stock or cover'
