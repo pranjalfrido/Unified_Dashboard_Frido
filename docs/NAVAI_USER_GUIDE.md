@@ -79,3 +79,9 @@ For a social post or complaint with no order id (admins, and people with the **c
 
 Open the page named on the Source line and compare. If they differ, send 👎 (WhatsApp) or use the feedback buttons on the Ask
 page, or write to data.team@myfrido.com with the question and the time you asked.
+
+## Excel of an answer (when NAVAI_EXCEL is on)
+
+After any answer with a table, reply **excel** (or "excel bhejo", "download", "send excel").
+- **Dashboard (Ask page):** the Excel of that answer's tables is attached right away. Numbers are real numbers, so you can sort and sum them.
+- **WhatsApp:** you get a link to the Excel file. It works for 24 hours and only for you. If your dashboard access changes, the link stops working. If it has expired, reply "excel" again.

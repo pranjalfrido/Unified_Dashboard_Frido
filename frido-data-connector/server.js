@@ -111,7 +111,8 @@ import { prefetchOn, prefetchPlan, runPrefetch } from './lib/analyst/prefetch.js
 import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
 import { createWhatsApp, captureRes } from './lib/whatsapp.js';
-import { lookupNumber } from './lib/waAccess.js';
+import { lookupNumber, personFrom } from './lib/waAccess.js';
+import { excelOn, EXCEL_RE, workbookFromMarkdown, linkSecret, createLinkStore, EXCEL_NO_TABLE, EXCEL_GONE, EXCEL_DENIED } from './lib/excelLink.js';
 import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
@@ -640,6 +641,17 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
   // 👍 / 👎 on an answer from the dashboard Ask page (api/pulse.js action "feedback"): /chat's auth; one scrubbed log line
+  // Excel link from WhatsApp (#31, NAVAI_EXCEL=1 only, lib/excelLink.js): GET /x/<token> → the .xlsx, after the signature, the
+  // 24 h limit and the person's CURRENT Navigator access are checked again. Off: 404 as before.
+  if (req.method === 'GET' && req.url.startsWith('/x/') && excelLinks) {
+    const r = await excelLinks.get(decodeURIComponent(req.url.slice(3).split('?')[0]), async e164 => personFrom(await lookupNumber(e164, queryRows)));
+    log({ user: 'whatsapp', role: 'whatsapp', target: 'excel_download', allowed: r.ok, status: r.ok ? 'ok' : r.reason, link: r.id || null });
+    if (!r.ok) { res.writeHead(r.status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(r.status === 410 ? EXCEL_GONE : r.status === 403 ? EXCEL_DENIED : 'Not found'); return; }
+    const buf = Buffer.from(r.file.data, 'base64');
+    res.writeHead(200, { 'Content-Type': r.file.mime, 'Content-Disposition': `attachment; filename="${String(r.file.name).replace(/[^\w.-]/g, '_')}"`, 'Content-Length': buf.length, 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex' });
+    res.end(buf);
+    return;
+  }
   if (req.method === 'POST' && req.url === '/feedback') {
     await handleFeedback(req, res);
     return;
@@ -664,6 +676,7 @@ const httpServer = http.createServer(async (req, res) => {
 // handleChat below exactly as a dashboard question would, with that user's page access. Only the reply layout differs.
 // for in-process tests (scripts/test-whatsapp-e2e.mjs): the listening server
 export const httpServerForTests = () => httpServer;
+const prevAssistantTextOf = messages => messages.at(-2)?.role === 'assistant' ? String(messages.at(-2)?.content ?? messages.at(-2)?.text ?? '') : '';
 export async function chatInProcess({ user, access, messages, recentFollowUps = [] }) {
   const cap = captureRes();
   // usage = the model tokens / USD this answer cost (lib/costTracker.js collectUsage): shown by /whatsapp/preview only
@@ -671,9 +684,11 @@ export async function chatInProcess({ user, access, messages, recentFollowUps = 
   if (!cap.res.writableEnded) return { error: 'no_reply', usage };
   const { status, json } = cap.result();
   if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}`, usage };
-  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), ...(json.waAll === true ? { waAll: true } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
+  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), ...(json.waAll === true ? { waAll: true } : {}), ...(excelOn() && Array.isArray(json.files) && json.files.length ? { files: json.files } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
 }
-const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
+// Excel links (#31): one in-memory store shared by WhatsApp (and its preview) and GET /x/<token>; NAVAI_EXCEL=1 and a secret only
+const excelLinks = excelOn() && linkSecret() ? createLinkStore({ secret: linkSecret() }) : null;
+const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log, ...(excelLinks ? { links: excelLinks } : {}) });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
 // POST /whatsapp/preview { phone, text[, access] } → { messages: what WhatsApp would send, answer: the dashboard answer, status }.
 // Who may call it (previewAuth): (1) x-navai-secret = NAVAI_API_SECRET (≥ 32 chars, constant-time), as before; or (2) the same
@@ -795,6 +810,15 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // dangerouslyAllowBrowser: this is a server; the SDK check only trips while the P&L tool's headless DOM globals exist.
     const anthropic = T.wrap(new Anthropic({ apiKey, dangerouslyAllowBrowser: true }));
 
+    // Excel (#31, NAVAI_EXCEL=1 only): "excel" / "excel bhejo" / "download" on the dashboard → an .xlsx of the previous answer's
+    // tables, attached (built from the answer the person already has; no data is read). WhatsApp handles its own (signed link).
+    if (excelOn() && !inject && prevAssistantTextOf(messages) && EXCEL_RE.test(String(messages.at(-1)?.content ?? messages.at(-1)?.text ?? ''))) {
+      const prevQ = String(messages.at(-3)?.content ?? messages.at(-3)?.text ?? 'NavAI answer');
+      const file = await workbookFromMarkdown(prevAssistantTextOf(messages), { title: prevQ.slice(0, 200) }).catch(() => null);
+      T.set('excel', file ? `rows ${file.rows}` : 'no_table');
+      out.send(200, { text: file ? `Excel of the last answer attached — ${file.rows} row${file.rows === 1 ? '' : 's'}${file.sheets > 1 ? ` in ${file.sheets} sheets` : ''}.` : EXCEL_NO_TABLE, sql: null, model: null, tableKeys: [], fast: true, followUps: [], ...(file ? { files: [file] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+      return;
+    }
     // a reply to a numbered clarification ("2", "pro", "both") becomes the full question with the picked option (Batch B item 3)
     // The ORIGINAL question is re-run and the picked products are pinned for its product words (catalog.pin, intent.entity); option
     // text is never added to the question. A short reply that matches no option answers for all of them (loop guard, 31 Dec 2026).
