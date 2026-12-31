@@ -6,7 +6,8 @@ import { Card, Seg, TableSearch, Info, StatusPill, SourceChip, PoBadge, VirtualR
 import { effQty, flatItems, groupCover, sortProducts, plannerCols, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
-import { ProductCard, StatusChip, CardList, OptionSheet, Field, useRegisterExport, GAPPED } from './phoneUi.jsx'
+import { ProductCard, StatusChip, CardList, OptionSheet, Field, useRegisterExport, GAPPED, CheckChip, MutedTag } from './phoneUi.jsx'
+import { checkChip, draftOf, draftNote, notInStock, NOT_IN_STOCK_TAG } from './checkFlags.js'
 
 const METHODS = [['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast'], ['custom', 'Custom']]
 const METHOD_LABEL = Object.fromEntries(METHODS)
@@ -104,6 +105,14 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       <button type="button" className="dp-btn" style={{ padding: '1px 6px', fontSize: 11 }} aria-label="How this order quantity is worked out" title="How is this worked out?" onClick={() => setBk(r)}>how</button></span>
   }
 
+  // r11: admin-only Check chip, draft PO note and 'Not in stock table' tag for a set of SKU rows.
+  const admin = !!d.access?.admin
+  const adminChip = rs => <CheckChip chip={checkChip(summary, rs, admin)} />
+  const noteTags = (rs, sku) => {
+    const dr = draftOf(skuIdx, rs)
+    return <>{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}{sku && rs.some(r => notInStock(skuIdx, r)) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}</>
+  }
+
   const rowCells = it => {
     const cellsFor = m => COLS.map(([id]) => m[id] ?? '')
     if (it.t === 'w') return cellsFor({ product: <span className="dp-mut" style={{ paddingLeft: 52 }}>↳ {it.w}</span>, orderBy: <span className="dp-mut">stock {n0(it.q)} units</span> })
@@ -125,12 +134,12 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const first = it.t === 'p'
       ? <span title={fullName} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16 }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><ProductLink d={d} k={key}>{it.p.name}</ProductLink><br /><span className="dp-mut" style={{ fontSize: 11 }}>{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span>{suspect.length > 0 && <> <PoBadge /></>}{it.p.rows.some(r => r.marketingPush) && <><br /><MarketingTag rows={it.p.rows} month={mkMonth} /></>}</span>
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><ProductLink d={d} k={key}>{it.p.name}</ProductLink><br /><span className="dp-mut" style={{ fontSize: 11 }}>{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span>{suspect.length > 0 && <> <PoBadge /></>}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <><br /><MarketingTag rows={it.p.rows} month={mkMonth} /></>}</span>
           {it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad">●</span>}
         </span>
       : <span title={fullName} style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'center' }}>
           <button type="button" className="dp-link" onClick={() => toggle(it.r.sku)} aria-label="Warehouses" style={{ width: 14 }}>{expanded.has(it.r.sku) ? '▾' : '▸'}</button>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{rowName(it.r)}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}{it.r.marketingPush && <><br /><MarketingTag row={it.r} month={mkMonth} compact /></>}</span></span>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{rowName(it.r)}{adminChip([it.r])}{noteTags([it.r], true)}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}{it.r.marketingPush && <><br /><MarketingTag row={it.r} month={mkMonth} compact /></>}</span></span>
     const r0 = it.t === 'v' ? it.r : (it.p.rows.length === 1 ? it.p.rows[0] : { ...rs[0], lifecycle: it.p.lifecycle, abc: it.p.abc, xyz: rs[0].xyz })
     const bl = backlogText({ backlogDays: backlog })
     return cellsFor({
@@ -212,8 +221,9 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       ? [['Gap', p.gapDays > 0 ? `${n0(p.gapDays)} d` : '0', p.gapDays > 0 ? 'bad' : ''], ['₹ lost in gap', p.gapLoss > 0 ? inrShort(p.gapLoss) : '–', p.gapLoss > 0 ? 'bad' : ''], ['Order qty', n0(qty)]]
       : [['Order by', ob ? (overdue ? 'Overdue' : dateShort(ob)) : '–', overdue ? 'bad' : ''], ['Cover', cover == null ? '–' : coverText({ coverDays: cover })], ['Order qty', n0(qty)]]
     const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
+    const dr = draftOf(skuIdx, p.rows), chk = checkChip(summary, p.rows, admin)
     return <ProductCard key={p.key} name={cleanNm(p.name)} meta={meta} chip={<StatusChip status={p.status} />} boxes={boxes} onOpen={() => d.openProduct(p.key)}
-      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush)) ? <div>{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div> : null} />
+      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush) || dr > 0 || chk) ? <div>{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<CheckChip chip={chk} />{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}</div> : null} />
   }
   const renderPhoneBody = () => (
     <>

@@ -38,7 +38,7 @@ export function accessOf(summary, opts = {}) {
   const marketingOnly = !!(p.marketingOnly ?? rm.marketingOnly ?? s?.marketingOnly ?? false)
   const marketingView = (p.marketingView ?? rm.view ?? true) !== false && sm.view !== false
   const marketingEdit = marketingView && (p.marketingEdit ?? rm.edit ?? true) !== false && sm.edit !== false
-  return { cost: fromRole.cost && (s ? !!s.cost : true), margin: fromRole.margin && (s ? !!s.margin : true), marketingOnly, marketingView: marketingView || marketingOnly, marketingEdit }
+  return { admin: !!(opts.isAdmin ?? true), cost: fromRole.cost && (s ? !!s.cost : true), margin: fromRole.margin && (s ? !!s.margin : true), marketingOnly, marketingView: marketingView || marketingOnly, marketingEdit }
 }
 
 export function useDemandPlan(opts = {}) {

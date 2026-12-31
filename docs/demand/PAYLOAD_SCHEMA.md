@@ -100,3 +100,9 @@ Served by `/api/demand-plan?part=summary` (gzip JSON) and `?part=history&product
 - summary: NEW `rateModes` { knownDaysMin, known, legacy } (SKU counts); `stockSource` = 'production.inventory_daily_page'. `stockAsOf` is now the end of the page's latest day (stock = that day; the history runs to `asOf`, which can be one day earlier).
 - skus `stock`, `stockByWh`: the page rule (rtd + raw + raw_blocked per master SKU and facility). `putaway`: from historical_inventory_till_date_UC for the same day (not in the page).
 - summary: NEW `flags` = { rule: { qtyMult: 5, rateMult: 3, minQty: 20 }, ref: 'r7' | null, n, list: [{ sku, f: ['qty'] | ['rate'] | both, q: order qty (planner, default controls), q7: reference qty or null, now, normal, fc: forecast, mode }] }. Flag only, no number is changed. `q7` / the quantity test exist only when the generator is run with `--ref-orders <file.json>` ({ SKU: qty }); without it only the rate test runs. Generator option `--ref-orders` is new.
+
+## r11: open PO statuses, draft PO, vendor GRN, wider SKU universe (31 Dec 2026; additive)
+- `skus[].openPo` now counts APPROVED and AMENDED POs (one line per PO code + SKU, net of GRN, valid lines only). `skus[].openPoLines`: `[{ po, status: 'APPROVED'|'AMENDED', ordered, received, pending, created, eta, counted }]` (`counted: false` = suspect placeholder quantity, not in openPo).
+- `skus[].draftPo`: pending units of CREATED (draft) POs, NOT in openPo (0 when none); `skus[].draftPoLines`: `[{ po, status: 'CREATED', ordered, received, pending, created, eta }]`.
+- `skus[].notInStockTable`: true when the SKU has no row in the stock table for the latest day (stock = 0); such SKUs are kept because of sales (any channel, last 90 days / demand channels, 365 days) or an open PO.
+- `skus[].lastGrn` / `lastGrnQty`: the last VENDOR GRN (internal transfers - vendor type Internal or a vendor named like an own facility - excluded), qty summed per SKU on that date.

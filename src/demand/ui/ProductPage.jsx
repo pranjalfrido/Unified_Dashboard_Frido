@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
+import { CheckChip, MutedTag } from './phoneUi.jsx'
+import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG } from './checkFlags.js'
 import { DpStyle, Info, TableSearch, Skel, Sheet, StatusPill, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
 import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
 import { skusOf, GrowthPair } from './variantUi.jsx'
@@ -110,6 +112,9 @@ export default function ProductPage({ d, p }) {
   const status = productStatusLine(p, d.today, dateShort, inrShort)
   const lines = productOrderLines(p.rows)
   const inbound = rows.reduce((a, r) => a + (r.openPo || 0), 0)
+  const skuMap = useMemo(() => new Map(skus.map(s => [s.sku, s])), [skus])
+  const draft = draftOf(skuMap, rows)
+  const admin = !!d.access?.admin
   const nextEta = rows.map(r => r.inboundEta).filter(Boolean).sort()[0]
   const cover = p.stock <= 0 ? 0 : p.coverDays ?? null   // same run-out calculation as the status line (product.js productRunOut)
   const method = rows.find(r => r.orderQty > 0)?.method || rows[0]?.method
@@ -197,7 +202,8 @@ export default function ProductPage({ d, p }) {
         <section className="dp-card" aria-label="Vendor and stock">
           <Line short label="Vendor (last PO)" v={vendor || '–'} />
           <Line short label="Last GRN" v={grn?.date ? `${dateShort(grn.date)} · ${n0(grn.qty)} units` : '–'} />
-          <Line short label="Open POs" v={inbound > 0 ? `${n0(inbound)} units${nextEta ? ` · ${dateShort(nextEta)}` : ''}` : 'None'} />
+          <Line short label={<>Open POs<Info text={INFO2.openPos} label="About open POs" /></>} v={inbound > 0 ? `${n0(inbound)} units${nextEta ? ` · ${dateShort(nextEta)}` : ''}` : 'None'} />
+          {draft > 0 && <div className="dp-mut" data-testid="draft-po-line" style={{ fontSize: 11.5, textAlign: 'right' }}>Draft PO: {n0(draft)} units (not counted)</div>}
         </section>
 
         <section aria-label="SKUs" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -206,7 +212,7 @@ export default function ProductPage({ d, p }) {
           {shown.length === 0 && <div className="dp-mut" style={{ fontSize: 12 }}>No SKU matches your search.</div>}
           {vis.map(r => (
             <div key={r.sku} className="dp-pp-sku" data-testid="pp-sku">
-              <div className="hd"><div><div className="nm">{r.sku}</div><div className="sb">{[r.colour, r.size].filter(Boolean).join(' · ') || '–'}</div></div><StatusPill status={r.status} /></div>
+              <div className="hd"><div><div className="nm">{r.sku}<CheckChip chip={checkChip(summary, [r], admin)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}</div><div className="sb">{[r.colour, r.size].filter(Boolean).join(' · ') || '–'}</div></div><StatusPill status={r.status} /></div>
               <div className="g"><div><span className="k">Stock</span><b>{n0(r.stock)}</b></div><div><span className="k">Rate/day</span><b>{n1(r.rate)}</b></div><div><span className="k">Order qty</span><b>{n0(r.orderQty)}</b></div></div>
             </div>))}
           {!all && !searchActive(q) && shown.length > SHOW_FIRST && <button type="button" className="dp-pp-more" onClick={() => setAll(true)}>Show {shown.length - SHOW_FIRST} more SKUs</button>}

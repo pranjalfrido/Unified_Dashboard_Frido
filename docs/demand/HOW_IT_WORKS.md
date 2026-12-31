@@ -244,3 +244,8 @@ The generator no longer reads `production.historical_inventory_till_date_UC` for
 The table starts on 20 Oct 2026 (`STOCK_HISTORY_START`, checked against the table's first day every run) and has no rows on 29-30 Nov 2026. Every other day is UNKNOWN stock (section 2). Details, 5-SKU check and before / after numbers: docs/demand/DATA_CHECK.md, section "r9 - stock history from Historical inventory".
 
 Current stock (`stock`, stock by warehouse) comes from the same page and rule (r10): the page's latest day, per master SKU and facility, rtd + raw + raw_blocked, so "stock now" and the in-stock history agree. `summary.stockAsOf` is that day and the header shows "Data as of <build time> · stock <date>". Putaway is not in the page and is still read from `historical_inventory_till_date_UC` for the same day (putaway only, never stock). Open POs come from the POs query.
+
+## r11 updates (31 Dec 2026)
+- **Open PO** = pending units (ordered minus GRN received) of APPROVED and AMENDED POs, one line per PO code + SKU. A CREATED (draft) PO is not counted; the product page shows it as "Draft PO: N units (not counted)". Same query as Inventory > POs except that page counts APPROVED only.
+- **Last GRN** = the last vendor GRN: internal transfers (vendor type Internal, or a vendor that is one of our own facilities) are left out.
+- **Which SKUs are planned**: any SKU that sold in the last 90 days (any channel) or 365 days (demand channels), has stock on the page, or has an open PO. A planned SKU with no row in the stock table has stock 0 and is flagged "not in stock table".

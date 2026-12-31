@@ -80,3 +80,10 @@ export function useRegisterExport(d, phone, tabId, fn) {
 
 // Key numbers shared by product-level cards. Critical / Overdue products show the gap; the rest show when to order and cover.
 export const GAPPED = new Set(['Critical', 'Overdue'])
+
+// r11: admin-only "Check" chip (reason in title; tap/hover) and small muted tags. Used on laptop and phone.
+export function CheckChip({ chip }) {
+  if (!chip) return null
+  return <span className="dp-check" data-testid="check-chip" title={chip.title} aria-label={chip.title} style={{ display: 'inline-block', marginLeft: 6, padding: '0 6px', borderRadius: 6, fontSize: 10.5, fontWeight: 700, color: '#8a5a00', background: '#fdf1d6', whiteSpace: 'nowrap', cursor: 'help' }}>{chip.text}</span>
+}
+export const MutedTag = ({ children, testid }) => <span className="dp-mut" data-testid={testid} style={{ display: 'inline-block', marginLeft: 6, fontSize: 10.5, whiteSpace: 'nowrap' }}>{children}</span>

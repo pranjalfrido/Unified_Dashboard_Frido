@@ -77,6 +77,7 @@ export const INFO2 = {
   dvWhatIf: INFO_PLAIN.whatIf,
   dvVariants: 'Cover = days the variant\'s stock lasts at its Normal rate.',
   dvSplit: 'Where units were sold in the last 90 days and where stock sits now.',
+  openPos: 'Open POs counts purchase orders that are approved or amended (a live PO that was edited), for the part not yet received. Draft POs (created, not approved) are not counted; they are shown separately as a note.',
   dvGrn: 'The latest goods receipt for this product.',
   dvRunsOut: 'Date stock runs out at the planning rate, counting the backlog (units sold while out of stock and not yet shipped).',
   dvOrderBy: INFO_PLAIN.orderBy,

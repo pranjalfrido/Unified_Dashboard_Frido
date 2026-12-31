@@ -13,7 +13,7 @@ import { DEMAND_RULES as R, isNonPushable, TRENDS_EXCLUDE_CATEGORIES } from '../
 import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
 import { INCOMING_SQL } from '../api/_inward_core.js'
-import { unknownRule, FLAG_RULE, sanityFlags, KNOWN_DAYS_MIN, knownInStockDays, stockMode, DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines } from './demandPure.mjs'
+import { isSuspectPoQty, unknownRule, FLAG_RULE, sanityFlags, KNOWN_DAYS_MIN, knownInStockDays, stockMode, DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines } from './demandPure.mjs'
 
 import { pickFrozenSeason, frozenBlock, buildFrozenSeason, applyFrozenBlock, SEASON_FROZEN_FILE } from './demandPure.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -184,6 +184,10 @@ FROM inv_rows LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(code)) GROUP BY 1 
 //   production.unicommerce_grn_refined, GRN date = GRNDate (first 10 chars), from 2025-04-01, no PKG codes, no myfrido-Vadgaon_Traceability, no invoice marked WRONG,
 //   Internal-vendor (intra-company transfer) receipts dropped, quantity x the "RAW PO<n>" pack size. A GRN is many partial lines, so r9 SUMS every line of the SKU on the
 //   latest GRN date (before, one line - the largest - was shown, e.g. "9 May - 10 units"). Same key mapping (master SKU) as the rest of the generator.
+// r11: the last GRN shown is the last VENDOR GRN: besides vendor_type Internal, a vendor whose name equals an own facility (Vadgaon_Mobility, Frido_Sudhawadi, ... = every Facility /
+// Facility2 in api/data/facility_master.json) is an internal transfer, not a purchase. The Inward page keeps its own rule (Internal vendor type only); the difference is deliberate.
+const FAC_NAMES = (() => { const set = new Set(); try { for (const f of JSON.parse(readFileSync(join(ROOT, 'api', 'data', 'facility_master.json'), 'utf8'))) for (const n of [f.Facility, f.Facility2]) if (n) set.add(String(n).trim().toUpperCase()) } catch { /* facility list optional */ } return [...set] })()
+const facSqlList = FAC_NAMES.map(n => `'${n.replace(/'/g, "\\'")}'`).join(', ') || "''"
 const SQL_GRN = `${FN}
 WITH ${SKU_MAP},
 vm AS (SELECT vendor_name, ANY_VALUE(vendor_type) vendor_type FROM \`${PROJECT}.production.vendor_mapping\` GROUP BY 1),
@@ -191,7 +195,7 @@ g AS (SELECT COALESCE(m.master, norm_sku(final_sku(u.ItemSkuCode))) k, SAFE.PARS
     SAFE_CAST(u.QuantityReceived AS FLOAT64) * COALESCE(SAFE_CAST(REGEXP_EXTRACT(u.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1) qty
   FROM \`${PROJECT}.production.unicommerce_grn_refined\` u LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(u.ItemSkuCode)) LEFT JOIN vm ON vm.vendor_name = u.VendorName
   WHERE u.ItemSkuCode IS NOT NULL AND NOT REGEXP_CONTAINS(UPPER(u.ItemSkuCode), r'PKG') AND u.Facility != 'myfrido-Vadgaon_Traceability'
-    AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(u.GRNInvoiceNo AS STRING), '')), r'WRONG') AND COALESCE(vm.vendor_type, 'Unmapped') != 'Internal'),
+    AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(u.GRNInvoiceNo AS STRING), '')), r'WRONG') AND COALESCE(vm.vendor_type, 'Unmapped') != 'Internal' AND UPPER(TRIM(IFNULL(u.VendorName, ''))) NOT IN (${facSqlList})),
 d AS (SELECT k, grn_date, SUM(IFNULL(qty, 0)) qty FROM g WHERE grn_date >= DATE '2025-04-01' GROUP BY k, grn_date)
 SELECT k, CAST(grn_date AS STRING) grn_date, CAST(qty AS FLOAT64) qty FROM d QUALIFY ROW_NUMBER() OVER (PARTITION BY k ORDER BY grn_date DESC) = 1`
 const SQL_PO = `${FN}
@@ -204,7 +208,16 @@ openpo AS (SELECT k, SUM(pend) open_qty, CAST(MIN(eta) AS STRING) eta FROM p WHE
 SELECT COALESCE(lastv.k, openpo.k) k, lastv.vendor, lastv.UnitPrice unit_price, openpo.open_qty, openpo.eta FROM lastv FULL JOIN openpo ON lastv.k = openpo.k`
 // pending PO lines: r9 = the Inventory > POs query itself (api/_inward_core.js INCOMING_SQL): one row per base PO + SKU, APPROVED copy with pending > 0,
 // received = GRN units. incomingPoLines (demandPure.mjs) turns the rows into lines (pending = ordered - received); splitPoLines then filters placeholder quantities.
-const SQL_POLINES = INCOMING_SQL
+// r11: own variant of that query (api/_inward_core.js stays unchanged): live = APPROVED or AMENDED copy with pending > 0 (counted); a line whose only open copies are CREATED is a
+// draft (reported as draftPo, not counted). One row per base PO + SKU, so a PO with an AMENDED and an APPROVED copy is one line. st = status of the latest live copy (AMENDED first on a same-day tie).
+const sqlSwap = (sql, a, b) => { if (sql.split(a).length !== 2) throw new Error('INCOMING_SQL changed: cannot patch ' + a.slice(0, 40)); return sql.replace(a, () => b) }
+const SQL_POLINES = [
+  ["WHERE p.PurchaseOrderStatus IN ('APPROVED', 'COMPLETE')", "WHERE p.PurchaseOrderStatus IN ('APPROVED', 'AMENDED', 'CREATED', 'COMPLETE')"],
+  ["(po.st = 'APPROVED' AND po.pending_qty > 0) AS is_open", "(po.st IN ('APPROVED', 'AMENDED') AND po.pending_qty > 0) AS is_open, (po.st = 'CREATED' AND po.pending_qty > 0) AS is_draft"],
+  ["COUNTIF(is_open) AS open_copies", "COUNTIF(is_open) AS open_copies, COUNTIF(is_draft) AS draft_copies, MAX(IF(is_draft, eta, NULL)) AS eta_draft,\n    ARRAY_AGG(IF(is_open, st, NULL) IGNORE NULLS ORDER BY created DESC, st ASC LIMIT 1)[SAFE_OFFSET(0)] AS live_st"],
+  ["HAVING open_copies > 0", "HAVING open_copies > 0 OR draft_copies > 0"],
+  ["l.copies AS cp, l.open_copies AS oc", "l.copies AS cp, l.open_copies AS oc, l.live_st AS st, CAST(l.eta_draft AS STRING) AS eta_d"],
+].reduce((q, [a, b]) => sqlSwap(q, a, b), INCOMING_SQL)
 const SQL_DIM = `SELECT norm_sku_ AS k, cogs, size, colour FROM (SELECT REGEXP_REPLACE(UPPER(TRIM(sku_code)), r'[\\s_]+', '') norm_sku_, SAFE_CAST(cogs AS FLOAT64) cogs, NULLIF(TRIM(sku_size),'') size, NULLIF(TRIM(sku_color),'') colour FROM \`${PROJECT}.production.dim_product\`)`
 const SQL_ADS = asof => `SELECT LOWER(TRIM(product_name)) pn, CAST(report_date AS STRING) d, SUM(spend) spend FROM \`${PROJECT}.production.fact_all_platform_ads_report\`
   WHERE report_date >= DATE_SUB('${asof}', INTERVAL 800 DAY) AND report_date <= '${asof}' AND spend > 0 AND product_name IS NOT NULL AND product_name NOT LIKE '%,%' AND LOWER(TRIM(product_name)) != 'all' GROUP BY 1, 2`
@@ -239,7 +252,7 @@ async function main() {
     // estimates only: use today as the end date for the remaining dry runs
     const asof = iso(Date.now() - DAY)
     await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_page', SQL_STOCK_PAGE(asof)); await runQuery('stock_days', SQL_STOCK_DAYS(asof))
-    await runQuery('stock_now_r10', SQL_NOW(asof)); await runQuery('putaway_r10', SQL_PUTAWAY(asof)); await runQuery('grn', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
+    await runQuery('stock_now_r10', SQL_NOW(asof)); await runQuery('putaway_r10', SQL_PUTAWAY(asof)); await runQuery('grn_r11', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines_r11', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
     { const { buildQuery } = await import('../api/_bq.js'); await runQuery('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asof))) }
     log(`DRY total ${(bytesTotal / 1e9).toFixed(3)} GB (cap 8 GB)`); return
   }
@@ -253,7 +266,7 @@ async function main() {
     runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_page', SQL_STOCK_PAGE(asOf)), runQuery('stock_days', SQL_STOCK_DAYS(asOf)), runQuery('stock_now_r10', SQL_NOW(stockMax)), runQuery('putaway_r10', SQL_PUTAWAY(stockMax)),
   ])
   const { buildQuery } = await import('../api/_bq.js')
-  const [grn, po, poLines, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn', SQL_GRN), soft('po', SQL_PO), soft('po_lines', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
+  const [grn, po, poLines, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn_r11', SQL_GRN), soft('po', SQL_PO), soft('po_lines_r11', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
   log(`BigQuery total ${(bytesTotal / 1e9).toFixed(3)} GB`)
 
   // ---- reference data ----
@@ -271,7 +284,9 @@ async function main() {
   const shopK = new Map(shop.map(r => [r.k, r]))
   const poLinesK = new Map()
   const incoming = incomingPoLines(poLines, normKey)
-  for (const r of incoming.lines) { const k = resolve(r.k); const a = poLinesK.get(k) || poLinesK.set(k, []).get(k); a.push({ po: r.po, qty: r.qty, eta: r.eta, vendor: r.vendor }) }
+  for (const r of incoming.lines) { const k = resolve(r.k); const a = poLinesK.get(k) || poLinesK.set(k, []).get(k); a.push({ po: r.po, qty: r.qty, eta: r.eta, vendor: r.vendor, status: r.status, ordered: r.ordered, received: r.received, created: r.created }) }
+  const draftK = new Map()   // r11: CREATED (draft) lines, not counted
+  for (const r of incoming.draft) { const k = resolve(r.k); const a = draftK.get(k) || draftK.set(k, []).get(k); a.push({ po: r.po, status: r.status, ordered: r.ordered, received: r.received, pending: r.qty, created: r.created, eta: r.eta }) }
   if (incoming.unclear) warnings.push(`Open PO: ${incoming.unclear} carton PO lines with unclear units have no quantity (same as Inventory > POs)`)
   if (!poLines.length) warnings.push('PO line query returned nothing: open PO falls back to the aggregated Unicommerce figure (placeholder check not applied)')
 
@@ -347,15 +362,21 @@ async function main() {
   // ---- population ----
   const recent365 = nDays - 365
   const pop = []
+  const hasOpenPo = k => splitPoLines(poLinesK.get(k), Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)).openPo > 0   // valid lines only (placeholder quantities do not keep a SKU)
   for (const [k, r] of skus) {
     const it = item.get(k); if (!it || it.is_bundle) continue
     if (/COUP|DFA/.test(k)) continue
     const sn = stockNow.get(k)
     let units365 = 0; for (let i = recent365; i < nDays; i++) units365 += r.daily[i]
-    if (units365 <= 0 && !(sn && sn.stock > 0)) continue
+    const sold90 = Object.values(r.ch90).some(v => v > 0)   // any channel (B2B / international too) in the last 90 days
+    if (units365 <= 0 && !sold90 && !(sn && sn.stock > 0) && !hasOpenPo(k)) continue   // r11: an open PO keeps the SKU in the plan (sales in the last 90 days are inside the 365-day test)
     pop.push(k)
   }
+  // r11: SKUs with an open PO but no sales and no stock row at all are still planned (stock 0, flagged notInStockTable)
+  for (const k of poLinesK.keys()) if (!skus.has(k) && item.has(k) && !item.get(k).is_bundle && !/COUP|DFA/.test(k) && hasOpenPo(k)) { rec(k); pop.push(k) }
   for (const [k, sn] of stockNow) if (!skus.has(k) && item.has(k) && !item.get(k).is_bundle && sn.stock > 0 && !/COUP|DFA/.test(k)) { rec(k); pop.push(k) }
+  { const inPop = new Set(pop); const skipped = [...skus].filter(([k, r]) => !inPop.has(k) && Object.values(r.ch90).some(v => v > 0)); const noItem = skipped.filter(([k]) => !item.has(k)).length, bund = skipped.filter(([k]) => item.get(k)?.is_bundle).length
+    if (skipped.length) warnings.push(`${skipped.length} SKU codes sold in the last 90 days are not planned (${bund} bundles / combos - components are planned instead, ${noItem} not in the item master, ${skipped.length - bund - noItem} coupon / DFA codes)`) }
   const unknownStock = [...stockNow.keys()].filter(k => !item.has(k) && stockNow.get(k).stock > 0).length
   if (unknownStock) warnings.push(`${unknownStock} stocked codes are not in the item master (packaging / raw materials): not planned`)
   let popSel = [...new Set(pop)]
@@ -573,7 +594,8 @@ async function main() {
       sku: it.sku, _k: k, product: productKey, name: it.name, category, subCategory, source,
       size, colour, sizeKnown, attrFrom, vendor: p?.vendor || null, carton: packOf(sn.code || it.sku), moq: null,
       lt: ltOk ? it.lead_time : R.defaultLeadTime[srcForDef], ltFrom: ltOk ? 'master' : 'default',
-      stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, backlog: Math.round(backlog), stockByWh: sn.wh,
+      stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, openPoLines: (poLinesK.get(k) || []).filter(l => +l.qty > 0).map(l => ({ po: l.po, status: l.status || 'APPROVED', ordered: l.ordered ?? null, received: l.received ?? null, pending: l.qty, created: l.created || null, eta: l.eta || null, counted: !isSuspectPoQty(+l.qty, units12m) })),
+      draftPo: (draftK.get(k) || []).reduce((a, l) => a + l.pending, 0), draftPoLines: draftK.get(k) || [], notInStockTable: !stockNow.has(k), backlog: Math.round(backlog), stockByWh: sn.wh,
       channels90: r.ch90,
       rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
       best, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),

@@ -116,6 +116,6 @@ describe('open PO lines = Inventory > POs', () => {
   })
   it('generator runs the POs page query', () => {
     const src = fs.readFileSync('scripts/generate-demand-plan.mjs', 'utf8')
-    expect(src).toMatch(/const SQL_POLINES = INCOMING_SQL/); expect(src).toMatch(/incomingPoLines\(poLines/)
+    expect(src).toMatch(/\]\.reduce\(\(q, \[a, b\]\) => sqlSwap\(q, a, b\), INCOMING_SQL\)/)   // r11: the POs page query + AMENDED / CREATED variants; expect(src).toMatch(/incomingPoLines\(poLines/)
   })
 })

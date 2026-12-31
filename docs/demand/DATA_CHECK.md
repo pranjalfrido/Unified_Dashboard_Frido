@@ -364,3 +364,356 @@ Run read-only with the Inward page's own query (`GRN_SQL` from `api/_inward_core
 | FR-EEC-T1 | 2026-01-22 | G7578 | 98 | Anji County Yuhang Furniture Co Ltd | myfrido-Vadgaon_ITEM |
 
 "Last GRN 23 Dec - 1 unit" on the product page is the latest date over all variants: FR-EEC-T1 (Tan), GRN G0010 at Vadgaon_Mobility, vendor "Vadgaon_Mobility" (not in vendor_mapping, so it shows as Unmapped on the Inward page, not Internal), 1 unit. The previous receipts are 30 May (G0359, 60 + 105 + 310 = 475 units across A1 / B1 / T1) and 21 May (G0286, 69 + 266 + 332 = 667). The generator sums every line of a SKU on the latest date, as the Inward page does per GRN.
+
+## r11 - open POs: APPROVED + AMENDED counted, CREATED is a draft (31 Dec 2026)
+
+**Rule.** Same query as Inventory > POs (api/_inward_core.js INCOMING_SQL, unchanged), run in the generator as a patched copy: one row per base PO code + SKU (copies of one order - per-facility entries, -RTD, -1..-99 - are one line, so a PO with both an AMENDED and an APPROVED copy is counted once). A line is open when it has an APPROVED or AMENDED copy with pending > 0 (status shown = latest live copy, AMENDED first on a same-day tie). pending = ordered - GRN received (net), > 0. A line whose only open copies are CREATED is a draft: not in `openPo`, its pending units go to `draftPo`. The Inventory > POs page itself still counts APPROVED only; the difference is deliberate (AMENDED = a live PO that was edited).
+
+**Bug found and fixed on the way.** The `bq` CLI returns booleans as strings. `incomingPoLines` tested `if (r.ct)`, so the string `'false'` was truthy: every plain (non-carton) PO line was treated as an "unclear carton" and dropped. The r10 payload (generated with `--cli`) therefore had almost no open PO (sum 351k units, essentially the carton lines that happen to agree). Fixed (`r.ct === true || r.ct === 'true'`, test added). The real Node client returns real booleans, so a payload built with the client was never affected; any payload built with `--cli` before r11 was.
+
+**To-order total** (Critical + Overdue + Order now, default controls, today 31 Dec 2026, same replay as r10):
+
+| | units | SKUs |
+|---|---|---|
+| r7 | 142,589 | 452 |
+| r10 (CLI payload, open PO understated by the bug) | 189,771 | 563 |
+| r11 | **137,018** | 434 |
+
+r10 to r11: -52,753 units. Almost all of it is the bug fix (APPROVED only, bug fixed: 137,873); counting AMENDED lines adds open PO and lowers the order by a further 855. Open PO units over all SKUs: r10 351,052; r11 2,027,285 (APPROVED + 286 AMENDED lines worth 43,037 units; suspect placeholder lines excluded as before). Draft (CREATED) units: 78 in 5 SKUs only (most CREATED rows are internal-transfer vendors, which the POs page excludes). 165 SKUs change order quantity r10 to r11; biggest: FR-IMP-EHP1 6,252 to 0, FR-OPC-M1 5,573 to 0, FR-UCZP-R1 4,581 to 0, FR-FAS-BL-M1 2,986 to 0, FR-UCNP-B1 1,732 to 0.
+
+### r11 – POs behind the order jumps
+
+SKUs whose order went up vs r7: the 8 you named plus the next ones from my comparison (order up vs r7 and r7 open PO at least 500 units above r11). r7 counted the PO table's own PendingQuantity (APPROVED + CREATED + AMENDED, last 180 days, NOT net of GRN, internal-transfer vendors included); r10/r11 use the POs page line (net of GRN, internal vendors out, carton units checked). Rows marked "no" are open in the raw PO table but are not an open line on the POs page. Counted lines are listed first (largest 12), then the largest uncounted ones.
+
+**FR-OHP-BK-S1** - Frido Orthotics Heel Protector - Black - S: openPo now 172 (live lines 4), draft 0, stock 10765
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POOPS0308 | APPROVED | 3500 | 3400 | 100 | 2026-09-18 | 2026-09-25 | YES |
+| AMIBT/2627/263 | APPROVED | 34 | 0 | 34 | 2026-06-17 | 2026-06-30 | YES |
+| AMIBT/2627/261 | APPROVED | 30 | 0 | 30 | 2026-06-17 | 2026-06-30 | YES |
+| DSKORPO0002 | APPROVED | 8 | 0 | 8 | 2026-06-24 | 2026-07-12 | YES |
+| XH20260522 | APPROVED | 7900 |  | 7819 | 2026-07-14 | 2026-07-15 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0856 | APPROVED | 6700 |  | 6633 | 2026-07-29 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0775 | APPROVED | 5200 |  | 5148 | 2026-07-22 | 2026-07-24 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260522-FY8 | APPROVED | 5000 |  | 4950 | 2026-06-29 | 2026-07-01 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429-FY1 | APPROVED | 2500 |  | 4469 | 2026-06-11 | 2026-06-25 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429FY11 | APPROVED | 3500 |  | 3465 | 2026-06-06 | 2026-06-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1B | APPROVED | 1600 |  | 1584 | 2026-05-27 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1AXHLY20250912P1F | APPROVED | 1400 |  | 1386 | 2026-05-20 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+
+(+24 more lines: 1338 units pending)
+
+**FR-OHP-BK-L1** - Frido Orthotics Heel Protector - Black - L: openPo now 94 (live lines 3), draft 0, stock 15040
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| AMIBT/2627/263 | APPROVED | 40 | 0 | 40 | 2026-06-17 | 2026-06-30 | YES |
+| AMIBT/2627/261 | APPROVED | 38 | 0 | 38 | 2026-06-17 | 2026-06-30 | YES |
+| DSKORPO0002 | APPROVED | 16 | 0 | 16 | 2026-06-24 | 2026-07-12 | YES |
+| POAM2627-0856 | APPROVED | 7800 |  | 7722 | 2026-07-29 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0775 | APPROVED | 7600 |  | 7524 | 2026-07-22 | 2026-07-24 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429-FY1 | APPROVED | 3500 |  | 7440 | 2026-06-11 | 2026-06-25 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260522-FY8 | APPROVED | 6100 |  | 6039 | 2026-06-29 | 2026-07-01 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260522 | APPROVED | 4200 |  | 4158 | 2026-07-14 | 2026-07-15 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| xh | APPROVED | 4200 |  | 4133 | 2026-06-22 | 2026-06-23 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429FY11 | APPROVED | 3500 |  | 3465 | 2026-06-06 | 2026-06-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1B | APPROVED | 2500 |  | 2475 | 2026-05-27 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+
+(+26 more lines: 2684 units pending)
+
+**FR-IMP-EHP1** - Frido Electric Heating Pad: openPo now 15000 (live lines 1), draft 0, stock 4933
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POOPS4145 | APPROVED | 15000 | 0 | 15000 | 2026-12-17 | 2027-03-17 | YES |
+| INHOUSE-PRODUCTION-JUNE2026 | APPROVED | 1000 |  | 1020 | 2026-06-02 | 2026-07-01 | no (internal transfer vendor Frido_Production_Unit) |
+| vas_GGN_141026_po | APPROVED | 120 |  | 3 | 2026-10-14 | 2026-10-16 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POOPS4481 | APPROVED | 1 |  | 1 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+**FR-OPC-M1** - Frido Orthotics Posture Corrector M: openPo now 46321 (live lines 10), draft 0, stock 11187
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627/001676 | APPROVED | 42395 | 0 | 42395 | 2026-11-14 | 2027-01-15 | YES |
+| POAM2627/001420 | APPROVED | 63545 | 59817 | 3728 | 2026-10-05 | 2026-11-30 | YES |
+| AMIBT/2627/263 | APPROVED | 86 | 0 | 86 | 2026-06-17 | 2026-06-30 | YES |
+| AMIBT/2627/261 | APPROVED | 56 | 0 | 56 | 2026-06-17 | 2026-06-30 | YES |
+| PO0004 | APPROVED | 32 | 11 | 21 | 2026-06-11 | 2026-06-30 | YES |
+| DSKORPO0002 | APPROVED | 16 | 0 | 16 | 2026-06-24 | 2026-07-12 | YES |
+| PO0001 | APPROVED | 56 | 42 | 14 | 2026-06-10 | 2026-06-30 | YES |
+| DSGOLPO0002 | APPROVED | 56 | 54 | 2 | 2026-06-24 | 2026-07-12 | YES |
+| DSVADPO0002 | APPROVED | 34 | 32 | 2 | 2026-06-24 | 2026-07-12 | YES |
+| DSCHAPO0005 | APPROVED | 32 | 31 | 1 | 2026-06-24 | 2026-07-12 | YES |
+| POAM2526/000550 | APPROVED | 43000 |  | 12372 | 2025-09-09 | 2026-09-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VAS_KOL_281226-1_PO | APPROVED | 1320 |  | 2554 | 2026-12-28 | 2027-01-03 | no (internal transfer vendor AAJ_KOL_INTERNAL) |
+| POAM2627/000408 | APPROVED | 3120 |  | 2442 | 2026-05-15 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/001102 | APPROVED | 2000 |  | 2025 | 2026-08-22 | 2026-10-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| OPC_OPPC_PO_1 | APPROVED | 2070 |  | 1950 | 2026-11-27 | 2026-12-31 | no (internal transfer vendor AAJ_KOL_INTERNAL) |
+| VAS_BLR_021226-1_2_PO | APPROVED | 1100 |  | 1100 | 2026-12-02 | 2026-12-31 | no (internal transfer vendor BLR_INTERNAL) |
+| POOPS1709 | APPROVED | 720 |  | 720 | 2026-10-14 | 2026-10-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| 14th_aug_vas_To_RTD_1st | AMENDED | 500 |  | 500 | 2025-08-14 | 2025-08-28 | no (internal transfer vendor DELHI_INTERNAL) |
+
+(+38 more lines: 1747 units pending)
+
+**FR-UCZP-R1** - Frido Ultimate Cozy Pillow: openPo now 10160 (live lines 3), draft 0, stock 4881
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627/001589 | APPROVED | 12000 | 6980 | 5020 | 2026-10-26 | 2026-12-31 | YES |
+| POOPS1520 | APPROVED | 10000 | 5360 | 4640 | 2026-10-10 | 2026-12-31 | YES |
+| POAM2627/001975 | APPROVED | 500 | 0 | 500 | 2026-12-26 | 2027-03-31 | YES |
+| POAM2526/000542 | APPROVED | 30000 |  | 6325 | 2025-09-09 | 2026-09-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/001772 | APPROVED | 3200 |  | 3200 | 2026-11-30 | 2027-01-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2526/000167 | APPROVED | 2500 |  | 2498 | 2025-05-13 | 2025-05-14 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/000601 | APPROVED | 2000 |  | 800 | 2026-09-11 | 2026-09-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POOPS2095 | APPROVED | 240 |  | 240 | 2026-10-22 | 2026-11-30 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POAM2627/001261 | APPROVED | 300 |  | 237 | 2026-09-23 | 2026-11-01 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VAS_KOL_281226-1_PO | APPROVED | 120 |  | 228 | 2026-12-28 | 2027-01-03 | no (internal transfer vendor AAJ_KOL_INTERNAL) |
+| PORTD28673 | APPROVED | 150 |  | 150 | 2026-03-31 | 2026-04-30 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+(+34 more lines: 810 units pending)
+
+**FR-OHP-BG-S1** - Frido Orthotics Heel Protector - Beige - S: openPo now 200 (live lines 1), draft 0, stock 8684
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POOPS4455 | APPROVED | 5000 | 4800 | 200 | 2026-12-28 | 2026-12-29 | YES |
+| POAM2627-0775 | APPROVED | 5900 |  | 5841 | 2026-07-22 | 2026-07-24 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260522-FY8 | APPROVED | 4200 |  | 4158 | 2026-06-29 | 2026-07-01 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0856 | APPROVED | 3900 |  | 3861 | 2026-07-29 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429-FY1 | APPROVED | 1200 |  | 2879 | 2026-06-11 | 2026-06-25 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260522 | APPROVED | 2300 |  | 2277 | 2026-07-14 | 2026-07-15 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429FY11 | APPROVED | 1100 |  | 1089 | 2026-06-06 | 2026-06-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1B | APPROVED | 900 |  | 891 | 2026-05-27 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1AXHLY20250912P1F | APPROVED | 600 |  | 594 | 2026-05-20 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+
+(+8 more lines: 412 units pending)
+
+**FR-OHP-GN-S1** - Frido Orthotics Heel Protector - Green - S: openPo now 218 (live lines 4), draft 0, stock 11414
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POOPS1812 | APPROVED | 4200 | 4100 | 100 | 2026-10-15 | 2026-10-16 | YES |
+| POOPS3251 | APPROVED | 8000 | 7900 | 100 | 2026-11-19 | 2026-11-20 | YES |
+| AMIBT/2627/261 | APPROVED | 14 | 0 | 14 | 2026-06-17 | 2026-06-30 | YES |
+| DSKORPO0002 | APPROVED | 4 | 0 | 4 | 2026-06-24 | 2026-07-12 | YES |
+| XH20260522 | APPROVED | 3100 |  | 5147 | 2026-07-14 | 2026-07-15 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260522-FY8 | APPROVED | 4800 |  | 4752 | 2026-06-29 | 2026-07-01 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0856 | APPROVED | 4000 |  | 3960 | 2026-07-29 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429-FY1 | APPROVED | 1800 |  | 3576 | 2026-06-11 | 2026-06-25 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0775 | APPROVED | 3500 |  | 3465 | 2026-07-22 | 2026-07-24 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429FY11 | APPROVED | 2400 |  | 2376 | 2026-06-06 | 2026-06-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1B | APPROVED | 1300 |  | 1287 | 2026-05-27 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1AXHLY20250912P1F | APPROVED | 950 |  | 941 | 2026-05-20 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+
+(+19 more lines: 1351 units pending)
+
+**FR-FAS-BL-M1** - Frido Foot Alignment Socks-Black-M: openPo now 7112 (live lines 2), draft 0, stock 1400
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627/001934 | APPROVED | 6692 | 0 | 6692 | 2026-12-22 | 2027-02-28 | YES |
+| POAM2627/001114 | APPROVED | 7500 | 7080 | 420 | 2026-08-24 | 2026-11-15 | YES |
+| POAM2627/001635 | APPROVED | 3887 |  | 3767 | 2026-11-02 | 2026-12-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/000770 | APPROVED | 300 |  | 313 | 2026-08-19 | 2026-10-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POOPS3112 | APPROVED | 500 |  | 300 | 2026-11-16 | 2026-11-30 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POOPS2960 | CREATED | 240 |  | 240 | 2026-11-12 | 2026-11-30 | no (draft) |
+| POOPS4398 | APPROVED | 2 |  | 2 | 2026-12-26 | 2026-12-28 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+**FR-OKCS-GRY-L1** - Frido Orthotics Knee Cap Support Grey-L: openPo now 0 (live lines 0), draft 0, stock 45
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| VB20260529091 | APPROVED | 1000 |  | 990 | 2026-07-08 | 2026-07-09 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VB2026040219AIR2 | APPROVED | 500 |  | 495 | 2026-06-20 | 2026-06-21 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VB2026040219SEA | APPROVED | 400 |  | 392 | 2026-07-02 | 2026-07-03 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| flex_virtual | APPROVED | 400 |  | 100 | 2026-07-03 | 2026-07-07 | no (internal transfer vendor VADGAON_INTERNAL) |
+| PORTD28436 | APPROVED | 8 |  | 8 | 2026-03-23 | 2026-03-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| PO0008 | APPROVED | 5 |  | 5 | 2026-10-26 | 2026-10-27 | no (internal transfer vendor Store_Internal) |
+| POOPS4481 | APPROVED | 2 |  | 2 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| RTDMHN-2627N4243 | APPROVED | 2 |  | 2 | 2026-07-16 | 2026-07-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+(+2 more lines: 2 units pending)
+
+**FR-SKSC-B1-M1** - Frido Sports Knee Cap - M: openPo now 0 (live lines 0), draft 0, stock 55
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627-0720 | AMENDED | 500 |  | 500 | 2026-07-16 | 2026-07-18 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0731 | APPROVED | 500 |  | 495 | 2026-07-17 | 2026-07-18 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0986 | APPROVED | 500 |  | 495 | 2026-08-12 | 2026-08-13 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VAS_GGN_040926st | APPROVED | 10 |  | 10 | 2026-09-04 | 2026-09-11 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| RTDMHN-2627N2599 | APPROVED | 7 |  | 7 | 2026-06-19 | 2026-06-30 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POOPS3894 | APPROVED | 3 |  | 3 | 2026-12-08 | 2026-12-10 | no (internal transfer vendor VADGAON_INTERNAL) |
+| PO0011 | APPROVED | 1 |  | 1 | 2026-10-26 | 2026-10-27 | no (internal transfer vendor Store_Internal) |
+| POOPS4481 | APPROVED | 1 |  | 1 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+(+1 more lines: 1 units pending)
+
+**FR-OKCS-BLU-L1** - Frido Orthotics Knee Cap Support Blue-L: openPo now 0 (live lines 0), draft 0, stock 102
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| VB20260529091 | APPROVED | 1000 |  | 990 | 2026-07-08 | 2026-07-09 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VB2026040219AIR2 | APPROVED | 500 |  | 495 | 2026-06-20 | 2026-06-21 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VB2026040219SEA | APPROVED | 500 |  | 450 | 2026-07-02 | 2026-07-03 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| flex_virtual | APPROVED | 500 |  | 300 | 2026-07-03 | 2026-07-07 | no (internal transfer vendor VADGAON_INTERNAL) |
+| PORTD22519 | CREATED | 59 |  | 59 | 2025-06-23 | 2025-06-30 | no (draft) |
+| RTDMHN-2627N4243 | APPROVED | 10 |  | 10 | 2026-07-16 | 2026-07-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POOPS0273 | CREATED | 6 |  | 6 | 2026-09-18 | 2026-09-30 | no (draft) |
+| GGNPO0101 | AMENDED | 2 |  | 2 | 2026-01-09 | 2026-01-30 | no (internal transfer vendor DELHI_INTERNAL) |
+
+(+2 more lines: 3 units pending)
+
+**FR-SKSC-B1-L1** - Frido Sports Knee Cap - L: openPo now 0 (live lines 0), draft 0, stock 1079
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627-0720 | AMENDED | 500 |  | 500 | 2026-07-16 | 2026-07-18 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0731 | APPROVED | 500 |  | 495 | 2026-07-17 | 2026-07-18 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0986 | APPROVED | 500 |  | 495 | 2026-08-12 | 2026-08-13 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| RTDMHN-2627N2599 | APPROVED | 10 |  | 10 | 2026-06-19 | 2026-06-30 | no (internal transfer vendor VADGAON_INTERNAL) |
+| PO0016 | APPROVED | 3 |  | 3 | 2026-09-19 | 2026-09-20 | no (internal transfer vendor Store_Internal) |
+| POOPS3894 | APPROVED | 2 |  | 2 | 2026-12-08 | 2026-12-10 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POOPS4398 | APPROVED | 2 |  | 2 | 2026-12-26 | 2026-12-28 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POOPS4481 | APPROVED | 2 |  | 2 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+(+1 more lines: 1 units pending)
+
+**FR-INS-M** - Insoles Men - Dual Gel: openPo now 1040 (live lines 1), draft 0, stock 2722
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627/001966 | APPROVED | 2160 | 1120 | 1040 | 2026-12-24 | 2027-01-31 | YES |
+| POAM2526/000856 | APPROVED | 15000 |  | 11280 | 2025-10-08 | 2026-03-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2425/000065 | APPROVED | 3000 |  | 3000 | 2024-06-06 | 2024-06-07 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/0000526 | APPROVED | 5842 |  | 1680 | 2026-06-01 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/001204 | APPROVED | 3320 |  | 1320 | 2026-09-15 | 2026-10-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/000695 | APPROVED | 8000 |  | 1000 | 2026-06-22 | 2026-10-11 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2526/000165 | APPROVED | 420 |  | 420 | 2025-05-13 | 2025-05-14 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POOPS2033 | APPROVED | 340 |  | 340 | 2026-10-21 | 2026-10-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| PO0003 | APPROVED | 300 |  | 200 | 2026-09-04 | 2026-09-06 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+
+(+21 more lines: 460 units pending)
+
+**FR-OHP-BG-L1** - Frido Orthotics Heel Protector - Beige - L: openPo now 0 (live lines 0), draft 0, stock 9131
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| XH20260522-FY8 | APPROVED | 4500 |  | 4448 | 2026-06-29 | 2026-07-01 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260522 | APPROVED | 4100 |  | 4059 | 2026-07-14 | 2026-07-15 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0775 | APPROVED | 3300 |  | 3267 | 2026-07-22 | 2026-07-24 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0856 | APPROVED | 3100 |  | 3069 | 2026-07-29 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429-FY1 | APPROVED | 1200 |  | 2978 | 2026-06-11 | 2026-06-25 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260429FY11 | APPROVED | 1000 |  | 990 | 2026-06-06 | 2026-06-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| XH20260330FY1B | APPROVED | 900 |  | 891 | 2026-05-27 | 2026-05-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| xh | APPROVED | 800 |  | 784 | 2026-06-22 | 2026-06-23 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+
+(+14 more lines: 939 units pending)
+
+**FR-SKSC-B1-XXXL1** - Frido Sports Knee Cap - XXXL: openPo now 0 (live lines 0), draft 0, stock 199
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627-0986 | APPROVED | 500 |  | 495 | 2026-08-12 | 2026-08-13 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0731 | APPROVED | 300 |  | 297 | 2026-07-17 | 2026-07-18 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| PO0011 | APPROVED | 1 |  | 1 | 2026-10-26 | 2026-10-27 | no (internal transfer vendor Store_Internal) |
+| POOPS4481 | APPROVED | 1 |  | 1 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+**FR-SKSC-B1-XL1** - Frido Sports Knee Cap - XL: openPo now 0 (live lines 0), draft 0, stock 1010
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627-0720 | AMENDED | 500 |  | 500 | 2026-07-16 | 2026-07-18 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0731 | APPROVED | 500 |  | 495 | 2026-07-17 | 2026-07-18 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627-0986 | APPROVED | 500 |  | 495 | 2026-08-12 | 2026-08-13 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| PO0011 | APPROVED | 1 |  | 1 | 2026-10-26 | 2026-10-27 | no (internal transfer vendor Store_Internal) |
+
+**FR-OKCS-BLK-L1** - Frido Orthotics Knee Cap Support Black-L: openPo now 0 (live lines 0), draft 0, stock 1373
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| VB20260529091 | APPROVED | 2000 |  | 1980 | 2026-07-08 | 2026-07-09 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VB2026040219AIR2 | APPROVED | 500 |  | 495 | 2026-06-20 | 2026-06-21 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POOPS0273 | CREATED | 8 |  | 8 | 2026-09-18 | 2026-09-30 | no (draft) |
+| RTDMHN-2627N4243 | APPROVED | 6 |  | 6 | 2026-07-16 | 2026-07-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| SO03488-PO | APPROVED | 100 |  | 3 | 2026-05-30 | 2026-05-31 | no (internal transfer vendor CHN_INTERNAL) |
+| PORTD28436 | APPROVED | 2 |  | 2 | 2026-03-23 | 2026-03-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| 25-261185 | APPROVED | 2 |  | 1 | 2025-11-28 | 2025-11-30 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POOPS4481 | APPROVED | 1 |  | 1 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+(+2 more lines: 2 units pending)
+
+**FR-OBKCS-PG-L1** - Frido Orthotics Bamboo Knee Cap�Support�- Pale Grey-L: openPo now 0 (live lines 0), draft 0, stock 26
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627/000822 | APPROVED | 1000 |  | 1240 | 2026-07-11 | 2026-11-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/001135 | APPROVED | 1800 |  | 1021 | 2026-08-26 | 2026-11-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| VAS_BLR_281126-1_2_PO | APPROVED | 225 |  | 225 | 2026-11-28 | 2026-12-31 | no (internal transfer vendor BLR_INTERNAL) |
+| POOPS1747 | CREATED | 4 |  | 4 | 2026-10-14 | 2026-10-31 | no (draft) |
+| PO0011 | APPROVED | 1 |  | 1 | 2026-10-26 | 2026-10-27 | no (internal transfer vendor Store_Internal) |
+| POOPS4481 | APPROVED | 1 |  | 1 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POOPS4484 | APPROVED | 1 |  | 1 | 2026-12-29 | 2026-12-31 | no (internal transfer vendor VADGAON_INTERNAL) |
+
+**FR-OBKCS-PG-XXL1** - Frido Orthotics Bamboo Knee Cap�Support�- Pale Grey-XXL: openPo now 0 (live lines 0), draft 0, stock 9
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627/001135 | APPROVED | 800 |  | 589 | 2026-08-26 | 2026-11-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/000822 | APPROVED | 500 |  | 508 | 2026-07-11 | 2026-11-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| vas_GGN_231026_po | APPROVED | 72 |  | 22 | 2026-10-23 | 2026-10-25 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POOPS1747 | CREATED | 2 |  | 2 | 2026-10-14 | 2026-10-31 | no (draft) |
+| PO0011 | APPROVED | 1 |  | 1 | 2026-10-26 | 2026-10-27 | no (internal transfer vendor Store_Internal) |
+| POAM2627/000747 | APPROVED | 200 |  | 1 | 2026-06-27 | 2026-07-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+
+**FR-ASIR-S1** - Frido Arch Support Insoles Rigid- Small: openPo now 16 (live lines 1), draft 0, stock 238
+
+| PO code | Status | Ordered | Received | Pending | Created | Expected | Counts now |
+|---|---|---|---|---|---|---|---|
+| POAM2627/001790 | APPROVED | 112 | 96 | 16 | 2026-12-02 | 2027-01-31 | YES |
+| POAM2526/000771 | APPROVED | 9000 |  | 9000 | 2025-09-10 | 2026-09-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2526/000856 | APPROVED | 2000 |  | 1744 | 2025-10-08 | 2026-03-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2526/000547 | APPROVED | 2733 |  | 653 | 2025-09-09 | 2026-09-30 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2526/000218 | APPROVED | 600 |  | 600 | 2025-05-30 | 2026-03-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| POAM2627/000695 | APPROVED | 1448 |  | 557 | 2026-06-22 | 2026-10-11 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| 25-260696 | APPROVED | 221 |  | 221 | 2025-09-15 | 2025-09-30 | no (internal transfer vendor VADGAON_INTERNAL) |
+| POAM2627/001204 | APPROVED | 128 |  | 128 | 2026-09-15 | 2026-10-31 | no (not an open line on Inventory > POs: GRN-received net, unclear carton unit, or SKU outside the master; the raw PO-table Pending is not net of GRN) |
+| vasorder_SO01087 | AMENDED | 64 |  | 64 | 2025-05-26 | 2025-05-29 | no (internal transfer vendor DELHI_INTERNAL) |
+
+(+9 more lines: 74 units pending)
+
+Reading: FR-IMP-EHP1, FR-OPC-M1, FR-UCZP-R1 and FR-FAS-BL-M1 order 0 now, because their big import POs (POOPS4145 15,000; POAM2627/001676 42,395; POAM2627/001589 5,020 pending ...) are counted again. The OHP heel-protector SKUs (BK-S1, BK-L1, BG-S1, GN-S1) still order: their r7 open PO (12k-20k) was gross PO-table pending from import carton lines that the GRN has since received, so r7 overstated it; they have 9k-15k in stock but a high rate, so the plan still orders.
+
+## r11 - last GRN = last vendor GRN
+
+The Last GRN now excludes internal transfers: vendor_type Internal, or a vendor whose name equals an own facility (every Facility / Facility2 in api/data/facility_master.json, e.g. Vadgaon_Mobility, Frido_Sudhawadi). Same table and other filters as the Inward page (unicommerce_grn_refined, from 2025-04-01, no PKG, no Vadgaon_Traceability, no WRONG invoice, pack size). The Inward page keeps its own rule (Internal vendor type only), so it can still show a transfer from an own facility whose vendor name is unmapped: deliberate difference. 18 SKUs change last GRN (date or qty) vs r10.
+
+ErgoLuxe Executive Chair, last vendor GRN rows per SKU (vendor Anji County Yuhang Furniture; `_RAW` rows count to the finished SKU):
+
+| SKU | GRN date | GRN no | Qty | Facility | PO |
+|---|---|---|---|---|---|
+| FR-EEC-T1_RAW | 2026-05-30 | G0359 | 310 | Frido_Sudhawadi | 7732-7 |
+| FR-EEC-T1_RAW | 2026-05-21 | G0286 | 332 | Frido_Sudhawadi | YH-7732-6 |
+| FR-EEC-T1 | 2026-02-04 | G7854 | 465 | myfrido-Vadgaon_ITEM | YH-7732-4-1 |
+| FR-EEC-T1 | 2026-01-22 | G7578 | 98 | myfrido-Vadgaon_ITEM | YH-7732-4-2 |
+| FR-EEC-T1 | 2025-12-12 | G6644 | 108 | myfrido-Vadgaon_ITEM | YH-7732-3 |
+| FR-EEC-B1_RAW | 2026-05-30 | G0359 | 105 | Frido_Sudhawadi | 7732-7 |
+| FR-EEC-B1_RAW | 2026-05-21 | G0286 | 266 | Frido_Sudhawadi | YH-7732-6 |
+| FR-EEC-B1 | 2026-02-04 | G7854 | 293 | myfrido-Vadgaon_ITEM | YH-7732-4-1 |
+| FR-EEC-B1 | 2026-01-22 | G7578 | 124 | myfrido-Vadgaon_ITEM | YH-7732-4-2 |
+| FR-EEC-A1_RAW | 2026-05-30 | G0359 | 60 | Frido_Sudhawadi | 7732-7 |
+| FR-EEC-A1_RAW | 2026-05-21 | G0286 | 69 | Frido_Sudhawadi | YH-7732-6 |
+| FR-EEC-A1 | 2026-02-04 | G7854 | 189 | myfrido-Vadgaon_ITEM | YH-7732-4-1 |
+| FR-EEC-A1 | 2026-01-22 | G7578 | 110 | myfrido-Vadgaon_ITEM | YH-7732-4-2 |
+
+(BE1 and TB1 have no vendor GRN.) The r10 "23 Dec, 1 unit" was GRN G0010 from vendor Vadgaon_Mobility (= the facility Vadgaon_Mobility; the vendor is not in vendor_mapping, so it passed the Internal test), PO MR00008. Now the product shows 30 May 2026, 475 units (T1 310 + B1 105 + A1 60).
+
+## r11 - SKU universe (3,064 in r9, 2,913 in r10, 3,178 now)
+
+The 225 SKUs in r9 but not in r10 (r10 planned a SKU only if it sold on a demand channel in the last 365 days or had stock on the daily page): 215 had stock only in the old Unicommerce table and never sold, 6 sold in the last 90 days only on non-demand channels (B2B / international), 4 had no sale for 90+ days and no stock on the page.
+
+New rule (r11): a SKU is planned when it sold on ANY channel in the last 90 days, or sold on a demand channel in the last 365 days, or has stock on the page, or has an open PO (valid line, pending > 0), and it is a finished item (bundles / combos, coupon codes and codes outside the item master are not planned; summary.warnings says: 73 sold SKU codes not planned = 42 bundles, 31 not in the item master). A SKU with no row in the stock table gets stock 0 and `notInStockTable: true`.
+
+Result: **3,178 SKUs** (r10 2,913, r9 3,064). Re-added vs r10: 265 = 14 sold <=90d + open PO (with stock row), 4 sold <=90d, no PO (with stock row), 7 sold <=90d, no PO, not in stock table, 1 sold <=90d + PO not in stock table, 2 sold >90d + PO, 142 never sold + open PO not in the stock table, 95 never sold + open PO with a stock row. `notInStockTable` = 256 SKUs (no row in the stock table for the latest day): 94 sold in the last 90 days, 149 have an open PO (4 are both), 17 only have older sales (within 365 days). vs r9 still out: 147 (143 stock only in the old UC table and never sold, 4 no sale for 90+ days), none of them sold in 90 days or has an open PO or page stock; 72 of the 215 never-sold r9 SKUs are back because of an open PO.

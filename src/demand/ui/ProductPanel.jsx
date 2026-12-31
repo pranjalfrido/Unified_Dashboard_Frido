@@ -13,6 +13,8 @@ import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
 import ProductPage from './ProductPage.jsx'
+import { CheckChip, MutedTag } from './phoneUi.jsx'
+import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG } from './checkFlags.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -116,6 +118,9 @@ function Body({ d, p, phone }) {
   const lt = row?.lt
   if (!sku || !row) return <SkelCard rows={6} />
   const vAll = sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } }))
+  const skuMap = new Map(skus.map(s => [s.sku, s]))
+  const draftAll = draftOf(skuMap, vAll)
+  const admin = !!d.access?.admin
   const vRows = searchActive(vq) ? vAll.filter(r => matchSearch(vq, r.sku, r.colour, r.size, p.name, p.category)) : vAll
   const vSearch = <TableSearch value={vq} onChange={setVq} shown={vRows.length} total={vAll.length} label="Search variants" placeholder="Search SKU, colour, size" />
   const cost = d.access?.cost
@@ -217,7 +222,7 @@ function Body({ d, p, phone }) {
         {phone ? <div>
           {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
             <div key={r.sku} className="dp-vc">
-              <div className="h"><span style={{ minWidth: 0 }}><b>{r.sku}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</span><StatusPill status={r.status} /></div>
+              <div className="h"><span style={{ minWidth: 0 }}><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</span><StatusPill status={r.status} /></div>
               <div className="g">
                 <div><span className="k">Stock</span>{n0(r.stock)}</div>
                 <div><span className="k">Cover</span><span className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}</span>{backlogText(r) && <span className="dp-bad" style={{ fontSize: 11 }}> · {backlogText(r)}</span>}</div>
@@ -228,7 +233,7 @@ function Body({ d, p, phone }) {
             </div>) })}
         </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
           {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
-            <tr key={r.sku}><td className="vl"><b>{r.sku}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
+            <tr key={r.sku}><td className="vl"><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
         </tbody></table></div>}
       </section>
@@ -242,6 +247,8 @@ function Body({ d, p, phone }) {
           <div className="dp-ct"><div><h3>Warehouses and last GRN</h3><Info text={INFO2.dvGrn} label="About warehouses and GRN" /></div></div>
           {loading && !wh.length ? <Skel h={40} /> : wh.map(c => <div className="dp-ml" key={c.k}><span>{c.k}</span><b>{n0(c.v)} units</b></div>)}
           <div className="dp-ml"><span>Last GRN</span><b>{grn?.date ? `${dateShort(grn.date)} · ${n0(grn.qty)} units` : '–'}</b></div>
+          <div className="dp-ml"><span>Open POs<Info text={INFO2.openPos} label="About open POs" /></span><b>{n0(vAll.reduce((a, r) => a + (r.openPo || 0), 0))} units</b></div>
+          {draftAll > 0 && <div className="dp-mut" data-testid="draft-po-line" style={{ fontSize: 11.5, textAlign: 'right' }}>Draft PO: {n0(draftAll)} units (not counted)</div>}
         </section>
       </div>
 

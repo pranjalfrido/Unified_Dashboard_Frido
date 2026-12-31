@@ -129,7 +129,7 @@ export function splitPoLines(lines, units12m) {
 // ---------- open purchase orders: ONE definition, the same as Inventory > POs (r9, 31 Dec 2026) ----------
 // The generator now runs INCOMING_SQL from api/_inward_core.js (the POs page query) and this turns its rows into pending lines:
 //   one row per base PO code + SKU (copies of one order - per-facility entries, -RTD, -1..-99 - are ONE line: ordered = the largest copy, never the sum),
-//   open = at least one APPROVED copy with pending > 0 (status of the line = its APPROVED copy; CREATED / AMENDED / COMPLETE copies do not make a line open),
+//   open (r11) = at least one APPROVED or AMENDED copy with pending > 0 (status of the line = its latest live copy, AMENDED wins a same-day tie; a CREATED draft never counts, a line with only CREATED copies is a DRAFT line -> draftPo),
 //   pending = ordered - received, received = GRN units for that PO + SKU (net of WRONG invoices, pack-converted), floored at 0.
 //   Carton SKUs whose unit is unclear (the plain copy does not agree with cartons x pack within 10 %) have no quantity on the page and none here.
 // rows: INCOMING_SQL rows { po, s, op, oc_pcs, ct, r, eta, rd, v }. Returns { lines: [{ k, po, qty, eta, vendor, ordered, received }], unclear, deduped }.
@@ -142,18 +142,21 @@ export function incomingPoLines(rows, normKey = x => x) {
     if (prev) { deduped++; if (String(r.rd || '') < String(prev.rd || '')) continue }   // keep the latest-raised row of the same PO + SKU
     best.set(key, r)
   }
-  const lines = []; let unclear = 0
+  const lines = [], draftLines = []; let unclear = 0
   for (const r of best.values()) {
-    if (r.ct) {
+    if (r.ct === true || r.ct === 'true') {   // r11: the bq CLI returns booleans as strings ('false' is truthy): every plain line was dropped as 'unclear carton'
       const plain = +r.op, cartons = +r.oc_pcs
       if (!(plain > 0 && cartons > 0 && Math.abs(plain - cartons) <= PO_UNIT_TOL * cartons)) { unclear++; continue }
     }
     const ordered = +r.op || 0, received = Math.round(+r.r || 0)
     const pending = Math.max(ordered - received, 0)
     if (!(pending > 0) || !r.s) continue
-    lines.push({ k: normKey(r.s), po: r.po, qty: pending, eta: r.eta || null, vendor: r.v || null, ordered, received })
+    // r11: a line is LIVE when it has an APPROVED / AMENDED copy with pending > 0 (counted), DRAFT when its only open copies are CREATED (not counted, shown as draftPo).
+    const draft = r.oc != null && !(+r.oc > 0)
+    if (draft) { draftLines.push({ k: normKey(r.s), po: r.po, status: 'CREATED', qty: pending, eta: r.eta_d || r.eta || null, vendor: r.v || null, ordered, received, created: r.rd || null }); continue }
+    lines.push({ k: normKey(r.s), po: r.po, status: r.st || 'APPROVED', qty: pending, eta: r.eta || null, vendor: r.v || null, ordered, received, created: r.rd || null })
   }
-  return { lines, unclear, deduped }
+  return { lines, draft: draftLines, unclear, deduped }
 }
 
 // ---------- slow / dead classification (r9, 31 Dec 2026) ----------
