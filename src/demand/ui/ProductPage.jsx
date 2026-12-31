@@ -12,7 +12,7 @@ import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { productGrowthOf } from '../trends.js'
 import { productStatusLine, productOrderLines, productOrderMix, skuActions, mixHeading, mixText } from '../product.js'
-import { coverText } from '../plan.js'
+import { coverText, coverDaysText } from '../plan.js'
 import { INFO2 } from './infoText2.js'
 import { BestHead, CustomRate, bestHeadline, bestAllText } from './rateUi.jsx'
 
@@ -199,7 +199,7 @@ export default function ProductPage({ d, p }) {
         <div className="dp-pp-tiles">
           <div className="dp-pp-t"><span className="k">Stock</span><div className="v">{n0(p.stock)}</div></div>
           <div className="dp-pp-t"><span className="k">Inbound</span><div className="v">{n0(inbound)}</div></div>
-          <div className="dp-pp-t"><span className="k">Cover</span><div className={`v${cover === 0 ? ' dp-bad' : ''}`}>{cover == null ? '–' : `${Math.round(cover)} d`}</div></div>
+          <div className="dp-pp-t"><span className="k">Cover</span><div className={`v${cover === 0 ? ' dp-bad' : ''}`}>{cover == null ? '–' : coverDaysText(cover)}</div></div>
           <div className="dp-pp-t"><span className="k">Order</span><div className="v">{n0(orderTotal)}</div></div>
         </div>
 

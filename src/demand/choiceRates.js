@@ -1,6 +1,6 @@
 // r15 (U15b): helpers that let the Supply vs demand, Variant balance, Slow & dead and Marketing tabs follow the ONE shared rate choice (rateChoice.js).
 // Nothing here has its own Best / percentile / Peak logic: every rate comes from resolveSkuRate() or from the plan rows (which call it).
-import { resolveSkuRate, bestWindowOf, planningLabel, isDefault } from './rateChoice.js'
+import { bestWindowOf, planningLabel, isDefault } from './rateChoice.js'
 
 const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
 
@@ -25,21 +25,17 @@ export function planningSummary(summary, plan) {
 }
 
 // ── Supply vs demand ──
-// Compare actual sales (Now) with Best at the SELECTED window. If the user typed a custom rate for the SKU / product, that rate is the comparison instead (a custom rate applies on every tab).
-// Method Forecast / Now / Normal does not change the comparison: it is still Best at the selected window. `ctx` = { summary } (needed only for a product-level custom rate).
-export function supplyDemandTarget(sku, choice, ctx = {}, override = {}) {
-  const planned = resolveSkuRate(sku, choice, ctx, override)
-  if (planned.custom) return { rate: planned.rate, type: 'custom', window: null, custom: true, estFromProduct: false }
-  const win = choice?.window, xs = !!choice?.excludeSale
-  const r = resolveSkuRate(sku, choice, ctx, { method: 'best', window: win, excludeSale: xs })
-  return { rate: r.rate, type: 'best', window: r.window, custom: false, estFromProduct: r.estFromProduct }
+// "Below normal" has ONE basis everywhere: actual sales (Now) against NORMAL (payload rates.normal, the same number Summary > "Why sales are below normal" uses).
+// Not Best, not the page's planning rate, not a typed custom rate: those drive orders and cover, they do not define "below normal".
+export function supplyDemandTarget(sku) {
+  return { rate: num(sku?.rates?.normal) ?? 0, type: 'normal', window: null, custom: false, estFromProduct: false }
 }
-export const targetLabel = (choice, custom) => (custom ? 'your rate' : `Best ${choice?.window || 30}-day`)
+export const targetLabel = () => 'Normal'
 
 // One SKU row of the Supply vs demand tab. e = entry from supplyDemandLists (now, normal, asp, ...); planRow = plan.rows entry (the page's rate, cover, run-out, gap, order qty).
-export function supplyDemandRow(sku, choice, ctx = {}, override = {}, planRow = null, entry = null) {
+export function supplyDemandRow(sku, choice, ctx, override, planRow = null, entry = null) {   // choice / ctx / override kept for callers: the comparison no longer depends on them
   const now = num(sku?.rates?.now) ?? num(entry?.now) ?? 0
-  const t = supplyDemandTarget(sku, choice, ctx, override)
+  const t = supplyDemandTarget(sku)
   const asp = num(sku?.asp) ?? num(entry?.asp) ?? 0
   const gapUnits = Math.max(0, t.rate - now)
   return {
@@ -52,17 +48,17 @@ export function supplyDemandRow(sku, choice, ctx = {}, override = {}, planRow = 
   }
 }
 
-// Lists as the tab shows them. Membership (supply / demand / both) stays the payload's sales-based rule (why); the comparison number and the rupees follow the choice.
+// Lists as the tab shows them. Membership (supply / demand / both) is the payload's sales-based rule (why); the comparison is Normal, so ₹ here = Summary's demand-limited bar.
 export function supplyDemandView(lists, summary, plan, choice) {
   const idx = new Map((summary?.skus || []).map(s => [s.sku, s]))
   const out = { supply: [], demand: [], both: [] }
   for (const k of Object.keys(out)) {
     out[k] = (lists?.[k] || []).map(e => {
       const sku = idx.get(e.sku)
-      if (!sku) return { ...e, target: e.best, targetType: 'best', targetWindow: null, targetCustom: false, targetEst: false }
+      if (!sku) return { ...e, target: e.normal, targetType: 'normal', targetWindow: null, targetCustom: false, targetEst: false }
       // custom rates (SKU and product) live in choice.custom, so resolveSkuRate sees them without any override
       const r = supplyDemandRow(sku, choice, { summary }, {}, plan?.bySku?.[e.sku] || null, e)
-      return { ...e, ...r, best: r.target }
+      return { ...e, ...r }
     })
     if (k === 'demand') out[k].sort((a, b) => (b.gapRs || 0) - (a.gapRs || 0))
   }

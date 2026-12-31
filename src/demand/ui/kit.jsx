@@ -65,21 +65,27 @@ export const DP_CSS = `
 .dp-pills{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .dp-pills .dp-tab{border:1px solid var(--ln);border-radius:999px;padding:6px 14px;background:#fff;font-size:13px}
 .dp-pills .dp-tab.on{background:var(--g);color:#fff;border-color:var(--g)}
-.dp-card{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:18px 20px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
+.dp-card{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
 .dp.phone .dp-card{padding:14px;border-radius:16px}
-.dp-card>.dp-ct{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
-.dp-card h3{margin:0;font-size:15px;font-weight:700;display:inline}.dp-card .s{font-size:11.5px;color:var(--mu);margin-left:8px}
+.dp-card>.dp-ct{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;min-height:30px}
+.dp-card h3,.dp-h3{margin:0;font-size:15px;font-weight:700;line-height:1.3;display:inline}.dp-card .s{font-size:11.5px;color:var(--mu);margin-left:8px}
 .dp-grid{display:grid;gap:16px;align-items:stretch}
 .dp-g3{grid-template-columns:1fr 1.1fr 1fr}.dp-g2{grid-template-columns:1fr 1fr}
 .dp.phone .dp-grid{grid-template-columns:1fr;gap:12px}
-.dp-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:16px 8px;box-shadow:0 8px 24px rgba(15,42,29,.04)}
-.dp.phone .dp-kpis{grid-template-columns:1fr 1fr;gap:10px;background:none;border:0;padding:0;box-shadow:none}
-.dp-kpi{padding:0 16px;border-left:1px solid var(--ln);min-width:0;background:none;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:3px;border-top:0;border-right:0;border-bottom:0}
+.dp-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:16px 0;box-shadow:0 8px 24px rgba(15,42,29,.04)}
+.dp.phone .dp-kpis{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:1fr 1fr;gap:10px;background:none;border:0;padding:0;box-shadow:none}
+.dp-kpi{padding:0 16px;border-left:1px solid var(--ln);min-width:0;background:none;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:2px;border-top:0;border-right:0;border-bottom:0}
 .dp-kpi:first-child{border-left:0}
+.dp:not(.phone) .dp-kpi{height:80px;justify-content:flex-start;overflow:hidden}
 .dp.phone .dp-kpi{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:12px}
-.dp-kpi .l{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:4px}
-.dp-kpi .v{font-size:24px;font-weight:700;line-height:1.15}.dp.phone .dp-kpi .v{font-size:20px}
-.dp-kpi .sb{font-size:11.5px;color:var(--mu)}
+.dp-kpi .l{font-size:12px;line-height:16px;color:var(--mu);display:flex;align-items:center;gap:4px;min-width:0}
+.dp-kpi .l .lt{min-width:0}
+.dp:not(.phone) .dp-kpi .l .lt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-kpi .l .dp-info{flex-shrink:0}
+.dp-kpi .v{font-size:24px;font-weight:700;line-height:30px;white-space:nowrap}.dp.phone .dp-kpi .v{font-size:20px;line-height:1.15;white-space:normal}
+.dp-kpi .sb{font-size:11.5px;line-height:15px;color:var(--mu)}
+.dp:not(.phone) .dp-kpi .sb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1100px){.dp:not(.phone) .dp-kpis{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}.dp:not(.phone) .dp-kpi:nth-child(3n+1){border-left:0}}
 .dp-kpi.bad .v{color:var(--bad)}.dp-kpi.good .v{color:var(--g)}.dp-kpi.warn .v{color:#b4590f}
 .dp-kpi[role=button]{cursor:pointer}
 .dp-info{display:inline-flex;width:15px;height:15px;border-radius:50%;border:1px solid var(--mu);color:var(--mu);font-size:10px;font-weight:700;font-style:italic;align-items:center;justify-content:center;cursor:help;background:none;padding:0;flex-shrink:0;vertical-align:middle;margin-left:3px;font-family:inherit}
@@ -93,19 +99,33 @@ export const DP_CSS = `
 .dp-sk{background:linear-gradient(90deg,#eef2ef,#f7faf8,#eef2ef);background-size:200% 100%;animation:dpsk 1.2s infinite;border-radius:8px}
 @keyframes dpsk{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .dp-vs{overflow:auto;border:1px solid var(--ln);border-radius:14px;position:relative;background:#fff}
-.dp-vh{position:sticky;top:0;z-index:3;background:#f8faf9;border-bottom:1px solid var(--ln);display:grid;align-items:center;font-size:11px;letter-spacing:.02em;text-transform:uppercase;color:var(--mu);height:38px}
-.dp-vr{display:grid;align-items:center;border-bottom:1px solid #eef2ef;position:absolute;left:0;right:0;background:#fff}
+.dp-vh{position:sticky;top:0;z-index:3;background:#f8faf9;border-bottom:1px solid var(--ln);display:grid;align-items:center;font-size:11px;letter-spacing:.02em;text-transform:uppercase;color:var(--mu);height:36px}
+.dp-vr{display:grid;align-items:center;border-bottom:1px solid #eef2ef;position:absolute;left:0;right:0;background:#fff;font-size:13px}
 .dp-vr:hover{background:#fafcfb}
-.dp-vh>div,.dp-vr>div{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dp-vh>div,.dp-vr>div{padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dp-sticky{position:sticky;left:0;background:inherit;z-index:2;border-right:1px solid #eef2ef}
 .dp-vh .dp-sticky{background:#f8faf9}
-.dp-r{text-align:right}
+.dp-tw{overflow:auto;max-height:65vh;border:1px solid var(--ln);border-radius:12px;background:#fff}
+.dp-tt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.dp-tt td,.dp-tt th{font-variant-numeric:tabular-nums}
+.dp-tt th{position:sticky;top:0;z-index:2;background:#f8faf9;font-size:11px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);font-weight:600;text-align:right;height:36px;padding:0 10px;border-bottom:1px solid var(--ln);vertical-align:middle;white-space:nowrap;line-height:1.25}
+.dp-tt td{height:40px;padding:0 10px;border-bottom:1px solid #eef2ef;text-align:right;vertical-align:middle;white-space:nowrap}
+.dp-tt th:first-child,.dp-tt td:first-child,.dp-tt th.l,.dp-tt td.l{text-align:left}
+.dp-tt th:first-child,.dp-tt td:first-child{position:sticky;left:0;z-index:1;background:#fff;border-right:1px solid #eef2ef}.dp-tt th:first-child{z-index:3;background:#f8faf9}
+.dp-tt tr:hover td:first-child{background:#fafcfb}
+.dp-r{text-align:right;font-variant-numeric:tabular-nums}
+.dp-nmc{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.25}.dp-nmc>.dp-nm1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.dp-nmc>.dp-nm2{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:11px}.dp-nmc>.dp-nm2:empty{display:none}
+.dp-nm3{white-space:normal;line-height:1.25}
+.dp-src{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.dp-tfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;color:var(--mu)}
+.dp-tfoot .dp-btn{padding:4px 10px}
 .dp-noclip .dp-vh>div:not(.dp-sticky),.dp-noclip .dp-vr>div:not(.dp-sticky){overflow:visible;text-overflow:clip}
 .dp-est{display:inline-block;font-size:10px;font-weight:700;color:#8a6d0b;background:#fbf5da;border-radius:5px;padding:0 4px;margin-left:4px;vertical-align:middle;font-style:italic}
 .dp-chk{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;color:#b4590f;background:#fdf0e1;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .dp-list{display:flex;flex-direction:column}
-.dp-li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ef}.dp-li:last-child{border-bottom:0}
+.dp-li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef2ef}.dp-li:last-child{border-bottom:0}
 .dp-li>b{white-space:nowrap;flex-shrink:0}.dp.phone .dp-kpis>:last-child:nth-child(odd){grid-column:1/-1}
+.dp-tight .dp-li{padding:6px 0}
 .dp-li .n{font-weight:600;font-size:13px}.dp-li .m{font-size:11.5px;color:var(--mu)}
 .dp-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;text-align:left}.dp-clamp .dp-link{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.25}.dp-link:hover{color:var(--g);text-decoration:underline}
 .dp-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1100}
@@ -121,7 +141,8 @@ export const DP_CSS = `
 .dp-chip{border:1px solid var(--g);background:#e4f1e9;color:#1f5a3d;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .dp-chip:hover{background:#d3eadc}.dp.phone .dp-cgrp{flex-wrap:wrap}.dp.phone .dp-cgrp.dp-cend{margin-left:0}
 .dp-sel,.dp select.dp-sel{border:1px solid var(--ln);border-radius:8px;padding:4px 24px 4px 8px;font:inherit;font-size:12.5px;color:inherit;appearance:none;-webkit-appearance:none;-moz-appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%2376807b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 8px center;cursor:pointer}
-.dp-tsearch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ln);border-radius:9px;background:#fff;padding:0 8px;height:30px;min-width:190px;max-width:280px}
+.dp-tsearch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ln);border-radius:9px;background:#fff;padding:0 8px;height:30px;min-width:230px;max-width:300px}
+.dp-tsearch.sm{min-width:150px}
 .dp-tsearch:focus-within{border-color:var(--g);box-shadow:0 0 0 2px rgba(31,90,61,.12)}
 .dp-tsearch input{border:0;outline:0;background:none;font:inherit;font-size:12.5px;min-width:0;flex:1;padding:0}
 .dp-tsearch svg{flex-shrink:0;color:var(--mu)}
@@ -175,6 +196,9 @@ export const DP_CSS = `
 .dp-wk{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
 .dp-wk button{flex:0 0 auto;border:1px solid var(--ln);background:#fff;border-radius:12px;padding:6px 10px;font:inherit;font-size:12px;min-height:44px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:inherit}
 .dp-wk button b{font-size:15px}.dp-wk button.on{background:var(--g);color:#fff;border-color:var(--g)}.dp-wk button.over:not(.on){color:var(--bad);border-color:#e9c3be}
+.dp-hmb{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(90px,112px);align-content:start;gap:8px}
+.dp-hmb button{border:0;border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;color:#18221d;font:inherit;display:flex;flex-direction:column;justify-content:flex-start;gap:2px;min-height:90px;overflow:hidden}
+.dp-hmb .t{font-size:12.5px;font-weight:700;line-height:16px}.dp-hmb .c{font-size:26px;font-weight:700;line-height:30px}.dp-hmb .h{font-size:11px;line-height:14px;color:var(--mu)}
 .dp-hm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .dp-hm button{border:0;border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;color:#18221d;font:inherit;display:flex;flex-direction:column;gap:2px;min-height:60px}
 .dp-hm button .l{font-size:12px;font-weight:700}.dp-hm button .c{font-size:24px;font-weight:700;line-height:1.1}
@@ -224,14 +248,14 @@ export function Card({ title, sub, ctl, info, className = '', children, style })
 }
 
 // Phone: ⓘ opens a bottom sheet with the full explanation (laptop keeps the hover tooltip), and `hint` (one plain line) replaces `sub` under the value.
-export function Kpi({ label, value, sub, tone = '', info, onClick, sel, hint }) {
+export function Kpi({ label, value, sub, subTitle, tone = '', info, onClick, sel, hint }) {
   const [help, setHelp] = useState(false)
   const body = (
     <>
-      <span className="l">{label}{info && <Info text={info} label={`About ${label}`} />}
+      <span className="l"><span className="lt" title={typeof label === 'string' ? label : undefined}>{label}</span>{info && <Info text={info} label={`About ${label}`} />}
         {info && <button type="button" className="dp-kpi-i" aria-label={`Explain ${label}`} onClick={e => { e.stopPropagation(); setHelp(true) }} onKeyDown={e => e.stopPropagation()} />}</span>
       <span className="v">{value}</span>
-      {sub != null && <span className="sb">{sub}</span>}
+      {sub != null && <span className="sb" title={subTitle ?? (typeof sub === 'string' ? sub : undefined)}>{sub}</span>}
       {hint != null && <span className="hint">{hint}</span>}
     </>
   )
@@ -291,10 +315,10 @@ export function PoBadge({ qty }) {
   return <span className="dp-chk" title="PO quantity looks wrong">PO quantity looks wrong{qty ? ` (${Number(qty).toLocaleString('en-IN')})` : ''}<Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /></span>
 }
 // Search box in a table's own header (top-right of the card; top of the list on phone). Shows "N of M" while filtering.
-export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category' }) {
+export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category', small = false }) {
   const on = String(value || '').trim() !== ''
   return (
-    <label className="dp-tsearch" title={placeholder}>
+    <label className={`dp-tsearch${small ? ' sm' : ''}`} title={placeholder}>
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
       <input type="search" aria-label={label} placeholder={placeholder} value={value || ''} onChange={e => onChange(e.target.value)} />
       {on && <span className="dp-tcount">{shown} of {total}</span>}
@@ -302,7 +326,7 @@ export function TableSearch({ value, onChange, shown, total, label = 'Search tab
     </label>
   )
 }
-export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-chip" style={{ color: c, background: b }}>{source}</span> }
+export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-src" style={{ color: c, background: b }}>{source}</span> }
 
 export function Skel({ w = '100%', h = 14, style }) { return <div className="dp-sk" aria-hidden="true" style={{ width: w, height: h, ...style }} /> }
 export function SkelCard({ rows = 4, title = true }) {
@@ -334,23 +358,37 @@ export function windowRange({ scrollTop = 0, viewport = 400, rowH = 44, count = 
   return { first, last, total: count * rowH }
 }
 
+// r16: variable row heights (compact 40 px rows; only a row that carries a second line / chips is taller).
+export function offsetsOf(heights) { const o = new Array(heights.length + 1); o[0] = 0; for (let i = 0; i < heights.length; i++) o[i + 1] = o[i] + heights[i]; return o }
+export function windowRangeVar({ scrollTop = 0, viewport = 400, offsets, overscan = 6 }) {
+  const n = offsets.length - 1
+  const find = y => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (offsets[m + 1] <= y) lo = m + 1; else hi = m } return lo }
+  const first = Math.max(0, find(scrollTop) - overscan)
+  const last = Math.min(n, find(scrollTop + viewport) + 1 + overscan)
+  return { first, last, total: offsets[n] }
+}
+
 // cols = CSS grid-template-columns string. header = array of nodes (one per column). renderRow(row, index) -> array of nodes (one per column).
-export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, renderRow, minWidth = 900, rowKey, rowClass, noClip }) {
+// rowHOf(row, i) -> px (optional; default rowH). alignR = array of booleans (right-aligned numeric columns: header and cells).
+export function VirtualRows({ rows, rowH = ROW_H, rowHOf, height = 560, cols, header, renderRow, minWidth = 900, rowKey, rowClass, noClip, alignR }) {
   const ref = useRef(null)
   const [st, setSt] = useState({ top: 0, vp: typeof height === 'number' ? height : 600 })
   useLayoutEffect(() => { if (ref.current) setSt(s => ({ ...s, vp: ref.current.clientHeight || height })) }, [height])
   const onScroll = useCallback(e => { const top = e.currentTarget.scrollTop; setSt(s => (Math.abs(s.top - top) < 1 ? s : { ...s, top })) }, [])
-  const { first, last, total } = windowRange({ scrollTop: st.top, viewport: st.vp, rowH, count: rows.length })
+  const heights = rowHOf ? rows.map((r, i) => rowHOf(r, i)) : null
+  const offsets = heights ? offsetsOf(heights) : null
+  const { first, last, total } = offsets ? windowRangeVar({ scrollTop: st.top, viewport: st.vp, offsets }) : windowRange({ scrollTop: st.top, viewport: st.vp, rowH, count: rows.length })
   const out = []
+  const rc = j => `${j === 0 ? 'dp-sticky' : ''}${alignR && alignR[j] ? ' dp-r' : ''}`
   for (let i = first; i < last; i++) {
     const r = rows[i]
-    out.push(<div key={rowKey ? rowKey(r, i) : i} className={`dp-vr ${rowClass ? rowClass(r, i) : ''}`} style={{ top: i * rowH, height: rowH, gridTemplateColumns: cols }}>
-      {renderRow(r, i).map((c, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{c}</div>)}</div>)
+    out.push(<div key={rowKey ? rowKey(r, i) : i} className={`dp-vr ${rowClass ? rowClass(r, i) : ''}`} style={{ top: offsets ? offsets[i] : i * rowH, height: heights ? heights[i] : rowH, gridTemplateColumns: cols }}>
+      {renderRow(r, i).map((c, j) => <div key={j} className={rc(j)}>{c}</div>)}</div>)
   }
   return (
     <div className={`dp-vs${noClip ? ' dp-noclip' : ''}`} ref={ref} style={{ height }} onScroll={onScroll} role="table">
       <div style={{ minWidth }}>
-        <div className="dp-vh" role="row" style={{ gridTemplateColumns: cols }}>{header.map((h, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{h}</div>)}</div>
+        <div className="dp-vh" role="row" style={{ gridTemplateColumns: cols }}>{header.map((h, j) => <div key={j} className={rc(j)}>{h}</div>)}</div>
         <div style={{ position: 'relative', height: total }}>{out}</div>
       </div>
     </div>
@@ -371,9 +409,41 @@ export function Sheet({ open, onClose, title, children, pop = false }) {
 }
 
 
+// r16: table area is at most ~65% of the screen height and scrolls on its own; header 36 px, rows 40 px (more only when a row carries a second line).
+export const ROW_H = 40, HEAD_H = 36, PAGE = 25
+export function useMaxTableH() {
+  const calc = () => (typeof window === 'undefined' ? 600 : Math.max(240, Math.round(window.innerHeight * 0.65)))
+  const [h, setH] = useState(calc)
+  useEffect(() => { const f = () => setH(calc()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  return h
+}
+// 'Overdue since 12 Oct' (red) when the order-by date is in the past, else the plain date. Never a past 'order by' date.
+export const isPast = (date, today) => !!date && !!today && String(date).slice(0, 10) < String(today).slice(0, 10)
+export function OrderByText({ date, today, overdue, bold = false }) {
+  if (!date) return <span className="dp-mut">–</span>
+  if (overdue || isPast(date, today)) return <span className="dp-bad" style={{ fontWeight: 700 }}>Overdue since {dateShort(date)}</span>
+  return bold ? <b>{dateShort(date)}</b> : <>{dateShort(date)}</>
+}
+export const orderByPlain = (date, today, overdue) => (!date ? '–' : (overdue || isPast(date, today)) ? `Overdue since ${dateShort(date)}` : dateShort(date))
+// Name on the first line (truncates, full text on hover); chips / action lines on a second line so they are never cut off.
+export function NameCell({ name, children, extra }) {
+  return <span className="dp-nmc"><span className="dp-nm1" title={typeof name === 'string' ? cleanName(name) : undefined}>{name}</span>{children ? <span className="dp-nm2">{children}</span> : null}{extra ? <span className="dp-nm3">{extra}</span> : null}</span>
+}
+// Footer under every long table: 'Showing N of M' + 'Show 25 more'.
+export function TableFoot({ shown, total, onMore, step = PAGE }) {
+  if (total <= PAGE && shown >= total) return null
+  return (
+    <div className="dp-tfoot" data-testid="table-foot">
+      <span>Showing {n0(shown)} of {n0(total)}</span>
+      {shown < total && <button type="button" className="dp-btn" onClick={onMore}>Show {Math.min(step, total - shown)} more</button>}
+    </div>
+  )
+}
+
 // Simple read-only table. cols = [{ h, info, w:'minmax(80px,1fr)', align:'r', render(row,i) }]. Desktop = VirtualRows, phone = list of phoneRow(row) (first `limit`, then "Show more").
-export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 25, minWidth, rowKey, empty = 'Nothing here.', fill = false }) {
+export function Table({ rows, cols, phone, phoneRow, rowH = ROW_H, rowHOf, height, limit = 25, minWidth, rowKey, empty = 'Nothing here.' }) {
   const [more, setMore] = useState(limit)
+  const maxH = useMaxTableH()
   if (!rows.length) return <div className="dp-mut" style={{ padding: '14px 0' }}>{empty}</div>
   if (phone && phoneRow) {
     return (
@@ -383,16 +453,21 @@ export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 
       </div>
     )
   }
-  // fill: tall table (about 15-20 rows), at most the screen height minus the page header; shorter lists shrink to fit
-  const h = fill ? Math.min(rows.length * rowH + 40, FILL_ROWS * rowH + 40) : height || Math.min(rows.length * rowH + 40, 420)
+  const cnt = Math.min(more, rows.length)
+  const shownRows = rows.slice(0, cnt)
+  const bodyH = rowHOf ? shownRows.reduce((a, r, i) => a + rowHOf(r, i), 0) : cnt * rowH
+  const h = Math.min(bodyH + HEAD_H + 2, height || maxH)
   return (
-    <VirtualRows rows={rows} rowH={rowH} height={h} rowKey={rowKey} minWidth={minWidth || cols.length * 90}
-      cols={cols.map(c => c.w || 'minmax(80px,1fr)').join(' ')}
-      header={cols.map((c, j) => <span key={j} className={c.align === 'r' ? 'dp-r' : ''} style={{ display: 'block' }}>{c.h}{c.info && <Info text={c.info} label={`About ${c.h}`} />}</span>)}
-      renderRow={(r, i) => cols.map((c, j) => <span key={j} className={c.align === 'r' ? 'dp-r' : ''} style={{ display: 'block' }}>{c.render(r, i)}</span>)} />
+    <>
+      <VirtualRows rows={shownRows} rowH={rowH} rowHOf={rowHOf} alignR={cols.map(c => c.align === 'r')} height={h} rowKey={rowKey} minWidth={minWidth || cols.length * 90}
+        cols={cols.map(c => c.w || 'minmax(80px,1fr)').join(' ')}
+        header={cols.map((c, j) => <span key={j} style={{ display: 'block' }}>{c.h}{c.info && <Info text={c.info} label={`About ${c.h}`} />}</span>)}
+        renderRow={(r, i) => cols.map((c, j) => <span key={j} style={{ display: 'block' }}>{c.render(r, i)}</span>)} />
+      <TableFoot shown={cnt} total={rows.length} onMore={() => setMore(m => m + PAGE)} />
+    </>
   )
 }
 
-export const FILL_ROWS = 16
+export const FILL_ROWS = 16   // kept for older imports; the table height is now ~65% of the screen (useMaxTableH)
 export const DemandCtx = createContext(null)
 export const useD = () => useContext(DemandCtx)

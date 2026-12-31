@@ -66,8 +66,10 @@ describe('rendered', () => {
     }
     const s = await mount(h(Probe, { tab: 'summary' }))
     expect(s.div.textContent).toContain('lost in stock-out gap')
-    expect(s.div.textContent).toContain('Like-for-like')
-    expect(s.div.textContent).toContain('Total')
+    expect(s.div.textContent).not.toContain('Forecast · next 90 days')   // r16: tile removed
+    expect(s.div.textContent).toContain('Lost to stock-outs (90 d)')
+    expect(s.div.textContent).toMatch(/Overdue since \d+ \w{3}/)
+    expect(s.div.textContent).not.toMatch(/order by \d/i)
     expect(s.div.textContent).toMatch(/suspect PO quantity/)
     s.root.unmount()
 

@@ -2,7 +2,7 @@
 // Variant balance building blocks shared by the Variant balance tab and the deep-dive section.
 import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { suggestPrices, priceListRows, BELOW_FLOOR_TEXT, RULES, daysText, groupVariantRows, costLabel, coverText, backlogText, skuLabel } from '../index.js'
+import { suggestPrices, priceListRows, BELOW_FLOOR_TEXT, RULES, daysText, coverDaysText, groupVariantRows, costLabel, coverText, backlogText, skuLabel } from '../index.js'
 import { marginAfterStatus } from '../variants.js'
 import { exportCSV } from '../../utils.js'
 import { Info, Pill, TableSearch, STATUS_COL, DpStyle, n0, n1, inrShort, inrUnit, pctText } from './kit.jsx'
@@ -60,6 +60,14 @@ const CSS = `
 .dp-vt td{padding:8px 5px;border-bottom:1px solid #eef2ef;text-align:right;vertical-align:middle}
 .dp-vt tr:last-child td{border-bottom:0}
 .dp-vwrap{overflow-x:auto}
+.dp:not(.phone) .dp-vwrap{overflow:auto;max-height:65vh}
+.dp:not(.phone) .dp-vt{border-collapse:separate;border-spacing:0;font-size:13px}
+.dp:not(.phone) .dp-vt th{position:sticky;top:0;z-index:2;background:#f8faf9;height:36px;padding:0 10px;font-size:11px;white-space:nowrap;vertical-align:middle}
+.dp:not(.phone) .dp-vt td{height:40px;padding:0 10px;line-height:1.25}
+.dp:not(.phone) .dp-vt th:first-child,.dp:not(.phone) .dp-vt td:first-child{position:sticky;left:0;z-index:1;background:#fff;border-right:1px solid #eef2ef}.dp:not(.phone) .dp-vt th:first-child{z-index:3;background:#f8faf9}
+.dp:not(.phone) .dp-vt tr.dp-subrow td:first-child{background:#fafcfb}
+.dp:not(.phone) .dp-vt td{padding:0 8px}.dp:not(.phone) .dp-vt th{padding:0 8px}
+.dp:not(.phone) .dp-vt td:last-child{white-space:normal;min-width:200px;max-width:300px;line-height:1.25}
 .dp-vsearch{display:flex;justify-content:flex-end;margin-bottom:8px;flex:none}
 .dp-vsl{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:14px;align-items:start}
 .dp.phone .dp-vsl{grid-template-columns:1fr 1fr;gap:14px}
@@ -120,11 +128,11 @@ export function effectText(r, margin = true) {
   if (r.belowFloor) return BELOW_FLOOR_TEXT
   if (r.role === 'fast') {
     if (r.stock <= 0) return r.note || 'Out of stock: restock (add to PO)'
-    if (r.changed) return `cover ${n0(r.coverBefore)} → ${n0(r.coverAfter)} days, add to PO`
+    if (r.changed) return `cover ${coverDaysText(r.coverBefore)} → ${coverDaysText(r.coverAfter)}, add to PO`
     return r.note || 'Add to PO'
   }
   if (r.role === 'slow') {
-    if (r.changed && r.daysToClear != null) return `clears in ~${daysText(r.daysToClear)}${r.coverBefore != null ? ` (was ${n0(r.coverBefore)})` : ''}`
+    if (r.changed && r.daysToClear != null) return `clears in ~${daysText(r.daysToClear)}${r.coverBefore != null ? ` (was ${coverDaysText(r.coverBefore)})` : ''}`
     return r.note || '–'
   }
   return r.note || '–'
