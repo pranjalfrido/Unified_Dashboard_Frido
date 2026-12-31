@@ -10,7 +10,7 @@ import { SQL, liveRunners, CACHED, BUDGET, _resetEscalationCache, cacheGet, cach
 import { reversePickup, kindOf, STRONG } from '../lib/escalation/score.js';
 import { VERIFY, attention, reasonsText } from '../lib/escalation/card.js';
 import { ensureChangeLine } from '../lib/changeLine.js';
-import { escalationAnswer, escalationOn, mayEscalate, REFUSAL, ASK_NAME, PERMISSION, _resetEscalation, initials } from '../lib/escalation/index.js';
+import { escalationAnswer, escalationOn, mayEscalate, REFUSAL, ASK_NAME, PERMISSION, _resetEscalation, initials, PER_HOUR, rateLimited, limitText } from '../lib/escalation/index.js';
 
 let pass = 0, fail = 0;
 const check = (name, got, want) => { const ok = typeof want === 'function' ? want(got) : JSON.stringify(got) === JSON.stringify(want); if (ok) pass++; else { fail++; console.log(`FAIL ${name}\n  got:  ${JSON.stringify(got)?.slice(0, 400)}\n  want: ${typeof want === 'function' ? want.toString().slice(0, 200) : JSON.stringify(want)}`); } };
@@ -221,6 +221,27 @@ r = await escalationAnswer('find this customer: Zorawar Bhattacharjee, chair not
 check('card: skipped source is named (cost cap)', /not searched \(cost cap\): Shopify customer profiles/.test(r.text), true);
 check('initials helper', initials('ashish kumar'), 'A. K.');
 
+// ── 9b. per-user limit: 20 searches / hour ──
+_resetEscalation();
+check('limit: default 20 per hour', PER_HOUR, 20);
+{
+  const t0 = Date.parse('2026-12-31T06:00:00Z');   // 11:30 IST
+  let okN = 0;
+  for (let i = 0; i < 20; i++) { const x = await escalationAnswer(CASE, { user: csUser, deps: mockDeps(caseRows), today: TODAY, now: t0 + i * 60e3 }); if (!x.meta.limited) okN++; }
+  check('limit: 20 searches in the hour are answered', okN, 20);
+  const dl = mockDeps(caseRows);
+  const x = await escalationAnswer(CASE, { user: csUser, deps: dl, today: TODAY, now: t0 + 30 * 60e3 });
+  check('limit: the 21st is refused with a clear message, nothing read, audit outcome limited', [x.meta.limited, dl.calls.length, x.audit.outcome, x.text],
+    [true, 0, 'limited', "You've reached the limit of 20 customer searches per hour. You can search again at 12:30 IST (in 30 min). This limit protects customers' details; an order id, AWB or phone number can still be looked up directly."]);
+  const other = await escalationAnswer(CASE, { user: admin, deps: mockDeps(caseRows), today: TODAY, now: t0 + 30 * 60e3 });
+  check('limit: per person (another user is not limited)', !!other.meta.limited, false);
+  const later = await escalationAnswer(CASE, { user: csUser, deps: mockDeps(caseRows), today: TODAY, now: t0 + 3600e3 + 1 });
+  check('limit: an hour after the first search one more is allowed', !!later.meta.limited, false);
+  _resetEscalation();
+  for (let i = 0; i < 25; i++) await escalationAnswer(CASE, { user: salesUser, deps: mockDeps(caseRows), today: TODAY, now: t0 });
+  check('limit: refused permission checks do not use up the limit', rateLimited(salesUser, t0), 0);
+  check('limit text: minutes rounded up', limitText(61e3, t0), t => /in 2 min/.test(t));
+}
 // ── 9. server wiring (static): behind the switch, before the guard, quiet paths, never in the missed log ──
 const srv = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const iEsc = srv.indexOf('if (escalationOn() && !flow && detectEscalation(lastUserMsg))'), iGuard = srv.indexOf('if (guardOn()) {'), iLookup = srv.indexOf('Record lookups (lib/lookup, 24 Dec 2026)');

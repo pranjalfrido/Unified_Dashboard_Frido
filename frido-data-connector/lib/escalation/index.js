@@ -36,16 +36,21 @@ export const marketplaceText = mk => `Names aren't shared by ${mk}, so ${mk} ord
 // admins + the permission key; an unknown caller (no access object) is refused — the safe default
 export const mayEscalate = user => !!user && !!user.access && (user.access.isAdmin === true || (Array.isArray(user.access.tabs) && user.access.tabs.includes(PERMISSION)));
 
-const PER_HOUR = Math.max(1, Number(process.env.NAVAI_ESCALATION_PER_HOUR) || 20);
+// per person: at most PER_HOUR name searches in any rolling hour (NAVAI_ESCALATION_PER_HOUR, default 20). Refused permission
+// checks do not count; a limited request reads nothing.
+export const PER_HOUR = Math.max(1, Number(process.env.NAVAI_ESCALATION_PER_HOUR) || 20);
 const hits = new Map();
 const who = user => String(user?.email || user?.name || 'anon').toLowerCase();
-export function rateLimited(user, now = Date.now()) {
+// → 0 when allowed (and counted), else the ms until the oldest search in the hour drops out
+export function rateLimited(user, now = Date.now(), perHour = PER_HOUR) {
   const k = who(user);
   const list = (hits.get(k) || []).filter(t => now - t < 3600e3);
-  if (list.length >= PER_HOUR) { hits.set(k, list); return true; }
+  if (list.length >= perHour) { hits.set(k, list); return Math.max(1, 3600e3 - (now - list[0])); }
   list.push(now); hits.set(k, list);
-  return false;
+  return 0;
 }
+const istHm = ms => new Date(ms + 5.5 * 3600e3).toISOString().slice(11, 16);
+export const limitText = (waitMs, now = Date.now(), perHour = PER_HOUR) => `You've reached the limit of ${perHour} customer searches per hour. You can search again at ${istHm(now + waitMs)} IST (in ${Math.max(1, Math.ceil(waitMs / 60000))} min). This limit protects customers' details; an order id, AWB or phone number can still be looked up directly.`;
 export function _resetEscalation() { hits.clear(); }
 
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -75,7 +80,8 @@ export async function escalationAnswer(text, { user, deps, today = istToday(), n
   const clues = extractClues(text, today);
   const done = (o, extra = {}) => ({ ...o, audit: auditLine({ user, clues, ms: Date.now() - t0, injection, ...extra }) });
   if (!mayEscalate(user)) return done({ text: REFUSAL, meta: { type: 'escalation', found: null, denied: true } }, { allowed: false, outcome: 'refused' });
-  if (rateLimited(user, now)) return done({ text: `You've run ${PER_HOUR} customer searches in the last hour — the limit for name searches. Please try again later.`, meta: { type: 'escalation', found: null, limited: true } }, { allowed: true, outcome: 'limited' });
+  const wait = rateLimited(user, now);
+  if (wait) return done({ text: limitText(wait, now), meta: { type: 'escalation', found: null, limited: true } }, { allowed: true, outcome: 'limited' });
   if (clues.marketplace) return done({ text: marketplaceText(clues.marketplace), meta: { type: 'escalation', found: null, marketplace: clues.marketplace } }, { allowed: true, outcome: 'marketplace' });
   const q = nameQuery(clues.name);
   if (!clues.name || !q.anchors.length) return done({ text: ASK_NAME, meta: { type: 'escalation', found: null, noName: true } }, { allowed: true, outcome: 'no_name' });
