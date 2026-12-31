@@ -1,0 +1,31 @@
+id,area,question,language,expected_task,series_needed,tab_needed
+A01,sales,last 180 days best sales window of nasal strip atleast of 7 days,en,best_window,sales.daily.product,Sales
+A02,sales,is slipper demand seasonal?,en,seasonality,sales.monthly.product,Sales
+A03,sales,which channel grew fastest for insoles last quarter,en,growth_rank,sales.daily.product_channel,Sales
+A04,sales,why did Myntra slow in Nov,en,why_change,sales.daily.channel,Sales
+A05,sales,PCP Amazon pe peak week konsa tha,hinglish,peak_week,sales.daily.product_channel,Sales
+A06,sales,how has D2C revenue trended month by month this year?,en,trend,sales.monthly.channel,Sales
+A07,sales,kaunsa product MyFrido pe sabse tez gir raha hai last 30 days mein,hinglish,decline_rank,sales.daily.product_subchannel,Sales
+A08,sales,compare weekday vs weekend sales for cervical pillow over the last 90 days,en,pattern,sales.daily.product,Sales
+A09,pnl,which channel's CM2 improved most from Oct to Nov?,en,growth_rank,pnl.monthly.channel,P&L
+A10,pnl,why did D2C gross margin drop last month,en,why_change,pnl.monthly.channel,P&L
+A11,pnl,insoles ka CM1 trend pichle 6 mahine mein kaisa raha,hinglish,trend,pnl.monthly.product,P&L
+A12,pnl,is S&D per unit rising for Amazon over the last 3 months?,en,trend,pnl.monthly.channel,P&L
+A13,pnl,which products have negative CM2 on Flipkart and since when?,en,anomaly,pnl.monthly.product_channel,P&L
+A14,ads,ROAS trend for D2C week by week for the last 2 months,en,trend,ads.weekly.channel,Ads
+A15,ads,did higher ad spend in Dec actually bring more D2C sales?,en,relationship,ads.daily.channel+sales.daily.channel,Ads+Sales
+A16,ads,CAC kab se badh raha hai aur kyun,hinglish,why_change,ads.monthly.channel+customers.monthly.channel,Ads
+A17,ads,which category gets the most ad spend relative to its sales?,en,share,ads.period.category+sales.period.category,Ads+Sales
+A18,returns,which channel's return % is worsening fastest?,en,growth_rank,returns.monthly.channel,Sales (Return Analysis)
+A19,returns,top return reasons for slippers in the last 2 months - did they change?,en,mix_shift,returns.monthly.reason_product,Sales (Return Analysis)
+A20,returns,D2C CIR % kab se badha hai,hinglish,change_point,returns.weekly.channel,Sales (Return Analysis)
+A21,returns,are returns of insoles seasonal?,en,seasonality,returns.monthly.product,Sales (Return Analysis)
+A22,logistics,which courier's RTO % got worse in the last 3 months?,en,growth_rank,logistics.monthly.courier,Logistics
+A23,logistics,why did delivery TAT go up in Dec,en,why_change,logistics.daily.courier,Logistics
+A24,logistics,NDR % ka trend Bluedart vs Delhivery last 8 weeks,hinglish,trend,logistics.weekly.courier,Logistics
+A25,logistics,which zones have the slowest delivery and is it improving?,en,trend,logistics.monthly.zone,Logistics
+A26,stock,which products will run out first at the current sales rate?,en,forecast,inventory.now.product+sales.daily.product,Inventory
+A27,stock,how has DOI for posture corrector moved over the last 30 days?,en,trend,inventory.daily.product,Inventory
+A28,stock,kaunse SKUs ka stock badh raha hai par sale gir rahi hai,hinglish,divergence,inventory.daily.sku+sales.daily.sku,Inventory
+A29,stock,is excess stock concentrated in one warehouse?,en,concentration,inventory.now.warehouse,Inventory
+A30,stock,how many days did nasal strip pro stay out of stock in the last 90 days?,en,oos_days,inventory.daily.product,Inventory
