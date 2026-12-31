@@ -717,3 +717,159 @@ The 225 SKUs in r9 but not in r10 (r10 planned a SKU only if it sold on a demand
 New rule (r11): a SKU is planned when it sold on ANY channel in the last 90 days, or sold on a demand channel in the last 365 days, or has stock on the page, or has an open PO (valid line, pending > 0), and it is a finished item (bundles / combos, coupon codes and codes outside the item master are not planned; summary.warnings says: 73 sold SKU codes not planned = 42 bundles, 31 not in the item master). A SKU with no row in the stock table gets stock 0 and `notInStockTable: true`.
 
 Result: **3,178 SKUs** (r10 2,913, r9 3,064). Re-added vs r10: 265 = 14 sold <=90d + open PO (with stock row), 4 sold <=90d, no PO (with stock row), 7 sold <=90d, no PO, not in stock table, 1 sold <=90d + PO not in stock table, 2 sold >90d + PO, 142 never sold + open PO not in the stock table, 95 never sold + open PO with a stock row. `notInStockTable` = 256 SKUs (no row in the stock table for the latest day): 94 sold in the last 90 days, 149 have an open PO (4 are both), 17 only have older sales (within 365 days). vs r9 still out: 147 (143 stock only in the old UC table and never sold, 4 no sale for 90+ days), none of them sold in 90 days or has an open PO or page stock; 72 of the 215 never-sold r9 SKUs are back because of an open PO.
+
+## r12 - BGBM reconciliation (Anti-Slip Bath Mat, 31 Dec 2026)
+Product = the four SKUs FR-IMP-BGBM-6060-WB1 / 6060-SG1 / 8040-WB1 / 8040-SG1 (Frido Bear Grip Bath Mat). Data: sales = demand channels per day (D2C, Amazon, Flipkart, QC, Mkt, EBO), as-of 30 Dec 2026;
+stock = `production.inventory_daily_page`, rtd + raw + raw_blocked summed over facility rows (one tiny read-only query, 37 MB). **The page only starts 20 Oct 2026, so every day before it is UNKNOWN stock** (29-30 Nov has no page data either).
+Full 120-day daily table (units, stock, known in / out / unknown, sale-event flag) for the four SKUs: `docs/demand/bgbm_daily_120d.csv` (480 rows). I re-computed the page's Now / Normal from these inputs and they match the payload to the cent (trace below is therefore exact).
+
+### How the page computed Now / Normal / Best (before r12)
+- All four SKUs: rateMode **known** (known in-stock days 70 / 63 / 70 / 70, rule: >= 45). Known mode uses only known days: unknown days (before 20 Oct, 29-30 Nov) are left out, also those with a sale.
+- A day is "in stock" when SKU stock on the page is **> 0, even 1 unit** (the Health rule). A zero-sale day with 1-9 units therefore counted as an in-stock day with ZERO demand.
+- Now = mean of the last 30 eligible non-sale days = 16 Nov - 23 Dec (24-30 Dec are sale-event days and are excluded; 29-30 Nov is a gap). Normal = trimmed mean of the last 90 eligible non-sale days = every known non-sale day since 20 Oct (47 / 41 / 47 / 47 days).
+- Best (old) = 80th percentile of rolling **15-day** windows (>= 10 eligible days) over known days only, so it could not see anything before 20 Oct.
+
+### Facts per SKU (20 Oct - 30 Dec, known days)
+| SKU | units sold | known in-stock days (stock > 0) | in-stock days with ZERO sales | of those, stock < 10 units | stock now / open PO |
+|---|---|---|---|---|---|
+| 6060-WB1 | 2,262 | 70 | 0 | 0 | 2,693 / 4,200 |
+| 6060-SG1 | 520 | 63 | 17 | 12 | 284 / 1,667 |
+| 8040-WB1 | 447 | 70 | 25 | 20 | 8 / 2,325 |
+| 8040-SG1 | 109 | 70 | 38 | 0 | 54 / 5,300 |
+Zero-sale days inside the page windows: Now window (30 days) 0 / 1 / 9 / 18; Normal window (90 days) 0 / 9 / 15 / 27 (6 of the 9 in 8040-WB1's Now window had 1-9 units in stock).
+Stock pattern worth knowing: 8040-WB1 sat at 1 unit from 12 Nov to 11 Dec; 6060-SG1 at 4-7 units 27 Oct - 11 Nov; **8040-SG1 had 28-100 units from 20 Oct to 11 Dec and sold 0-5 a day (it sold 140-250 a day in early Sept)**: the page counts raw_blocked stock, so this looks like unsellable / blocked stock or a listing problem, not demand. Worth a check by the team.
+
+### (a) page rates vs (b) Suraj's method vs (c) share
+| SKU | page Now / Normal / Best / Forecast (before) | rule used | (b) Suraj best 30-day window, units / known in-stock days (incl. sale days) | (b') same, sale-event days excluded | (c) share of product sales on days the SKU was in stock |
+|---|---|---|---|---|---|
+| 6060-WB1 | 16.17 / 28.74 / 79.15 / 22.39 | known (70 d) | 51.0 (20 Oct - 18 Nov, 1,531 u / 30 d) | 19.7 (10 Nov - 9 Dec, 21 d) | 68.2 % |
+| 6060-SG1 | 10.37 / 6.85 / 11.27 / 8.54 | known (63 d) | 12.7 (17 Nov - 16 Dec, 356 u / 28 d) | 11.8 (22 d) | 17.5 % |
+| 8040-WB1 | 5.20 / 3.62 / 7.67 / 4.39 | known (70 d) | 10.7 (23 Oct - 21 Nov, 321 u / 30 d) | 5.13 (1-30 Dec, 23 d) | 14.0 % |
+| 8040-SG1 | 1.13 / 0.92 / 2.67 / 1.03 | known (70 d) | 2.07 (23 Oct - 21 Nov, 62 u / 30 d) | 1.46 (22 d) | 3.4 % |
+(c) shares do not add to 100 % because each SKU's denominator is a different set of days (the days it was in stock).
+
+### Why the page rates differ from (b), per SKU
+- **6060-WB1**: (b) 51 is the Diwali-sale window (20 Oct - 18 Nov includes the sale-event days) - the page leaves sale days out of Now / Normal / Best, so the comparable figure is (b') 19.7, which is exactly the page's best-30-day reference (w30 19.67). Normal 28.74 is the mean of the 47 non-sale days since 20 Oct, which still include the high late-Oct days (90-100 a day), so it is above Now (16.2). Old Best 79 came from the 15-day windows 16-30 Oct (window-edge, short windows).
+- **6060-SG1**: Now 10.37 = last 30 eligible days (1 zero-sale day). Normal 6.85 is lower because the 90-day window starts 23 Oct when the SKU had 4-7 units and 9 zero-sale days (4 of them with < 10 units): those looked like in-stock zero-demand days. (b) 12.7 / (b') 11.8 only looks at the single best 30 days (17 Nov - 16 Dec), so it is naturally above Normal.
+- **8040-WB1**: stock was 1 unit for weeks; 25 zero-sale "in-stock" days (20 of them with < 10 units) were counted as zero demand, so Normal 3.62 / Now 5.2 are diluted. (b) 10.7 is the 23 Oct - 21 Nov window while it had 150+ units.
+- **8040-SG1**: the SKU is "in stock" on all 70 days but sells almost nothing (38 zero-sale days with 28-100 units): that is a sell-through problem, not a stock-out, so the page rate (Normal 0.92) matches its recent real sales and (b) 2.07 is only slightly higher.
+- Old Best differs from (b) for every SKU because it used 15-day windows (not 30) over known days only; the r12 Best (below) uses 30-day windows over 12 months.
+
+### What r12 changes for these four SKUs
+All four keep their OWN rate (effective known in-stock days 70 / 51 / 50 / 70 >= 45), so the product split is not used here; the change is the tiny-stock rule (a stocked zero-sale day with fewer units than one typical sale day of the SKU = likely out of stock, never zero demand) and the new Best / Peak.
+| SKU | Now / Normal / Forecast before | after | Best / Peak (before -> after) | effective in-stock days | order qty (default, replay 31 Dec) |
+|---|---|---|---|---|---|
+| 6060-WB1 | 16.17 / 28.74 / 22.39 | 16.17 / 28.74 / 22.39 | 79.15 -> 35.22 / peak 50.9 (20 Aug - 18 Sep) | 70 | 0 -> 0 |
+| 6060-SG1 | 10.37 / 6.85 / 8.54 | 10.37 / 7.84 / 8.97 | 11.27 -> 33.62 / peak 48.4 (13 Aug - 11 Sep) | 51 (12 tiny days dropped) | 0 -> 0 |
+| 8040-WB1 | 5.20 / 3.62 / 4.39 | 8.63 / 5.23 / 6.90 | 7.67 -> 37.24 / peak 86.2 (8 Aug - 6 Sep) | 50 (20 tiny days dropped) | 0 -> 0 |
+| 8040-SG1 | 1.13 / 0.92 / 1.03 | unchanged | 2.67 -> 28.87 / peak 205.6 (11 Aug - 9 Sep) | 70 | 0 -> 0 |
+Best / Peak sit far above (b) because the 12-month look-back now sees Aug-Sep 2026 (before the page starts, windows qualify when >= 80 % of days had sales: 8040-SG1 sold 140-250 a day then). All four orders stay 0 under the default Forecast rate (stock + open PO cover the lead time + cover); under the Best method 8040-WB1 would order 2,123 and 6060-SG1 2,079 (before 0 / 0).
+
+### r12 - effect on the order totals (replay of the planner, default controls, today 2026-12-31)
+Total to order = Critical + Overdue + Order now: **137,018 units / 434 SKUs (main payload) -> 136,490 / 449 SKUs** (Forecast rate, the default). Best-rate method (user picks Best): **300,421 -> 350,474 units** (608 -> 617 SKUs).
+Rate modes now: 2,348 SKUs on their own rate, 830 SKUs on a share of the product rate (SKUs with < 45 effective known in-stock days). 516 SKUs changed Forecast, 228 changed default order qty. Sanity flags (same rule): 145 (was 187 in the main payload).
+Top 20 SKUs by change in default order qty (before -> after; forecast rate; best rate; rate source):
+| SKU | name | Forecast | Best | order qty | source |
+|---|---|---|---|---|---|
+| FR-HEP-BK1 | Hush Ear Plug - Black | 9.86 -> 5.19 | 18.8 -> 8.12 | 1,187 -> 626 | split |
+| FR-HEP-GR1 | Hush Ear Plug - Grey | 9.03 -> 5.36 | 14.91 -> 7.11 | 1,086 -> 646 | split |
+| FR-OTSP-AR1 | Orthotics Toe Separator Pro - Active | 11.56 -> 14.2 | 38.33 -> 18.91 | 140 -> 456 | own |
+| FR-FTS-IL-LXL1 | Five Toe Socks - Indigo Lime - LXL | 2.12 -> 4.58 | 9.92 -> 8.44 | 253 -> 548 | own |
+| FR-OTS-BLU | Orthotics Toe Separator - Blue | 9.83 -> 7.83 | 30.98 -> 7.17 | 1,169 -> 929 | split |
+| FR-FTS-CA-LXL1 | Five Toe Socks - Carbon Ash - LXL | 3.89 -> 1.94 | 8 -> 7.22 | 467 -> 233 | split |
+| FR-HEP-OR1 | Hush Ear Plug - Orange | 3.96 -> 2.24 | 6.85 -> 3.56 | 477 -> 270 | split |
+| FR-OTSP-BH1 | Orthotics Toe Separator Pro - Blue H | 22.95 -> 21.32 | 43.64 -> 34.01 | 411 -> 216 | split |
+| FR-HEP-PN1 | Hush Ear Plug - Pink | 2.82 -> 1.5 | 5.42 -> 2.23 | 338 -> 179 | split |
+| FR-OKCS-BLK-XXL1 | Active Knee Cap Support Black XXL | 0.52 -> 1.83 | 0.97 -> 11.43 | 46 -> 203 | split |
+| FR-SEM-P1 | Eye Mask - Pink | 2.03 -> 0.74 | 4.47 -> 2 | 233 -> 78 | split |
+| FR-OHPP-TP-L1 | Orthopaedic Heel Pad Pro L - Transparent | 3.29 -> 2.15 | 5.2 -> 4.92 | 397 -> 260 | split |
+| FR-OKCS-GRY-XXL1 | Active Knee Cap Support Grey XXL | 0.67 -> 1.73 | 1.36 -> 5.8 | 76 -> 202 | split |
+| FR-HEP-BL1 | Hush Ear Plug - Blue | 2.95 -> 1.99 | 4.49 -> 2.52 | 322 -> 207 | split |
+| FR-OKCS-PNK-M1 | Orthotics Knee Cap Support - Pink | 9.67 -> 10.39 | 13.53 -> 11.54 | 1,130 -> 1,216 | own |
+| FR-OKCS-BLU-XXL1 | Active Knee Cap Support Blue XXL | 0.91 -> 1.61 | 1.24 -> 11.63 | 105 -> 189 | split |
+| FR-CCS-06-NB1 | Cloud Comfort Slippers - Navy Blue - 6 | 1.61 -> 4.06 | 11.91 -> 10.76 | 66 -> 146 | own |
+| FR-EEC-BE1 | ErgoLuxe Executive Chair Beige | 0.73 -> 1.38 | 1.62 -> 0 | 74 -> 152 | split |
+| FR-AS-CG-L1 | Active Socks - Charcoal Grey - L1 | 1.4 -> 0.98 | 11.8 -> 0.07 | 110 -> 42 | split |
+| MK-ULT-L-B1 | Ultimate Face Mask - L | 0 -> 1.72 | 0 -> 2.21 | 25 -> 93 | split |
+Top changes under the Best method (order qty): FR-OHP-GN-L1 1,360 -> 10,312; FR-OHP-BK-L1 14,650 -> 39,128; FR-OHP-BK-S1 18,669 -> 30,004; FR-OHP-BG-L1 4,209 -> 9,903; FR-INS-M 696 -> 5,224; MK-ULT-L-B 254 -> 3,533; FR-CHTC-BLU1 0 -> 3,182; FR-OTS-BLU 3,707 -> 850; FR-IMP-BGBM-6060-WB1 2,601 -> 0.
+Identity check: for the 33 multi-SKU products where every SKU is on the split, the sum of the SKU Normal / Best rates equals the product rate (0 products off). With a mix of own and split SKUs the product total = own rates + the split SKUs' shares.
+(The numbers above replay the planner of the committed plan.js; with the in-progress plan.js of the same branch the totals are 137,546 -> 137,018 and Best 301,126 -> 350,487.)
+Scripts: `.parity/r12_a_recon*.mjs`, `.parity/r12_a_cmp.mjs`; cached query `stock_qty_r12` (0.037 GB).
+
+## r13 – sellable stock for demand (31 Dec 2026)
+**Rule.** For DEMAND a day is in stock only with SELLABLE stock: SUM(rtd + raw) over the SKU's facility rows > 0. `raw_blocked` is excluded: a day with only blocked stock is a KNOWN out-of-stock day. `production.inventory_daily_page` has exactly three stock columns (`rtd`, `raw`, `raw_blocked`); `raw_blocked` (RawBlockedInvt = blocked quantity, PKG / RTN / QC shelves, see `api/_inventory_shared.js` rollupInventory) is the only blocked / unsellable bucket, so it is the only one excluded. Applied to: the per-day in-stock status (`stock_page_r13`), the tiny-stock rule (units are now sellable units: `stock_qty_r13`), stock now and stock by warehouse (`stock_now_r13`, so cover / run-out / orders no longer count unsellable units), and the new payload fields `blockedStock` (raw_blocked on the stock-now day, summed over facility rows, 0 when none), `blockedOnlyDays90` (known days of the last 90 with sellable 0 and blocked > 0). New queries 0.032 + 0.001 + 0.037 GB (cached under the `_r13` names).
+**Inventory Health is UNCHANGED** (rtd + raw + raw_blocked, `api/_inventoryHistory.js`): Health answers "how much stock do we hold", demand answers "could it sell". The two numbers therefore differ by design for SKUs with blocked stock: payload `stock` = Health's total minus blocked.
+**Not in sellable stock:** `raw_blocked` only. Nothing else in the page is clearly blocked (no quarantine / damaged column).
+### Effect, whole plan (3,176 SKUs, as-of 30 Dec, stock 31 Dec)
+- SKUs with at least one blocked-only day in the last 90: **343**, **2,535 such days in total** (max 58 days for one SKU; 61 SKUs have 14+). Their known in-stock days drop by exactly those days (one-for-one; no other SKU changes). 1,027 SKUs hold blocked stock now (74,033 units); 21 SKUs have blocked stock and NO sellable stock.
+- Rate modes: own 2,348 -> 2,321, split 830 -> 855 (SKUs that fall below 45 effective in-stock days), legacy 262 -> 276. Two SKUs (FR-ABSW-DSB-3, FR-ABSW-SFW-5: 16 units each, no sales, only blocked now) left the plan.
+- Forecast changed on 223 SKUs, default order qty on 306. Sanity flags 145 -> 177 (more orders above 5x the r7 reference).
+- Five-SKU check (r9 compared against Health's rule): payload stock now = Health total minus blocked. FR-OHP-BK-S1 stock 9,709 (44 blocked; in-stock days 70 -> 66, 4 blocked-only days); FR-SGI-G-S1 5 (0; 70); FR-NSP-15 6,875 (784 blocked; 70); FR-OPC-M1 8,662 (3,043 blocked; 70); FR-IMP-EHP1 4,908 (3 blocked; in-stock days 69 -> 63, 6 blocked-only days). **343 SKUs now differ from Health's in-stock days, all because of blocked-only days.** (The page's 31 Dec partition also moved since the r11 stock cache: 557 SKUs have a different Health-rule total than in the r12 payload, net -46 units; the table below separates that.)
+### To-order total (Critical + Overdue + Order now, default controls, replay of plan.js, today 2026-12-31)
+- r12 payload 137,018 units / 450 SKUs; same payload with today's page stock (Health rule, nothing else changed) 140,214 / 448; **r13 (sellable stock + new in-stock days) 151,443 units / 485 SKUs**. So about +3,196 comes from the page moving during 31 Dec and about +11,229 from excluding blocked stock and the new in-stock days; the rate changes alone are small (the 223 Forecast changes net about -800).
+- Best-rate method: 350,487 / 618 -> 353,457 / 613 (page drift) -> **373,868 / 657**.
+- Planned order units by status (r13, default): Critical 100,998, Overdue 17,597, Order now 32,848 (Order soon 1,121 and OK 2,082 are not part of the total).
+### Top 20 order-qty changes, r12 stock (Health rule, today's page) -> r13 sellable stock
+These are almost all stock-now effects: the rate did not change, the SKU holds blocked units that no longer count as cover (Cloud Comfort Arch Support Slippers hold 1,000+ blocked units each).
+| SKU | name | stock (Health rule) -> sellable | blocked | blocked-only days (90) | Forecast | order qty | source |
+|---|---|---|---|---|---|---|---|
+| FR-CCASS-08-CG1 | Cloud Comfort Arch Support Slippers -  | 1128 -> 438 | 690 | 0 | 30.16 -> 30.16 | 0 -> 649 | own |
+| FR-NSP-15 | Nasal Strip Pro - Pack of 15 | 7659 -> 6875 | 784 | 0 | 62.48 -> 62.48 | 0 -> 622 | own |
+| FR-CCASS-07-NB1 | Cloud Comfort Arch Support Slippers -  | 1328 -> 770 | 558 | 0 | 57.93 -> 57.93 | 668 -> 1226 | own |
+| FR-CCASS-09-CB1 | Cloud Comfort Arch Support Slippers -  | 4500 -> 3320 | 1180 | 0 | 100.51 -> 100.51 | 0 -> 467 | own |
+| FR-FTS-NU1 | Five Toe Socks - Nude Beige | 1854 -> 1423 | 431 | 0 | 21.7 -> 21.7 | 646 -> 1077 | own |
+| FR-CCASS-06-OG1 | Cloud Comfort Arch Support Slippers -  | 361 -> 10 | 351 | 0 | 27.86 -> 27.86 | 370 -> 721 | own |
+| FR-FTS-NB1 | Five Toe Socks - Universal Size / Navy | 385 -> 117 | 268 | 2 | 24.99 -> 24.99 | 2606 -> 2914 | own |
+| FR-OHP-BK-L1 | Orthotics Heel Protector - Black - L | 13770 -> 13722 | 48 | 15 | 185.34 -> 185.34 | 8345 -> 8653 | own |
+| FR-ASPI-L1 | Arch Sports Insole - Large | 875 -> 604 | 271 | 0 | 94.68 -> 94.68 | 1267 -> 1538 | own |
+| FR-CCASS-07-CG1 | Cloud Comfort Arch Support Slippers -  | 365 -> 106 | 259 | 0 | 32.11 -> 32.11 | 681 -> 940 | own |
+| FR-CCASS-05-CG1 | Cloud Comfort Arch Support Slippers -  | 71 -> 0 | 71 | 8 | 24.38 -> 24.38 | 743 -> 1001 | own |
+| FR-CCASS-06-NB1 | Cloud Comfort Arch Support Slippers -  | 282 -> 66 | 216 | 0 | 66.32 -> 66.32 | 2169 -> 2385 | own |
+| FR-OKCS-CB-M1 | Orthotics Knee Cap Support - Core Blac | 400 -> 192 | 208 | 18 | 16.54 -> 16.54 | 1581 -> 1789 | own |
+| FR-CCASS-05-NB1 | Cloud Comfort Arch Support Slippers -  | 90 -> 5 | 85 | 4 | 43.51 -> 43.51 | 1539 -> 1732 | own |
+| FR-CCASS-09-NB1 | Cloud Comfort Arch Support Slippers -  | 1570 -> 1123 | 447 | 0 | 37.1 -> 37.1 | 0 -> 180 | own |
+| FR-ACSL-CB-8 | Arch Comfort Slides-Core Black UK-8 | 251 -> 79 | 172 | 0 | 7.21 -> 7.21 | 24 -> 196 | own |
+| FR-OPCS-W1 | Orthotics Posture Corrector Seat - Whi | 3672 -> 3520 | 152 | 0 | 32.16 -> 32.16 | 187 -> 339 | own |
+| FR-CCASS-09-CG1 | Cloud Comfort Arch Support Slippers -  | 374 -> 228 | 146 | 0 | 22.49 -> 22.49 | 418 -> 564 | own |
+
+### Top 20 Forecast-rate changes (r12 payload -> r13)
+Rate changes come from SKUs whose in-stock days changed (blocked-only days) and, for split SKUs, from the product share. Order qty is r12 payload -> r13 (includes the stock effect above).
+| SKU | name | blocked-only days (90) | Forecast | Best | order qty | source |
+|---|---|---|---|---|---|---|
+| FR-CBP-B1 | Cervical Butterfly Pillow-Blue | 7 | 3.1 -> 5.19 | 22.89 -> 22.89 | 0 -> 0 | own |
+| FR-CBP-G1 | Cervical Butterfly Pillow-Grey | 17 | 2.91 -> 4.67 | 21.37 -> 17.92 | 0 -> 0 | split |
+| FR-ACSL-NB-8 | Arch Comfort Slides-Navy Blue UK-8 | 0 | 5.09 -> 6.59 | 6.31 -> 7.33 | 0 -> 0 | own |
+| FR-WACS-RG-7 | Women's Arch Comfort Sandals - Rose Gold | 3 | 9.68 -> 10.82 | 13.37 -> 13.37 | 0 -> 45 | own |
+| FR-MDSCS-CB-8 | Men's�Dual�Strap�Comfort Sandal � Camel  | 0 | 4.71 -> 5.79 | 9.31 -> 9.31 | 0 -> 0 | own |
+| FR-PACS-BR-8 | Puneri Arch Comfort Sandal-Brown-UK 8 | 7 | 2.73 -> 1.69 | 3.22 -> 3.41 | 0 -> 0 | split |
+| FR-WACS-DS-7 | Women's Arch Comfort Sandals - Dark Silv | 0 | 6.04 -> 7.05 | 7.13 -> 8 | 0 -> 0 | own |
+| FR-CCS-DS-39 | Women's Cloud Comfort Sandal- Dark Silve | 4 | 2.63 -> 1.64 | 7.85 -> 4.34 | 0 -> 0 | split |
+| FR-CCS-05-CG1 | Cloud Comfort Slippers - Cloud Grey-5 | 1 | 0.69 -> 1.65 | 6.04 -> 6.04 | 0 -> 0 | own |
+| FR-IMP-BGBM-8040-WB1 | Bear Grip Bath Mat – 800×400 mm – Warm B | 31 | 6.9 -> 5.96 | 37.24 -> 36.28 | 0 -> 0 | split |
+| FR-CCS-06-NB1 | Cloud Comfort Slippers - Navy Blue-6 | 47 | 4.06 -> 3.12 | 10.76 -> 6.87 | 146 -> 116 | split |
+| FR-BLCLV-BL-S1 | Balaclava Black-S | 1 | 1.67 -> 0.83 | 2.43 -> 0.95 | 0 -> 0 | split |
+| FR-IMP-BR | Bed rail | 58 | 0.08 -> 0.88 | 0.13 -> 1.3 | 0 -> 0 | split |
+| FR-ACS-AQB-8 | Active Casual sneakers - Aqua Blue UK-8 | 5 | 2.24 -> 3.04 | 4.05 -> 4.35 | 65 -> 115 | own |
+| FR-MTSCS-WBR-6 | Men's Comfort Triple Strap Sandals - War | 25 | 0.4 -> 1.17 | 0.66 -> 1.44 | 11 -> 48 | split |
+| FR-WACS-DS-8 | Women's Arch Comfort Sandals - Dark Silv | 0 | 4.6 -> 5.34 | 6.33 -> 6.35 | 0 -> 0 | own |
+| FR-CCASS-06-SP1 | Cloud Comfort Arch Support Slippers - So | 18 | 11.39 -> 12.08 | 32.95 -> 32.95 | 0 -> 0 | own |
+| FR-MTSCS-CBK-7 | Men's Comfort Triple Strap Sandals - Cla | 17 | 1.22 -> 1.85 | 1.29 -> 1.71 | 49 -> 80 | split |
+| FR-FAS-BL-S1 | Foot Alignment Socks-Black-S | 4 | 11.64 -> 12.24 | 11.25 -> 11.97 | 0 -> 0 | own |
+| FR-WCCS-TL-DS-6 | Women's Cloud Comfort Sandal- Toeless -  | 9 | 0.41 -> 1 | 4.01 -> 4.01 | 0 -> 0 | own |
+
+### BGBM reconciliation (r13: sellable stock) - Anti-Slip Bath Mat, re-run 31 Dec 2026
+Daily table (last 120 days: units, sellable stock, blocked stock, known in / out / "out(blocked only)" / unknown, sale-event flag): `docs/demand/bgbm_daily_120d.csv` (columns now `sellable_stock`, `blocked_stock`). Suraj's method (b) is recomputed with SELLABLE in-stock days (best 30-day window, units / known sellable in-stock days; (b') the same with sale-event days left out).
+Now / Normal / Best / Peak / Forecast, before (r12 payload) -> after (r13):
+| SKU | before Now / Normal / Best / Peak / Forecast | after Now / Normal / Best / Peak / Forecast | Suraj 30-day peak DRR (b) / (b') | sellable in-stock days of 70 / blocked-only days | stock now (sellable) | order qty (default Forecast, replay today 31 Dec) | rate source |
+|---|---|---|---|---|---|---|---|
+| 6060-WB1 | 16.17 / 28.74 / 35.22 / 50.9 / 22.39 | 16.17 / 28.74 / 35.22 / 50.9 / 22.39 | 51.03 (window incl. sale days) / 19.67 (no sale days) | 70 of 70 (70 on the Health rule) / 0 | 2680 + 6 blocked | 0 -> 0 (Watch -> Watch); Best method 0 | own |
+| 6060-SG1 | 10.37 / 7.84 / 33.62 / 48.41 / 8.97 | 10.37 / 7.84 / 33.62 / 48.41 / 8.97 | 12.71 (window incl. sale days) / 11.82 (no sale days) | 63 of 70 (63 on the Health rule) / 0 | 231 + 52 blocked | 0 -> 0 (Critical -> Critical); Best method 2132 | own |
+| 8040-WB1 | 8.63 / 5.23 / 37.24 / 86.23 / 6.9 | 6.06 / 5.9 / 36.28 / 86.23 / 5.96 | 5.33 (window incl. sale days) / n/a (no sale days) | 39 of 70 (70 on the Health rule) / 31 | 5 + 1 blocked | 0 -> 0 (Critical -> Critical); Best method 2023 | split |
+| 8040-SG1 | 1.13 / 0.92 / 28.87 / 205.6 / 1.03 | 1.17 / 1.32 / 28.87 / 205.6 / 1.21 | 1.85 (window incl. sale days) / 1.45 (no sale days) | 65 of 70 (70 on the Health rule) / 5 | 30 + 24 blocked | 0 -> 0 (Critical -> Critical); Best method 0 | own |
+How to read it:
+- **8040-WB1** had stock on 70 of 70 days on the Health rule, but 31 of them were blocked-only (day count 70 -> 39 sellable; 35 effective after the tiny-stock rule): below 45 days, so its rate is now a SHARE of the product rate (split) instead of its own diluted rate: Now 8.63 -> 6.06, Normal 5.23 -> 5.9, Forecast 6.9 -> 5.96. Suraj's 30-day peak (b) is now 5.33 (1-30 Dec); with sale-event days left out no 30-day window has 21 sellable in-stock days.
+- **8040-SG1** had 5 blocked-only days and 10 tiny-stock days (effective in-stock days 70 -> 55, own rate kept): Normal 0.92 -> 1.32, Forecast 1.03 -> 1.21. It held blocked stock on 48 of 70 days (24 units now), which explains why it looked "in stock" but sold almost nothing (the r12 note).
+- **6060-SG1** and **6060-WB1** keep their rates (no blocked-only days); sellable stock now 231 (52 blocked) and 2,680 (6 blocked).
+- All four orders stay 0 under the default Forecast rate (stock + open PO cover the lead time + cover); under the Best method 6060-SG1 would order 2,132 and 8040-WB1 2,023.
+- Peak / Best are unchanged except 8040-WB1 Best 37.24 -> 36.28 (split share): the Aug - Sep windows have no known stock days and are judged by their sale days.
+Scripts: `.parity/r13_a_recon3.mjs`, `.parity/r13_a_cmp.mjs`-style replay (`r12_a_cmp.mjs` on `.parity/r13_a_out`), `.parity/r13_a_decomp.mjs`.

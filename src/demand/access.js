@@ -23,6 +23,7 @@ export function demandAccess({ isAdmin = false, tabs = null } = {}) {
     // everyone else sees only the "Margin after" badge.
     cost: false,
     margin: admin || has(t, 'inventory:cost') || PNL_ANY(t),
+    admin,   // r13: blocked stock is shown to admins only (trimSummary removes it for everyone else)
   }
 }
 
@@ -41,6 +42,8 @@ function strip(v, drop) {
   return v
 }
 const DROP = new Set([...COST_KEYS, ...MARGIN_KEYS])
+export const ADMIN_ONLY_KEYS = ['blockedStock', 'blockedOnlyDays90']
+const DROP_NONADMIN = new Set([...DROP, ...ADMIN_ONLY_KEYS])
 
 // What the UI may show: cost is always false now; margin = CM1 % allowed. Reads summary.access (set by the server) or a demandAccess result.
 export function moneyAllowed(source) {
@@ -93,7 +96,8 @@ export function ladderMinPrice(sku) {
 // Removes every cost / margin field from a summary (server side; the browser never gets them) and adds the allowed margin view.
 export function trimSummary(summary, acc) {
   const margin = !!acc.margin
-  const out = strip(summary, DROP)
+  // r13: blocked (unsellable) stock is for admins only: removed for everyone else, the browser never gets it.
+  const out = strip(summary, acc.admin === true ? DROP : DROP_NONADMIN)
   if (Array.isArray(summary.skus)) out.skus = out.skus.map((s, i) => ({ ...s, ...marginView(summary.skus[i], { withPct: margin }) }))
   if (Array.isArray(out.warnings)) out.warnings = out.warnings.filter(w => !COST_TEXT.test(String(w)))
   return { ...out, access: { cost: false, margin } }

@@ -310,3 +310,49 @@ export function productOrderLines(rows) {
   const lt = Math.round(Math.max(0, ...src.map(r => r.lt || 0))), review = Math.round(Math.max(0, ...src.map(r => r.review || 0)))
   return { need, safety, backlog, avail, qty, round, lt, review, rate: sum(live, r => r.rate) }
 }
+
+// r12: per-SKU need vs coming vs extra/short, for the "Why order N" card. Same numbers as the planner (plan rows; qty = edited qty when the buyer edited it).
+//   need = rate x target days (lead + review + safety); have = stock + putaway + open PO - backlog; extra = have - need (negative = short);
+//   order = the SKU's order qty; rounding = order - max(0, need - have) (carton rounding or a buyer edit), shown on the line.
+// total = sum of the SKU orders = the headline. mixOff = the product as a whole is covered (sum have >= sum need) but some SKU still has to order.
+export function productOrderMix(rows, edits = null) {
+  const live = sellable(rows)   // same rows as the headline (p.orderUnits): not-for-sale SKUs are never ordered
+  const qtyOf = r => (edits?.[r.sku]?.qty != null ? edits[r.sku].qty : r.orderQty) || 0
+  const lines = live.map(r => {
+    const need = (r.rate || 0) * (r.targetDoi || 0), have = (r.stock || 0) + (r.putaway || 0) + (r.openPo || 0) - (r.backlog || 0)
+    const order = qtyOf(r)
+    return { sku: r.sku, need, stock: r.stock || 0, inbound: r.openPo || 0, inboundEta: r.inboundEtaUsed || r.inboundEta || null, etaAssumed: !!r.inboundEtaAssumed, shortUntil: r.shortUntilInbound || 0, have, extra: have - need, order, rounding: order - Math.max(0, need - have) }
+  }).sort((a, b) => b.order - a.order || a.extra - b.extra)
+  const total = sum(lines, l => l.order), needTotal = sum(lines, l => l.need), haveTotal = sum(lines, l => l.have)
+  const enough = haveTotal >= needTotal - 1e-9
+  // r13: imbalanced = some SKU has extra AND some SKU is short, beyond a small tolerance (> 5 % of its need, or >= 10 units). Shown even when the product orders 0.
+  const tol = l => Math.max(0, Math.min(10, 0.05 * l.need))   // a deviation counts when |extra| > 5 % of need, but never needs more than 10 units
+  // A SKU is SHORT when extra < 0 (beyond tolerance) OR it runs out before its inbound lands and is short until then (beyond tolerance).
+  const big = (v, l) => v > Math.max(0.5, tol(l)) || v >= 10
+  const exLines = lines.filter(l => big(l.extra, l)), shLines = lines.filter(l => big(-l.extra, l) || big(l.shortUntil, l))
+  const imbalanced = exLines.length > 0 && shLines.length > 0
+  return { lines, total, needTotal, haveTotal, enough, imbalanced, mixOff: imbalanced, extraTotal: sum(lines.filter(l => l.extra > 0), l => l.extra), shortTotal: sum(lines.filter(l => l.extra < 0), l => -l.extra) }
+}
+
+// r13: "Expedite PO <code> (ETA <date>) — gap N d" for a SKU that is Critical only because its inbound arrives after it runs out (order 0). null otherwise.
+export function expediteLine(r, fmt = d => d) {
+  const e = r?.expedite
+  if (!e) return null
+  const eta = r.inboundEtaUsed || e.eta
+  return `Expedite ${e.po ? `PO ${e.po}` : 'the open PO'}${eta ? ` (ETA ${fmt(eta)})` : ''} — gap ${Math.round(r.inboundGapDays || 0)} d`
+}
+// Product level: the worst SKU (largest gap) and the number of POs to expedite.
+export function productExpedite(rows, fmt) {
+  const list = sellable(rows).filter(r => r.expedite).sort((a, b) => (b.inboundGapDays || 0) - (a.inboundGapDays || 0))
+  if (!list.length) return null
+  const pos = new Set(list.map(r => r.expedite.po || r.sku))
+  return { skus: list.length, pos: pos.size, worst: list[0], text: list.length === 1 || pos.size === 1 ? expediteLine(list[0], fmt) : `${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(list[0].inboundGapDays)} d)` }
+}
+
+// r13: heading and text of the per-SKU supply mix card
+export const mixHeading = mix => (mix.total > 0 ? `Why order ${Math.round(mix.total).toLocaleString('en-IN')}` : 'Supply mix')
+export function mixText(mix) {
+  if (mix.total <= 0) return 'No order needed, but the mix is off. Some SKUs have extra stock while others run out before their inbound arrives.'
+  if (mix.enough) return 'Total stock + inbound covers the product; the mix is off. Some SKUs have extra while others are short, so each SKU is ordered for its own need.'
+  return 'Some SKUs have extra while others are short, so each SKU is ordered for its own need.'
+}

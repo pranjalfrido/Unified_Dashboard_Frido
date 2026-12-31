@@ -12,9 +12,10 @@ const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
-import ProductPage from './ProductPage.jsx'
+import ProductPage, { WhyMix } from './ProductPage.jsx'
+import { productOrderMix, expediteLine, mixHeading } from '../product.js'
 import { CheckChip, MutedTag } from './phoneUi.jsx'
-import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG } from './checkFlags.js'
+import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -119,6 +120,7 @@ function Body({ d, p, phone }) {
   if (!sku || !row) return <SkelCard rows={6} />
   const vAll = sortVariantRows(p.rows.map(r => { const s = skus.find(x => x.sku === r.sku) || {}; return { ...r, colour: s.colour ?? r.colour, size: s.size ?? r.size, sizeKnown: s.sizeKnown } }))
   const skuMap = new Map(skus.map(s => [s.sku, s]))
+  const mix = productOrderMix(p.rows, d.qtyEdits)
   const draftAll = draftOf(skuMap, vAll)
   const admin = !!d.access?.admin
   const vRows = searchActive(vq) ? vAll.filter(r => matchSearch(vq, r.sku, r.colour, r.size, p.name, p.category)) : vAll
@@ -163,7 +165,8 @@ function Body({ d, p, phone }) {
       <div className="dp-rc">
         <RateCard title="Now" v={n1(rc.now)} on={method === 'now'} info={INFO2.dvNow + stockNote(summary)} sub="last 30 in-stock days" />
         <RateCard title="Normal" v={n1(rc.normal)} on={method === 'normal'} info={INFO2.dvNormal + stockNote(summary)} sub="typical in-stock day, spikes trimmed" />
-        <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest + stockNote(summary)} sub={sku.best?.w15 ? `15-day best ${n1(sku.best.w15.rate)} (${dateShort(sku.best.w15.start)})${sku.lastAdPush ? '' : ''}` : 'top 20% 15-day stretch'} />
+        <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest + stockNote(summary)} sub="strong 30-day rate, last 12 months" />
+        {rc.peak > 0 && <RateCard title="Peak" v={n1(rc.peak)} on={false} info={INFO2.dvPeak} sub={sku.best?.peak ? `reference only · ${dateShort(sku.best.peak.start)}–${dateShort(sku.best.peak.end)}` : 'reference only'} />}
         <RateCard title="Forecast" v={n1(rc.forecast)} on={method === 'forecast'} info={INFO2.dvForecast} sub={`range ${n1(rc.forecastLow)}–${n1(rc.forecastHigh)}`} />
         <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={row.marketingPush ? <>used for ordering (marketing push{row.marketingOverridden ? ', overridden' : ''})<br /><MarketingTag row={row} month={mkMonth} /></> : `used for ordering (${method})`} />
       </div>
@@ -174,6 +177,11 @@ function Body({ d, p, phone }) {
         <div className="dp-ml"><span>{sku.category || 'Category'}</span><GrowthPair gb={gbCat} info={false} /></div>
         <div className="dp-ml"><span>All products</span><GrowthPair gb={gbAll} /></div>
       </section>
+
+      {mix.mixOff && <section className="dp-card" aria-label="Why order">
+        <div className="dp-ct"><div><h3>{mixHeading(mix)}</h3><Info text={INFO2.dvOrderMaths} label="About order maths" /><span className="s">whole product, per SKU</span></div></div>
+        <WhyMix mix={mix} />
+      </section>}
 
       <div className="dp-two">
         <section className="dp-card">
@@ -229,12 +237,16 @@ function Body({ d, p, phone }) {
                 <div><span className="k">Normal / day</span>{n1(s?.rates?.normal)}</div>
                 <div><span className="k">Order qty</span>{n0(r.orderQty)}{r.poSuspect && <span className="dp-bad" style={{ fontSize: 11 }}> · PO looks wrong</span>}</div>
                 <div><span className="k">Gap</span><span className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</span></div>
+                <div><span className="k">Inbound</span>{n0(r.openPo)}{r.openPo > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> · {r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</span>}</div>
               </div>
+              {r.inboundGapDays > 0 && <div className="dp-bad" style={{ fontSize: 11.5 }}>Runs out {n0(r.inboundGapDays)} days before the inbound arrives.</div>}
+              {r.expedite && <div className="dp-bad" data-testid="pp-expedite" style={{ fontSize: 12, fontWeight: 700 }}>{expediteLine(r, dateShort)}</div>}
+              {admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11.5 }}><MutedTag>Blocked {n0(r.blockedStock)}</MutedTag><Info text={BLOCKED_INFO} label="About blocked stock" /></div>}
             </div>) })}
-        </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
+        </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Inbound</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
           {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
             <tr key={r.sku}><td className="vl"><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
-              <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
+              <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td><td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}{r.expedite && <div style={{ fontSize: 11, fontWeight: 700 }} data-testid="pp-expedite">{expediteLine(r, dateShort)}</div>}{admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11 }}>Blocked {n0(r.blockedStock)}<Info text={BLOCKED_INFO} label="About blocked stock" /></div>}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
         </tbody></table></div>}
       </section>
 
