@@ -21,7 +21,7 @@ export const MK_INFO = {
   sku: 'Product = sub-category. Click a product to see its variants (SKU codes).',
   product: 'A product is a sub-category. Totals add up its variants in this list. Push here switches all its variants; open it to switch one variant.',
   mixed: 'Some variants of this product are set to Push and some are not.',
-  base: 'Normal projection for the month in units = forecast rate per day x days in the month x that month\'s seasonality. This is what we expect without a push.',
+  base: 'Normal projection for the month in units = your planning rate per day (Forecast by default, or the Best window / custom rate you picked) x days in the month x that month\'s seasonality. This is what we expect without a push.',
   push: 'With-push projection in units = base projection x the push uplift (see "Uplift"). If you typed an expected uplift it is used instead.',
   revenue: 'Rupees of sales: base projection / with-push projection, at the current selling price. "est." means the uplift is an estimate, not this SKU\'s own history.',
   stock: 'Stock on hand now plus inbound POs arriving before or within the month (by PO arrival date). POs with a suspect quantity are left out.',

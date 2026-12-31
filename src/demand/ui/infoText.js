@@ -1,3 +1,4 @@
+import { BEST_INFO } from '../rateChoice.js'
 // Plain-word logic shown in every (i) on the Demand planning page. Source: DEMAND_PLAN.md. Keep texts short.
 export const STATUS_INFO = {
   Critical: 'A or B class item that runs out before a new order could arrive (stock + planning rate is shorter than lead time + safety days). Counted per product.',
@@ -28,16 +29,15 @@ export const KPI_INFO = {
   calendar: 'Latest safe date to place each PO (run-out date - lead time - safety days), by week, for 9 weeks. Coloured by source (Import, Domestic, In-house). Overdue orders first.',
   stockoutBefore: 'Products whose stock runs out before the inbound (putaway and open POs) is available.',
   supplyList: 'Out of stock, or stock is not where the demand is. Owner: Supply team.',
-  demandList: 'In stock but selling well below normal. Owner: Marketing / Category. Best vs Now shows the gap a push could close.',
+  demandList: 'In stock but selling well below normal. Owner: Marketing / Category. The gap compares Now with Best at the window you picked (highest average daily sale in any 7/15/30-day window in the last 12 months, in-stock days only); a rate you typed replaces Best for that SKU.',
   bothList: 'Both stock and demand are short.',
 }
 export const RATE_INFO = {
   now: 'What it is selling right now: average of the last 30 in-stock days.',
   normal: 'A typical day without spikes: the last 90 in-stock days with the top and bottom 10% of days removed.',
-  best: 'Best = strong 30-day rate seen in the last 12 months (80th percentile, in-stock days only).',
-  peak: 'Peak = highest qualifying 30-day rate in the last 12 months (reference only; sale-event days excluded).',
+  best: BEST_INFO,
   forecast: 'What we expect for the coming weeks: Normal x the month seasonality index x trend (Now vs Normal, damped).',
-  planning: 'The number used for ordering. Pick the method for all products or per product; Custom lets you type a number.',
+  planning: 'The number used for ordering. Pick the method for all products or per product; Best has a 7 / 15 / 30-day window switch; Custom lets you type your own average sale per day.',
 }
 export const COL_INFO = {
   product: 'Product (category and sub-category). Open the row to see its variants (size / colour) and then warehouses.',

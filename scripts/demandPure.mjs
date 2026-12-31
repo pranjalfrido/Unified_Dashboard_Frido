@@ -93,34 +93,31 @@ export function productStockStatus(insList, nDays) {
   for (const ins of insList) for (let i = 0; i < nDays; i++) { if (ins[i] === 1) a[i] = 1; else if (ins[i] === 0 && a[i] !== 1) a[i] = 0 }
   return a
 }
-// ---------- r12: Best / Peak = 30-day windows over the last 12 months (31 Dec 2026) ----------
-// Rolling 30-day windows ending on each of the last 365 days. Sale-event days are left out of every window. A window with KNOWN stock days (>= 20 Oct 2026) counts when it has
-// >= BEST_RULE.minDays known days; its rate = units / known in-stock days (a known day out of stock with a sale counts, as everywhere). A window with NO known day (before 20 Oct)
-// counts only when >= BEST_RULE.preSalesShare of its non-sale days had sales (likely in stock) and has >= minDays non-sale days; rate = units / non-sale days. Others are skipped.
-// Best = 80th percentile of the qualifying windows, Peak = the highest one (reference only). ins = Int8Array 1 / 0 / -1.
-export const BEST_RULE = { len: 30, lookback: 365, minDays: 21, preSalesShare: 0.8, percentile: 0.8 }
-export function bestWindows(daily, ins, isSale, nDays, { len = BEST_RULE.len, lookback = BEST_RULE.lookback, minDays = BEST_RULE.minDays, preSalesShare = BEST_RULE.preSalesShare } = {}) {
-  const res = []
-  for (let e = nDays - 1; e >= Math.max(len - 1, nDays - lookback); e--) {
-    let known = 0, elig = 0, eu = 0, ns = 0, sd = 0, nu = 0
+// ---------- r15: Best = best sales window (7 / 15 / 30 days over the last 12 months) ----------
+// window rate = units sold in the window / in-stock days in the window. In-stock day = known sellable stock (ins = 1; RTD + RAW, blocked excluded; the effective
+// tiny-stock rule of r12 applies), a known out-of-stock day WITH a sale (it did sell), or a day with no stock data (before 20 Oct 2026: every day counts).
+// A window qualifies with enough in-stock days (7d >= 5, 15d >= 10, 30d >= 20); Best N-day = the highest qualifying window (latest one on ties).
+// firstIdx: day index of the first sale; days with no stock data BEFORE it (not launched yet) do not count (a new SKU is then thin-history, not diluted by zeros).
+// excludeSale: sale-event days (isSale) are dropped from the window's days AND units. ins = Int8Array 1 / 0 / -1 (or null = all days count).
+export const BEST_RULE = { lens: [7, 15, 30], minDays: { 7: 5, 15: 10, 30: 20 }, lookback: 365 }
+export function bestSalesWindow(daily, ins, isSale, nDays, len, { excludeSale = false, lookback = BEST_RULE.lookback, minDays = BEST_RULE.minDays[len], firstIdx = null } = {}) {
+  let best = null
+  const lo = Math.max(0, nDays - lookback)
+  for (let e = nDays - 1; e >= lo + len - 1; e--) {
+    let d = 0, u = 0
     for (let i = e - len + 1; i <= e; i++) {
-      if (isSale[i]) continue
-      ns++; nu += daily[i]; if (daily[i] > 0) sd++
+      if (excludeSale && isSale && isSale[i]) continue
       const st = ins ? ins[i] : STOCK_UNKNOWN
-      if (st !== STOCK_UNKNOWN) { known++; if (st === 1 || daily[i] > 0) { elig++; eu += daily[i] } }
+      if (st === 1 || daily[i] > 0 || (st === STOCK_UNKNOWN && (firstIdx == null || i >= firstIdx))) { d++; u += daily[i] }
     }
-    if (known > 0) { if (known >= minDays && elig > 0) res.push({ e, rate: eu / elig, days: elig, kind: 'known' }) }
-    else if (ns >= minDays && sd >= preSalesShare * ns) res.push({ e, rate: nu / ns, days: ns, kind: 'pre' })
+    if (d >= minDays && (best == null || u / d > best.rate)) best = { e, len, rate: u / d, days: d }
   }
-  return res
+  return best
 }
-// -> { best, peak, bestWin, peakWin } (windows are { e, rate }); null best / peak when nothing qualifies.
-export function bestAndPeak(wins, percentile = BEST_RULE.percentile) {
-  if (!wins.length) return { best: null, peak: null, bestWin: null, peakWin: null }
-  const best = pct(wins.map(x => x.rate), percentile)
-  let bw = wins[0], pw = wins[0]
-  for (const x of wins) { if (Math.abs(x.rate - best) < Math.abs(bw.rate - best)) bw = x; if (x.rate > pw.rate) pw = x }
-  return { best, peak: pw.rate, bestWin: bw, peakWin: pw }
+// -> { d7, d15, d30 } (each { e, len, rate, days } or null)
+export function bestSalesWindows(daily, ins, isSale, nDays, opts) {
+  const o = {}; for (const len of BEST_RULE.lens) o['d' + len] = bestSalesWindow(daily, ins, isSale, nDays, len, opts)
+  return o
 }
 // skus: [{ key, daily, ins, firstSaleIdx }] (ins = effective tri-state). rules = DEMAND_RULES. Returns
 //   { productMode, productKnownIn, product: { now, normal, best, sigma, nRateDays }, perSku: Map(key -> { source: 'own' | 'split', knownIn, weight, share, now, normal, best, sigma, bestWins, rateDays }) }
@@ -134,40 +131,28 @@ export function splitProductRate({ skus, isSale, nDays, shIdx, rules, minKnown =
   const rd = rateDayIdx(dt.elig, isSale, dt.startIdx, nDays)
   const lastV = n => rd.slice(-n).map(i => P[i])
   const now = mean(lastV(rules.nowDays)), normal = trimmed(lastV(rules.normalDays), rules.trimPct), sigma = std(lastV(rules.normalDays))
-  const wins = len => winStats(P, dt.elig, isSale, dt.startIdx, nDays, len, len === rules.bestWindowDays ? 10 : Math.ceil(len * 0.7))
-  const bp = bestAndPeak(bestWindows(P, insP, isSale, nDays))
-  // Floor (a Best / Peak below the current Normal / Best would mislead on growing or newly launched products): best >= normal, peak >= best.
-  const best = Math.max(bp.best != null ? bp.best : 0, normal, bp.best != null ? 0 : now), peak = Math.max(bp.peak != null ? bp.peak : 0, best)
-  const bestFloored = bp.best == null || bp.best < normal, peakFloored = bp.peak == null || bp.peak < best
+  // r15: the product's own best sales windows (sale days included / excluded)
+  const prodBW = bestSalesWindows(P, insP, isSale, nDays, { firstIdx: firstP }), prodBWx = bestSalesWindows(P, insP, isSale, nDays, { excludeSale: true, firstIdx: firstP })
   // weights over a set of day indices
   const inDay = (s, i) => s.ins[i] === 1 || s.daily[i] > 0 || (s.ins[i] === STOCK_UNKNOWN && s.firstSaleIdx != null && i >= s.firstSaleIdx)
   const weights = days => skus.map(s => { let u = 0, p = 0; for (const i of days) if (inDay(s, i)) { u += s.daily[i]; p += P[i] } return p > 0 ? u / p : 0 })
-  const winDays = (e, len) => { const a = []; for (let i = e - len + 1; i <= e; i++) if (i >= 0 && dt.elig[i] && !isSale[i]) a.push(i); return a }
   const split = (rate, w, i) => { const t = w.reduce((x, y) => x + y, 0); return t > 0 ? rate * w[i] / t : 0 }
   const wNow = weights(rd.slice(-rules.nowDays)), wNorm = weights(rd.slice(-rules.normalDays))
-  let wBest = null
-  let wPeak = null
-  const winDaysB = w => { const a = []; for (let i = w.e - BEST_RULE.len + 1; i <= w.e; i++) if (i >= 0 && !isSale[i]) a.push(i); return a }
-  // r13: a SKU with sales / stock in the normal window but none inside the product's Best / Peak window would get 0 from that window's weights (Best 0 below its Normal):
-  // then the whole product is split by the Normal-window weights instead (the identity sum of SKU rates = product rate still holds).
-  const winW = (win) => { const w = weights(winDaysB(win)); return wNorm.some((x, i) => x > 0 && !(w[i] > 0)) ? null : w }
-  if (bp.bestWin && !bestFloored) wBest = winW(bp.bestWin)
-  if (bp.peakWin && !peakFloored) wPeak = winW(bp.peakWin)
-  const bw = {}
-  for (const len of [7, 15, 30]) {
-    const w = wins(len); if (!w.length) { bw[len] = null; continue }
-    const b = w.reduce((m, x) => (x.rate > m.rate ? x : m)); bw[len] = { e: b.e, rate: b.rate, w: weights(winDays(b.e, len)) }
-  }
+  // a SKU with sales / stock in the Normal window but none inside the product's window would get 0 from that window's weights: then the Normal-window weights are used.
+  const winW = (win, excl) => { const a = []; for (let i = win.e - win.len + 1; i <= win.e; i++) if (i >= 0 && !(excl && isSale[i])) a.push(i); const w = weights(a); return wNorm.some((x, i) => x > 0 && !(w[i] > 0)) ? wNorm : w }
+  const prodW = {}, prodWx = {}
+  for (const len of BEST_RULE.lens) { const k = 'd' + len; prodW[k] = prodBW[k] ? winW(prodBW[k], false) : null; prodWx[k] = prodBWx[k] ? winW(prodBWx[k], true) : null }
+  const estOf = (pw, ww, i) => { const o = {}; for (const len of BEST_RULE.lens) { const k = 'd' + len; o[k] = pw[k] ? { e: pw[k].e, len, days: pw[k].days, rate: split(pw[k].rate, ww[k], i), est: true } : null } return o }
   const perSku = new Map()
   skus.forEach((s, i) => {
     const knownIn = knownInStockDays(s.ins, shIdx, nDays)
     const t = wNorm.reduce((x, y) => x + y, 0)
     const base = { knownIn, weight: wNorm[i], share: t > 0 ? wNorm[i] / t : 0 }
-    if (knownIn >= minKnown) { perSku.set(s.key, { source: 'own', ...base }); return }
-    const bestWins = {}; for (const len of [7, 15, 30]) bestWins[len] = bw[len] ? { e: bw[len].e, rate: split(bw[len].rate, bw[len].w, i) } : null
-    perSku.set(s.key, { source: 'split', ...base, now: split(now, wNow, i), normal: split(normal, wNorm, i), sigma: split(sigma, wNorm, i), best: wBest ? split(best, wBest, i) : split(best, wNorm, i), peak: wPeak ? split(peak, wPeak, i) : split(peak, wNorm, i), peakWin: peakFloored ? null : bp.peakWin, bestWins, rateDays: rd })
+    const est = { bestW: estOf(prodBW, prodW, i), bestWx: estOf(prodBWx, prodWx, i) }
+    if (knownIn >= minKnown) { perSku.set(s.key, { source: 'own', ...base, ...est }); return }
+    perSku.set(s.key, { source: 'split', ...base, ...est, now: split(now, wNow, i), normal: split(normal, wNorm, i), sigma: split(sigma, wNorm, i), rateDays: rd })
   })
-  return { productMode, productKnownIn, product: { now, normal, best, peak, sigma, nRateDays: rd.length }, perSku }
+  return { productMode, productKnownIn, product: { now, normal, sigma, nRateDays: rd.length, bestW: prodBW, bestWx: prodBWx }, perSku }
 }
 // ---------- r10: sanity guard (FLAG, never silently change) ----------
 // A SKU is flagged when its order quantity is > 5x its reference value (the r7 payload; only when a reference is supplied and the new quantity is >= minQty units)

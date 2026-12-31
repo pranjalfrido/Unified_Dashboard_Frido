@@ -6,14 +6,17 @@ import { useBoxSize } from '../../shell/useBoxSize.js'
 import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
-import { DpStyle, Info, TableSearch, Skel, Sheet, StatusPill, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
+import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, Skel, Sheet, StatusPill, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
 import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
 import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { productGrowthOf } from '../trends.js'
-import { productStatusLine, productOrderLines, productOrderMix, expediteLine, mixHeading, mixText } from '../product.js'
+import { productStatusLine, productOrderLines, productOrderMix, skuActions, mixHeading, mixText } from '../product.js'
 import { coverText } from '../plan.js'
 import { INFO2 } from './infoText2.js'
+import { BestHead, CustomRate, bestHeadline, bestAllText } from './rateUi.jsx'
+
+import { bestWindowOf, resolveSkuRate, defaultChoice, estW } from '../rateChoice.js'
 import { matchSearch, searchActive } from '../search.js'
 import { exportCSV } from '../../utils.js'
 
@@ -36,7 +39,7 @@ const CSS = `
 .dp-pp-st b.h{color:var(--bad)}.dp-pp-st.warn b.h{color:#a8601a}.dp-pp-st.ok b.h{color:var(--g)}
 .dp-pp-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .dp-pp-t{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:8px 10px;min-width:0}.dp-pp-t .k{font-size:11px;color:var(--mu)}.dp-pp-t .v{font-size:17px;font-weight:700;margin-top:2px}
-.dp-pp-rates{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dp-pp-rates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .dp-pp-r{background:#f6f9f7;border:1px solid var(--ln);border-radius:12px;padding:8px 9px;text-align:left;font:inherit;min-height:56px;cursor:pointer;min-width:0}
 .dp-pp-r .k{font-size:10.5px;color:var(--mu)}.dp-pp-r .v{font-size:16px;font-weight:700;margin-top:2px}
 .dp-pp-r.on{background:#fff;border:2px solid var(--g);padding:7px 8px}
@@ -83,11 +86,11 @@ export function WhyMix({ mix }) {
 <div data-testid="why-mix">
     <div className="dp-mut" data-testid="why-mix-text" style={{ fontSize: 12.5, lineHeight: 1.5, marginBottom: 6 }}>{mixText(mix)}</div>
     <style>{'.dp-wm{width:100%;border-collapse:collapse}.dp-wm th,.dp-wm td{padding:4px 4px;text-align:right;font-size:12px;border-top:1px solid var(--ln)}.dp-wm th{font-size:10.5px;color:var(--mu);font-weight:600;border-top:0}.dp-wm .tot td{border-top:2px solid var(--ln)}'}</style>
-    <table className="dp-wm"><thead><tr><th style={{ textAlign: 'left' }}>SKU</th><th>Need</th><th>Inbound</th><th>Extra / short</th><th>Order</th></tr></thead><tbody>
-      {mix.lines.map(l => <tr key={l.sku} data-testid="why-mix-row"><td style={{ textAlign: 'left', wordBreak: 'break-all' }}>{l.sku.replace(/^FR-/, '')}</td><td>{n0(l.need)}</td><td>{n0(l.inbound)}{l.inbound > 0 && l.inboundEta && <div className="dp-mut" style={{ fontSize: 10.5 }}>{l.etaAssumed ? '~' : ''}{dateShort(l.inboundEta)}</div>}</td><td className={l.extra < -0.5 ? 'dp-bad' : ''}>{l.extra >= 0.5 ? '+' : l.extra <= -0.5 ? '−' : ''}{n0(Math.abs(l.extra))}{l.shortUntil >= 1 && <div className="dp-bad" data-testid="why-mix-short" style={{ fontSize: 10.5 }}>short {n0(l.shortUntil)} u until {dateShort(l.inboundEta)}</div>}</td><td><b>{n0(l.order)}</b>{Math.abs(l.rounding) >= 1 && l.order > 0 && <div className="dp-mut" style={{ fontSize: 10.5 }}>{l.rounding > 0 ? '+' : '−'}{n0(Math.abs(l.rounding))} rounding</div>}</td></tr>)}
+    <table className="dp-wm"><thead><tr><th style={{ textAlign: 'left' }}>SKU</th><th>Need</th><th>Inbound</th><th style={{ minWidth: 118 }}>Extra / short</th><th>Order</th></tr></thead><tbody>
+      {mix.lines.map(l => <tr key={l.sku} data-testid="why-mix-row"><td style={{ textAlign: 'left', wordBreak: 'break-all' }}>{l.sku.replace(/^FR-/, '')}</td><td>{n0(l.need)}</td><td>{n0(l.inbound)}{l.inbound > 0 && l.inboundEta && <div className="dp-mut" style={{ fontSize: 10.5 }}>{l.etaAssumed ? '~' : ''}{dateShort(l.inboundEta)}</div>}</td><td className={l.extra < -0.5 ? 'dp-bad' : ''} data-testid="why-mix-extra"><div data-testid="why-mix-after" style={{ fontSize: 11.5 }}>After inbound: {l.extra >= 0.5 ? `+${n0(l.extra)} extra` : l.extra <= -0.5 ? `−${n0(Math.abs(l.extra))} short` : '0'}</div>{l.shortUntil >= 1 && <div className="dp-bad" data-testid="why-mix-short" style={{ fontSize: 11.5 }}>Before {dateShort(l.inboundEta)}: short {n0(l.shortUntil)} u</div>}</td><td><b>{n0(l.order)}</b>{Math.abs(l.rounding) >= 1 && l.order > 0 && <div className="dp-mut" style={{ fontSize: 10.5 }}>{l.rounding > 0 ? '+' : '−'}{n0(Math.abs(l.rounding))} rounding</div>}</td></tr>)}
       <tr className="tot"><td style={{ textAlign: 'left' }}><b>Total</b></td><td>{n0(mix.needTotal)}</td><td>{n0(mix.lines.reduce((a, l) => a + l.inbound, 0))}</td><td>{mix.haveTotal - mix.needTotal >= 0 ? '+' : '−'}{n0(Math.abs(mix.haveTotal - mix.needTotal))}</td><td><b>{n0(mix.total)}</b></td></tr>
     </tbody></table>
-    <div className="dp-mut" style={{ fontSize: 11, marginTop: 4 }}>Need = rate x (lead + review) + safety. Extra / short = stock + putaway + inbound - backlog - need. "Short until" = units sold before the inbound lands that stock does not cover.</div>
+    <div className="dp-mut" style={{ fontSize: 11, marginTop: 4 }}>Need = rate x (lead + review) + safety. Extra / short = stock + putaway + inbound - backlog - need. "Before the ETA" = units sold before the inbound lands that stock does not cover.</div>
   </div>)
 }
 
@@ -136,8 +139,15 @@ export default function ProductPage({ d, p }) {
   const nextEta = rows.map(r => r.inboundEta).filter(Boolean).sort()[0]
   const cover = p.stock <= 0 ? 0 : p.coverDays ?? null   // same run-out calculation as the status line (product.js productRunOut)
   const method = rows.find(r => r.orderQty > 0)?.method || rows[0]?.method
-  const rc = { now: rateSum('now'), normal: rateSum('normal'), best: rateSum('best'), forecast: rateSum('forecast'), peak: rateSum('peak') }
-  const peakWin = live.map(s => s.best?.peak).filter(Boolean).sort((a, b) => b.rate - a.rate)[0] || null
+  // r15: Best = the product's own best window (payload summary.products[].bestW) at the page-wide window; the planning rate of a Best product = sum of the SKUs' own windows.
+  const ch = d.rateChoice || defaultChoice()
+  const prodEntry = (summary?.products || []).find(x => x.key === key) || null
+  const bestSkuSum = live.reduce((a, s) => a + resolveSkuRate(s, { ...ch, method: 'best' }, { summary }).rate, 0)
+  const bestP = bestWindowOf(prodEntry, ch.window, ch.excludeSale)
+  const planned = rows.reduce((a, r) => a + (r.rate || 0), 0)
+  const customOn = ch.custom?.product?.[key] != null
+  const rc = { now: rateSum('now'), normal: rateSum('normal'), best: bestP ? bestP.rate : bestSkuSum, forecast: rateSum('forecast') }
+  const estCount = live.filter(s => estW(s, ch.window)).length
   const wi = useMemo(() => {
     if (!d.controls) return null
     let best = 0, normal = 0
@@ -166,8 +176,11 @@ export default function ProductPage({ d, p }) {
   const vis = all || searchActive(q) ? shown : shown.slice(0, SHOW_FIRST)
 
   const addPo = () => { if (!d.setQtyEdit) return; let n = 0; for (const r of rows) if (r.orderQty > 0) { d.setQtyEdit(r.sku, r.orderQty); n++ } setMsg(n ? `${n0(p.orderUnits)} units across ${n} SKU${n > 1 ? 's' : ''} added to the PO draft.` : 'Nothing to order for this product.') }
-  const doExport = () => exportCSV(skuRows.map(r => ({ product: p.name, sku: r.sku, status: r.status, stock: Math.round(r.stock || 0), rate_per_day: Math.round((r.rate || 0) * 10) / 10, order_qty: r.orderQty || 0 })), `${key.replace(/[^\w-]+/g, '_')}.csv`)
-  const setM = m => d.setProductOverride && d.setProductOverride(key, { method: m })
+  const doExport = () => exportCSV(skuRows.map(r => ({ product: p.name, sku: r.sku, status: r.status, stock: Math.round(r.stock || 0), rate_per_day: Math.round((r.rate || 0) * 10) / 10, order_qty: r.orderQty || 0, ...DM.rateColumns(r) })), `${key.replace(/[^\w-]+/g, '_')}.csv`)
+  const setM = m => {
+    if (m === 'custom') { d.setRateChoice(p => ({ ...p, custom: { ...p.custom, product: { ...p.custom.product, [key]: Math.round(planned * 10) / 10 } } })); return }
+    d.setProductOverride && d.setProductOverride(key, { method: m })
+  }
   const po = d.controls?.productOverrides?.[key] || {}
   const setP = (k, v) => d.setProductOverride && d.setProductOverride(key, { [k]: v === '' ? null : Number(v) })
   const sgn = v => `${v >= 0 ? '+' : '−'} ${n0(Math.abs(v))}`
@@ -181,6 +194,7 @@ export default function ProductPage({ d, p }) {
         <div className="sub">{[p.category, p.source, `${p.abc}${first?.xyz || ''}`, seasonal, `lead ${lt} d`].filter(Boolean).join(' · ')}</div>
       </div>
       <div className="dp-pp-body">
+        <PlanningLine d={d} />
         <div className={`dp-pp-st ${status.tone}`} data-testid="pp-status"><b className="h">{status.head}</b> {status.parts.join(' ')}</div>
         <div className="dp-pp-tiles">
           <div className="dp-pp-t"><span className="k">Stock</span><div className="v">{n0(p.stock)}</div></div>
@@ -196,11 +210,15 @@ export default function ProductPage({ d, p }) {
         </section>
 
         <section className="dp-card" aria-label="Sale rate">
-          <div className="dp-ct"><div><h3>Sale rate (units/day)</h3></div><Info text={`Tap a rate to plan this product with it. Now = last 30 in-stock days. Normal = a typical in-stock day. Best = strong 30-day rate seen in the last 12 months (80th percentile, in-stock days only). Forecast = what we expect next.${stockNote(summary)}`} label="About sale rates" /></div>
+          <div className="dp-ct"><div><h3>Sale rate (units/day)</h3></div><Info text={`Tap a rate to plan this product with it. Now = last 30 in-stock days. Normal = a typical in-stock day. ${INFO2.dvBest} Forecast = what we expect next. Custom = your own average sale per day.${stockNote(summary)}`} label="About sale rates" /></div>
           <div className="dp-pp-rates">
-            {[['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast']].map(([id, label]) => <Rate key={id} id={id} label={label} v={rc[id]} on={method === id} onPick={setM} />)}
+            {[['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast']].map(([id, label]) => <Rate key={id} id={id} label={label} v={rc[id]} on={!customOn && method === id} onPick={setM} />)}
+            <div className={`dp-pp-r${customOn ? ' on' : ''}`} data-testid="pp-custom-card"><span className="k">Custom{customOn ? ' ✓' : ''}</span><div className="v">{customOn ? n1(ch.custom.product[key]) : '–'}</div></div>
           </div>
-          {rc.peak > 0 && <div className="dp-mut" data-testid="pp-peak" style={{ fontSize: 11.5, marginTop: 6 }}>Peak {n1(rc.peak)}/day{peakWin ? ` · ${dateShort(peakWin.start)}–${dateShort(peakWin.end)}` : ''} (reference only)<Info text={INFO2.dvPeak} label="About Peak" /></div>}
+          <BestHead d={d} />
+          <div style={{ fontSize: 12, marginTop: 2 }} data-testid="pp-best-line"><b>{bestHeadline(prodEntry, ch) || `Best ${ch.window}-day: ${n1(rc.best)}/day`}</b></div>
+          <div className="dp-mut" data-testid="pp-best-all" style={{ fontSize: 11.5 }}>{bestAllText(prodEntry, ch.excludeSale)}{estCount > 0 ? ` · ${estCount} SKU${estCount > 1 ? 's' : ''} est. from product` : ''}</div>
+          <div style={{ marginTop: 8 }}><div className="dp-mut" style={{ fontSize: 11.5, marginBottom: 2 }}>Your own average sale per day for this product (spread over its SKUs by sales share)</div><CustomRate d={d} scope="product" id={key} shown={planned} /></div>
           <div style={{ fontSize: 12, marginTop: 8, lineHeight: 1.6 }}>
             <span className="dp-mut">Growth vs last year: </span><span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}><GrowthPair gb={gbProd} info={false} /></span>
             <div><span className="dp-mut">All products: </span><span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}><GrowthPair gb={gbAll} info={false} /></span></div>
@@ -237,8 +255,10 @@ export default function ProductPage({ d, p }) {
               <div className="hd"><div><div className="nm">{r.sku}<CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}</div><div className="sb">{[r.colour, r.size].filter(Boolean).join(' · ') || '–'}</div></div><StatusPill status={r.status} /></div>
               <div className="g"><div><span className="k">Stock</span><b>{n0(r.stock)}</b></div><div><span className="k">Rate/day</span><b>{n1(r.rate)}</b></div><div><span className="k">Order qty</span><b>{n0(r.orderQty)}</b></div></div>
               <div className="g" data-testid="pp-sku-inbound"><div><span className="k">Inbound</span><b>{n0(r.openPo)}</b>{r.openPo > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> · {r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</span>}</div><div><span className="k">Cover</span><b className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? 'OOS' : coverText(r)}</b></div><div><span className="k">Gap</span><b className={r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.inboundGapDays > 0 ? `${n0(r.inboundGapDays)} d` : '–'}</b></div></div>
+              <div className="dp-mut" data-testid="pp-sku-rate" style={{ fontSize: 11.5, marginTop: 4 }}>{r.rateCustom ? <b>Custom (your rate)</b> : r.rateType === 'best' ? `Best ${r.rateWindow?.size ?? d.rateChoice.window}-day${r.rateWindow?.start ? ` · ${dateShort(r.rateWindow.start)}–${dateShort(r.rateWindow.end)}` : ''}${r.rateEst ? ' · est. from product' : ''}` : `Planning at ${r.rateType}`}</div>
+              <div style={{ marginTop: 4 }}><CustomRate d={d} scope="sku" id={r.sku} shown={r.rate} testid="sku-custom-rate" /></div>
               {r.inboundGapDays > 0 && <div className="dp-bad" style={{ fontSize: 11.5, marginTop: 4 }}>Runs out {n0(r.inboundGapDays)} days before the inbound arrives.</div>}
-              {r.expedite && <div className="dp-bad" data-testid="pp-expedite" style={{ fontSize: 12, fontWeight: 700, marginTop: 2 }}>{expediteLine(r, dateShort)}</div>}
+              <ActionLines lines={skuActions(r, dateShort)} testid="pp-expedite" size={12} />
               {admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11.5, marginTop: 2 }}><MutedTag>Blocked {n0(r.blockedStock)}</MutedTag><Info text={BLOCKED_INFO} label="About blocked stock" /></div>}
             </div>))}
           {!all && !searchActive(q) && shown.length > SHOW_FIRST && <button type="button" className="dp-pp-more" onClick={() => setAll(true)}>Show {shown.length - SHOW_FIRST} more SKUs</button>}

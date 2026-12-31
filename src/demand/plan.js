@@ -1,6 +1,6 @@
 // Order maths (DEMAND_PLAN §5). Pure and memoised per (sku object, effective controls). Every input is editable via controls.
 import { RULES, STATUS_ORDER } from './rules.js'
-import { planningRate } from './rates.js'
+import { resolveSkuRate, skuShare } from './rateChoice.js'
 
 // ── dates (UTC, 'YYYY-MM-DD') ──
 export const toDateStr = d => (typeof d === 'string' ? d.slice(0, 10) : new Date(d).toISOString().slice(0, 10))
@@ -10,7 +10,7 @@ export const daysBetween = (a, b) => Math.round((Date.parse(toDateStr(b)) - Date
 // ── controls ──
 export function defaultControls() {
   return {
-    method: 'forecast', customRate: null,
+    method: 'forecast', customRate: null, bw: 30, xs: false,
     doiRule: 'auto', fixedDoi: 60,
     safetyRule: 'statistical', fixedSafetyDays: 14,
     review: { ...RULES.reviewDays }, floorDays: { ...RULES.floorDays }, defaultLt: { ...RULES.defaultLeadTime }, z: { ...RULES.z },
@@ -152,13 +152,13 @@ export function planSku(sku, controls, today, summary = null) {
   if (!m) { m = new Map(); memo.set(sku, m) }
   const hit = m.get(key)
   if (hit) return hit
-  const row = compute(sku, controls, t, mk)
+  const row = compute(sku, controls, t, mk, summary)
   if (m.size > 20) m.clear()
   m.set(key, row)
   return row
 }
 
-function compute(sku, controls, today, mk = null) {
+function compute(sku, controls, today, mk = null, summary = null) {
   const e = effectiveControls(controls, sku)
   const flags = []
   const srcMissing = !sku.source
@@ -175,7 +175,10 @@ function compute(sku, controls, today, mk = null) {
 
   const method = e.method || 'forecast'
   const pushApplied = !!mk && !mk.overridden
-  const rate = planningRate(sku, method, e.customRate) * (pushApplied ? mk.season * mk.x : 1)
+  // r15: ONE resolver (rateChoice.js). SKU custom > product custom total (spread by share) > legacy global custom rate.
+  const rr = resolveSkuRate(sku, { method: controls.method, window: controls.bw, excludeSale: controls.xs }, { summary, share: e.customTotal != null ? skuShare(summary, sku) : 1 },
+    { method, window: controls.bw, excludeSale: controls.xs, customRate: controls.overrides?.[sku.sku]?.customRate ?? (e.customTotal == null ? e.customRate : null), customTotal: e.customTotal })
+  const rate = rr.rate * (pushApplied ? mk.season * mk.x : 1)
   const abc = sku.abc || 'C'
   const ss = safetyStock({ rate, sigma: sku.sigma, lt, abc, source, rule: e.safetyRule, fixedDays: num(e.fixedSafetyDays) ?? 14, zTable: controls.z, floorTable: controls.floorDays, overrideDays: num(e.safetyDays) })
   const targetOverride = num(e.targetDoi) ?? (e.doiRule === 'fixed' ? num(e.fixedDoi) : null)
@@ -198,7 +201,7 @@ function compute(sku, controls, today, mk = null) {
   const coverDays = rate > 0 ? stockoutDays : stock + putaway > 0 ? Infinity : 0
   const backlogDays = rate > 0 && backlog > stock ? backlog / rate : 0
   const daysToOrderBy = finite(availableDays) ? Math.floor(availableDays - lt - ss.days) : Infinity
-  const fc = pushApplied ? rate : sku.rates?.forecast ?? rate
+  const fc = rate   // r15: lost sales / gap loss follow the page-wide rate choice (= Forecast at the default)
   const asp = sku.asp ?? sku.priceNow ?? 0
   // Stock-out gap if a new order is placed TODAY (arrives today + lt). With a valid open PO that has an ETA, the stock may also run dry before
   // the first inbound (earlier of ETA and today + lt).
@@ -215,15 +218,15 @@ function compute(sku, controls, today, mk = null) {
   // r13: units this SKU is short before its inbound lands = rate x days until the ETA - sellable stock (only when it runs out first)
   const shortUntilInbound = inboundGapDays > 0 ? Math.max(0, rate * inboundEtaDays - Math.max(0, stock + putaway - backlog)) : 0
   if ((sku.soldWhileOos90 || 0) > 0) flags.push('Includes inferred pre-orders')
-  // r13: Critical only because the inbound arrives late (nothing to order): the action is to expedite the PO the rule used.
+  // r13/r15: Critical because the inbound arrives late: the action is to expedite the PO the rule used (and, if orderQty > 0, ALSO order now: arrives ~ today + lead time).
   // PO chosen = the counted open PO line with the earliest ETA (the one behind openPoEta); ties (or no ETA at all) -> the largest pending qty.
-  const expedite = inboundGapDays > 0 && !(orderQty > 0) ? (expeditePo(sku) || { po: null, eta: null, pending: 0 }) : null
+  const expedite = inboundGapDays > 0 ? (expeditePo(sku) || { po: null, eta: null, pending: 0 }) : null   // r15: also when the SKU gets an order (both actions are shown)
 
   const row = {
     sku: sku.sku, product: sku.product, name: sku.name, category: sku.category, subCategory: sku.subCategory, source, vendor: sku.vendor ?? null,
     size: sku.size ?? null, colour: sku.colour ?? null,
     abc, xyz: sku.xyz, lifecycle: sku.lifecycle, why: sku.why ?? null, notForSale: !!sku.notForSale,
-    method, rate, lt, ltFlagged, review, safetyUnits: ss.units, safetyDays: ss.days, safetyFloorApplied: ss.floorApplied, targetDoi, targetOverridden: targetOverride != null,
+    method, rate, baseRate: rr.rate, rateType: rr.type, rateWindow: rr.window, rateCustom: rr.custom, rateEst: rr.estFromProduct, lt, ltFlagged, review, safetyUnits: ss.units, safetyDays: ss.days, safetyFloorApplied: ss.floorApplied, targetDoi, targetOverridden: targetOverride != null,
     stock, putaway, openPo, backlog, available, availableDays: finite(availableDays) ? availableDays : null, coverDays: finite(coverDays) ? coverDays : null,
     orderQtyRaw, orderQty, carton: carton ?? null, orderCost,
     daysToStockout: finite(stockoutDays) ? stockoutDays : null,
@@ -234,7 +237,7 @@ function compute(sku, controls, today, mk = null) {
     gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
     unitCost, asp, forecastRate: fc,
     gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0,
-    shortUntilInbound, expedite, blockedStock: num(sku.blockedStock) ?? 0,
+    shortUntilInbound, expedite, orderArrives: addDays(today, Math.round(lt)), blockedStock: num(sku.blockedStock) ?? 0,
     inboundGapDays, inboundEtaAssumed: inboundEtaDays != null && !sku.openPoEta, inboundEtaUsed: inboundEtaDays != null ? addDays(today, inboundEtaDays) : null,
     gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,
     costKnown: unitCost != null, costEstimate: sku.costEstimate === true, costNote: sku.costNote ?? null, sizeKnown: sku.sizeKnown ?? null,

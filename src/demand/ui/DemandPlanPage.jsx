@@ -1,7 +1,7 @@
 // Inventory > Demand planning: header, 8 tabs, product deep-dive mount. Tabs get { d, phone }.
 import { lazy, Suspense, useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { useDemandPlan } from './useDemandPlan.js'
-import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx, Sheet } from './kit.jsx'
+import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx, Sheet, PlanningLine } from './kit.jsx'
 import { marketingTabs, defaultTab } from './marketingUi.jsx'
 import { poDraftRows } from '../index.js'
 import { freshness } from './freshness.js'
@@ -118,6 +118,8 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
             </div>
           )}
           {phone ? <div className="dp-striprow">{d.source !== 'All' && <button type="button" className="dp-srcchip" aria-label={`Source filter ${d.source}, tap to clear`} onClick={() => d.setSource('All')}>{d.source} <span aria-hidden="true">✕</span></button>}{stripEl}</div> : stripEl}
+
+          {d.summary && d.plan && !d.access.marketingOnly && <PlanningLine d={d} />}
 
           {d.error && !d.summary && (
             <Card title="Could not load demand planning"><div className="dp-bad" style={{ marginBottom: 10 }}>{d.error}</div><div><button type="button" className="dp-btn pri" onClick={d.reload}>Retry</button></div></Card>

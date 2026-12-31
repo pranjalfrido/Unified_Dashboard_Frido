@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { effectiveStock, saleDayRef, productStockStatus, splitProductRate, bestWindows, bestAndPeak, STOCK_UNKNOWN } from '../../scripts/demandPure.mjs'
+import { effectiveStock, saleDayRef, productStockStatus, splitProductRate, bestSalesWindow, bestSalesWindows, STOCK_UNKNOWN } from '../../scripts/demandPure.mjs'
 
 const R = { nowDays: 30, normalDays: 90, trimPct: 0, bestPercentile: 0.8, bestWindowDays: 15 }
 const N = 120, SH = 0
@@ -52,37 +52,43 @@ describe('r12 splitProductRate', () => {
     expect(x.source).toBe('split'); expect(y.source).toBe('split')
     expect(x.normal + y.normal).toBeCloseTo(r.product.normal, 6)
     expect(x.now + y.now).toBeCloseTo(r.product.now, 6)
-    expect(x.best + y.best).toBeCloseTo(r.product.best, 6)
-    expect(x.peak + y.peak).toBeCloseTo(r.product.peak, 6)
-    expect(r.product.best).toBeGreaterThanOrEqual(r.product.normal)
-    expect(r.product.peak).toBeGreaterThanOrEqual(r.product.best)
+    for (const d of ['d7', 'd15', 'd30']) {   // r15: thin SKUs split the product's best window (est: true); shares add up to the product's window rate
+      expect(x.bestW[d].est).toBe(true)
+      expect(x.bestW[d].rate + y.bestW[d].rate).toBeCloseTo(r.product.bestW[d].rate, 6)
+    }
   })
 })
 
-describe('r12 best / peak windows (30 days, 12 months)', () => {
+describe('r15 best sales windows (7 / 15 / 30 days, 12 months)', () => {
   const n = 200
   const nosale = new Uint8Array(n)
-  it('known window: units / known in-stock days; pre-20-Oct window needs >= 80% sale days', () => {
-    const daily = Float32Array.from({ length: n }, (_, i) => (i < 100 ? (i % 10 < 9 ? 4 : 0) : 6))
+  it('window rate = units / in-stock days; pre-stock-data days all count as in stock', () => {
+    const daily = Float32Array.from({ length: n }, (_, i) => (i < 100 ? 4 : 6))
     const ins = Int8Array.from({ length: n }, (_, i) => (i < 100 ? STOCK_UNKNOWN : 1))
-    const w = bestWindows(daily, ins, nosale, n)
-    const last = w.find(x => x.e === n - 1); expect(last.rate).toBe(6); expect(last.kind).toBe('known')
-    const pre = w.find(x => x.e === 99); expect(pre.kind).toBe('pre'); expect(pre.rate).toBeCloseTo(3.6)   // 90% of days sold 4 -> 108 / 30
-    // a window with only 70% sale days before the page is skipped
-    const d2 = Float32Array.from({ length: n }, (_, i) => (i < 100 ? (i % 10 < 7 ? 4 : 0) : 6))
-    expect(bestWindows(d2, ins, nosale, n).some(x => x.kind === 'pre')).toBe(false)
+    const w = bestSalesWindows(daily, ins, nosale, n)
+    expect(w.d30.rate).toBe(6); expect(w.d30.e).toBe(n - 1); expect(w.d30.days).toBe(30)   // latest window wins ties
+    expect(w.d7.rate).toBe(6); expect(w.d15.rate).toBe(6)
   })
-  it('sale-event days are left out; windows straddling the page start with < 21 known days are skipped', () => {
+  it('known out-of-stock days do not count; a window needs 5 / 10 / 20 in-stock days', () => {
+    const daily = Float32Array.from({ length: n }, (_, i) => (i >= 150 ? 10 : 2))
+    // only 4 / 9 / 19 in-stock days at the end -> the late high window does not qualify for any size
+    const ins = Int8Array.from({ length: n }, (_, i) => (i >= 150 && i < n - 4 ? 0 : 1))
+    for (let i = 150; i < n - 4; i++) daily[i] = 0
+    const w = bestSalesWindows(daily, ins, nosale, n)
+    expect(w.d7.rate).toBeLessThan(10)   // window ending n-1 has 4 in-stock days (< 5)
+    expect(bestSalesWindow(new Float32Array(n), new Int8Array(n), nosale, n, 7)).toBeNull()
+  })
+  it('a known out-of-stock day with a sale counts as in stock', () => {
+    const daily = new Float32Array(n).fill(3), ins = new Int8Array(n).fill(0)
+    expect(bestSalesWindow(daily, ins, nosale, n, 7).rate).toBe(3)
+  })
+  it('excludeSale drops sale-event days from days and units', () => {
     const daily = Float32Array.from({ length: n }, (_, i) => (i >= 120 && i < 130 ? 100 : 5))
     const sale = new Uint8Array(n); for (let i = 120; i < 130; i++) sale[i] = 1
-    const ins = Int8Array.from({ length: n }, (_, i) => (i < 100 ? STOCK_UNKNOWN : 1))
-    const w = bestWindows(daily, ins, sale, n)
-    expect(Math.max(...w.map(x => x.rate))).toBe(5)
-    expect(w.some(x => x.e >= 100 && x.e < 120)).toBe(false)   // 0 < known < 21
-  })
-  it('best = 80th percentile, peak = max', () => {
-    const wins = [1, 2, 3, 4, 10].map((rate, e) => ({ e, rate }))
-    const r = bestAndPeak(wins); expect(r.peak).toBe(10); expect(r.best).toBeCloseTo(5.2)
-    expect(bestAndPeak([]).best).toBeNull()
+    const ins = new Int8Array(n).fill(1)
+    expect(bestSalesWindow(daily, ins, sale, n, 15).rate).toBeGreaterThan(5)
+    const x = bestSalesWindow(daily, ins, sale, n, 15, { excludeSale: true })
+    expect(x.rate).toBe(5); expect(x.days).toBeGreaterThanOrEqual(10)
+    expect(bestSalesWindow(daily, ins, sale, n, 7, { excludeSale: true }).rate).toBe(5)
   })
 })

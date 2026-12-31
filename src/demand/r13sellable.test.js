@@ -21,12 +21,13 @@ describe('r13 sellable stock for demand', () => {
     const ins = stockStatus(known, [0])   // sellable stock only on day 0; day 1 had blocked stock only (no sellable row)
     expect(Array.from(ins)).toEqual([1, 0, 0])
   })
-  it('split SKU absent from the Best / Peak window keeps best >= normal and peak >= best', () => {
+  it('r15: a thin SKU absent from the product best window still gets a share (Normal-window weights), shares add up', () => {
     const N = 400, mk = f => Float32Array.from({ length: N }, (_, i) => f(i)), insO = f => Int8Array.from({ length: N }, (_, i) => f(i))
     const A = { key: 'A', daily: mk(() => 20), ins: insO(() => 1), firstSaleIdx: 0 }
     const B = { key: 'B', daily: mk(i => (i >= 380 ? 5 : 0)), ins: insO(i => (i >= 380 ? 1 : 0)), firstSaleIdx: 380 }
-    const r = splitProductRate({ skus: [A, B], isSale: new Uint8Array(N), nDays: N, shIdx: 0, rules: { nowDays: 30, normalDays: 90, trimPct: 0, bestPercentile: 0.8, bestWindowDays: 15 } })
+    const r = splitProductRate({ skus: [A, B], isSale: new Uint8Array(N), nDays: N, shIdx: 0, rules: { nowDays: 30, normalDays: 90, trimPct: 0 } })
     const b = r.perSku.get('B'); expect(b.source).toBe('split')
-    expect(b.best).toBeGreaterThanOrEqual(b.normal - 1e-9); expect(b.peak).toBeGreaterThanOrEqual(b.best - 1e-9)
+    expect(b.bestW.d30.est).toBe(true); expect(b.bestW.d30.rate).toBeGreaterThan(0)
+    expect(r.perSku.get('A').bestW.d30.rate + b.bestW.d30.rate).toBeCloseTo(r.product.bestW.d30.rate, 6)
   })
 })

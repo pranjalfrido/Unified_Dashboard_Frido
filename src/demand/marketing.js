@@ -41,9 +41,16 @@ export function seasonFor(summary, category, monthKey) {
 
 // Base = forecast rate x days in month x that month's seasonality. Push = base x uplift.
 // uplift = opts.uplift (marketing's own expectation) || sku.push.x || summary.pushBySubCategory || 1.5 default. `estimated` = anything but the SKU's own measurement.
+// r15: the base rate is the page's planning rate (the user's choice: Forecast by default, Now / Normal / Best 7-15-30 / Custom, SKU and product custom rates included), without the push uplift.
+export function baseRateOf(sku, planRow) {
+  const ok = v => typeof v === 'number' && Number.isFinite(v) && v >= 0
+  if (ok(planRow?.baseRate)) return planRow.baseRate                       // plan row: rate before the marketing uplift
+  if (ok(planRow?.rate) && !planRow?.marketingApplied) return planRow.rate  // not pushed: the plan rate IS the chosen rate
+  return sku?.rates?.forecast ?? planRow?.forecastRate ?? 0
+}
 export function projectSku(sku, planRow, month, { uplift = null, summary = null } = {}) {
   const mo = asMonth(month)
-  const rate = sku?.rates?.forecast ?? planRow?.forecastRate ?? 0
+  const rate = baseRateOf(sku, planRow)
   const base = Math.max(0, rate) * mo.days * seasonFor(summary, sku.category, mo)
   const u = resolveUplift(sku, summary, uplift)
   const noLift = u.from === 'lastpush' && u.x <= NO_LIFT_X   // measured last push did not lift sales: with-push = base

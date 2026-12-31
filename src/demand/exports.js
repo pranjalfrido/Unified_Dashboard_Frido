@@ -3,6 +3,19 @@
 const round = n => (n == null ? null : Math.round(n))
 const SRC_ORDER = { Import: 0, Domestic: 1, 'In-house': 2 }
 
+// r15: rate columns of every planning CSV: rate type used, window (7/15/30 + dates), the rate, custom yes/no.
+const RATE_LABEL = { forecast: 'Forecast', now: 'Now', normal: 'Normal', best: 'Best', custom: 'Custom' }
+export function rateColumns(r) {
+  const w = r.rateWindow
+  return {
+    'Rate type': RATE_LABEL[r.rateType] || RATE_LABEL[r.method] || '',
+    'Window': r.rateType === 'best' && w ? `${w.size}-day${r.rateEst ? ' (est. from product)' : ''}` : '',
+    'Window dates': r.rateType === 'best' && w?.start ? `${w.start} to ${w.end}` : '',
+    'Rate (units/day)': r.rate == null ? '' : Math.round(r.rate * 100) / 100,
+    'Custom rate': r.rateCustom ? 'Yes' : 'No',
+  }
+}
+
 // edits = { [sku]: { qty } } (buyer-typed quantity wins over the computed one). Rows with qty 0 are left out.
 // Privacy: no cost columns for anyone.
 export function poDraftRows(rows, edits = {}) {
@@ -14,7 +27,7 @@ export function poDraftRows(rows, edits = {}) {
     const cartons = r.carton > 1 ? Math.ceil(qty / r.carton) : null
     const row = {
       Source: r.source, Vendor: r.vendor || '(no vendor)', SKU: r.sku, Product: r.name, Status: r.status, 'Order by': r.orderBy || '',
-      'Lead time (days)': r.lt, 'Carton qty': r.carton ?? '', Cartons: cartons ?? '', 'Order qty': qty, Edited: edits[r.sku]?.qty != null ? 'Yes' : '',
+      'Lead time (days)': r.lt, 'Carton qty': r.carton ?? '', Cartons: cartons ?? '', 'Order qty': qty, Edited: edits[r.sku]?.qty != null ? 'Yes' : '', ...rateColumns(r),
     }
     out.push(row)
   }

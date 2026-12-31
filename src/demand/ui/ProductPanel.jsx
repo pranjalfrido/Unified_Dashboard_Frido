@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { DpStyle, Info, TableSearch, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
+import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
 import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares, stockNote } from './diveHelpers.js'
 import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
 import * as DM from '../index.js'
@@ -10,10 +10,12 @@ import { productGrowthOf } from '../trends.js'
 
 const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
+import { BestHead, CustomRate, BestSub } from './rateUi.jsx'
+import { resolveSkuRate, defaultChoice, estW } from '../rateChoice.js'
 import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
 import ProductPage, { WhyMix } from './ProductPage.jsx'
-import { productOrderMix, expediteLine, mixHeading } from '../product.js'
+import { productOrderMix, skuActions, mixHeading } from '../product.js'
 import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
@@ -28,7 +30,7 @@ const CSS = `
 .dp-pnl-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .dp-pnl-h h2{margin:0;font-size:20px}.dp-pnl-h .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .dp-x{border:1px solid var(--ln);background:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
-.dp-rc{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.dp.phone .dp-rc{grid-template-columns:repeat(2,1fr)}
+.dp-rc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.dp.phone .dp-rc{grid-template-columns:repeat(2,1fr)}
 .dp-rcard{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;min-width:0}
 .dp-rcard.on{border:2px solid var(--g);background:#f4f9f6;padding:9px 11px}
 .dp-rcard .t{font-size:11.5px;color:var(--mu);display:flex;align-items:center}.dp-rcard .v{font-size:20px;font-weight:700;margin:2px 0}.dp-rcard .s{font-size:11px;color:var(--mu);line-height:1.35}
@@ -128,7 +130,9 @@ function Body({ d, p, phone }) {
   const vSearch = <TableSearch value={vq} onChange={setVq} shown={vRows.length} total={vAll.length} label="Search variants" placeholder="Search SKU, colour, size" />
   const cost = d.access?.cost
   const method = row.method
-  const rc = sku.rates || {}
+  const ch = d.rateChoice || defaultChoice()
+  const rc = { ...(sku.rates || {}), best: resolveSkuRate(sku, { ...ch, method: 'best' }, { summary }).rate }   // r15: Best = this SKU's own window at the page-wide window
+  const customSku = ch.custom?.sku?.[sku.sku] != null, customProd = ch.custom?.product?.[key] != null
   const rawLines = row.rate * (row.lt + row.review)
   const safetyLine = row.rate * row.targetDoi - rawLines
   const avail = row.stock + row.putaway + row.openPo
@@ -139,12 +143,13 @@ function Body({ d, p, phone }) {
   const gbProd = { likeForLike: { last30: pg.lfl.last30, lastQuarter: pg.lfl.lastQuarter }, total: { last30: pg.total.last30, lastQuarter: pg.total.lastQuarter } }
   const noCost = row.orderCost == null && row.orderQty > 0
   const addPo = () => { if (d.setQtyEdit) { d.setQtyEdit(row.sku, row.orderQty); setMsg(`${row.orderQty} units of ${sku.sku} added to the PO draft.`) } }
-  const ch = splitShares(hist?.channels90 || sku.channels90), wh = splitShares(hist?.warehouses || sku.stockByWh)
+  const chn = splitShares(hist?.channels90 || sku.channels90), wh = splitShares(hist?.warehouses || sku.stockByWh)
   const grn = hist?.lastGrn || (sku.lastGrn ? { date: sku.lastGrn, qty: sku.lastGrnQty } : null)
   const wiLine = (label, qty, extra) => <div className="dp-ml"><span>{label}</span><b>{qty == null ? '–' : <>{n0(qty)} <span className="dp-mut" style={{ fontWeight: 400, fontSize: 11 }}>order qty</span></>}{extra}</b></div>
   const delta = (q) => (q == null || wi == null ? null : <span className={q - wi.base <= 0 ? 'dp-good' : 'dp-bad'} style={{ marginLeft: 6, fontWeight: 400, fontSize: 11 }}>{q - wi.base >= 0 ? '+' : '−'}{n0(Math.abs(q - wi.base))}</span>)
   return (
     <>
+      <PlanningLine d={d} />
       <div className="dp-pnl-h" style={phone ? { display: 'none' } : undefined}>
         <div>
           <h2>{p.name}</h2>
@@ -166,10 +171,10 @@ function Body({ d, p, phone }) {
       <div className="dp-rc">
         <RateCard title="Now" v={n1(rc.now)} on={method === 'now'} info={INFO2.dvNow + stockNote(summary)} sub="last 30 in-stock days" />
         <RateCard title="Normal" v={n1(rc.normal)} on={method === 'normal'} info={INFO2.dvNormal + stockNote(summary)} sub="typical in-stock day, spikes trimmed" />
-        <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest + stockNote(summary)} sub="strong 30-day rate, last 12 months" />
-        {rc.peak > 0 && <RateCard title="Peak" v={n1(rc.peak)} on={false} info={INFO2.dvPeak} sub={sku.best?.peak ? `reference only · ${dateShort(sku.best.peak.start)}–${dateShort(sku.best.peak.end)}` : 'reference only'} />}
+        <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest + stockNote(summary)} sub={<BestSub entry={sku} choice={ch} est={estW(sku, ch.window)} />} extra={<BestHead d={d} />} />
         <RateCard title="Forecast" v={n1(rc.forecast)} on={method === 'forecast'} info={INFO2.dvForecast} sub={`range ${n1(rc.forecastLow)}–${n1(rc.forecastHigh)}`} />
-        <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={row.marketingPush ? <>used for ordering (marketing push{row.marketingOverridden ? ', overridden' : ''})<br /><MarketingTag row={row} month={mkMonth} /></> : `used for ordering (${method})`} />
+        <RateCard title="Custom" v={customSku ? n1(ch.custom.sku[sku.sku]) : customProd ? n1(row.rate) : '–'} on={customSku || customProd} info="Type your own average sale per day. Product = spread over its variants by sales share; this variant = this one only." sub={<><div className="dp-mut" style={{ fontSize: 10.5 }}>Product (all variants)</div><CustomRate d={d} scope="product" id={key} shown={p.rows.reduce((a, r) => a + (r.rate || 0), 0)} testid="panel-custom-product" /><div className="dp-mut" style={{ fontSize: 10.5, marginTop: 4 }}>This variant only</div><CustomRate d={d} scope="sku" id={sku.sku} shown={row.rate} testid="panel-custom-sku" /></>} />
+        <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={row.marketingPush ? <>used for ordering (marketing push{row.marketingOverridden ? ', overridden' : ''})<br /><MarketingTag row={row} month={mkMonth} /></> : row.rateCustom ? 'used for ordering (Custom (your rate))' : row.rateType === 'best' ? `used for ordering (Best ${row.rateWindow?.size ?? ch.window}-day${row.rateEst ? ', est. from product' : ''})` : `used for ordering (${method})`} />
       </div>
       <section className="dp-card" aria-label="Growth">
         <div className="dp-ct"><div><h3>Growth vs last year</h3><Info text={`${INFO2.dvGrowth} Growth here is for the whole product (all variants added together), not for one variant. Like-for-like = the same SKUs sold in both years; total also counts new SKUs.`} label="About growth" /><span className="s">whole product · demand per in-stock day · last 30 days</span></div></div>
@@ -241,20 +246,20 @@ function Body({ d, p, phone }) {
                 <div><span className="k">Inbound</span>{n0(r.openPo)}{r.openPo > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> · {r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</span>}</div>
               </div>
               {r.inboundGapDays > 0 && <div className="dp-bad" style={{ fontSize: 11.5 }}>Runs out {n0(r.inboundGapDays)} days before the inbound arrives.</div>}
-              {r.expedite && <div className="dp-bad" data-testid="pp-expedite" style={{ fontSize: 12, fontWeight: 700 }}>{expediteLine(r, dateShort)}</div>}
+              <ActionLines lines={skuActions(r, dateShort)} testid="pp-expedite" size={12} />
               {admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11.5 }}><MutedTag>Blocked {n0(r.blockedStock)}</MutedTag><Info text={BLOCKED_INFO} label="About blocked stock" /></div>}
             </div>) })}
         </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Inbound</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
           {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
             <tr key={r.sku}><td className="vl"><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
-              <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td><td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}{r.expedite && <div style={{ fontSize: 11, fontWeight: 700 }} data-testid="pp-expedite">{expediteLine(r, dateShort)}</div>}{admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11 }}>Blocked {n0(r.blockedStock)}<Info text={BLOCKED_INFO} label="About blocked stock" /></div>}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
+              <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td><td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}<ActionLines lines={skuActions(r, dateShort)} testid="pp-expedite" size={11} />{admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11 }}>Blocked {n0(r.blockedStock)}<Info text={BLOCKED_INFO} label="About blocked stock" /></div>}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
         </tbody></table></div>}
       </section>
 
       <div className="dp-two">
         <section className="dp-card">
           <div className="dp-ct"><div><h3>Channels, last 90 days</h3><Info text={INFO2.dvSplit} label="About the split" /></div></div>
-          {loading && !ch.length ? <Skel h={40} /> : ch.map(c => <div className="dp-ml" key={c.k}><span>{c.k}</span><b>{Math.round(c.pct * 100)}% · {n0(c.v)}</b></div>)}
+          {loading && !chn.length ? <Skel h={40} /> : chn.map(c => <div className="dp-ml" key={c.k}><span>{c.k}</span><b>{Math.round(c.pct * 100)}% · {n0(c.v)}</b></div>)}
         </section>
         <section className="dp-card">
           <div className="dp-ct"><div><h3>Warehouses and last GRN</h3><Info text={INFO2.dvGrn} label="About warehouses and GRN" /></div></div>

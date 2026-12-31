@@ -45,12 +45,16 @@ describe('Now / Normal / Best', () => {
     const days = mkDays(20, i => (i % 2 ? { stock: 0, units: 4 } : { stock: 9, units: 4 }))
     expect(normalRate(days, { normalDays: 90, trimPct: 0 })).toBe(4)
   })
-  it('Best = 80th percentile of 15-day in-stock windows in the last 12 months', () => {
+  it('Best 30-day = highest qualifying 30-day window (units / in-stock days)', () => {
     const days = mkDays(60, i => ({ stock: 9, units: i < 30 ? 2 : 10 }))
     const b = bestRate(days)
-    expect(b.windows).toBe(46)
-    expect(b.rate).toBeGreaterThan(2); expect(b.rate).toBeLessThanOrEqual(10)
-    expect(b.rate).toBeCloseTo(percentile(Array.from({ length: 46 }, (_, i) => days.slice(i, i + 15).reduce((a, d) => a + d.units, 0) / 15), 0.8))
+    expect(b.rate).toBeCloseTo(10, 5); expect(b.start).toBe(days[30].date); expect(b.days).toBe(30)
+  })
+  it('a window needs enough in-stock days; out-of-stock days do not dilute the rate', () => {
+    const days = mkDays(30, i => (i < 12 ? { stock: 0, units: 0 } : { stock: 9, units: 6 }))
+    expect(bestWindow(days, 30).rate).toBe(0)   // 18 in-stock days < 20: not qualifying
+    const d2 = mkDays(30, i => (i < 6 ? { stock: 0, units: 0 } : { stock: 9, units: 6 }))
+    expect(bestWindow(d2, 30).rate).toBeCloseTo(6, 5)   // 24 in-stock days: units 144 / 24
   })
   it('Best respects the 365 day lookback', () => {
     const days = mkDays(500, i => ({ stock: 9, units: i < 100 ? 50 : 3 }))

@@ -2,6 +2,13 @@
 // Used by tests and offline UI dev. asOf 2026-12-30.
 const AS_OF = '2026-12-30'
 
+// r15 payload shape: best window per size {d7,d15,d30:{rate,start,end,days}}; rates.best = the 30-day one
+const bw = (b, f) => ({
+  d7: { rate: b * 1.3 * f, start: '2026-10-05', end: '2026-10-11', days: 7 },
+  d15: { rate: b * 1.15 * f, start: '2026-10-01', end: '2026-10-15', days: 15 },
+  d30: { rate: b * f, start: '2026-09-25', end: '2026-10-24', days: 30 },
+})
+
 function mk(o) {
   const normal = o.normal ?? 0
   const now = o.now ?? normal
@@ -27,6 +34,7 @@ function mk(o) {
       w15: { rate: rates.best, start: '2026-10-01', end: '2026-10-15', adSpend: 80000 },
       w30: { rate: rates.best * 0.92, start: '2026-09-25', end: '2026-10-24', adSpend: 150000 },
     },
+    bestW: bw(rates.best, 1), bestWx: bw(rates.best, 0.9), bestEst: !!o.bestEst,
     sigma: o.sigma ?? normal * 0.6,
     abc: o.abc ?? 'B', xyz: o.xyz ?? 'X', rev12m: o.rev12m ?? Math.round(normal * 365 * asp),
     lifecycle: o.lifecycle ?? 'Stable', why: o.why ?? null,
@@ -160,6 +168,7 @@ skus.forEach((s, i) => {
   if (!p) { p = { key: s.product, name: s.subCategory, category: s.category, subCategory: s.subCategory, source: s.source, skuIdx: [] }; seen.set(s.product, p); products.push(p) }
   p.skuIdx.push(i)
 })
+for (const p of products) { const b = p.skuIdx.reduce((a, i) => a + skus[i].rates.best, 0); p.bestW = bw(b, 1); p.bestWx = bw(b, 0.9) }
 
 const mo = arr => arr
 export const fixtureSummary = {

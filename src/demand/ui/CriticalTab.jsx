@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { orderCalendar, RULES, coverText, backlogText, poDraftRows } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { Card, Table, TableSearch, ProductLink, SourceChip, cleanName, StatusPill, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
+import { ActionLines, Card, Table, TableSearch, ProductLink, SourceChip, cleanName, StatusPill, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
 import { KPI_INFO, COL_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
 import { ProductCard, StatusChip, CardList, useRegisterExport, InvestigateChip } from './phoneUi.jsx'
@@ -13,7 +13,7 @@ import { skuLabel, stockoutRows, CAL_TITLE, CAL_INFO, searchFilter, productField
 
 const SRCS = ['Import', 'Domestic', 'In-house']
 const expLine = rows => productExpedite(rows, dateShort)?.text || null   // r13: Critical only because the inbound is late (order 0)
-const Exp = ({ rows }) => { const t = expLine(rows); return t ? <div className="dp-bad" data-testid="cr-expedite" style={{ fontSize: 11.5, fontWeight: 700 }}>{t}</div> : null }
+const Exp = ({ rows }) => <ActionLines lines={productExpedite(rows, dateShort)?.actions} testid="cr-expedite" />   // r15: both actions when the product also gets an order
 
 function CalendarChart({ cal, sel, onSel }) {
   const [ref, { w, h }] = useBoxSize({ w: 900, h: 220 })
@@ -152,7 +152,7 @@ export default function CriticalTab({ d, phone, marketing }) {
           cols={[
             { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <span><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink><InvestigateChip chip={{ text: 'Investigate', title: INVESTIGATE_TEXT }} /></span> },
             { h: 'Now', w: '76px', align: 'r', info: COL_INFO.now, render: r => n1(r.rates.now) },
-            { h: 'Best (12 mo)', w: '100px', align: 'r', render: r => n1(r.rates.best) },
+            { h: 'Best 30-day (12 mo)', w: '100px', align: 'r', render: r => n1(r.rates.best) },
             { h: 'In stock', w: '100px', align: 'r', render: r => `${n0(r.inStockDays30)} of 30 d` },
             { h: 'Stock', w: '80px', align: 'r', info: COL_INFO.stock, render: r => n0(r.stock) },
           ]}
