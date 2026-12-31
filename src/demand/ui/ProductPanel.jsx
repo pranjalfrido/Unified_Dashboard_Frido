@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
+import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, TableFoot, PAGE, NameCell, OrderByText, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
 import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares, stockNote } from './diveHelpers.js'
 import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
 import * as DM from '../index.js'
@@ -88,6 +88,7 @@ function Body({ d, p, phone }) {
   const primary = useMemo(() => [...(live.length ? live : skus)].sort((a, b) => (d.plan?.bySku?.[b.sku]?.orderQty || 0) - (d.plan?.bySku?.[a.sku]?.orderQty || 0) || (b.rev12m || 0) - (a.rev12m || 0))[0], [live, skus, d.plan])
   const [selSku, setSelSku] = useState(null)
   const [vq, setVq] = useState('')
+  const [vmore, setVmore] = useState(PAGE)
   const sku = skus.find(s => s.sku === selSku) || primary
   const row = d.plan?.bySku?.[sku?.sku]
   const [res, setRes] = useState({ key: null, h: null, err: null })
@@ -202,7 +203,7 @@ function Body({ d, p, phone }) {
           {row.gapDays > 0 && <div className="dp-ml"><span>₹ lost in gap<Info text={INFO2.dvGapLoss} /></span><b className="dp-bad">{inrShort(row.gapLoss)}</b></div>}
           <div className="dp-ml"><span>Cover now<Info text={INFO2.dvBacklog} /></span><b>{coverText(row)}{backlogText(row) && <span className="dp-bad" style={{ fontWeight: 500, marginLeft: 6 }}>{backlogText(row)}</span>}</b></div>
           <div className="dp-ml"><span>Runs out<Info text={INFO2.dvRunsOut} /></span><b>{row.runsOutDate ? dateShort(row.runsOutDate) : '–'}</b></div>
-          <div className="dp-ml"><span>Order by<Info text={INFO2.dvOrderBy} /></span><b className={row.overdue ? 'dp-bad' : ''}>{row.overdue ? <><StatusPill status="Overdue" /><Info text={INFO2.dvOverdue} /></> : row.orderBy ? dateShort(row.orderBy) : '–'}</b></div>
+          <div className="dp-ml"><span>Order by<Info text={INFO2.dvOrderBy} /></span><b>{row.overdue && !row.orderBy ? <StatusPill status="Overdue" /> : <OrderByText date={row.orderBy} today={d.today} overdue={row.overdue} />}{row.overdue && <Info text={INFO2.dvOverdue} />}</b></div>
           {row.flags.length > 0 && <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 6 }}>{row.flags.join(' · ')}</div>}
           <div className="dp-vbtn" style={{ marginTop: 'auto', paddingTop: 12 }}>
             <button type="button" className="dp-btn" onClick={() => setEdit(v => !v)} aria-expanded={edit}>Edit inputs</button>
@@ -250,10 +251,10 @@ function Body({ d, p, phone }) {
               {admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11.5 }}><MutedTag>Blocked {n0(r.blockedStock)}</MutedTag><Info text={BLOCKED_INFO} label="About blocked stock" /></div>}
             </div>) })}
         </div> : <div className="dp-vwrap"><table className="dp-vt"><thead><tr><th>SKU</th><th>Stock</th><th>Cover</th><th>Normal/day</th><th>Order qty</th><th>Inbound</th><th>Gap</th><th className="l">Status</th></tr></thead><tbody>
-          {vRows.map(r => { const s = skus.find(x => x.sku === r.sku); return (
-            <tr key={r.sku}><td className="vl"><b>{r.sku}</b><CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} compact /></div>}</td><td>{n0(r.stock)}</td>
+          {vRows.slice(0, vmore).map(r => { const s = skus.find(x => x.sku === r.sku); return (
+            <tr key={r.sku}><td className="vl"><NameCell name={<b>{r.sku}</b>}><CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <MarketingTag row={r} month={mkMonth} compact />}</NameCell></td><td>{n0(r.stock)}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td><td>{n1(s?.rates?.normal)}</td><td>{n0(r.orderQty)}{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td><td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td><td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}<ActionLines lines={skuActions(r, dateShort)} testid="pp-expedite" size={11} />{admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11 }}>Blocked {n0(r.blockedStock)}<Info text={BLOCKED_INFO} label="About blocked stock" /></div>}</td><td className="l"><StatusPill status={r.status} /></td></tr>) })}
-        </tbody></table></div>}
+        </tbody></table>{vRows.length > PAGE && <TableFoot shown={Math.min(vmore, vRows.length)} total={vRows.length} onMore={() => setVmore(m => m + PAGE)} />}</div>}
       </section>
 
       <div className="dp-two">

@@ -29,7 +29,7 @@ describe('r8 B phone', () => {
   it('Kpi: every Summary tile has an ⓘ that opens a sheet, and a one-line hint', async () => {
     const m = await run('summary', true)
     const tiles = [...m.div.querySelectorAll('.dp-kpi')]
-    expect(tiles.length).toBe(7)   // r14: + Investigate tile
+    expect(tiles.length).toBe(6)   // r14: + Investigate tile; r16: Forecast tile removed
     for (const t of tiles) { expect(t.querySelector('.dp-kpi-i')).toBeTruthy(); expect(t.querySelector('.hint')?.textContent.length).toBeGreaterThan(5) }
     expect(m.div.textContent).toContain('products that run out before new stock can arrive')
     await click(tiles[0].querySelector('.dp-kpi-i'))
