@@ -1,72 +1,72 @@
 {
- "generatedAt": "2026-12-31T16:33:19.398Z",
+ "generatedAt": "2026-12-31T17:32:40.260Z",
  "files": {
   "inv-data-7d.json": {
-   "asOf": "2026-12-31T16:18:53.664Z",
+   "asOf": "2026-12-31T17:18:45.993Z",
    "d2cUnits365AsOf": "2026-12-30T21:18:34.680Z",
    "bestWindowAsOf": "2026-12-30T21:18:47.801Z",
    "lastSnapshotUpdated": "2026-12-31T15:44:53.823Z"
   },
   "inv-data-15d.json": {
-   "asOf": "2026-12-31T16:18:54.316Z",
+   "asOf": "2026-12-31T17:18:46.622Z",
    "d2cUnits365AsOf": "2026-12-30T21:18:34.680Z",
    "bestWindowAsOf": "2026-12-30T21:18:47.801Z",
    "lastSnapshotUpdated": "2026-12-31T15:44:53.823Z"
   },
   "inv-data-30d.json": {
-   "asOf": "2026-12-31T16:18:54.960Z",
+   "asOf": "2026-12-31T17:18:47.279Z",
    "d2cUnits365AsOf": "2026-12-30T21:18:34.680Z",
    "bestWindowAsOf": "2026-12-30T21:18:47.801Z",
    "lastSnapshotUpdated": "2026-12-31T15:44:53.823Z"
   },
   "sales-alloc-data.json": {
-   "asOf": "2026-12-31T16:22:03.977Z"
+   "asOf": "2026-12-31T17:21:34.136Z"
   },
   "inward-data.json": {
-   "asOf": "2026-12-31T16:22:25.575Z"
+   "asOf": "2026-12-31T17:21:55.256Z"
   },
   "logistics-data.json": {
-   "asOf": "2026-12-31T16:22:34.329Z"
+   "asOf": "2026-12-31T17:22:06.109Z"
   },
   "logistics-data-cod.json": {
-   "asOf": "2026-12-31T16:22:34.355Z"
+   "asOf": "2026-12-31T17:22:06.132Z"
   },
   "logistics-data-prepaid.json": {
-   "asOf": "2026-12-31T16:22:34.366Z"
+   "asOf": "2026-12-31T17:22:06.142Z"
   },
   "logistics-data-forward.json": {
-   "asOf": "2026-12-31T16:22:34.386Z"
+   "asOf": "2026-12-31T17:22:06.162Z"
   },
   "logistics-data-reverse.json": {
-   "asOf": "2026-12-31T16:22:34.405Z"
+   "asOf": "2026-12-31T17:22:06.177Z"
   },
   "logistics-cost-data.json": {
-   "asOf": "2026-12-31T16:27:15.246Z",
+   "asOf": "2026-12-31T17:26:40.142Z",
    "heavyAsOf": "2026-12-24T21:34:05.333Z"
   },
   "ads-data.json": {
-   "asOf": "2026-12-31T16:27:28.781Z"
+   "asOf": "2026-12-31T17:26:52.171Z"
   },
   "pnl-data.json": {
-   "asOf": "2026-12-31T16:27:51.325Z"
+   "asOf": "2026-12-31T17:27:13.808Z"
   },
   "pnl-data-lastmonth.json": {
-   "asOf": "2026-12-31T16:28:14.431Z"
+   "asOf": "2026-12-31T17:27:37.188Z"
   },
   "sales-data.json": {
-   "asOf": "2026-12-31T16:27:51.325Z"
+   "asOf": "2026-12-31T17:27:13.808Z"
   },
   "sales-data-lastmonth.json": {
-   "asOf": "2026-12-31T16:28:14.431Z"
+   "asOf": "2026-12-31T17:27:37.188Z"
   },
   "sales-data-noads.json": {
-   "asOf": "2026-12-31T16:27:51.325Z"
+   "asOf": "2026-12-31T17:27:13.808Z"
   },
   "sales-data-lastmonth-noads.json": {
-   "asOf": "2026-12-31T16:28:14.431Z"
+   "asOf": "2026-12-31T17:27:37.188Z"
   },
   "alerts-data.json": {
-   "generatedAt": "2026-12-31T16:22:52.387Z"
+   "generatedAt": "2026-12-31T17:22:24.182Z"
   },
   "alerts-phase2.json": {
    "generatedAt": "2026-12-30T21:22:23.852Z",
@@ -74,30 +74,30 @@
    "targetsComputedAt": "2026-12-26T21:22:45.089Z"
   },
   "customer-data.json": {
-   "asOf": "2026-12-31T16:22:40.356Z"
+   "asOf": "2026-12-31T17:22:12.091Z"
   },
   "return-analysis-data.json": {
-   "asOf": "2026-12-31T16:22:48.328Z"
+   "asOf": "2026-12-31T17:22:20.447Z"
   },
   "oos-data.json": {
-   "asOf": "2026-12-31T16:22:52.195Z",
-   "views.{}.generatedAt": "2026-12-31T16:22:52.194Z"
+   "asOf": "2026-12-31T17:22:24.023Z",
+   "views.{}.generatedAt": "2026-12-31T17:22:24.023Z"
   },
   "logistics-data-forward-cod.json": {
-   "asOf": "2026-12-31T16:22:34.413Z"
+   "asOf": "2026-12-31T17:22:06.184Z"
   },
   "logistics-data-forward-prepaid.json": {
-   "asOf": "2026-12-31T16:22:34.424Z"
+   "asOf": "2026-12-31T17:22:06.194Z"
   },
   "logistics-data-reverse-cod.json": {
-   "asOf": "2026-12-31T16:22:34.440Z"
+   "asOf": "2026-12-31T17:22:06.216Z"
   },
   "logistics-data-reverse-prepaid.json": {
-   "asOf": "2026-12-31T16:22:34.440Z"
+   "asOf": "2026-12-31T17:22:06.219Z"
   },
   "actions-summary.json": {
-   "asOf": "2026-12-31T16:27:51.325Z",
-   "generatedAt": "2026-12-31T16:33:17.796Z"
+   "asOf": "2026-12-31T17:27:13.808Z",
+   "generatedAt": "2026-12-31T17:32:38.574Z"
   }
  }
 }
