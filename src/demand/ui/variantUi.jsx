@@ -2,7 +2,7 @@
 // Variant balance building blocks shared by the Variant balance tab and the deep-dive section.
 import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { suggestPrices, priceListRows, BELOW_FLOOR_TEXT, RULES, daysText, groupVariantRows, costLabel, coverText, backlogText, skuLabel } from '../index.js'
+import { suggestPrices, priceListRows, BELOW_FLOOR_TEXT, RULES, daysText, coverDaysText, groupVariantRows, costLabel, coverText, backlogText, skuLabel } from '../index.js'
 import { marginAfterStatus } from '../variants.js'
 import { exportCSV } from '../../utils.js'
 import { Info, Pill, TableSearch, STATUS_COL, DpStyle, n0, n1, inrShort, inrUnit, pctText } from './kit.jsx'
@@ -128,11 +128,11 @@ export function effectText(r, margin = true) {
   if (r.belowFloor) return BELOW_FLOOR_TEXT
   if (r.role === 'fast') {
     if (r.stock <= 0) return r.note || 'Out of stock: restock (add to PO)'
-    if (r.changed) return `cover ${n0(r.coverBefore)} → ${n0(r.coverAfter)} days, add to PO`
+    if (r.changed) return `cover ${coverDaysText(r.coverBefore)} → ${coverDaysText(r.coverAfter)}, add to PO`
     return r.note || 'Add to PO'
   }
   if (r.role === 'slow') {
-    if (r.changed && r.daysToClear != null) return `clears in ~${daysText(r.daysToClear)}${r.coverBefore != null ? ` (was ${n0(r.coverBefore)})` : ''}`
+    if (r.changed && r.daysToClear != null) return `clears in ~${daysText(r.daysToClear)}${r.coverBefore != null ? ` (was ${coverDaysText(r.coverBefore)})` : ''}`
     return r.note || '–'
   }
   return r.note || '–'

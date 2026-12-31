@@ -124,7 +124,7 @@ describe('Trends KPI strip and heatmap (round 7)', () => {
   it('shows exactly 8 tiles with the spec labels, each with an info button and a period', async () => {
     const t = await mount(h(TrendsTab, { d: dFor(S), phone: false }))
     const tiles = [...t.div.querySelectorAll('[data-testid="trends-kpis"] .dp-kpi')]
-    expect(tiles.map(x => x.querySelector('.l').textContent.replace(/i$/, '').trim())).toEqual(['Units sold YoY', 'Revenue YoY (gross)', 'Demand YoY like-for-like', 'Demand YoY total', 'Last 30 days (LFL)', 'Last quarter (LFL)', 'Avg monthly growth', 'Days in stock (last 90)'])
+    expect(tiles.map(x => x.querySelector('.l').textContent.replace(/i$/, '').trim())).toEqual(['Units sold YoY', 'Revenue YoY', 'Demand YoY (LFL)', 'Demand YoY (all)', 'Last 30 d (LFL)', 'Last qtr (LFL)', 'Monthly growth', 'In stock (90 d)'])
     for (const x of tiles) { expect(x.querySelector('button')).not.toBeNull(); expect(x.querySelector('.sb').textContent.length).toBeGreaterThan(5) }
     expect(tiles[0].textContent).toContain('prior 12 months')
     t.root.unmount()

@@ -68,7 +68,9 @@ export function resolveSkuRate(sku, choice, ctx = {}, override = {}) {
   const fb = r.forecast ?? r.normal ?? 0
   const ownCustom = okNum(override.customRate ?? c.custom?.sku?.[sku?.sku])
   const prodCustom = okNum(override.customTotal ?? c.custom?.product?.[sku?.product])
-  const method = override.method || (ownCustom != null || prodCustom != null ? 'custom' : c.method) || DEFAULT_METHOD
+  // r17: an unknown saved / URL method (old build, typo) falls back to Forecast instead of reading a rate that does not exist
+  let method = override.method || (ownCustom != null || prodCustom != null ? 'custom' : c.method) || DEFAULT_METHOD
+  if (!RATE_METHODS.includes(method)) method = DEFAULT_METHOD
   if (method === 'custom') {
     if (ownCustom != null) return { rate: ownCustom, type: 'custom', window: null, custom: true, estFromProduct: false }
     if (prodCustom != null) { const share = ctx.share ?? skuShare(ctx.summary, sku); return { rate: prodCustom * share, type: 'custom', window: null, custom: true, estFromProduct: false } }
@@ -106,6 +108,13 @@ export function withChoice(controls, choice) {
   for (const [k, v] of Object.entries(ch.custom?.sku || {})) ov[k] = { ...(ov[k] || {}), method: 'custom', customRate: okNum(v) }
   return { ...next, productOverrides: po, overrides: ov }
 }
+// r17: anything unknown in a saved choice (old session, other build) becomes the default: method -> Forecast, window -> 30, exclude-sale -> off, custom rates -> numbers only.
+export function cleanChoice(c) {
+  const d = defaultChoice()
+  if (!c || typeof c !== 'object') return d
+  const nums = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, okNum(v)]).filter(([, v]) => v != null))
+  return { method: RATE_METHODS.includes(c.method) ? c.method : d.method, window: okWin(c.window), excludeSale: c.excludeSale === true, custom: { product: nums(c.custom?.product), sku: nums(c.custom?.sku) } }
+}
 export const resetChoice = controls => withChoice(controls, defaultChoice())
 
 // ── URL (?rm=best&bw=15&xs=1; default values are left out) and same-day session storage ──
@@ -139,6 +148,7 @@ export function saveChoice(choice, today, storage = typeof sessionStorage !== 'u
 export function loadChoice(today, search, storage = typeof sessionStorage !== 'undefined' ? sessionStorage : null) {
   let saved = null
   try { const j = JSON.parse(storage?.getItem(SKEY) || 'null'); if (j && j.date === today && j.choice) saved = j.choice; else if (j) storage?.removeItem(SKEY) } catch { /* ignore */ }
+  if (saved) saved = cleanChoice(saved)
   const base = { ...defaultChoice(), ...(saved || {}), custom: { product: { ...(saved?.custom?.product || {}) }, sku: { ...(saved?.custom?.sku || {}) } } }
   const q = new URLSearchParams(search ?? (typeof window !== 'undefined' ? window.location.search : ''))
   if (q.has('rm') || q.has('bw') || q.has('xs')) { const u = parseChoiceFromUrl('?' + q.toString()); return { ...base, method: q.has('rm') ? u.method : base.method, window: q.has('bw') ? u.window : base.window, excludeSale: q.has('xs') ? u.excludeSale : base.excludeSale } }

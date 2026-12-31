@@ -1,4 +1,4 @@
-// View 4: Supply vs demand. Supply-limited -> Supply team; demand-limited -> Marketing/Category (Best vs Now, last ad push).
+// View 4: Supply vs demand. Supply-limited -> Supply team; demand-limited -> Marketing/Category (Normal vs Now, last ad push).
 import { useState } from 'react'
 import { supplyDemandLists } from '../index.js'
 import { supplyDemandView } from '../choiceRates.js'
@@ -11,7 +11,7 @@ import { supplyDemandRows, searchFilter, skuFields } from './plannerModel.js'
 export default function SupplyDemandTab({ d, phone }) {
   const { plan, summary } = d
   const choice = d.rateChoice
-  const cmp = `Best ${choice?.window || 30}d`   // comparison column: Best at the selected window (a typed custom rate replaces it on that SKU)
+  const cmp = 'Normal'   // one basis for "below normal" everywhere (Summary uses the same Normal)
   const [qS, setQS] = useState('')
   const [qD, setQD] = useState('')
   const lists = useLazyCompute(() => (choice ? supplyDemandView(supplyDemandLists(plan.rows, summary), summary, plan, choice) : supplyDemandLists(plan.rows, summary)), [plan, summary, choice])
@@ -25,7 +25,7 @@ export default function SupplyDemandTab({ d, phone }) {
   const search = (q, setQ, shown, total, label) => <TableSearch value={q} onChange={setQ} shown={shown} total={total} label={label} />
   const wrap = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', whiteSpace: 'normal', lineHeight: 1.2, fontSize: 12 }
   const nameCell = r => <span title={r.label} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><ProductLink d={d} k={r.product}>{r.label}</ProductLink></span>
-  const tgt = r => (r.targetCustom ? `${n1(r.target ?? r.normal)} (yours)` : n1(r.target ?? r.normal))
+  const tgt = r => n1(r.target ?? r.normal)
   const card = (r, bad) => <ProductCard name={r.label} meta={r.reason} chip={<b className={bad ? 'dp-bad' : ''}>{inrShort(r.lost)}</b>} onOpen={() => d.openProduct(r.product)}
     boxes={[[`${cmp} / day`, tgt(r)], ['Now / day', n1(r.now)], [bad ? '₹ at risk' : `₹ below ${cmp}`, inrShort(r.lost), bad ? 'bad' : '']]} />
   return (

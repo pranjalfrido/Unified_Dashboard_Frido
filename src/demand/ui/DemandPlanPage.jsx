@@ -1,5 +1,6 @@
 // Inventory > Demand planning: header, 8 tabs, product deep-dive mount. Tabs get { d, phone }.
-import { lazy, Suspense, useMemo, useState, useCallback, useEffect, useRef } from 'react'
+import { Suspense, useMemo, useState, useCallback, useEffect, useRef } from 'react'
+import { lazyRetry } from '../../lazyRetry.js'
 import { useDemandPlan } from './useDemandPlan.js'
 import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx, Sheet, PlanningLine } from './kit.jsx'
 import { marketingTabs, defaultTab } from './marketingUi.jsx'
@@ -12,11 +13,11 @@ import SummaryTab from './SummaryTab.jsx'
 import OrderPlannerTab from './OrderPlannerTab.jsx'
 import CriticalTab from './CriticalTab.jsx'
 import SupplyDemandTab from './SupplyDemandTab.jsx'
-const TrendsTab = lazy(() => import('./TrendsTab.jsx'))
-const VariantBalanceTab = lazy(() => import('./VariantBalanceTab.jsx'))
-const SlowDeadTab = lazy(() => import('./SlowDeadTab.jsx'))
-const MarketingPlanTab = lazy(() => import('./MarketingPlanTab.jsx'))
-const ProductPanel = lazy(() => import('./ProductPanel.jsx'))
+const TrendsTab = lazyRetry(() => import('./TrendsTab.jsx'))
+const VariantBalanceTab = lazyRetry(() => import('./VariantBalanceTab.jsx'))
+const SlowDeadTab = lazyRetry(() => import('./SlowDeadTab.jsx'))
+const MarketingPlanTab = lazyRetry(() => import('./MarketingPlanTab.jsx'))
+const ProductPanel = lazyRetry(() => import('./ProductPanel.jsx'))
 
 const TABS = [
   ['summary', 'Summary', SummaryTab], ['planner', 'Order planner', OrderPlannerTab], ['critical', 'Critical & watch', CriticalTab],

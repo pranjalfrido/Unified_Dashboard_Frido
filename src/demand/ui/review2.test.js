@@ -36,12 +36,12 @@ describe('variant label and grouping', () => {
 })
 
 describe('days to clear', () => {
-  it('is a median (not a sum), weighted by revenue kept, and capped at 365+ days', () => {
+  it('is a median (not a sum), weighted by revenue kept, and capped at 1 yr+', () => {
     const evals = [{ daysToClear: 10, revenueKept: 100 }, { daysToClear: 400, revenueKept: 100 }, { daysToClear: 30, revenueKept: 100 }]
     expect(medianDaysToClear(evals)).toBe(30)
     expect(medianDaysToClear([{ daysToClear: 100, revenueKept: 1 }, { daysToClear: 900, revenueKept: 1000 }])).toBe(900)
     expect(medianDaysToClear([{ daysToClear: null }])).toBeNull()
-    expect(daysText(900)).toBe('365+ days')
+    expect(daysText(900)).toBe('1 yr+')
     expect(daysText(30)).toBe('30 days')
   })
 })
@@ -90,7 +90,7 @@ describe('rendered', () => {
     }
     const t = await mount(h(Probe, { tab: 'trends' }))
     expect(t.div.textContent).toContain('like-for-like')
-    expect(t.div.textContent).toContain('Demand YoY total')
+    expect(t.div.textContent).toContain('Demand YoY (all)')
     t.root.unmount()
     const v = await mount(h(Probe, { tab: 'vb' }))
     expect(v.div.textContent).toContain('(median)')

@@ -53,7 +53,7 @@ export default function SummaryTab({ d, phone, marketing }) {
   const open = bucket => { d.setPlannerFilter({ bucket }); d.goTab('planner') }
   const margin = !!d.access?.margin
   const orderNowValue = useMemo(() => (margin ? orderNowSalesValue(plan.rows) : null), [plan, margin])
-  const investigateN = useMemo(() => (summary.investigate?.n != null ? summary.investigate.n : investigateRows(summary.skus).length), [summary])
+  const investigateN = useMemo(() => investigateRows(summary.skus).length, [summary])   // r17: always the live rule (payload n was built with the old 1/day floor)
   const poSuspectN = useMemo(() => plan.rows.filter(r => r.poSuspect && !r.notForSale).length, [plan])
   const mk = marketing ?? d.marketing ?? d.controls?.marketing
   const ms = useMemo(() => {

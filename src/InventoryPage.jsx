@@ -1,4 +1,5 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Suspense } from 'react'
+import { lazyRetry } from './lazyRetry.js'
 import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
 import { createPortal } from 'react-dom'
 import { IC, getDefaultDates } from './inventory/theme.jsx'
@@ -19,7 +20,7 @@ import { authFetch } from './authFetch.js'
 import { loadDataFile } from './dataCache.js'
 import { demandAccess } from './demand/access.js'
 import { canOpenDemand, isMarketingOnly } from './demand/ui/marketingLink.js'
-const DemandPlanPage = lazy(() => import('./demand/ui/DemandPlanPage.jsx'))
+const DemandPlanPage = lazyRetry(() => import('./demand/ui/DemandPlanPage.jsx'))
 
 // Inventory Health's Avg Sale/DOI always use useEndpoint's default trailing-7-day window
 // (getDefaultDates()) — no visible date picker for that tab, so those numbers always read
