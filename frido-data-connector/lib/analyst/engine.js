@@ -11,6 +11,7 @@ import { channelLabel } from '../channels.js';
 import { formatRupees, indianInt } from '../format.js';
 import { calendar } from '../understand/time.js';
 import { LATE_POSTING } from '../salesGrid.js';
+import { analystDataOn, MORE_SUPPORTED, moreAnalysis } from './moreSeries.js';
 
 export const analystOn = (env = process.env) => env.NAVAI_ANALYST === '1';
 
@@ -264,7 +265,9 @@ export async function runAnalyst(question, { user, reading, today, providers = {
   const label = SERIES[fam]?.label || fam;
   const scopes = reading.channels || [];
   if (!maySeries(user, fam, { scopes })) return { refused: { area: SERIES[fam]?.area, text: NO_ACCESS(label) } };
-  if (!(SUPPORTED[fam] || []).includes(task)) return { declined: `${task} on ${fam} series is not built yet` };
+  // P&L / returns / logistics / tickets series (NAVAI_ANALYST_DATA=1 only; lib/analyst/moreSeries.js)
+  const more = analystDataOn() && (MORE_SUPPORTED[fam] || []).includes(task) && !(SUPPORTED[fam] || []).includes(task);
+  if (!more && !(SUPPORTED[fam] || []).includes(task)) return { declined: `${task} on ${fam} series is not built yet` };
   const key = `${accessKey(user)}::${today}::${question.toLowerCase().trim()}`;
   const hit = memo.get(key); if (hit && now - hit.at < 30 * 60000) return hit.out;
   const y = addDay(today, -1);
@@ -336,6 +339,11 @@ export async function runAnalyst(question, { user, reading, today, providers = {
     const st = await getSeries('stock', { start: start < '2026-10-20' ? '2026-10-20' : start, end, items }, { user, providers, now }); if (!st.ok) return fail(st);
     if (task === 'oos_days') res = oosDays(st.rows, { start, end, what });
     else res = trendOf(st.rows.map(r => ({ d: r.d, scope: null, units: +r.rtd || 0 })).reduce((acc, r) => { acc.push(r); return acc; }, []), { start: start < '2026-10-20' ? '2026-10-20' : start, end, by: 'units', keep: () => true, what: `Ready stock of ${what}` });
+  }
+  if (more && !res) {
+    const m = await moreAnalysis({ fam, task, question, reading, user, today, providers, now });
+    if (m.refused || m.declined) return m;
+    res = m; for (const u of m.used || []) used.add(u);
   }
   if (!res) return { declined: 'not built' };
   if (res.declined) return res;

@@ -53,14 +53,16 @@ export async function getSeries(id, args = {}, { user, providers = {}, now = Dat
   if (typeof fn !== 'function') return { ok: false, missing: 'not connected' };
   const key = `${accessKey(user)}::${id}::${JSON.stringify(args)}`;
   const hit = cache.get(key);
-  if (hit && now - hit.at < SERIES_TTL_MS) return { ok: true, rows: hit.rows, id, source: hit.source, cached: true };
+  if (hit && now - hit.at < SERIES_TTL_MS) return { ok: true, rows: hit.rows, id, source: hit.source, cached: true, ...(hit.denied ? { denied: hit.denied } : {}) };
   let got;
   try { got = await fn(args); } catch (e) { return { ok: false, missing: `read failed: ${String(e?.message || e).slice(0, 80)}` }; }
   const rows = (Array.isArray(got) ? got : got?.rows || []).slice(0, ROW_CAP);
   const source = got?.source || s.label;
-  cache.set(key, { at: now, rows, source });
+  // denied: parts of the series this person's tabs exclude (e.g. P&L channel tabs they can't open), never read
+  const denied = Array.isArray(got?.denied) && got.denied.length ? got.denied : null;
+  cache.set(key, { at: now, rows, source, denied });
   if (cache.size > 200) cache.delete(cache.keys().next().value);
-  return { ok: true, rows, id, source, cached: false };
+  return { ok: true, rows, id, source, cached: false, ...(denied ? { denied } : {}) };
 }
 
 // one line naming the tab that would add more ("Ads access would show if ad spend changed")

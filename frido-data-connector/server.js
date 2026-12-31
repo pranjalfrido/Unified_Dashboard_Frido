@@ -89,6 +89,8 @@ import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/p
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
 import { laneText } from './lib/understand/laneText.js';
 import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer } from './lib/answerChecker.js';
+import { analystDataOn, makeMoreProviders } from './lib/analyst/moreSeries.js';
+import { rowsFor as pnlRowsFor, channelValues as pnlChannelValues } from './lib/pnlProduct.js';
 import { understand } from './lib/understand/index.js';
 import { remember, recall, explainText, EXPLAIN_LAST } from './lib/explain.js';
 import { targetAnswer } from './lib/targets.js';
@@ -1030,6 +1032,13 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         fetchAds: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { rows: f.ads.adsDailyByCategory } : null; },
         catalog: cat,
       });
+      // P&L / returns / logistics / tickets series (NAVAI_ANALYST_DATA=1 only): the pages' own reads, each behind its tab check
+      if (analystDataOn()) Object.assign(providers, makeMoreProviders({
+        getSummary: (tab, start, end) => getPnlSummary(tab, start, end),
+        pnlTabs: sc => { const bq = authorizeToolCall(user, 'run_command', 'bigquery').ok; return Object.entries(PNL_TAB).filter(([ch, tab]) => tab && tab !== 'all' && (sc.length ? sc.includes(ch) : true)).filter(([, tab], i, a) => a.findIndex(x => x[1] === tab) === i).map(([ch, tab]) => ({ scope: ch, tab, ok: bq && checkPnl(user, tab).ok })); },
+        rowsFor: pnlRowsFor, channelValues: pnlChannelValues,
+        fetch: async (endpoint, params) => { if (!checkEndpoint(user, endpoint, { params }).ok) throw new Error(`no access to ${endpoint}`); return (await withDeadline(fetchEndpoint(endpoint, params), 60000))?.data; },
+      }));
       out.status('Analysing the daily series');
       let an = null;
       try { an = await withDeadline(runAnalyst(lastUserMsg, { user, reading, today: istDates().today, providers }), B.left() - 1500); } catch (e) { an = { declined: `error: ${String(e?.message || e).slice(0, 80)}` }; }
