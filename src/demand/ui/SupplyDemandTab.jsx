@@ -1,6 +1,7 @@
 // View 4: Supply vs demand. Supply-limited -> Supply team; demand-limited -> Marketing/Category (Best vs Now, last ad push).
 import { useState } from 'react'
 import { supplyDemandLists } from '../index.js'
+import { ProductCard, CardList } from './phoneUi.jsx'
 import { Card, Table, TableSearch, ProductLink, SkelCard, Kpi, useLazyCompute, inrShort, n0, n1 } from './kit.jsx'
 import { KPI_INFO, COL_INFO } from './infoText.js'
 import { supplyDemandRows, searchFilter, skuFields } from './plannerModel.js'
@@ -20,18 +21,20 @@ export default function SupplyDemandTab({ d, phone }) {
   const search = (q, setQ, shown, total, label) => <TableSearch value={q} onChange={setQ} shown={shown} total={total} label={label} />
   const wrap = { display: 'block', whiteSpace: 'normal', lineHeight: 1.2, fontSize: 12 }
   const nameCell = r => <span title={r.label} style={wrap}><ProductLink d={d} k={r.product}>{r.label}</ProductLink></span>
+  const card = (r, bad) => <ProductCard name={r.label} meta={r.reason} chip={<b className={bad ? 'dp-bad' : ''}>{inrShort(r.lost)}</b>} onOpen={() => d.openProduct(r.product)}
+    boxes={[['Normal / day', n1(r.normal)], ['Now / day', n1(r.now)], [bad ? '₹ at risk' : '₹ below normal', inrShort(r.lost), bad ? 'bad' : '']]} />
   return (
     <>
       <div className="dp-kpis" style={{ gridTemplateColumns: phone ? undefined : 'repeat(3,1fr)' }}>
-        <Kpi tone="bad" label="Supply-limited SKUs" value={n0(sup.length)} sub={`${inrShort(sumF(sup, 'salesAtRisk30'))} at risk · owner: Supply team`} info={KPI_INFO.supplyList} />
-        <Kpi tone="warn" label="Demand-limited SKUs" value={n0(dem.length)} sub={`${inrShort(sumF(dem, 'gapRs'))} below normal / month · owner: Marketing / Category`} info={KPI_INFO.demandList} />
-        <Kpi label="Both (shown with supply)" value={n0(both.length)} sub="short on stock and slow when in stock" info={KPI_INFO.bothList} />
+        <Kpi tone="bad" label="Supply-limited SKUs" value={n0(sup.length)} sub={`${inrShort(sumF(sup, 'salesAtRisk30'))} at risk · owner: Supply team`} hint={`${inrShort(sumF(sup, 'salesAtRisk30'))} at risk · Supply team`} info={KPI_INFO.supplyList} />
+        <Kpi tone="warn" label="Demand-limited SKUs" value={n0(dem.length)} sub={`${inrShort(sumF(dem, 'gapRs'))} below normal / month · owner: Marketing / Category`} hint={`${inrShort(sumF(dem, 'gapRs'))} below normal a month · Marketing`} info={KPI_INFO.demandList} />
+        <Kpi label="Both (shown with supply)" value={n0(both.length)} sub="short on stock and slow when in stock" hint="short on stock and slow when in stock" info={KPI_INFO.bothList} />
       </div>
       <div className="dp-grid dp-g2">
         <Card title="Supply-limited → Supply team" sub="not enough stock (out of stock, or stock is low)" info={KPI_INFO.supplyList}
           ctl={!phone && search(qS, setQS, supShown.length, supRows.length, 'Search supply-limited table')}>
           {phone && <div className="dp-tsearch-row">{search(qS, setQS, supShown.length, supRows.length, 'Search supply-limited table')}</div>}
-          <Table rows={supShown} phone={phone} fill rowKey={r => r.sku} minWidth={480} empty={qS.trim() ? 'No match.' : 'No supply-limited products.'}
+          {phone ? <CardList rows={supShown} keyOf={r => r.sku} render={r => card(r, true)} empty={qS.trim() ? 'No match.' : 'No supply-limited products.'} /> : <Table rows={supShown} phone={phone} fill rowKey={r => r.sku} minWidth={480} empty={qS.trim() ? 'No match.' : 'No supply-limited products.'}
             cols={[
               { h: 'SKU', w: 'minmax(150px,1.6fr)', render: nameCell },
               { h: 'Normal', w: '86px', align: 'r', info: COL_INFO.normal, render: r => n1(r.normal) },
@@ -39,12 +42,12 @@ export default function SupplyDemandTab({ d, phone }) {
               { h: '₹ lost', w: '92px', align: 'r', info: 'Sales at risk in the next 30 days because of the stock shortage.', render: r => <b className="dp-bad">{inrShort(r.lost)}</b> },
               { h: 'Reason', w: 'minmax(130px,1.2fr)', render: r => <span className="dp-mut" title={r.reason} style={wrap}>{r.reason}</span> },
             ]}
-            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n">{nameCell(r)}</div><div className="m">normal {n1(r.normal)} → now {n1(r.now)} per day · {r.reason}</div></div><b className="dp-bad" style={{ whiteSpace: "nowrap" }}>{inrShort(r.lost)}</b></>)} />
+            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n">{nameCell(r)}</div><div className="m">normal {n1(r.normal)} → now {n1(r.now)} per day · {r.reason}</div></div><b className="dp-bad" style={{ whiteSpace: "nowrap" }}>{inrShort(r.lost)}</b></>)} />}
         </Card>
         <Card title="Demand-limited → Marketing" sub="in stock, but selling well below normal" info={KPI_INFO.demandList}
           ctl={!phone && search(qD, setQD, demShown.length, demRows.length, 'Search demand-limited table')}>
           {phone && <div className="dp-tsearch-row">{search(qD, setQD, demShown.length, demRows.length, 'Search demand-limited table')}</div>}
-          <Table rows={demShown} phone={phone} fill rowKey={r => r.sku} minWidth={480} empty={qD.trim() ? 'No match.' : 'No demand-limited products.'}
+          {phone ? <CardList rows={demShown} keyOf={r => r.sku} render={r => card(r, false)} empty={qD.trim() ? 'No match.' : 'No demand-limited products.'} /> : <Table rows={demShown} phone={phone} fill rowKey={r => r.sku} minWidth={480} empty={qD.trim() ? 'No match.' : 'No demand-limited products.'}
             cols={[
               { h: 'SKU', w: 'minmax(150px,1.6fr)', render: nameCell },
               { h: 'Normal', w: '86px', align: 'r', info: COL_INFO.normal, render: r => n1(r.normal) },
@@ -52,7 +55,7 @@ export default function SupplyDemandTab({ d, phone }) {
               { h: '₹ lost', w: '92px', align: 'r', info: 'Sales missed per month: (normal rate − now rate) × 30 days × selling price.', render: r => <b>{inrShort(r.lost)}</b> },
               { h: 'Reason', w: 'minmax(130px,1.2fr)', render: r => <span className="dp-mut" title={r.reason} style={wrap}>{r.reason}</span> },
             ]}
-            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n">{nameCell(r)}</div><div className="m">normal {n1(r.normal)} → now {n1(r.now)} per day · {r.reason}</div></div><b style={{ whiteSpace: "nowrap" }}>{inrShort(r.lost)}</b></>)} />
+            phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n">{nameCell(r)}</div><div className="m">normal {n1(r.normal)} → now {n1(r.now)} per day · {r.reason}</div></div><b style={{ whiteSpace: "nowrap" }}>{inrShort(r.lost)}</b></>)} />}
         </Card>
       </div>
     </>

@@ -5425,7 +5425,26 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }, hasDemandAccess(allowedTabs) && { id: 'demand', label: 'Demand planning' }].filter(Boolean)
       if (invTab === 'demand') {
         // Inventory → Demand planning: no date or filter sheet in the header (tabs, filters and the product list live in the page).
-        return H({ title: 'Inventory', menu: { items: [], title: 'Inventory · Demand planning', note: 'Built nightly from sales and stock history' },
+        // ⋯ menu: data date note, Product source radio (global filter), export this tab, how it works. Data comes from DemandPlanPage via InventoryPage (ctrl.invDemand).
+        const dm = ctrl?.invDemand
+        const M = C.m
+        const dmItems = dm ? [
+          { id: 'dm-source', render: () => (
+            <div role="radiogroup" aria-label="Product source" style={{ borderTop: `1px solid ${M.line}`, padding: '10px 0 6px' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: M.muted, paddingBottom: 4 }}>Product source</div>
+              {dm.sources.map(x => (
+                <button key={x} type="button" role="radio" aria-checked={dm.source === x} onClick={() => dm.setSource(x)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, border: 'none', background: 'none', padding: 0, fontFamily: 'var(--font)', fontSize: 14, fontWeight: dm.source === x ? 700 : 500, color: M.ink, textAlign: 'left', cursor: 'pointer' }}>
+                  <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${dm.source === x ? '#1f4d3a' : M.line}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{dm.source === x && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1f4d3a' }} />}</span>
+                  {x === 'All' ? 'All sources' : x}
+                </button>
+              ))}
+            </div>) },
+          ...(dm.onExport ? [{ id: 'dm-export', label: '⤓ Export this tab (CSV)', onSelect: dm.onExport }] : []),
+          { id: 'dm-how', label: 'ⓘ How demand planning works', onSelect: () => setTimeout(dm.onHowItWorks, 350) },
+        ] : []
+        return H({ title: 'Inventory', menu: { items: dmItems, title: 'Inventory · Demand planning',
+            note: dm?.asOfText ? <><div style={{ fontWeight: 700, color: M.ink }}>{dm.asOfText} · refreshes nightly</div><div>Stock may differ slightly from Inventory Health during the day.</div></> : 'Built nightly from sales and stock history' },
           subTabs: subTabs.length > 1 ? subTabs : null, activeSub: 'demand', onSub: setInvTab })
       }
       if (invTab === 'incoming') {

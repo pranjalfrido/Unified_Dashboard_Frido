@@ -4,7 +4,12 @@
 //         clearOverrides(), qtyEdits, setQtyEdit(sku, qty|null), editedCount, today, access:{cost,margin},
 //         marketing {month, entries}, marketingRows, setMarketingMonth(m), setMarketingEntry(sku, patch), setMarketingMany(skus, patch), replaceMarketingFromCsv(entries), clearMarketing(),
 //         access:{cost,margin,marketingEdit,marketingView,marketingOnly},
-//         openProduct(key), closeProduct, openKey, loadHistory(key) -> Promise (cached in session), plannerFilter, setPlannerFilter }
+//         openProduct(key), closeProduct, openKey, loadHistory(key) -> Promise (cached in session), plannerFilter, setPlannerFilter,
+//         registerExport(tabId, fn) -> unregister, hasExport(tabId), runExport(tabId) }
+// Phone "Export this tab (CSV)" (header menu): a tab registers what its CSV export does, e.g. in an effect:
+//   useEffect(() => d.registerExport('slowdead', csv), [d.registerExport, csv])      // the effect returns the unregister fn
+// Tabs that do not register fall back to the PO draft (Summary / Planner / Critical / Supply vs demand); Trends registers its own;
+// other unregistered tabs hide the menu item.
 // The summary is fetched once when the page first mounts (or taken from fixtureSummary when VITE_DEMAND_FIXTURE=1).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { authFetch } from '../../authFetch.js'
@@ -139,6 +144,16 @@ export function useDemandPlan(opts = {}) {
   const marketingRowsMemo = useMemo(() => (plan && summary && marketing ? marketingRows(summary, plan.rows, { month: marketing.month, today: toDateStr(today), entries: marketing.entries }) : null), [plan, summary, marketing, today])
   const editedCount = (controls ? Object.keys(controls.overrides || {}).length + Object.keys(controls.productOverrides || {}).length : 0) + Object.keys(qtyEdits).length
 
+  // Per-tab CSV export registry (see header). Stored in a ref so a registering tab never re-renders the page.
+  const exportsRef = useRef({})
+  const [exportVer, setExportVer] = useState(0)   // bumps when a tab registers, so the header menu can show / hide its export item
+  const registerExport = useCallback((tabId, fn) => {
+    exportsRef.current[tabId] = fn; setExportVer(v => v + 1)
+    return () => { if (exportsRef.current[tabId] === fn) { delete exportsRef.current[tabId]; setExportVer(v => v + 1) } }
+  }, [])
+  const hasExport = useCallback(tabId => typeof exportsRef.current[tabId] === 'function', [])
+  const runExport = useCallback(tabId => { const f = exportsRef.current[tabId]; if (typeof f === 'function') { f(); return true } return false }, [])
+
   const loadHistory = useCallback(key => {
     if (USE_FIXTURE) return Promise.resolve({ key, weeks: [], channels90: {}, warehouses: {}, lastGrn: null, adPushes: [] })
     if (!historyCache.has(key)) {
@@ -156,7 +171,7 @@ export function useDemandPlan(opts = {}) {
     summary, rawSummary, source, setSource, loading, error, reload: load, plan, products, controls, setControls, setSkuOverride, setProductOverride, clearSkuOverride: clearSku, clearOverrides,
     qtyEdits, setQtyEdit, editedCount, today: toDateStr(today), access,
     openProduct: setOpenKey, closeProduct: useCallback(() => setOpenKey(null), []), openKey, loadHistory,
-    plannerFilter, setPlannerFilter,
+    plannerFilter, setPlannerFilter, registerExport, hasExport, runExport, exportVer,
     marketing, marketingRows: marketingRowsMemo, setMarketingMonth, setMarketingEntry, setMarketingMany, replaceMarketingFromCsv, clearMarketing,
   }
 }

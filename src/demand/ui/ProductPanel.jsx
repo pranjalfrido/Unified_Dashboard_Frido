@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { DpStyle, Info, TableSearch, Skel, SkelCard, Sheet, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
+import { DpStyle, Info, TableSearch, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
 import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares } from './diveHelpers.js'
 import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
 import * as DM from '../index.js'
@@ -12,6 +12,7 @@ const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
+import ProductPage from './ProductPage.jsx'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -265,7 +266,7 @@ export default function ProductPanel({ d, phone }) {
   const p = (d.products || []).find(x => x.key === key)
   if (!p) return null
   if (phone) {
-    return <Sheet open onClose={d.closeProduct} title={p.name}><VariantCss /><style>{CSS}</style><Body key={key} d={d} p={p} phone /></Sheet>
+    return <ProductPage key={key} d={d} p={p} />
   }
   return createPortal(
     <div className="dp">

@@ -4,8 +4,8 @@ import { createPortal } from 'react-dom'
 import { priceListRows, medianDaysToClear, daysText } from '../index.js'
 import { variantProductList } from '../variantProducts.js'
 import { exportCSV } from '../../utils.js'
-import { Card, Kpi, Info, SkelCard, TableSearch, StatusPill, Sheet, DpStyle, Table, useLazyCompute, n0, inrShort, pctText, ProductLink } from './kit.jsx'
-import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct } from './variantUi.jsx'
+import { Card, Kpi, Info, SkelCard, TableSearch, StatusPill, DpStyle, useLazyCompute, n0, inrShort, pctText, ProductLink } from './kit.jsx'
+import { VariantBody, VariantCss, PhoneVariantSheet, useVariantInputs, skusOf, evaluateProduct } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
 
@@ -23,6 +23,13 @@ const CSS = `
 .dp-tt .pn{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-vrow{cursor:pointer}.dp-vrow:hover,.dp-vrow:focus{background:#f4f9f6;outline:0}.dp-vrow.on{background:#e9f3ed}
 .dp-vx{border:1px solid var(--ln);background:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
+/* r8 C */
+.dp-vpl{display:flex;flex-direction:column;gap:8px}
+.dp-vpc{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid var(--ln);border-radius:12px;padding:11px 12px;cursor:pointer;min-height:40px}
+.dp-vpc .b{flex:1;min-width:0;display:block}.dp-vpc .b>b{display:block;font-size:13.5px;overflow-wrap:anywhere}.dp-vpc em{display:block;font-style:normal;font-size:11.5px;color:var(--mu);margin-top:1px}
+.dp-vpc .g{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:8px}.dp-vpc .g i{display:block;font-style:normal;font-size:10.5px;color:var(--mu)}.dp-vpc .g b{font-size:13px}
+.dp-vpc .a{display:block;font-size:12px;margin-top:7px;line-height:1.35}
+.dp-vpc .ch{font-size:22px;color:var(--mu);flex:none}
 `
 
 function PanelHead({ d, ap, ev, onClose, phone }) {
@@ -41,7 +48,7 @@ function PanelHead({ d, ap, ev, onClose, phone }) {
   )
 }
 
-function VariantPanel({ d, phone, keyOpen, vi, onClose, prodByKey }) {
+function VariantPanel({ d, phone, keyOpen, vi, onClose, prodByKey, row }) {
   const summary = d.summary
   const skus = useMemo(() => skusOf(summary, keyOpen), [summary, keyOpen])
   const ev = useMemo(() => evaluateProduct(skus, vi.get(keyOpen)),
@@ -53,8 +60,8 @@ function VariantPanel({ d, phone, keyOpen, vi, onClose, prodByKey }) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [phone, onClose])
-  const body = <><PanelHead d={d} ap={prodByKey.get(keyOpen)} ev={ev} onClose={onClose} phone={phone} /><VariantBody d={d} ev={ev} skus={skus} inp={vi.get(keyOpen)} vi={vi} compact={phone} cards={phone} panel /></>
-  if (phone) return <Sheet open onClose={onClose} title={ev.name || 'Variants'}><VariantCss /><style>{CSS}</style>{body}</Sheet>
+  if (phone) return <PhoneVariantSheet d={d} ev={ev} skus={skus} vi={vi} onClose={onClose} availability={row?.availability ?? prodByKey.get(keyOpen)?.availability} slowUnits={row?.slowUnits} />
+  const body = <><PanelHead d={d} ap={prodByKey.get(keyOpen)} ev={ev} onClose={onClose} phone={phone} /><VariantBody d={d} ev={ev} skus={skus} inp={vi.get(keyOpen)} vi={vi} panel /></>
   return createPortal(
     <div className="dp">
       <DpStyle /><VariantCss /><style>{CSS}</style>
@@ -67,10 +74,20 @@ export default function VariantBalanceTab({ d, phone }) {
   const vi = useVariantInputs()
   const [sel, setSel] = useState(null)
   const [q, setQ] = useState('')
+  const [more, setMore] = useState(20)
   const summary = d.summary
   const margin = !!d.access?.margin
   const rows = useLazyCompute(() => (summary ? variantProductList(summary, vi.inputs, { margin }) : null), [summary, vi.inputs, margin])
   const prodByKey = useMemo(() => new Map((d.products || []).map(p => [p.key, p])), [d.products])
+  useEffect(() => {
+    if (!phone || !rows) return undefined
+    const fn = () => (margin
+      ? exportCSV(priceListRows(rows.map(r => r.ev), { withMargin: margin }), 'price_list_all.csv')
+      : exportCSV(rows.map(r => ({ Product: r.name, Category: r.category, 'Availability %': r.availability != null ? Math.round(r.availability * 100) : '', 'Units in slow variants': r.slowUnits, 'Suggested action': r.action })), 'variant_balance.csv'))
+    d.registerExport?.('variants', fn)
+    return () => d.registerExport?.('variants', null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, rows, margin])
   if (!rows) return <><div className="dp-kpis"><SkelCard rows={1} title={false} /></div><SkelCard rows={6} /></>
 
   const shownRows = searchActive(q) ? rows.filter(r => matchSearch(q, r.name, r.category, r.key, (r.ev?.rows || []).map(x => x.sku))) : rows
@@ -96,14 +113,17 @@ export default function VariantBalanceTab({ d, phone }) {
           {margin && rows.length > 0 && <button type="button" className="dp-btn" onClick={csv}>Export all price lists</button>}</span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownRows.length} total={rows.length} label="Search products" /></div>}
         {phone ? (
-          <Table rows={shownRows} cols={[]} phone fill limit={20} rowKey={r => r.key} empty="No product has fast variants out while a same-size variant holds extra stock."
-            phoneRow={r => (
-              <button type="button" onClick={() => setSel(r.key)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{r.name}</b>{margin && <b className="dp-good">{inrShort(r.revenueKept)}</b>}</div>
-                <div className="dp-mut" style={{ fontSize: 12 }}>Availability {r.availability != null ? pctText(r.availability) : '–'} · slow stock {money(r)}</div>
-                <div style={{ fontSize: 12.5, marginTop: 2 }}>{r.action}</div>
-              </button>
-            )} />
+          shownRows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{rows.length ? 'No product matches your search.' : 'No product has fast variants out while a same-size variant holds extra stock.'}</div> : (
+            <div className="dp-vpl">
+              {shownRows.slice(0, more).map(r => (
+                <button key={r.key} type="button" className="dp-vpc" aria-label={`Open variants of ${r.name}`} onClick={() => setSel(r.key)}>
+                  <span className="b"><b>{r.name}</b><em>{r.category} · {r.fast} fast, {r.slow} slow variant{r.slow === 1 ? '' : 's'}</em>
+                    <span className="g"><span><i>Availability</i><b className={r.effectivelyOos ? 'dp-bad' : ''}>{r.availability != null ? pctText(r.availability) : '–'}</b></span><span><i>Stock in slow variants</i><b>{money(r)}</b></span></span>
+                    <span className="a">{r.action}</span></span>
+                  <span className="ch" aria-hidden="true">›</span>
+                </button>))}
+              {shownRows.length > more && <button type="button" className="dp-btn" style={{ marginTop: 10, minHeight: 40 }} onClick={() => setMore(m => m + 20)}>Show more ({shownRows.length - more})</button>}
+            </div>)
         ) : shownRows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{rows.length ? 'No product matches your search.' : 'No product has fast variants out while a same-size variant holds extra stock.'}</div> : (
           <div className="dp-tw"><table className="dp-tt">
             <thead><tr>
@@ -122,7 +142,7 @@ export default function VariantBalanceTab({ d, phone }) {
           </table></div>
         )}
       </Card>
-      {sel && rows.some(r => r.key === sel) && <VariantPanel d={d} phone={phone} keyOpen={sel} vi={vi} prodByKey={prodByKey} onClose={() => setSel(null)} />}
+      {sel && rows.some(r => r.key === sel) && <VariantPanel row={rows.find(r => r.key === sel)} d={d} phone={phone} keyOpen={sel} vi={vi} prodByKey={prodByKey} onClose={() => setSel(null)} />}
     </>
   )
 }

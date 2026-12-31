@@ -1,10 +1,11 @@
 // Inventory > Demand planning > Marketing plan: next month's SKU projection with and without a push, stock check, marketing input, CSV in/out.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseMarketingCsv, exportMarketingCsv, monthOptions, marketingProducts, productPushState, productToggleSkus } from '../marketing.js'
 import { exportCSV } from '../../utils.js'
 import { cleanName, TableSearch, Card, Kpi, Info, Sheet, SkelCard, useLazyCompute, n0, inrShort } from './kit.jsx'
 import { MK_INFO, MK_NOTE_SAVE, MK_NOTE_VIEW } from './marketingInfo.js'
-import { LISTS, filterMk, inList, kpisOf, normMonths, marketingControls, SupportPill, UpliftCell, xText, PushToggle, ProductPush, PushReadOnly, NumIn, ReportPanel, ListTag, H, TOP_N, lastPushLift, searchProducts, searchVariants } from './marketingUi.jsx'
+import { searchActive } from '../search.js'
+import { LISTS, filterMk, inList, kpisOf, normMonths, marketingControls, unitsShort, productLastPush, supportWord, runOutWarning, variantRowLabel, SupportPill, UpliftCell, xText, PushToggle, ProductPush, PushReadOnly, NumIn, ReportPanel, ListTag, H, TOP_N, lastPushLift, searchProducts, searchVariants } from './marketingUi.jsx'
 
 const CSS = `
 .dp-chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -41,6 +42,28 @@ const CSS = `
 .mk-pv{max-height:320px;overflow-y:auto;border:1px solid var(--ln);border-radius:12px;background:#fafcfb}
 .mk-pvh{position:sticky;top:0;background:#eef3f0;padding:6px 10px;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);display:flex;justify-content:space-between;z-index:2}
 .mk-pvr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 10px;border-bottom:1px solid #eef2ef;font-size:12px;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;font-family:inherit;cursor:pointer;color:inherit}
+
+/* r8 C */
+.mkp-set{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mkp-fld{display:block;border:1px solid var(--ln);border-radius:10px;background:#fff;padding:6px 10px;position:relative;min-height:40px}
+.mkp-fld em{display:block;font-style:normal;font-size:10.5px;color:var(--mu)}
+.mkp-fld select{appearance:none;-webkit-appearance:none;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;width:100%;padding:0 18px 0 0;color:inherit;outline:0}
+.mkp-fld:after{content:'▾';position:absolute;right:10px;bottom:7px;font-size:12px;color:var(--mu);pointer-events:none}
+.mkp-cnt{font-size:12px;color:var(--mu);display:flex;justify-content:space-between;align-items:center}
+.mkp-card{border:1px solid var(--ln);border-radius:14px;background:#fff;padding:12px;display:grid;gap:8px}
+.mkp-card .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.mkp-card .top .nm{min-width:0;flex:1;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mkp-card .top .nm b{display:block;font-size:14px;overflow-wrap:anywhere}.mkp-card .top .nm em{display:block;font-style:normal;font-size:11.5px;color:var(--mu);margin-top:2px}
+.mkp-sw{flex:none;width:46px;height:28px;border-radius:14px;border:0;background:#cfd8d3;position:relative;cursor:pointer;padding:0}.mkp-sw:before{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.mkp-sw.on{background:var(--g)}.mkp-sw.on:before{left:21px}.mkp-sw.mix{background:#a8c4b4}.mkp-sw.mix:before{left:12px}
+.mkp-g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mkp-g3>div{border-radius:9px;padding:7px 8px;background:#f1f6f3}.mkp-g3>div:nth-child(2){background:#eef5ee}.mkp-g3>div:nth-child(3){background:#f6f4ea}
+.mkp-g3 em{display:block;font-style:normal;font-size:10px;color:var(--mu);line-height:1.25}.mkp-g3 b{font-size:13.5px}
+.mkp-warn{font-size:11.5px;color:#a8602f;font-weight:600;line-height:1.35}
+.mkp-vr{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;box-sizing:border-box;background:none;border:0;border-bottom:1px solid #eef2ef;padding:9px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:40px}
+.mkp-vr .l{min-width:0}.mkp-vr .l b{display:block;font-size:12.5px;overflow-wrap:anywhere}.mkp-vr .l em,.mkp-vr .r small{display:block;font-style:normal;font-size:11px;color:var(--mu)}
+.mkp-vr .r{text-align:right;flex:none;font-size:12.5px;font-weight:700}.mkp-vr .r small{font-weight:400}
+.mkp-more{display:block;width:100%;box-sizing:border-box;min-height:40px;margin-top:8px;border:1.5px dashed #b9c8bf;border-radius:10px;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--g);cursor:pointer}
 `
 const Sel = ({ value, onChange, options, label, all }) => (
   <select className={`dp-sel${value ? ' ed' : ''}`} aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
@@ -62,6 +85,7 @@ export default function MarketingPlanTab({ d, phone }) {
   const [showAll, setShowAll] = useState(false)
   const [psearch, setPsearch] = useState('')       // table search over the product rows
   const [vsearch, setVsearch] = useState({})       // per-product variant search
+  const [allSkus, setAllSkus] = useState(() => new Set())   // phone: products showing every SKU
   const fileRef = useRef(null)
   const rows = d.marketingRows
   const meta = useMemo(() => new Map((plan?.rows || []).map(r => [r.sku, { category: r.category, source: r.source }])), [plan])
@@ -84,6 +108,16 @@ export default function MarketingPlanTab({ d, phone }) {
   const shown = useMemo(() => (searching ? products.flatMap(p => p.variants) : shown0), [searching, products, shown0])   // full filtered variant list (export, bulk select)
   const view = useMemo(() => (list === 'all' || showAll || searching ? products : products.slice(0, TOP_N)), [products, list, showAll, searching])
   const kp = useMemo(() => kpisOf(rows || [], marketing.entries), [rows, marketing.entries])
+  useEffect(() => {
+    if (!phone || !rows) return undefined
+    const fn = () => {
+      const out = exportMarketingCsv(shown, marketing.month)
+      if (typeof out === 'string') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'text/csv' })); a.download = `marketing_plan_${marketing.month}.csv`; a.click(); URL.revokeObjectURL(a.href) } else exportCSV(out, `marketing_plan_${marketing.month}.csv`)
+    }
+    d.registerExport?.('marketing', fn)
+    return () => d.registerExport?.('marketing', null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, rows, shown, marketing.month])
   if (!rows || !base) return <><SkelCard rows={1} title={false} /><SkelCard rows={8} /></>
 
   const entry = sku => marketing.entries[sku] || {}
@@ -171,53 +205,73 @@ export default function MarketingPlanTab({ d, phone }) {
   // ── phone ──
   if (phone) {
     const openRow = sheet ? rows.find(r => r.sku === sheet) : null
+    const nFilters = Object.values(f).filter(Boolean).length
+    const menuExport = typeof d.registerExport === 'function'
+    const tog = (set, setSet, k) => setSet(s0 => { const n = new Set(s0); if (n.has(k)) n.delete(k); else n.add(k); return n })
     return (
       <>
         <style>{CSS}</style>
-        {kpis}
-        <Card title="Marketing plan" info={MK_INFO.tab} ctl={monthSel}>
-          <div style={{ display: 'grid', gap: 10 }}>
-            {chips}
-            <div className="dp-fb"><button type="button" className="dp-btn" onClick={() => setFsheet(true)}>Filters{Object.values(f).filter(Boolean).length ? ` (${Object.values(f).filter(Boolean).length})` : ''}</button>{actions}</div>
-            {notes}{bar}
+        <div style={{ display: 'grid', gap: 10, paddingBottom: 90 }}>
+          <div className="mkp-set">
+            <label className="mkp-fld"><em>Plan for</em><select aria-label="Plan for" value={marketing.month} onChange={e => d.setMarketingMonth(e.target.value)}>{months.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="mkp-fld"><em>Show</em><select aria-label="Show" value={list} onChange={e => { setList(e.target.value); setMore(30); setShowAll(false) }}>
+              {LISTS.map(([k, l]) => <option key={k} value={k}>{k === 'suggest' ? 'Suggested' : k === 'dont' ? "Don't push" : l} ({n0(counts[k])})</option>)}</select></label>
           </div>
-          <div className="dp-tsearch-row">{tsearch}</div>
+          <div className="dp-tsearch-row" style={{ margin: 0 }}>{<TableSearch value={psearch} onChange={v => { setPsearch(v); setMore(30) }} shown={products.length} total={products0.length} label="Search products" placeholder="Search product or SKU" />}</div>
+          <div className="mkp-cnt"><span>{n0(products.length)} product{products.length === 1 ? '' : 's'}{ranked ? `, biggest ${rankLabel} first` : ''}</span>
+            <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button type="button" className="dp-btn" style={{ minHeight: 36 }} onClick={() => setFsheet(true)}>Filters{nFilters ? ` (${nFilters})` : ''}</button>
+              {ctl.upload && <><input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={upload} aria-label="Upload CSV" /><button type="button" className="dp-btn" style={{ minHeight: 36 }} onClick={() => fileRef.current?.click()}>Upload CSV</button></>}
+              {!menuExport && <button type="button" className="dp-btn" style={{ minHeight: 36 }} onClick={exportPlan}>Export CSV</button>}
+            </span></div>
+          {notes}{bar}
           {products.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{searching ? 'No products match your search.' : 'No products in this list.'}</div> : (
-            <div>
+            <>
               {view.slice(0, more).map(p => {
-                const isOpen = open.has(p.key), st = pState(p)
+                const isOpen = open.has(p.key), st = pState(p), all = allSkus.has(p.key)
+                const vs = searchVariants(p, vsearch[p.key])
+                const warn = runOutWarning(p.support)
+                const gain = p.gainRev != null ? p.gainRev : p.pushRev - p.baseRev
                 return (
-                  <div key={p.key} className="mk-pc">
-                    <button type="button" className="hd" aria-expanded={isOpen} onClick={() => toggleOpen(p.key)}>
-                      <span style={{ minWidth: 0 }}><b title={p.name}>{isOpen ? '▾' : '▸'} {cleanName(p.name)}</b><div className="dp-mut" style={{ fontSize: 11.5 }}>{n0(p.count)} variants</div></span>
-                      <SupportPill support={p.support} />
-                    </button>
-                    <div className="g">
-                      <div><span className="k">Base → with push (units)</span><b>{n0(p.baseUnits)} → {n0(p.pushUnits)}</b></div>
-                      {ranked && <div><span className="k">{rankLabel}</span><b>{inrShort(rankVal(p))}</b>{estTag(p)}</div>}
-                      <div><span className="k">Stock + inbound</span><b>{n0(p.stockPlusInbound)}</b></div>
-                      <div><span className="k">Push (all variants)</span>{ctl.toggle ? <ProductPush state={st} count={p.count} onChange={v => setProductPush(p, v)} /> : <PushReadOnly value={st === 'push' ? true : st === 'no' ? false : null} />}</div>
+                  <div key={p.key} className="mkp-card">
+                    <div className="top">
+                      <button type="button" className="nm" aria-expanded={isOpen} onClick={() => tog(open, setOpen, p.key)}>
+                        <b title={p.name}>{cleanName(p.name)}</b>
+                        <em>{n0(p.count)} SKU{p.count === 1 ? '' : 's'} · {productLastPush(p)} <Info text={MK_INFO.lastPush} label="About last push" /></em>
+                      </button>
+                      {ctl.toggle
+                        ? <button type="button" role="switch" aria-checked={st === 'push'} aria-label={`Push ${p.name}`} className={`mkp-sw${st === 'push' ? ' on' : st === 'mixed' ? ' mix' : ''}`} onClick={() => setProductPush(p, st === 'push' ? null : true)} />
+                        : <PushReadOnly value={st === 'push' ? true : st === 'no' ? false : null} />}
                     </div>
-                    {isOpen && (
-                      <div className="mk-pv" role="region" aria-label={`Variants of ${p.name}`}>
-                        <div className="mk-pvh"><span>SKU</span><span>Push · can support</span></div>
-                        <div className="dp-tsearch-row" style={{ margin: 0, padding: '6px 10px', position: 'sticky', top: 28, zIndex: 2, background: '#fafcfb' }}>{vsBox(p)}</div>
-                        {searchVariants(p, vsearch[p.key]).map(r => (
-                          <button key={r.sku} type="button" className="mk-pvr" onClick={() => setSheet(r.sku)} title={name(r)}>
-                            <b style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.sku}</b><span style={{ justifySelf: 'end' }}><SupportPill support={r.support} /></span>
-                            <span className="dp-mut">{n0(r.baseUnits)} → {n0(r.pushUnits)} units</span><span style={{ justifySelf: 'end' }}><PushReadOnly value={entry(r.sku).push} /></span>
+                    {st === 'mixed' && <div className="dp-mut" style={{ fontSize: 11 }}>Some SKUs are set to push, some are not. Open the SKUs to change one.</div>}
+                    <div className="mkp-g3">
+                      <div><em>Units: normal → push</em><b>{unitsShort(p.baseUnits)} → {unitsShort(p.pushUnits)}</b></div>
+                      <div><em>Extra revenue</em><b className="dp-good">{inrShort(gain)}</b></div>
+                      <div><em>Stock enough?<Info text={MK_INFO.support} label="About stock enough" /></em><b className={p.support?.status === 'yes' ? 'dp-good' : p.support?.status === 'no' ? 'dp-bad' : ''} style={p.support?.status === 'partly' ? { color: '#a8602f' } : undefined}>{supportWord(p.support)}</b></div>
+                    </div>
+                    {p.estimatedUplift && <div>{estTag(p)}</div>}
+                    {warn && <div className="mkp-warn">{warn}</div>}
+                    {isOpen ? (
+                      <div role="region" aria-label={`Variants of ${p.name}`}>
+                        {p.count > 3 && <div className="dp-tsearch-row" style={{ margin: '0 0 4px' }}>{vsBox(p)}</div>}
+                        {(all || vs.length <= 2 || searchActive(vsearch[p.key]) ? vs : vs.slice(0, 2)).map(r => (
+                          <button key={r.sku} type="button" className="mkp-vr" onClick={() => setSheet(r.sku)} title={name(r)}>
+                            <span className="l"><b>{variantRowLabel(r)}</b><em>stock + inbound {n0(r.stockPlusInbound)}</em>{r.estimatedUplift && <span className="dp-est" data-testid="est-uplift" style={{ margin: 0 }}>estimated uplift</span>}</span>
+                            <span className="r">{n0(r.baseUnits)} → {n0(r.pushUnits)}<small>units normal → push</small></span>
                           </button>
                         ))}
+                        {vs.length === 0 && <div className="dp-mut" style={{ padding: '10px 0', fontSize: 12.5 }}>No SKU matches your search.</div>}
+                        {vs.length > 2 && !searchActive(vsearch[p.key]) && <button type="button" className="mkp-more" onClick={() => tog(allSkus, setAllSkus, p.key)}>{all ? 'Show fewer SKUs' : `Show all ${n0(vs.length)} SKUs`}</button>}
                       </div>
-                    )}
+                    ) : <button type="button" className="mkp-more" onClick={() => tog(open, setOpen, p.key)}>View {n0(p.count)} SKU{p.count === 1 ? '' : 's'}</button>}
                   </div>
                 )
               })}
-              {view.length > more && <button type="button" className="dp-btn" style={{ marginTop: 10 }} onClick={() => setMore(m => m + 30)}>Show more ({view.length - more})</button>}
-              {topBar && <div style={{ marginTop: 10 }}>{topBar}</div>}
-            </div>
+              {view.length > more && <button type="button" className="mkp-more" onClick={() => setMore(m => m + 30)}>Show more ({view.length - more})</button>}
+              {topBar && <div>{topBar}</div>}
+            </>
           )}
-        </Card>
+        </div>
         <Sheet open={fsheet} onClose={() => setFsheet(false)} title="Filters"><div className="dp-sf">{filters}<button type="button" className="dp-btn pri" onClick={() => setFsheet(false)}>Done</button></div></Sheet>
         <Sheet open={!!openRow} onClose={() => setSheet(null)} title={openRow ? openRow.label : ''}>
           {openRow && <RowSheet r={openRow} e={entry(openRow.sku)} ctl={ctl} d={d} />}

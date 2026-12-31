@@ -5,7 +5,7 @@
 //   Tab components: default export, props `{ d, phone }`; d = useDemandPlan() (see useDemandPlan.js).
 //   <DpStyle />                         inject the page CSS once (DemandPlanPage already does it).
 //   <Card title sub ctl info className>  white rounded card, equal height inside .dp-grid (stretch). `info` = plain-word text.
-//   <Kpi label value sub tone info onClick sel />  tone: 'bad'|'good'|'warn'|'' ; value is a string/node.
+//   <Kpi label value sub tone info onClick sel hint />  tone: 'bad'|'good'|'warn'|'' ; value is a string/node.
 //   <Info text label />                 round "i": hover (laptop) / tap (phone) shows the plain-word logic.
 //   <Seg value options onChange label /> segmented control; options = [[value,label],...].
 //   <StatusPill status /> / <Pill tone>  status colours: Critical, Overdue, Order now, Order soon, Watch, OK, Overstock, Not for sale.
@@ -107,8 +107,8 @@ export const DP_CSS = `
 .dp-li>b{white-space:nowrap;flex-shrink:0}.dp.phone .dp-kpis>:last-child:nth-child(odd){grid-column:1/-1}
 .dp-li .n{font-weight:600;font-size:13px}.dp-li .m{font-size:11.5px;color:var(--mu)}
 .dp-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;text-align:left}.dp-clamp .dp-link{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.25}.dp-link:hover{color:var(--g);text-decoration:underline}
-.dp-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:900}
-.dp-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;z-index:901;max-height:85vh;overflow:auto}
+.dp-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1100}
+.dp-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;z-index:1101;max-height:85vh;overflow:auto}
 .dp-sheet.dp-pop{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);border-radius:14px;padding:16px 18px 18px}
 .dp-sheet h4{margin:0 0 10px;font-size:15px}
 .dp-in{border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;width:70px;text-align:right;background:#fff;color:inherit}
@@ -133,6 +133,53 @@ export const DP_CSS = `
 .dp-note{background:#eef6f1;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45}
 .dp-vr.dp-sub{background:#fafcfb}
 .dp-mut{color:var(--mu)}.dp-bad{color:var(--bad)}.dp-good{color:var(--g)}
+/* r8 B: phone KPI tiles (label + ⓘ, value, one-line hint), product cards, option sheets, settings fields */
+.dp-kpi-i,.dp-kpi .hint{display:none}
+.dp-kpi-i::before{content:'\\24D8'}
+.dp.phone .dp-kpi .l{justify-content:space-between;align-items:flex-start;font-size:12px}
+.dp.phone .dp-kpi .l .dp-info{display:none}
+.dp.phone .dp-kpi-i{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;margin:-6px -8px 0 0;border:0;background:none;color:var(--mu);font:inherit;font-size:15px;cursor:pointer;padding:0}
+.dp.phone .dp-kpi .hint{display:block;font-size:11px;line-height:1.3;color:var(--mu)}
+.dp.phone .dp-kpi.has-hint .sb{display:none}
+.dp.phone .dp-kpi{gap:2px}
+.dp-explain{margin:0 0 6px;font-size:14px;line-height:1.5}
+.dp-pcs{display:flex;flex-direction:column;gap:10px}
+.dp-pc{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:44px}
+.dp-pc:active{background:#f6f9f7}
+.dp-pc-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.dp-pc-n{font-weight:700;font-size:14px;line-height:1.25;word-break:break-word}
+.dp-pc-m{font-size:11.5px;color:var(--mu);margin-top:2px}
+.dp-pc-c{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.dp-pc-go{color:var(--mu);font-size:18px;line-height:1}
+.dp-kb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dp-kbx{background:#f3f6f4;border-radius:9px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.dp-kbx .l{font-size:10.5px;color:var(--mu)}.dp-kbx b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-more{min-height:44px;width:100%}
+.dp-opts{display:flex;flex-direction:column}
+.dp-opt{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 4px;border:0;border-bottom:1px solid var(--ln);background:none;font:inherit;font-size:15px;color:inherit;cursor:pointer;text-align:left}
+.dp-opt i{width:18px;height:18px;border-radius:50%;border:2px solid #c5cec9;display:inline-block}
+.dp-opt.on i{border-color:var(--g);background:radial-gradient(var(--g) 45%,transparent 50%)}.dp-opt.on{font-weight:700}
+.dp-set{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;align-items:stretch}
+.dp-fld{position:relative;border:1px solid var(--ln);background:#fff;border-radius:12px;padding:6px 26px 6px 10px;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;min-height:48px;cursor:pointer;min-width:0}
+.dp-fld .l{font-size:10.5px;color:var(--mu)}.dp-fld .dp-fi{margin-left:3px}.dp-fld b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-fld i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;color:var(--mu)}
+.dp-fbtn{position:relative;border:1px solid var(--ln);background:#fff;border-radius:12px;min-height:48px;font-size:18px;cursor:pointer;color:var(--g)}
+.dp-fbtn .dp-badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--g);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.dp-lh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mu);min-height:36px}
+.dp-lh b{color:var(--tx)}
+.dp-sortbtn{border:0;background:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--g);cursor:pointer;min-height:36px;padding:0 4px}
+.dp-fsel{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:12px;color:var(--mu)}
+.dp-fsel select{min-height:44px;font-size:15px;padding:0 28px 0 10px;width:100%}
+.dp-sheet-act{display:flex;gap:8px;margin-top:6px}.dp-sheet-act .dp-btn{flex:1;min-height:44px}
+.dp-wk{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.dp-wk button{flex:0 0 auto;border:1px solid var(--ln);background:#fff;border-radius:12px;padding:6px 10px;font:inherit;font-size:12px;min-height:44px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:inherit}
+.dp-wk button b{font-size:15px}.dp-wk button.on{background:var(--g);color:#fff;border-color:var(--g)}.dp-wk button.over:not(.on){color:var(--bad);border-color:#e9c3be}
+.dp-hm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.dp-hm button{border:0;border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;color:#18221d;font:inherit;display:flex;flex-direction:column;gap:2px;min-height:60px}
+.dp-hm button .l{font-size:12px;font-weight:700}.dp-hm button .c{font-size:24px;font-weight:700;line-height:1.1}
+.dp-tc{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef2ef;cursor:pointer;min-height:44px}.dp-tc:last-child{border-bottom:0}
+.dp-tc .n{font-weight:700;font-size:13.5px}.dp-tc .m{font-size:11.5px;color:var(--mu);margin-top:1px}
+.dp-tc .r{text-align:right;flex-shrink:0}.dp-tc .r b{display:block;color:var(--bad)}.dp-tc .r span{font-size:11px;color:var(--mu)}
 `
 
 export function DpStyle() { return <style>{DP_CSS}</style> }
@@ -175,17 +222,27 @@ export function Card({ title, sub, ctl, info, className = '', children, style })
   )
 }
 
-export function Kpi({ label, value, sub, tone = '', info, onClick, sel }) {
+// Phone: ⓘ opens a bottom sheet with the full explanation (laptop keeps the hover tooltip), and `hint` (one plain line) replaces `sub` under the value.
+export function Kpi({ label, value, sub, tone = '', info, onClick, sel, hint }) {
+  const [help, setHelp] = useState(false)
   const body = (
     <>
-      <span className="l">{label}{info && <Info text={info} label={`About ${label}`} />}</span>
+      <span className="l">{label}{info && <Info text={info} label={`About ${label}`} />}
+        {info && <button type="button" className="dp-kpi-i" aria-label={`Explain ${label}`} onClick={e => { e.stopPropagation(); setHelp(true) }} onKeyDown={e => e.stopPropagation()} />}</span>
       <span className="v">{value}</span>
       {sub != null && <span className="sb">{sub}</span>}
+      {hint != null && <span className="hint">{hint}</span>}
     </>
   )
-  return onClick
-    ? <div className={`dp-kpi ${tone}`} role="button" tabIndex={0} aria-pressed={sel} onClick={onClick} onKeyDown={e => { if (e.key === 'Enter') onClick() }}>{body}</div>
-    : <div className={`dp-kpi ${tone}`}>{body}</div>
+  const cls = `dp-kpi ${tone}${hint != null ? ' has-hint' : ''}`
+  return (
+    <>
+      {onClick
+        ? <div className={cls} role="button" tabIndex={0} aria-pressed={sel} onClick={onClick} onKeyDown={e => { if (e.key === 'Enter') onClick() }}>{body}</div>
+        : <div className={cls}>{body}</div>}
+      {info && <Sheet open={help} onClose={() => setHelp(false)} title={label}><p className="dp-explain">{info}</p></Sheet>}
+    </>
+  )
 }
 
 export function Seg({ value, options, onChange, label, dark }) {

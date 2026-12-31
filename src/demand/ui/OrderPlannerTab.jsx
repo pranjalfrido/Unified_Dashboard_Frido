@@ -2,16 +2,20 @@
 import { useMemo, useState } from 'react'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { Card, Seg, TableSearch, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
+import { Card, Seg, TableSearch, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
 import { effQty, flatItems, groupCover, sortProducts, plannerCols, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
+import { ProductCard, StatusChip, CardList, OptionSheet, Field, useRegisterExport, GAPPED } from './phoneUi.jsx'
 
 const METHODS = [['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast'], ['custom', 'Custom']]
 const METHOD_LABEL = Object.fromEntries(METHODS)
 const BUCKET_LABEL = { critical: 'Critical', watch: 'Watch', healthy: 'Healthy', fallenStar: 'Fallen stars', stable: 'Stable sellers', overstock: 'Overstock / dormant' }
 const SORTABLE = { product: 'name', status: 'status', gap: 'gapDays', gapLoss: 'gapLoss', qty: 'qty' }
 
+const PH_SORTS = [['gapLoss', '₹ lost'], ['gapDays', 'gap days'], ['qty', 'order qty'], ['name', 'name']]
+const PH_SORT_DIR = { gapLoss: -1, gapDays: -1, qty: -1, name: 1 }
+const COVER_OPTS = [['auto', 'Lead + review'], ['60', '60 days'], ['90', '90 days']]
 const NO_FILTER = { category: '', abc: '', lifecycle: '', status: '' }   // a typed search is not a filter chip (it lives in the table header)
 const COLS = plannerCols(false)   // privacy: no cost column for anyone
 const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0)
@@ -34,8 +38,9 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const [q, setQ] = useState(pf.search || '')
   const [sort, setSort] = useState({ key: 'gapLoss', dir: -1 })
   const [expanded, setExpanded] = useState(() => new Set())
-  const [sheet, setSheet] = useState(null)
   const [bk, setBk] = useState(null)
+  const [ps, setPs] = useState(null)       // phone sheet: 'rate' | 'cover' | 'filter' | 'sort'
+  const [draft, setDraft] = useState(NO_FILTER)
   const skuIdx = useMemo(() => new Map(summary.skus.map(s => [s.sku, s])), [summary])
   const opts = useMemo(() => {
     const u = k => [...new Set(plan.rows.map(r => r[k]).filter(Boolean))].sort()
@@ -59,6 +64,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
 
   const visibleRows = useMemo(() => (prods || []).flatMap(p => p.rows), [prods])
   const exportPo = () => exportCSV(poDraftRows(visibleRows, qtyEdits), `PO_draft_${d.today}.csv`)
+  useRegisterExport(d, phone, 'planner', exportPo)
   const exportSummary = () => exportCSV(poSummary(visibleRows, qtyEdits).map(g => ({ Source: g.source, Vendor: g.vendor, Lines: g.lines, Units: g.units })), `PO_summary_${d.today}.csv`)
   const copy = () => {
     const rows = poDraftRows(visibleRows, qtyEdits)
@@ -173,9 +179,86 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const clearAll = () => { setF(NO_FILTER); if (pf.bucket || pf.search) d.setPlannerFilter({}) }
   const lbl = (text, info) => <span className="dp-mut dp-clabel">{text}{info && <Info text={info} />}</span>
 
+  // ── phone (r8): settings row, filter sheet, sort, product cards ──
+  const nFilters = Object.values(f).filter(Boolean).length + (pf.bucket ? 1 : 0)
+  const rateLabel = METHOD_LABEL[controls.method] || 'Forecast'
+  const coverLabel = (COVER_OPTS.find(([v]) => v === (controls.doiRule === 'auto' ? 'auto' : String(controls.fixedDoi))) || COVER_OPTS[0])[1]
+  const sortLabel = (PH_SORTS.find(([v]) => v === sort.key) || PH_SORTS[0])[1]
+  const openFilter = () => { setDraft({ ...f, bucket: pf.bucket || '' }); setPs('filter') }
+  const applyFilter = () => {
+    const { bucket, ...rest } = draft
+    setF({ ...NO_FILTER, ...rest })
+    const nextPf = { ...pf }; if (bucket) nextPf.bucket = bucket; else delete nextPf.bucket
+    d.setPlannerFilter(nextPf)
+    setPs(null)
+  }
+  const clearFilter = () => { setF(NO_FILTER); const nextPf = { ...pf }; delete nextPf.bucket; d.setPlannerFilter(nextPf); setPs(null) }
+  const renderPhoneSettings = () => (
+    <div className="dp-set" data-testid="dp-settings">
+      <Field label="Planning rate" value={rateLabel} info onClick={() => setPs('rate')} />
+      <Field label="Order cover" value={coverLabel} info onClick={() => setPs('cover')} />
+      <button type="button" className="dp-fbtn" aria-label={`Filters${nFilters ? ` (${nFilters} active)` : ''}`} onClick={openFilter}>⚙{nFilters > 0 && <span className="dp-badge">{nFilters}</span>}</button>
+    </div>
+  )
+  const phoneCard = p => {
+    const qty = sum(p.rows, r => effQty(r, qtyEdits))
+    const live = p.rows.filter(r => !r.notForSale)
+    const r0 = p.rows[0] || {}
+    const { cover } = groupCover(live.length ? live : p.rows)
+    const ob = p.rows.filter(r => effQty(r, qtyEdits) > 0 && r.orderBy).map(r => r.orderBy).sort()[0]
+    const overdue = p.rows.some(r => r.overdue && effQty(r, qtyEdits) > 0)
+    const gapped = GAPPED.has(p.status)
+    const boxes = gapped
+      ? [['Gap', p.gapDays > 0 ? `${n0(p.gapDays)} d` : '0', p.gapDays > 0 ? 'bad' : ''], ['₹ lost in gap', p.gapLoss > 0 ? inrShort(p.gapLoss) : '–', p.gapLoss > 0 ? 'bad' : ''], ['Order qty', n0(qty)]]
+      : [['Order by', ob ? (overdue ? 'Overdue' : dateShort(ob)) : '–', overdue ? 'bad' : ''], ['Cover', cover == null ? '–' : coverText({ coverDays: cover })], ['Order qty', n0(qty)]]
+    const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
+    return <ProductCard key={p.key} name={cleanNm(p.name)} meta={meta} chip={<StatusChip status={p.status} />} boxes={boxes} onOpen={() => d.openProduct(p.key)}
+      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush)) ? <div>{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div> : null} />
+  }
+  const renderPhoneBody = () => (
+    <>
+      <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" placeholder="Search SKU, product or category" /></div>
+      {chips.length > 0 && (
+        <div className="dp-chips" data-testid="dp-active-filters" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
+          {chips.map(c => <button key={c.id} type="button" className="dp-chip" title={`Remove ${c.text}`} onClick={c.clear}>{c.text} <span aria-hidden>✕</span></button>)}
+          <button type="button" className="dp-link dp-good" onClick={clearAll}>Clear all</button>
+        </div>
+      )}
+      <div className="dp-lh">
+        <span><b>{n0(prods?.length)}</b> products · <b>{n0(totals.qty)}</b> units to order</span>
+        <button type="button" className="dp-sortbtn" aria-label={`Sort: ${sortLabel}`} onClick={() => setPs('sort')}>{sortLabel} ▾</button>
+      </div>
+      {!prods ? <SkelCard rows={8} title={false} /> : <CardList rows={prods} render={phoneCard} keyOf={p => p.key} empty="No product matches." />}
+    </>
+  )
+  const renderPhoneSheets = () => (
+    <>
+      <OptionSheet open={ps === 'rate'} onClose={() => setPs(null)} title="Planning rate" value={controls.method} options={METHODS}
+        onPick={m => d.setControls({ method: m, customRate: m === 'custom' ? (controls.customRate ?? 1) : controls.customRate })}>
+        {controls.method === 'custom' && <div style={{ marginTop: 10 }}><span className="dp-mut">Custom rate per day </span><Num label="Custom rate per day" w={70} ed value={controls.customRate} onChange={v => d.setControls({ customRate: v })} /></div>}
+        <p className="dp-mut" style={{ fontSize: 12 }}>{CONTROL_INFO.method}</p>
+      </OptionSheet>
+      <OptionSheet open={ps === 'cover'} onClose={() => setPs(null)} title="Order cover" value={controls.doiRule === 'auto' ? 'auto' : String(controls.fixedDoi)} options={COVER_OPTS}
+        onPick={v => d.setControls(v === 'auto' ? { doiRule: 'auto' } : { doiRule: 'fixed', fixedDoi: Number(v) })}>
+        <p className="dp-mut" style={{ fontSize: 12 }}>{CONTROL_INFO.doi}</p>
+      </OptionSheet>
+      <OptionSheet open={ps === 'sort'} onClose={() => setPs(null)} title="Sort by" value={sort.key} options={PH_SORTS} onPick={k => setSort({ key: k, dir: PH_SORT_DIR[k] })} />
+      <Sheet open={ps === 'filter'} onClose={() => setPs(null)} title="Filters">
+        {[['category', 'Category', opts.category.map(o => [o, o])], ['abc', 'Class', ['A', 'B', 'C'].map(o => [o, o])], ['lifecycle', 'Lifecycle', opts.lifecycle.map(o => [o, o])], ['status', 'Status', STATUS_ORDER.map(o => [o, o])], ['bucket', 'Health', Object.entries(BUCKET_LABEL)]].map(([k, label, os]) => (
+          <label key={k} className="dp-fsel">{label}
+            <select className={`dp-sel${draft[k] ? ' ed' : ''}`} aria-label={label} value={draft[k] || ''} onChange={e => setDraft(x => ({ ...x, [k]: e.target.value }))}>
+              <option value="">All</option>{os.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        ))}
+        <div className="dp-sheet-act"><button type="button" className="dp-btn" onClick={clearFilter}>Clear</button><button type="button" className="dp-btn pri" onClick={applyFilter}>Apply</button></div>
+      </Sheet>
+    </>
+  )
+
   return (
     <>
-      <Card className="dp-ctrl">
+      {phone ? renderPhoneSettings() : <Card className="dp-ctrl">
         <div className="dp-cbar">
           <div className="dp-crow">
             <span className="dp-cgrp">{lbl('Rate method', CONTROL_INFO.method)}
@@ -208,77 +291,25 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
             <button type="button" className="dp-link dp-good" onClick={clearAll}>Clear all</button>
           </div>
         )}
-      </Card>
-      <Card>
-        {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" /></div>}
+      </Card>}
+      {phone ? renderPhoneBody() : <Card>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
           <span><b>{n0(prods?.length)}</b> products · to order <b>{n0(totals.qty)}</b> units<Info text={`Rates are units/day. Not-for-sale items are excluded. ${LEGEND_TEXT.line}`} label="About this table" /></span>
           <span style={{ display: 'inline-flex', gap: 8 }}>
             <button type="button" className="dp-btn pri" onClick={exportPo}>PO draft CSV</button>
             <button type="button" className="dp-btn" onClick={exportSummary}>By source &amp; vendor</button>
-            {!phone && <button type="button" className="dp-btn" onClick={copy}>Copy</button>}
-            {!phone && <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />}
+            <button type="button" className="dp-btn" onClick={copy}>Copy</button>
+            <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />
           </span>
         </div>
-        {!prods ? <SkelCard rows={8} title={false} /> : phone ? (
-          <PhoneList items={items.filter(i => i.t === 'p')} d={d} onEdit={p => setSheet(p)} mkMonth={mkMonth} />
-        ) : (
+        {!prods ? <SkelCard rows={8} title={false} /> : (
           <VirtualRows noClip rows={items} rowH={rowH} height={Math.min(640, Math.max(260, items.length * rowH + 44))} minWidth={gridMin} cols={gridCols} header={header} rowKey={it => it.k}
             renderRow={rowCells} rowClass={it => (it.t === 'p' ? '' : 'dp-sub')} />
         )}
-      </Card>
-      <Sheet open={!!sheet && !bk} onClose={() => setSheet(null)} title={sheet?.name || ''}>
-        {sheet && sheet.rows.filter(r => !r.notForSale).map(r => {
-          const edited = ov[r.sku] || {}
-          return (
-            <div key={r.sku} style={{ borderBottom: '1px solid #eef2ef', padding: '10px 0', display: 'grid', gap: 8 }}>
-              <b>{rowName(r)}</b>{r.marketingPush && <div><MarketingTag row={r} month={mkMonth} /></div>}
-              <div style={{ fontSize: 12 }}>cover {coverText(r)}{backlogText(r) && ` · ${backlogText(r)}`}{r.gapDays > 0 && <> · <span className="dp-bad">{n0(r.gapDays)} d gap · {inrShort(r.gapLoss)} lost</span></>}{r.poSuspect && <> <PoBadge qty={r.openPoSuspectQty} /></>}</div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="dp-mut">Rate</span>
-                <Sel label="Planning method" ed={edited.method !== undefined} value={edited.method || ''} onChange={m => d.setSkuOverride(r.sku, m ? { method: m, ...(m === 'custom' ? { customRate: r.rate } : {}) } : { method: null })} options={[['', `${METHOD_LABEL[globalMethod]} (all)`], ...METHODS]} />
-                {edited.method === 'custom' && <Num label="Custom rate" w={56} ed value={edited.customRate} onChange={v => d.setSkuOverride(r.sku, { customRate: v })} />}
-                <b>{n1(r.rate)}/day</b>
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="dp-mut">Target DOI</span><Num label="Target DOI" w={60} ed={edited.targetDoi !== undefined} value={r.targetDoi} onChange={v => d.setSkuOverride(r.sku, { targetDoi: v })} /> d
-                <span className="dp-mut" style={{ marginLeft: 8 }}>Order qty</span><Num label="Order qty" w={76} ed={qtyEdits[r.sku]?.qty != null} value={effQty(r, qtyEdits)} onChange={v => d.setQtyEdit(r.sku, v)} />
-                <button type="button" className="dp-btn" style={{ padding: '1px 8px', fontSize: 12 }} aria-label="How this order quantity is worked out" onClick={() => setBk(r)}>how</button></div>
-            </div>
-          )
-        })}
-        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-          <button type="button" className="dp-btn pri" onClick={() => setSheet(null)}>Done</button>
-          <button type="button" className="dp-btn" onClick={() => { d.openProduct(sheet.key); setSheet(null) }}>Open details</button>
-        </div>
-      </Sheet>
+      </Card>}
+      {phone && renderPhoneSheets()}
       <Sheet pop={!phone} open={!!bk} onClose={() => setBk(null)} title={bk ? `Order qty · ${rowName(bk)}` : ''}>{bk && <Breakdown r={bk} edited={qtyEdits[bk.sku]?.qty} />}</Sheet>
     </>
-  )
-}
-
-const coverLine = rows => { const { cover, backlog } = groupCover(rows); return `${coverText({ coverDays: cover })} cover${backlog > 0 ? ` · ${backlogText({ backlogDays: backlog })}` : ''}` }
-
-function PhoneList({ items, d, onEdit, mkMonth }) {
-  const edits = d.qtyEdits
-  const mkH = items.some(it => it.p.rows.some(r => r.marketingPush)) ? 140 : 122
-  return (
-    <VirtualRows rows={items} rowH={mkH} height={Math.min(620, items.length * mkH + 44)} minWidth={0} cols="1fr" header={[`Products (${items.length})`]} rowKey={it => it.k}
-      renderRow={it => {
-        const p = it.p
-        const qty = sum(p.rows, r => effQty(r, edits))
-        return [(
-          <div role="button" tabIndex={0} onClick={() => onEdit(p)} onKeyDown={e => { if (e.key === 'Enter') onEdit(p) }} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '8px 0', width: '100%', whiteSpace: 'normal' }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', whiteSpace: 'normal' }}>{p.name}</div>
-              <div className="dp-mut" style={{ fontSize: 11.5 }}><SourceChip source={p.source} /> {p.rows.length > 1 ? `${p.rows.length} variants · ` : ''}stock {n0(p.stock)} · {p.planRate > 0 ? coverLine(p.rows) : 'no demand'}</div>
-              <div style={{ fontSize: 12 }}>Order <b>{n0(qty)}</b>{p.gapLoss > 0 && <> · <span className="dp-bad">{n0(p.gapDays)} d gap · {inrShort(p.gapLoss)} lost</span></>}</div>
-              {p.rows.some(r => r.poSuspect) && <div><PoBadge /></div>}
-              {p.rows.some(r => r.marketingPush) && <div><MarketingTag rows={p.rows} month={mkMonth} /></div>}
-            </div>
-            <StatusPill status={p.status} />
-          </div>
-        )]
-      }} />
   )
 }
 

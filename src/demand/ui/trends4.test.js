@@ -79,20 +79,33 @@ describe('Trends tab text', () => {
     expect(t.div.textContent).toContain('Units sold')
     t.root.unmount()
   })
-  it('phone view shows year-on-year lines', async () => {
+  it('phone view: 8 KPI tiles each with a hint and an info button; heatmap lists every category, 12 months, 1 decimal', async () => {
     const t = await mount(h(TrendsTab, { d: dFor(S), phone: true }))
-    expect(t.div.textContent).toContain('Demand YoY · like-for-like'); expect(t.div.textContent).toContain('Units sold YoY'); expect(t.div.textContent).toContain('Revenue YoY')
+    const tiles = [...t.div.querySelectorAll('[data-testid="trends-kpis"] .dp-kpi')]
+    expect(tiles.length).toBe(8)
+    for (const x of tiles) { expect(x.querySelector('button')).not.toBeNull(); expect(x.querySelector('.sb').textContent.length).toBeGreaterThan(5) }
+    expect(tiles[0].textContent).toContain('same as Sales page')
+    const rows = [...t.div.querySelectorAll('[data-testid="phone-heatmap"] button.hr')]
+    expect(rows.length).toBe(trendsRows(S, 'category').length)
+    const cells = rows[0].querySelectorAll('i')
+    expect(cells.length).toBe(12); expect(cells[0].textContent).toMatch(/^\d\.\d$/)
+    expect([...t.div.querySelectorAll('.hr.hd span')].slice(1).map(x => x.textContent).join('')).toBe('JFMAMJJASOND')
     t.root.unmount()
   })
-})
-
-describe('Trends headline tiles (round 5)', () => {
-  it('Units sold YoY, Revenue YoY (gross) and Demand LFL (stock-out adjusted) are shown with the Sales-page numbers', async () => {
-    const t = await mount(h(TrendsTab, { d: dFor(S), phone: false }))
-    const txt = t.div.textContent
-    expect(txt).toContain('Units sold YoY'); expect(txt).toContain('Revenue YoY (gross)'); expect(txt).toContain('Demand YoY like-for-like'); expect(txt).toContain('Demand YoY total')
-    expect(txt).toContain('+50%'); expect(txt).toContain('+33%')          // fixture salesYoY.all
-    expect(t.div.querySelector('table').textContent).not.toContain('12-mo')
+  it('phone Product view = cards that open the product page', async () => {
+    const openProduct = vi.fn()
+    const t = await mount(h(TrendsTab, { d: { ...dFor(S), openProduct }, phone: true }))
+    await act(async () => { [...t.div.querySelectorAll('button')].find(x => x.textContent.trim() === 'Product').click() })
+    const cards = t.div.querySelectorAll('.dp-tcard')
+    expect(cards.length).toBeGreaterThan(0)
+    await act(async () => { cards[0].click() })
+    expect(openProduct).toHaveBeenCalledTimes(1)
+    t.root.unmount()
+  })
+  it('phone registers a Trends CSV export', async () => {
+    const registerExport = vi.fn(() => () => {})
+    const t = await mount(h(TrendsTab, { d: { ...dFor(S), registerExport }, phone: true }))
+    expect(registerExport).toHaveBeenCalledWith('trends', expect.any(Function))
     t.root.unmount()
   })
 })

@@ -432,6 +432,8 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // (INVENTORY_MOBILE_REDESIGN_PROMPT.md); mobile is locked to Regular facilities.
   const bp = useBreakpoint()
   const invMobile = bp.width < 1024 || bp.isPhoneLandscape
+  // Demand planning phone ⋯ menu data, reported up by DemandPlanPage (asOfText, source, setSource, onExport, onHowItWorks).
+  const [demandCtrl, setDemandCtrl] = useState(null)
   const poPhone = bp.width <= 768 || bp.isPhoneLandscape // the POs page's phone view (IncomingPage → IncomingMobile)
   // New desktop layout (admin "Use new layout", >= 1024 px). Phone and tablet never get it.
   const v2on = !!v2 && !invMobile
@@ -618,7 +620,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           ...(poPhone ? { filterCount: poFilterCount, openFilters: () => setPoSheetOpen(true), filters: poFilters, setFilters: setPoFilters } : {}) },
       })
     } else if (tab === 'demand') {
-      onTopbarDateControl({ ...extra, invMenu: [], invFilterCount: 0, invFilterPanel: null })
+      onTopbarDateControl({ ...extra, invMenu: [], invFilterCount: 0, invFilterPanel: null, ...(demandCtrl ? { invDemand: demandCtrl } : {}) })
     } else if (tab === 'sales') {
       onTopbarDateControl({
         filters: sales.dateFilters, setFilters: sales.setDateFilters,
@@ -631,7 +633,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     }
     return () => onTopbarDateControl(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, healthMenu, salesMenu, sales.dateFilters, sales.setDateFilters, sales.fetchData, sales.loading, onTopbarDateControl, healthFilters, setHealthFilters, inv.data?.filterOptions, inv.data?.asOf, invLastSales, salesFilters, setSalesFilters, sales.data?.filterOptions, sales.data?.asOf, sales.data?.lastSalesDateConsidered, inwardDates, inwardFilters, inward.loading, hasInward, incoming.loading, incoming.data?.asOf, poPhone, poDates, poFilters, poFilterCount])
+  }, [tab, healthMenu, salesMenu, sales.dateFilters, sales.setDateFilters, sales.fetchData, sales.loading, onTopbarDateControl, healthFilters, setHealthFilters, inv.data?.filterOptions, inv.data?.asOf, invLastSales, salesFilters, setSalesFilters, sales.data?.filterOptions, sales.data?.asOf, sales.data?.lastSalesDateConsidered, inwardDates, inwardFilters, inward.loading, hasInward, incoming.loading, incoming.data?.asOf, poPhone, poDates, poFilters, poFilterCount, demandCtrl])
 
   // Rendered at the top of each sub-page's own FilterSidebar (see SubTabSwitcher comment) —
   // holds the Health/Sales/Inward switcher plus whatever per-tab info/date-control used to
@@ -870,7 +872,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
               sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} v2={v2on ? { active: true, dates: inwardDates, setDates: setInwardDates, refresh: inward.refresh, loading: !!inward.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Inward.</div>)}
         {tab === 'demand' && (hasDemand
-          ? <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>Loading demand planning…</div>}><DemandPlanPage isAdmin={isAdmin} allowedTabs={allowedTabs} v2={v2on} phone={invMobile || isMobile} access={demandPageAccess} /></Suspense>
+          ? <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>Loading demand planning…</div>}><DemandPlanPage isAdmin={isAdmin} allowedTabs={allowedTabs} v2={v2on} phone={invMobile || isMobile} access={demandPageAccess} onDemandCtrl={setDemandCtrl} /></Suspense>
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Demand planning.</div>)}
         {tab === 'incoming' && (hasInward
           ? <IncomingPage data={incoming.data} loading={incoming.loading} error={incoming.error} invData={inv.data} invLoading={inv.loading} isAdmin={isAdmin} onRetry={incoming.refresh}

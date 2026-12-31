@@ -1,10 +1,12 @@
 // View 3: Critical & watch. Critical list, fallen stars, stock-outs before inbound arrives, order-by calendar (next 9 weeks by source).
 import { useMemo, useState } from 'react'
-import { orderCalendar, RULES, coverText, backlogText } from '../index.js'
+import { orderCalendar, RULES, coverText, backlogText, poDraftRows } from '../index.js'
+import { exportCSV } from '../../utils.js'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { Card, Table, TableSearch, ProductLink, SourceChip, StatusPill, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
+import { Card, Table, TableSearch, ProductLink, SourceChip, cleanName, StatusPill, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
 import { KPI_INFO, COL_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
+import { ProductCard, StatusChip, CardList, useRegisterExport } from './phoneUi.jsx'
 import { skuLabel, stockoutRows, CAL_TITLE, CAL_INFO, searchFilter, productFields, skuFields } from './plannerModel.js'
 
 const SRCS = ['Import', 'Domestic', 'In-house']
@@ -62,6 +64,7 @@ export default function CriticalTab({ d, phone, marketing }) {
     const slot = sel === 0 ? data.cal.overdue : data.cal.weeks[sel - 1]
     return SRCS.flatMap(s => slot.bySource[s]).sort((a, b) => (a.orderBy < b.orderBy ? -1 : 1))
   }, [data, sel])
+  useRegisterExport(d, phone, 'critical', () => exportCSV(poDraftRows(data ? data.critical.flatMap(p => p.rows) : [], d.qtyEdits), `PO_draft_critical_${d.today}.csv`))
   if (!data) return <><SkelCard rows={6} /><SkelCard rows={6} /></>
   const critShown = searchFilter(data.critical, qC, productFields)
   const fallenShown = searchFilter(data.fallen, qF, r => skuFields({ ...r, label: skuLabel(r) }, plan))
@@ -69,6 +72,46 @@ export default function CriticalTab({ d, phone, marketing }) {
   const slotShown = searchFilter(slotList, qL, r => skuFields(r, plan))
   const srch = (q, setQ, shown, total, label) => <TableSearch value={q} onChange={setQ} shown={shown.length} total={total} label={label} />
   const slotLabel = sel === 0 ? 'Overdue' : `week of ${dateShort(data.cal.weeks[sel - 1].weekStart)}`
+  function renderPhone() {
+    const pCard = p => {
+      const qty = p.rows.reduce((a, r) => a + (r.notForSale ? 0 : r.orderQty || 0), 0)
+      const r0 = p.rows[0] || {}
+      const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
+      return <ProductCard name={cleanName(p.name)} meta={meta} chip={<StatusChip status={p.status} />} onOpen={() => d.openProduct(p.key)}
+        boxes={[['Gap', p.gapDays > 0 ? `${n0(p.gapDays)} d` : '0', p.gapDays > 0 ? 'bad' : ''], ['₹ lost in gap', inrShort(p.gapLoss), 'bad'], ['Order qty', n0(qty)]]}
+        extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush)) ? <div>{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div> : null} />
+    }
+    const skuCard = (r, name, boxes, chip, meta) => <ProductCard name={name} meta={meta} chip={chip} boxes={boxes} onOpen={() => d.openProduct(r.product)} />
+    const cols = [{ label: 'Overdue', n: data.cal.overdue.count }, ...data.cal.weeks.map(x => ({ label: dateShort(x.weekStart), n: x.count }))]
+    return (
+      <>
+        <Card title="Critical products" sub={`${data.critical.length}`} info={KPI_INFO.criticalNow}>
+          <div className="dp-tsearch-row">{srch(qC, setQC, critShown, data.critical.length, 'Search critical products')}</div>
+          <CardList rows={critShown} render={pCard} keyOf={p => p.key} empty={qC.trim() ? 'No match.' : 'No critical products.'} />
+        </Card>
+        <Card title="Fallen stars" sub={`${data.fallen.length} selling 40%+ below normal`} info={KPI_INFO.fallenStars}>
+          <div className="dp-tsearch-row">{srch(qF, setQF, fallenShown, data.fallen.length, 'Search fallen stars')}</div>
+          <CardList rows={fallenShown} keyOf={r => r.sku} empty={qF.trim() ? 'No match.' : 'No fallen stars.'}
+            render={r => skuCard(r, skuLabel(r), [['Now / day', n1(r.now)], ['Normal / day', n1(r.normal)], ['Down', `-${pctText(r.drop)}`, 'bad']], <span className="dp-mut">{n0(r.stock)} in stock</span>, null)} />
+        </Card>
+        <Card title="Will stock out before inbound arrives" sub={`${data.before.length} SKUs`} info={KPI_INFO.stockoutBefore}>
+          <div className="dp-tsearch-row">{srch(qB, setQB, beforeShown, data.before.length, 'Search stock-out list')}</div>
+          <CardList rows={beforeShown} keyOf={r => r.sku} empty={qB.trim() ? 'No match.' : 'Nothing runs out before its inbound.'}
+            render={r => skuCard(r, skuLabel(r), [['Out on', dateShort(r.stockoutDate)], ['Inbound', dateShort(r.inboundEta)], ['₹ lost', inrShort(r.lostRupees), 'bad']], <span className="dp-bad">{n0(r.gapDays)} d</span>, 'days without stock')} />
+        </Card>
+        <Card title="Order-by calendar" sub="latest safe date to order, by week" info={CAL_INFO}>
+          <div className="dp-wk" role="tablist" aria-label="Order-by week">
+            {cols.map((c, i) => <button key={i} type="button" role="tab" aria-selected={sel === i} className={`${sel === i ? 'on' : ''}${i === 0 ? ' over' : ''}`} onClick={() => setSel(i)}><b>{c.n}</b><span>{c.label}</span></button>)}
+          </div>
+          <div style={{ marginBottom: 8 }}><b>{slotLabel}: {slotShown.length} SKUs · {n0(slotShown.reduce((a, r) => a + (r.qty || 0), 0))} units</b></div>
+          <div className="dp-tsearch-row">{srch(qL, setQL, slotShown, slotList.length, 'Search order-by list')}</div>
+          <CardList rows={slotShown} keyOf={r => r.sku} empty={qL.trim() ? 'No match.' : 'Nothing to order in this slot.'}
+            render={r => skuCard(r, skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory }), [['Order by', dateShort(r.orderBy)], ['Qty', n0(r.qty)], ['Source', r.source || '–']], <StatusChip status={r.status} />, null)} />
+        </Card>
+      </>
+    )
+  }
+  if (phone) return renderPhone()
   return (
     <>
       <Card title="Critical products" sub={`${data.critical.length} · ranked by ₹ lost in the stock-out gap`} info={KPI_INFO.criticalNow}

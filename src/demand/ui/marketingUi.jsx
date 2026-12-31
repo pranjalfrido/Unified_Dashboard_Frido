@@ -177,3 +177,38 @@ export function ReportPanel({ report, onClose }) {
   )
 }
 export const H = (label, k) => <span style={{ display: 'inline-flex', alignItems: 'center' }}>{label}{MK_INFO[k] && <Info text={MK_INFO[k]} label={`About ${label}`} />}</span>
+
+// ── phone helpers (mockup screen 7) ──
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+// Units in K below 1 lakh, lakh (L) / crore (Cr) above: 27.8K, 1.2 L.
+export function unitsShort(v) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return '–'
+  const a = Math.abs(n)
+  if (a >= 1e7) return `${(n / 1e7).toFixed(1)} Cr`
+  if (a >= 1e5) return `${(n / 1e5).toFixed(1)} L`
+  if (a >= 1e3) return `${(n / 1e3).toFixed(1)}K`
+  return String(Math.round(n))
+}
+// The most recent past push among a product's variants -> 'last push sold 1.8× normal (Oct 26)' or 'No push yet'.
+export function productLastPush(p) {
+  let best = null
+  for (const r of p?.variants || []) {
+    const l = r.lastPush
+    if (!l || !Number.isFinite(Number(l.x))) continue
+    const when = String(l.end || l.start || '')
+    if (!best || when > best.when) best = { x: Number(l.x), when }
+  }
+  if (!best) return 'No push yet'
+  const m = /^(\d{4})-(\d{2})/.exec(best.when)
+  const x = `${(Math.round(best.x * 10) / 10).toLocaleString('en-IN', { minimumFractionDigits: 1 })}×`
+  return `last push sold ${x} normal${m && +m[2] >= 1 && +m[2] <= 12 ? ` (${MON3[+m[2] - 1]} ${m[1].slice(2)})` : ''}`
+}
+export const supportWord = s => (!s ? '–' : s.status === 'yes' ? 'Yes' : s.status === 'partly' ? 'Partly' : 'No')
+// Amber line when stock + inbound will not cover the pushed units. null when it does.
+export function runOutWarning(support) {
+  if (!support || support.status === 'yes') return null
+  return support.runsOut ? `Would run out ~${dateShort(support.runsOut)} if pushed. Order before pushing.` : 'Stock will not cover a push. Order before pushing.'
+}
+// Variant two-line row label: 'FR-OPPC-L1 · L' (size when known).
+export const variantRowLabel = r => (r?.size ? `${r.sku} · ${r.size}` : r?.sku ?? '')

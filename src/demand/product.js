@@ -250,3 +250,45 @@ export function productGrowth(summary, productKey, history = null) {
     total: { last30: a.total, lastQuarter: q.total, trend12m: t12.total },
   }
 }
+
+// ── phone product page (r8): plain-words status sentence + product-level order maths ──
+// p = rolled-up product (rollupProducts), today = 'YYYY-MM-DD'. Returns { tone: 'bad'|'warn'|'ok', head, parts: string[] }.
+// Arrival if ordered today = today + the longest lead time among the rows that need an order.
+export function productStatusLine(p, today, fmtDate = s => s, fmtMoney = v => String(Math.round(v))) {
+  const live = sellable(p.rows)
+  const rows = live.length ? live : p.rows
+  const need = rows.filter(r => r.orderQty > 0)
+  const lt = Math.max(0, ...(need.length ? need : rows).map(r => r.lt || 0))
+  const arrive = lt ? addDays(today, lt) : null
+  const runs = rows.map(r => r.runsOutDate).filter(Boolean).sort()[0] || null
+  const inbound = sum(rows, r => r.openPo)
+  const oos = p.effectivelyOos || p.stock <= 0
+  const gap = Math.round(p.gapDays || 0)
+  const bad = p.status === 'Critical' || p.status === 'Overdue' || gap > 0
+  const warn = !bad && (p.status === 'Order now' || p.status === 'Order soon' || p.status === 'Watch')
+  const tone = bad ? 'bad' : warn ? 'warn' : 'ok'
+  const head = p.status === 'Overstock' ? 'Overstocked.' : bad ? 'Critical.' : warn ? 'Watch.' : 'Healthy.'
+  const parts = []
+  if (oos) parts.push('Out of stock now.')
+  else if (runs) parts.push(`Runs out ${fmtDate(runs)}.`)
+  parts.push(inbound > 0 ? `${Math.round(inbound).toLocaleString('en-IN')} units are on the way.` : 'No PO on the way.')
+  if (need.length && arrive) parts.push(`If ordered today, stock arrives ${fmtDate(arrive)}${gap > 0 ? `, so ${gap} days out of stock (about ${fmtMoney(p.gapLoss)} sales lost)` : ''}.`)
+  else if (!need.length && !bad) parts.push('Nothing to order now.')
+  return { tone, head, parts, gap, arrive }
+}
+
+// Product-level "Why order N" lines: the same maths as the desktop order maths, summed over the sellable variants.
+// Lines: need = rate x (lead + review), safety, backlog, available (stock + putaway + open PO), then carton rounding so lines add up to the order qty.
+export function productOrderLines(rows) {
+  const live = sellable(rows).length ? sellable(rows) : rows
+  const need = sum(live, r => r.rate * ((r.lt || 0) + (r.review || 0)))
+  const safety = sum(live, r => r.rate * (r.targetDoi || 0)) - need
+  const backlog = sum(live, r => r.backlog)
+  const avail = sum(live, r => (r.stock || 0) + (r.putaway || 0) + (r.openPo || 0))
+  const qty = sum(live, r => r.orderQty)
+  const round = qty - (need + safety + backlog - avail)
+  const dem = live.filter(r => r.orderQty > 0)
+  const src = dem.length ? dem : live
+  const lt = Math.round(Math.max(0, ...src.map(r => r.lt || 0))), review = Math.round(Math.max(0, ...src.map(r => r.review || 0)))
+  return { need, safety, backlog, avail, qty, round, lt, review, rate: sum(live, r => r.rate) }
+}

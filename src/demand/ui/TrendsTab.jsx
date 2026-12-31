@@ -1,6 +1,7 @@
 // Trends & seasonality: ONE table with a level toggle (Category | Product | SKU). Product = sub-category.
 // Every row shows the seasonality heatmap (J-D), year-on-year like-for-like AND total, and growth (last 30 days / last quarter / 12-month trend).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { exportCSV } from '../../utils.js'
 import * as DM from '../index.js'
 import { trendsRows, TREND_LEVELS, monthsUsedText, yoyWindowsText } from '../trends.js'
 import { Card, Kpi, Info, Seg, SkelCard, TableSearch, Table, ProductLink, useLazyCompute, inrShort, n0 } from './kit.jsx'
@@ -10,6 +11,9 @@ import { VariantCss } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 
 const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+// Phone: one plain line under each KPI value (the full explanation stays behind the i).
+const PHONE_HINT = { units: 'same as Sales page', rev: 'same as Sales page', lfl: 'SKUs sold in both years', tot: 'incl. new launches', l30: 'same SKUs vs same 30 d last year', q: 'same SKUs vs last year', avg: 'last 12 months', stock: 'of last 90 days' }
+const f1 = v => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1))
 const pctCls = v => (v == null ? 'dp-mut' : v >= 0 ? 'dp-good' : 'dp-bad')
 const T_INFO = {
   months: 'Seasonality: 1.00 = an average month, higher = busier. Month demand is the sum of each SKU\'s units per in-stock day. A product with at least 18 months of stock history shows its own pattern; otherwise its category pattern is shown, lighter and tagged "category pattern".',
@@ -47,6 +51,16 @@ const CSS = `
 .dp-gn{font-variant-numeric:tabular-nums;font-weight:600}
 .dp-cp{display:inline-block;margin-left:6px;font-size:9.5px;color:var(--mu);font-weight:500;white-space:nowrap}
 .dp-mixchg{font-size:11px;color:var(--mu);font-weight:600;white-space:nowrap}
+.dp.phone .dp-hmx{max-height:min(58vh,520px);overflow-y:auto;border:1px solid var(--ln);border-radius:10px;background:#fff}
+.dp.phone .dp-hmx .hr{display:grid;grid-template-columns:minmax(62px,1.5fr) repeat(12,minmax(0,1fr));gap:2px;align-items:center;padding:3px 6px;min-height:30px;width:100%;border:0;border-bottom:1px solid #eef2ef;background:none;font:inherit;text-align:left;color:inherit}
+.dp.phone .dp-hmx .hr.hd{position:sticky;top:0;z-index:2;background:#f8faf9;font-size:10px;font-weight:700;color:var(--mu);text-align:center;min-height:28px}
+.dp.phone .dp-hmx .hr .nm{font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp.phone .dp-hmx .hr i{display:block;font-style:normal;font-size:9.5px;font-weight:600;line-height:22px;height:22px;border-radius:3px;text-align:center;font-variant-numeric:tabular-nums}
+.dp.phone .dp-hmx .det{padding:6px 10px 8px;font-size:12px;border-bottom:1px solid #eef2ef;background:#f8faf9;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.dp.phone .dp-tcard{display:flex;align-items:center;gap:8px;width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:#fff;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.dp.phone .dp-tcard .nm{font-size:14px;font-weight:700;line-height:1.25}.dp.phone .dp-tcard .ct{font-size:11.5px;color:var(--mu)}
+.dp.phone .dp-tcard .nums{display:grid;grid-template-columns:repeat(3,auto);gap:2px 14px;margin-top:6px;font-size:11.5px;color:var(--mu)}.dp.phone .dp-tcard .nums b{display:block;font-size:13px}
+.dp.phone .dp-tcard .chev{margin-left:auto;font-size:20px;color:var(--mu)}
 .dp-mo{font-size:11.5px;color:var(--mu);margin-top:10px;line-height:1.5}
 `
 
@@ -70,6 +84,65 @@ function Heat({ r, showNums }) {
 const Yt = ({ y }) => (<><G v={y.total} />{y.mixChanged && <span className="dp-mixchg" data-testid="mix-changed" style={{ display: 'block' }}>mostly new SKUs<Info text={T_INFO.mix} label="About mostly new SKUs" /></span>}</>)
 const G = ({ v, d = 0 }) => <span className={`dp-gn ${pctCls(v)}`}>{growthText(v, d)}</span>
 
+// Phone seasonality card (mockup screen 8): Category = full-width heatmap (all categories, J-D, 1 decimal, vertical scroll); Product / SKU = cards that open the product page.
+function PhoneSeasonality({ level, setLevel, sort, setSort, q, setQ, rows, total, d }) {
+  const [openRow, setOpenRow] = useState(null)
+  const [more, setMore] = useState(20)
+  const noun = level === 'category' ? 'category' : level === 'product' ? 'product' : 'SKU'
+  const shown = level === 'category' ? rows : rows.slice(0, more)
+  return (
+    <Card title="Seasonality" info={`${T_INFO.months} ${INFO2.heatmap}`}>
+      <div style={{ display: 'grid', gap: 8, marginBottom: 8 }}>
+        <Seg value={level} onChange={v => { setLevel(v); setMore(20); setOpenRow(null) }} label="Level" options={TREND_LEVELS} />
+        {level !== 'category' && <Seg value={sort} onChange={setSort} label="Sort" options={[['size', 'Biggest'], ['up', 'Growing'], ['down', 'Falling']]} />}
+        <TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" placeholder={`Search ${noun}`} />
+      </div>
+      {rows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>Nothing to show for this view.</div> : level === 'category' ? (
+        <div className="dp-hmx" data-testid="phone-heatmap">
+          <div className="hr hd" aria-hidden="true"><span style={{ textAlign: 'left' }}>Category</span>{MLET.map((m, i) => <span key={i}>{m}</span>)}</div>
+          {rows.map(r => (
+            <div key={r.key}>
+              <button type="button" className="hr" aria-expanded={openRow === r.key} onClick={() => setOpenRow(o => (o === r.key ? null : r.key))}>
+                <span className="nm" title={r.label}>{r.label}</span>
+                {r.season ? r.season.map((v, i) => { const c = heatColor(v); return <i key={i} style={{ background: c.bg, color: c.fg }}>{f1(v)}</i> }) : <span className="dp-mut" style={{ gridColumn: '2 / span 12', fontSize: 11 }}>no pattern yet</span>}
+              </button>
+              {openRow === r.key && (
+                <div className="det">
+                  <span className="dp-mut">Units sold YoY <G v={r.sales.unitsYoy} /></span><span className="dp-mut">Revenue YoY <G v={r.sales.revYoy} /></span>
+                  <span className="dp-mut">Demand, same SKUs <G v={r.yoy.lfl} /></span><span className="dp-mut">Demand, all SKUs <G v={r.yoy.total} /></span>
+                  <span className="dp-mut">30 days <G v={r.lfl.last30} /></span><span className="dp-mut">Quarter <G v={r.lfl.lastQuarter} /></span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 8 }}>
+          {shown.map(r => {
+            const key = level === 'sku' ? r.product : r.key
+            return (
+              <button key={r.key} type="button" className="dp-tcard" onClick={() => d.openProduct(key)}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="nm">{r.label}</div>
+                  <div className="ct">{level === 'sku' ? `${r.category || ''}${r.sub ? ` · ${r.sub}` : ''}` : r.category || ''}</div>
+                  <div className="nums">
+                    <span>12-month revenue<b>{inrShort(r.rev12m)}</b></span>
+                    <span>Units YoY<b><G v={r.sales.unitsYoy} /></b></span>
+                    <span>30 days<b><G v={r.lfl.last30} /></b></span>
+                  </div>
+                </div>
+                <span className="chev" aria-hidden="true">›</span>
+              </button>
+            )
+          })}
+          {shown.length < rows.length && <button type="button" className="dp-btn" style={{ minHeight: 44 }} onClick={() => setMore(m => m + 20)}>Show more ({rows.length - shown.length} left)</button>}
+        </div>
+      )}
+      <div className="dp-mo">1.0 = average month · above 1 = busier{level === 'category' ? ' · tap a row for its YoY' : ' · tap a card to open the product'}. {level !== 'category' && 'Lighter pattern = category pattern.'}</div>
+    </Card>
+  )
+}
+
 export default function TrendsTab({ d, phone }) {
   const [level, setLevel] = useState('category')
   const [sort, setSort] = useState('size')
@@ -86,6 +159,15 @@ export default function TrendsTab({ d, phone }) {
     if (searchActive(q)) r = r.filter(x => matchSearch(q, x.label, x.category, x.product, x.sub, x.key))
     return { rows: level === 'sku' ? r.slice(0, 300) : r, total: level === 'sku' ? Math.min(total, 300) : total }
   }, [all, level, sort, q])
+  useEffect(() => {
+    if (!phone || !d.registerExport) return undefined
+    return d.registerExport('trends', () => exportCSV(rows.map(r => ({
+      [TREND_LEVELS.find(x => x[0] === level)[1]]: r.label, Category: r.category || '', 'Revenue 12m': Math.round(r.rev12m || 0),
+      'Units YoY %': r.sales.unitsYoy == null ? '' : +(r.sales.unitsYoy * 100).toFixed(1), 'Revenue YoY %': r.sales.revYoy == null ? '' : +(r.sales.revYoy * 100).toFixed(1),
+      'Demand YoY like-for-like %': r.yoy.lfl == null ? '' : +(r.yoy.lfl * 100).toFixed(1), 'Demand YoY total %': r.yoy.total == null ? '' : +(r.yoy.total * 100).toFixed(1),
+      ...Object.fromEntries(MONS.map((m, i) => [`Seasonality ${m}`, r.season ? +r.season[i].toFixed(2) : ''])),
+    })), `trends_${level}.csv`))
+  }, [phone, d.registerExport, rows, level]) // eslint-disable-line react-hooks/exhaustive-deps -- d.registerExport is read, d itself changes every render
   if (!all || !gb) return <><div className="dp-kpis"><SkelCard rows={1} title={false} /></div><SkelCard rows={8} /></>
   const g = summary.growth || {}
   const sy = summary.salesYoY?.all || null, yAll = summary.yoy?.all || null
@@ -101,6 +183,16 @@ export default function TrendsTab({ d, phone }) {
     <>
       <style>{CSS}</style><VariantCss />
       <div className="dp-kpis k8" data-testid="trends-kpis">
+        {phone ? <>
+        <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={tone(sy?.unitsYoy)} sub={PHONE_HINT.units} info={`${T_INFO.unitsYoy} ${salesPer}. All categories.`} />
+        <Kpi label="Revenue YoY" value={growthText(sy?.revYoy)} tone={tone(sy?.revYoy)} sub={PHONE_HINT.rev} info={`${T_INFO.revYoy} ${salesPer}. All categories.`} />
+        <Kpi label="Demand, same SKUs" value={growthText(yAll?.lfl)} tone={tone(yAll?.lfl)} sub={PHONE_HINT.lfl} info={`${T_INFO.yoyL} ${demPer}. For-sale products only; Spare Parts and Covers are left out.`} />
+        <Kpi label="Demand, all SKUs" value={growthText(yAll?.total)} tone={tone(yAll?.total)} sub={PHONE_HINT.tot} info={`${T_INFO.yoyT} ${demPer}. For-sale products only; Spare Parts and Covers are left out.`} />
+        <Kpi label="Last 30 days" value={growthText(L.last30)} tone={tone(L.last30)} sub={PHONE_HINT.l30} info={`${INFO2.gLast30} ${INFO2.gLikeForLike} All SKUs: ${growthText(Tt.last30)}.`} />
+        <Kpi label="Last quarter" value={growthText(L.lastQuarter)} tone={tone(L.lastQuarter)} sub={PHONE_HINT.q} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike} All SKUs: ${growthText(Tt.lastQuarter)}.`} />
+        <Kpi label="Avg monthly growth" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={tone(g.avgMonthlyGrowth12m)} sub={PHONE_HINT.avg} info={INFO2.gAvgMonthly} />
+        <Kpi label="Days in stock" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={PHONE_HINT.stock} info={INFO2.gInStock} />
+        </> : <>
         <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={tone(sy?.unitsYoy)} sub={<>{salesPer}<br />all channels, as on the Sales page</>} info={`${T_INFO.unitsYoy} All categories.`} />
         <Kpi label="Revenue YoY (gross)" value={growthText(sy?.revYoy)} tone={tone(sy?.revYoy)} sub={<>{salesPer}<br />inc GST, as on Sales / Overview</>} info={`${T_INFO.revYoy} All categories.`} />
         <Kpi label="Demand YoY like-for-like" value={growthText(yAll?.lfl)} tone={tone(yAll?.lfl)} sub={<>{demPer}<br />stock-out adjusted</>} info={`${T_INFO.yoyL} For-sale products only; Spare Parts and Covers are left out.`} />
@@ -109,8 +201,9 @@ export default function TrendsTab({ d, phone }) {
         <Kpi label="Last quarter (LFL)" value={growthText(L.lastQuarter)} tone={tone(L.lastQuarter)} sub={<>vs same quarter last year<br />total: <b>{growthText(Tt.lastQuarter)}</b></>} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike}`} />
         <Kpi label="Avg monthly growth" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={tone(g.avgMonthlyGrowth12m)} sub={<>last 12 months<br />month on month, like-for-like</>} info={INFO2.gAvgMonthly} />
         <Kpi label="Days in stock (last 90)" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={<>last 90 days<br />rest had no stock</>} info={INFO2.gInStock} />
+        </>}
       </div>
-      <Card title="Trends & seasonality" sub={level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}`}
+      {phone ? <PhoneSeasonality {...{ level, setLevel, sort, setSort, q, setQ, rows, total, d }} /> : <Card title="Trends & seasonality" sub={level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}`}
         ctl={<span className="dp-ts">
           <Seg value={level} onChange={setLevel} label="Level" options={TREND_LEVELS} />
           <Seg value={sort} onChange={setSort} label="Sort" options={[['size', 'Biggest'], ['up', 'Growing'], ['down', 'Falling']]} />
@@ -155,7 +248,7 @@ export default function TrendsTab({ d, phone }) {
           </table></div>
         )}
         <div className="dp-mo" data-testid="months-used">{monthsUsedText(summary)} {yoyWindowsText(summary)}{level !== 'category' && <div data-testid="pattern-legend" style={{ marginTop: 4 }}>Lighter = category pattern (this product has under 18 months of stock history).</div>}<Info text={INFO2.yoyCol} label="About year-on-year" /></div>
-      </Card>
+      </Card>}
     </>
   )
 }

@@ -40,13 +40,12 @@ describe('no cost / margin access: nothing about CM or cost is rendered', () => 
     expect(t.text().match(/CM1|CM2|at cost|Revenue kept|Suggested price/i)?.[0] ?? null).toBeNull()
     t.root.unmount()
   })
-  it('variant body without margin hides price, CM columns and sliders', async () => {
+  it('variant body without margin shows suggestions + the badge but no CM numbers or words', async () => {
     const key = variantProductList(S, {}, { margin: false, cost: false })[0]?.key
     const skus = skusOf(S, key)
     function Probe() { const vi = useVariantInputs(); return h(VariantBody, { d: dFor(S, acc), ev: evaluateProduct(skus, vi.get(key)), skus, inp: vi.get(key), vi }) }
     const t = await mount(h(Probe))
-    expect(t.text().match(/CM1|CM2|Switch share|Export price list|Suggested/i)?.[0] ?? null).toBeNull()
-    expect(t.div.querySelectorAll('input[type=range]').length).toBe(0)
+    expect(t.text().match(/CM1|CM2|COGS|S&D|at cost|unit cost/i)?.[0] ?? null).toBeNull()
     t.root.unmount()
   })
   it('slow & dead and summary hide cost and margin', async () => {

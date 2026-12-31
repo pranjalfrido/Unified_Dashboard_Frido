@@ -1,7 +1,7 @@
 // Inventory > Demand planning: header, 8 tabs, product deep-dive mount. Tabs get { d, phone }.
-import { lazy, Suspense, useMemo, useState, useCallback } from 'react'
+import { lazy, Suspense, useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { useDemandPlan } from './useDemandPlan.js'
-import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx } from './kit.jsx'
+import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx, Sheet } from './kit.jsx'
 import { marketingTabs, defaultTab } from './marketingUi.jsx'
 import { poDraftRows } from '../index.js'
 import { freshness } from './freshness.js'
@@ -25,9 +25,28 @@ const TABS = [
 ]
 const PHONE_LABEL = { summary: 'Summary', planner: 'Planner', critical: 'Critical', supply: 'Supply/Demand', trends: 'Trends', variants: 'Variants', slowdead: 'Slow & dead', marketing: 'Marketing' }
 
+// Phone: tabs that fall back to the PO draft when they register no export of their own (see useDemandPlan header).
+const PO_FALLBACK = new Set(['summary', 'planner', 'critical', 'supply'])
+// "How demand planning works" sheet (phone): plain-word headings of docs/demand/HOW_IT_WORKS.md.
+const HOW = [
+  ['Which sales count', 'Only real customer demand: all sales channels, minus cancelled and returned orders and days the product was out of stock.'],
+  ['Rates', 'Units per day, worked out over several windows (recent weeks, same season last year). The planner picks the one set under "Planning rate".'],
+  ['Classes and lifecycle', 'Each product gets a sales-size class (A, B, C), a steadiness class (X, Y, Z) and a lifecycle (new, growing, seasonal, declining, dead).'],
+  ['Stock and cover', 'Stock plus what is on order, divided by the daily rate, gives the days of cover. Lead time is how long new stock takes to arrive.'],
+  ['Order quantity', 'Enough to cover lead time plus the review period plus a safety buffer, minus stock and open orders. The "Why order" lines show each part.'],
+  ['Status', 'Critical = runs out before new stock can arrive. Watch = order soon. Healthy = enough cover. Overstock = more than 180 days of stock.'],
+  ['Rupees lost', 'Days with no stock (the gap) times the daily rate times the selling price. It is an estimate of sales missed, not a booked figure.'],
+  ['Trends', 'Year on year and seasonality are worked out per in-stock day, so a stock-out does not look like weak demand.'],
+]
+const PHONE_CSS = `
+.dp.phone .dp-tabstrip{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center}
+.dp.phone .dp-tabstrip::-webkit-scrollbar{display:none}
+.dp.phone .dp-tabstrip .dp-tab{flex:none;white-space:nowrap;min-height:40px}
+.dp.phone .dp-srcchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--g);background:#e6efe9;color:var(--g);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+`
 function TabFallback() { return <div style={{ display: 'grid', gap: 12 }}><SkelCard rows={5} /><SkelCard rows={4} /></div> }
 
-export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, phone = false, access = null, v2 = false }) {
+export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, phone = false, access = null, v2 = false, onDemandCtrl = null }) {
   const base = useDemandPlan({ isAdmin, allowedTabs, access })
   // Tab list depends on access: marketing-only people get Summary (read-only) + Marketing plan and land on Marketing plan.
   const visible = useMemo(() => new Set(marketingTabs(base.access)), [base.access])
@@ -44,7 +63,30 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
     exportCSV(poDraftRows(d.plan.rows, d.qtyEdits, { withCost: d.access.cost }), `PO_draft_${d.today}.csv`)
   }
   const fresh = useMemo(() => freshness(d.summary), [d.summary])
-  const controls = (
+
+  // Phone: the header "⋯" menu lives in the Inventory header (App.jsx); report its data up through InventoryPage.
+  const [howOpen, setHowOpen] = useState(false)
+  const { runExport, hasExport, exportVer } = base
+  const canExport = !d.access.marketingOnly && (hasExport(tab) || (PO_FALLBACK.has(tab) && !!d.plan))
+  const exportRef = useRef(null)
+  useEffect(() => { exportRef.current = () => { if (!runExport(tab)) exportPo() } })
+  const onExport = useCallback(() => exportRef.current && exportRef.current(), [])
+  const openHow = useCallback(() => setHowOpen(true), [])
+  // exportVer is read so the memo re-evaluates when a tab registers its export
+  const exportOn = canExport && exportVer >= 0
+  useEffect(() => {
+    if (!phone || !onDemandCtrl) return undefined
+    onDemandCtrl({ asOfText: d.summary ? fresh.label : null, source: d.source, sources: SOURCES, setSource: d.setSource, onExport: exportOn ? onExport : null, onHowItWorks: openHow })
+    return () => onDemandCtrl(null)
+  }, [phone, onDemandCtrl, d.summary, fresh.label, d.source, d.setSource, exportOn, onExport, openHow])
+  // Active tab pill scrolls into view inside the strip.
+  const stripRef = useRef(null)
+  useEffect(() => {
+    if (!phone) return
+    const el = stripRef.current?.querySelector('.dp-tab.on')
+    if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [phone, tab])
+  const controls = phone ? null : (
     <>
       {d.summary && <span className="dp-asof" title="When the nightly demand file was built. Sales in it run up to the date shown; stock is the latest warehouse snapshot at build time.">{fresh.label} · sales to {dateShort(d.summary.asOf)}</span>}
       {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={exportPo} disabled={!d.plan}>⤓ Export</button>}
@@ -55,20 +97,20 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
     <DemandCtx.Provider value={d}>
       <div className={`dp${phone ? ' phone' : ''}`}>
         <DpStyle />
+        {phone && <style>{PHONE_CSS}</style>}
         <div className="dp-wrap">
           {/* "Data as of" + Export live on the Inventory sub-tab row (new layout) like Sales & allocation / Inward / POs; elsewhere the same two controls sit in a slim row. */}
-          {v2 && !phone ? <TabControls>{controls}</TabControls> : <div className="dp-head">{controls}</div>}
+          {phone ? null : v2 ? <TabControls>{controls}</TabControls> : <div className="dp-head">{controls}</div>}
           {d.summary && fresh.stale && (
             <div role="alert" style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#78350F', borderRadius: 10, padding: '10px 14px', margin: '0 0 12px', fontSize: 13, lineHeight: 1.4 }}>
               <b>Data not refreshed since {fresh.since}.</b> The nightly demand file is {Math.round(fresh.hours)} hours old, so these numbers may be out of date.
             </div>
           )}
-          <div className={`${phone ? 'dp-pills' : 'dp-tabs'} dp-tabstrip${v2 && !phone ? ' under-frame' : ''}`} role="tablist" aria-label="Demand planning sections">
+          <div ref={stripRef} className={`${phone ? 'dp-pills' : 'dp-tabs'} dp-tabstrip${v2 && !phone ? ' under-frame' : ''}`} role="tablist" aria-label="Demand planning sections">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`dp-tab${tab === id ? ' on' : ''}`} onClick={() => goTab(id)}>{phone ? PHONE_LABEL[id] : label}</button>)}
-            <span className="dp-sp" />
             {phone
-              ? <label className="dp-srcpill" title="Source filter: applies to every tab"><span>Source</span><select aria-label="Source" value={d.source} onChange={e => d.setSource(e.target.value)}>{SOURCES.map(x => <option key={x} value={x}>{x}</option>)}</select></label>
-              : <div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div>}
+              ? (d.source !== 'All' && <button type="button" className="dp-srcchip" aria-label={`Source filter ${d.source}, tap to clear`} onClick={() => d.setSource('All')}>{d.source} <span aria-hidden="true">✕</span></button>)
+              : <><span className="dp-sp" /><div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div></>}
           </div>
           {d.error && !d.summary && (
             <Card title="Could not load demand planning"><div className="dp-bad" style={{ marginBottom: 10 }}>{d.error}</div><div><button type="button" className="dp-btn pri" onClick={d.reload}>Retry</button></div></Card>
@@ -85,6 +127,13 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
             </div>
           ))}
         </div>
+        {phone && (
+          <Sheet open={howOpen} onClose={() => setHowOpen(false)} title="How demand planning works">
+            <div style={{ display: 'grid', gap: 10, fontSize: 13, lineHeight: 1.45, maxHeight: '60vh', overflowY: 'auto' }}>
+              {HOW.map(([h, t]) => <div key={h}><b>{h}</b><div className="dp-mut">{t}</div></div>)}
+            </div>
+          </Sheet>
+        )}
         {d.openKey && <Suspense fallback={null}><ProductPanel d={d} phone={phone} /></Suspense>}
       </div>
     </DemandCtx.Provider>

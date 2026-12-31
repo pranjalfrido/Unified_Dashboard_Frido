@@ -3,10 +3,11 @@
 import { useMemo, useState } from 'react'
 import { slowDeadRollup, slowDeadRows, productVariantRows, VARIANT_NOTE, sortVariantRows, coverText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { Card, Kpi, Info, Seg, Pill, SkelCard, TableSearch, ProductLink, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
+import { Card, Kpi, Info, Seg, Pill, SkelCard, TableSearch, ProductLink, cleanName, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
 import { pctSigned, VariantCss } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
+import { ProductCard, CardList, useRegisterExport } from './phoneUi.jsx'
 
 const KIND = { Slow: ['#8a6d0b', '#fbf5da'], Dead: ['#b5483b', '#fbeceb'] }
 const NOTE_COL = { clear: '#b5483b', restock: '#1f7a4d', balanced: 'var(--mu)', none: 'var(--mu)' }
@@ -52,6 +53,7 @@ export default function SlowDeadTab({ d, phone }) {
     for (const s of d.summary?.skus || []) { if (!by.has(s.product)) by.set(s.product, []); by.get(s.product).push(s) }
     return key => sortVariantRows(productVariantRows(by.get(key) || []))
   }, [d.summary])
+  useRegisterExport(d, phone, 'slowdead', () => exportCSV(slowDeadRows(roll, { withClearance: margin }), 'slow_dead_stock.csv'))
   if (!roll) return <><SkelCard rows={1} title={false} /><SkelCard rows={8} /></>
   const shownProds = searchActive(q) ? view.prods.filter(({ p, pr }) => matchSearch(q, p.name, p.category, p.key, pr.map(r => r.sku), variantsOf(p.key).map(s => s.sku))) : view.prods
   const toggle = k => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
@@ -108,16 +110,25 @@ export default function SlowDeadTab({ d, phone }) {
     <>
       <VariantCss /><style>{CSS}</style>
       <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: `repeat(${margin ? 4 : 3},1fr)` }}>
-        <Kpi label="Slow-moving" value={`${n0(T.slow.skus)} SKUs`} sub={`${n0(T.slow.units)} units · same rule as Inventory Health`} info={INFO2.sdSlow} />
-        <Kpi label="Dead stock" value={`${n0(T.dead.skus)} SKUs`} tone="bad" sub={`${n0(T.dead.units)} units · no sale in 90 days`} info={INFO2.sdDead} />
+        <Kpi label="Slow-moving" value={`${n0(T.slow.skus)} SKUs`} sub={`${n0(T.slow.units)} units · same rule as Inventory Health`} hint={`${n0(T.slow.units)} units selling slowly`} info={INFO2.sdSlow} />
+        <Kpi label="Dead stock" value={`${n0(T.dead.skus)} SKUs`} tone="bad" sub={`${n0(T.dead.units)} units · no sale in 90 days`} hint={`${n0(T.dead.units)} units, no sale in 90 days`} info={INFO2.sdDead} />
         {margin && <Kpi label="Clear with suggested prices" value={`${inrShort(view.clearRev)} revenue`} tone="good" sub={`${n0(view.clearUnits)} units`} info={INFO2.sdClear} />}
-        <Kpi label="Not for sale (separate)" value={`${n0(T.notForSale.units)} units`} sub="spare parts, raw materials" info={INFO2.sdNfs} />
+        <Kpi label="Not for sale (separate)" value={`${n0(T.notForSale.units)} units`} sub="spare parts, raw materials" hint="spare parts, raw materials" info={INFO2.sdNfs} />
       </div>
       <Card title="Slow & dead stock" sub="by product (sub-category) · click a product for its variants" info={INFO2.sdSlow}
         ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{!phone && <TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" />}<Seg value={kind} onChange={setKind} label="Filter" options={[['all', 'All'], ['Slow', 'Slow'], ['Dead', 'Dead']]} />
           <button type="button" className="dp-btn" onClick={csv}>Export</button></span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" /></div>}
-        {shownProds.length ? (
+        {phone ? (
+          <CardList rows={shownProds} keyOf={x => x.p.key} empty={view.prods.length ? 'No product matches your search.' : 'No slow or dead stock in this view.'}
+            render={({ p, pr }) => {
+              const units = pr.reduce((a, r) => a + r.units, 0)
+              const doi = pr.map(r => r.doi).filter(x => x != null)
+              const lastSale = pr.map(r => r.lastSale).filter(Boolean).sort().pop()
+              return <ProductCard name={cleanName(p.name)} meta={`${p.category} · ${pr.length} slow/dead variant${pr.length > 1 ? 's' : ''}`} chip={pill(p.kind)} onOpen={() => d.openProduct(p.key)}
+                boxes={[['Stock', `${n0(units)} units`], ['Cover', doi.length ? coverText({ coverDays: Math.min(...doi), stock: units }) : '–'], ['Last sale', lastSale ? dateShort(lastSale) : '–']]} />
+            }} />
+        ) : shownProds.length ? (
           <div className="dp-sd" role="table">
             {head(cols, HP, <><span>Product</span><span>Status</span><span className="n">Stock</span><span className="n">Cover<Info text={INFO2.sdCover} /></span><span className="n">Last sale</span><span className="n">Last GRN</span>{margin && <span className="n">Clearance<Info text={INFO2.sdClearPrice} /></span>}<span>Action</span></>)}
             {shownProds.map(({ p, pr }) => {
