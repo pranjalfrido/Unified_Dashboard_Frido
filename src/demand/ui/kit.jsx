@@ -1,0 +1,369 @@
+/* eslint-disable react-refresh/only-export-components */
+// Shared building blocks for Inventory > Demand planning (all tabs import from here).
+//
+// PROPS CONTRACT
+//   Tab components: default export, props `{ d, phone }`; d = useDemandPlan() (see useDemandPlan.js).
+//   <DpStyle />                         inject the page CSS once (DemandPlanPage already does it).
+//   <Card title sub ctl info className>  white rounded card, equal height inside .dp-grid (stretch). `info` = plain-word text.
+//   <Kpi label value sub tone info onClick sel hint />  tone: 'bad'|'good'|'warn'|'' ; value is a string/node.
+//   <Info text label />                 round "i": hover (laptop) / tap (phone) shows the plain-word logic.
+//   <Seg value options onChange label /> segmented control; options = [[value,label],...].
+//   <StatusPill status /> / <Pill tone>  status colours: Critical, Overdue, Order now, Order soon, Watch, OK, Overstock, Not for sale.
+//   <SourceChip source />               Import / Domestic / In-house chip. SOURCE_COL = { Import, Domestic, 'In-house' } colours.
+//   <Skel w h /> <SkelCard rows />      skeleton blocks. useLazyCompute(fn, deps) -> value | null (null until computed after first paint).
+//   <VirtualRows rows rowH height header renderRow minWidth cols />  windowing table body; only visible rows render.
+//                                       windowRange(...) is the pure maths (tested). First column cells use className "dp-sticky".
+//   <ProductLink d k>name</ProductLink> opens the deep-dive for product key k.
+//   <Sheet open onClose title>          phone bottom sheet.
+//   fmt helpers: n0, n1, dateShort, inrShort / inrUnit (re-exported).
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { inrShort, inrUnit, pctText } from '../format.js'
+import { COL_INFO, KPI_INFO } from './infoText.js'
+
+export { inrShort, inrUnit, pctText }
+export const n0 = v => (v == null || !Number.isFinite(Number(v)) ? '–' : Math.round(Number(v)).toLocaleString('en-IN'))
+export const n1 = v => (v == null || !Number.isFinite(Number(v)) ? '–' : (Math.round(Number(v) * 10) / 10).toLocaleString('en-IN'))
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const dateShort = s => { if (!s) return '–'; const [, m, d] = String(s).slice(0, 10).split('-'); return `${Number(d)} ${MON[Number(m) - 1]}` }
+
+export const STATUS_COL = {
+  Critical: ['#b5483b', '#fbeceb'], Overdue: ['#9b2c20', '#f9dcd8'], 'Order now': ['#b4590f', '#fdf0e1'], 'Order soon': ['#8a6d0b', '#fbf5da'],
+  Watch: ['#a8602f', '#fbeee4'], OK: ['#1f5a3d', '#e4f1e9'], Overstock: ['#52606a', '#e9edf0'], 'Not for sale': ['#76807b', '#f0f2f1'],
+}
+export const SOURCE_COL = { Import: ['#2b5fa6', '#e5eefb'], Domestic: ['#a8601a', '#fbeedd'], 'In-house': ['#1f5a3d', '#e4f1e9'] }
+
+export const DP_CSS = `
+.dp{--g:#1f5a3d;--g2:#2f7a55;--g5:#c4dccd;--bad:#b5483b;--mu:#76807b;--ln:#e3e9e5;--tx:#18221d;--bg:#f3f6f4;color:var(--tx);font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
+.dp *{box-sizing:border-box}
+.dp-wrap{padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px;width:100%}
+.dp.phone .dp-wrap{padding:10px 12px 90px;gap:12px}
+.dp-head{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.dp-asof{font-size:12px;color:var(--mu);white-space:nowrap}
+.dp-tabstrip{position:sticky;top:0;z-index:4;background:#eef2f0;margin:0 -24px;padding:0 24px}
+.dp-tabstrip.under-frame{top:49px;margin-top:-18px}
+.dp.phone .dp-tabstrip{margin:0 -12px;padding:8px 12px}
+.dp-tabstrip{align-items:center}.dp-sp{flex:1;min-width:8px}
+.dp-srcseg{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--ln);border-radius:10px;padding:3px;margin:5px 0;flex-shrink:0}
+.dp-srcseg .dp-srclbl{font-size:11px;color:var(--mu);padding:0 8px 0 6px;text-transform:uppercase;letter-spacing:.03em}
+.dp-srcseg button{border:0;background:none;font:inherit;font-size:12.5px;padding:5px 11px;border-radius:7px;color:#4a5750;cursor:pointer}
+.dp-srcseg button.on{background:var(--g);color:#fff;font-weight:600}
+.dp-srcseg button:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.dp-srcpill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--g);border-radius:999px;padding:4px 10px;background:#fff;font-size:13px;flex-shrink:0;color:var(--g)}
+.dp-pills .dp-srcpill{order:-1}.dp-pills .dp-sp{display:none}
+.dp-srcpill select{border:0;background:none;font:inherit;font-weight:700;color:var(--g);padding:0}
+.dp-panel{flex-direction:column;gap:16px}.dp.phone .dp-panel{gap:12px}
+.dp-head h2{margin:0;font-size:22px;font-weight:700}
+.dp-head .sub{font-size:12px;color:var(--mu)}
+.dp-btn{border:1px solid var(--ln);background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--tx)}
+.dp-btn:hover{background:#f6f9f7}.dp-btn.pri{background:var(--g);color:#fff;border-color:var(--g)}
+.dp-btn:focus-visible,.dp-tab:focus-visible,.dp-sel:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.dp-tabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);overflow-x:auto}
+.dp-tab{border:0;background:none;padding:10px 14px;font:inherit;font-size:13.5px;color:#4a5750;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.dp-tab.on{color:var(--g);font-weight:700;border-bottom-color:var(--g)}
+.dp-pills{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.dp-pills .dp-tab{border:1px solid var(--ln);border-radius:999px;padding:6px 14px;background:#fff;font-size:13px}
+.dp-pills .dp-tab.on{background:var(--g);color:#fff;border-color:var(--g)}
+.dp-card{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:18px 20px;box-shadow:0 1px 2px rgba(15,42,29,.03),0 8px 24px rgba(15,42,29,.04);min-width:0;display:flex;flex-direction:column}
+.dp.phone .dp-card{padding:14px;border-radius:16px}
+.dp-card>.dp-ct{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.dp-card h3{margin:0;font-size:15px;font-weight:700;display:inline}.dp-card .s{font-size:11.5px;color:var(--mu);margin-left:8px}
+.dp-grid{display:grid;gap:16px;align-items:stretch}
+.dp-g3{grid-template-columns:1fr 1.1fr 1fr}.dp-g2{grid-template-columns:1fr 1fr}
+.dp.phone .dp-grid{grid-template-columns:1fr;gap:12px}
+.dp-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:16px 8px;box-shadow:0 8px 24px rgba(15,42,29,.04)}
+.dp.phone .dp-kpis{grid-template-columns:1fr 1fr;gap:10px;background:none;border:0;padding:0;box-shadow:none}
+.dp-kpi{padding:0 16px;border-left:1px solid var(--ln);min-width:0;background:none;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:3px;border-top:0;border-right:0;border-bottom:0}
+.dp-kpi:first-child{border-left:0}
+.dp.phone .dp-kpi{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:12px}
+.dp-kpi .l{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:4px}
+.dp-kpi .v{font-size:24px;font-weight:700;line-height:1.15}.dp.phone .dp-kpi .v{font-size:20px}
+.dp-kpi .sb{font-size:11.5px;color:var(--mu)}
+.dp-kpi.bad .v{color:var(--bad)}.dp-kpi.good .v{color:var(--g)}.dp-kpi.warn .v{color:#b4590f}
+.dp-kpi[role=button]{cursor:pointer}
+.dp-info{display:inline-flex;width:15px;height:15px;border-radius:50%;border:1px solid var(--mu);color:var(--mu);font-size:10px;font-weight:700;font-style:italic;align-items:center;justify-content:center;cursor:help;background:none;padding:0;flex-shrink:0;vertical-align:middle;margin-left:3px;font-family:inherit}
+.dp-tip{position:fixed;z-index:1000;max-width:280px;background:#18221d;color:#fff;border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none}
+.dp-seg{display:inline-flex;background:#eef2ef;border-radius:10px;padding:2px;gap:2px}
+.dp-seg button{border:0;background:none;padding:5px 11px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;color:#4a5750}
+.dp-seg button.on{background:#fff;color:var(--g);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.dp-seg.dark button.on{background:var(--g);color:#fff}
+.dp-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.dp-chip{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700}
+.dp-sk{background:linear-gradient(90deg,#eef2ef,#f7faf8,#eef2ef);background-size:200% 100%;animation:dpsk 1.2s infinite;border-radius:8px}
+@keyframes dpsk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.dp-vs{overflow:auto;border:1px solid var(--ln);border-radius:14px;position:relative;background:#fff}
+.dp-vh{position:sticky;top:0;z-index:3;background:#f8faf9;border-bottom:1px solid var(--ln);display:grid;align-items:center;font-size:11px;letter-spacing:.02em;text-transform:uppercase;color:var(--mu);height:38px}
+.dp-vr{display:grid;align-items:center;border-bottom:1px solid #eef2ef;position:absolute;left:0;right:0;background:#fff}
+.dp-vr:hover{background:#fafcfb}
+.dp-vh>div,.dp-vr>div{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dp-sticky{position:sticky;left:0;background:inherit;z-index:2;border-right:1px solid #eef2ef}
+.dp-vh .dp-sticky{background:#f8faf9}
+.dp-r{text-align:right}
+.dp-noclip .dp-vh>div:not(.dp-sticky),.dp-noclip .dp-vr>div:not(.dp-sticky){overflow:visible;text-overflow:clip}
+.dp-est{display:inline-block;font-size:10px;font-weight:700;color:#8a6d0b;background:#fbf5da;border-radius:5px;padding:0 4px;margin-left:4px;vertical-align:middle;font-style:italic}
+.dp-chk{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;color:#b4590f;background:#fdf0e1;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.dp-list{display:flex;flex-direction:column}
+.dp-li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ef}.dp-li:last-child{border-bottom:0}
+.dp-li>b{white-space:nowrap;flex-shrink:0}.dp.phone .dp-kpis>:last-child:nth-child(odd){grid-column:1/-1}
+.dp-li .n{font-weight:600;font-size:13px}.dp-li .m{font-size:11.5px;color:var(--mu)}
+.dp-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;text-align:left}.dp-clamp .dp-link{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.25}.dp-link:hover{color:var(--g);text-decoration:underline}
+.dp-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1100}
+.dp-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;z-index:1101;max-height:85vh;overflow:auto}
+.dp-sheet.dp-pop{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);border-radius:14px;padding:16px 18px 18px}
+.dp-sheet h4{margin:0 0 10px;font-size:15px}
+.dp-in{border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;width:70px;text-align:right;background:#fff;color:inherit}
+.dp-in.ed,.dp-sel.ed{border-color:var(--g);background:#f1f8f4}
+/* r7 Order planner controls */
+.dp-cbar{display:flex;flex-direction:column;gap:10px}.dp-crow{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+.dp-cgrp{display:inline-flex;align-items:center;gap:8px}.dp-cgrp.dp-cend{margin-left:auto}.dp-clabel{font-size:12px;white-space:nowrap}
+.dp-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--ln);font-size:12.5px}
+.dp-chip{border:1px solid var(--g);background:#e4f1e9;color:#1f5a3d;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.dp-chip:hover{background:#d3eadc}.dp.phone .dp-cgrp{flex-wrap:wrap}.dp.phone .dp-cgrp.dp-cend{margin-left:0}
+.dp-sel,.dp select.dp-sel{border:1px solid var(--ln);border-radius:8px;padding:4px 24px 4px 8px;font:inherit;font-size:12.5px;color:inherit;appearance:none;-webkit-appearance:none;-moz-appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%2376807b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 8px center;cursor:pointer}
+.dp-tsearch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ln);border-radius:9px;background:#fff;padding:0 8px;height:30px;min-width:190px;max-width:280px}
+.dp-tsearch:focus-within{border-color:var(--g);box-shadow:0 0 0 2px rgba(31,90,61,.12)}
+.dp-tsearch input{border:0;outline:0;background:none;font:inherit;font-size:12.5px;min-width:0;flex:1;padding:0}
+.dp-tsearch svg{flex-shrink:0;color:var(--mu)}
+.dp-tsearch .dp-tcount{font-size:11px;color:var(--mu);white-space:nowrap}
+.dp-tsearch .dp-tx{border:0;background:none;cursor:pointer;color:var(--mu);padding:0 2px;font-size:14px;line-height:1}
+.dp.phone .dp-tsearch{display:flex;max-width:none;width:100%;height:36px}
+.dp-tsearch-row{display:flex;margin-bottom:10px}
+.dp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--g);margin-right:4px;vertical-align:middle}
+.dp-bar{height:9px;border-radius:5px;background:#eef2ef;overflow:hidden}.dp-bar>i{display:block;height:100%;border-radius:5px}
+.dp-note{background:#eef6f1;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.dp-vr.dp-sub{background:#fafcfb}
+.dp-mut{color:var(--mu)}.dp-bad{color:var(--bad)}.dp-good{color:var(--g)}
+/* r8 B: phone KPI tiles (label + ⓘ, value, one-line hint), product cards, option sheets, settings fields */
+.dp-kpi-i,.dp-kpi .hint{display:none}
+.dp-kpi-i::before{content:'\\24D8'}
+.dp.phone .dp-kpi .l{justify-content:space-between;align-items:flex-start;font-size:12px}
+.dp.phone .dp-kpi .l .dp-info{display:none}
+.dp.phone .dp-kpi-i{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;margin:-6px -8px 0 0;border:0;background:none;color:var(--mu);font:inherit;font-size:15px;cursor:pointer;padding:0}
+.dp.phone .dp-kpi .hint{display:block;font-size:11px;line-height:1.3;color:var(--mu)}
+.dp.phone .dp-kpi.has-hint .sb{display:none}
+.dp.phone .dp-kpi{gap:2px}
+.dp-explain{margin:0 0 6px;font-size:14px;line-height:1.5}
+.dp-pcs{display:flex;flex-direction:column;gap:10px}
+.dp-pc{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:44px}
+.dp-pc:active{background:#f6f9f7}
+.dp-pc-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.dp-pc-n{font-weight:700;font-size:14px;line-height:1.25;word-break:break-word}
+.dp-pc-m{font-size:11.5px;color:var(--mu);margin-top:2px}
+.dp-pc-c{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.dp-pc-go{color:var(--mu);font-size:18px;line-height:1}
+.dp-kb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dp-kbx{background:#f3f6f4;border-radius:9px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.dp-kbx .l{font-size:10.5px;color:var(--mu)}.dp-kbx b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-more{min-height:44px;width:100%}
+.dp-opts{display:flex;flex-direction:column}
+.dp-opt{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 4px;border:0;border-bottom:1px solid var(--ln);background:none;font:inherit;font-size:15px;color:inherit;cursor:pointer;text-align:left}
+.dp-opt i{width:18px;height:18px;border-radius:50%;border:2px solid #c5cec9;display:inline-block}
+.dp-opt.on i{border-color:var(--g);background:radial-gradient(var(--g) 45%,transparent 50%)}.dp-opt.on{font-weight:700}
+.dp-set{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;align-items:stretch}
+.dp-fld{position:relative;border:1px solid var(--ln);background:#fff;border-radius:12px;padding:6px 26px 6px 10px;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;min-height:48px;cursor:pointer;min-width:0}
+.dp-fld .l{font-size:10.5px;color:var(--mu)}.dp-fld .dp-fi{margin-left:3px}.dp-fld b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-fld i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;color:var(--mu)}
+.dp-fbtn{position:relative;border:1px solid var(--ln);background:#fff;border-radius:12px;min-height:48px;font-size:18px;cursor:pointer;color:var(--g)}
+.dp-fbtn .dp-badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--g);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.dp-lh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mu);min-height:36px}
+.dp-lh b{color:var(--tx)}
+.dp-sortbtn{border:0;background:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--g);cursor:pointer;min-height:36px;padding:0 4px}
+.dp-fsel{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:12px;color:var(--mu)}
+.dp-fsel select{min-height:44px;font-size:15px;padding:0 28px 0 10px;width:100%}
+.dp-sheet-act{display:flex;gap:8px;margin-top:6px}.dp-sheet-act .dp-btn{flex:1;min-height:44px}
+.dp-wk{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.dp-wk button{flex:0 0 auto;border:1px solid var(--ln);background:#fff;border-radius:12px;padding:6px 10px;font:inherit;font-size:12px;min-height:44px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:inherit}
+.dp-wk button b{font-size:15px}.dp-wk button.on{background:var(--g);color:#fff;border-color:var(--g)}.dp-wk button.over:not(.on){color:var(--bad);border-color:#e9c3be}
+.dp-hm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.dp-hm button{border:0;border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;color:#18221d;font:inherit;display:flex;flex-direction:column;gap:2px;min-height:60px}
+.dp-hm button .l{font-size:12px;font-weight:700}.dp-hm button .c{font-size:24px;font-weight:700;line-height:1.1}
+.dp-tc{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef2ef;cursor:pointer;min-height:44px}.dp-tc:last-child{border-bottom:0}
+.dp-tc .n{font-weight:700;font-size:13.5px}.dp-tc .m{font-size:11.5px;color:var(--mu);margin-top:1px}
+.dp-tc .r{text-align:right;flex-shrink:0}.dp-tc .r b{display:block;color:var(--bad)}.dp-tc .r span{font-size:11px;color:var(--mu)}
+`
+
+export function DpStyle() { return <style>{DP_CSS}</style> }
+
+// ── ⓘ ──
+export function Info({ text, label = 'Definition' }) {
+  const [pos, setPos] = useState(null)
+  const ref = useRef(null)
+  const show = useCallback(() => {
+    const r = ref.current?.getBoundingClientRect(); if (!r) return
+    const w = Math.min(280, window.innerWidth - 24)
+    const left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), window.innerWidth - w - 12)
+    const flip = r.bottom + 130 > window.innerHeight
+    setPos({ left, w, top: flip ? null : r.bottom + 6, bottom: flip ? window.innerHeight - r.top + 6 : null })
+  }, [])
+  const hide = useCallback(() => setPos(null), [])
+  useEffect(() => {
+    if (!pos) return undefined
+    const close = e => { if (!ref.current?.contains(e.target)) setPos(null) }
+    const key = e => { if (e.key === 'Escape') setPos(null) }
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', key); window.addEventListener('scroll', hide, true)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key); window.removeEventListener('scroll', hide, true) }
+  }, [pos, hide])
+  if (!text) return null
+  return (
+    <>
+      <button ref={ref} type="button" className="dp-info" aria-label={label} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
+        onClick={e => { e.stopPropagation(); pos ? hide() : show() }}>i</button>
+      {pos && createPortal(<div role="tooltip" className="dp-tip" style={{ left: pos.left, width: pos.w, top: pos.top ?? undefined, bottom: pos.bottom ?? undefined }}>{text}</div>, document.body)}
+    </>
+  )
+}
+
+export function Card({ title, sub, ctl, info, className = '', children, style }) {
+  return (
+    <section className={`dp-card ${className}`} style={style}>
+      {(title || ctl) && <div className="dp-ct"><div><h3>{title}</h3>{info && <Info text={info} label={`About ${title}`} />}{sub && <span className="s">{sub}</span>}</div>{ctl && <div>{ctl}</div>}</div>}
+      {children}
+    </section>
+  )
+}
+
+// Phone: ⓘ opens a bottom sheet with the full explanation (laptop keeps the hover tooltip), and `hint` (one plain line) replaces `sub` under the value.
+export function Kpi({ label, value, sub, tone = '', info, onClick, sel, hint }) {
+  const [help, setHelp] = useState(false)
+  const body = (
+    <>
+      <span className="l">{label}{info && <Info text={info} label={`About ${label}`} />}
+        {info && <button type="button" className="dp-kpi-i" aria-label={`Explain ${label}`} onClick={e => { e.stopPropagation(); setHelp(true) }} onKeyDown={e => e.stopPropagation()} />}</span>
+      <span className="v">{value}</span>
+      {sub != null && <span className="sb">{sub}</span>}
+      {hint != null && <span className="hint">{hint}</span>}
+    </>
+  )
+  const cls = `dp-kpi ${tone}${hint != null ? ' has-hint' : ''}`
+  return (
+    <>
+      {onClick
+        ? <div className={cls} role="button" tabIndex={0} aria-pressed={sel} onClick={onClick} onKeyDown={e => { if (e.key === 'Enter') onClick() }}>{body}</div>
+        : <div className={cls}>{body}</div>}
+      {info && <Sheet open={help} onClose={() => setHelp(false)} title={label}><p className="dp-explain">{info}</p></Sheet>}
+    </>
+  )
+}
+
+export function Seg({ value, options, onChange, label, dark }) {
+  return (
+    <span className={`dp-seg${dark ? ' dark' : ''}`} role="group" aria-label={label}>
+      {options.map(([v, l]) => <button key={String(v)} type="button" className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>)}
+    </span>
+  )
+}
+
+export function Pill({ children, color = '#18221d', bg = '#eef2ef', title }) { return <span className="dp-pill" title={title} style={{ color, background: bg }}>{children}</span> }
+export function StatusPill({ status }) { const [c, b] = STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b}>{status}</Pill> }
+// Small 'est.' tag: cost is an estimate (rate card / last PO price).
+export function EstTag({ text = COL_INFO.estimate }) { return <span className="dp-est">est.<Info text={text} label="About estimate" /></span> }
+// Data-check badge for a suspect open-PO quantity.
+export function PoBadge({ qty }) {
+  return <span className="dp-chk" title="PO quantity looks wrong">PO quantity looks wrong{qty ? ` (${Number(qty).toLocaleString('en-IN')})` : ''}<Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /></span>
+}
+// Search box in a table's own header (top-right of the card; top of the list on phone). Shows "N of M" while filtering.
+export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category' }) {
+  const on = String(value || '').trim() !== ''
+  return (
+    <label className="dp-tsearch" title={placeholder}>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" aria-label={label} placeholder={placeholder} value={value || ''} onChange={e => onChange(e.target.value)} />
+      {on && <span className="dp-tcount">{shown} of {total}</span>}
+      {on && <button type="button" className="dp-tx" aria-label="Clear search" onClick={() => onChange('')}>×</button>}
+    </label>
+  )
+}
+export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-chip" style={{ color: c, background: b }}>{source}</span> }
+
+export function Skel({ w = '100%', h = 14, style }) { return <div className="dp-sk" aria-hidden="true" style={{ width: w, height: h, ...style }} /> }
+export function SkelCard({ rows = 4, title = true }) {
+  return (
+    <section className="dp-card" aria-busy="true" aria-label="Loading">
+      {title && <Skel w="40%" h={16} style={{ marginBottom: 14 }} />}
+      {Array.from({ length: rows }, (_, i) => <Skel key={i} h={14} w={`${95 - i * 8}%`} style={{ marginBottom: 10 }} />)}
+    </section>
+  )
+}
+
+// Runs fn after the first paint (so a skeleton shows), memoised on deps. Returns null until ready.
+export function useLazyCompute(fn, deps) {
+  const [v, setV] = useState(null)
+  const fnRef = useRef(fn)
+  useEffect(() => { fnRef.current = fn })
+  useEffect(() => {
+    const t = setTimeout(() => setV(fnRef.current()), 0)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return v
+}
+
+// ── windowing maths (pure) ──
+export function windowRange({ scrollTop = 0, viewport = 400, rowH = 44, count = 0, overscan = 6 }) {
+  const last = Math.min(count, Math.ceil((scrollTop + viewport) / rowH) + overscan)
+  const first = Math.min(last, Math.max(0, Math.floor(scrollTop / rowH) - overscan))
+  return { first, last, total: count * rowH }
+}
+
+// cols = CSS grid-template-columns string. header = array of nodes (one per column). renderRow(row, index) -> array of nodes (one per column).
+export function VirtualRows({ rows, rowH = 44, height = 560, cols, header, renderRow, minWidth = 900, rowKey, rowClass, noClip }) {
+  const ref = useRef(null)
+  const [st, setSt] = useState({ top: 0, vp: typeof height === 'number' ? height : 600 })
+  useLayoutEffect(() => { if (ref.current) setSt(s => ({ ...s, vp: ref.current.clientHeight || height })) }, [height])
+  const onScroll = useCallback(e => { const top = e.currentTarget.scrollTop; setSt(s => (Math.abs(s.top - top) < 1 ? s : { ...s, top })) }, [])
+  const { first, last, total } = windowRange({ scrollTop: st.top, viewport: st.vp, rowH, count: rows.length })
+  const out = []
+  for (let i = first; i < last; i++) {
+    const r = rows[i]
+    out.push(<div key={rowKey ? rowKey(r, i) : i} className={`dp-vr ${rowClass ? rowClass(r, i) : ''}`} style={{ top: i * rowH, height: rowH, gridTemplateColumns: cols }}>
+      {renderRow(r, i).map((c, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{c}</div>)}</div>)
+  }
+  return (
+    <div className={`dp-vs${noClip ? ' dp-noclip' : ''}`} ref={ref} style={{ height }} onScroll={onScroll} role="table">
+      <div style={{ minWidth }}>
+        <div className="dp-vh" role="row" style={{ gridTemplateColumns: cols }}>{header.map((h, j) => <div key={j} className={j === 0 ? 'dp-sticky' : ''}>{h}</div>)}</div>
+        <div style={{ position: 'relative', height: total }}>{out}</div>
+      </div>
+    </div>
+  )
+}
+
+// Some item-master names carry a broken character (Men\uFFFDs); show it as an apostrophe / nothing.
+export const cleanName = s => (typeof s === 'string' ? s.replace(/(\p{L})\uFFFD(?=s\b)/gu, "$1'").replace(/\uFFFD/g, '') : s)
+export function ProductLink({ d, k, children }) { return <button type="button" className="dp-link" onClick={() => d.openProduct(k)}>{cleanName(children)}</button> }
+
+export function Sheet({ open, onClose, title, children, pop = false }) {
+  if (!open) return null
+  return createPortal(
+    <>
+      <div className="dp-sheet-bg" onClick={onClose} />
+      <div className={`dp dp-sheet phone${pop ? ' dp-pop' : ''}`} role="dialog" aria-label={title}><DpStyle /><h4>{title}</h4>{children}</div>
+    </>, document.body)
+}
+
+
+// Simple read-only table. cols = [{ h, info, w:'minmax(80px,1fr)', align:'r', render(row,i) }]. Desktop = VirtualRows, phone = list of phoneRow(row) (first `limit`, then "Show more").
+export function Table({ rows, cols, phone, phoneRow, rowH = 46, height, limit = 25, minWidth, rowKey, empty = 'Nothing here.', fill = false }) {
+  const [more, setMore] = useState(limit)
+  if (!rows.length) return <div className="dp-mut" style={{ padding: '14px 0' }}>{empty}</div>
+  if (phone && phoneRow) {
+    return (
+      <div className="dp-list">
+        {rows.slice(0, more).map((r, i) => <div key={rowKey ? rowKey(r, i) : i} className="dp-li">{phoneRow(r, i)}</div>)}
+        {rows.length > more && <button type="button" className="dp-btn" style={{ marginTop: 10 }} onClick={() => setMore(m => m + limit)}>Show more ({rows.length - more})</button>}
+      </div>
+    )
+  }
+  // fill: tall table (about 15-20 rows), at most the screen height minus the page header; shorter lists shrink to fit
+  const h = fill ? Math.min(rows.length * rowH + 40, FILL_ROWS * rowH + 40) : height || Math.min(rows.length * rowH + 40, 420)
+  return (
+    <VirtualRows rows={rows} rowH={rowH} height={h} rowKey={rowKey} minWidth={minWidth || cols.length * 90}
+      cols={cols.map(c => c.w || 'minmax(80px,1fr)').join(' ')}
+      header={cols.map((c, j) => <span key={j} className={c.align === 'r' ? 'dp-r' : ''} style={{ display: 'block' }}>{c.h}{c.info && <Info text={c.info} label={`About ${c.h}`} />}</span>)}
+      renderRow={(r, i) => cols.map((c, j) => <span key={j} className={c.align === 'r' ? 'dp-r' : ''} style={{ display: 'block' }}>{c.render(r, i)}</span>)} />
+  )
+}
+
+export const FILL_ROWS = 16
+export const DemandCtx = createContext(null)
+export const useD = () => useContext(DemandCtx)

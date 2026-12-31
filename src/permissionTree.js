@@ -116,6 +116,8 @@ export const PERMISSION_TREE = [
       },
       { key: 'inventory:sales', label: 'Sales & Allocation' },
       { key: 'inventory:inward', label: 'Inward' },
+      { key: 'inventory:demand', label: 'Demand planning' },
+      { key: 'inventory:demand:marketing', label: 'Demand planning – Marketing plan' },
     ],
   },
   {

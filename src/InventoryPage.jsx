@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
 import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
 import { createPortal } from 'react-dom'
 import { IC, getDefaultDates } from './inventory/theme.jsx'
@@ -17,6 +17,9 @@ import { InventoryFrameV2 } from './inventory/desktop/frame/InventoryFrameV2.jsx
 import { fmtDay, fmtIstTime } from './inventory/desktop/shared/ivFormat.js'
 import { authFetch } from './authFetch.js'
 import { loadDataFile } from './dataCache.js'
+import { demandAccess } from './demand/access.js'
+import { canOpenDemand, isMarketingOnly } from './demand/ui/marketingLink.js'
+const DemandPlanPage = lazy(() => import('./demand/ui/DemandPlanPage.jsx'))
 
 // Inventory Health's Avg Sale/DOI always use useEndpoint's default trailing-7-day window
 // (getDefaultDates()) — no visible date picker for that tab, so those numbers always read
@@ -84,7 +87,7 @@ function MobileTab({ icon, label, active, onClick }) {
 // FilterSidebar instead of as a second horizontal bar above the page, so the Inventory tab
 // matches Logistics's layout convention: one top bar (title + date), everything else lives
 // in the left column.
-function SubTabSwitcher({ tab, setTab, isMobile, showInward }) {
+function SubTabSwitcher({ tab, setTab, isMobile, showInward, showDemand }) {
   if (isMobile) {
     return (
       <div style={{ display: 'flex', gap: 4, background: IC.page, borderRadius: 12, padding: 4, marginBottom: 14 }}>
@@ -92,6 +95,7 @@ function SubTabSwitcher({ tab, setTab, isMobile, showInward }) {
         <MobileTab icon="📊" label="Sales & Alloc" active={tab === 'sales'} onClick={() => setTab('sales')} />
         {showInward && <MobileTab icon="📥" label="Inward" active={tab === 'inward'} onClick={() => setTab('inward')} />}
         {showInward && <MobileTab icon="🚚" label="POs" active={tab === 'incoming'} onClick={() => setTab('incoming')} />}
+        {showDemand && <MobileTab icon="📈" label="Demand" active={tab === 'demand'} onClick={() => setTab('demand')} />}
       </div>
     )
   }
@@ -101,6 +105,7 @@ function SubTabSwitcher({ tab, setTab, isMobile, showInward }) {
       <IconTab icon="📊" label="Sales & Allocation" active={tab === 'sales'} onClick={() => setTab('sales')} />
       {showInward && <IconTab icon="📥" label="Inward" active={tab === 'inward'} onClick={() => setTab('inward')} />}
       {showInward && <IconTab icon="🚚" label="POs" active={tab === 'incoming'} onClick={() => setTab('incoming')} />}
+      {showDemand && <IconTab icon="📈" label="Demand planning" active={tab === 'demand'} onClick={() => setTab('demand')} />}
     </div>
   )
 }
@@ -427,6 +432,8 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // (INVENTORY_MOBILE_REDESIGN_PROMPT.md); mobile is locked to Regular facilities.
   const bp = useBreakpoint()
   const invMobile = bp.width < 1024 || bp.isPhoneLandscape
+  // Demand planning phone ⋯ menu data, reported up by DemandPlanPage (asOfText, source, setSource, onExport, onHowItWorks).
+  const [demandCtrl, setDemandCtrl] = useState(null)
   const poPhone = bp.width <= 768 || bp.isPhoneLandscape // the POs page's phone view (IncomingPage → IncomingMobile)
   // New desktop layout (admin "Use new layout", >= 1024 px). Phone and tablet never get it.
   const v2on = !!v2 && !invMobile
@@ -457,6 +464,16 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   const [salesFilters, setSalesFilters] = useState({})
   // Inward (inventory:inward): its own date range (default 1st of this month → today), filters and
   // phone filter sheet; the API re-checks the permission on the server.
+  // demandAccess() (src/demand/access.js) adds the marketing flags; read them defensively until every build has them.
+  const demandAcc = demandAccess({ isAdmin: !allowedTabs || isAdmin, tabs: allowedTabs })
+  const mkOnly = !isAdmin && isMarketingOnly(allowedTabs)
+  const demandPageAccess = {
+    ...demandAcc,
+    marketingOnly: demandAcc.marketingOnly ?? mkOnly,
+    marketingView: demandAcc.marketing?.view ?? (!allowedTabs || isAdmin || canOpenDemand(allowedTabs)),
+    marketingEdit: demandAcc.marketing?.edit ?? (!allowedTabs || !!isAdmin || !!allowedTabs?.includes('inventory:demand:marketing')),
+  }
+  const hasDemand = demandAcc.page || demandPageAccess.marketingView || canOpenDemand(allowedTabs)
   const hasInward = !allowedTabs || allowedTabs.includes('inventory:inward')
   const [inwardFilters, setInwardFilters] = useState({})
   const [inwardDates, setInwardDates] = useState(() => thisMonthRange())
@@ -471,6 +488,12 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     if (!allowedTabs || tab !== 'health' || !hasInward) return
     if (!allowedTabs.includes('inventory') && !allowedTabs.includes('inventory:detail') && !allowedTabs.includes('inventory:sales')) setTab('inward')
   }, [allowedTabs, tab, hasInward, setTab])
+  // A marketing-only member has no Health / Sales tab: open Demand planning instead of an empty Health page.
+  useEffect(() => {
+    if (!mkOnly || (tab !== 'health' && tab !== 'sales' && tab !== 'inward' && tab !== 'incoming')) return
+    const may = tab === 'health' ? (allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) : tab === 'sales' ? allowedTabs.includes('inventory:sales') : hasInward
+    if (!may) setTab('demand')
+  }, [mkOnly, allowedTabs, tab, hasInward, setTab])
 
   const csv = arr => (arr && arr.length ? arr.join(',') : undefined)
   const salesFilterBody = {
@@ -490,8 +513,8 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // for current stock / Avg Sale / DOI, so those numbers are identical to the Health page.
   const sales = useStatic('/sales-alloc-data.json', '/api/sales-allocation', salesFilterBody, true)
   // Inward and Incoming (open POs) both read the 7-day stock file, for their stock-cover columns.
-  const poTab = tab === 'inward' || tab === 'incoming'
-  const inv = useStaticInv(tab === 'health' || ((v2on || invMobile) && tab === 'sales' && !!sales.data) || (poTab && hasInward), poTab ? 7 : (healthFilters.avgSaleWindowDays || 7), v2on)
+  const poTab = tab === 'inward' || tab === 'incoming' || tab === 'demand'
+  const inv = useStaticInv(tab === 'health' || ((v2on || invMobile) && tab === 'sales' && !!sales.data) || ((tab === 'inward' || tab === 'incoming') && hasInward), poTab ? 7 : (healthFilters.avgSaleWindowDays || 7), v2on)
   // The pre-built inv-data-*.json files call it lastSalesDateConsidered; the live /api/inventory
   // fallback (used when those files are missing or over 2 h old) calls it lastSalesDate.
   const invLastSales = inv.data?.lastSalesDateConsidered || inv.data?.lastSalesDate || null
@@ -596,6 +619,8 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
         invIncoming: { hasAccess: hasInward, note: incoming.data?.asOf ? `Open POs from Unicommerce, data as of ${incoming.data.asOf.slice(0, 16)}` : null,
           ...(poPhone ? { filterCount: poFilterCount, openFilters: () => setPoSheetOpen(true), filters: poFilters, setFilters: setPoFilters } : {}) },
       })
+    } else if (tab === 'demand') {
+      onTopbarDateControl({ ...extra, invMenu: [], invFilterCount: 0, invFilterPanel: null, ...(demandCtrl ? { invDemand: demandCtrl } : {}) })
     } else if (tab === 'sales') {
       onTopbarDateControl({
         filters: sales.dateFilters, setFilters: sales.setDateFilters,
@@ -608,7 +633,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     }
     return () => onTopbarDateControl(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, healthMenu, salesMenu, sales.dateFilters, sales.setDateFilters, sales.fetchData, sales.loading, onTopbarDateControl, healthFilters, setHealthFilters, inv.data?.filterOptions, inv.data?.asOf, invLastSales, salesFilters, setSalesFilters, sales.data?.filterOptions, sales.data?.asOf, sales.data?.lastSalesDateConsidered, inwardDates, inwardFilters, inward.loading, hasInward, incoming.loading, incoming.data?.asOf, poPhone, poDates, poFilters, poFilterCount])
+  }, [tab, healthMenu, salesMenu, sales.dateFilters, sales.setDateFilters, sales.fetchData, sales.loading, onTopbarDateControl, healthFilters, setHealthFilters, inv.data?.filterOptions, inv.data?.asOf, invLastSales, salesFilters, setSalesFilters, sales.data?.filterOptions, sales.data?.asOf, sales.data?.lastSalesDateConsidered, inwardDates, inwardFilters, inward.loading, hasInward, incoming.loading, incoming.data?.asOf, poPhone, poDates, poFilters, poFilterCount, demandCtrl])
 
   // Rendered at the top of each sub-page's own FilterSidebar (see SubTabSwitcher comment) —
   // holds the Health/Sales/Inward switcher plus whatever per-tab info/date-control used to
@@ -619,7 +644,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       {/* Inward's own page is reachable only by already hovering/clicking the Inventory tab icon
           (desktop nav) or its mobile sub-tab, so repeating the Health/Sales/Inward switcher at
           the top of the Inward page itself is redundant chrome — skip it there. */}
-      {tab !== 'inward' && tab !== 'incoming' && <SubTabSwitcher tab={tab} setTab={setTab} isMobile={isMobile} showInward={hasInward} />}
+      {tab !== 'inward' && tab !== 'incoming' && tab !== 'demand' && <SubTabSwitcher tab={tab} setTab={setTab} isMobile={isMobile} showInward={hasInward} showDemand={hasDemand} />}
       {tab === 'health' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 10 }}>
           {!isMobile && (
@@ -813,9 +838,9 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
       </div>
 
       {/* Tablets: the phone header's controls (sub-tabs, filters, "⋯") as a row above the content. */}
-      {invMobile && bp.width > 768 && !bp.isPhoneLandscape && tab !== 'inward' && tab !== 'incoming' && (
+      {invMobile && bp.width > 768 && !bp.isPhoneLandscape && tab !== 'inward' && tab !== 'incoming' && tab !== 'demand' && (
         <InvTabletBar tab={tab === 'sales' ? 'sales' : 'health'} setTab={setTab}
-          tabs={[(!allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) && { id: 'health', label: 'Inventory Health' }, (!allowedTabs || allowedTabs.includes('inventory:sales')) && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }].filter(Boolean)}
+          tabs={[(!allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')) && { id: 'health', label: 'Inventory Health' }, (!allowedTabs || allowedTabs.includes('inventory:sales')) && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }, hasDemand && { id: 'demand', label: 'Demand planning' }].filter(Boolean)}
           ctrl={{
             invHealthFilters: healthFilters, setInvHealthFilters: setHealthFilters, invHealthOpts: (inv.dataAny || inv.data)?.filterOptions || null,
             invHealthAsOf: inv.data?.asOf || null, invHealthLastSales: invLastSales,
@@ -846,6 +871,9 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
               invData={inv.data} invLoading={inv.loading} filters={inwardFilters} setFilters={setInwardFilters} sidebarTop={sidebarTop}
               sheetOpen={inwardSheetOpen} setSheetOpen={setInwardSheetOpen} v2={v2on ? { active: true, dates: inwardDates, setDates: setInwardDates, refresh: inward.refresh, loading: !!inward.loading } : null} />
           : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Inward.</div>)}
+        {tab === 'demand' && (hasDemand
+          ? <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>Loading demand planning…</div>}><DemandPlanPage isAdmin={isAdmin} allowedTabs={allowedTabs} v2={v2on} phone={invMobile || isMobile} access={demandPageAccess} onDemandCtrl={setDemandCtrl} /></Suspense>
+          : <div style={{ padding: 24, fontSize: 13, color: IC.t3 }}>You don't have access to Inventory → Demand planning.</div>)}
         {tab === 'incoming' && (hasInward
           ? <IncomingPage data={incoming.data} loading={incoming.loading} error={incoming.error} invData={inv.data} invLoading={inv.loading} isAdmin={isAdmin} onRetry={incoming.refresh}
               phoneCtl={{ dates: poDates, filters: poFilters, setFilters: setPoFilters, sheetOpen: poSheetOpen, setSheetOpen: setPoSheetOpen }}
@@ -860,6 +888,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     (!allowedTabs || allowedTabs.includes('inventory:sales')) && ['sales', 'Sales & allocation'],
     hasInward && ['inward', 'Inward'],
     hasInward && ['incoming', 'POs'],
+    hasDemand && ['demand', 'Demand planning'],
   ].filter(Boolean)
   return (
     <InventoryFrameV2 tab={tab} setTab={t => { setOosOpen(false); setTab(t) }} tabs={tabs} oosOpen={tab === 'health' && oosOpen} onBack={() => setOosOpen(false)}>

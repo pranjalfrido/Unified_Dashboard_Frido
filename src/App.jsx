@@ -123,6 +123,7 @@ import { PERF_CSS } from './logistics/perfV2/perfCss.js'
 import { PC_V2_CSS } from './pnl/pcV2/pcV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { buildNavModel } from './shell/navModel.js'
+import { canOpenDemand } from './demand/ui/marketingLink.js'
 import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
@@ -3744,9 +3745,10 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
             ...(hasSales ? [{ id: 'sales', label: 'Sales & Allocation' }] : []),
             ...(hasInward ? [{ id: 'inward', label: 'Inward' }] : []),
             ...(hasInward ? [{ id: 'incoming', label: 'POs' }] : []),
+            ...(hasDemandAccess(allowedTabs) ? [{ id: 'demand', label: 'Demand planning' }] : []),
           ]
           const hasBothInv = subTabs.length > 1
-          const defaultInvTab = hasHealth ? 'health' : hasSales ? 'sales' : 'inward'
+          const defaultInvTab = hasHealth ? 'health' : hasSales ? 'sales' : hasInward ? 'inward' : 'demand'
           return (
             <Fragment key="inventory">
             <div onClick={() => { setPage('inventory'); setInvTab(defaultInvTab) }}
@@ -4001,7 +4003,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
     if (id === 'inventory') {
       const hasHealth = !allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')
       const hasSales = !allowedTabs || allowedTabs.includes('inventory:sales')
-      if (setInvTab) return setInvTab(hasHealth ? 'health' : hasSales ? 'sales' : 'inward') // navigates to inventory + that sub-tab
+      if (setInvTab) return setInvTab(hasHealth ? 'health' : hasSales ? 'sales' : hasDemandAccess(allowedTabs) && !hasInwardAccess(allowedTabs) ? 'demand' : 'inward') // navigates to inventory + that sub-tab
     }
     setPage(id)
   }
@@ -5362,7 +5364,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   const [liveOpen, setLiveOpen] = useState(false)
   const liveCount = useLiveCount(isAdmin)
   const titles = { overview: 'Overview', sales: 'Sales Analytics', pnl: 'P&L Analytics', ads: 'Ads Analytics', intelligence: 'Intelligence', logistics: 'Performance Analytics', 'logistics-cost': 'Cost Analytics', 'courier-allocation': 'Courier Allocation', 'cn-received': 'CN Received', inventory: 'Inventory, Sales & Allocation', customer: 'Customer Intelligence', 'customer-support': 'Customer Support', documents: 'Documents', cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'logistics-cn': 'Logistics Credit Notes', 'import-orders': 'Import Orders', feedback: 'Feedback' }
-  const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward', incoming: 'POs' }
+  const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward', incoming: 'POs', demand: 'Demand planning' }
   const salesChannelLabel = TABS.find(t => t.id === salesActiveTab)?.label || 'Sales Analytics'
   const adsTitle = page === 'ads' ? (adsSelPlatform ? `${adsSelPlatform} Ads Analytics` : 'Overview') : null
   const pageTitle = page === 'inventory' ? (invTitles[invTab] || titles.inventory) : page === 'sales' ? salesChannelLabel : page === 'ads' ? adsTitle : titles[page]
@@ -5421,7 +5423,31 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const hasHealth = !allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')
       const hasSales = !allowedTabs || allowedTabs.includes('inventory:sales')
       const hasInward = hasInwardAccess(allowedTabs)
-      const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }].filter(Boolean)
+      const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }, hasDemandAccess(allowedTabs) && { id: 'demand', label: 'Demand planning' }].filter(Boolean)
+      if (invTab === 'demand') {
+        // Inventory → Demand planning: no date or filter sheet in the header (tabs, filters and the product list live in the page).
+        // ⋯ menu: data date note, Product source radio (global filter), export this tab, how it works. Data comes from DemandPlanPage via InventoryPage (ctrl.invDemand).
+        const dm = ctrl?.invDemand
+        const M = C.m
+        const dmItems = dm ? [
+          { id: 'dm-source', render: () => (
+            <div role="radiogroup" aria-label="Product source" style={{ borderTop: `1px solid ${M.line}`, padding: '10px 0 6px' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: M.muted, paddingBottom: 4 }}>Product source</div>
+              {dm.sources.map(x => (
+                <button key={x} type="button" role="radio" aria-checked={dm.source === x} onClick={() => dm.setSource(x)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, border: 'none', background: 'none', padding: 0, fontFamily: 'var(--font)', fontSize: 14, fontWeight: dm.source === x ? 700 : 500, color: M.ink, textAlign: 'left', cursor: 'pointer' }}>
+                  <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${dm.source === x ? '#1f4d3a' : M.line}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{dm.source === x && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1f4d3a' }} />}</span>
+                  {x === 'All' ? 'All sources' : x}
+                </button>
+              ))}
+            </div>) },
+          ...(dm.onExport ? [{ id: 'dm-export', label: '⤓ Export this tab (CSV)', onSelect: dm.onExport }] : []),
+          { id: 'dm-how', label: 'ⓘ How demand planning works', onSelect: () => setTimeout(dm.onHowItWorks, 350) },
+        ] : []
+        return H({ title: 'Inventory', menu: { items: dmItems, title: 'Inventory · Demand planning',
+            note: dm?.asOfText ? <><div style={{ fontWeight: 700, color: M.ink }}>{dm.asOfText} · refreshes nightly</div><div>Stock may differ slightly from Inventory Health during the day.</div></> : 'Built nightly from sales and stock history' },
+          subTabs: subTabs.length > 1 ? subTabs : null, activeSub: 'demand', onSub: setInvTab })
+      }
       if (invTab === 'incoming') {
         // Inventory → POs: PO date pill (1st of month → today by default; filters by the date each PO was raised, no
         // refetch) and a filter icon opening the POs filter sheet (source / warehouse / status), like Inward.
@@ -21568,7 +21594,8 @@ function hasDocSubAccess(allowedTabs, subKey) { return !allowedTabs || allowedTa
 function hasInwardAccess(allowedTabs) {
   return !allowedTabs || allowedTabs.includes('inventory:inward') || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:sales')
 }
-function hasInventoryAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:sales') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:inward') }
+function hasDemandAccess(allowedTabs) { return canOpenDemand(allowedTabs) } // inventory:demand OR inventory:demand:marketing
+function hasInventoryAccess(allowedTabs) { return !allowedTabs || canOpenDemand(allowedTabs) || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:sales') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:inward') }
 
 // The /api/bq filter body for the current filters - the exact rules the Dashboard's fetch effect
 // has always applied (productAge → subCategory, D2C sub-channels sharing the ShopifyIndia request, …).
@@ -22842,7 +22869,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   useEffect(() => {
     const labels = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', logistics: 'Logistics', 'logistics-cost': 'Logistics cost', 'courier-allocation': 'Courier allocation', 'cn-received': 'CN received', inventory: 'Inventory', customer: 'Customer', 'customer-support': 'Customer support', documents: 'Documents', ask: 'NavAI', profile: 'Profile', cogs: 'COGS ledger', 'logistics-ledger': 'Logistics bill ledger', 'logistics-cn': 'Logistics credit notes', 'purchase-ledger': 'Purchase ledger', 'import-orders': 'Import orders', 'packaging-bom': 'Packaging BOM', feedback: 'Feedback' }
     const channel = page === 'sales' ? (TABS.find(t => t.id === activeTab)?.label || activeTab)
-      : page === 'pnl' ? pnlActiveTab : page === 'ads' ? (adsSelPlatform || 'All') : page === 'inventory' ? (invTab === 'sales' ? 'Sales & Allocation' : invTab === 'inward' ? 'Inward' : invTab === 'incoming' ? 'POs' : 'Inventory Health') : ''
+      : page === 'pnl' ? pnlActiveTab : page === 'ads' ? (adsSelPlatform || 'All') : page === 'inventory' ? (invTab === 'sales' ? 'Sales & Allocation' : invTab === 'inward' ? 'Inward' : invTab === 'incoming' ? 'POs' : invTab === 'demand' ? 'Demand planning' : 'Inventory Health') : ''
     const extra = {}
     for (const [k, v] of Object.entries(filters)) { if (k === 'start' || k === 'end') continue; if (Array.isArray(v) ? v.length : v) extra[k] = v }
     fbk.publishView({ page: labels[page] || page, path: location.pathname, channel, subChannel: filters.subChannel || (page === 'sales' && salesSub2 !== 'overall' ? salesSub2 : ''), start: filters.start, end: filters.end, dateRange: `${filters.start} to ${filters.end}`, filters: extra })
@@ -22926,7 +22953,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
   const navGroups = !newShell ? null : buildNavModel({
     allowedTabs, canProductCost, isAdmin: !!profile?.is_admin, page: page === 'target-plan' ? 'overview' : page, invTab, pnlSub: page === 'pnl' ? pnlActiveTab : null,
-    access: { sales: hasSalesAccess, ads: hasAdsAccess, pnl: hasPnlAccess, cost: hasCostAccess, docs: hasDocsAccess, inward: hasInwardAccess, inventory: hasInventoryAccess },
+    access: { sales: hasSalesAccess, ads: hasAdsAccess, pnl: hasPnlAccess, cost: hasCostAccess, docs: hasDocsAccess, inward: hasInwardAccess, inventory: hasInventoryAccess, demand: hasDemandAccess },
     pnlPagesFor,
     go: { setPage, setInvTab, pnlSub: id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab) },
     defaults: { sales: defaultSalesTab, pnl: defaultPnlTab, ads: defaultAdsPlatform },

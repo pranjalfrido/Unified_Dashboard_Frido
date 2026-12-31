@@ -47,7 +47,8 @@ export function buildNavModel(d) {
       const health = !tabs || tabs.includes('inventory') || tabs.includes('inventory:detail')
       const sales = !tabs || tabs.includes('inventory:sales')
       const inward = access.inward(tabs)
-      const first = health ? 'health' : sales ? 'sales' : 'inward'
+      const demand = access.demand ? access.demand(tabs) : false
+      const first = health ? 'health' : sales ? 'sales' : inward ? 'inward' : 'demand'
       it.href = pathForNav('inventory', first)
       it.onSelect = () => { go.setPage('inventory'); go.setInvTab(first) }
       it.subs = [
@@ -55,6 +56,7 @@ export function buildNavModel(d) {
         ...(sales ? [sub('sales', 'Sales & allocation', pathForNav('inventory', 'sales'), page === 'inventory' && invTab === 'sales', () => { go.setPage('inventory'); go.setInvTab('sales') })] : []),
         ...(inward ? [sub('inward', 'Inward', pathForNav('inventory', 'inward'), page === 'inventory' && invTab === 'inward', () => { go.setPage('inventory'); go.setInvTab('inward') })] : []),
         ...(inward ? [sub('incoming', 'POs', pathForNav('inventory', 'incoming'), page === 'inventory' && invTab === 'incoming', () => { go.setPage('inventory'); go.setInvTab('incoming') })] : []),
+        ...(demand ? [sub('demand', 'Demand planning', pathForNav('inventory', 'demand'), page === 'inventory' && invTab === 'demand', () => { go.setPage('inventory'); go.setInvTab('demand') })] : []),
       ]
     }
     if (id === 'logistics') {
