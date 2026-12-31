@@ -26,6 +26,7 @@ import { checkSalesChannel } from './lib/pageAccess.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
 import { gateQuestion, accessNote } from './lib/permGate.js';
 import { guardOn, detectInMessage, BYPASS_REPLY } from './lib/bypassGuard.js';
+import { labelsOn, answerLabel, withLabel } from './lib/answerLabel.js';
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
@@ -801,6 +802,13 @@ async function handleChat(req, res, inject = null) {
           followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
           // never suggest a question this person would be refused (permission audit 26 Dec 2026: "CM2?" chip for a Sales-only user)
           if (Array.isArray(followUps)) followUps = followUps.filter(f => !gateQuestion(user, String(f?.q || f || ''), null));
+        } catch { /* never block an answer */ }
+      }
+      // "Verified · matches <page>" / "Analysis · <method>" as the last line (lib/answerLabel.js, NAVAI_LABELS=1 only)
+      if (st === 200 && !obj.error && labelsOn()) {
+        try {
+          const label = answerLabel({ path: sendMeta?.path || conv.meta.path || (flow ? 'flow' : null), text, model: obj.model || null, sql: obj.sql || null, fast: obj.fast === true, denied: meta.denied || obj.denied === true });
+          if (label) { text = withLabel(text, label); if (typeof obj.waText === 'string') obj = { ...obj, waText: withLabel(obj.waText, label) }; }
         } catch { /* never block an answer */ }
       }
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });

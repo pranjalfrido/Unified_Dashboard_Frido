@@ -14,6 +14,7 @@
 import { ratingOf, feedbackEntry } from './feedback.js';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
+import { labelsOn, LABEL_LINE } from './answerLabel.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
 import { createStore } from './waState.js';
 import { nextLine, pickFollowUp } from './conversation.js';
@@ -120,6 +121,7 @@ export function createWhatsApp(deps = {}) {
   const baseUrl = env.NAVIGATOR_URL || env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
   const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
   const waNext = env.NAVAI_WA_NEXT === '1';
+  const labels = labelsOn(env);
   const lastAns = new Map();   // number → { markdown, rest, link, q } of its last answer (for more / full / excel)
   const sentAns = new Map();   // sent message id (wamid) → { q, markdown, lane, ms }: what a 👍 / 👎 reaction refers to
 
@@ -173,6 +175,8 @@ export function createWhatsApp(deps = {}) {
     if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, next: fus.length || undefined, question: q.slice(0, 300), checking: checkingSent }); }
     // an answer with a WhatsApp short form (waText: order / AWB card sections 1–4, purchase-cost summary) sends that; "details" sends r.text
     const wa = toWhatsApp(r.waText || r.text, { baseUrl, question: q, detailsHint: !!r.waText });
+    // the answer's label line (NAVAI_LABELS=1 only, lib/answerLabel.js) is kept in the short form, just before the Navigator link
+    if (labels) { const lab = LABEL_LINE.exec(r.waText || r.text)?.[0]; if (lab && !wa.text.includes(lab)) wa.text = /\n\nView in Navigator: /.test(wa.text) ? wa.text.replace(/\n\nView in Navigator: /, `\n\n${lab}\n\nView in Navigator: `) : `${wa.text}\n\n${lab}`; }
     // every answer is plain, full-width text (hotfix 24 Dec 2026): interactive reply buttons squeezed tables into a narrow
     // bubble, so no buttons, no separate "Ask next:" message and no suggested follow-ups on WhatsApp
     // NAVAI_WA_NEXT=1: at most 2 clearly useful next steps as ONE short italic line at the end ("_Next: why CM2 fell · vs last month_")
