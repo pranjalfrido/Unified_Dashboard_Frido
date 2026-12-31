@@ -4,7 +4,7 @@ import {
 } from './plan.js'
 import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
 import { RULES, STATUS_ORDER } from './rules.js'
-import { coverText, backlogText, costLabel, daysText, sortByGapLoss } from './plan.js'
+import { coverText, backlogText, costLabel, daysText, sortByGapLoss, runOutDays } from './plan.js'
 
 const base = (o = {}) => ({
   sku: 'T1', product: 'Cat::Prod', name: 'Prod', category: 'Cat', subCategory: 'Prod', source: 'Domestic', vendor: 'V', carton: 25, lt: 20, ltFrom: 'master',
@@ -49,8 +49,9 @@ describe('order maths (hand calculated)', () => {
     expect(r.orderQtyRaw).toBe(280); expect(r.orderQty).toBe(300); expect(r.orderCost).toBe(300 * 400)
   })
   it('never negative', () => expect(planSku(base({ stock: 9999 }), C, TODAY).orderQty).toBe(0))
-  it('runs out = today + (stock - backlog) / rate', () => {
-    expect(r.daysToStockout).toBe(9); expect(r.runsOutDate).toBe('2027-01-08')
+  it('runs out = today + (stock + putaway - backlog) / rate, and Cover is the same number (one run-out calculation)', () => {
+    expect(r.daysToStockout).toBe(11); expect(r.runsOutDate).toBe('2027-01-10'); expect(r.coverDays).toBe(r.daysToStockout)
+    expect(runOutDays(100, 20, 10, 10)).toBe(11); expect(runOutDays(5, 0, 50, 10)).toBe(0); expect(runOutDays(5, 0, 0, 0)).toBe(Infinity)
   })
   it('order-by = run-out with inbound - LT - safety days; Overdue when past', () => {
     expect(r.availableDays).toBe(16)
@@ -217,7 +218,7 @@ describe('review fixes 30 Dec', () => {
   })
   it('cover never negative; backlog days when backlog > stock', () => {
     const x = planSku(base({ stock: 20, putaway: 0, openPo: 0, backlog: 120 }), C, TODAY)
-    expect(x.coverDays).toBe(2); expect(x.backlogDays).toBe(12); expect(backlogText(x)).toBe('backlog 12 d'); expect(coverText(x)).toBe('2 d')
+    expect(x.coverDays).toBe(0); expect(x.backlogDays).toBe(12); expect(backlogText(x)).toBe('backlog 12 d'); expect(coverText(x)).toBe('0 d')
     const z = planSku(base({ stock: -5, putaway: 0, openPo: 0, backlog: 30 }), C, TODAY)
     expect(z.coverDays).toBe(0); expect(coverText(z)).toBe('0 d')
     expect(backlogText(planSku(base(), C, TODAY))).toBe('')

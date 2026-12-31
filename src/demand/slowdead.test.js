@@ -20,15 +20,17 @@ const DEAD = num('DEAD_STOCK_DOI'), SLOW = num('SLOW_MOVING_DOI'), FLOOR = num('
 
 describe('slow & dead parity with Inventory Health', () => {
   it('Health thresholds are still the ones the fixture assumes', () => expect([DEAD, SLOW, FLOOR]).toEqual([200, 45, 50]))
-  it('every SKU label matches Health sub-category rules (stock > 50 and (not sold or DOI > 45); dead = DOI > 200 or unsold > 200 units)', () => {
+  it('every SKU label follows the r9 rule (Dead = stock and no sale in 90 days only; Slow = Health-listed sub-category and own cover > 45 d)', () => {
     const by = groupByProduct(S.skus)
     for (const [key, list] of by) {
       const inv = list.reduce((a, s) => a + s.stock, 0), avg = list.reduce((a, s) => a + s.rates.normal, 0)
       const notSold = avg <= 0, doi = notSold ? Math.round(inv) : Math.floor(inv / avg)
-      const listed = inv > FLOOR && (notSold || doi > SLOW), dead = listed && ((notSold && inv > DEAD) || doi > DEAD)
+      const listed = inv > FLOOR && (notSold || doi > SLOW)
       for (const s of list) {
         const skuDoi = s.rates.normal > 0 ? s.stock / s.rates.normal : Infinity
-        const exp = listed && s.stock > 0 && skuDoi > SLOW ? (dead ? 'Dead' : 'Slow') : null
+        const noSale90 = s.lastSaleDays == null || s.lastSaleDays > 90
+        const exp = s.stock <= 0 ? null : noSale90 ? 'Dead' : listed && skuDoi > SLOW ? 'Slow' : null
+        if (s.slowDead === 'Dead' && s.stock > 0) expect(noSale90, `${key} / ${s.sku} is Dead but sold in the last 90 days`).toBe(true)
         expect(s.slowDead, `${key} / ${s.sku}`).toBe(exp)
       }
     }

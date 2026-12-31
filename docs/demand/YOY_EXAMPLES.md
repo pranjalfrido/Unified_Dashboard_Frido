@@ -88,7 +88,7 @@ All products: 30 days LFL −15.6 % / Total +49.5 %, quarter −17.4 % / +50.0 %
 
 A category's month value is now the sum of its SKUs' rates for that month, and the pattern window is shifted inwards at the ends of the history. The old rule needed 6 months either side of
 every month, so a category with fewer than 24 months (Orthotics: launched Feb 2025, 22 complete months) never filled all 12 calendar months and showed "no pattern yet". Now every category and
-product with at least 18 complete months shows its own pattern. Spare Parts and Covers are not shown in Trends (they are not sold as products). The new category patterns are also what the
+product with at least 18 complete months shows its own pattern. Spare Parts and spare / replacement covers are not shown in Trends (they are not sold as products; covers sold as products are, r9). The new category patterns are also what the
 order planner uses, so planner forecasts moved (see the PR description for the per-category figures).
 
 Caveat shown in the tab: a pattern built on under 36 months of history is tagged "indicative · N months of history" (`summary.seasonMonths` for categories, `productHistory[p].monthsInStock` for products). Orthotics has 22 months, Footwear 26, Ergo Furniture 25, so each calendar month has been seen once or twice and a launch ramp can look like seasonality; detrending the edges was tried and moves those patterns a lot, which is the sign they are not yet stable.

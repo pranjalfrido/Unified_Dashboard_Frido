@@ -584,6 +584,8 @@ export const VARIANT_SUBSTITUTE_RULES = {
   'Ergo Furniture': { swap: ['colour'], never: ['size'] }, Mobility: { swap: ['colour'], never: ['size'] },
 }
 
-// Trends tab (30 Dec 2026, Suraj): these categories are not sold as products (spare parts, replacement covers), so they are left out of Trends & seasonality
-// (rows and the demand totals). The sales-based Units / Revenue YoY headline still counts every category, as on the Sales page.
-export const TRENDS_EXCLUDE_CATEGORIES = ['Spare Parts', 'Covers']
+// Trends tab (30 Dec 2026, Suraj; r9 31 Dec): spare parts are not sold as products, so the category is left out of Trends & seasonality (rows and the
+// demand totals). The category "Covers" is NOT excluded as a whole any more: covers sold as products (Mattress Protector, ...) stay in demand, and only the
+// spare / replacement covers (isNonPushable -> notForSale, a per-SKU rule) are left out. The sales-based Units / Revenue YoY headline counts every category,
+// as on the Sales page.
+export const TRENDS_EXCLUDE_CATEGORIES = ['Spare Parts']

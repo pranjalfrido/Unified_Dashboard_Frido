@@ -61,10 +61,17 @@ const subPush = (summary, sku) => {
   const x = typeof e === 'number' ? e : e?.x
   return Number.isFinite(x) && x > 0 ? x : null
 }
-// -> { x, from: 'entry'|'sku'|'subcategory'|'default' }
+// r9 (item 7): a MEASURED past push (sku.lastPush.x: the sales of the SKU's last ad push window vs the 28 in-stock days before it) beats every estimate.
+// A measured lift at or below NO_LIFT_X (1.1x) means "last push didn't lift sales": no push is suggested and no extra revenue is counted.
+export const NO_LIFT_X = 1.1
+export const lastPushX = sku => { const x = sku?.lastPush ? Number(sku.lastPush.x) : NaN; return Number.isFinite(x) && x > 0 ? x : null }
+export const lastPushNoLift = sku => { const x = lastPushX(sku); return x != null && x <= NO_LIFT_X }
+// -> { x, from: 'entry'|'lastpush'|'sku'|'subcategory'|'default' }
 export function resolveUplift(sku, summary, entryUplift = null) {
   const o = num(entryUplift)
   if (o != null && o > 0) return { x: o, from: 'entry' }
+  const lp = lastPushX(sku)
+  if (lp != null) return { x: lp, from: 'lastpush' }
   const p = sku?.push
   const pool = pooledEntry(summary, sku)
   const own = p && p.from === 'sku' && !(pool && p.daysOn === pool.daysOn && p.daysOff === pool.daysOff)
@@ -104,6 +111,12 @@ export function safetyStock({ rate, sigma, lt, abc, source, rule = 'statistical'
   const units = Math.max(stat, floor)
   return { units, days: rate > 0 ? units / rate : 0, floorApplied: floor >= stat }
 }
+
+// ONE run-out calculation (r9, 31 Dec 2026), used for the run-out date, the Cover figure, the stock-out gap and the status line, per SKU and pooled per product:
+//   runOutDays = max(0, stock + putaway - backlog) / planning rate      (Infinity when the rate is 0)
+// stock + putaway = what can be shipped soon; backlog = orders already taken that will ship first. Open POs are NOT in it (they are inbound: the gap logic adds them).
+// Product level = sum of the variants' max(0, stock + putaway - backlog) / sum of their planning rates (one variant's shortage is not paid for by another's stock).
+export const runOutDays = (stock, putaway, backlog, rate) => (rate > 0 ? Math.max(0, (stock || 0) + (putaway || 0) - (backlog || 0)) / rate : Infinity)
 
 export function statusOf(c, rules = RULES) {
   if (c.notForSale) return 'Not for sale'
@@ -170,15 +183,15 @@ function compute(sku, controls, today, mk = null) {
   const orderCost = unitCost != null ? orderQty * unitCost : null
 
   const availableDays = rate > 0 ? Math.max(0, available / rate) : Infinity
-  const stockoutDays = rate > 0 ? Math.max(0, (stock - backlog) / rate) : Infinity
-  const coverDays = rate > 0 ? Math.max(0, (stock + putaway) / rate) : stock + putaway > 0 ? Infinity : 0
+  const stockoutDays = runOutDays(stock, putaway, backlog, rate)   // one run-out calculation: run-out date, Cover and gap all use it
+  const coverDays = rate > 0 ? stockoutDays : stock + putaway > 0 ? Infinity : 0
   const backlogDays = rate > 0 && backlog > stock ? backlog / rate : 0
   const daysToOrderBy = finite(availableDays) ? Math.floor(availableDays - lt - ss.days) : Infinity
   const fc = pushApplied ? rate : sku.rates?.forecast ?? rate
   const asp = sku.asp ?? sku.priceNow ?? 0
   // Stock-out gap if a new order is placed TODAY (arrives today + lt). With a valid open PO that has an ETA, the stock may also run dry before
   // the first inbound (earlier of ETA and today + lt).
-  const d0 = rate > 0 ? Math.max(0, (stock + putaway - backlog) / rate) : Infinity
+  const d0 = stockoutDays
   const etaDays = openPo > 0 && sku.openPoEta ? daysBetween(today, sku.openPoEta) : null
   const gapBefore = etaDays != null && finite(d0) ? Math.max(0, Math.min(Math.max(0, etaDays), lt) - d0) : 0
   const gap = finite(availableDays) ? gapBefore + Math.max(0, lt - (availableDays + gapBefore)) : 0

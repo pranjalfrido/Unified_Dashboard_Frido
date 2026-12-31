@@ -100,7 +100,7 @@ export default function VariantBalanceTab({ d, phone }) {
   const csv = () => exportCSV(priceListRows(rows.map(r => r.ev), { withMargin: margin }), 'price_list_all.csv')
   return (
     <>
-      <VariantCss />
+      <VariantCss />{phone && <style>{CSS}</style>}
       <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: `repeat(${margin ? 4 : 2},1fr)` }}>
         <Kpi label="Effectively out of stock" value={`${n0(effOos)} products`} tone="bad" sub="stock exists, but the variants buyers pick are at 0" info={INFO2.vbOos} />
         <Kpi label="Stock in slow variants" value={`${n0(slowUnits)} units`} tone="warn" sub="units in the variants that sell slowly" info={INFO2.vbSlowCost} />

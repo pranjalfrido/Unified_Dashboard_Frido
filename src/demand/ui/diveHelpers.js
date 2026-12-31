@@ -17,9 +17,10 @@ export function heatColor(v) {
 export const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 
 // Weekly history -> bars + forecast band. weeks: [{w, units, oosDays, inStockDays}], rate = forecast units/day.
-// A week is "out of stock" when it had 4+ zero-stock days. Forecast covers `horizon` weeks after the last week.
+// A week is "out of stock" when it had 4+ KNOWN zero-stock days; "no stock data" (unk) when 4+ of its days have unknown stock status
+// (before the stock history starts, or days with no inventory page data). Unknown is never out of stock. Forecast covers `horizon` weeks after the last week.
 export function buildHistorySeries(weeks, { forecast = 0, low = null, high = null, horizon = 13 } = {}) {
-  const bars = (weeks || []).map(x => ({ w: x.w, units: x.units || 0, oos: (x.oosDays || 0) >= 4, soldWhileOos: x.soldWhileOos || 0 }))
+  const bars = (weeks || []).map(x => { const unk = (x.unkDays || 0) >= 4; return { w: x.w, units: x.units || 0, unk, oos: !unk && (x.oosDays || 0) >= 4, soldWhileOos: x.soldWhileOos || 0 } })
   const last = bars.length ? bars[bars.length - 1].w : null
   const fc = []
   if (last && forecast != null) {
@@ -28,6 +29,28 @@ export function buildHistorySeries(weeks, { forecast = 0, low = null, high = nul
   const max = Math.max(1, ...bars.map(b => b.units), ...fc.map(f => f.high))
   return { bars, fc, max: niceMax(max) }
 }
+
+// Legend / caption text of the history charts.
+export const STOCK_CHART_CAPTION = 'Grey = out of stock · hatched = no stock data · dashed = forecast'
+// "20 Oct" from summary.stockHistoryStart (falls back to stockDataFrom). null when the payload has no stock history date.
+export function stockFromText(summary) {
+  const s = summary?.stockHistoryStart || summary?.stockDataFrom
+  if (!s) return null
+  const [, m, d] = String(s).slice(0, 10).split('-')
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return m && d ? `${Number(d)} ${MON[Number(m) - 1]}` : null
+}
+// Short suffix for the (i) of numbers that rely on stock status. kind: 'rate' | 'season' | 'yoy' | 'days' | 'lost' | 'chart'.
+export function stockNote(summary, kind = 'rate') {
+  const f = stockFromText(summary)
+  if (!f) return ''
+  const from = `Stock data from ${f}.`
+  if (kind === 'days') return ` ${from} Days before it have no stock status and are left out; days with no data (29-30 Nov) too.`
+  if (kind === 'lost' || kind === 'chart') return ` ${from} Before it stock status is unknown: not counted as out of stock, nothing inferred.`
+  if (kind === 'season' || kind === 'yoy') return ` ${from} Older sales are still used, without stock status (days with sales count as in stock).`
+  return ` ${from} Older sales are still used, without stock status.`
+}
+export const hatchedBar = b => !!b.unk
 
 export function niceMax(v) {
   if (!(v > 0)) return 1

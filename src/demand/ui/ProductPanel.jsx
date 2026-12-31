@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
 import { DpStyle, Info, TableSearch, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
-import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares } from './diveHelpers.js'
+import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares, stockNote } from './diveHelpers.js'
 import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { productGrowthOf } from '../trends.js'
@@ -55,8 +55,10 @@ function HistoryChart({ series, loading }) {
     <div className="dp-chartbox" ref={ref}>
       {loading ? <Skel h={h} /> : <svg width={w} height={h} role="img" aria-label="Weekly units since first sale with 13-week forecast" style={{ display: 'block' }}>
         {[0.5, 1].map(f => <g key={f}><line x1={L} x2={w - R} y1={y(max * f)} y2={y(max * f)} stroke="#eef2f0" /><text x={L - 6} y={y(max * f) + 3} textAnchor="end" fontSize="10.5" fill="#7c8781">{n0(max * f)}/wk</text></g>)}
+        <defs><pattern id="dp-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#f7f9f8" /><line x1="0" y1="0" x2="0" y2="5" stroke="#d9dfdb" strokeWidth="1.6" /></pattern></defs>
+        {bars.map((b, i) => b.unk && <rect key={`u${i}`} x={x(i)} y={T} width={step + 0.5} height={ph} fill="url(#dp-hatch)" />)}
         {bars.map((b, i) => b.oos && <rect key={`o${i}`} x={x(i)} y={T} width={step} height={ph} fill="#eceeed" />)}
-        {bars.map((b, i) => <rect key={i} x={x(i) + (step - bw) / 2} y={y(b.units)} width={bw} height={Math.max(0.5, T + ph - y(b.units))} fill={b.oos ? '#c9d6cf' : '#5e9a78'}><title>{`Week of ${b.w}: ${b.units} units${b.oos ? ' (out of stock most of the week)' : ''}`}</title></rect>)}
+        {bars.map((b, i) => <rect key={i} x={x(i) + (step - bw) / 2} y={y(b.units)} width={bw} height={Math.max(0.5, T + ph - y(b.units))} fill={b.oos ? '#c9d6cf' : '#5e9a78'}><title>{`Week of ${b.w}: ${b.units} units${b.oos ? ' (out of stock most of the week)' : ''}${b.unk ? ' (no stock data)' : ''}`}</title></rect>)}
         {fc.length > 0 && <>
           <polygon points={[...top, ...bot].join(' ')} fill="#e0a43a" opacity=".18" />
           <polyline points={mid.join(' ')} fill="none" stroke="#b7791f" strokeWidth="2" strokeDasharray="5 3" />
@@ -146,17 +148,17 @@ function Body({ d, p, phone }) {
       {phone && <div className="m" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}><SourceChip source={p.source} /><Pill>{p.abc}{sku.xyz}</Pill><Pill color="#1f5a3d" bg="#e4f1e9">{p.lifecycle}</Pill><StatusPill status={p.status} /><span className="dp-mut" style={{ fontSize: 12 }}>first sale {firstSale ? dateShort(firstSale) : '–'} · lead {lt}d</span></div>}
 
       <section className="dp-card" aria-label="Weekly history">
-        <div className="dp-ct"><div><h3>Weekly units since first sale</h3><Info text={INFO2.dvChart} label="About the history chart" /></div></div>
-        <div className="dp-leg"><span><i style={{ background: '#5e9a78' }} />Units / week</span><span><i style={{ background: '#c9d6cf' }} />Weeks out of stock</span><span><i style={{ background: '#e0a43a' }} />Forecast + range</span></div>
+        <div className="dp-ct"><div><h3>Weekly units since first sale</h3><Info text={INFO2.dvChart + ' Hatched = no stock data.' + stockNote(summary, 'chart')} label="About the history chart" /></div></div>
+        <div className="dp-leg"><span><i style={{ background: '#5e9a78' }} />Units / week</span><span><i style={{ background: '#c9d6cf' }} />Weeks out of stock</span><span><i style={{ background: 'repeating-linear-gradient(45deg,#f7f9f8 0 2px,#d9dfdb 2px 3px)', border: '1px solid #d9dfdb' }} />No stock data</span><span><i style={{ background: '#e0a43a' }} />Forecast + range</span></div>
         {res.err ? <div className="dp-note">History could not be loaded: {res.err}</div> : <HistoryChart series={series} loading={loading} />}
       </section>
 
       {skus.length > 1 && <div className="dp-mut" style={{ fontSize: 12 }}>Rates and order maths below are for variant <select className="dp-sel" aria-label="Variant" value={sku.sku} onChange={e => setSelSku(e.target.value)}>{skus.map(s => <option key={s.sku} value={s.sku}>{skuLabel(s)}{s.notForSale ? ' (not for sale)' : ''}</option>)}</select>. The chart covers the whole product.</div>}
 
       <div className="dp-rc">
-        <RateCard title="Now" v={n1(rc.now)} on={method === 'now'} info={INFO2.dvNow} sub="last 30 in-stock days" />
-        <RateCard title="Normal" v={n1(rc.normal)} on={method === 'normal'} info={INFO2.dvNormal} sub="typical in-stock day, spikes trimmed" />
-        <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest} sub={sku.best?.w15 ? `15-day best ${n1(sku.best.w15.rate)} (${dateShort(sku.best.w15.start)})${sku.lastAdPush ? '' : ''}` : 'top 20% 15-day stretch'} />
+        <RateCard title="Now" v={n1(rc.now)} on={method === 'now'} info={INFO2.dvNow + stockNote(summary)} sub="last 30 in-stock days" />
+        <RateCard title="Normal" v={n1(rc.normal)} on={method === 'normal'} info={INFO2.dvNormal + stockNote(summary)} sub="typical in-stock day, spikes trimmed" />
+        <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest + stockNote(summary)} sub={sku.best?.w15 ? `15-day best ${n1(sku.best.w15.rate)} (${dateShort(sku.best.w15.start)})${sku.lastAdPush ? '' : ''}` : 'top 20% 15-day stretch'} />
         <RateCard title="Forecast" v={n1(rc.forecast)} on={method === 'forecast'} info={INFO2.dvForecast} sub={`range ${n1(rc.forecastLow)}–${n1(rc.forecastHigh)}`} />
         <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={row.marketingPush ? <>used for ordering (marketing push{row.marketingOverridden ? ', overridden' : ''})<br /><MarketingTag row={row} month={mkMonth} /></> : `used for ordering (${method})`} />
       </div>

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Pill, STATUS_COL, Info, dateShort } from './kit.jsx'
 import { MK_INFO } from './marketingInfo.js'
-import { rankRows, lastPushText } from '../marketing.js'
+import { rankRows, lastPushText, NO_LIFT_TEXT } from '../marketing.js'
 import { matchSearch } from '../search.js'
 
 export const TOP_N = 25
@@ -128,6 +128,10 @@ export function UpliftCell({ row }) {
   const est = f === 'subcategory' || f === 'default'
   const from = f === 'subcategory' ? 'from sub-category' : f === 'default' ? 'default' : ''
   return <span>{xText(row.x)}{est && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto' }} title={`Estimated uplift ${from}: no measured ad result of its own (needs 30+ days with and without ads). Sub-category estimates are capped at 2.5x; the default is 1.5x.`}>estimated uplift · {from}</span>}{f === 'entry' && <span className="dp-est" style={{ color: '#1f5a3d', background: '#e4f1e9' }}>your input</span>}{row.noResponse && <span className="dp-est" style={{ display: 'block', margin: 0, width: 'fit-content', marginLeft: 'auto', color: '#92400e', background: '#fef3c7' }} title={`Measured ${row.measuredX != null ? Number(row.measuredX).toFixed(2) : ''}× in the last 12 months: ads did not lift sales, so with-push = base`}>no ad response</span>}</span>
+}
+// r9: shown on a row / product whose measured last push lifted sales by 1.1x or less (no push suggested, no extra revenue counted)
+export function NoLiftTag({ text = NO_LIFT_TEXT, block = true }) {
+  return <span className="dp-est" data-testid="no-lift" style={{ display: block ? 'block' : 'inline-block', margin: 0, width: 'fit-content', color: '#92400e', background: '#fef3c7' }} title="Sales in the last ad push window were no higher than in the in-stock days before it (1.1× or less), so ads are not expected to lift this item.">{text}</span>
 }
 export function EstUpliftTag({ row }) { return row?.estimatedUplift ? <span className="dp-est" data-testid="est-uplift" style={{ display: 'block', margin: 0, width: 'fit-content' }} title="Estimated uplift: no measured ad result of its own (30+ days with and without ads needed). Sub-category estimates are capped at 2.5x; default 1.5x.">estimated uplift</span> : null }
 export function ListTag({ list }) { return list === 'suggest' ? <Pill color="#1f5a3d" bg="#e4f1e9">Suggested</Pill> : list === 'dont' ? <Pill color="#b5483b" bg="#fbeceb">Don't push</Pill> : null }

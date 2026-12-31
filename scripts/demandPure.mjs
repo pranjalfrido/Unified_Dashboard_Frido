@@ -14,21 +14,49 @@ export function saleMask(saleSet, dateAt, nDays) {
   for (let i = 0; i < nDays; i++) if (saleSet.has(dateAt(i))) m[i] = 1
   return m
 }
-// Day types of one SKU from its daily demand and in-stock flags (both indexed by calendar day).
-//   elig = in stock OR sold that day (counts for rates)   zero = no stock   swo = sold while out of stock (pre-order / backlog)
+// ---------- stock status is TRI-STATE (r9, 31 Dec 2026) ----------
+// Stock history = Inventory Health > Historical inventory (production.inventory_daily_page), which only exists from STOCK_HISTORY_START (20 Oct 2026)
+// and has gap days (29-30 Nov 2026). A calendar day is therefore  1 = known in stock, 0 = known out of stock, STOCK_UNKNOWN (-1) = no stock data.
+// Unknown is NOT out of stock: a sale on an unknown day counts as an in-stock day; an unknown day without a sale is left out of every rate.
+export const STOCK_UNKNOWN = -1
+// known: Uint8Array(nDays) 1 = the calendar has stock data for that day. inIdx: day indices with stock > 0 for one SKU (null = never stocked).
+// Returns Int8Array: 1 stocked, 0 known out, -1 unknown. With no inIdx a shared all-"known out / unknown" array can be reused by the caller.
+export function stockStatus(known, inIdx) {
+  const a = new Int8Array(known.length)
+  for (let i = 0; i < known.length; i++) a[i] = known[i] ? 0 : STOCK_UNKNOWN
+  if (inIdx) for (const i of inIdx) if (i >= 0 && i < a.length && known[i]) a[i] = 1
+  return a
+}
+// Known-day calendar from a list of dates that have page data (>= startDate), over indices [0, nDays).
+export function knownCalendar(dates, startDate, dayIdx, nDays) {
+  const known = new Uint8Array(nDays)
+  for (const d of dates) { if (d < startDate) continue; const i = dayIdx(d); if (i >= 0 && i < nDays) known[i] = 1 }
+  return known
+}
+// Day types of one SKU from its daily demand and tri-state stock status (both indexed by calendar day).
+//   elig = known in stock OR sold that day (counts for rates; an unknown day counts only when it had a sale)
+//   zero = known out of stock   swo = sold while known out of stock (pre-order / backlog)   unk = stock status unknown   stocked = known in stock
+// `ins` = Int8Array / Uint8Array (1 / 0 / -1); a missing `ins` means "no stock history for this SKU" = every day known out (legacy behaviour).
 // Days before the first sale are not typed. Sale-window days stay "eligible" here; the rate windows drop them with isSale.
 export function dayTypes(daily, ins, firstSaleIdx, nDays) {
   const startIdx = firstSaleIdx == null ? nDays : Math.max(0, firstSaleIdx)
-  const elig = new Uint8Array(nDays), zero = new Uint8Array(nDays), swo = new Uint8Array(nDays)
+  const elig = new Uint8Array(nDays), zero = new Uint8Array(nDays), swo = new Uint8Array(nDays), unk = new Uint8Array(nDays), stocked = new Uint8Array(nDays)
   for (let i = startIdx; i < nDays; i++) {
-    const stocked = ins ? ins[i] === 1 : false
-    if (!stocked) { zero[i] = 1; if (daily[i] > 0) swo[i] = 1 }
-    if (stocked || daily[i] > 0) elig[i] = 1
+    const st = ins ? (ins[i] === 1 ? 1 : ins[i] === STOCK_UNKNOWN ? STOCK_UNKNOWN : 0) : 0
+    if (st === STOCK_UNKNOWN) { unk[i] = 1; if (daily[i] > 0) elig[i] = 1; continue }
+    if (st === 1) { stocked[i] = 1; elig[i] = 1; continue }
+    zero[i] = 1; if (daily[i] > 0) { swo[i] = 1; elig[i] = 1 }
   }
-  return { elig, zero, swo, startIdx }
+  return { elig, zero, swo, unk, stocked, startIdx }
 }
 // Single-day label (same vocabulary as src/demand/rates.js typeDay).
-export const dayLabel = (i, { elig, zero, swo }, isSale) => (isSale && isSale[i] ? 'sale' : swo[i] ? 'soldOos' : zero[i] ? 'oos' : elig[i] ? 'instock' : 'pre')
+export const dayLabel = (i, { elig, zero, swo, unk }, isSale) => (isSale && isSale[i] ? 'sale' : swo[i] ? 'soldOos' : zero[i] ? 'oos' : elig[i] ? 'instock' : unk && unk[i] ? 'nodata' : 'pre')
+// Counts over [from, to) of one SKU: known in-stock days, known out-of-stock days, known days (in + out), unknown days (typed days only).
+export function stockDayCounts({ zero, unk, stocked }, from, to, startIdx = 0) {
+  let ins = 0, oos = 0, unknown = 0
+  for (let i = Math.max(from, startIdx, 0); i < to; i++) { if (stocked[i]) ins++; else if (zero[i]) oos++; else if (unk[i]) unknown++ }
+  return { ins, oos, known: ins + oos, unknown }
+}
 // Eligible, non-sale day indices (ascending) from the first sale on.
 export function rateDayIdx(elig, isSale, startIdx, nDays) {
   const a = []; for (let i = Math.max(startIdx, 0); i < nDays; i++) if (elig[i] && !isSale[i]) a.push(i)
@@ -67,6 +95,52 @@ export function splitPoLines(lines, units12m) {
     else { validQty += q; if (l.eta && (!eta || l.eta < eta)) eta = l.eta }
   }
   return { openPo: validQty, openPoEta: eta, openPoRaw: validQty + suspectQty, openPoSuspectQty: suspectQty, openPoSuspect: suspect.length > 0, suspect }
+}
+
+// ---------- open purchase orders: ONE definition, the same as Inventory > POs (r9, 31 Dec 2026) ----------
+// The generator now runs INCOMING_SQL from api/_inward_core.js (the POs page query) and this turns its rows into pending lines:
+//   one row per base PO code + SKU (copies of one order - per-facility entries, -RTD, -1..-99 - are ONE line: ordered = the largest copy, never the sum),
+//   open = at least one APPROVED copy with pending > 0 (status of the line = its APPROVED copy; CREATED / AMENDED / COMPLETE copies do not make a line open),
+//   pending = ordered - received, received = GRN units for that PO + SKU (net of WRONG invoices, pack-converted), floored at 0.
+//   Carton SKUs whose unit is unclear (the plain copy does not agree with cartons x pack within 10 %) have no quantity on the page and none here.
+// rows: INCOMING_SQL rows { po, s, op, oc_pcs, ct, r, eta, rd, v }. Returns { lines: [{ k, po, qty, eta, vendor, ordered, received }], unclear, deduped }.
+export const PO_UNIT_TOL = 0.1
+export function incomingPoLines(rows, normKey = x => x) {
+  const best = new Map(); let deduped = 0
+  for (const r of rows || []) {
+    const key = `${r.po}|${r.s}`
+    const prev = best.get(key)
+    if (prev) { deduped++; if (String(r.rd || '') < String(prev.rd || '')) continue }   // keep the latest-raised row of the same PO + SKU
+    best.set(key, r)
+  }
+  const lines = []; let unclear = 0
+  for (const r of best.values()) {
+    if (r.ct) {
+      const plain = +r.op, cartons = +r.oc_pcs
+      if (!(plain > 0 && cartons > 0 && Math.abs(plain - cartons) <= PO_UNIT_TOL * cartons)) { unclear++; continue }
+    }
+    const ordered = +r.op || 0, received = Math.round(+r.r || 0)
+    const pending = Math.max(ordered - received, 0)
+    if (!(pending > 0) || !r.s) continue
+    lines.push({ k: normKey(r.s), po: r.po, qty: pending, eta: r.eta || null, vendor: r.v || null, ordered, received })
+  }
+  return { lines, unclear, deduped }
+}
+
+// ---------- slow / dead classification (r9, 31 Dec 2026) ----------
+// DEAD  = stock > 0 and NO sale in the last 90 days (SKU level, not a new launch). Nothing else makes a SKU Dead.
+// SLOW  = stock > 0, the sub-category is listed by the Inventory Health rule (sub-category stock > 50 units and its 30-day cover > 45 days, or not sold at all)
+//         AND the SKU's own cover (stock / its 30-day sales per day) is above 45 days. A SKU that sold in the last 90 days is never Dead, however high its cover.
+export const SD_RULE = { slowDoi: 45, deadNoSaleDays: 90, subCatQtyFloor: 50 }
+export function classifySlowDead({ stock, subStock, subAvg30, sku30, subCategory = '', lastSaleDays, isNew = false }) {
+  if (!(stock > 0)) return null
+  if (lastSaleDays == null || (lastSaleDays > SD_RULE.deadNoSaleDays && !isNew)) return 'Dead'   // never sold, or no sale in 90 days (a new launch gets 90 days of grace only if it HAS sold before)
+  if (subStock > SD_RULE.subCatQtyFloor && !String(subCategory).toLowerCase().startsWith('sparepart')) {
+    const subCover = subAvg30 > 0 ? subStock / subAvg30 : Infinity
+    const skuCover = sku30 > 0 ? stock / sku30 : Infinity
+    if (subCover > SD_RULE.slowDoi && skuCover > SD_RULE.slowDoi) return 'Slow'
+  }
+  return null
 }
 
 // ---------- growth ----------
@@ -264,3 +338,26 @@ export const PRODUCT_SEAS = { minActive: 7, minMonths: 18 }
 export function productSeasonality(rows, { minActive = PRODUCT_SEAS.minActive, minMonths = PRODUCT_SEAS.minMonths } = {}) {
   return seasonalityIndex(rows.filter(r => r.d >= minActive).map(r => ({ ym: r.ym, rate: r.u / r.d })), { minMonths })
 }
+
+// ---------- r9: seasonal factors frozen monthly ----------
+// The seasonal factors (category + per-product indices) used by the planner's forecast are computed once per month and stored in
+// api/data/demand/seasonality-frozen.json.gz: { frozenFor: 'YYYY-MM', blocks: { all: {...}, Import: {...}, Domestic: {...}, 'In-house': {...} } }.
+// A nightly run reuses them while the month of the data (as-of date) equals frozenFor, and recomputes + rewrites the file in the first run of a new month
+// (or with --refreeze). The month key is passed in by the caller (the generator passes the as-of month, so the months counted as "complete" and the stamp always agree).
+export const SEASON_FROZEN_KEYS = ['seasonality', 'seasonMonths', 'seasonalityYoY', 'seasonalityByProduct', 'productHistory']
+export const SEASON_FROZEN_FILE = 'seasonality-frozen.json.gz'
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+// -> { reuse: boolean, reason: 'same month'|'new month'|'forced'|'no frozen file'|'bad file', blocks: object|null }
+export function pickFrozenSeason(frozen, monthKey, { force = false } = {}) {
+  if (!MONTH_RE.test(String(monthKey || ''))) throw new Error(`pickFrozenSeason: bad month key ${monthKey}`)
+  if (!frozen) return { reuse: false, reason: 'no frozen file', blocks: null }
+  if (!MONTH_RE.test(String(frozen.frozenFor || '')) || !frozen.blocks || typeof frozen.blocks !== 'object' || !frozen.blocks.all || !frozen.blocks.all.seasonality) return { reuse: false, reason: 'bad file', blocks: null }
+  if (force) return { reuse: false, reason: 'forced', blocks: null }
+  if (frozen.frozenFor !== monthKey) return { reuse: false, reason: 'new month', blocks: null }
+  return { reuse: true, reason: 'same month', blocks: frozen.blocks }
+}
+// Keep only the frozen keys of a trend block.
+export const frozenBlock = t => Object.fromEntries(SEASON_FROZEN_KEYS.map(k => [k, t?.[k] ?? {}]))
+export const buildFrozenSeason = (monthKey, blocks) => ({ frozenFor: monthKey, blocks })
+// Overlay a frozen block on a freshly computed trend block (other keys of `t` are kept live).
+export const applyFrozenBlock = (t, fb) => (fb ? { ...t, ...Object.fromEntries(SEASON_FROZEN_KEYS.filter(k => fb[k] !== undefined).map(k => [k, fb[k]])) } : t)

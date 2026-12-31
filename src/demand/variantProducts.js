@@ -4,14 +4,13 @@ import { rebalanceList, suggestPrices, groupByProduct } from './variants.js'
 import { productAvailability } from './product.js'
 
 const pct = x => `${Math.round(Math.abs(x) * 100)}%`
-export function actionSummary(ev, { margin = true } = {}) {
+export function actionSummary(ev) {
   const fast = ev.rows.filter(r => r.role === 'fast'), slow = ev.rows.filter(r => r.role === 'slow')
   const disc = slow.filter(r => r.changed && r.changePct < 0), below = slow.filter(r => r.belowFloor)
   const parts = []
   const out = fast.filter(r => r.stock <= 0).length
   parts.push(`Restock ${fast.length} fast variant${fast.length === 1 ? '' : 's'}${out ? ` (${out} out)` : ''}`)
-  if (!margin) parts.push('price suggestion needs P&L access')
-  else if (disc.length) parts.push(`discount ${disc.length} slow variant${disc.length === 1 ? '' : 's'} (up to −${pct(Math.min(...disc.map(r => r.changePct)))})`)
+  if (disc.length) parts.push(`discount ${disc.length} slow variant${disc.length === 1 ? '' : 's'} (up to −${pct(Math.min(...disc.map(r => r.changePct)))})`)
   else if (below.length) parts.push('slow stock below the price floor: B2B or marketplace deal')
   else parts.push('no price change possible')
   return parts.join(', ')

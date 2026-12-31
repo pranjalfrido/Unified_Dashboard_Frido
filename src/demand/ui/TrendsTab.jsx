@@ -6,7 +6,7 @@ import * as DM from '../index.js'
 import { trendsRows, TREND_LEVELS, monthsUsedText, yoyWindowsText } from '../trends.js'
 import { Card, Kpi, Info, Seg, SkelCard, TableSearch, Table, ProductLink, useLazyCompute, inrShort, n0 } from './kit.jsx'
 import { matchSearch, searchActive } from '../search.js'
-import { heatColor, MONTHS as MLET, growthText } from './diveHelpers.js'
+import { heatColor, MONTHS as MLET, growthText, stockNote, stockFromText } from './diveHelpers.js'
 import { VariantCss } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 
@@ -91,7 +91,7 @@ function PhoneSeasonality({ level, setLevel, sort, setSort, q, setQ, rows, total
   const noun = level === 'category' ? 'category' : level === 'product' ? 'product' : 'SKU'
   const shown = level === 'category' ? rows : rows.slice(0, more)
   return (
-    <Card title="Seasonality" info={`${T_INFO.months} ${INFO2.heatmap}`}>
+    <Card title="Seasonality" info={`${T_INFO.months} ${INFO2.heatmap}${stockNote(d.summary, 'season')}`}>
       <div style={{ display: 'grid', gap: 8, marginBottom: 8 }}>
         <Seg value={level} onChange={v => { setLevel(v); setMore(20); setOpenRow(null) }} label="Level" options={TREND_LEVELS} />
         {level !== 'category' && <Seg value={sort} onChange={setSort} label="Sort" options={[['size', 'Biggest'], ['up', 'Growing'], ['down', 'Falling']]} />}
@@ -186,24 +186,24 @@ export default function TrendsTab({ d, phone }) {
         {phone ? <>
         <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={tone(sy?.unitsYoy)} sub={PHONE_HINT.units} info={`${T_INFO.unitsYoy} ${salesPer}. All categories.`} />
         <Kpi label="Revenue YoY" value={growthText(sy?.revYoy)} tone={tone(sy?.revYoy)} sub={PHONE_HINT.rev} info={`${T_INFO.revYoy} ${salesPer}. All categories.`} />
-        <Kpi label="Demand, same SKUs" value={growthText(yAll?.lfl)} tone={tone(yAll?.lfl)} sub={PHONE_HINT.lfl} info={`${T_INFO.yoyL} ${demPer}. For-sale products only; Spare Parts and Covers are left out.`} />
-        <Kpi label="Demand, all SKUs" value={growthText(yAll?.total)} tone={tone(yAll?.total)} sub={PHONE_HINT.tot} info={`${T_INFO.yoyT} ${demPer}. For-sale products only; Spare Parts and Covers are left out.`} />
-        <Kpi label="Last 30 days" value={growthText(L.last30)} tone={tone(L.last30)} sub={PHONE_HINT.l30} info={`${INFO2.gLast30} ${INFO2.gLikeForLike} All SKUs: ${growthText(Tt.last30)}.`} />
+        <Kpi label="Demand, same SKUs" value={growthText(yAll?.lfl)} tone={tone(yAll?.lfl)} sub={PHONE_HINT.lfl} info={`${T_INFO.yoyL} ${demPer}. For-sale products only; Spare Parts and spare covers are left out.${stockNote(summary, 'yoy')}`} />
+        <Kpi label="Demand, all SKUs" value={growthText(yAll?.total)} tone={tone(yAll?.total)} sub={PHONE_HINT.tot} info={`${T_INFO.yoyT} ${demPer}. For-sale products only; Spare Parts and spare covers are left out.${stockNote(summary, 'yoy')}`} />
+        <Kpi label="Last 30 days" value={growthText(L.last30)} tone={tone(L.last30)} sub={PHONE_HINT.l30} info={`${INFO2.gLast30} ${INFO2.gLikeForLike}${stockNote(summary, 'yoy')} All SKUs: ${growthText(Tt.last30)}.`} />
         <Kpi label="Last quarter" value={growthText(L.lastQuarter)} tone={tone(L.lastQuarter)} sub={PHONE_HINT.q} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike} All SKUs: ${growthText(Tt.lastQuarter)}.`} />
         <Kpi label="Avg monthly growth" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={tone(g.avgMonthlyGrowth12m)} sub={PHONE_HINT.avg} info={INFO2.gAvgMonthly} />
-        <Kpi label="Days in stock" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={PHONE_HINT.stock} info={INFO2.gInStock} />
+        <Kpi label="Days in stock" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={g.stockKnownDays90 != null && g.stockKnownDays90 < 90 ? `of last ${g.stockKnownDays90} known days` : PHONE_HINT.stock} info={INFO2.gInStock + stockNote(summary, 'days')} />
         </> : <>
         <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={tone(sy?.unitsYoy)} sub={<>{salesPer}<br />all channels, as on the Sales page</>} info={`${T_INFO.unitsYoy} All categories.`} />
         <Kpi label="Revenue YoY (gross)" value={growthText(sy?.revYoy)} tone={tone(sy?.revYoy)} sub={<>{salesPer}<br />inc GST, as on Sales / Overview</>} info={`${T_INFO.revYoy} All categories.`} />
-        <Kpi label="Demand YoY like-for-like" value={growthText(yAll?.lfl)} tone={tone(yAll?.lfl)} sub={<>{demPer}<br />stock-out adjusted</>} info={`${T_INFO.yoyL} For-sale products only; Spare Parts and Covers are left out.`} />
-        <Kpi label="Demand YoY total" value={growthText(yAll?.total)} tone={tone(yAll?.total)} sub={<>{demPer}<br />incl. new SKUs</>} info={`${T_INFO.yoyT} For-sale products only; Spare Parts and Covers are left out.`} />
+        <Kpi label="Demand YoY like-for-like" value={growthText(yAll?.lfl)} tone={tone(yAll?.lfl)} sub={<>{demPer}<br />stock-out adjusted</>} info={`${T_INFO.yoyL} For-sale products only; Spare Parts and spare covers are left out.${stockNote(summary, 'yoy')}`} />
+        <Kpi label="Demand YoY total" value={growthText(yAll?.total)} tone={tone(yAll?.total)} sub={<>{demPer}<br />incl. new SKUs</>} info={`${T_INFO.yoyT} For-sale products only; Spare Parts and spare covers are left out.${stockNote(summary, 'yoy')}`} />
         <Kpi label="Last 30 days (LFL)" value={growthText(L.last30)} tone={tone(L.last30)} sub={<>vs same 30 days last year<br />total: <b>{growthText(Tt.last30)}</b></>} info={`${INFO2.gLast30} ${INFO2.gLikeForLike}`} />
         <Kpi label="Last quarter (LFL)" value={growthText(L.lastQuarter)} tone={tone(L.lastQuarter)} sub={<>vs same quarter last year<br />total: <b>{growthText(Tt.lastQuarter)}</b></>} info={`${INFO2.gQuarter} ${INFO2.gLikeForLike}`} />
         <Kpi label="Avg monthly growth" value={growthText(g.avgMonthlyGrowth12m, 1)} tone={tone(g.avgMonthlyGrowth12m)} sub={<>last 12 months<br />month on month, like-for-like</>} info={INFO2.gAvgMonthly} />
-        <Kpi label="Days in stock (last 90)" value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={<>last 90 days<br />rest had no stock</>} info={INFO2.gInStock} />
+        <Kpi label={g.stockKnownDays90 != null && g.stockKnownDays90 < 90 ? `Days in stock (last ${g.stockKnownDays90})` : 'Days in stock (last 90)'} value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={g.stockKnownDays90 != null && g.stockKnownDays90 < 90 ? <>known days since {stockFromText(summary)}<br />rest had no stock</> : <>last 90 days<br />rest had no stock</>} info={INFO2.gInStock + stockNote(summary, 'days')} />
         </>}
       </div>
-      {phone ? <PhoneSeasonality {...{ level, setLevel, sort, setSort, q, setQ, rows, total, d }} /> : <Card title="Trends & seasonality" sub={level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}`}
+      {phone ? <PhoneSeasonality {...{ level, setLevel, sort, setSort, q, setQ, rows, total, d }} /> : <Card title="Trends & seasonality" sub={level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}${stockNote(summary, 'season')}`}
         ctl={<span className="dp-ts">
           <Seg value={level} onChange={setLevel} label="Level" options={TREND_LEVELS} />
           <Seg value={sort} onChange={setSort} label="Sort" options={[['size', 'Biggest'], ['up', 'Growing'], ['down', 'Falling']]} />
@@ -247,7 +247,7 @@ export default function TrendsTab({ d, phone }) {
               </tr>))}</tbody>
           </table></div>
         )}
-        <div className="dp-mo" data-testid="months-used">{monthsUsedText(summary)} {yoyWindowsText(summary)}{level !== 'category' && <div data-testid="pattern-legend" style={{ marginTop: 4 }}>Lighter = category pattern (this product has under 18 months of stock history).</div>}<Info text={INFO2.yoyCol} label="About year-on-year" /></div>
+        <div className="dp-mo" data-testid="months-used">{monthsUsedText(summary)} {yoyWindowsText(summary)}{level !== 'category' && <div data-testid="pattern-legend" style={{ marginTop: 4 }}>Lighter = category pattern (this product has under 18 months of stock history).</div>}<Info text={INFO2.yoyCol + stockNote(summary, 'yoy')} label="About year-on-year" /></div>
       </Card>}
     </>
   )

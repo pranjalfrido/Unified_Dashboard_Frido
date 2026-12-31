@@ -2,6 +2,7 @@ import { STATUS_ORDER } from '../rules.js'
 import { skuLabel } from '../format.js'
 import * as demand from '../index.js'
 import { matchSearch, searchActive } from '../search.js'
+import { productRunOut } from '../product.js'
 
 export { skuLabel }
 const num = v => (v == null || !Number.isFinite(Number(v)) ? 0 : Number(v))
@@ -56,7 +57,7 @@ export function stockoutRows(rows, skuIdx) {
 export function reasonText(kind, s) {
   if (kind === 'supply' || kind === 'both') {
     const days = s && s.oosDays90 != null ? Math.round(s.oosDays90) : null
-    const base = days > 0 ? `Out of stock ${days} of 90 days` : (num(s?.stock) <= 0 ? 'Out of stock now' : 'Stock is low')
+    const base = days > 0 ? `Out of stock ${days} of ${s?.knownDays90 > 0 ? Math.round(s.knownDays90) : 90} days` : (num(s?.stock) <= 0 ? 'Out of stock now' : 'Stock is low')
     return kind === 'both' ? `${base}; also slow` : base
   }
   return 'In stock but slow'
@@ -64,8 +65,8 @@ export function reasonText(kind, s) {
 export function supplyDemandRows(list, kind, plan, skuIdx) {
   return list.map(r => {
     const pr = plan?.bySku?.[r.sku] || r, s = skuIdx?.get(r.sku)
-    const oos = s && s.inStockDays90 != null ? Math.max(0, 90 - s.inStockDays90) : null
-    return { ...r, label: skuLabel({ sku: r.sku, subCategory: pr.subCategory }), oosDays90: oos, reason: reasonText(kind, { oosDays90: oos, stock: r.stock }), lost: kind === 'demand' ? r.gapRs : r.salesAtRisk30 }
+    const oos = s && s.oosDays90 != null ? s.oosDays90 : (s && s.inStockDays90 != null && s.stockKnownDays90 == null ? Math.max(0, 90 - s.inStockDays90) : null)
+    return { ...r, label: skuLabel({ sku: r.sku, subCategory: pr.subCategory }), oosDays90: oos, reason: reasonText(kind, { oosDays90: oos, knownDays90: s?.stockKnownDays90, stock: r.stock }), lost: kind === 'demand' ? r.gapRs : r.salesAtRisk30 }
   })
 }
 // Pure helpers for the Order planner table.
@@ -94,7 +95,9 @@ export function flatItems(prods, expanded, skuIdx) {
 export function groupCover(rows) {
   const avail = rows.reduce((a, r) => a + (r.available || 0), 0), rt = rows.reduce((a, r) => a + (r.rate || 0), 0)
   const backlog = Math.max(0, ...rows.map(r => r.backlogDays || 0))
-  const cover = rows.length === 1 && rows[0].coverDays !== undefined ? rows[0].coverDays : (rt > 0 ? Math.max(0, avail / rt) : null)
+  // r9: one run-out calculation everywhere (product.js productRunOut) — same as the product page, status line and Critical tab.
+  const ro = rows.length && rows.every(r => r.stock !== undefined) ? productRunOut(rows) : null
+  const cover = ro ? ro.coverDays : rows.length === 1 && rows[0].coverDays !== undefined ? rows[0].coverDays : (rt > 0 ? Math.max(0, avail / rt) : null)
   return { cover, backlog }
 }
 

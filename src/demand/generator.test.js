@@ -302,11 +302,12 @@ describe.skipIf(!NEW_METHOD)('real payload: summary.yoy (sum of SKU rates)', () 
   it('Total and like-for-like cannot point opposite ways unless new / dropped SKUs explain it: sign differences only with a non-zero entering or leaving demand', () => {
     for (const [name, Y] of groups()) if (Y.lfl != null && Math.sign(Y.lfl) !== Math.sign(Y.total) && Math.abs(Y.lfl) > 0.02 && Math.abs(Y.total) > 0.02) expect(Y.enteringRate + Y.leavingRate, name).toBeGreaterThan(0)
   })
-  it('Spare Parts and Covers are left out of the demand totals', () => { expect(S.yoy.byCategory['Spare Parts']).toBeUndefined(); expect(S.yoy.byCategory.Covers).toBeUndefined(); expect(S.growth.byCategory['Spare Parts']).toBeUndefined() })
+  it('Spare Parts are left out of the demand totals (r9: the Covers category is not excluded as a whole; only not-for-sale spare / replacement covers are)', () => { expect(S.yoy.byCategory['Spare Parts']).toBeUndefined(); expect(S.growth.byCategory['Spare Parts']).toBeUndefined() })
   it('seasonalityYoY, growth.byCategory and summary.yoy agree', () => {
     for (const [cat, Y] of Object.entries(S.yoy.byCategory)) {
       if (!Y) continue
-      expect(S.seasonalityYoY[cat]).toBeCloseTo(1 + Y.total, 2)
+      // seasonalityYoY is one of the monthly FROZEN factors (r9): it equals 1 + yoy.total only on the day it was frozen, so it is checked for sanity only
+      if (S.seasonalityYoY[cat] != null) expect(S.seasonalityYoY[cat]).toBeGreaterThan(0)
       expect(S.growth.byCategory[cat].yoyTotal).toBe(Y.total); expect(S.growth.byCategory[cat].yoyLfl).toBe(Y.lfl)
     }
   })

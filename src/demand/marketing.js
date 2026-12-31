@@ -2,7 +2,9 @@
 // See src/demand/README.md "Marketing plan" for shapes. No React, no fetch.
 import { RULES } from './rules.js'
 import { marginBadge } from './access.js'
-import { addDays, toDateStr, resolveUplift, usedUplift, seasonAtMonth, DEFAULT_PUSH_X } from './plan.js'
+import { addDays, toDateStr, resolveUplift, usedUplift, seasonAtMonth, DEFAULT_PUSH_X, NO_LIFT_X, lastPushNoLift } from './plan.js'
+export const NO_LIFT_TEXT = "Last push didn't lift sales"
+export { NO_LIFT_X }
 import { skuLabel } from './format.js'
 
 export const MIN_RESPONSE_X = 1.15            // a SKU "responds to ads" when its measured uplift is at least this
@@ -43,11 +45,12 @@ export function projectSku(sku, planRow, month, { uplift = null, summary = null 
   const rate = sku?.rates?.forecast ?? planRow?.forecastRate ?? 0
   const base = Math.max(0, rate) * mo.days * seasonFor(summary, sku.category, mo)
   const u = resolveUplift(sku, summary, uplift)
-  const x = usedUplift(u.x)
+  const noLift = u.from === 'lastpush' && u.x <= NO_LIFT_X   // measured last push did not lift sales: with-push = base
+  const x = noLift ? 1 : usedUplift(u.x)
   const noResponse = u.from !== 'default' && u.from !== 'entry' && u.x < 1
   const push = base * x
   const asp = sku?.asp ?? planRow?.asp ?? 0
-  return { base, push, baseRev: base * asp, pushRev: push * asp, x, measuredX: u.x, xFrom: u.from, estimated: u.from !== 'sku', estimatedUplift: u.from === 'subcategory' || u.from === 'default', noResponse }
+  return { base, push, baseRev: base * asp, pushRev: push * asp, x, measuredX: u.x, xFrom: u.from, estimated: u.from !== 'sku' && u.from !== 'lastpush', estimatedUplift: u.from === 'subcategory' || u.from === 'default', noResponse, noLift }
 }
 
 // Can stock support the push? RULE (exact):
@@ -104,10 +107,11 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
     const marginBelowFloor = marginBadge(sku, sku.priceNow ?? sku.asp) === 'Below floor'   // server badge ladder: same for every user, no cost reaches the browser
     // measured response: the SKU's (or its sub-category's) own data, not the 1.5x default and not a typed expectation
     const own = resolveUplift(sku, summary, null)
-    const measured = own.from === 'sku' || own.from === 'subcategory'
+    const measured = own.from === 'lastpush' || own.from === 'sku' || own.from === 'subcategory'
     const responds = measured && own.x >= MIN_RESPONSE_X
     const reasons = []
-    const noResp = measured && own.x < MIN_RESPONSE_X   // measured (sku / sub-category) response below 1.15: never suggested, by any path
+    const noLift = !r.notForSale && lastPushNoLift(sku)   // r9: the SKU's own measured last push lifted sales by 1.1x or less
+    const noResp = measured && own.x < MIN_RESPONSE_X   // measured (last push / sku / sub-category) response below 1.15: never suggested, by any path
     let list = 'other'
     if (r.notForSale) reasons.push('Not for sale')
     else {
@@ -119,7 +123,7 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
       if (dont.length) { list = 'dont'; reasons.push(...dont) }
       else if (sup.status === 'yes' || sup.status === 'partly') {
         const marginOk = !marginBelowFloor
-        if (noResp) reasons.push(own.x < 1 ? 'Ads showed no response in the last 12 months' : `Ads lift sales only ${own.x.toFixed(1)}x`)
+        if (noLift) { /* never suggested by any path: the reason is added below */ } else if (noResp) reasons.push(own.x < 1 ? 'Ads showed no response in the last 12 months' : `Ads lift sales only ${own.x.toFixed(1)}x`)
         else if (responds && marginOk && p.base >= MIN_BASE_UNITS) {
           list = 'suggest'
           reasons.push(sup.status === 'yes' ? 'Stock supports a push' : `Stock lasts about until ${sup.runsOut}`, `Ads lift sales ${own.x.toFixed(1)}x`)
@@ -132,7 +136,8 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
       }
     }
     // ranking: extra units stock can really support, valued at selling price (revenue only, for everybody: no margin-weighted figure)
-    const supportedExtraUnits = Math.max(0, Math.min(p.push, sup.stockPlusInbound) - p.base)
+    if (noLift) reasons.push(NO_LIFT_TEXT)
+    const supportedExtraUnits = noLift ? 0 : Math.max(0, Math.min(p.push, sup.stockPlusInbound) - p.base)
     const potentialRev = supportedExtraUnits * asp
     const atRisk = Math.max(r.gapLoss || 0, Math.max(0, p.base - sup.stockPlusInbound) * asp)
     out.push({
@@ -141,7 +146,7 @@ export function marketingRows(summary, planRows, { month, today, entries = {} } 
       label: skuLabel({ sku: r.sku, name: sku.name || r.name, subCategory: r.subCategory }),
       baseUnits: p.base, pushUnits: p.push, baseRev: p.baseRev, pushRev: p.pushRev, gainRev: p.pushRev - p.baseRev, x: p.x, measuredX: p.measuredX, noResponse: p.noResponse, xFrom: p.xFrom, estimated: p.estimated, estimatedUplift: p.estimatedUplift,
       stockPlusInbound: sup.stockPlusInbound, inbound: sup.inbound, support: { status: sup.status, runsOut: sup.runsOut },
-      lastPushX: sku.lastPush?.x ?? null, lastPush: sku.lastPush ?? null,
+      lastPushX: sku.lastPush?.x ?? null, lastPush: sku.lastPush ?? null, noLift,
       list, reasons, entry, notForSale: !!r.notForSale,
     })
   }
@@ -254,10 +259,11 @@ const q = v => { const s = safe(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"
 // CSV of the plan: no rupee, cost or margin columns.
 export function exportMarketingCsv(rows, month) {
   const key = asMonth(month)?.key || ''
-  const head = ['sku', 'product', 'month', 'base_units', 'push_units', 'push', 'ad_spend', 'uplift', 'support', 'stock_plus_inbound']
+  const head = ['sku', 'product', 'month', 'base_units', 'push_units', 'push', 'ad_spend', 'uplift', 'support', 'stock_plus_inbound', 'last_push_lift', 'note']
   const lines = [head.join(',')]
   for (const r of rows || []) {
-    lines.push([r.sku, r.productName, key, Math.round(r.baseUnits), Math.round(r.pushUnits), r.entry?.push ? 'yes' : 'no', r.entry?.adSpend ?? '', r.entry?.uplift ?? '', r.support?.status ?? '', Math.round(r.stockPlusInbound)].map(q).join(','))
+    const lp = r.lastPush && Number.isFinite(Number(r.lastPush.x)) ? Math.round(Number(r.lastPush.x) * 100) / 100 : ''
+    lines.push([r.sku, r.productName, key, Math.round(r.baseUnits), Math.round(r.pushUnits), r.entry?.push ? 'yes' : 'no', r.entry?.adSpend ?? '', r.entry?.uplift ?? '', r.support?.status ?? '', Math.round(r.stockPlusInbound), lp, r.noLift ? NO_LIFT_TEXT : ''].map(q).join(','))
   }
   return lines.join('\n') + '\n'
 }
@@ -303,9 +309,10 @@ export function marketingProducts(rows, list = 'all') {
       gainRev: sum(vs, r => r.gainRev), potentialRev: sum(vs, r => r.potentialRev), potential: sum(vs, r => r.potentialRev), supportedExtraUnits: sum(vs, r => r.supportedExtraUnits),
       atRisk: sum(vs, r => r.atRisk), stockPlusInbound: sum(vs, r => r.stockPlusInbound), inbound: sum(vs, r => r.inbound),
       support: productSupport(vs), estCount, estimatedUplift: estCount > 0, notForSale: vs.every(r => r.notForSale),
+      noLiftCount: vs.filter(r => r.noLift).length, noLift: vs.every(r => r.noLift),
     })
   }
   if (list === 'suggest') return out.filter(p => !p.notForSale).sort((x, y) => y.potential - x.potential || y.gainRev - x.gainRev)
   if (list === 'dont') return out.sort((x, y) => y.atRisk - x.atRisk || y.gainRev - x.gainRev)
-  return out.sort((x, y) => y.baseRev - x.baseRev)
+  return out.sort((x, y) => (x.noLift ? 1 : 0) - (y.noLift ? 1 : 0) || y.baseRev - x.baseRev)   // "Last push didn't lift sales" products are ranked last
 }

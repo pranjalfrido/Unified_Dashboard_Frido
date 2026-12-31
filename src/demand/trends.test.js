@@ -76,13 +76,14 @@ describe('real payload: units and gross revenue YoY equal the Sales page', () =>
   }
 })
 
-describe('Spare Parts and Covers are not Trends categories', () => {
+describe('Spare Parts are not a Trends category; for-sale Covers are (r9)', () => {
   const extra = c => ({ ...S.skus[0], sku: 'X-' + c, category: c, subCategory: c + ' sub', product: `${c}::${c} sub`, notForSale: false })
   const sm = { ...S, skus: [...S.skus, extra('Spare Parts'), extra('Covers')], seasonality: { ...S.seasonality, 'Spare Parts': S.seasonality[Object.keys(S.seasonality)[0]], Covers: S.seasonality[Object.keys(S.seasonality)[0]] }, yoy: { ...S.yoy, byCategory: { ...S.yoy.byCategory, Covers: { lfl: 0.1, total: 0.1, mixChanged: false } } } }
   for (const level of ['category', 'product', 'sku']) {
     it(level + ' rows leave them out', () => {
       const rows = trendsRows(sm, level)
-      expect(rows.some(r => ['Spare Parts', 'Covers'].includes(r.category) || ['Spare Parts', 'Covers'].includes(r.key))).toBe(false)
+      expect(rows.some(r => r.category === 'Spare Parts' || r.key === 'Spare Parts')).toBe(false)
+      expect(rows.some(r => r.category === 'Covers' || r.key === 'Covers')).toBe(true)   // a Covers SKU that is for sale stays in Trends
       expect(rows.length).toBeGreaterThan(0)
     })
   }

@@ -149,7 +149,7 @@ describe('review fixes 30 Dec', () => {
     expect(plan.bySku['RF-NO-COST'].orderCost).toBeNull(); expect(k.noCostCount).toBe(1)
   })
   it('backlog > stock: cover 0, backlog days', () => {
-    const r = plan.bySku['RF-BACKLOG']; expect(r.coverDays).toBeCloseTo(2.5); expect(r.backlogDays).toBe(20)
+    const r = plan.bySku['RF-BACKLOG']; expect(r.coverDays).toBe(0); expect(r.backlogDays).toBe(20)
   })
   it('growth shows both like-for-like and total', () => {
     expect(k.forecast90.growthLikeForLike).toBe(0.11); expect(k.forecast90.growthTotal).toBe(0.17); expect(k.forecast90.growthVsLY).toBe(0.11)

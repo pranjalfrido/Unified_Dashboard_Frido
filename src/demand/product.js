@@ -22,6 +22,23 @@ export function productAvailability(skus, rules = RULES) {
   return { availability, effectivelyOos: stock > 0 && availability < rules.effectivelyOosAvailability, inStockNormal: ok, totalNormal: total }
 }
 
+// Last GRN of a product = latest GRN date over its SKUs, quantity = SUM of those SKUs' receipts on that date (a GRN is many partial lines).
+export function productLastGrn(skus) {
+  let date = null, qty = 0
+  for (const s of skus || []) { if (!s.lastGrn) continue; if (!date || s.lastGrn > date) { date = s.lastGrn; qty = s.lastGrnQty || 0 } else if (s.lastGrn === date) qty += s.lastGrnQty || 0 }
+  return date ? { date, qty } : null
+}
+// Product-level run-out: the SAME calculation as the SKU rows (plan.js runOutDays), pooled over the sellable variants that have a planning rate:
+//   sum(max(0, stock + putaway - backlog)) / sum(rate). Returns { coverDays, runsOutDate } (both null when no variant has a rate).
+export function productRunOut(rows, today) {
+  const live = sellable(rows).length ? sellable(rows) : rows
+  const sel = live.filter(r => r.rate > 0)
+  const rate = sum(sel, r => r.rate)
+  if (!(rate > 0)) return { coverDays: null, runsOutDate: null }
+  const days = sum(sel, r => Math.max(0, (r.stock || 0) + (r.putaway || 0) - (r.backlog || 0))) / rate
+  return { coverDays: days, runsOutDate: today ? addDays(today, Math.floor(days)) : null }
+}
+
 export function healthBucket(p) {
   if (p.status === 'Not for sale') return null
   if (p.status === 'Critical' || p.effectivelyOos) return 'critical'
@@ -45,11 +62,12 @@ export function rollupProducts(plan, summary) {
     const status = statuses.reduce((b, s) => (STATUS_ORDER.indexOf(s) < STATUS_ORDER.indexOf(b) ? s : b), statuses[0])
     const top = [...(live.length ? live : rows)].sort((a, b) => (idx.get(b.sku)?.rev12m || 0) - (idx.get(a.sku)?.rev12m || 0))[0]
     const m = meta.get(key)
+    const ro = productRunOut(rows, plan.today)
     const p = {
       key, name: m?.name ?? rows[0].subCategory, category: rows[0].category, source: rows[0].source, rows, variants: rows.length > 1 ? rows : [],
       status, lifecycle: top.lifecycle, abc: top.abc, why: top.why,
       availability: av.availability, effectivelyOos: av.effectivelyOos,
-      stock: sum(live, r => r.stock), normalDemand: av.totalNormal, planRate: sum(live, r => r.rate),
+      stock: sum(live, r => r.stock), coverDays: ro.coverDays, runsOutDate: ro.runsOutDate, normalDemand: av.totalNormal, planRate: sum(live, r => r.rate),
       orderCost: sum(live, r => r.orderCost), orderUnits: sum(live, r => r.orderQty), costMissing: live.some(r => r.orderQty > 0 && r.orderCost == null),
       salesAtRisk30: sum(live, r => r.salesAtRisk30), salesAtRisk: sum(live, r => r.salesAtRisk),
       gapLoss: sum(live, r => r.gapLoss), gapDays: Math.max(0, ...live.map(r => r.gapDays || 0)), lostInGapUnits: sum(live, r => r.lostInGapUnits),
@@ -73,7 +91,7 @@ export function healthMatrix(products) {
 export function topCritical(products, n = 5) {
   return products.filter(p => p.bucket === 'critical').sort((a, b) => b.gapLoss - a.gapLoss || b.salesAtRisk30 - a.salesAtRisk30).slice(0, n).map(p => {
     const worst = sortByGapLoss(p.rows.filter(r => !r.notForSale).length ? p.rows.filter(r => !r.notForSale) : p.rows)[0]
-    return { key: p.key, name: p.name, source: p.source, gapLoss: p.gapLoss, gapDays: p.gapDays, lostInGapUnits: p.lostInGapUnits, backlogDays: worst.backlogDays, salesAtRisk30: p.salesAtRisk30, runsOutDate: worst.runsOutDate, orderBy: worst.orderBy, coverDays: worst.coverDays, lt: worst.lt, availability: p.availability, effectivelyOos: p.effectivelyOos, sku: worst.sku }
+    return { key: p.key, name: p.name, source: p.source, gapLoss: p.gapLoss, gapDays: p.gapDays, lostInGapUnits: p.lostInGapUnits, backlogDays: worst.backlogDays, salesAtRisk30: p.salesAtRisk30, runsOutDate: p.runsOutDate ?? worst.runsOutDate, orderBy: worst.orderBy, coverDays: p.coverDays ?? worst.coverDays, lt: worst.lt, availability: p.availability, effectivelyOos: p.effectivelyOos, sku: worst.sku }
   })
 }
 
@@ -260,7 +278,7 @@ export function productStatusLine(p, today, fmtDate = s => s, fmtMoney = v => St
   const need = rows.filter(r => r.orderQty > 0)
   const lt = Math.max(0, ...(need.length ? need : rows).map(r => r.lt || 0))
   const arrive = lt ? addDays(today, lt) : null
-  const runs = rows.map(r => r.runsOutDate).filter(Boolean).sort()[0] || null
+  const runs = p.runsOutDate !== undefined ? p.runsOutDate : productRunOut(p.rows, today).runsOutDate   // product-level run-out (one calculation, same as Cover)
   const inbound = sum(rows, r => r.openPo)
   const oos = p.effectivelyOos || p.stock <= 0
   const gap = Math.round(p.gapDays || 0)

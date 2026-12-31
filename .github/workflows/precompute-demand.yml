@@ -75,8 +75,8 @@ jobs:
             cp /tmp/demand_generated/summary.json.gz api/data/demand/summary.json.gz
             cp -r /tmp/demand_generated/history api/data/demand/history
             cp /tmp/demand_generated/build-stats.json api/data/demand/build-stats.json
-            # stock-run base: only present when the generator moved the cutoff to a new month end
-            if [ -f /tmp/demand_generated/stock-runs-base.json.gz ]; then cp /tmp/demand_generated/stock-runs-base.json.gz api/data/demand/stock-runs-base.json.gz; fi
+            # seasonal factors frozen for the month: only present in the first run of a new month (or after --refreeze)
+            if [ -f /tmp/demand_generated/seasonality-frozen.json.gz ]; then cp /tmp/demand_generated/seasonality-frozen.json.gz api/data/demand/seasonality-frozen.json.gz; fi
             git add -A api/data/demand
             git diff --cached --quiet && { echo "No changes"; ok=1; break; }
             git commit -q -m "chore: update demand plan data"

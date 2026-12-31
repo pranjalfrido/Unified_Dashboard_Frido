@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
 import { DpStyle, Info, TableSearch, Skel, Sheet, StatusPill, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
-import { buildHistorySeries, whatIfs, demoHistory } from './diveHelpers.js'
+import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
 import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { productGrowthOf } from '../trends.js'
@@ -57,12 +57,15 @@ function MiniChart({ series, loading }) {
   return (
     <div className="dp-pp-chart" ref={ref}>
       {loading ? <Skel h={h} /> : <svg width={w} height={h} role="img" aria-label="Weekly units, last 24 months, with forecast" style={{ display: 'block' }}>
+        <defs><pattern id="dp-hatch-m" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#f7f9f8" /><line x1="0" y1="0" x2="0" y2="5" stroke="#d9dfdb" strokeWidth="1.6" /></pattern></defs>
+        {bars.map((b, i) => b.unk && <rect key={`u${i}`} x={x(i)} y={T} width={step + 0.5} height={ph} fill="url(#dp-hatch-m)" />)}
         {bars.map((b, i) => b.oos && <rect key={`o${i}`} x={x(i)} y={T} width={step} height={ph} fill="#eceeed" />)}
         {bars.map((b, i) => <rect key={i} x={x(i) + (step - bw) / 2} y={y(b.units)} width={bw} height={Math.max(0.5, T + ph - y(b.units))} fill={b.oos ? '#c9d6cf' : '#5e9a78'} />)}
         {fc.length > 0 && <>
           <polygon points={[...fc.map((f, i) => `${x(bars.length + i) + step / 2},${y(f.high)}`), ...fc.map((f, i) => `${x(bars.length + i) + step / 2},${y(f.low)}`).reverse()].join(' ')} fill="#e0a43a" opacity=".2" />
           <polyline points={mid.join(' ')} fill="none" stroke="#b7791f" strokeWidth="2" strokeDasharray="5 3" />
           <text x={w - R} y={T - 3} textAnchor="end" fontSize="10.5" fill="#b7791f" fontWeight="700">Forecast</text></>}
+        {bars.some(b => b.unk) && <text x={L + 3} y={T + 10} fontSize="9.5" fill="#8a948e">no stock data</text>}
         <text x={L} y={h - 3} fontSize="10" fill="#7c8781">{bars[0]?.w?.slice(0, 7) || ''}</text>
         <text x={w - R} y={h - 3} textAnchor="end" fontSize="10" fill="#7c8781">{bars.length ? bars[bars.length - 1].w.slice(0, 7) : ''}</text>
       </svg>}
@@ -73,7 +76,7 @@ function MiniChart({ series, loading }) {
 function Rate({ id, label, v, on, onPick }) {
   return <button type="button" className={`dp-pp-r${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onPick(id)}><span className="k">{label}{on ? ' ✓' : ''}</span><div className="v">{n1(v)}</div></button>
 }
-function Line({ label, v, tot }) { return <div className={`dp-ml${tot ? ' tot' : ''}`}><span>{label}</span><b>{v}</b></div> }
+function Line({ label, v, tot, short }) { return <div className={`dp-ml${tot ? ' tot' : ''}`}><span style={short ? { flex: 'none', whiteSpace: 'nowrap' } : undefined}>{label}</span><b>{v}</b></div> }
 
 export default function ProductPage({ d, p }) {
   const key = p.key
@@ -108,8 +111,7 @@ export default function ProductPage({ d, p }) {
   const lines = productOrderLines(p.rows)
   const inbound = rows.reduce((a, r) => a + (r.openPo || 0), 0)
   const nextEta = rows.map(r => r.inboundEta).filter(Boolean).sort()[0]
-  const normalSum = rateSum('normal')
-  const cover = p.stock <= 0 ? 0 : normalSum > 0 ? p.stock / normalSum : null
+  const cover = p.stock <= 0 ? 0 : p.coverDays ?? null   // same run-out calculation as the status line (product.js productRunOut)
   const method = rows.find(r => r.orderQty > 0)?.method || rows[0]?.method
   const rc = { now: rateSum('now'), normal: rateSum('normal'), best: rateSum('best'), forecast: rateSum('forecast') }
   const wi = useMemo(() => {
@@ -125,7 +127,7 @@ export default function ProductPage({ d, p }) {
   const primary = rows.find(r => r.orderQty > 0) || rows[0]
   const first = skus.find(s => s.sku === primary?.sku) || live[0] || skus[0]
   const vendor = primary?.vendor || rows.find(r => r.vendor)?.vendor
-  const grn = hist?.lastGrn || (() => { const g = skus.filter(s => s.lastGrn).sort((a, b) => String(b.lastGrn).localeCompare(a.lastGrn))[0]; return g ? { date: g.lastGrn, qty: g.lastGrnQty } : null })()
+  const grn = hist?.lastGrn || DM.productLastGrn(skus)
   const lt = Math.round(Math.max(0, ...rows.map(r => r.lt || 0)))
   const seasonal = rows.some(r => r.lifecycle === 'Seasonal') ? 'Seasonal' : p.lifecycle
   const planning = !EXPORT_TABS.has(d.tab)
@@ -164,13 +166,13 @@ export default function ProductPage({ d, p }) {
         </div>
 
         <section className="dp-card" aria-label="Daily demand">
-          <div className="dp-ct"><div><h3>Daily demand, last 24 months</h3></div><Info text={INFO2.dvChart} label="About the history chart" /></div>
+          <div className="dp-ct"><div><h3>Daily demand, last 24 months</h3></div><Info text={INFO2.dvChart + ' Hatched = no stock data.' + stockNote(summary, 'chart')} label="About the history chart" /></div>
           <MiniChart series={series} loading={loading} />
-          <div className="dp-mut" style={{ fontSize: 11, marginTop: 4 }}>Grey = out of stock · dashed = forecast</div>
+          <div className="dp-mut" style={{ fontSize: 11, marginTop: 4 }}>{STOCK_CHART_CAPTION}</div>
         </section>
 
         <section className="dp-card" aria-label="Sale rate">
-          <div className="dp-ct"><div><h3>Sale rate (units/day)</h3></div><Info text="Tap a rate to plan this product with it. Now = last 30 in-stock days. Normal = a typical in-stock day. Best = top 15-day stretch. Forecast = what we expect next." label="About sale rates" /></div>
+          <div className="dp-ct"><div><h3>Sale rate (units/day)</h3></div><Info text={`Tap a rate to plan this product with it. Now = last 30 in-stock days. Normal = a typical in-stock day. Best = top 15-day stretch. Forecast = what we expect next.${stockNote(summary)}`} label="About sale rates" /></div>
           <div className="dp-pp-rates">
             {[['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast']].map(([id, label]) => <Rate key={id} id={id} label={label} v={rc[id]} on={method === id} onPick={setM} />)}
           </div>
@@ -193,9 +195,9 @@ export default function ProductPage({ d, p }) {
         </section>
 
         <section className="dp-card" aria-label="Vendor and stock">
-          <Line label="Vendor (last PO)" v={vendor || '–'} />
-          <Line label="Last GRN" v={grn?.date ? `${dateShort(grn.date)} · ${n0(grn.qty)} units` : '–'} />
-          <Line label="Open POs" v={inbound > 0 ? `${n0(inbound)} units${nextEta ? ` · ${dateShort(nextEta)}` : ''}` : 'None'} />
+          <Line short label="Vendor (last PO)" v={vendor || '–'} />
+          <Line short label="Last GRN" v={grn?.date ? `${dateShort(grn.date)} · ${n0(grn.qty)} units` : '–'} />
+          <Line short label="Open POs" v={inbound > 0 ? `${n0(inbound)} units${nextEta ? ` · ${dateShort(nextEta)}` : ''}` : 'None'} />
         </section>
 
         <section aria-label="SKUs" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

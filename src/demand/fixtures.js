@@ -39,7 +39,7 @@ function mk(o) {
     lastAdPush: o.lastAdPush === undefined ? { start: '2026-10-01', end: '2026-10-15', adSpend: 80000 } : o.lastAdPush,
     // Marketing push (generator): x = uplift multiplier on days with ad spend >= threshold; from 'default' = estimated 1.5x
     push: o.push === undefined ? { x: 1.5, from: 'default', daysOn: 0, daysOff: 0, threshold: null, adPerDay: null } : o.push,
-    lastPush: o.lastPush === undefined ? (o.lastAdPush === null ? null : { start: '2026-10-01', end: '2026-10-15', adSpend: 80000, x: 1.4 }) : o.lastPush,
+    lastPush: o.lastPush === undefined ? (o.lastAdPush === null ? null : { start: '2026-10-01', end: '2026-10-15', adSpend: 80000, x: null }) : o.lastPush,   // x null = push window found but not measured (r9: a measured lastPush.x beats every estimate, so the default fixtures keep none)
     notForSale: !!o.notForSale,
     openPoSuspect: !!o.openPoSuspect, openPoRaw: o.openPoRaw ?? (o.openPo ?? 0), openPoSuspectQty: o.openPoSuspectQty ?? 0, openPoEta: o.openPoEta ?? null,
     costEstimate: o.costEstimate === undefined ? (unitCost == null ? null : false) : o.costEstimate, costNote: o.costNote ?? null,
@@ -137,17 +137,19 @@ for (const [sku, cat, sub, src, lt, stock, norm, abc] of filler) {
 }
 
 // Slow / dead labels follow Inventory Health's sub-category rules (scripts/generate-inv-cache.mjs: DEAD_STOCK_DOI 200, SLOW_MOVING_DOI 45,
-// SUBCAT_QTY_FLOOR 50): a sub-category is listed when stock > 50 and (not sold or DOI > 45); 'dead' when (not sold and stock > 200) or DOI > 200.
+// SUBCAT_QTY_FLOOR 50): a sub-category is listed when stock > 50 and (not sold or DOI > 45). r9: a SKU is Slow when listed and its own cover > 45 d,
+// Dead ONLY when it has stock and no sale in 90 days (cover never makes a SKU Dead).
 // The nightly generator does this for real; the fixture mirrors it so the UI sees a consistent payload.
 const bySub = new Map()
 for (const s of skus) { if (!bySub.has(s.product)) bySub.set(s.product, []); bySub.get(s.product).push(s) }
 for (const list of bySub.values()) {
   const inv = list.reduce((a, s) => a + s.stock, 0), avg = list.reduce((a, s) => a + s.rates.normal, 0)
   const notSold = avg <= 0, doi = notSold ? Math.round(inv) : Math.floor(inv / avg)
-  const listed = inv > 50 && (notSold || doi > 45), dead = listed && ((notSold && inv > 200) || doi > 200)
+  const listed = inv > 50 && (notSold || doi > 45)
   for (const s of list) {
     s.doi = s.rates.normal > 0 ? Math.floor(s.stock / s.rates.normal) : (s.stock > 0 ? Math.round(s.stock) : null)
-    s.slowDead = listed && s.stock > 0 && (s.rates.normal <= 0 || s.doi > 45) ? (dead ? 'Dead' : 'Slow') : null
+    const noSale90 = s.lastSaleDays == null || s.lastSaleDays > 90
+    s.slowDead = s.stock <= 0 ? null : noSale90 ? 'Dead' : listed && (s.rates.normal <= 0 || s.doi > 45) ? 'Slow' : null
   }
 }
 

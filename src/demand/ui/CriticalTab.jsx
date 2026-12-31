@@ -122,8 +122,8 @@ export default function CriticalTab({ d, phone, marketing }) {
             { h: 'Product', w: 'minmax(220px,2fr)', render: p => <span><ProductLink d={d} k={p.key}>{p.name}</ProductLink> <span className="dp-mut" style={{ fontSize: 11 }}>{p.rows.length > 1 ? `${p.rows.length} variants` : ''}</span>{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</span> },
             { h: 'Source', w: '90px', info: COL_INFO.src, render: p => <SourceChip source={p.source} /> },
             { h: 'Availability', w: '100px', info: COL_INFO.availability, align: 'r', render: p => (p.availability == null ? '–' : pctText(p.availability)) },
-            { h: 'Runs out', w: '90px', info: COL_INFO.runsOut, render: p => dateShort(p.worst.runsOutDate) },
-            { h: 'Cover', w: '110px', info: COL_INFO.cover, render: p => <span>{coverText(p.worst)}{backlogText(p.worst) && <span className="dp-mut" style={{ fontSize: 11 }}> {backlogText(p.worst)}</span>}</span> },
+            { h: 'Runs out', w: '90px', info: COL_INFO.runsOut, render: p => dateShort(p.runsOutDate) },
+            { h: 'Cover', w: '110px', info: COL_INFO.cover, render: p => <span>{coverText(p)}{backlogText(p.worst) && <span className="dp-mut" style={{ fontSize: 11 }}> {backlogText(p.worst)}</span>}</span> },
             { h: 'Order by', w: '90px', info: COL_INFO.orderBy, render: p => (p.worst.overdue ? <b className="dp-bad">Overdue</b> : dateShort(p.worst.orderBy)) },
             { h: 'Gap (d)', w: '80px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className="dp-bad">{n0(p.gapDays)} d</b> : '0') },
             { h: '₹ lost in gap', w: '120px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className="dp-bad">{inrShort(p.gapLoss)}</b> },
@@ -131,7 +131,7 @@ export default function CriticalTab({ d, phone, marketing }) {
             { h: 'To order', w: '100px', align: 'r', info: COL_INFO.orderQty, render: p => n0(p.rows.reduce((a, r) => a + (r.notForSale ? 0 : r.orderQty || 0), 0)) },
             { h: 'Status', w: '100px', info: COL_INFO.status, render: p => <StatusPill status={p.status} /> },
           ]}
-          phoneRow={p => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="m"><SourceChip source={p.source} /> runs out {dateShort(p.worst.runsOutDate)} · cover {coverText(p.worst)}{backlogText(p.worst) && ` · ${backlogText(p.worst)}`} · order by {p.worst.overdue ? 'overdue' : dateShort(p.worst.orderBy)}{p.gapDays > 0 && ` · ${n0(p.gapDays)} d gap`}{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div></div><b className="dp-bad">{inrShort(p.gapLoss)}</b></>)} />
+          phoneRow={p => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="m"><SourceChip source={p.source} /> runs out {dateShort(p.runsOutDate)} · cover {coverText(p)}{backlogText(p.worst) && ` · ${backlogText(p.worst)}`} · order by {p.worst.overdue ? 'overdue' : dateShort(p.worst.orderBy)}{p.gapDays > 0 && ` · ${n0(p.gapDays)} d gap`}{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div></div><b className="dp-bad">{inrShort(p.gapLoss)}</b></>)} />
       </Card>
       <div className="dp-grid dp-g2">
         <Card title="Fallen stars" sub={`${data.fallen.length} in stock, selling 40%+ below normal`} info={KPI_INFO.fallenStars}

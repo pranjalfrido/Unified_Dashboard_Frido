@@ -12,9 +12,10 @@ import { fileURLToPath } from 'node:url'
 import { DEMAND_RULES as R, isNonPushable, TRENDS_EXCLUDE_CATEGORIES } from '../src/config/metricTargets.js'
 import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
-import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS } from './demandPure.mjs'
+import { INCOMING_SQL } from '../api/_inward_core.js'
+import { DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines } from './demandPure.mjs'
 
-import { rowsToBase, mergeRuns, nextCutoff, addDays } from './stockRunsPure.mjs'
+import { pickFrozenSeason, frozenBlock, buildFrozenSeason, applyFrozenBlock, SEASON_FROZEN_FILE } from './demandPure.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const flag = n => args.includes(n)
@@ -25,9 +26,13 @@ const PER_QUERY_CAP = 3e9, RUN_CAP = 8e9
 const PROJECT = 'frido-429506', LOCATION = 'asia-south1'
 const DEMAND_CH = ['D2C', 'Amazon', 'Flipkart', 'QC', 'Mkt', 'EBO']    // counted as demand (EBO = own retail stores, added 31 Dec 2026; B2B / offline and International stay separate)
 const ALL_CH = [...DEMAND_CH, 'B2B', 'Intl']
-const STOCK_START = '2024-05-01'
+const CAL_START = '2024-05-01'                                        // first day of the per-day arrays (sales history is read from 2022, monthly totals from there)
+// First day of reliable stock history = first day of production.inventory_daily_page (the table behind Inventory Health > Historical inventory; the page backfill starts
+// 20 Oct 2026 although V5 itself began 16 Oct). Verified from the data at run time (warning if the table's first day differs). Before it, and on any day the page has
+// no rows for (gap days, e.g. 29-30 Nov 2026), stock status is UNKNOWN - never "out of stock".
+const STOCK_HISTORY_START = '2026-10-20'
 const SND_PCT = 0.189, GST = 1.18                                     // assumed (flagged): D2C S&D share of net (Oct-26 P&L), ASP inc-GST -> ex-GST
-const SLOW_DOI = 45, DEAD_DOI = 200, SUBCAT_QTY_FLOOR = 50            // Inventory Health (scripts/generate-inv-cache.mjs) - same constants
+// slow / dead thresholds live in demandPure.mjs (SD_RULE, classifySlowDead): slow cover > 45 d, sub-category floor 50 units, dead = no sale in 90 days
 const warnings = []
 
 // ---------- BigQuery access ----------
@@ -108,35 +113,6 @@ async function runQuery_(name, sql) {
   return rows
 }
 
-// ---------- stock-run history: committed base (up to a month end) + the recent days from BigQuery ----------
-// The full history query reads every day since STOCK_START and grows ~0.13 GB a month. The base file (api/data/demand/stock-runs-base.json.gz,
-// built from the same query) holds the runs up to a month end B; nightly only days after B are read. When B is more than 35 days old the base is
-// extended to the last complete month and written to OUT (the workflow copies it next to summary.json.gz). --rebuild-stock-base redoes the full query once.
-const BASE_FILE = opt('--stock-base') || join(ROOT, 'api', 'data', 'demand', 'stock-runs-base.json.gz')
-const BASE_NAME = 'stock-runs-base.json.gz'
-const readBase = () => { try { return existsSync(BASE_FILE) ? JSON.parse(gunzipSync(readFileSync(BASE_FILE)).toString('utf8')) : null } catch { return null } }
-const writeBase = base => { mkdirSync(OUT, { recursive: true }); writeFileSync(join(OUT, BASE_NAME), gzipSync(Buffer.from(JSON.stringify(base)))) }
-async function loadRuns(asOf) {
-  const rebuild = flag('--rebuild-stock-base')
-  // test mode: a cached full result (as before) is used as is
-  if (CACHE && !rebuild && existsSync(join(CACHE, 'stock_runs.json.gz'))) return runQuery('stock_runs', SQL_RUNS(asOf))
-  const base = rebuild ? null : readBase()
-  if (!base) {
-    const full = await runQuery('stock_runs', SQL_RUNS(asOf))
-    if (!DRY) {
-      const c = nextCutoff(asOf, '1970-01-01'); warnings.push(`Stock-run base rebuilt from the full history (cutoff ${c})`)
-      if (!CACHE) writeBase(rowsToBase(full, c))
-    }
-    return full
-  }
-  const recent = await runQuery('stock_runs_recent', SQL_RUNS(asOf, addDays(base.cutoff, 1)))
-  if (DRY) return []
-  const merged = mergeRuns(base, recent)
-  const nc = nextCutoff(asOf, base.cutoff)
-  if (nc > base.cutoff && !CACHE) { writeBase(rowsToBase(merged, nc)); log(`stock-run base moved ${base.cutoff} -> ${nc}`) }
-  return merged
-}
-
 // ---------- SQL ----------
 const FN = `
 CREATE TEMP FUNCTION norm_sku(s STRING) AS (REGEXP_REPLACE(UPPER(TRIM(s)), r'[\\s_]+', ''));
@@ -182,24 +158,36 @@ SELECT k, CAST(d AS STRING) d,
 ${ALL_CH.map(c => `  SUM(IF(b='${c}', q, 0)) u_${c}`).join(',\n')},
   SUM(IF(b IN (${DEMAND_CH.map(c => `'${c}'`).join(',')}), p, 0)) rev, SUM(IF(b IN (${DEMAND_CH.map(c => `'${c}'`).join(',')}) AND p > 0, q, 0)) qp
 FROM f GROUP BY k, d`
-// from = first inventory day read. Default = the whole history (only used for --rebuild-stock-base); nightly it is the day after the stock-runs base cutoff.
-const SQL_RUNS = (asof, from = STOCK_START) => `${FN}
-WITH ${SKU_MAP}, ${LIVE}, ${INV_ROWS(`'${from}'`, `'${asof}'`)},
-keyed AS (SELECT d, COALESCE(m.master, norm_sku(final_sku(code))) k, units FROM inv_rows LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(code))),
-stock_day AS (SELECT k, d, SUM(units) units FROM keyed WHERE k != '' GROUP BY k, d),
-cal AS (SELECT d, ROW_NUMBER() OVER (ORDER BY d) idx FROM (SELECT DISTINCT d FROM inv_rows)),
-ins AS (SELECT s.k, s.d, c.idx FROM stock_day s JOIN cal c USING (d) WHERE s.units > 0),
-isl AS (SELECT k, d, idx - ROW_NUMBER() OVER (PARTITION BY k ORDER BY d) grp FROM ins),
-snap AS (SELECT k, MIN(d) first_snap FROM stock_day GROUP BY k)
-SELECT k, CAST(MIN(d) AS STRING) run_start, CAST(MAX(d) AS STRING) run_end, CAST(ANY_VALUE(first_snap) AS STRING) first_snap FROM isl JOIN snap USING (k) GROUP BY k, grp`
+// r9 stock history = Inventory Health > Historical inventory (api/_inventoryHistory.js): production.inventory_daily_page, one row per day x facility x master SKU
+// (+ a zero row with facility NULL per item-master SKU without stock). A SKU is in stock on a day when SUM(rtd + raw + raw_blocked) over the rows with a facility
+// (Regular + Live facilities, pack size already applied by rollupInventory when the page was built) is > 0 (Health's SKU query keeps st != 0; negatives are treated as no stock).
+// Returns one row per master SKU: the day offsets (from STOCK_HISTORY_START) with stock. Small: only the stock columns of ~70 daily partitions.
+const PAGE_TABLE = `\`${PROJECT}.production.inventory_daily_page\``
+const SQL_STOCK_PAGE = asof => `SELECT master_sku k, STRING_AGG(CAST(DATE_DIFF(d, DATE '${STOCK_HISTORY_START}', DAY) AS STRING), ',' ORDER BY d) days
+FROM (SELECT inventory_date d, master_sku, SUM(IFNULL(rtd, 0) + IFNULL(raw, 0) + IFNULL(raw_blocked, 0)) st FROM ${PAGE_TABLE}
+  WHERE inventory_date BETWEEN DATE '${STOCK_HISTORY_START}' AND DATE '${asof}' AND facility IS NOT NULL GROUP BY d, master_sku HAVING st > 0)
+GROUP BY k`
+// calendar of days that have page data (a day without rows = unknown). Starts a few days before STOCK_HISTORY_START to confirm the table's first day.
+const SQL_STOCK_DAYS = asof => `SELECT CAST(inventory_date AS STRING) d, COUNT(*) n, COUNT(DISTINCT facility) facs FROM ${PAGE_TABLE}
+WHERE inventory_date BETWEEN DATE_SUB(DATE '${STOCK_HISTORY_START}', INTERVAL 10 DAY) AND DATE '${asof}' GROUP BY d ORDER BY d`
 const SQL_NOW = asof => `${FN}
 WITH ${SKU_MAP}, ${LIVE}, ${INV_ROWS(`'${asof}'`, `'${asof}'`)}
 SELECT COALESCE(m.master, norm_sku(final_sku(code))) k, ANY_VALUE(code) code, Facility, SUM(units) units, SUM(putaway) putaway, SUM(open_po) open_po
 FROM inv_rows LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(code)) GROUP BY 1, Facility`
+// Last GRN per SKU = the SAME table and filters as Inventory > Inward (api/_inward_core.js GRN_FILTERED_CTES + LAST_SKU_SQL):
+//   production.unicommerce_grn_refined, GRN date = GRNDate (first 10 chars), from 2025-04-01, no PKG codes, no myfrido-Vadgaon_Traceability, no invoice marked WRONG,
+//   Internal-vendor (intra-company transfer) receipts dropped, quantity x the "RAW PO<n>" pack size. A GRN is many partial lines, so r9 SUMS every line of the SKU on the
+//   latest GRN date (before, one line - the largest - was shown, e.g. "9 May - 10 units"). Same key mapping (master SKU) as the rest of the generator.
 const SQL_GRN = `${FN}
-WITH ${SKU_MAP}, g AS (SELECT COALESCE(m.master, norm_sku(final_sku(\`Item SkuCode\`))) k, DATE(\`GRN Date\`) grn_date, \`Quantity Received\` qty
-  FROM \`${PROJECT}.production.Unicommerce_GRN_Report\` g LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(\`Item SkuCode\`)) WHERE \`GRN Date\` >= '2024-01-01' AND \`Quantity Received\` > 0)
-SELECT k, CAST(grn_date AS STRING) grn_date, CAST(qty AS FLOAT64) qty FROM g QUALIFY ROW_NUMBER() OVER (PARTITION BY k ORDER BY grn_date DESC, qty DESC) = 1`
+WITH ${SKU_MAP},
+vm AS (SELECT vendor_name, ANY_VALUE(vendor_type) vendor_type FROM \`${PROJECT}.production.vendor_mapping\` GROUP BY 1),
+g AS (SELECT COALESCE(m.master, norm_sku(final_sku(u.ItemSkuCode))) k, SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(u.GRNDate, 1, 10)) grn_date,
+    SAFE_CAST(u.QuantityReceived AS FLOAT64) * COALESCE(SAFE_CAST(REGEXP_EXTRACT(u.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1) qty
+  FROM \`${PROJECT}.production.unicommerce_grn_refined\` u LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(u.ItemSkuCode)) LEFT JOIN vm ON vm.vendor_name = u.VendorName
+  WHERE u.ItemSkuCode IS NOT NULL AND NOT REGEXP_CONTAINS(UPPER(u.ItemSkuCode), r'PKG') AND u.Facility != 'myfrido-Vadgaon_Traceability'
+    AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(u.GRNInvoiceNo AS STRING), '')), r'WRONG') AND COALESCE(vm.vendor_type, 'Unmapped') != 'Internal'),
+d AS (SELECT k, grn_date, SUM(IFNULL(qty, 0)) qty FROM g WHERE grn_date >= DATE '2025-04-01' GROUP BY k, grn_date)
+SELECT k, CAST(grn_date AS STRING) grn_date, CAST(qty AS FLOAT64) qty FROM d QUALIFY ROW_NUMBER() OVER (PARTITION BY k ORDER BY grn_date DESC) = 1`
 const SQL_PO = `${FN}
 WITH ${SKU_MAP}, p AS (SELECT COALESCE(m.master, norm_sku(final_sku(ItemSkuCode))) k, VendorName vendor, UnitPrice, SAFE_CAST(Created AS TIMESTAMP) cr,
     PurchaseOrderStatus st, PendingQuantity pend, SAFE_CAST(NULLIF(DeliveryDate, '') AS DATE) eta
@@ -208,12 +196,9 @@ WITH ${SKU_MAP}, p AS (SELECT COALESCE(m.master, norm_sku(final_sku(ItemSkuCode)
 lastv AS (SELECT k, vendor, UnitPrice FROM p WHERE st IN ('APPROVED','COMPLETE','CREATED','AMENDED') AND NOT REGEXP_CONTAINS(UPPER(IFNULL(vendor,'')), r'INTERNAL|^FRIDO_') QUALIFY ROW_NUMBER() OVER (PARTITION BY k ORDER BY cr DESC) = 1),
 openpo AS (SELECT k, SUM(pend) open_qty, CAST(MIN(eta) AS STRING) eta FROM p WHERE st IN ('APPROVED','CREATED','AMENDED') AND pend > 0 AND cr >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY) GROUP BY k)
 SELECT COALESCE(lastv.k, openpo.k) k, lastv.vendor, lastv.UnitPrice unit_price, openpo.open_qty, openpo.eta FROM lastv FULL JOIN openpo ON lastv.k = openpo.k`
-// pending PO lines (one row per PO line): the generator filters placeholder / implausible quantities (scripts/demandPure.mjs splitPoLines)
-const SQL_POLINES = `${FN}
-WITH ${SKU_MAP}
-SELECT COALESCE(m.master, norm_sku(final_sku(ItemSkuCode))) k, ItemSkuCode code, POCode po, VendorName vendor, PendingQuantity pend, OrderQuantity ordered, CAST(SAFE_CAST(NULLIF(DeliveryDate, '') AS DATE) AS STRING) eta, PurchaseOrderStatus st
-FROM \`${PROJECT}.production.Unicommerce_Purchase_Orders\` u LEFT JOIN sku_map m ON m.k = norm_sku(final_sku(ItemSkuCode))
-WHERE ItemSkuCode IS NOT NULL AND UnitPrice > 1 AND PurchaseOrderStatus IN ('APPROVED','CREATED','AMENDED') AND PendingQuantity > 0 AND SAFE_CAST(Created AS TIMESTAMP) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)`
+// pending PO lines: r9 = the Inventory > POs query itself (api/_inward_core.js INCOMING_SQL): one row per base PO + SKU, APPROVED copy with pending > 0,
+// received = GRN units. incomingPoLines (demandPure.mjs) turns the rows into lines (pending = ordered - received); splitPoLines then filters placeholder quantities.
+const SQL_POLINES = INCOMING_SQL
 const SQL_DIM = `SELECT norm_sku_ AS k, cogs, size, colour FROM (SELECT REGEXP_REPLACE(UPPER(TRIM(sku_code)), r'[\\s_]+', '') norm_sku_, SAFE_CAST(cogs AS FLOAT64) cogs, NULLIF(TRIM(sku_size),'') size, NULLIF(TRIM(sku_color),'') colour FROM \`${PROJECT}.production.dim_product\`)`
 const SQL_ADS = asof => `SELECT LOWER(TRIM(product_name)) pn, CAST(report_date AS STRING) d, SUM(spend) spend FROM \`${PROJECT}.production.fact_all_platform_ads_report\`
   WHERE report_date >= DATE_SUB('${asof}', INTERVAL 800 DAY) AND report_date <= '${asof}' AND spend > 0 AND product_name IS NOT NULL AND product_name NOT LIKE '%,%' AND LOWER(TRIM(product_name)) != 'all' GROUP BY 1, 2`
@@ -247,7 +232,7 @@ async function main() {
   if (DRY) {
     // estimates only: use today as the end date for the remaining dry runs
     const asof = iso(Date.now() - DAY)
-    await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await loadRuns(asof)
+    await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_page', SQL_STOCK_PAGE(asof)); await runQuery('stock_days', SQL_STOCK_DAYS(asof))
     await runQuery('stock_now', SQL_NOW(asof)); await runQuery('grn', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
     { const { buildQuery } = await import('../api/_bq.js'); await runQuery('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asof))) }
     log(`DRY total ${(bytesTotal / 1e9).toFixed(3)} GB (cap 8 GB)`); return
@@ -258,8 +243,8 @@ async function main() {
   log('asOf', asOf, 'stock snapshot', stockMax)
 
   const soft = (name, sql) => runQuery(name, sql).catch(e => { warnings.push(`Optional source "${name}" failed and was skipped: ${String(e.message).slice(0, 120)}`); return [] })
-  const [items, mapRows, sales, runs, now] = await Promise.all([
-    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), loadRuns(asOf), runQuery('stock_now', SQL_NOW(stockMax)),
+  const [items, mapRows, sales, stockPage, stockDays, now] = await Promise.all([
+    runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_page', SQL_STOCK_PAGE(asOf)), runQuery('stock_days', SQL_STOCK_DAYS(asOf)), runQuery('stock_now', SQL_NOW(stockMax)),
   ])
   const { buildQuery } = await import('../api/_bq.js')
   const [grn, po, poLines, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn', SQL_GRN), soft('po', SQL_PO), soft('po_lines', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
@@ -279,11 +264,13 @@ async function main() {
   const poK = new Map(po.map(r => [r.k, { ...r, unit_price: r.unit_price == null ? null : +r.unit_price, open_qty: +r.open_qty || 0 }]))
   const shopK = new Map(shop.map(r => [r.k, r]))
   const poLinesK = new Map()
-  for (const r of poLines) { const k = resolve(r.k); const a = poLinesK.get(k) || poLinesK.set(k, []).get(k); a.push({ po: r.po, qty: +r.pend || 0, eta: r.eta || null, vendor: r.vendor }) }
+  const incoming = incomingPoLines(poLines, normKey)
+  for (const r of incoming.lines) { const k = resolve(r.k); const a = poLinesK.get(k) || poLinesK.set(k, []).get(k); a.push({ po: r.po, qty: r.qty, eta: r.eta, vendor: r.vendor }) }
+  if (incoming.unclear) warnings.push(`Open PO: ${incoming.unclear} carton PO lines with unclear units have no quantity (same as Inventory > POs)`)
   if (!poLines.length) warnings.push('PO line query returned nothing: open PO falls back to the aggregated Unicommerce figure (placeholder check not applied)')
 
   // ---- calendar ----
-  const d0 = T(STOCK_START), dN = T(asOf)
+  const d0 = T(CAL_START), dN = T(asOf)
   const nDays = Math.round((dN - d0) / DAY) + 1
   const dayIdx = d => Math.round((T(d) - d0) / DAY)
   const dateAt = i => iso(d0 + i * DAY)
@@ -293,7 +280,7 @@ async function main() {
 
   // ---- per-SKU daily demand (demand channels), all-time per-month for seasonality ----
   const skus = new Map()  // key -> record
-  const rec = k => { let r = skus.get(k); if (!r) { r = { k, daily: new Float32Array(nDays), rev: new Float32Array(nDays), qp: new Float32Array(nDays), ch90: {}, ch365: {}, monthly: new Map(), firstSale: null, lastSale: null, revKeyed: 0 }; skus.set(k, r) } return r }
+  const rec = k => { let r = skus.get(k); if (!r) { r = { k, daily: new Float32Array(nDays), rev: new Float32Array(nDays), qp: new Float32Array(nDays), ch90: {}, ch365: {}, monthly: new Map(), saleDays: new Map(), firstSale: null, lastSale: null, revKeyed: 0 }; skus.set(k, r) } return r }
   const ch90From = nDays - 90
   for (const row of sales) {
     const k = resolve(row.k)
@@ -306,6 +293,7 @@ async function main() {
     const i = dayIdx(d)
     const ym = d.slice(0, 7)
     r.monthly.set(ym, (r.monthly.get(ym) || 0) + dem)
+    if (dem > 0) r.saleDays.set(ym, (r.saleDays.get(ym) || 0) + 1)
     if (i >= 0 && i < nDays) {
       r.daily[i] += dem; r.rev[i] += +row.rev || 0; r.qp[i] += +row.qp || 0
       if (i >= ch90From) for (const c of ALL_CH) if (u[c]) r.ch90[c] = (r.ch90[c] || 0) + u[c]
@@ -313,16 +301,23 @@ async function main() {
     }
   }
   // sold-from-first-sale anywhere in time (for 'New')
-  // ---- stock runs -> inStock flags ----
-  const inStock = new Map() // k -> Uint8Array(nDays)  (1 = in stock)
-  const firstSnap = new Map()
-  for (const row of runs) {
-    const k = resolve(row.k)
-    let a = inStock.get(k); if (!a) { a = new Uint8Array(nDays); inStock.set(k, a) }
-    const s = Math.max(0, dayIdx(row.run_start)), e = Math.min(nDays - 1, dayIdx(row.run_end))
-    for (let i = s; i <= e; i++) a[i] = 1
-    const fs = firstSnap.get(k); if (!fs || row.first_snap < fs) firstSnap.set(k, row.first_snap)
+  // ---- stock history (Inventory Health > Historical inventory) -> tri-state stock status per day ----
+  // 1 = stock > 0 on that page day, 0 = page day without stock, -1 (unknown) = before STOCK_HISTORY_START or a day the page has no rows for.
+  const pageDays = stockDays.map(r => r.d).filter(d => d >= STOCK_HISTORY_START)
+  const pageMin = stockDays.length ? stockDays[0].d : null
+  if (pageMin !== STOCK_HISTORY_START) warnings.push(`inventory_daily_page first day is ${pageMin}, not STOCK_HISTORY_START ${STOCK_HISTORY_START}: check the constant in generate-demand-plan.mjs`)
+  const pageSet = new Set(pageDays)
+  const stockGapDays = []; for (let t = T(STOCK_HISTORY_START); t <= dN; t += DAY) if (!pageSet.has(iso(t))) stockGapDays.push(iso(t))
+  const knownCal = knownCalendar(pageDays, STOCK_HISTORY_START, dayIdx, nDays)   // 1 = the page has data for the day
+  const shIdx = dayIdx(STOCK_HISTORY_START)
+  const inDays = new Map()   // k -> day indices with stock
+  for (const row of stockPage) {
+    const k = resolve(row.k); const a = inDays.get(k) || inDays.set(k, []).get(k)
+    for (const o of String(row.days || '').split(',')) if (o !== '') a.push(shIdx + +o)
   }
+  const noStockStatus = stockStatus(knownCal, null)   // shared by every SKU without a stocked day (known days = out, others unknown)
+  const insC = new Map()
+  const insOf = k => { let v = insC.get(k); if (!v) { const d = inDays.get(k); v = d ? stockStatus(knownCal, d) : noStockStatus; insC.set(k, v) } return v }
   // ---- stock now ----
   const stockNow = new Map()
   for (const row of now) {
@@ -367,24 +362,25 @@ async function main() {
   for (const k of popSel) { const p = prodOfK.get(k); let a = prodDaily.get(p); if (!a) { a = new Float32Array(nDays); prodDaily.set(p, a) } const d = skus.get(k).daily; for (let i = 0; i < nDays; i++) a[i] += d[i] }
 
   // ---- eligibility per SKU ----
-  const firstSnapIdx = k => { const fs = firstSnap.get(k); return fs ? Math.max(0, dayIdx(fs)) : nDays }
-  const dtC = new Map(); const dayTypesCache = k => { let v = dtC.get(k); if (!v) { const r = skus.get(k); v = dayTypesPure(r.daily, inStock.get(k), r.firstSale ? dayIdx(r.firstSale) : null, nDays); dtC.set(k, v) } return v }
+  const dtC = new Map(); const dayTypesCache = k => { let v = dtC.get(k); if (!v) { const r = skus.get(k); v = dayTypesPure(r.daily, insOf(k), r.firstSale ? dayIdx(r.firstSale) : null, nDays); dtC.set(k, v) } return v }
   // category x month seasonality (30 Dec round 5): the demand of a category in a month = the SUM of its SKUs' stock-out-adjusted daily rates
-  // (SKU units that month / SKU active days that month). Active = on sale (from the first sale) and in stock or sold that day; days before the stock
-  // history (3 May 2024) are assumed in stock. A SKU-month needs >= PRODUCT_SEAS.minActive (7) active days.
+  // (SKU units that month / SKU active days that month). Active = on sale (from the first sale) and known in stock or sold that day. r9: before
+  // STOCK_HISTORY_START (and on page gap days) the stock status is unknown, so only days WITH a sale are active there (no stock assumption either way).
+  // A SKU-month needs >= PRODUCT_SEAS.minActive (7) active days.
   const skuMonthC = new Map()
   const skuMonth = k => {   // ym -> { u, active, rate }
     let v = skuMonthC.get(k); if (v) return v
     v = new Map(); skuMonthC.set(k, v)
     const r = skus.get(k); if (!r || !r.firstSale) return v
-    const ins = inStock.get(k), fs = T(r.firstSale)
+    const ins = insOf(k), fs = T(r.firstSale)
     for (const [ym, u] of r.monthly) {
       const mStart = T(ym + '-01'), y = +ym.slice(0, 4), mo = +ym.slice(5, 7), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate()
       let active = 0
-      for (let dd = 0; dd < dim; dd++) {
+      if (mStart + dim * DAY <= d0) active = r.saleDays.get(ym) || 0     // month before the per-day arrays: unknown stock, active = days with a sale
+      else for (let dd = 0; dd < dim; dd++) {
         const t = mStart + dd * DAY; if (t < fs || t > dN) continue
         const i = Math.round((t - d0) / DAY)
-        if (i < 0) active++; else if (ins && ins[i]) active++; else if (r.daily[i] > 0) active++
+        if (ins[i] === 1 || r.daily[i] > 0) active++
       }
       if (active >= PRODUCT_SEAS.minActive) v.set(ym, { u, active, rate: u / active })
     }
@@ -408,7 +404,15 @@ async function main() {
     }
     return { seasonality, seasonMonths }
   }
-  const { seasonality, seasonMonths } = seasonFor(popSel)
+  // r9: seasonal factors are frozen for the month (api/data/demand/seasonality-frozen.json.gz, stamped with the month of the data). Reused while the as-of
+  // month equals the stamp; the first run of a new month (or --refreeze) recomputes everything and rewrites the file next to summary.json.gz.
+  const seasonKey = asOf.slice(0, 7)
+  const frozenPath = opt('--season-frozen') || join(ROOT, 'api', 'data', 'demand', SEASON_FROZEN_FILE)
+  const frozenFile = (() => { try { return JSON.parse(gunzipSync(readFileSync(frozenPath))) } catch { return null } })()
+  const frozenPick = pickFrozenSeason(frozenFile, seasonKey, { force: flag('--refreeze') })
+  const frozenBlocks = frozenPick.reuse ? frozenPick.blocks : null
+  console.log(`seasonality: ${frozenPick.reuse ? `reusing the factors frozen for ${seasonKey}` : `recomputing and freezing for ${seasonKey} (${frozenPick.reason})`}`)
+  const { seasonality, seasonMonths } = frozenBlocks ? frozenBlocks.all : seasonFor(popSel)
   const seasOf = (cat, mo) => (seasonality[cat] ? seasonality[cat][mo - 1] : 1)
   const monthsAhead = cat => { // average season index over the next 30 days
     let s = 0; for (let j = 1; j <= 30; j++) s += seasOf(cat, +iso(dN + j * DAY).slice(5, 7)); return s / 30
@@ -425,7 +429,8 @@ async function main() {
     const r = skus.get(k), it = item.get(k), sn = stockNow.get(k) || { stock: 0, putaway: 0, openPo: 0, wh: {} }
     const { category, subCategory } = catOf(k)
     const productKey = `${category}::${subCategory}`
-    const { elig, zero, swo, startIdx } = dayTypesCache(k)
+    const dtk = dayTypesCache(k)
+    const { elig, zero, swo, stocked, startIdx } = dtk
     const rateDays = rateDayIdx(elig, isSale, startIdx, nDays) // eligible, non-sale day indices (ascending)
     const last = n => rateDays.slice(-n).map(i => r.daily[i])
     const now30 = mean(last(R.nowDays))
@@ -453,8 +458,12 @@ async function main() {
     const forecast = norm90 * seasF * trendF
     const spread = Math.max(0.15, Math.min(0.6, norm90 > 0 ? sig / (norm90 * Math.sqrt(Math.max(7, Math.min(30, rateDays.length)))) + 0.1 : 0.3))
     // stock-day counts
-    let inStockDays90 = 0, swo90 = 0, lost90 = 0, backlog = 0
-    for (let i = nDays - 90; i < nDays; i++) { if (i < startIdx) continue; if (!zero[i]) inStockDays90++; if (swo[i]) swo90 += r.daily[i]; else if (zero[i]) lost90 += norm90 }
+    // r9: only KNOWN stock days count (unknown days are neither in stock nor out of stock); sold-while-OOS / lost units only on known zero-stock days
+    const c90 = stockDayCounts(dtk, nDays - 90, nDays, startIdx)
+    const inStockDays90 = c90.ins, stockKnownDays90 = c90.known, oosDays90 = c90.oos
+    const inShare90 = stockKnownDays90 >= 14 ? inStockDays90 / stockKnownDays90 : null   // null = too few known days to judge
+    let swo90 = 0, lost90 = 0, backlog = 0
+    for (let i = nDays - 90; i < nDays; i++) { if (i < startIdx) continue; if (swo[i]) swo90 += r.daily[i]; else if (zero[i]) lost90 += norm90 }
     for (let i = nDays - 30; i < nDays; i++) if (swo[i]) backlog += r.daily[i]
     // revenue 12m, ASP
     let rev12 = 0, u12 = 0, rev90 = 0, qp90 = 0, rev14 = 0, qp14 = 0
@@ -470,7 +479,7 @@ async function main() {
       for (let j = 0; j < 7; j++) {
         const i = i0 + j; if (i < 0 || i >= nDays || i > nDays - 1) continue
         units += r.daily[i]; rv += r.rev[i]; q += r.qp[i]
-        if (i >= startIdx) { if (zero[i]) oos++; else ins++; if (swo[i]) sw += r.daily[i] }
+        if (i >= startIdx) { if (zero[i]) oos++; else if (stocked[i]) ins++; if (swo[i]) sw += r.daily[i] }
         if (elig[i] && !isSale[i]) { un += r.daily[i]; nel++ } if (isSale[i]) sale++
       }
       weeks.push({ w: iso(w0), units, oos, ins, sw, price: q > 0 ? rv / q : null, un, nel, sale })
@@ -515,14 +524,14 @@ async function main() {
     let lifecycle
     if (lastSaleDays == null || (lastSaleDays > 90 && sn.stock >= 0 && u12 === 0)) lifecycle = 'Dormant'
     else if (daysSinceFirst != null && daysSinceFirst < R.newProductDays) lifecycle = 'New'
-    else if (sn.stock > 0 && norm90 >= 0.3 && now30 <= norm90 * (1 - R.fallenStarDrop) && inStockDays90 >= 60) lifecycle = 'Fallen star'
+    else if (sn.stock > 0 && norm90 >= 0.3 && now30 <= norm90 * (1 - R.fallenStarDrop) && (inShare90 == null || inShare90 >= 60 / 90)) lifecycle = 'Fallen star'
     else if ((yoyQ != null && yoyQ < -0.25) || trendRaw < -0.25) lifecycle = 'Declining'
     else if (trendRaw > 0.2 && (yoyQ == null || yoyQ > 0)) lifecycle = 'Growing'
     else if (Math.abs(trendRaw) < 0.15) lifecycle = 'Stable'
     else if (seasAmp >= 1.5) lifecycle = 'Seasonal'
     else lifecycle = 'Stable'
     const below = hasData && now30 < 0.8 * norm90
-    const supply = sn.stock <= 0 || inStockDays90 < 72
+    const supply = sn.stock <= 0 || (inShare90 != null && inShare90 < 72 / 90)
     const why = below && supply ? 'both' : below ? 'demand' : supply && (norm90 > 0 && lastSaleDays != null && lastSaleDays <= 90) ? 'supply' : null
     // attributes
     const dm = dimK.get(k)
@@ -553,7 +562,7 @@ async function main() {
       rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
       best, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),
       firstSale, lastSale, lastGrn: g?.grn_date || null, lastGrnQty: g ? Math.round(g.qty) : null,
-      inStockDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
+      inStockDays90, stockKnownDays90, oosDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
       asp: r2(asp), unitCost: r2(unitCost), cm1PerUnit: r2(cm1), cm2PerUnit: r2(cm2), costFrom, costEstimate: cmeta.costEstimate, costNote: cmeta.costNote,
       mrp: r2(mrp), priceNow: r2(priceNow), priceMax: r2(priceMax || null), discountPct: mrp && priceNow ? r4(1 - priceNow / mrp) : null,
       elasticity: { value: r2(elast), nSteps, estimated },
@@ -562,6 +571,9 @@ async function main() {
     })
   }
 
+  if (opt('--dump-stock60')) {   // per-SKU stock-day counts over the last 60 days (page days only), for the Health cross-check in docs/demand/DATA_CHECK.md; not committed output
+    writeFileSync(opt('--dump-stock60'), JSON.stringify(out.map(s => { const ins = insOf(s._k); let i1 = 0, o0 = 0, u = 0; for (let i = nDays - 60; i < nDays; i++) { if (ins[i] === 1) i1++; else if (ins[i] === 0) o0++; else u++ } return { sku: s.sku, k: s._k, ins60: i1, oos60: o0, unk60: u, inStockDays90: s.inStockDays90, stockKnownDays90: s.stockKnownDays90, oosDays90: s.oosDays90 } })))
+  }
   if (opt('--validate')) {   // "sold while out of stock" check on named products (written to the given file, not committed)
     const rows = []
     for (const s of out) {
@@ -586,15 +598,9 @@ async function main() {
   }
   for (const s of out) {
     const a = subAgg.get(s.product)
-    if (s.stock <= 0) continue
-    let sd = null
-    if (a.stock > SUBCAT_QTY_FLOOR && !s.subCategory.toLowerCase().startsWith('sparepart')) {
-      const notSold = a.avg <= 0, doi = notSold ? Math.round(a.stock) : Math.floor(a.stock / a.avg)
-      if ((notSold && a.stock > DEAD_DOI) || doi > DEAD_DOI) sd = 'Dead'
-      else if (notSold || doi > SLOW_DOI) sd = 'Slow'
-    }
-    if (s._isDeadSku) sd = 'Dead'
-    s.slowDead = sd
+    // r9: Dead = no sale in 90 days only; a SKU that sold recently is at most Slow (classifySlowDead in demandPure.mjs)
+    s.slowDead = classifySlowDead({ stock: s.stock, subStock: a.stock, subAvg30: a.avg, sku30: s._s30, subCategory: s.subCategory, lastSaleDays: s.lastSaleDays, isNew: !s._isDeadSku && s.lastSaleDays != null && s.lastSaleDays > 90 })
+    s.rate30 = r4(s._s30)
   }
   // ---- last ad push per product ----
   const pushByProduct = new Map()
@@ -635,16 +641,16 @@ async function main() {
 
   // ---- growth + YoY: ONE demand method (demandPure.mjs demandAcc) ----
   // Demand of a group = SUM of its SKUs' stock-out-adjusted daily demand (SKU units / SKU in-stock days in the window); Total = all SKUs, Like-for-like =
-  // SKUs that sold in both windows. For-sale SKUs only; Trends excludes TRENDS_EXCLUDE_CATEGORIES (Spare Parts, Covers).
+  // SKUs that sold in both windows. For-sale SKUs only (spare / replacement covers are notForSale and stay out; covers sold as products stay in); Trends also excludes TRENDS_EXCLUDE_CATEGORIES (Spare Parts).
   const prodList = new Map()
   out.forEach((s, i) => { const p = prodList.get(s.product) || { key: s.product, name: s.subCategory, category: s.category, subCategory: s.subCategory, source: s.source, skuIdx: [] }; p.skuIdx.push(i); prodList.set(s.product, p) })
   const yw = yoyWindows(asOf)
   const YW = { a0: dayIdx(yw.thisStart), a1: dayIdx(yw.thisEnd) + 1, b0: dayIdx(yw.lastStart), b1: dayIdx(yw.lastEnd) + 1 }
   const W30 = { a0: nDays - 30, a1: nDays, b0: nDays - 395, b1: nDays - 365 }, WQ = { a0: nDays - 90, a1: nDays, b0: nDays - 455, b1: nDays - 365 }
   // Trend blocks (YoY demand, growth, seasonality per product, Sales-page YoY) for a set of SKUs: all of them, or one source's (summary.bySource[source]).
-  const trendsFor = (outF, popF, full) => {
+  const trendsFor = (outF, popF, full, srcName = 'all') => {
   const popSet = new Set(popF)
-  const itemsOf = s => { const dt = dayTypesCache(s._k); return { daily: skus.get(s._k).daily, elig: dt.elig, stocked: Uint8Array.from(dt.zero, (z, i) => (i >= dt.startIdx && !z ? 1 : 0)) } }
+  const itemsOf = s => { const dt = dayTypesCache(s._k); return { daily: skus.get(s._k).daily, elig: dt.elig, stocked: dt.stocked } }
   const trendOk = s => !s.notForSale && !TRENDS_EXCLUDE_CATEGORIES.includes(s.category)
   const prodItems = new Map(), prodOk = new Map(), pIns = new Map(), stkIns = new Map(), allOk = []
   for (const s of outF) {
@@ -682,7 +688,7 @@ async function main() {
   // month-on-month: last 12 blocks of 30 days, like-for-like, averaged
   const mg = []
   for (let m = 0; m < 12; m++) { const to = nDays - m * 30; const g = demandFinish(demandAcc(allOk, nDays, { a0: to - 30, a1: to, b0: to - 60, b1: to - 30 })); if (g && g.lfl != null) mg.push(g.lfl) }
-  const sumShare = (() => { let n = 0, d = 0; for (const s of outF) { if (s.notForSale || !(s.rates.normal > 0)) continue; n += s.inStockDays90; d += 90 } return d ? n / d : null })()
+  const sumShare = (() => { let n = 0, d = 0; for (const s of outF) { if (s.notForSale || !(s.rates.normal > 0)) continue; n += s.inStockDays90; d += s.stockKnownDays90 } return d ? n / d : null })()
   // per-product seasonality + 12-month trend: product demand = sum of its SKUs' monthly rates (needs >= 18 months; below that the UI uses the category pattern)
   const seasonalityByProduct = {}, trend12ByProduct = {}, productHistory = {}
   {
@@ -700,7 +706,7 @@ async function main() {
   const ss = full ? { seasonality, seasonMonths } : seasonFor(popF)
   const g30 = allF.d30, gq = allF.q
   const growth = {
-    last30VsLY: r4(g30?.lfl), lastQuarterVsLY: r4(gq?.lfl), likeForLikeSkus: g30 ? g30.skusBoth : 0, unitsLast30VsLY: r4(g30?.total), avgMonthlyGrowth12m: r4(mg.length ? mean(mg) : null), inStockDaysShare90: r4(sumShare),
+    last30VsLY: r4(g30?.lfl), lastQuarterVsLY: r4(gq?.lfl), likeForLikeSkus: g30 ? g30.skusBoth : 0, unitsLast30VsLY: r4(g30?.total), avgMonthlyGrowth12m: r4(mg.length ? mean(mg) : null), inStockDaysShare90: r4(sumShare), stockKnownDays90: knownCal.slice(nDays - 90).reduce((a, x) => a + x, 0), stockDataFrom: STOCK_HISTORY_START,
     likeForLike: { last30: r4(g30?.lfl), lastQuarter: r4(gq?.lfl), skus: g30 ? g30.skusBoth : 0 },
     total: { last30: r4(g30?.total), lastQuarter: r4(gq?.total) },
     yoy: yoy.all && { lfl: yoy.all.lfl, total: yoy.all.total, mixChanged: yoy.all.mixChanged },
@@ -725,8 +731,15 @@ async function main() {
     return { windows: yw, basis: 'Sales tab: all channels, all order statuses (gross, inc GST), order date, same SQL as the Sales page', all: fz(all), byCategory: mapObj(cat), byProduct: mapObj(prod), bySku }
   })()
 
-  return { yoy, growth, salesYoY, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, seasonality: ss.seasonality, seasonMonths: ss.seasonMonths, pIns, stkIns, prodAcc, allOk }
+  const live = { yoy, growth, salesYoY, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, seasonality: ss.seasonality, seasonMonths: ss.seasonMonths, pIns, stkIns, prodAcc, allOk }
+  if (!frozenBlocks) frozenOut[srcName] = frozenBlock(live)                         // fresh factors: written to the frozen file below
+  if (!frozenBlocks) return live
+  const res = applyFrozenBlock(live, frozenBlocks[srcName])                           // frozen month: the stored factors replace the live ones
+  // the 12-month trend is live data: one entry for each product that has a frozen per-product seasonality (the sets agree even when the live stock history moved)
+  res.trend12ByProduct = Object.fromEntries(Object.keys(res.seasonalityByProduct || {}).map(p => [p, live.yoy.byProduct[p] ? live.yoy.byProduct[p].total : null]))
+  return res
   }
+  const frozenOut = {}
   const T0 = trendsFor(out, popSel, true)
   const { yoy, growth, salesYoY, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, pIns, stkIns } = T0
   const bySource = {}
@@ -734,7 +747,7 @@ async function main() {
     const outS = out.filter(x => (x.source || 'Domestic') === src)
     if (!outS.length) continue
     const keysS = new Set(outS.map(x => x._k))
-    const t = trendsFor(outS, popSel.filter(k => keysS.has(k)), false)
+    const t = trendsFor(outS, popSel.filter(k => keysS.has(k)), false, src)
     bySource[src] = { growth: t.growth, yoy: t.yoy, salesYoY: t.salesYoY, seasonality: t.seasonality, seasonMonths: t.seasonMonths, seasonalityYoY: t.seasonalityYoY, seasonalityByProduct: t.seasonalityByProduct, trend12ByProduct: t.trend12ByProduct, productHistory: t.productHistory }
   }
 
@@ -744,8 +757,9 @@ async function main() {
   const products = [...prodList.values()].map(p => ({ ...p, slug: slugs.get(p.key) }))
   const summary = {
     asOf, stockAsOf: new Date(T(stockMax) + 86399000).toISOString(), generatedAt: new Date().toISOString(),
-    firstSalesDate: '2022-02-12', firstStockDate: '2024-05-03',
+    firstSalesDate: '2022-02-12', firstStockDate: STOCK_HISTORY_START, stockHistoryStart: STOCK_HISTORY_START, stockDataFrom: STOCK_HISTORY_START, stockGapDays,
     sourceDefaults: { Import: { lt: R.defaultLeadTime.Import, review: R.reviewDays.Import, floorDays: R.floorDays.Import }, Domestic: { lt: R.defaultLeadTime.Domestic, review: R.reviewDays.Domestic, floorDays: R.floorDays.Domestic }, 'In-house': { lt: R.defaultLeadTime['In-house'], review: R.reviewDays['In-house'], floorDays: R.floorDays['In-house'] }, proposed: true },
+    seasonFrozenFor: frozenBlocks ? frozenFile.frozenFor : seasonKey,
     seasonality, seasonMonths, seasonalityYoY, seasonalityByProduct, trend12ByProduct, productHistory, yoy, growth, salesYoY, bySource, pushBySubCategory, warnings: [], products,
     skus: out.map(s => { const o = { ...s }; for (const k of Object.keys(o)) if (k.startsWith('_')) delete o[k]; o.skuIdx = undefined; delete o.skuIdx; return o }),
   }
@@ -765,8 +779,8 @@ async function main() {
     `${noCostList.length} SKUs have no unit cost (shown as "no cost"); cost on the others is an ESTIMATE unless costFrom is dim_product (rate card is the stale July sheet)`,
     `Size unknown for ${noSize} SKUs (shown as "size ?")`,
     `Size / colour: master ${attrN.master}, Shopify options ${attrN.shopify}, parsed from SKU ${attrN.sku}`,
-    'Open PO (valid lines only; suspect placeholder lines excluded, see openPoRaw) = pending qty of APPROVED/CREATED/AMENDED Unicommerce POs created in the last 180 days (openPoEta = earliest PO delivery date, optional extra field); backlog = units sold on zero-stock days in the last 30 days (inferred)',
-    'Pre-3-May-2024 days have no stock history: assumed in stock for seasonality only',
+    'Open PO (valid lines only; suspect placeholder lines excluded, see openPoRaw) = pending qty per open PO line, the SAME definition as Inventory > POs: one line per PO code + SKU (copies of one order count once), APPROVED, pending = ordered - GRN received (r9); openPoEta = earliest PO delivery date of the valid lines; backlog = units sold on zero-stock days in the last 30 days (inferred)',
+    `Stock history = Inventory Health > Historical inventory (inventory_daily_page) from ${STOCK_HISTORY_START}${stockGapDays.length ? `; no data on ${stockGapDays.join(', ')}` : ''}. Before that (and on gap days) stock status is UNKNOWN: a day with sales counts as in stock, a day without sales is left out of rates, no sold-while-out-of-stock / backlog is inferred. Best rate, seasonality and YoY use the older sales: stock data from ${STOCK_HISTORY_START}`,
   ]
   if (opt('--lists')) {   // lists for DATA_CHECK.md (not committed)
     writeFileSync(opt('--lists'), JSON.stringify({
@@ -782,6 +796,8 @@ async function main() {
   const gz = o => gzipSync(Buffer.from(JSON.stringify(o)), { level: 9 })
   const sBuf = gz(summary)
   writeFileSync(join(OUT, 'summary.json.gz'), sBuf)
+  // r9: freshly computed seasonal factors are written next to summary.json.gz; the workflow copies the file to api/data/demand
+  if (!frozenBlocks) writeFileSync(join(OUT, SEASON_FROZEN_FILE), gzipSync(Buffer.from(JSON.stringify(buildFrozenSeason(seasonKey, frozenOut))), { level: 9 }))
   let hist = 0, histMax = 0
   const byProd = new Map(); out.forEach(s => { (byProd.get(s.product) || byProd.set(s.product, []).get(s.product)).push(s) })
   for (const [key, list] of byProd) {
@@ -795,9 +811,9 @@ async function main() {
     }
     // inStockDays = days when ANY SKU of the product was stocked; eligDays = days it could be bought (stocked or sold, any SKU: the day count of summary.yoy)
     const psd = pIns.get(key), psi = stkIns.get(key)
-    const weeks = [...wk.values()].sort((a, b) => (a.w < b.w ? -1 : 1)).map(x => { const i0 = Math.round((T(x.w) - d0) / DAY); let ins = 0, el = 0; for (let j = 0; j < 7; j++) { const i = i0 + j; if (i < 0 || i >= nDays) continue; if (psd[i]) el++; if (psi[i]) ins++ } return { w: x.w, units: Math.round(x.units), oosDays: x.oosDays, inStockDays: ins, eligDays: el, soldWhileOos: Math.round(x.soldWhileOos), price: x._q ? Math.round(x._rv / x._q) : null } })
+    const weeks = [...wk.values()].sort((a, b) => (a.w < b.w ? -1 : 1)).map(x => { const i0 = Math.round((T(x.w) - d0) / DAY); let ins = 0, el = 0; for (let j = 0; j < 7; j++) { const i = i0 + j; if (i < 0 || i >= nDays) continue; if (psd[i]) el++; if (psi[i]) ins++ } let unk = 0; for (let j = 0; j < 7; j++) { const i = i0 + j; if (i < 0 || (i < nDays && !knownCal[i])) unk++ } return { w: x.w, units: Math.round(x.units), oosDays: x.oosDays, inStockDays: ins, eligDays: el, unkDays: unk, soldWhileOos: Math.round(x.soldWhileOos), price: x._q ? Math.round(x._rv / x._q) : null } })
     const ch = {}, whs = {}; let lg = null
-    for (const s of list) { for (const [c, v] of Object.entries(s.channels90)) ch[c] = (ch[c] || 0) + v; for (const [c, v] of Object.entries(s.stockByWh)) whs[c] = (whs[c] || 0) + v; if (s.lastGrn && (!lg || s.lastGrn > lg.date)) lg = { date: s.lastGrn, qty: s.lastGrnQty } }
+    for (const s of list) { for (const [c, v] of Object.entries(s.channels90)) ch[c] = (ch[c] || 0) + v; for (const [c, v] of Object.entries(s.stockByWh)) whs[c] = (whs[c] || 0) + v; if (s.lastGrn) { if (!lg || s.lastGrn > lg.date) lg = { date: s.lastGrn, qty: s.lastGrnQty || 0 }; else if (s.lastGrn === lg.date) lg.qty += s.lastGrnQty || 0 } }
     const h = { key, weeks, channels90: ch, warehouses: whs, lastGrn: lg, adPushes: (pushByProduct.get(key) || []).slice(0, 6) }
     const b = gz(h); hist += b.length; histMax = Math.max(histMax, b.length)
     writeFileSync(join(OUT, 'history', slugs.get(key) + '.json.gz'), b)

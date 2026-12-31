@@ -4,7 +4,7 @@ import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
 import { cookSummary } from './marginFixture.js'
 import { defaultControls, planAll, planSku, withSkuOverride } from './plan.js'
 import {
-  marketingProducts, productPushState, productToggleSkus, lastPushText,
+  NO_LIFT_TEXT, marketingProducts, productPushState, productToggleSkus, lastPushText,
   monthOptions, seasonFor, projectSku, supportStatus, marketingRows, filterMarketingRows, parseMarketingCsv, exportMarketingCsv, marketingSummary, monthFromKey, rankRows,
 } from './marketing.js'
 
@@ -185,7 +185,7 @@ describe('CSV', () => {
     const entries = { 'ORT-HEEL-PROT': { push: true, adSpend: 1000, uplift: 2 } }
     const csv = exportMarketingCsv(rows(entries), month)
     const head = csv.split('\n')[0]
-    expect(head).toBe('sku,product,month,base_units,push_units,push,ad_spend,uplift,support,stock_plus_inbound')
+    expect(head).toBe('sku,product,month,base_units,push_units,push,ad_spend,uplift,support,stock_plus_inbound,last_push_lift,note')
     expect(head).not.toMatch(/cost|cm1|margin|rev/i)
     const back = parse(csv)
     expect(back.entries['ORT-HEEL-PROT']).toMatchObject({ push: true, adSpend: 1000, uplift: 2 })
@@ -332,5 +332,51 @@ describe('product level (sub-category)', () => {
   })
   it('export has no cost / margin columns', () => {
     expect(exportMarketingCsv(rs, month).split('\n')[0]).not.toMatch(/cost|cm1|cm2|margin/i)
+  })
+})
+
+describe('r9: measured last push beats estimates; lift <= 1.1x is never suggested', () => {
+  const withPush = (id, x, over = {}) => {
+    const lp = x === null ? null : { start: '2026-10-01', end: '2026-10-15', adSpend: 80000, x }
+    const S2 = { ...S, skus: S.skus.map(k => (k.sku === id ? { ...k, lastPush: lp, ...over } : k)) }
+    return { S2, row: marketingRows(S2, plan.rows, { month, today: TODAY, entries: {} }).find(r => r.sku === id), sku: S2.skus.find(k => k.sku === id) }
+  }
+  const ID = 'ORT-HEEL-PROT'   // own on/off uplift 1.8 in the fixture
+  it('uses the measured last push, not the pooled / own on-off estimate', () => {
+    const { row: r } = withPush(ID, 2.2)
+    expect(r.xFrom).toBe('lastpush'); expect(r.x).toBe(2.2); expect(r.estimated).toBe(false); expect(r.estimatedUplift).toBe(false); expect(r.noLift).toBe(false)
+  })
+  it('no measured push -> the old estimate chain still applies', () => {
+    const { row: r } = withPush(ID, null)
+    expect(r.xFrom).toBe('sku'); expect(r.x).toBe(1.8)
+  })
+  it('1.1x or less: not suggested, no extra revenue, with-push = base, clear reason', () => {
+    for (const x of [0.9, 1.0, 1.1]) {
+      const { row: r } = withPush(ID, x)
+      expect(r.noLift).toBe(true); expect(r.list).not.toBe('suggest')
+      expect(r.potentialRev).toBe(0); expect(r.supportedExtraUnits).toBe(0)
+      expect(r.pushUnits).toBeCloseTo(r.baseUnits); expect(r.gainRev).toBeCloseTo(0)
+      expect(r.reasons).toContain(NO_LIFT_TEXT)
+    }
+    expect(withPush(ID, 1.2).row.noLift).toBe(false)
+  })
+  it("excess-stock path never suggests a no-lift SKU", () => {
+    const { row: r } = withPush(ID, 1.0, { slowDead: 'Slow' })
+    expect(r.list).not.toBe('suggest')
+  })
+  it('product shows no-lift, ranked last in All, kept visible; suggested ranking excludes it', () => {
+    const { S2 } = withPush(ID, 0.9)
+    const rs2 = marketingRows(S2, plan.rows, { month, today: TODAY, entries: {} })
+    const all = marketingProducts(rs2, 'all')
+    const p = all.find(q => q.variants.some(v => v.sku === ID))
+    expect(p.noLiftCount).toBeGreaterThan(0)
+    if (p.noLift) expect(all[all.length - 1].key).toBe(p.key)
+    const sug = marketingProducts(rs2.filter(r => r.list === 'suggest'), 'suggest')
+    expect(sug.flatMap(q => q.variants).some(v => v.sku === ID)).toBe(false)
+  })
+  it('CSV carries last_push_lift and the no-lift note', () => {
+    const { row: r } = withPush(ID, 0.9)
+    const lines = exportMarketingCsv([r], month).trim().split('\n')
+    expect(lines[1]).toContain(',0.9,'); expect(lines[1]).toContain(NO_LIFT_TEXT)
   })
 })

@@ -177,7 +177,7 @@ export function VariantBody({ d, ev, skus, inp, vi, compact, cards = false, pane
                 {<div><span className="k">Change</span><span className={r.changePct > 0 ? 'dp-good' : r.changePct < 0 ? 'dp-bad' : 'dp-mut'}>{r.changed && !noCost ? pctSigned(r.changePct) : '–'}</span></div>}
                 {showMa && (noCost ? <div style={{ gridColumn: '1 / -1' }}><CostTag row={sk} /></div> : <div style={{ gridColumn: '1 / -1' }}><span className="k">Margin after</span><MarginAfter r={r} withPct={margin} />{est && <CostTag row={sk} info={false} />}</div>)}
               </div>
-              <div className={`e ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`}><b style={{ fontWeight: 600 }}>Effect: </b>{noCost ? "no margin data: can't check the margin" : effectText(r, margin)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</div>
+              <div className={`e ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`}><b style={{ fontWeight: 600 }}>Effect: </b>{noCost ? "no margin data: can't check the margin" : effectText(r)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</div>
             </div>
           )
         })}
@@ -205,7 +205,7 @@ export function VariantBody({ d, ev, skus, inp, vi, compact, cards = false, pane
                   {<td>{noCost ? <span className="dp-mut">–</span> : <PriceBox r={r} onChange={p => vi.setPrice(key, r.sku, p)} />}</td>}
                   {<td className={r.changePct > 0 ? 'dp-good' : r.changePct < 0 ? 'dp-bad' : 'dp-mut'}>{r.changed && !noCost ? pctSigned(r.changePct) : '–'}</td>}
                   {showMa && <td>{noCost ? <CostTag row={sk} /> : <><MarginAfter r={r} withPct={margin} />{est && <CostTag row={sk} info={false} />}</>}</td>}
-                  {!compact && <td className={`l ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`} style={{ whiteSpace: 'normal', minWidth: 150, lineHeight: 1.3 }}>{noCost ? "no margin data: can't check the margin" : effectText(r, margin)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</td>}
+                  {!compact && <td className={`l ${r.belowFloor ? 'dp-warn' : 'dp-mut'}`} style={{ whiteSpace: 'normal', minWidth: 150, lineHeight: 1.3 }}>{noCost ? "no margin data: can't check the margin" : effectText(r)}{r.belowFloor && !noCost && <Info text={INFO2.vbBelow} />}</td>}
                 </tr>
               )
             })}
@@ -213,7 +213,6 @@ export function VariantBody({ d, ev, skus, inp, vi, compact, cards = false, pane
         </table>
       </div>}
       {compact && !cards && ev.rows.some(r => r.belowFloor || r.note) && <div className="dp-note" style={{ marginTop: 8 }}>{ev.rows.filter(r => r.belowFloor || r.note).map(r => `${variantLabel(r)}: ${skuOf(r.sku).ml == null ? "no margin data: can't check the margin" : effectText(r)}`).join(' · ')}</div>}
-      {!margin && !showMa && <div className="dp-note" style={{ marginTop: 10 }}>No price suggestions are shown for your access. The stock and cover figures above still apply. <Info text={INFO2.vbNeedsPnl} /></div>}
       {<div className="dp-vsl">
         <div><label>Switch share (colour → colour)<Info text={INFO2.vbShare} /></label>
           <input type="range" min={0} max={60} step={1} value={Math.round(inp.switchShare * 100)} aria-label="Switch share" onChange={e => vi.set(key, { switchShare: Number(e.target.value) / 100 })} />
@@ -338,7 +337,6 @@ export function PhoneVariantSheet({ d, ev, skus, vi, onClose, availability, slow
             <div className="bt"><button type="button" className="dp-btn pri" onClick={exportList}>Export price list</button><button type="button" className="dp-btn" onClick={() => vi.reset(key)}>Reset</button></div>
           </div>
         )}
-        {!margin && !showMa && <div className="dp-note" style={{ marginTop: 8 }}>No price suggestions are shown for your access. <Info text={INFO2.vbNeedsPnl} /></div>}
       </div>
     </div>, document.body)
 }

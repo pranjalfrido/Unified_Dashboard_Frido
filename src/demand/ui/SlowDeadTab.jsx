@@ -123,10 +123,8 @@ export default function SlowDeadTab({ d, phone }) {
           <CardList rows={shownProds} keyOf={x => x.p.key} empty={view.prods.length ? 'No product matches your search.' : 'No slow or dead stock in this view.'}
             render={({ p, pr }) => {
               const units = pr.reduce((a, r) => a + r.units, 0)
-              const doi = pr.map(r => r.doi).filter(x => x != null)
-              const lastSale = pr.map(r => r.lastSale).filter(Boolean).sort().pop()
               return <ProductCard name={cleanName(p.name)} meta={`${p.category} · ${pr.length} slow/dead variant${pr.length > 1 ? 's' : ''}`} chip={pill(p.kind)} onOpen={() => d.openProduct(p.key)}
-                boxes={[['Stock', `${n0(units)} units`], ['Cover', doi.length ? coverText({ coverDays: Math.min(...doi), stock: units }) : '–'], ['Last sale', lastSale ? dateShort(lastSale) : '–']]} />
+                boxes={[['Stock', `${n0(units)} units`], ['Cover', p.coverDays != null ? coverText({ coverDays: p.coverDays, stock: units }) : '–'], ['Last sale', p.lastSale ? dateShort(p.lastSale) : '–']]} />
             }} />
         ) : shownProds.length ? (
           <div className="dp-sd" role="table">
@@ -137,8 +135,6 @@ export default function SlowDeadTab({ d, phone }) {
               const priced = pr.filter(r => r.clearance?.price != null && !r.clearance.belowFloor)
               const pu = priced.reduce((a, r) => a + r.units, 0)
               const avgDisc = pu ? priced.reduce((a, r) => a + r.units * (r.clearance.price / (r.priceNow || r.clearance.price) - 1), 0) / pu : null
-              const doi = pr.map(r => r.doi).filter(x => x != null)
-              const lastSale = pr.map(r => r.lastSale).filter(Boolean).sort().pop()
               const nBelow = pr.filter(r => r.clearance?.belowFloor).length
               const title = (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -151,8 +147,8 @@ export default function SlowDeadTab({ d, phone }) {
                   <div className={`r p${isOpen ? ' on' : ''}`} style={{ gridTemplateColumns: cols }} onClick={() => toggle(p.key)}>
                     {title}<span>{pill(p.kind)}</span><span className="n">{n0(units)}</span>
                     {!phone && <>
-                      <span className="n">{doi.length ? coverText({ coverDays: Math.min(...doi), stock: units }) : '–'}</span>
-                      <span className="n">{lastSale ? dateShort(lastSale) : '–'}</span>
+                      <span className="n">{p.coverDays != null ? coverText({ coverDays: p.coverDays, stock: units }) : '–'}</span>
+                      <span className="n">{p.lastSale ? dateShort(p.lastSale) : '–'}</span>
                       <span className="n">{p.lastGrn ? dateShort(p.lastGrn) : '–'}</span>
                       {margin && <span className="n">{avgDisc != null ? <b>{pctSigned(avgDisc)} <span className="dp-mut" style={{ fontWeight: 400 }}>avg</span></b> : nBelow ? <span className="dp-warn">Below floor</span> : '–'}</span>}
                       <span className="dp-mut t" title={nBelow && margin ? `${nBelow} below floor` : 'all variants'}>{nBelow && margin ? `${nBelow} below floor` : 'all variants'}</span></>}

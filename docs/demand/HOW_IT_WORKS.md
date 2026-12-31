@@ -7,8 +7,8 @@ The page has two parts. A nightly job (generate-demand-plan) reads sales, stock,
 ## 1. Which sales count as demand
 
 - Demand = units sold through D2C, Amazon, Flipkart, Quick commerce, Marketplace and EBO (our own retail stores; added 31 Dec 2026). B2B / offline sales and International are shown separately and not counted as demand.
-- Sales history starts 12 Feb 2022. Daily stock history starts 3 May 2024. Before that date we do not know the stock, so those days are assumed in stock (used for seasonality only).
-- Not-for-sale items (spare parts, covers, refills, raw material, some bags) are left out of ordering, ranking and totals.
+- Sales history starts 12 Feb 2022. Daily stock history starts 20 Oct 2026 (the first day of Inventory Health's Historical inventory). Before that date, and on days that table has no rows for (29-30 Nov 2026), the stock status is UNKNOWN: it is neither in stock nor out of stock (section 2).
+- Not-for-sale items (spare parts, spare / replacement covers, refills, raw material, some bags) are left out of ordering, ranking and totals.
 
 ## 2. Day types: what is left out of every average
 
@@ -16,14 +16,16 @@ Each day of a SKU, from its first sale, is one of:
 
 | Day type | Rule | Used in rates? |
 |---|---|---|
-| In stock | Stock above zero | Yes |
+| In stock | Known stock above zero | Yes |
 | Sold out of stock | No stock but units were still ordered (pre-orders) | Yes, counted as demand on the order date |
-| Out of stock | No stock and no orders | No, left out of every average |
+| Out of stock | Known no stock and no orders | No, left out of every average |
+| Unknown stock, with a sale | Before 20 Oct 2026, or a day without stock data; units were sold | Yes (a sale proves it could be bought); never counted as sold out of stock, no backlog inferred |
+| Unknown stock, no sale | Same, nothing sold | No: not zero demand and not a stock-out, left out of every average |
 | Sale-event day | Falls inside a marketplace or festive sale window (list below) | Left out of Now, Normal and Best. Kept for seasonality |
 
 Sale windows (src/config/demandSaleWindows.js, proposed dates, rounded to whole days): Republic Day sale (13-19 Jan, 2025 and 2026), Prime Day (20-21 Jul 2024; 12-14 Jul 2025; 11-13 Jul 2026), Independence Day sale (4-15 Aug 2024; 6-15 Aug 2025 and 2026), Festive sale / GIF / Big Billion (27 Sep-6 Oct 2024; 23 Sep-5 Oct 2025; 25 Sep-4 Oct 2026), Diwali (28 Oct-3 Nov 2024; 15-23 Oct 2025; 1-10 Nov 2026), Black Friday / Cyber Monday (25 Nov-2 Dec 2024; 24 Nov-1 Dec 2025; 23-30 Nov 2026), Year-end sale (24-31 Dec 2026). Category team to confirm the dates.
 
-The "eligible days" used below are in-stock days plus sold-out-of-stock days.
+The "eligible days" used below are known in-stock days, sold-out-of-stock days and unknown-stock days with a sale. Because unknown days without a sale are dropped, rates built mostly from the period before 20 Oct 2026 are per selling day (a slow SKU looks faster there than it is). The planner, YoY and seasonality ⓘ texts say "stock data from 20 Oct 2026".
 
 ## 3. The five rates (units per day)
 
@@ -161,17 +163,19 @@ ONE method everywhere (30 Dec 2026, rewritten in round 5). Method, a worked exam
 - Per SKU, `yoy12` is the same method on one SKU (null when it does not qualify in both windows). `growth.byCategory[cat].yoyLfl / yoyTotal / yoyMixChanged` and `seasonalityYoY[cat]` (= 1 + Total) are copies of `summary.yoy.byCategory`.
 - **Last 30 days / last quarter** use the SAME method on a 30 (90) day window against the same days ending 365 days earlier (so lfl and Total are tied there too); results are in `growth.likeForLike`, `growth.total`, `growth.byCategory` and `growth.byProduct["Cat::Sub"] = { likeForLike30, total30, likeForLikeQ, totalQ }` (the product deep-dive reads `growth.byProduct`).
 - **Average monthly growth (12m)** (growth tile) = average of the last 12 month-on-month like-for-like changes (12 blocks of 30 days, each against the one before; same method). **In-stock share (90 days)** = in-stock days / 90 across selling SKUs.
-- **Left out**: not-for-sale SKUs and the categories in `TRENDS_EXCLUDE_CATEGORIES` (Spare Parts, Covers; src/config/metricTargets.js) are not in any demand total or Trends row.
+- **Left out**: not-for-sale SKUs (spare parts and spare / replacement covers: `isNonPushable` in src/config/metricTargets.js, a per-SKU rule) and the category in `TRENDS_EXCLUDE_CATEGORIES` (Spare Parts) are not in any demand total or Trends row. r9 (31 Dec): the category "Covers" is no longer excluded as a whole, so covers sold as products (Mattress Protector, ...) stay in demand; the SKU lists are in DATA_CHECK.md "r9 - covers".
 - **Units sold YoY and Revenue YoY (gross)** are NOT demand figures: `summary.salesYoY` = units (`SUM(ItemQty)`) and gross revenue inc GST (`SUM(SellingPrice_Inc_GST)`), all channels, all order statuses, order date, International in rupees, from the same base query as the Sales tab (`buildQuery` in api/_bq.js; nightly query `salespage`, about 0.8 GB). They equal the Sales page for the same dates and count every category (including Spare Parts and Covers). Per category, product and SKU (`bySku[sku] = [unitsThis, unitsLast, revThis, revLast]`).
 - Per-SKU year-on-year used in lifecycle and the fast-growing lists (`yoy30`, `yoyQ`) = units per eligible, non-sale day now vs a year earlier (30 or 90 days, needs 10+ days in each); unchanged.
 
 ## 16. Seasonality
 
-- For each category and calendar month: the SUM over its SKUs of (SKU units that month / SKU active days that month), where active = on sale (from the first sale) and in stock or sold (days before 3 May 2024 are assumed in stock). A SKU-month needs at least 7 active days. Only complete months count, and the category needs at least 18 of them (the category "Others" is skipped).
+- **Frozen monthly (r9, 31 Dec)**: the factors (`seasonality`, `seasonMonths`, `seasonalityYoY`, `seasonalityByProduct`, `productHistory`, for All and for each Source) are stored in `api/data/demand/seasonality-frozen.json.gz` with a `frozenFor: 'YYYY-MM'` stamp (the month of the data). The nightly run reuses them while the as-of month equals the stamp, so planner numbers do not move day to day; the first run of a new month (the run whose data reaches the 1st) recomputes everything and rewrites the file; `--refreeze` forces it. `summary.seasonFrozenFor` shows the month. The workflow copies the file next to the other payload files.
+
+- For each category and calendar month: the SUM over its SKUs of (SKU units that month / SKU active days that month), where active = on sale (from the first sale) and known in stock or sold; before 20 Oct 2026 (and on gap days) only days with a sale are active. A SKU-month needs at least 7 active days. Only complete months count, and the category needs at least 18 of them (the category "Others" is skipped).
 - Each month's value is divided by the average of the 13 months around it (6 each side; at the start and end of the history the window is moved inwards instead of dropping those months, so a category with 18-23 months still gets a pattern; the old rule needed 24 months and left Orthotics, launched Feb 2025, with "no pattern yet"). The ratios of the same calendar month across years are averaged, then scaled so the 12 months average 1.00, and kept between 0.40 and 2.50.
 - A pattern built on under 36 months of history (Orthotics 22, Footwear 26, Ergo Furniture 25) is tagged "indicative · N months of history" in Trends (`seasonMonths`, `productHistory[p].monthsInStock`): each calendar month has been seen only once or twice and a launch ramp can look like seasonality.
 - 1.00 = an average month; 1.30 = 30% above average. Stock-outs do not hide peaks because only on-sale, in-stock days are used. Sale-event days are NOT removed here (they are part of the seasonal pattern).
-- Months used: from May 2024 (first stock history) to the last complete month before the data date; the page prints the exact range under the heatmap.
+- Months used: from May 2024 (first month of the per-day sales arrays; older months use sale days) to the last complete month before the data date; the page prints the exact range under the heatmap.
 - "Seasonal" lifecycle needs a busiest / quietest month ratio of 1.5 or more.
 - **Per product (sub-category)**: `seasonalityByProduct["Cat::Sub"]` = 12 indices, the same method on the product's SKU rates summed (`seasonalityIndex`, a SKU-month with at least 7 active days counts). A product needs at least **18 such complete months** (`productHistory[p].monthsInStock`); below that there is no entry and the page shows the category pattern, labelled. Indices are 2 decimals.
 - **12-month trend per product**: `trend12ByProduct["Cat::Sub"]` = the product's Total YoY from section 15 (only for products with an own seasonality entry). The Trends table no longer has a separate 12-mo column (it equalled the Demand YoY total).
@@ -185,7 +189,7 @@ A product is listed when it has 2+ selling variants and:
 
 Suggested price (fast variant): if cover is under 14 days, raise the price just enough to stretch cover to 14 days using the demand response, capped at +15% and never above MRP. Not raised when out of stock ("restock first"). Slow variant: the clearance discount that would clear the stock in 90 days (below).
 
-Guard rails: CM1 after the change must stay at or above the CM1 floor (default 25%) on any discount; CM2 (after ads) must be 0 or more, always; rises are capped at +15%; no change for not-for-sale SKUs, variants already discounted over 30%, products in a live sale event, or SKUs with no cost. If the floors do not allow clearing, the row says "Below floor: liquidate via B2B or marketplace deal" and no loss-making price is shown. CM1 / CM2 need P&L access; without it no prices are suggested.
+Guard rails: CM1 after the change must stay at or above the CM1 floor (default 25%) on any discount; CM2 (after ads) must be 0 or more, always; rises are capped at +15%; no change for not-for-sale SKUs, variants already discounted over 30%, products in a live sale event, or SKUs with no cost. If the floors do not allow clearing, the row says "Below floor: liquidate via B2B or marketplace deal" and no loss-making price is shown. Price suggestions are shown to everyone; only P&L users also see the CM1 % next to the margin badge.
 
 Demand response: units change with price by the product's own price elasticity (from 3+ clear past price steps) else -1.2 ("estimated"): new rate = old rate x (new price / old price) ^ elasticity. 25% (adjustable) of a fast variant's demand is assumed to move to cheaper slow variants of the same size, split by their stock.
 
@@ -205,8 +209,8 @@ At product level the page shows the product name. At SKU level it shows "SKU cod
 
 - **Base units** = forecast rate × days in the month × that month's seasonality index (the category's index for that calendar month).
 - **With-push units** = base units × the SKU's push uplift.
-- **Push uplift (×)**: measured over the last 12 months on days the SKU was in stock and not in a sale window. Push day = the sub-category's daily ad spend was at or above its threshold (the median of its days with spend); other in-stock days = no push. Uplift = average units per day on push days ÷ on other days (a measured uplift is kept between 0.5× and 5×, and needs at least 30 comparable days with a push and 30 without, else it is not measured). Ad spend is tracked per sub-category (single-product campaigns), so every SKU in a sub-category shares the same threshold and only its own sales differ. A SKU whose "own" result rests on exactly the same push/other days as its sub-category's pooled result (same day counts) is treated as the pool, i.e. an estimate. Fallback order: the SKU's own measured uplift → the sub-category's pooled uplift (all its SKUs together; this is an ESTIMATE and is capped at 2.5×) → 1.5× default. Anything other than the SKU's own measurement is tagged "estimated uplift" in the lists and the ranking. If marketing types an expected uplift, that is used instead ("your input").
-- **Last push result** = units per day during the SKU's last ad push window ÷ units per day over the 28 in-stock non-sale days before it (blank when either side has fewer than 7 days).
+- **Push uplift (×)**: measured over the last 12 months on days the SKU was in stock and not in a sale window. Push day = the sub-category's daily ad spend was at or above its threshold (the median of its days with spend); other in-stock days = no push. Uplift = average units per day on push days ÷ on other days (a measured uplift is kept between 0.5× and 5×, and needs at least 30 comparable days with a push and 30 without, else it is not measured). Ad spend is tracked per sub-category (single-product campaigns), so every SKU in a sub-category shares the same threshold and only its own sales differ. A SKU whose "own" result rests on exactly the same push/other days as its sub-category's pooled result (same day counts) is treated as the pool, i.e. an estimate. r9 (31 Dec): a MEASURED past push (the "Last push result" below) always wins. Fallback order: the SKU's measured last push → the SKU's own measured on/off uplift → the sub-category's pooled uplift (all its SKUs together; this is an ESTIMATE and is capped at 2.5×) → 1.5× default. Anything other than the SKU's own measurement is tagged "estimated uplift" in the lists and the ranking. If marketing types an expected uplift, that is used instead ("your input").
+- **Last push result** = units per day during the SKU's last ad push window ÷ units per day over the 28 in-stock non-sale days before it (blank when either side has fewer than 7 days). r9: this measured result is the uplift used for that SKU. If it is 1.1× or less, the card shows "Last push didn't lift sales": the SKU is never suggested (not even as excess stock), with-push = base units, no extra revenue is counted for it, it is ranked last in the All view and the CSV export carries `last_push_lift` and a note. The estimated (pooled, capped 2.5×) uplift is only used when the SKU has no measured push.
 - **Revenue** = units × the SKU's average selling price (base and with-push).
 - **Stock + inbound** = max(0, stock + putaway − backlog) + open PO quantity whose arrival date (ETA) is on or before the end of the month. A PO with no ETA is not counted; a suspect PO is never counted.
 - **Can support push**: *Yes* when stock + inbound ≥ with-push units. *Partly* when it covers the base units but not the push (shows the date it runs out: month start + supply ÷ push units per day). *No* when it does not even cover base units, backlog is at or above stock, or the item is not for sale. Stock sold between today and the month start is not subtracted.
@@ -228,8 +232,10 @@ At product level the page shows the product name. At SKU level it shows "SKU cod
 4. Forecast range: the app uses 10%-50% width, the nightly file uses 15%-60%; which one the deep-dive shows was not traced.
 5. The sale-window dates are proposed and unreviewed.
 
-## Stock history is read incrementally (so the nightly build stays far below 3 GB per query)
+## Stock history = Inventory Health's Historical inventory (r9, 31 Dec 2026)
 
-The daily stock history since 3 May 2024 used to be read in full every night (2.8 GB and growing about 0.13 GB a month, which would have reached the 3 GB limit around February 2027). Now the in-stock runs of every SKU up to the end of a full month are kept in `api/data/demand/stock-runs-base.json.gz` (about 50 KB, built once from the same query, no new BigQuery tables). Each night only the days after that month end are read (about 0.35 GB today) and joined to the base. The result is identical to the full read: in-stock days and first-snapshot dates match for all 3,456 SKUs (checked against a real read of the recent days).
+The generator no longer reads `production.historical_inventory_till_date_UC` for the stock history (that was 2.8 GB and the committed `stock-runs-base.json.gz` base). It reads `production.inventory_daily_page`, the table behind Inventory Health > Historical inventory (`api/_inventoryHistory.js`): a SKU is in stock on a day when SUM(rtd + raw + raw_blocked) over its facility rows is above zero. Query size about 0.04 GB; no base file, no incremental logic. `stock-runs-base.json.gz` and `scripts/stockRunsPure.mjs` are retired (the file stays in the repository, unused).
 
-When the base is more than 35 days old, the generator moves it to the end of the last complete month and writes the new file next to `summary.json.gz`; the nightly workflow copies it into the repository. The recent-days query then never covers more than about two months (roughly 0.4 to 0.6 GB). `node scripts/generate-demand-plan.mjs --rebuild-stock-base` does the full read once and rebuilds the base (about 2.8 GB, under the 3 GB cap).
+The table starts on 20 Oct 2026 (`STOCK_HISTORY_START`, checked against the table's first day every run) and has no rows on 29-30 Nov 2026. Every other day is UNKNOWN stock (section 2). Details, 5-SKU check and before / after numbers: docs/demand/DATA_CHECK.md, section "r9 - stock history from Historical inventory".
+
+Current stock (`stock`, `putaway`, `openPo`, stock by warehouse) still comes from `historical_inventory_till_date_UC` (`SQL_NOW`); aligning it with the page is a separate step.

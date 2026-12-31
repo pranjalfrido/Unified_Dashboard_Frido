@@ -1,11 +1,20 @@
 // Slow & dead stock roll-up. The generator supplies sku.slowDead ('Slow'|'Dead'|null) using the SAME rules as Inventory Health
-// (dead = stock, no sale in 90 days, not a new launch; slow = Health's 'Excess' DOI band): nothing is redefined here, we only roll up.
+// (r9: dead = stock and no sale in 90 days, nothing else; slow = cover above 45 days, never Dead if it sold in the last 90 days): nothing is redefined here, we only roll up.
+// Product row = sub-category: status, cover and last sale are all derived from the same variants (see productStatus / productCover below).
 import { clearancePrice } from './variants.js'
 import { RULES } from './rules.js'
 
 // Product level = sub-category, never the item-master name.
 export const subName = s => s.subCategory || String(s.product || '').split('::').pop() || s.name
 const maxDate = (a, b) => (!a ? b : !b ? a : a > b ? a : b)
+// Daily sales used for cover: payload rate30 (30-day sales per day, the rate the slow / dead class uses); older payloads: back out of doi (doi = floor(stock / rate30), or the stock count when nothing sold).
+export const rate30Of = s => {
+  if (s.rate30 != null) return s.rate30
+  const stock = s.stock || 0
+  if (!(stock > 0) || s.doi == null || !(s.doi > 0)) return 0
+  if (Math.round(stock) === s.doi && !(s.lastSaleDays != null && s.lastSaleDays <= 30)) return 0
+  return stock / (s.doi + 0.5)
+}
 
 export function slowDeadRollup(skus, { cm1Floor = RULES.cm1Floor, targetDays = RULES.clearTargetDays, variantTriggered = null } = {}) {
   const totals = {
@@ -25,20 +34,38 @@ export function slowDeadRollup(skus, { cm1Floor = RULES.cm1Floor, targetDays = R
     const handled = !!variantTriggered?.has?.(s.product)
     rows.push({
       sku: s.sku, product: s.product, name: subName(s), category: s.category, size: s.size ?? null, colour: s.colour ?? null,
-      kind: s.slowDead, units, cost, lastSale: s.lastSale ?? null, lastSaleDays: s.lastSaleDays ?? null, lastGrn: s.lastGrn ?? null, doi: s.doi ?? null,
+      kind: s.slowDead, units, cost, lastSale: s.lastSale ?? null, lastSaleDays: s.lastSaleDays ?? null, lastGrn: s.lastGrn ?? null, doi: s.doi ?? null, rate30: rate30Of(s),
       clearance: clearancePrice(s, { cm1Floor, targetDays }), priceNow: s.priceNow ?? s.asp ?? null, handledInVariantBalance: handled,
     })
   }
   const map = new Map()
+  // last sale of the WHOLE product (every variant, also the ones with no stock) so a product never shows Dead next to a recent sale
+  const soldBy = new Map()
+  for (const s of skus || []) {
+    if (s.notForSale) continue
+    const o = soldBy.get(s.product) || { lastSale: null, lastSaleDays: null }
+    o.lastSale = maxDate(o.lastSale, s.lastSale ?? null)
+    if (s.lastSaleDays != null) o.lastSaleDays = o.lastSaleDays == null ? s.lastSaleDays : Math.min(o.lastSaleDays, s.lastSaleDays)
+    soldBy.set(s.product, o)
+  }
   for (const r of rows) {
     let p = map.get(r.product)
-    if (!p) { p = { key: r.product, name: r.name, category: r.category, units: 0, cost: 0, costMissing: 0, deadUnits: 0, slowUnits: 0, lastSale: null, lastGrn: null, rows: [] }; map.set(r.product, p) }
+    if (!p) { p = { key: r.product, name: r.name, category: r.category, units: 0, cost: 0, costMissing: 0, deadUnits: 0, slowUnits: 0, deadSkus: 0, slowSkus: 0, rate30: 0, lastSale: null, lastSaleDays: null, lastGrn: null, rows: [] }; map.set(r.product, p) }
     p.units += r.units; if (r.cost == null) p.costMissing++; else p.cost += r.cost
-    if (r.kind === 'Dead') p.deadUnits += r.units; else p.slowUnits += r.units
-    p.lastSale = maxDate(p.lastSale, r.lastSale); p.lastGrn = maxDate(p.lastGrn, r.lastGrn)
+    if (r.kind === 'Dead') { p.deadUnits += r.units; p.deadSkus++ } else { p.slowUnits += r.units; p.slowSkus++ }
+    p.rate30 += r.rate30 || 0
+    p.lastGrn = maxDate(p.lastGrn, r.lastGrn)
     p.rows.push(r)
   }
-  const products = [...map.values()].map(p => ({ ...p, kind: p.deadUnits >= p.slowUnits ? 'Dead' : 'Slow' })).sort((a, b) => b.cost - a.cost)
+  const products = [...map.values()].map(p => {
+    const sold = soldBy.get(p.key) || {}
+    const lastSale = sold.lastSale ?? null, lastSaleDays = sold.lastSaleDays ?? null
+    // Product status: Dead only when every listed variant is Dead AND nothing in the product sold in the last 90 days; otherwise Slow.
+    const kind = p.slowSkus === 0 && (lastSaleDays == null || lastSaleDays > 90) ? 'Dead' : 'Slow'
+    // Product cover = listed stock / listed 30-day sales per day (the same rate the class uses); null = no sales.
+    const coverDays = p.rate30 > 0 ? p.units / p.rate30 : null
+    return { ...p, kind, lastSale, lastSaleDays, coverDays }
+  }).sort((a, b) => b.cost - a.cost)
   rows.sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))
   return { products, rows, totals }
 }

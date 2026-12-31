@@ -7,7 +7,7 @@ Inventory › Demand planning shows, for every SKU and product, what we will sel
 - **Order planner** — one row per product (expand for SKUs): rate, cover, order-by date, order quantity (click it for the working) and ₹ at cost. Sorted by ₹ lost in the gap.
 - **Critical & watch** — products that run out before a new order can arrive, the order-by calendar by week, and SKUs that stock out before their inbound PO lands.
 - **Supply vs demand** — two lists: SKUs held back by stock (for the supply team) and SKUs in stock but selling below normal (for marketing).
-- **Trends & seasonality** — seasonality by month, units / revenue growth (same as the Sales page) and stock-out-adjusted demand growth vs last year, by Category, Product or SKU. Spare Parts and Covers are not shown.
+- **Trends & seasonality** — seasonality by month, units / revenue growth (same as the Sales page) and stock-out-adjusted demand growth vs last year, by Category, Product or SKU. Spare Parts and spare / replacement covers (not for sale) are not shown; covers sold as products are.
 - **Variant balance** — products where the variants people buy are out or low while other variants hold big stock; suggested price moves (with margin access).
 - **Slow & dead stock** — stock that has stopped moving, with clearance options.
 - **Marketing plan** — next month's SKU projection with and without an ad push, whether stock supports it, and where marketing records Push / No push (session + CSV for now).

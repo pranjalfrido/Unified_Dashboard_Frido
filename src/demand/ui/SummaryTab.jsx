@@ -1,6 +1,7 @@
 // View 1: Summary (management). KPIs, health matrix, top critical products, why sales are below normal.
 import { useMemo, useState } from 'react'
 import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogText, skuLabel } from '../index.js'
+import { stockNote } from './diveHelpers.js'
 import { Card, Kpi, TableSearch, ProductLink, SourceChip, cleanName, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
 import { KPI_INFO } from './infoText.js'
 import { searchFilter, productFields } from './plannerModel.js'
@@ -13,6 +14,13 @@ const BOX = { critical: ['#fbeceb', '#b5483b'], watch: ['#fbf1e1', '#b4590f'], h
 const TO_ORDER_INFO = 'Order quantity for every SKU whose status is Critical, Overdue or Order now. Order qty = rate x (lead time + review + safety days) - available, rounded up to the carton.'
 const OVERSTOCK_INFO = 'Units above the cover limit (180 days for imports, 120 for others), for SKUs over that limit.'
 const HINT = { critical: 'falling cover · rising demand', watch: 'low cover · steady demand', healthy: 'cover in range', fallenStar: 'in stock · demand dropped >40%', stable: 'steady demand · good cover', overstock: '>180 days cover' }
+
+// "To order now" valued at current selling price (asp), never cost. Same SKU set as summaryKpis().toOrderNow.
+// eslint-disable-next-line react-refresh/only-export-components
+export function orderNowSalesValue(rows) {
+  return (rows || []).filter(r => !r.notForSale && (r.status === 'Critical' || r.status === 'Overdue' || r.status === 'Order now') && r.orderQty > 0)
+    .reduce((a, r) => a + (r.orderQty || 0) * (r.asp ?? r.priceNow ?? 0), 0)
+}
 
 function WhyBar({ label, sub, v, max, color }) {
   return (
@@ -46,6 +54,8 @@ export default function SummaryTab({ d, phone, marketing }) {
   const pctSigned = x => (x == null ? 'n/a' : `${x >= 0 ? '+' : ''}${pctText(x)}`)
   const lfl = gb.likeForLike.lastQuarter ?? k.forecast90.growthLikeForLike ?? null
   const tot = gb.total.lastQuarter ?? k.forecast90.growthTotal ?? null
+  const margin = !!d.access?.margin
+  const orderNowValue = useMemo(() => (margin ? orderNowSalesValue(plan.rows) : null), [plan, margin])
   const poSuspectN = useMemo(() => plan.rows.filter(r => r.poSuspect && !r.notForSale).length, [plan])
   const mk = marketing ?? d.marketing ?? d.controls?.marketing
   const ms = useMemo(() => {
@@ -59,8 +69,8 @@ export default function SummaryTab({ d, phone, marketing }) {
       <div className="dp-kpis">
         <Kpi tone="bad" label="Critical now" value={phone ? n0(k.criticalCount) : `${n0(k.criticalCount)} products`} sub="A/B items that run out before a new order can arrive" hint="products that run out before new stock can arrive" info={KPI_INFO.criticalNow} onClick={() => open('critical')} />
         <Kpi tone="bad" label={phone ? '₹ lost in gap' : '₹ lost in stock-out gap'} value={inrShort(k.gapLossTotal)} sub={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk in 30 d`} hint="sales missed while out of stock, if ordered today" info={KPI_INFO.overdue} />
-        <Kpi label="Lost to stock-outs · last 90 days" value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" hint="sales missed in the last 90 days while out of stock" info={KPI_INFO.lost90} />
-        <Kpi tone="warn" label="To order now" value={`${n0(k.toOrderNow.units)} units`} sub={`${n0(k.toOrderNow.skus)} SKUs to order now`} hint={`${n0(k.toOrderNow.skus)} SKUs to order now`} info={phone ? TO_ORDER_INFO : KPI_INFO.toOrderNow} />
+        <Kpi label="Lost to stock-outs · last 90 days" value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" hint="sales missed in the last 90 days while out of stock" info={KPI_INFO.lost90 + stockNote(summary, 'lost')} />
+        <Kpi tone="warn" label="To order now" value={margin ? `${inrShort(orderNowValue)} (est.)` : `${n0(k.toOrderNow.units)} units`} sub={margin ? `${n0(k.toOrderNow.units)} units · ${n0(k.toOrderNow.skus)} SKUs · est. sales value` : `${n0(k.toOrderNow.skus)} SKUs to order now`} hint={margin ? `${n0(k.toOrderNow.units)} units across ${n0(k.toOrderNow.skus)} SKUs, valued at current selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} info={phone ? TO_ORDER_INFO : KPI_INFO.toOrderNow} />
         <Kpi label="Overstock" value={`${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days of cover`} hint={`${n0(k.overstock.count)} SKUs with more than 180 days of stock`} info={phone ? OVERSTOCK_INFO : KPI_INFO.overstock} />
         <Kpi tone="good" label="Forecast · next 90 days" value={inrShort(k.forecast90.revenue)} hint={`Like-for-like ${pctSigned(lfl)} · total ${pctSigned(tot)} vs last year`} sub={<>Like-for-like {pctSigned(lfl)} · Total {pctSigned(tot)}<Info text={`${KPI_INFO.growth}${gb.note ? ` ${gb.note}` : ''}`} label="About growth" /><br />vs same quarter last year</>} info={phone ? `${KPI_INFO.forecast90} ${KPI_INFO.growth}` : KPI_INFO.forecast90} />
       </div>

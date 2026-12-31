@@ -45,7 +45,7 @@ export const COL_INFO = {
   lifecycle: 'Dormant: no sale 90+ days. New: first sale under 90 days ago. Fallen star: in stock, 40%+ below normal. Declining: 25%+ below normal or last year. Growing: 20%+ above normal. Stable: within 15%. Seasonal: busiest month 1.5x the quietest.',
   now: RATE_INFO.now, normal: RATE_INFO.normal, best: RATE_INFO.best, forecast: RATE_INFO.forecast, planningRate: RATE_INFO.planning,
   targetDoi: 'Days of cover we aim to hold = lead time + review period + safety days (or a fixed number if you set one).',
-  cover: 'Days the stock on hand lasts at the planning rate: (stock + putaway) / planning rate. Never below 0: if the backlog is bigger than stock it shows 0 d plus the backlog in days.',
+  cover: 'Days the stock on hand lasts at the planning rate: (stock + putaway - backlog) / planning rate, the same number as the run-out date. Never below 0: if the backlog is bigger than stock it shows 0 d plus the backlog in days. For a product: all its variants together.',
   gap: 'Stock-out gap: days without stock if you place the order today (it arrives after the lead time). 0 = stock lasts until the order arrives. Overdue = even if you order today the stock runs out before it arrives.',
   gapLoss: 'Rate x gap days x selling price. What the gap costs in sales if you order today.',
   estimate: 'Estimate: cost comes from the July rate card or the last PO price plus the direct-expense band, not the final Tally cost.',
@@ -56,7 +56,7 @@ export const COL_INFO = {
   stock: 'Units in live warehouses.',
   atRisk: 'Forecast x days without stock before arrival x selling price, next 30 days.',
   availability: 'Share of the product\'s Normal demand that sits in variants with cover over 7 days. Under 50% with stock > 0 = effectively out of stock.',
-  runsOut: 'Today + (stock - backlog) / planning rate.',
+  runsOut: 'Today + cover days: (stock + putaway - backlog) / planning rate. For a product: all its variants together.',
   lastPush: 'The most recent ad push window found in history, with its ad spend.',
 }
 export const CONTROL_INFO = {

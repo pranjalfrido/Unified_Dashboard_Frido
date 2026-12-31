@@ -5,7 +5,8 @@ import { exportCSV } from '../../utils.js'
 import { cleanName, TableSearch, Card, Kpi, Info, Sheet, SkelCard, useLazyCompute, n0, inrShort } from './kit.jsx'
 import { MK_INFO, MK_NOTE_SAVE, MK_NOTE_VIEW } from './marketingInfo.js'
 import { searchActive } from '../search.js'
-import { LISTS, filterMk, inList, kpisOf, normMonths, marketingControls, unitsShort, productLastPush, supportWord, runOutWarning, variantRowLabel, SupportPill, UpliftCell, xText, PushToggle, ProductPush, PushReadOnly, NumIn, ReportPanel, ListTag, H, TOP_N, lastPushLift, searchProducts, searchVariants } from './marketingUi.jsx'
+import { LISTS, filterMk, inList, kpisOf, normMonths, marketingControls, unitsShort, productLastPush, supportWord, runOutWarning, variantRowLabel, SupportPill, UpliftCell, xText, PushToggle, ProductPush, PushReadOnly, NumIn, ReportPanel, ListTag, H, TOP_N, lastPushLift, searchProducts, searchVariants, NoLiftTag } from './marketingUi.jsx'
+import { NO_LIFT_TEXT } from '../marketing.js'
 
 const CSS = `
 .dp-chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -246,9 +247,10 @@ export default function MarketingPlanTab({ d, phone }) {
                     {st === 'mixed' && <div className="dp-mut" style={{ fontSize: 11 }}>Some SKUs are set to push, some are not. Open the SKUs to change one.</div>}
                     <div className="mkp-g3">
                       <div><em>Units: normal → push</em><b>{unitsShort(p.baseUnits)} → {unitsShort(p.pushUnits)}</b></div>
-                      <div><em>Extra revenue</em><b className="dp-good">{inrShort(gain)}</b></div>
+                      <div><em>Extra revenue</em>{p.noLift ? <b className="dp-mut">–</b> : <b className="dp-good">{inrShort(gain)}</b>}</div>
                       <div><em>Stock enough?<Info text={MK_INFO.support} label="About stock enough" /></em><b className={p.support?.status === 'yes' ? 'dp-good' : p.support?.status === 'no' ? 'dp-bad' : ''} style={p.support?.status === 'partly' ? { color: '#a8602f' } : undefined}>{supportWord(p.support)}</b></div>
                     </div>
+                    {p.noLiftCount > 0 && <div><NoLiftTag text={p.noLift ? undefined : `${NO_LIFT_TEXT} · ${p.noLiftCount} of ${p.count} SKUs`} /></div>}
                     {p.estimatedUplift && <div>{estTag(p)}</div>}
                     {warn && <div className="mkp-warn">{warn}</div>}
                     {isOpen ? (
@@ -256,7 +258,7 @@ export default function MarketingPlanTab({ d, phone }) {
                         {p.count > 3 && <div className="dp-tsearch-row" style={{ margin: '0 0 4px' }}>{vsBox(p)}</div>}
                         {(all || vs.length <= 2 || searchActive(vsearch[p.key]) ? vs : vs.slice(0, 2)).map(r => (
                           <button key={r.sku} type="button" className="mkp-vr" onClick={() => setSheet(r.sku)} title={name(r)}>
-                            <span className="l"><b>{variantRowLabel(r)}</b><em>stock + inbound {n0(r.stockPlusInbound)}</em>{r.estimatedUplift && <span className="dp-est" data-testid="est-uplift" style={{ margin: 0 }}>estimated uplift</span>}</span>
+                            <span className="l"><b>{variantRowLabel(r)}</b><em>stock + inbound {n0(r.stockPlusInbound)}</em>{r.estimatedUplift && <span className="dp-est" data-testid="est-uplift" style={{ margin: 0 }}>estimated uplift</span>}{r.noLift && <NoLiftTag block={false} />}</span>
                             <span className="r">{n0(r.baseUnits)} → {n0(r.pushUnits)}<small>units normal → push</small></span>
                           </button>
                         ))}
@@ -304,10 +306,10 @@ export default function MarketingPlanTab({ d, phone }) {
       <span className="nm"><button type="button" className="ch" aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${p.name}`} aria-expanded={isOpen} onClick={() => toggleOpen(p.key)}>▶</button>
         {ctl.select && <input type="checkbox" aria-label={`Select ${p.name}`} checked={ks.every(k => sel.has(k))} onChange={() => toggleSel(ks)} />}
         <button type="button" className="dp-link" title={`${cleanName(p.name)} · ${p.count} variants`} onClick={() => toggleOpen(p.key)} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cleanName(p.name)}<span className="sub" style={{ display: 'block' }}>{n0(p.count)} variants</span></button></span>,
-      ...(ranked ? [<><b>{inrShort(rankVal(p))}</b>{estTag(p)}</>] : []),
+      ...(ranked ? [<><b>{p.noLift && list !== 'dont' ? '–' : inrShort(rankVal(p))}</b>{estTag(p)}</>] : []),
       n0(p.baseUnits), <b>{n0(p.pushUnits)}</b>, <>{inrShort(p.baseRev)} / <b>{inrShort(p.pushRev)}</b></>,
       <span title={`Inbound ${n0(p.inbound)}`}>{n0(p.stockPlusInbound)}</span>, <SupportPill support={p.support} />,
-      <span className="dp-mut">–</span>,
+      p.noLiftCount > 0 ? <NoLiftTag text={p.noLift ? 'no lift' : `${p.noLiftCount} of ${p.count} no lift`} /> : <span className="dp-mut">–</span>,
       <span title="Average with-push / base across the variants in this list">{p.baseUnits ? `${xText(p.pushUnits / p.baseUnits)} avg` : '–'}</span>,
       ctl.toggle ? <ProductPush state={st} count={p.count} onChange={v => setProductPush(p, v)} /> : <PushReadOnly value={st === 'push' ? true : st === 'no' ? false : null} />,
       adSum(p) != null ? n0(adSum(p)) : '–', <span className="dp-mut">–</span>,
@@ -323,10 +325,10 @@ export default function MarketingPlanTab({ d, phone }) {
               const e = entry(r.sku)
               const vc = [
                 <span className="nm" style={{ display: 'flex', alignItems: 'center', gap: 6 }} title={`${r.sku} · ${name(r)}${r.reasons?.length ? ` — ${r.reasons.join(' · ')}` : ''}`}>{ctl.select && <input type="checkbox" aria-label={`Select ${r.sku}`} checked={sel.has(r.sku)} onChange={() => toggleSel([r.sku])} />}<b>{r.sku}</b></span>,
-                ...(ranked ? [<><b>{inrShort(rankVal(r))}</b>{rowEst(r)}</>] : []),
+                ...(ranked ? [<><b>{r.noLift && list !== 'dont' ? '–' : inrShort(rankVal(r))}</b>{rowEst(r)}</>] : []),
                 n0(r.baseUnits), <b>{n0(r.pushUnits)}</b>, <>{inrShort(r.baseRev)} / <b>{inrShort(r.pushRev)}</b>{r.estimated && r.xFrom !== 'entry' && <span className="dp-est">est.</span>}</>,
                 <span title={`Inbound ${n0(r.inbound)}`}>{n0(r.stockPlusInbound)}</span>, <SupportPill support={r.support} />,
-                <span title={r.lastPush ? `Ad spend ₹${n0(r.lastPush.adSpend)}` : 'No past push found'}>{lastPushLift(r)}</span>,
+                <span title={r.lastPush ? `Ad spend ₹${n0(r.lastPush.adSpend)}` : 'No past push found'}>{lastPushLift(r)}{r.noLift && <NoLiftTag text="no lift" />}</span>,
                 <UpliftCell row={r} />,
                 ctl.toggle ? <PushToggle value={e.push} onChange={v => setPush(r.sku, v)} /> : <PushReadOnly value={e.push} />,
                 ctl.adSpend ? <NumIn value={e.adSpend} onChange={v => d.setMarketingEntry(r.sku, { adSpend: v })} label={`Ad spend ${r.sku}`} w={72} /> : e.adSpend != null ? n0(e.adSpend) : '–',
@@ -371,7 +373,7 @@ function RowSheet({ r, e, ctl, d }) {
       {row(<>₹ base / push<Info text={MK_INFO.revenue} /></>, <>{inrShort(r.baseRev)} / {inrShort(r.pushRev)}{r.estimated && <span className="dp-est">est.</span>}</>)}
       {row(<>Stock + inbound<Info text={MK_INFO.stock} /></>, n0(r.stockPlusInbound))}
       {row(<>Can support push<Info text={MK_INFO.support} /></>, <SupportPill support={r.support} />)}
-      {row(<>Last push lift<Info text={MK_INFO.lastPush} /></>, lastPushLift(r))}
+      {row(<>Last push lift<Info text={MK_INFO.lastPush} /></>, <>{lastPushLift(r)}{r.noLift && <NoLiftTag />}</>)}
       {row(<>Uplift used<Info text={MK_INFO.uplift} /></>, <UpliftCell row={r} />)}
       {row(<>Push decision<Info text={MK_INFO.pushToggle} /></>, ctl.toggle ? <PushToggle value={e.push} onChange={v => d.setMarketingEntry(r.sku, { push: v })} /> : <PushReadOnly value={e.push} />)}
       {row(<>Ad spend ₹<Info text={MK_INFO.adSpend} /></>, ctl.adSpend ? <NumIn value={e.adSpend} onChange={v => d.setMarketingEntry(r.sku, { adSpend: v })} label="Ad spend" /> : e.adSpend != null ? n0(e.adSpend) : '–')}

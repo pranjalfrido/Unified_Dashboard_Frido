@@ -52,7 +52,6 @@ export const INFO2 = {
   vbCm1: 'CM1 after the price change, as % of the new price: price minus product cost, freight and discounts.',
   vbCm2: 'CM2 after the price change, in rupees per unit, after ad cost. Never allowed below zero.',
   vbBelow: 'The floors (CM1 floor, CM2 >= 0) do not allow a price low enough to clear this stock in time. We do not suggest a loss-making price: sell through a B2B buyer or a marketplace deal instead.',
-  vbNeedsPnl: 'CM1 and CM2 need P&L access. Without it price suggestions cannot be checked against the profit floors, so none are shown.',
   vbAll: 'Every product where fast variants are out or nearly out while other variants of the same size have 90+ days of cover, biggest revenue kept first.',
   vbCostEst: 'est. = the unit cost is an estimate: it comes from the July rate card or the last purchase price (plus the cost band), not the booked cost. CM1 and CM2 built on it are estimates too.',
   vbNoCost: 'no cost = we have no unit cost for this variant, so CM1 and CM2 cannot be checked and no price is suggested. Add a cost in the product cost sheet.',

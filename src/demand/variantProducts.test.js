@@ -20,7 +20,7 @@ describe('variantProductList', () => {
   })
   it('no cost access: no money fields', () => {
     const t = variantProductList(trimSummary(S, { cost: false, margin: false }), {}, { cost: false, margin: false })
-    for (const r of t) { expect(r.slowCost).toBeNull(); expect(r.revenueKept).toBeNull(); expect(r.action).toMatch(/needs P&L access/) }
+    for (const r of t) { expect(r.slowCost).toBeNull(); expect(r.revenueKept).toBeNull(); expect(r.action).not.toMatch(/P&L access/) }
   })
   it('action text', () => {
     const ev = { rows: [{ role: 'fast', stock: 0 }, { role: 'slow', stock: 50, changed: true, changePct: -0.12 }] }
