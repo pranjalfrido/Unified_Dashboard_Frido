@@ -19,6 +19,8 @@ import { authFetch } from './authFetch.js'
 import { loadDataFile } from './dataCache.js'
 import { demandAccess } from './demand/access.js'
 import { canOpenDemand, isMarketingOnly } from './demand/ui/marketingLink.js'
+import { ProductSourceChip } from './inventory/ProductSourceFilter.jsx'
+import { SOURCE_KEY, sourceOfFilters, withSource, matchesSource, countBySource, readSourceFromUrl, writeSourceToUrl } from './productSource.js'
 const DemandPlanPage = lazy(() => import('./demand/ui/DemandPlanPage.jsx'))
 
 // Inventory Health's Avg Sale/DOI always use useEndpoint's default trailing-7-day window
@@ -234,6 +236,7 @@ function useStatic(staticPath, fallbackApiPath, fallbackBody = {}, enabled = tru
             })
             return o
           })
+          j.hasProductSource = cols.includes('productSource')   // an older cache file has no source column: a Product source choice then asks the live API instead
           delete j.rawRowsCols; delete j.rawRowsDict; delete j.rawRowsData
         }
         return j
@@ -332,7 +335,7 @@ function useStatic(staticPath, fallbackApiPath, fallbackBody = {}, enabled = tru
     if (!cached) return // still on initial load
     // If static file has rawRows AND date is within cache window, client-side filtering handles it instantly
     const withinCacheF = start >= (cached.dataStart || cached.start) && end <= (cached.dataEnd || cached.end)
-    if (cachedDataRef.current?.rawRows && withinCacheF) return
+    if (cachedDataRef.current?.rawRows && withinCacheF && !(fallbackBody.productSource && !cachedDataRef.current.hasProductSource)) return
     clearTimeout(filterTimerRef.current)
     filterTimerRef.current = setTimeout(() => fetchFromAPI(start, end), 600)
     return () => clearTimeout(filterTimerRef.current)
@@ -347,7 +350,7 @@ function useStatic(staticPath, fallbackApiPath, fallbackBody = {}, enabled = tru
   const cr = cachedRange
   const reqSig = `${dateFilters.start}|${dateFilters.end}|${JSON.stringify(fallbackBody)}`
   const inWin = !!cr && dateFilters.start >= (cr.dataStart || cr.start) && dateFilters.end <= (cr.dataEnd || cr.end)
-  const staticFits = dataKey === 'static' && !!cr && (data?.rawRows ? inWin : (inWin || (cr.start === dateFilters.start && cr.end === dateFilters.end && !hasActiveFilters(fallbackBody))))
+  const staticFits = dataKey === 'static' && !!cr && (data?.rawRows ? (inWin && !(fallbackBody.productSource && !data.hasProductSource)) : (inWin || (cr.start === dateFilters.start && cr.end === dateFilters.end && !hasActiveFilters(fallbackBody))))
   const fits = !!data && (staticFits || (dataKey != null && dataKey !== 'static' && dataKey === reqSig))
   return { dateFilters, setDateFilters, data: fits ? data : null, dataAny: data, loading, error, fetchData: refetch }
 }
@@ -441,7 +444,9 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
   // "⋯" actions (CSV exports) each mobile sub-page registers for the header's ActionMenu.
   const [healthMenu, setHealthMenu] = useState([])
   const [salesMenu, setSalesMenu] = useState([])
-  const [healthFilters, setHealthFilters] = useState({})
+  // Product source (All / Import / Domestic / In-house): ONE choice for every Inventory tab, kept in the URL (?src=). Health and Sales each hold it in their own filter
+  // object ({ productSource: ['Import'] }) so every filter surface (sidebar, phone sheet, "Filtered:" strip, Clear all) works unchanged; an effect below keeps the two in step.
+  const [healthFilters, setHealthFilters] = useState(() => withSource({}, readSourceFromUrl()))
   // One-shot preset from the mobile Overview's inventory alert rows: { stockStatus: [...] } applies
   // Inventory Health's existing Status filter; { scrollTo: id } scrolls to that section once rendered.
   // Applied once per preset.nonce, adjusting state during render (not in an effect).
@@ -461,7 +466,23 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     go()
     return () => clearTimeout(timer)
   }, [preset?.nonce, preset?.scrollTo])
-  const [salesFilters, setSalesFilters] = useState({})
+  const [salesFilters, setSalesFilters] = useState(() => withSource({}, readSourceFromUrl()))
+  const sharedSrc = useRef(readSourceFromUrl())
+  const srcTab = useRef(tab)
+  useEffect(() => {
+    // Switching tabs navigates to a new path and drops ?src=: put the current choice back instead of reading the empty URL as "All"
+    if (srcTab.current !== tab) { srcTab.current = tab; writeSourceToUrl(sharedSrc.current) }
+    const h = sourceOfFilters(healthFilters), s = sourceOfFilters(salesFilters), cur = sharedSrc.current
+    let next = cur
+    if (h !== cur) next = h; else if (s !== cur) next = s
+    else { const u = readSourceFromUrl(); if (u !== cur) next = u }   // Demand planning's own Source control writes the same URL param
+    if (next === cur) return
+    sharedSrc.current = next
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (h !== next) setHealthFilters(f => withSource(f, next))
+    if (s !== next) setSalesFilters(f => withSource(f, next))
+    writeSourceToUrl(next)
+  }, [healthFilters, salesFilters, tab])
   // Inward (inventory:inward): its own date range (default 1st of this month → today), filters and
   // phone filter sheet; the API re-checks the permission on the server.
   // demandAccess() (src/demand/access.js) adds the marketing flags; read them defensively until every build has them.
@@ -501,6 +522,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     channel: csv(salesFilters.channel), salesType: csv(salesFilters.salesType), facility: csv(salesFilters.facility),
     region: csv(salesFilters.region), comparePrevious: salesFilters.comparePrevious, momentumWindow: salesFilters.momentumWindow || 7,
     topN: salesFilters.topN || 10,
+    productSource: csv(salesFilters[SOURCE_KEY]),
     matrixChannel: csv(salesFilters.matrixChannel),
     drasticChannel: csv(salesFilters.drasticChannel),
   }
@@ -712,6 +734,8 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
     if (stockStatusF?.length) skus = skus.filter(s => matchCsv(s.stockStatus, stockStatusF))
     if (rtdLevelF?.length) skus = skus.filter(s => matchCsv(s.rtdLevel, rtdLevelF))
     if (productId?.length) skus = skus.filter(s => matchCsv(s.sku, productId))
+    const srcSel = sourceOfFilters(healthFilters)
+    if (srcSel !== 'All') skus = skus.filter(s => matchesSource(s.productSource, srcSel))   // Product source: Not mapped SKUs only show under All
     if (hasFacilityFilter) {
       skus = skus
         .filter(s => s.facilities?.some(f => matchesFacility(f) && (!effectiveLocations?.length || effectiveLocations.includes(f.location)) && (f.totalInvt || 0) > 0))
@@ -810,7 +834,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
 
     return {
       ...raw, skus,
-      rawSkuCount: raw.skus.length,
+      rawSkuCount: raw.skus.length, sourceCounts: countBySource(raw.skus),
       summary: { ...raw.summary, totalInvt: Math.round(totalInvt), rawInvt: Math.round(rawInvt), rawBlockedInvt: Math.round(rawBlockedInvt), rtdInvt: Math.round(rtdInvt), avgSale: Math.round(avgSale), avgSaleB2C: Math.round(avgSale), totalAvgSale: Math.round(totalAvgSale), doi, stockStatus: dominantStatus, skuCount: skus.length, criticalLowCount: skus.filter(s => s.stockStatus === 'Critical' || s.stockStatus === 'Low').length, deadStockCount: skus.filter(s => s.isDead).length, deadStockUnits: skus.filter(s => s.isDead).reduce((s, r) => s + r.totalInvt, 0) },
       statusBreakdown: Object.entries(statusCounts).map(([status, count]) => ({ status, count })),
       locations, allLocations, deadStock: raw.deadStock, slowMoving: raw.slowMoving, leadTimeRisk,
@@ -836,6 +860,14 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           }}>{t.label}</button>
         ))}
       </div>
+
+      {/* Product source chip (desktop): "Import ✕" while a source is chosen. Phones show it in the header's "Filtered:" strip instead. */}
+      {!invMobile && (tab === 'health' || tab === 'sales') && sourceOfFilters(tab === 'sales' ? salesFilters : healthFilters) !== 'All' && (
+        <div data-testid="inv-source-chip" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 4px 8px', flexShrink: 0 }}>
+          <span style={{ fontSize: 11, color: IC.t3 }}>Product source:</span>
+          <ProductSourceChip filters={tab === 'sales' ? salesFilters : healthFilters} setFilters={tab === 'sales' ? setSalesFilters : setHealthFilters} />
+        </div>
+      )}
 
       {/* Tablets: the phone header's controls (sub-tabs, filters, "⋯") as a row above the content. */}
       {invMobile && bp.width > 768 && !bp.isPhoneLandscape && tab !== 'inward' && tab !== 'incoming' && tab !== 'demand' && (

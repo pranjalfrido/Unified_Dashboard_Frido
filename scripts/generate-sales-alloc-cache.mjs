@@ -3,6 +3,7 @@
 // writes public/sales-alloc-data.json for CDN delivery.
 
 import { readFileSync } from 'fs'
+import { sourceLabelOf } from '../src/productSource.js'   // the one Product_Source mapping (Import / Domestic / In-house / Not mapped)
 import { writeFileSync } from 'fs'
 import { BigQuery } from '@google-cloud/bigquery'
 
@@ -50,7 +51,7 @@ const [[salesRows], [itemMasterRows], [invRows], [skuMappingRows], [facilityRows
     maximumBytesBilled: '5000000000',
   }),
   bq.query({
-    query: `SELECT Product_Code, Category_Name, Sub_category, Type
+    query: `SELECT Product_Code, Category_Name, Sub_category, Type, Product_Source
             FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\``,
     maximumBytesBilled: '1000000000',
   }),
@@ -88,6 +89,7 @@ for (const r of itemMasterRows) {
   itemMaster.set(normSku(r.Product_Code), {
     category: cleanLabel(r.Category_Name) || 'Uncategorized',
     subCategory: cleanLabel(r.Sub_category) || 'Uncategorized',
+    productSource: sourceLabelOf(r.Product_Source),
   })
 }
 
@@ -145,6 +147,7 @@ const rawRows = rangeRows.map(r => {
     sku: key,
     category: master?.category || 'Uncategorized',
     subCategory: master?.subCategory || 'Uncategorized',
+    productSource: master?.productSource || 'Not mapped',
     salesType: salesTypeFor(r.channel, channelToDescription) || 'B2C Order',
     channel: norm(channelToUnified.get(norm(r.channel)) || r.channel || 'Unknown'),
     channel2: channelToUnified2.get(norm(r.channel)) || 'Purchase Order',
@@ -569,7 +572,7 @@ const payload = {
   // Format: { cols, dict, rows } where string columns store integer indices into dict[colName].
   // Frontend decodes via rawRowsCols/rawRowsDict/rawRowsData fields.
   ...(() => {
-    const COLS = ['sku','category','subCategory','salesType','channel','channel2','facility','location','region','nearestWH','date']
+    const COLS = ['sku','category','subCategory','salesType','channel','channel2','facility','location','region','nearestWH','date','productSource']
     const STR_COLS = new Set(COLS) // all string cols get interned; qty/rev stay as numbers
     const dicts = {}
     const dictIdx = {}
