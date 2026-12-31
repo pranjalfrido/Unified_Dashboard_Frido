@@ -3,6 +3,8 @@ import PnLChannelTab from './PnLChannelTab.jsx'
 import PnLChannelTabV2 from './desktop/PnLChannelTabV2.jsx'
 import PnLOverallV2 from './desktop/PnLOverallV2.jsx'
 import { PNL_V2_CSS, PnLStripControls, PnLSubRow } from './desktop/PnLFrameV2.jsx'
+import FilterDrawer from '../shell/FilterDrawer.jsx'
+import SearchableSelect from '../shell/SearchableSelect.jsx'
 import ScrollTabs from '../sales/desktop/ScrollTabs.jsx'
 import StorePnLTable from './StorePnLTable.jsx'
 import PriceSimulator from './PriceSimulator.jsx'
@@ -218,6 +220,42 @@ function loadPnlPrev(loadPeriod, key, start, end) {
 const PREV_SS = 'pnl.prev3.' // v3: + the % lines and cover bases the new desktop layout compares
 const readPrevSummary = sig => { try { const v = sessionStorage.getItem(PREV_SS + sig); return v ? JSON.parse(v) : null } catch { return null } }
 const writePrevSummary = (sig, v) => { try { sessionStorage.setItem(PREV_SS + sig, JSON.stringify(v)) } catch { /* quota / private mode */ } }
+
+// Small checkbox-list multi-select popover — same interaction as OfflinePartyTable's own
+// Sub-channel filter dropdown (PnLChannelTabV2.jsx), reused here for the Offline Sales P&L tab's
+// Category / Sub-category / Super Category filters so all three share one compact control instead
+// of pulling in App.jsx's SearchableSelect (a bigger, differently-styled component built for the
+// Sales tab's filter drawer).
+function OffCatFilterPop({ label, options, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+  const toggle = v => onChange(value.includes(v) ? value.filter(x => x !== v) : [...value, v])
+  if (!options.length) return null
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" onClick={() => setOpen(o => !o)} style={{ fontSize: 12, fontWeight: value.length ? 700 : 500, padding: '5px 12px', borderRadius: 7, border: `1px solid ${value.length ? C.acs : C.border}`, background: value.length ? C.acs : '#fff', color: C.t1, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        {label}{value.length > 0 ? ` (${value.length})` : ''} ▾
+      </button>
+      {open && (
+        <div style={{ position: 'absolute', top: '110%', left: 0, zIndex: 60, background: '#fff', border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.12)', padding: 8, minWidth: 220, maxHeight: 280, overflow: 'auto' }}>
+          {options.map(opt => (
+            <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, padding: '5px 6px', cursor: 'pointer', borderRadius: 5 }}>
+              <input type="checkbox" checked={value.includes(opt)} onChange={() => toggle(opt)} />
+              {opt}
+            </label>
+          ))}
+          {value.length > 0 && <button type="button" onClick={() => onChange([])} style={{ marginTop: 4, fontSize: 11, color: C.t2, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>Clear</button>}
+        </div>
+      )}
+    </div>
+  )
+}
 export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, setActiveTab: setActiveTabProp, amzChannelView: amzChannelViewProp, setAmzChannelView: setAmzChannelViewProp, offlineSub: offlineSubProp, setOfflineSub: setOfflineSubProp, d2cSubCh: d2cSubChProp, setD2cSubCh: setD2cSubChProp, allowedTabs, loadPeriod, summaryOnly = false, onSummary, withMargins = false, withChannelBE = false, onChannelBE, desktopV2 = false, filtersSlot = null }) {
   // D2C net on the option-C basis (Sales' number): a payload built before the change is corrected here, a rebuilt one passes through unchanged
   const data = useMemo(() => withD2cChannelNet(dataIn), [dataIn])
@@ -226,6 +264,15 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   const [activeTabLocal, setActiveTabLocal] = useState('all')
   const [amzChannelViewLocal, setAmzChannelViewLocal] = useState('all') // 'all' | 'sc' | 'vc'
   const [offlineSubLocal, setOfflineSubLocal] = useState('all') // 'all' | 'b2b' | 'Stockist' | 'misc'
+  // Offline Sales P&L's own Category / Sub-category / Super Category (item-master Category_Finance)
+  // filters — NOT the same mechanism as the page's `filters` prop (filters.category/subCategory are
+  // read by the Sales tab's live /api/bq fetch only; PnLPage never reads them, so they're a no-op
+  // here — confirmed by grep, see chat). These three arrays filter off.subCategoryRows/skuRows
+  // client-side (both already carry category/subCategory/categoryFinance per row) before anything
+  // downstream (KPIs, bridge, Product P&L table, Party-wise table) aggregates them.
+  const [offCategoryFilter, setOffCategoryFilter] = useState([])
+  const [offSubCategoryFilter, setOffSubCategoryFilter] = useState([])
+  const [offCategoryFinanceFilter, setOffCategoryFinanceFilter] = useState([])
   // D2C is India-only permanently (International orders live under their own top-level
   // "International" PnL tab) — no region toggle/state needed here anymore.
   const [d2cSubChLocal, setD2cSubChLocal] = useState('all') // 'all' | 'MyFrido' | 'Mobility'
@@ -852,6 +899,42 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     })
     return out
   }, [data, offlineSub, sndRates])
+
+  // Option lists for the Offline Sales P&L tab's Category/Sub-category/Super Category filter
+  // dropdowns — every distinct real value seen in data.offline.skuRows, independent of the current
+  // filter selections (so picking one filter never narrows what the others can still be set to).
+  const offCatFilterOptions = useMemo(() => {
+    const rows = data?.offline?.skuRows || []
+    return {
+      category: [...new Set(rows.map(r => r.category).filter(Boolean))].sort(),
+      subCategory: [...new Set(rows.map(r => r.subCategory).filter(Boolean))].sort(),
+      categoryFinance: [...new Set(rows.map(r => r.categoryFinance).filter(Boolean))].sort(),
+    }
+  }, [data])
+
+  // The Offline Sales P&L tab's own Filters drawer (replaces the generic Category/Sub-category
+  // filtersSlot passed in from App.jsx for every other tab — that one only ever reaches the Sales
+  // tab's live fetch via filters.category/subCategory, so it was a no-op here; see offCategoryFilter
+  // state decl above). Reuses the shared FilterDrawer shell (same look as every other tab's Filters
+  // button) with the 3 OffCatFilterPop controls as its body, so it stays visually consistent.
+  const offFiltersChips = [
+    ...offCategoryFilter.map(v => ({ key: `cat:${v}`, label: `Category: ${v}`, onRemove: () => setOffCategoryFilter(f => f.filter(x => x !== v)) })),
+    ...offSubCategoryFilter.map(v => ({ key: `subcat:${v}`, label: `Sub-category: ${v}`, onRemove: () => setOffSubCategoryFilter(f => f.filter(x => x !== v)) })),
+    ...offCategoryFinanceFilter.map(v => ({ key: `scat:${v}`, label: `Super Category: ${v}`, onRemove: () => setOffCategoryFinanceFilter(f => f.filter(x => x !== v)) })),
+  ]
+  const offFiltersCount = offCategoryFilter.length + offSubCategoryFilter.length + offCategoryFinanceFilter.length
+  const offFiltersSlot = (
+    <FilterDrawer
+      title="Filters"
+      count={offFiltersCount}
+      chips={offFiltersChips}
+      onClear={() => { setOffCategoryFilter([]); setOffSubCategoryFilter([]); setOffCategoryFinanceFilter([]) }}
+    >
+      <SearchableSelect multi options={offCatFilterOptions.categoryFinance} value={offCategoryFinanceFilter} onChange={setOffCategoryFinanceFilter} placeholder="All Super Categories" dropdownWidth={320} />
+      <SearchableSelect multi options={offCatFilterOptions.category} value={offCategoryFilter} onChange={setOffCategoryFilter} placeholder="All Categories" />
+      <SearchableSelect multi options={offCatFilterOptions.subCategory} value={offSubCategoryFilter} onChange={setOffSubCategoryFilter} placeholder="All Sub-categories" dropdownWidth={320} />
+    </FilterDrawer>
+  )
 
   // Per-SKU weight (constant, item-master value) used by offSndBySku above — re-derived here as
   // its own small map so offlineProductList below can look up a SKU's weight without re-scanning
@@ -1562,13 +1645,34 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       if (offlineSub === 'misc') return rows.filter(r => !isOffB2B(r.subChannel) && !isOffStockist(r.subChannel))
       return rows.filter(r => r.subChannel === offlineSub)
     }
+    // Offline Sales P&L's own Category / Sub-category / Super Category filters (see state decl
+    // above) — applied on top of filterOffSub, only to rows that actually carry those fields
+    // (subCategoryRows/skuRows; totalsBySub/prevBySub are SubChannel-grain only and have no
+    // category to filter by — see offTotalsBySubFiltered below for how KPIs/bridge handle that).
+    const hasOffCatFilter = offCategoryFilter.length > 0 || offSubCategoryFilter.length > 0 || offCategoryFinanceFilter.length > 0
+    const filterOffCat = rows => {
+      if (!hasOffCatFilter) return rows
+      return rows.filter(r =>
+        (offCategoryFilter.length === 0 || offCategoryFilter.includes(r.category)) &&
+        (offSubCategoryFilter.length === 0 || offSubCategoryFilter.includes(r.subCategory)) &&
+        (offCategoryFinanceFilter.length === 0 || offCategoryFinanceFilter.includes(r.categoryFinance))
+      )
+    }
     // Offline has no Cancel/RTO/Return/CIR order-status concept — its equivalent of a "return" is
     // a Credit Note (Order_Status='Credit Note'), which the API now surfaces per Category/
     // SubCategory as cnRev (Inc-GST, offlineSubCategory query in api/bq.js). Fed into `returnRev`
     // (the same field pick()/netRevenueOf() read for every other channel's Returns KPI) so the
     // "Returns" card and Return% actually reflect Credit Notes instead of always showing 0.
+    const offSubCategoryRowsFiltered = filterOffCat(filterOffSub(off.subCategoryRows || []))
+    const offSkuRowsFiltered = filterOffCat(filterOffSub(off.skuRows || []))
+    // Category-filtered only (NOT offlineSub-filtered) — OfflineSubTable/cm1BySub apply their own
+    // offlineSub bucketing internally (they need every sub-channel's own row, not pre-narrowed to
+    // the active one), so this applies only the Category/Sub-category/Super Category filters on
+    // top of the full subCategoryRows/skuRows, same as filterOffCat does, minus filterOffSub.
+    const offSubCategoryRowsCatOnly = filterOffCat(off.subCategoryRows || [])
+    const offSkuRowsCatOnly = filterOffCat(off.skuRows || [])
     const offSubCatData = {}
-    filterOffSub(off.subCategoryRows || []).forEach(x => {
+    offSubCategoryRowsFiltered.forEach(x => {
       if (!offSubCatData[x.category]) offSubCatData[x.category] = {}
       if (!offSubCatData[x.category][x.subCategory]) offSubCatData[x.category][x.subCategory] = { rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 }
       offSubCatData[x.category][x.subCategory].rev += x.rev || 0
@@ -1586,7 +1690,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     // COGS stays on gross units — credit notes carry no unit count.
     const offSubTabOf = sc => (isOffB2B(sc) ? 'b2b' : isOffStockist(sc) ? 'Stockist' : 'misc')
     const offSkuAgg = {}
-    filterOffSub(off.skuRows || []).forEach(x => {
+    offSkuRowsFiltered.forEach(x => {
       const tab = offSubTabOf(x.subChannel)
       const k = `${tab}|${x.category}|${x.subCategory}|${x.sku}`
       if (!offSkuAgg[k]) offSkuAgg[k] = { tab, cat: x.category, sc: x.subCategory, sku: x.sku, rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 }
@@ -1603,7 +1707,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       offRevByTab[r.tab] = (offRevByTab[r.tab] || 0) + r.rev
     })
     const offCnByGroup = {}, offCnPool = {}
-    filterOffSub(off.subCategoryRows || []).forEach(x => {
+    offSubCategoryRowsFiltered.forEach(x => {
       const cn = Math.abs(x.cnRev || 0)
       if (!cn) return
       const tab = offSubTabOf(x.subChannel)
@@ -1624,7 +1728,13 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       const d = offSkuData[r.cat][r.sc][r.sku] || (offSkuData[r.cat][r.sc][r.sku] = { rev: 0, excRev: 0, units: 0, grossUnits: 0, returnRev: 0 })
       d.rev += r.rev; d.excRev += r.excRev; d.units += r.units; d.grossUnits += r.grossUnits; d.returnRev += r.returnRev
     })
-    const offDaily = filterOffSub(off.daily || [])
+    // Trend chart: off.dailyCat (date×subChannel×Category×SubCategory×categoryFinance grain, see
+    // api/bq.js's offlineDailyCat) only when a filter is active — off.daily (date×subChannel only,
+    // cheaper, loaded for every Offline P&L view regardless of filters) otherwise. chartRowsOf's
+    // own dedupeDaily collapses multiple rows per date (summing rev/excRev), so handing it the
+    // finer, already-filtered grain directly — without first re-aggregating to date×subChannel
+    // ourselves — works unchanged.
+    const offDaily = hasOffCatFilter ? filterOffCat(filterOffSub(off.dailyCat || [])) : filterOffSub(off.daily || [])
 
     // data.dailyArr is channel-keyed (e.g. {date, D2C: rev, D2C_net, D2C_o, D2C_u, Amazon: rev, ...}
     // — see api/bq.js's dailyArr construction), not the flat {date, rev, excRev, units} shape
@@ -1767,13 +1877,34 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
         // Credit notes: Sales takes them off at their own ex-GST value (cn_exc_rev). The rows here carry them inc. GST and convert at the
         // sales GST rate, which over-deducts (credit notes carry more GST). Scale the rows to Sales' net, as every other channel does
         // (netScale), so the Offline tab, the Overall row and Sales agree. Correction, see RELEASE_NOTES.md.
-        const offSalesNet = offlineNet(filterOffSub(off.totalsBySub || [])).netRev
+        //
+        // When a Category/Sub-category/Super Category filter is active, "Sales' own net" has to be
+        // re-derived from the SAME filtered rows (offSubCategoryRowsFiltered, grouped back up to
+        // SubChannel) instead of off.totalsBySub (SubChannel-only grain, no category) — otherwise
+        // offNetScale would scale a filtered subset's raw net against the WHOLE channel's
+        // Sales-reconciled net, silently inflating/deflating net revenue by the ratio of
+        // filtered-to-total sales. off.totalsBySub itself is only ever correct for the unfiltered case.
+        const offTotalsBySubForNet = hasOffCatFilter
+          ? Object.values(offSubCategoryRowsFiltered.reduce((m, x) => {
+              if (!m[x.subChannel]) m[x.subChannel] = { subChannel: x.subChannel, revSales: 0, excRevSales: 0, cnRev: 0, cnExcRev: 0, orders: 0, units: 0 }
+              m[x.subChannel].revSales += x.rev || 0; m[x.subChannel].excRevSales += x.excRev || 0
+              m[x.subChannel].cnRev += x.cnRev || 0; m[x.subChannel].cnExcRev += x.cnExcRev || 0
+              m[x.subChannel].orders += x.orders || 0; m[x.subChannel].units += x.units || 0
+              return m
+            }, {}))
+          : filterOffSub(off.totalsBySub || [])
+        const offSalesNet = offlineNet(offTotalsBySubForNet).netRev
         const offRawNet = netOf(offSubCatData).net
         const offNetScale = offRawNet > 0 && offSalesNet > 0 ? offSalesNet / offRawNet : 1
         const n = netOf(offSubCatData, offNetScale)
-        // Prev-period offline data is per-subChannel (prevBySub) — filter it the same way
-        // filterOffSub() filters the current period's rows, then sum to match the active toggle.
-        const prevRows = filterOffSub((off.prevBySub || []).map(x => ({ subChannel: x.subChannel, rev: x.revSales, excRev: x.excRevSales, orders: x.orders })))
+        // Prev-period offline data: prevBySub (SubChannel-only grain) normally, or — when a
+        // Category/Sub-category/Super Category filter is active — off.prevSubCategoryRows
+        // (same Category/SubCategory/categoryFinance grain as subCategoryRows, offlinePartySku's
+        // prevOfflineSubCategory query) filtered the same way, so the "vs previous period"
+        // comparison stays correct instead of silently reverting to whole-channel under a filter.
+        const prevRows = hasOffCatFilter
+          ? filterOffCat(filterOffSub(off.prevSubCategoryRows || []))
+          : filterOffSub((off.prevBySub || []).map(x => ({ subChannel: x.subChannel, rev: x.revSales, excRev: x.excRevSales, orders: x.orders })))
         const prevGross = prevRows.reduce((s, r) => s + (r.rev || 0), 0)
         const prevExcRev = prevRows.reduce((s, r) => s + (r.excRev || 0), 0)
         const prevOrders = prevRows.reduce((s, r) => s + (r.orders || 0), 0)
@@ -1781,12 +1912,18 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
         // in the allocation note on the Offline GM/CM1 cards, waterfall and Financial View.
         const cnUnallocated = Object.values(offCnPool).reduce((a, b) => a + b, 0)
         // Credit notes (ex-GST and incl. GST) of the active sub-tab and of the previous period, for the Credit notes tile (same helper as Sales)
-        const cnCur = offlineNet(filterOffSub(off.totalsBySub || [])), cnPrev = offlineNet(filterOffSub(off.prevBySub || []))
+        // prevRows already carries rev/excRev/cnRev/cnExcRev when category-filtered (prevSubCategoryRows'
+        // own field names) — offlineNet() reads revSales/excRevSales, so remap to those field names here
+        // for that case; the unfiltered branch already has the right field names from off.prevBySub.
+        const prevRowsForNet = hasOffCatFilter
+          ? prevRows.map(x => ({ subChannel: x.subChannel, revSales: x.rev, excRevSales: x.excRev, cnRev: x.cnRev, cnExcRev: x.cnExcRev }))
+          : filterOffSub(off.prevBySub || [])
+        const cnCur = offlineNet(offTotalsBySubForNet), cnPrev = offlineNet(prevRowsForNet)
         const creditNote = { cnExc: cnCur.cnExcRev, cnRev: cnCur.cnRev, prevCnExc: (off.prevBySub || []).length ? cnPrev.cnExcRev : null }
         return { subCatData: offSubCatData, skuData: offSkuData, daily: offDaily, ...n, netScale: offNetScale, prevGross, prevExcRev, prevOrders, cnUnallocated, creditNote }
       })(),
     }
-  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates, newFrame])
+  }, [data, amzChannelView, offlineSub, d2cSubCh, cogsMonthlyMap, sndRates, newFrame, offCategoryFilter, offSubCategoryFilter, offCategoryFinanceFilter])
 
   const activeData = channelData ? (channelData[activeTab] || channelData.all) : null
   const activeTabMeta = PNL_TABS.find(t => t.id === activeTab)
@@ -2120,9 +2257,18 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
 
   // CM1 by sub-channel for OfflineSubTable — COGS + S&D aggregated per subChannel from skuRows.
   // netRev per sub-channel comes from totalsBySub; this provides the cost side only.
+  // Category/Sub-category/Super Category filters applied here too (same condition channelData's
+  // offline block uses) so OfflineSubTable's CM1% stays consistent with the rest of the filtered
+  // page instead of silently showing whole-channel numbers under an active filter.
   const cm1BySub = useMemo(() => {
     if (activeTab !== 'offline') return null
-    const rows = data?.offline?.skuRows
+    const hasCatFilter = offCategoryFilter.length > 0 || offSubCategoryFilter.length > 0 || offCategoryFinanceFilter.length > 0
+    const allRows = data?.offline?.skuRows
+    const rows = hasCatFilter ? (allRows || []).filter(r =>
+      (offCategoryFilter.length === 0 || offCategoryFilter.includes(r.category)) &&
+      (offSubCategoryFilter.length === 0 || offSubCategoryFilter.includes(r.subCategory)) &&
+      (offCategoryFinanceFilter.length === 0 || offCategoryFinanceFilter.includes(r.categoryFinance))
+    ) : allRows
     if (!rows?.length || !cogsMonthlyMap || !sndRates) return null
     const bySub = {}
     rows.forEach(r => {
@@ -2141,7 +2287,33 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       g.snd += transport + fulfilment + paymentGw
     })
     return bySub
-  }, [activeTab, data, cogsMonthlyMap, sndRates, filters.start, filters.end]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeTab, data, cogsMonthlyMap, sndRates, filters.start, filters.end, offCategoryFilter, offSubCategoryFilter, offCategoryFinanceFilter]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Category/Sub-category/Super Category-filtered substitute for data.offline.totalsBySub (same
+  // SubChannel grain, re-derived from subCategoryRows which carries category per row) — passed to
+  // OfflineSubTable instead of the raw unfiltered totalsBySub whenever a filter is active, so its
+  // netRev/units (and therefore CM1% alongside cm1BySub above) matches the rest of the filtered
+  // page. OfflineSubTable applies its own offlineSub bucketing on top of this, so this is
+  // intentionally NOT also filtered by offlineSub here.
+  const offTotalsBySubFiltered = useMemo(() => {
+    if (activeTab !== 'offline') return null
+    const hasCatFilter = offCategoryFilter.length > 0 || offSubCategoryFilter.length > 0 || offCategoryFinanceFilter.length > 0
+    if (!hasCatFilter) return data?.offline?.totalsBySub || []
+    const rows = (data?.offline?.subCategoryRows || []).filter(r =>
+      (offCategoryFilter.length === 0 || offCategoryFilter.includes(r.category)) &&
+      (offSubCategoryFilter.length === 0 || offSubCategoryFilter.includes(r.subCategory)) &&
+      (offCategoryFinanceFilter.length === 0 || offCategoryFinanceFilter.includes(r.categoryFinance))
+    )
+    const bySub = {}
+    rows.forEach(x => {
+      if (!bySub[x.subChannel]) bySub[x.subChannel] = { subChannel: x.subChannel, revSales: 0, excRevSales: 0, cnRev: 0, cnExcRev: 0, orders: 0, units: 0, grossUnits: 0 }
+      const g = bySub[x.subChannel]
+      g.revSales += x.rev || 0; g.excRevSales += x.excRev || 0
+      g.cnRev += x.cnRev || 0; g.cnExcRev += x.cnExcRev || 0
+      g.orders += x.orders || 0; g.units += x.units || 0; g.grossUnits += x.grossUnits || 0
+    })
+    return Object.values(bySub)
+  }, [activeTab, data, offCategoryFilter, offSubCategoryFilter, offCategoryFinanceFilter])
 
   // Overall (new layout): every channel's own kpiSummary, computed from the same inputs its tab uses, with every sub-view on 'all'
   // (the sub-view state is reset while Overall is open, see the effect below).
@@ -2238,7 +2410,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
       {newFrame && <style>{PNL_V2_CSS}</style>}
       {newFrame && (
-        <ScrollTabs activeKey={activeTab} right={<PnLStripControls filtersNode={filtersSlot} exportItems={activeTab === 'all' ? [] : [{ label: 'Product P&L (CSV)', onClick: () => exportsRef.current.product?.() }, { label: 'Watchlist (CSV)', onClick: () => exportsRef.current.watchlist?.() }, { label: 'Full P&L (Excel, 3 sheets)', onClick: () => exportsRef.current.full?.() }]} />}>
+        <ScrollTabs activeKey={activeTab} right={<PnLStripControls filtersNode={activeTab === 'offline' ? offFiltersSlot : filtersSlot} exportItems={activeTab === 'all' ? [] : [{ label: 'Product P&L (CSV)', onClick: () => exportsRef.current.product?.() }, { label: 'Watchlist (CSV)', onClick: () => exportsRef.current.watchlist?.() }, { label: 'Full P&L (Excel, 3 sheets)', onClick: () => exportsRef.current.full?.() }]} />}>
           {PNL_TABS.map(tab => {
             const allowed = !allowedTabs || allowedTabs.includes(PNL_KEY_MAP[tab.id])
             const isActive = !activeTool && activeTab === tab.id
@@ -2338,6 +2510,17 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
                   ))}
                 </div>
               )}
+              {/* Category / Sub-category / Super Category (item-master Category_Finance) filters —
+                  Offline Sales P&L only. Genuinely filters every number on the page (KPIs, bridge,
+                  Product P&L table, Party-wise table) via offCategoryFilter/offSubCategoryFilter/
+                  offCategoryFinanceFilter state, unlike the page's `filters` prop's own Category/
+                  Sub-category control (that one only ever reaches the Sales tab's live fetch —
+                  PnLPage never reads filters.category/subCategory). */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 8, paddingLeft: 8, borderLeft: `1px solid ${C.border}` }}>
+                <OffCatFilterPop label="Category" options={offCatFilterOptions.category} value={offCategoryFilter} onChange={setOffCategoryFilter} />
+                <OffCatFilterPop label="Sub-category" options={offCatFilterOptions.subCategory} value={offSubCategoryFilter} onChange={setOffSubCategoryFilter} />
+                <OffCatFilterPop label="Super Category" options={offCatFilterOptions.categoryFinance} value={offCategoryFinanceFilter} onChange={setOffCategoryFinanceFilter} />
+              </div>
               {/* Offline's own planning tool — same gold-brown pill treatment as D2C's tools,
                   pushed to the right (marginLeft: auto) since it's a forward pricing calculator
                   unrelated to the B2B/Stockist/Misc sub-channel toggle to its left. */}
@@ -2436,7 +2619,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
           creditNotesStep={activeTab === 'offline'}
           creditNote={activeTab === 'offline' ? activeData.creditNote : null}
           offlinePnl={activeTab === 'offline' ? offlinePnl : null}
-          offlineSubRows={activeTab === 'offline' ? { totalsBySub: data?.offline?.totalsBySub || [], prevBySub: data?.offline?.prevBySub || [], offlineSub, cm1BySub, offlineCosts } : null}
+          offlineSubRows={activeTab === 'offline' ? { totalsBySub: offTotalsBySubFiltered || [], prevBySub: data?.offline?.prevBySub || [], offlineSub, cm1BySub, offlineCosts, partyRows: data?.offline?.partyRows || [], partySkuRows: data?.offline?.partySkuRows || [], offSndBySku, cogsMonthlyMap, startDate: filters.start, endDate: filters.end, categoryFilter: offCategoryFilter, subCategoryFilter: offSubCategoryFilter, categoryFinanceFilter: offCategoryFinanceFilter } : null}
           marginInfo={activeTab === 'offline' ? `Credit notes allocated by revenue share within sub-tab and sub-category; ${fmtSigned(activeData.cnUnallocated || 0)} had no sub-category and is spread across the sub-tab.` : null}
           estimatedDays={activeTab === 'flipkart' ? (data.flipkart?.estimatedDays || 0) : activeTab === 'myntra' ? (data.myntra?.estimatedDays || 0) : 0}
           startDate={filters.start}

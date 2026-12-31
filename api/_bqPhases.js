@@ -125,7 +125,7 @@ const TABLE = {
       'mnDailyCityComponents', 'mnDailySKUComponents', 'mnDailyStateComponents', 'mnReturnRateMature', 'mnSKUMatrix', 'mnSKUs',
       'mnStateComponentRateMature', 'mnStates', 'mnStatesPrev', 'mnSubCatPrev', 'mnSubCategories', 'offCatPrev',
       'offCitiesPrev', 'offComponentRateMature', 'offDailySKUComponents', 'offStatesPrev', 'offSubCatPrev', 'offlineCategory',
-      'offlineCity', 'offlineCreditNoteRateMature', 'offlineRegion', 'offlineSKU', 'offlineState', 'offlineSubCategory',
+      'offlineCity', 'offlineCreditNoteRateMature', 'offlineDailyCat', 'offlineParty', 'offlinePartySku', 'offlineRegion', 'offlineSKU', 'offlineState', 'offlineSubCategory', 'prevOfflineSubCategory',
       'offlineTier', 'offlineTotals', 'overallReturnRateMature', 'salesCategoryOrders', 'salesCategoryOrdersFk', 'shCity',
       'shCityComponentRateMature', 'shCityPrev', 'shComponentRateMature', 'shDailyCityComponents', 'shDailySKU', 'shDailyStateComponents',
       'shDailySubCat', 'shNetCalc', 'shRegion', 'shReturnRateMature', 'shReturnReasons', 'shSKU',
@@ -157,8 +157,8 @@ const TABLE = {
       'myntra.catPrevMap', 'myntra.categories', 'myntra.cities', 'myntra.cityPrevMap', 'myntra.cityTotal', 'myntra.returnRateMature',
       'myntra.skuMatrix', 'myntra.skus', 'myntra.statePrevMap', 'myntra.stateTotal', 'myntra.states', 'myntra.subCatPrevMap',
       'myntra.subCategories', 'offline.catPrevRows', 'offline.categoryRows', 'offline.cityPrevRows', 'offline.cityRows', 'offline.cityTotalRows',
-      'offline.creditNoteRateMature', 'offline.regionRows', 'offline.skuRows', 'offline.statePrevRows', 'offline.stateRows', 'offline.stateTotalRows',
-      'offline.subCatPrevRows', 'offline.subCategoryRows', 'offline.tierRows', 'pnlSalesRows', 'regionRows', 'returnRateMature',
+      'offline.creditNoteRateMature', 'offline.partyRows', 'offline.partySkuRows', 'offline.regionRows', 'offline.skuRows', 'offline.statePrevRows', 'offline.stateRows', 'offline.stateTotalRows',
+      'offline.subCatPrevRows', 'offline.subCategoryRows', 'offline.tierRows', 'offline.prevSubCategoryRows', 'offline.dailyCat', 'pnlSalesRows', 'regionRows', 'returnRateMature',
       'shopify.cityPrevMap', 'shopify.cityRows', 'shopify.cityTotal', 'shopify.dailySKU', 'shopify.regionRows', 'shopify.returnRateMature',
       'shopify.returnReasons', 'shopify.skuPrevMap', 'shopify.skuWeightShares', 'shopify.stateMap', 'shopify.statePrevMap', 'shopify.stateTotal',
       'shopify.subCatDateMap', 'shopify.subCatMap', 'shopify.tierRows', 'shopify.topStates', 'skuRows', 'stateMap',
@@ -180,7 +180,7 @@ const TABLE = {
       'fkDailySKUComponents', 'fkReturnRateMature', 'fkSKUMatrix', 'fkSKUMatrixDaily', 'fkSKUs', 'fkSubCategory',
       'inDailySKU', 'inSKUMatrix', 'inSKUs', 'inSubCategories', 'intlCategories', 'intlSKUMatrix',
       'intlSubCategories', 'mnCategories', 'mnComponentRateMature', 'mnDaily', 'mnDailySKUComponents', 'mnReturnRateMature',
-      'mnSKUMatrix', 'mnSKUs', 'mnSubCategories', 'offlineCategory', 'offlineSKU', 'offlineSubCategory',
+      'mnSKUMatrix', 'mnSKUs', 'mnSubCategories', 'offlineCategory', 'offlineDailyCat', 'offlineParty', 'offlinePartySku', 'offlineSKU', 'offlineSubCategory', 'prevOfflineSubCategory',
       'offlineTotals', 'overallReturnRateMature', 'pnlAdRawTotals', 'salesCategoryOrders', 'salesCategoryOrdersFk', 'shComponentRateMature',
       'shDailySKU', 'shListingPrice', 'shNetCalc', 'shPrepaidAsp', 'shReturnRateMature', 'shSKU',
       'shSKUWeight', 'shSkuCosts', 'shSubCategory', 'shopifyIntlTotals', 'zpDailySKU', 'zpSKUMatrix',
@@ -194,7 +194,7 @@ const TABLE = {
       'firstcry.skus', 'firstcry.subCategories', 'flipkart.returnRateMature', 'flipkart.skuMatrix', 'flipkart.skus', 'flipkart.sndBySku',
       'flipkart.subCategories', 'instamart.skuMatrix', 'instamart.skus', 'instamart.sndBySku', 'instamart.subCategories', 'international.categories',
       'international.skuMatrix', 'international.subCategories', 'myntra.categories', 'myntra.returnRateMature', 'myntra.skuMatrix', 'myntra.skus',
-      'myntra.subCategories', 'offline.categoryRows', 'offline.skuRows', 'offline.subCategoryRows', 'pnlAdSpendMap', 'pnlSalesRows',
+      'myntra.subCategories', 'offline.categoryRows', 'offline.partyRows', 'offline.partySkuRows', 'offline.skuRows', 'offline.subCategoryRows', 'offline.prevSubCategoryRows', 'offline.dailyCat', 'pnlAdSpendMap', 'pnlSalesRows',
       'returnRateMature', 'shopify.listingPriceBySku', 'shopify.prepaidAspBySku', 'shopify.returnRateMature', 'shopify.skuCostRows', 'shopify.skuWeightGm',
       'shopify.subCatMap', 'skuRows', 'subCatMap', 'zepto.skuMatrix', 'zepto.skus', 'zepto.sndBySku',
       'zepto.subCategories',
@@ -228,6 +228,14 @@ const TABLE = {
       'ads.adsDailyByCategory', 'ads.allSpendDetail', 'ads.categoryBreakdown', 'ads.channelDailyExcRev', 'ads.salesDailyByCategory', 'ads.spendDetailByPlatform',
       'ads.zeroOrder',
     ],
+  },
+  // Single-purpose phase for the Offline Sales P&L "Biggest fixes" popup's invoice-level export
+  // (manager's ask: drill a product's period-aggregate CM1%/S&D%/COGS% down to its individual
+  // orders). Runs only offlineInvoiceLines — no byChannel/byDate, no other channel's queries — so
+  // this stays a cheap, single-query call fired lazily when that export is clicked, not on page load.
+  offline_invoice: {
+    queries: ['offlineInvoiceLines'],
+    fields: ['offline.invoiceLines'],
   },
 }
 

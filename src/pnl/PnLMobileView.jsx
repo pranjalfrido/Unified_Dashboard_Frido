@@ -23,6 +23,7 @@ import FlagChips from '../responsive/FlagChips.jsx'
 import DeltaBadge from '../responsive/DeltaBadge.jsx'
 import { PNL_OTHERS_INFO, PNL_WATCHLIST_EXCLUDE, PNL_MATERIALITY } from '../config/metricTargets.js'
 import { returnView, overallSummary, bridgeRows, roomView, roomForAds, pctChange } from './pnlParityMobile.js'
+import { computeOfflinePartyRows } from './offlinePartyRows.js'
 
 // P&L below 1024px (PNL_MASTER_PLAN.md Part B §4, mockups/pnl_mockup.html phone; PNL_MOBILE_PLAN.md §4).
 // Display only: every number comes from what PnLChannelTab already has (the KPI cards' values,
@@ -178,6 +179,8 @@ function StoresCard({ rows, renderTable }) {
     </Card>
   )
 }
+
+const PY_PCT = v => v == null ? <span style={{ color: C.t3 }}>—</span> : `${v.toFixed(1)}%`
 
 export default function PnLMobileView({
   tab, amzView, title, period, start, end, gross, net, units, orders, returnRev, prevGross, daily, dailyPnL, kpiSummary, prevSummary,
@@ -439,6 +442,9 @@ export default function PnLMobileView({
             const sc2 = cm1BySub?.[sc]
             if (sc2) { g.cogsTotal += sc2.cogs; g.sndTotal += sc2.snd }
           })
+        const NAME_TO_TEAM = { Savio: 'savio', Sayball: 'sayball', 'Ravi Shetty': 'ravi' }
+        const LEVEL_LABEL = { cm2: 'CM2', cm3: 'CM3', ebitda: 'EBITDA' }
+        const costDetail = costs?.detail || null
         const stockistNet = Object.values(buckets).filter(g => g.type === 'Stockist').reduce((s, g) => s + g.netRev, 0)
         const rows = Object.values(buckets).map(g => {
           const hasCosts = g.cogsTotal > 0 || g.sndTotal > 0
@@ -482,7 +488,21 @@ export default function PnLMobileView({
               sub={(r, k) => [r.type, `${fmtN(r.units)} unit${r.units === 1 ? '' : 's'}`, k === 'gross' ? `CM1 ${fmtP(r.cm1Pct)}` : fmtRs(r.gross)].join(' · ')}
               badge={r => <span aria-hidden="true" style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: TYPE_DOT[r.type] || M.muted, marginRight: 6 }} />}
               valueColor={(r, k) => { const s = scSorts.find(x => x.key === k); return s && s.value(r) != null && s.value(r) < 0 ? M.down : undefined }}
-              details={scSorts.map(x => ({ label: x.label, value: x.format }))} />
+              details={(() => {
+                const base = scSorts.map(x => ({ label: x.label, value: x.format }))
+                // MobileRankedList's `details` is a fixed list of { label, value: item => string }
+                // slots, not per-item — build one slot per cost-type row (the max across all
+                // sub-channels), each slot resolving against whichever sub-channel's sheet is open.
+                const maxRows = Math.max(0, ...rows.map(r => costDetail?.[NAME_TO_TEAM[r.name]]?.length || 0))
+                const costSlots = Array.from({ length: maxRows }, (_, i) => ({
+                  label: `Cost item ${i + 1}`,
+                  value: r => {
+                    const d = costDetail?.[NAME_TO_TEAM[r.name]]?.[i]
+                    return d ? `${d.cost_type || '—'} (${LEVEL_LABEL[d.level] || d.level}) — ${fmtRs(d.cost)}` : '—'
+                  },
+                }))
+                return [...base, ...costSlots]
+              })()} />
           </Card>
         )
       })()}
@@ -521,6 +541,38 @@ export default function PnLMobileView({
       )}
 
       {storeRows?.length > 0 && <StoresCard rows={storeRows} renderTable={renderStoreTable} />}
+
+      {offlineSubRows && (() => {
+        const { partySkuRows = [], offSndBySku, cogsMonthlyMap, offlineSub, categoryFilter = [], subCategoryFilter = [], categoryFinanceFilter = [] } = offlineSubRows
+        const { rows, total } = computeOfflinePartyRows({ partySkuRows, offSndBySku, cogsMonthlyMap, startDate: start, endDate: end, offlineSub, categoryFilter, subCategoryFilter, categoryFinanceFilter })
+        if (!rows.length) return null
+        const titleCase = s => (s || '').toLowerCase().replace(/(^|[\s\-/.()])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase())
+        const pySorts = [
+          { key: 'rev', label: 'Revenue', value: r => r.rev, format: r => fmt(r.rev) },
+          { key: 'units', label: 'Net units', value: r => r.units, format: r => r.units > 0 ? fmtN(r.units) : '—' },
+          { key: 'cogs', label: 'COGS%', value: r => r.cogsPct, format: r => PY_PCT(r.cogsPct) },
+          { key: 'gm', label: 'GM%', value: r => r.gmPct, format: r => PY_PCT(r.gmPct) },
+          { key: 'snd', label: 'S&D%', value: r => r.sndPct, format: r => PY_PCT(r.sndPct) },
+          { key: 'cm1', label: 'CM1%', value: r => r.cm1Pct, format: r => PY_PCT(r.cm1Pct) },
+        ]
+        return (
+          <Card title={`Party-wise · ${rows.length} parties`} right={<span style={{ fontSize: 12, color: M.muted }}>Total {fmt(total.rev)} · CM1 {PY_PCT(total.cm1Pct)}</span>}>
+            <MobileRankedList key={`${offlineSub}:${categoryFilter.join()}:${subCategoryFilter.join()}:${categoryFinanceFilter.join()}`} noun="parties" items={rows} itemKey={r => r.party} sorts={pySorts} flipOnRetap compact={false} rowLayout="line"
+              name={r => titleCase(r.party)}
+              sub={(r, k) => [r.subChannel, `${fmtN(r.units)} unit${r.units === 1 ? '' : 's'}`, k === 'rev' ? `CM1 ${PY_PCT(r.cm1Pct)}` : fmt(r.rev)].join(' · ')}
+              valueColor={(r, k) => { const s = pySorts.find(x => x.key === k); return s && s.value(r) != null && s.value(r) < 0 ? M.down : undefined }}
+              details={[
+                { label: 'Sub-channel', value: r => r.subChannel || '—' },
+                { label: 'Sold units', value: r => r.grossUnits > 0 ? fmtN(r.grossUnits) : '—' },
+                { label: 'Net units', value: r => r.units > 0 ? fmtN(r.units) : '—' },
+                { label: 'Revenue', value: r => fmt(r.rev) },
+                { label: 'Credit notes', value: r => r.cnRev > 0 ? fmt(r.cnRev) : '—' },
+                { label: 'CN %', value: r => r.cnRev > 0 ? PY_PCT(r.cnPct) : '—' },
+                ...pySorts.slice(2).map(s => ({ label: s.label, value: s.format })),
+              ]} />
+          </Card>
+        )
+      })()}
 
       {tools.length > 0 && (
         <Card title="Tools" right={<span style={{ fontSize: 12, color: M.muted }}>{title}</span>}>

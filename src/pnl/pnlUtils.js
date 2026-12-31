@@ -80,7 +80,11 @@ export function netRevenueOf(d, scName, mobilityNetBySubCat = {}, catName, netSc
   // grossUnits: Offline-only passthrough (Sales-only ItemQty, pre-Credit-Note) for display
   // ("Sold Units" vs "Net Units") — defaults to `units` for every other caller that never sets it,
   // so existing consumers see no change. Does not affect COGS, which stays on netUnits.
-  const grossUnits = d.grossUnits || units
+  // A credit-note-only row (no Sales in this period, only a CN against an earlier sale) has a
+  // genuinely legitimate grossUnits of 0 — `d.grossUnits || units` treated that 0 as falsy and
+  // fell back to `units` (negative for such a row, Sales minus CN quantity), silently subtracting
+  // units from the Product P&L Total's Sold Units figure. Explicit null-check preserves a real 0.
+  const grossUnits = d.grossUnits != null ? d.grossUnits : units
   return { gross, excRev, net, units, netUnits, grossUnits, totalReturnRev }
 }
 

@@ -59,6 +59,7 @@ const CSS = `
 .pv2 .br .bar.has-tip:hover .bar-tip{display:block}
 .pv2 .br .bt-row{display:flex;gap:16px;justify-content:space-between;align-items:center;padding:2px 0;color:#d7ddd9}
 .pv2 .br .bt-row.bold{color:#fff;font-weight:700;border-top:1px solid rgba(255,255,255,.2);margin-top:3px;padding-top:5px}
+.pv2 .br .bt-pct{color:#9aa39d;font-weight:400}
 `
 
 const signedNum = v => (v == null ? null : v)
@@ -176,7 +177,10 @@ function BarHoverTip({ rows }) {
   return (
     <div className="bar-tip" role="tooltip">
       {rows.map((r, i) => (
-        <div key={i} className={`bt-row${r.bold ? ' bold' : ''}`}><span>{r.label}</span><span>{fmtRs(r.value)}</span></div>
+        <div key={i} className={`bt-row${r.bold ? ' bold' : ''}`}>
+          <span>{r.label}</span>
+          <span>{fmtRs(r.value)}{typeof r.pct === 'number' ? <span className="bt-pct"> · {r.pct.toFixed(1)}% of net</span> : null}</span>
+        </div>
       ))}
     </div>
   )
