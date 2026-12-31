@@ -1,3 +1,4 @@
+import { BEST_INFO } from '../rateChoice.js'
 // Plain-word ⓘ texts for Trends, Variant balance, Slow & dead and the product deep-dive.
 // Plain-word texts shared with docs/demand/HOW_IT_WORKS.md (same wording). Each is at most 400 characters.
 export const INFO_PLAIN = {
@@ -12,10 +13,10 @@ export const INFO_PLAIN = {
   growthLfl: 'Like-for-like: only SKUs that sold on 10+ in-stock days in both periods, units per in-stock day, added up and compared with the same period last year. Shows how the existing range is doing, adjusted for stock-outs.',
   growthTotal: 'Total: all units sold in the period vs the same period last year, including SKUs launched since and not adjusted for stock-outs. Higher than like-for-like when new SKUs launch, lower when stock-outs held sales back.',
   whatIf: 'Each line shows the order quantity if you change only that one thing. The order quantity is rate x (lead time + review + safety days) - stock - inbound + backlog, rounded up to the carton.',
-  supplyLimited: 'Supply-limited: no stock now, or in stock on under 80% of the last 90 days, and selling below normal. Owner: Supply team. Rupees lost = normal rate x days out of stock x price.',
-  demandLimited: 'Demand-limited: in stock but now selling over 20% below the normal rate. Owner: Marketing / Category. Rupees = (normal - now) x 30 days x price.',
+  supplyLimited: 'Supply-limited: no stock now, or in stock on under 80% of the last 90 days, and selling below normal. Owner: Supply team. Rupees lost = planning rate x days out of stock x price (the rate you picked at the top of the page).',
+  demandLimited: 'Demand-limited: in stock but now selling over 20% below the normal rate. Owner: Marketing / Category. Rupees = (Best at your window - now) x 30 days x price. Best = highest average daily sale in any 7/15/30-day window in the last 12 months (in-stock days only); a rate you typed replaces it for that SKU.',
   variantProducts: 'Products with 2+ variants where the variants buyers choose most are empty or low (under 14 days of cover) while a same-size, other-colour variant holds 90+ days of stock. Biggest revenue kept first.',
-  availabilityPct: 'Share of the product\'s normal demand that sits in variants with more than 7 days of stock. Under 50% with some stock on hand = effectively out of stock.',
+  availabilityPct: 'Share of the product\'s demand at your planning rate that sits in variants with more than 7 days of stock. Under 50% with some stock on hand = effectively out of stock.',
   daysToClear: 'Days to sell the slow variants at the suggested prices. Across products it is the median weighted by revenue kept, not a sum. Shown as 365+ when longer.',
   seasonality: 'Season index per category and month. 1.00 = average month, 1.30 = 30% above. Built from in-stock days over complete months (needs 18+ months), each month compared with the 12 months around it. The months used are printed under the heatmap.',
   yoy: 'Year over year = units per in-stock day in the latest period vs the same period a year earlier. Like-for-like uses only SKUs sold in both years; total counts every unit including new SKUs. Worked examples are in HOW_IT_WORKS.md.',
@@ -46,8 +47,8 @@ export const INFO2 = {
   vbFloor: 'The lowest CM1 (margin after product cost, freight and discounts) we allow on a discount. Default 25%. CM2 (after ads) never goes below zero, whatever you set.',
   vbElastic: 'How much demand changes when price changes. -1.2 means a 10% price cut gives about 12% more units. Taken from this product\'s own past price changes when there are 3+ clear steps; otherwise a default of -1.2, marked "estimated".',
   vbResult: 'What this product gains this month if all suggested prices are applied: extra revenue and extra CM2 (profit after ads) compared with leaving prices as they are.',
-  vbShareDemand: 'Share of the product\'s Normal demand that goes to this variant.',
-  vbCover: 'Days the stock lasts at this variant\'s Normal rate. OOS = no stock.',
+  vbShareDemand: 'Share of the product\'s demand (at your planning rate) that goes to this variant.',
+  vbCover: 'Days the stock lasts at this variant\'s planning rate (the rate you picked at the top of the page). OOS = no stock.',
   vbSuggested: 'Price we suggest. You can type your own: it is checked against the CM1 floor, CM2 >= 0, and the +15% rise cap.',
   vbCm1: 'CM1 after the price change, as % of the new price: price minus product cost, freight and discounts.',
   vbCm2: 'CM2 after the price change, in rupees per unit, after ad cost. Never allowed below zero.',
@@ -62,21 +63,20 @@ export const INFO2 = {
   sdClear: 'Revenue if all clearable stock is sold at the suggested clearance prices (which respect the CM1 floor, and CM2 stays at or above zero).',
   sdNfs: 'Units of spare parts, raw materials and other items not meant for sale. Shown separately and never counted as slow or dead.',
   sdCost: 'Stock units times unit cost.',
-  sdCover: 'Days the stock lasts at the Normal sales rate. Dash = no sales.',
+  sdCover: 'Days the stock lasts at your planning rate (the rate you picked at the top of the page). Dash = no rate. Slow and dead are still decided by actual sales, not by this rate.',
   sdClearPrice: 'Suggested clearance discount. It never goes below the CM1 floor; if clearing needs more, the row says to liquidate via B2B or marketplace.',
   sdAfter: 'CM1 / CM2 per unit if the clearance price is applied.',
   // Deep-dive
   dvChart: 'Units sold per week since the first sale. Grey bars are weeks with 4 or more zero-stock days. The amber dashed line is the forecast for the next 13 weeks and the band is its low to high range.',
   dvNow: 'Average units per day over the last 30 in-stock days.',
   dvNormal: 'A typical day: average of the last 90 in-stock days with the top and bottom 10% of days removed.',
-  dvBest: 'Best = strong 30-day rate seen in the last 12 months (80th percentile, in-stock days only).',
-  dvPeak: 'Peak = highest qualifying 30-day rate in the last 12 months (reference only; sale-event days excluded).',
+  dvBest: BEST_INFO,
   dvForecast: 'What we expect for the coming weeks: Normal x the month\'s seasonality x trend (Now vs Normal, damped). It has a low-high range.',
   dvPlanning: 'The rate used for ordering, picked by the buyer (Forecast by default). The highlighted card is the one in use.',
   dvGrowth: 'In-stock demand per day compared with the same period last year. Like-for-like = only products sold in both years; Total = also counts products launched since, so it is higher when the range grows. For one variant both are the same (it is compared with itself); the block under the cards shows the whole range.',
   dvOrderMaths: 'The order quantity step by step: planning rate x (lead time + review days) + safety stock - available (stock + putaway + open POs - backlog), never below 0, rounded up to the carton.',
   dvWhatIf: INFO_PLAIN.whatIf,
-  dvVariants: 'Cover = days the variant\'s stock lasts at its Normal rate.',
+  dvVariants: 'Cover = days the variant\'s stock lasts at its planning rate.',
   dvSplit: 'Where units were sold in the last 90 days and where stock sits now.',
   openPos: 'Open POs counts purchase orders that are approved or amended (a live PO that was edited), for the part not yet received. Draft POs (created, not approved) are not counted; they are shown separately as a note.',
   dvGrn: 'The latest goods receipt for this product.',
@@ -88,4 +88,10 @@ export const INFO2 = {
   dvBacklog: INFO_PLAIN.backlog,
   dvOverdue: 'Overdue = if you order today the order arrives after stock has run out, so there will be a stock-out gap. Order now = order-by date is within 7 days. Order soon = within 14 days.',
   dvCostEst: 'est. = unit cost is an estimate from the July rate card or the last PO price (plus the cost band), so the order value is an estimate.',
+}
+
+// r15: Supply vs demand column texts
+export const SD_INFO = {
+  compare: 'Best at the window you picked at the top of the page: the highest average daily sale in any 7/15/30-day window in the last 12 months (in-stock days only). Shown whatever planning method you use. "(yours)" = a rate you typed for this SKU or product replaces Best.',
+  demandLost: 'Sales missed per month: (Best at your window - now rate) x 30 days x selling price. A rate you typed replaces Best for that SKU.',
 }

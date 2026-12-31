@@ -1,6 +1,7 @@
 // Product roll-up, health matrix, KPIs, calendar, lists, trends. Pure; reads plan rows (plan.js) and payload skus.
 import { RULES, STATUS_ORDER, HEALTH_BUCKETS } from './rules.js'
 import { addDays, daysBetween, toDateStr, sortByGapLoss } from './plan.js'
+import { resolveSkuRate } from './rateChoice.js'
 
 const idxCache = new WeakMap()
 const skuIndex = summary => {
@@ -156,7 +157,8 @@ export function orderCalendar(rows, today, weeks = RULES.calendarWeeks) {
   return { overdue, weeks: cal }
 }
 
-export function supplyDemandLists(rows, summary) {
+// r15: `choice` (d.rateChoice) makes `best` follow the page-wide Best window / exclude-sale choice (each SKU's own window); without it = payload rates.best (30-day).
+export function supplyDemandLists(rows, summary, choice = null) {
   const idx = skuIndex(summary)
   const out = { supply: [], demand: [], both: [] }
   for (const r of sellable(rows)) {
@@ -164,7 +166,7 @@ export function supplyDemandLists(rows, summary) {
     const why = s?.why ?? r.why
     if (!why || !out[why]) continue
     out[why].push({
-      sku: r.sku, product: r.product, name: r.name, source: r.source, why, status: r.status, now: s?.rates?.now ?? null, normal: s?.rates?.normal ?? null, best: s?.rates?.best ?? null,
+      sku: r.sku, product: r.product, name: r.name, source: r.source, why, status: r.status, now: s?.rates?.now ?? null, normal: s?.rates?.normal ?? null, best: s ? (choice ? resolveSkuRate(s, { ...choice, method: 'best' }, { summary }).rate : s.rates?.best ?? null) : null,
       stock: r.stock, stockByWh: s?.stockByWh ?? null, lostUnits90: s?.lostUnits90 ?? 0, salesAtRisk30: r.salesAtRisk30, lastAdPush: s?.lastAdPush ?? null,
       gapRs: Math.max(0, (s?.rates?.normal || 0) - (s?.rates?.now || 0)) * 30 * (s?.asp || 0),
     })
@@ -341,12 +343,20 @@ export function expediteLine(r, fmt = d => d) {
   const eta = r.inboundEtaUsed || e.eta
   return `Expedite ${e.po ? `PO ${e.po}` : 'the open PO'}${eta ? ` (ETA ${fmt(eta)})` : ''} — gap ${Math.round(r.inboundGapDays || 0)} d`
 }
-// Product level: the worst SKU (largest gap) and the number of POs to expedite.
+// r15: "Order N now (arrives ~<date>)" for a SKU that gets an order; arrival = today + the SKU's lead time.
+export function orderNowLine(r, fmt = d => d, qty = null) {
+  const n = qty ?? r?.orderQty
+  if (!(n > 0)) return null
+  return `Order ${Math.round(n).toLocaleString('en-IN')} now${r.orderArrives ? ` (arrives ~${fmt(r.orderArrives)})` : ''}`
+}
+// Both actions of one Critical SKU, in order: [order line?, expedite line?]
+export const skuActions = (r, fmt, qty = null) => (r?.expedite ? [orderNowLine(r, fmt, qty), expediteLine(r, fmt)].filter(Boolean) : [])
+// Product level: the worst SKU (largest gap) and the number of POs to expedite. (largest gap) and the number of POs to expedite.
 export function productExpedite(rows, fmt) {
   const list = sellable(rows).filter(r => r.expedite).sort((a, b) => (b.inboundGapDays || 0) - (a.inboundGapDays || 0))
   if (!list.length) return null
   const pos = new Set(list.map(r => r.expedite.po || r.sku))
-  return { skus: list.length, pos: pos.size, worst: list[0], text: list.length === 1 || pos.size === 1 ? expediteLine(list[0], fmt) : `${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(list[0].inboundGapDays)} d)` }
+  return { skus: list.length, actions: [...(list.length === 1 || pos.size === 1 ? skuActions(list[0], fmt) : [orderNowLine(list[0], fmt)].filter(Boolean)), ...(list.length === 1 || pos.size === 1 ? [] : [`${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(list[0].inboundGapDays)} d)`])], pos: pos.size, worst: list[0], text: list.length === 1 || pos.size === 1 ? expediteLine(list[0], fmt) : `${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(list[0].inboundGapDays)} d)` }
 }
 
 // r13: heading and text of the per-SKU supply mix card

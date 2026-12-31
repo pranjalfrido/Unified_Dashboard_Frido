@@ -14,7 +14,7 @@ import { saleDaySet } from '../src/config/demandSaleWindows.js'
 import { COGS_BANDS } from '../src/config/cogsBands.js'
 import { INCOMING_SQL } from '../api/_inward_core.js'
 import { investigateRule, INVESTIGATE_RULE, INVESTIGATE_TEXT } from '../src/demand/investigate.js'
-import { isSuspectPoQty, unknownRule, FLAG_RULE, sanityFlags, KNOWN_DAYS_MIN, knownInStockDays, stockMode, DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines, saleDayRef, effectiveStock, bestWindows, bestAndPeak, splitProductRate, TINY_STOCK } from './demandPure.mjs'
+import { isSuspectPoQty, unknownRule, FLAG_RULE, sanityFlags, KNOWN_DAYS_MIN, knownInStockDays, stockMode, DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines, saleDayRef, effectiveStock, bestSalesWindows, splitProductRate, TINY_STOCK } from './demandPure.mjs'
 
 import { pickFrozenSeason, frozenBlock, buildFrozenSeason, applyFrozenBlock, SEASON_FROZEN_FILE } from './demandPure.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -512,24 +512,27 @@ async function main() {
     const last = n => rateDays.slice(-n).map(i => r.daily[i])
     const now30 = sp ? sp.now : mean(last(R.nowDays))
     const norm90 = sp ? sp.normal : trimmed(last(R.normalDays), R.trimPct)
-    // best: P80 of 15-day windows over the last 12 months (>= 10 eligible days), and best 7/15/30 windows
-    const winStats = (len, minEl) => winStatsPure(r.daily, elig, isSale, startIdx, nDays, len, minEl)
-    // r12: Best = 80th percentile of the 30-day windows over 12 months, Peak = highest window (demandPure.bestWindows); split SKUs take their share of the product's
-    const ownBP = sp ? null : bestAndPeak(bestWindows(r.daily, insR(k), isSale, nDays))
-    const bestRate = sp ? sp.best : Math.max(ownBP.best != null ? ownBP.best : Math.max(norm90, now30), norm90)   // floor: Best >= Normal, Peak >= Best (see demandPure.splitProductRate)
-    const peakRate = sp ? sp.peak : Math.max(ownBP.peak != null ? ownBP.peak : 0, bestRate)
-    const peakWin = sp ? sp.peakWin : (ownBP.peakWin && ownBP.peak >= bestRate ? ownBP.peakWin : null)
-    const peakInfo = peakWin ? { rate: r2(peakRate), start: dateAt(peakWin.e - 29), end: dateAt(peakWin.e) } : null
+    // r15: Best = best sales window (7 / 15 / 30 days, 12 months, in-stock days; demandPure.bestSalesWindows). Own windows per size; a size with no qualifying own window
+    // (thin history) is estimated from the product's window x the SKU's share (splitByK .bestW / .bestWx, est: true). Sale days included (bestW) / excluded (bestWx).
     const adArr = adsBySub.get(subCategory.toLowerCase())
     const pDaily = prodDaily.get(productKey)
-    const bestWin = len => {
-      let b
-      if (sp) { b = sp.bestWins[len]; if (!b) return null } else { const w = winStats(len, Math.ceil(len * 0.7)); if (!w.length) return null; b = w.reduce((m, x) => (x.rate > m.rate ? x : m)) }
-      let ad = null
-      if (adArr) { let sp = 0, pu = 0, su = 0; for (let i = b.e - len + 1; i <= b.e; i++) { sp += adArr[i]; pu += pDaily[i]; su += r.daily[i] } ad = sp > 0 && pu > 0 ? Math.round(sp * su / pu) : 0 }
-      return { rate: r2(b.rate), start: dateAt(b.e - len + 1), end: dateAt(b.e), adSpend: ad }
+    const spl = splitByK.get(k)
+    const fIdx = r.firstSale ? dayIdx(r.firstSale) : null
+    const ownB = bestSalesWindows(r.daily, insR(k), isSale, nDays, { firstIdx: fIdx }), ownBx = bestSalesWindows(r.daily, insR(k), isSale, nDays, { excludeSale: true, firstIdx: fIdx })
+    const fmtW = (b, len, withAd) => {
+      if (!b) return null
+      const o = { rate: r2(b.rate), start: dateAt(b.e - len + 1), end: dateAt(b.e), days: b.days }
+      if (b.est) o.est = true
+      if (withAd) { let ad = null; if (adArr) { let sp = 0, pu = 0, su = 0; for (let i = b.e - len + 1; i <= b.e; i++) { sp += adArr[i]; pu += pDaily[i]; su += r.daily[i] } ad = sp > 0 && pu > 0 ? Math.round(sp * su / pu) : 0 } o.adSpend = ad }
+      return o
     }
-    const best = { w7: bestWin(7), w15: bestWin(15), w30: bestWin(30) }
+    const pickW = (own, est) => { const o = {}, e = {}; for (const len of [7, 15, 30]) { const key = 'd' + len; const b = own[key] || (est && est[key]) || null; e[key] = !!(b && b.est); o[key] = b } return { o, e } }
+    const bw = pickW(ownB, spl && spl.bestW), bwx = pickW(ownBx, spl && spl.bestWx)
+    const bestW = { d7: fmtW(bw.o.d7, 7), d15: fmtW(bw.o.d15, 15), d30: fmtW(bw.o.d30, 30) }
+    const bestWx = { d7: fmtW(bwx.o.d7, 7), d15: fmtW(bwx.o.d15, 15), d30: fmtW(bwx.o.d30, 30) }
+    const bestEstW = bw.e, bestEst = bw.e.d30
+    const bestRate = bw.o.d30 ? bw.o.d30.rate : Math.max(now30, norm90)   // no window at all (product too new): current level
+    const best = { w7: fmtW(bw.o.d7, 7, true), w15: fmtW(bw.o.d15, 15, true), w30: fmtW(bw.o.d30, 30, true) }
     const sig = sp ? sp.sigma : std(last(R.normalDays))
     const rdN = sp ? sp.rateDays : rateDays   // rate days of the product (split) or of the SKU itself
     const trendRaw = norm90 > 0 ? now30 / norm90 - 1 : 0
@@ -646,10 +649,10 @@ async function main() {
       stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, openPoLines: (poLinesK.get(k) || []).filter(l => +l.qty > 0).map(l => ({ po: l.po, status: l.status || 'APPROVED', ordered: l.ordered ?? null, received: l.received ?? null, pending: l.qty, created: l.created || null, eta: l.eta || null, counted: !isSuspectPoQty(+l.qty, units12m) })),
       draftPo: (draftK.get(k) || []).reduce((a, l) => a + l.pending, 0), draftPoLines: draftK.get(k) || [], notInStockTable: !stockNow.has(k), backlog: Math.round(backlog), stockByWh: sn.wh,
       channels90: r.ch90,
-      rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), peak: r2(peakRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
-      best: { ...best, peak: peakInfo }, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),
+      rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
+      best, bestW, bestWx, bestEst, bestEstW, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),
       firstSale, lastSale, lastGrn: g?.grn_date || null, lastGrnQty: g ? Math.round(g.qty) : null,
-      blockedStock: Math.round(sn.blocked || 0), blockedOnlyDays90: blockedOnlyDays(k), rateMode: sp ? sp.productMode : rateModeOf(k), rateSource: sp ? 'split' : 'own', rateInStockDays: knownInStockDays(insR(k), shIdx, nDays), tinyStockDays90: tinyDaysC.get(k) || 0, rateShare: splitByK.get(k) ? r4(splitByK.get(k).share) : null, productRates: sp ? { now: r2(sp.product.now), normal: r2(sp.product.normal), best: r2(sp.product.best), peak: r2(sp.product.peak), mode: sp.productMode, knownInStockDays: splitByK.get(k) && prodSplit.get(prodOfK.get(k)).productKnownIn } : null, knownInStockDays: knownInStockDays(insOf(k), shIdx, nDays), inStockDays90, stockKnownDays90, oosDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
+      blockedStock: Math.round(sn.blocked || 0), blockedOnlyDays90: blockedOnlyDays(k), rateMode: sp ? sp.productMode : rateModeOf(k), rateSource: sp ? 'split' : 'own', rateInStockDays: knownInStockDays(insR(k), shIdx, nDays), tinyStockDays90: tinyDaysC.get(k) || 0, rateShare: splitByK.get(k) ? r4(splitByK.get(k).share) : null, productRates: sp ? { now: r2(sp.product.now), normal: r2(sp.product.normal), best: sp.product.bestW && sp.product.bestW.d30 ? r2(sp.product.bestW.d30.rate) : null, bestW: sp.product.bestW && Object.fromEntries(Object.entries(sp.product.bestW).map(([d, b]) => [d, b && { rate: r2(b.rate), days: b.days }])), mode: sp.productMode, knownInStockDays: splitByK.get(k) && prodSplit.get(prodOfK.get(k)).productKnownIn } : null, knownInStockDays: knownInStockDays(insOf(k), shIdx, nDays), inStockDays90, stockKnownDays90, oosDays90, soldWhileOos90: Math.round(swo90), lostUnits90: Math.round(lost90),
       asp: r2(asp), unitCost: r2(unitCost), cm1PerUnit: r2(cm1), cm2PerUnit: r2(cm2), costFrom, costEstimate: cmeta.costEstimate, costNote: cmeta.costNote,
       mrp: r2(mrp), priceNow: r2(priceNow), priceMax: r2(priceMax || null), discountPct: mrp && priceNow ? r4(1 - priceNow / mrp) : null,
       elasticity: { value: r2(elast), nSteps, estimated },
@@ -847,7 +850,11 @@ async function main() {
   // ---- slugs, history, summary ----
   const used = new Set(), slugs = new Map()
   for (const key of [...prodList.keys()].sort()) { let s = slugOf(key), n = 2; const b = s; while (used.has(s)) s = `${b}-${n++}`; used.add(s); slugs.set(key, s) }
-  const products = [...prodList.values()].map(p => ({ ...p, slug: slugs.get(p.key) }))
+  const products = [...prodList.values()].map(p => {
+    const pb = prodSplit.get(p.key)?.product
+    const pw = (o, excl) => { const r = {}; for (const len of [7, 15, 30]) { const b = o && o['d' + len]; r['d' + len] = b ? { rate: r2(b.rate), start: dateAt(b.e - len + 1), end: dateAt(b.e), days: b.days } : null } return r }
+    return { ...p, slug: slugs.get(p.key), bestW: pw(pb && pb.bestW), bestWx: pw(pb && pb.bestWx) }
+  })
   const summary = {
     asOf, stockAsOf: new Date(T(stockMax) + 86399000).toISOString(), generatedAt: new Date().toISOString(),
     firstSalesDate: '2022-02-12', firstStockDate: STOCK_HISTORY_START, stockHistoryStart: STOCK_HISTORY_START, stockDataFrom: STOCK_HISTORY_START, stockGapDays,

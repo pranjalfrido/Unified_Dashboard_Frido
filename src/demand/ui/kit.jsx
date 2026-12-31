@@ -20,6 +20,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom'
 import { inrShort, inrUnit, pctText } from '../format.js'
 import { COL_INFO, KPI_INFO } from './infoText.js'
+import { BEST_WINDOWS, BEST_INFO, planningLabel, isDefault, defaultChoice } from '../rateChoice.js'
 
 export { inrShort, inrUnit, pctText }
 export const n0 = v => (v == null || !Number.isFinite(Number(v)) ? '–' : Math.round(Number(v)).toLocaleString('en-IN'))
@@ -252,6 +253,34 @@ export function Seg({ value, options, onChange, label, dark }) {
     </span>
   )
 }
+
+// r15: shared rate-choice controls. <BestWindowSwitch d /> = 7d / 15d / 30d + 'Exclude sale days' (applies to the whole page). <PlanningLine d /> = 'Planning at: ... · Reset to Forecast' (null at the default).
+export function BestWindowSwitch({ d, compact = false }) {
+  const c = d.rateChoice || defaultChoice()
+  return (
+    <span className="dp-bws" data-testid="best-window-switch" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <Seg label="Best window" value={c.window} onChange={w => d.setRateChoice(p => ({ ...p, window: w }))} options={BEST_WINDOWS.map(w => [w, `${w}d`])} />
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, cursor: 'pointer' }}>
+        <input type="checkbox" aria-label="Exclude sale days" checked={!!c.excludeSale} onChange={e => { const v = e.target.checked; d.setRateChoice(p => ({ ...p, excludeSale: v })) }} />Exclude sale days
+      </label>
+      {!compact && <Info text={BEST_INFO} label="About Best" />}
+    </span>
+  )
+}
+export function PlanningLine({ d }) {
+  if (!d?.rateChoice || isDefault(d.rateChoice)) return null
+  const t = planningLabel(d.rateChoice)
+  const [head] = t.split(' · Reset')
+  return (
+    <div className="dp-planning" data-testid="planning-line" role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#fff7e0', border: '1px solid #e8c766', color: '#5b4300', borderRadius: 10, padding: '6px 12px', margin: '0 0 10px', fontSize: 12.5, fontWeight: 600 }}>
+      <span>{head}</span>
+      <button type="button" className="dp-link" onClick={d.resetRateChoice}>Reset to Forecast</button>
+    </div>
+  )
+}
+
+// r15: one line per action of a Critical SKU: 'Order N now (arrives ~date)' and 'Expedite PO <code> (ETA <date>)'.
+export const ActionLines = ({ lines, testid, size = 11.5, block = true }) => (lines && lines.length ? <>{lines.map((t, i) => (block ? <div key={i} className="dp-bad" data-testid={testid} style={{ fontSize: size, fontWeight: 700 }}>{t}</div> : <span key={i}><br /><span className="dp-bad" data-testid={testid} style={{ fontSize: size, fontWeight: 700 }}>{t}</span></span>))}</> : null)
 
 export function Pill({ children, color = '#18221d', bg = '#eef2ef', title }) { return <span className="dp-pill" title={title} style={{ color, background: bg }}>{children}</span> }
 export function StatusPill({ status }) { const [c, b] = STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b}>{status}</Pill> }

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { slowDeadRollup, slowDeadRows, productVariantRows, VARIANT_NOTE, sortVariantRows, coverText } from '../index.js'
 import { exportCSV } from '../../utils.js'
+import { planningSummary } from '../choiceRates.js'
 import { Card, Kpi, Info, Seg, Pill, SkelCard, TableSearch, ProductLink, cleanName, useLazyCompute, n0, dateShort, inrShort } from './kit.jsx'
 import { pctSigned, VariantCss } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
@@ -11,7 +12,7 @@ import { ProductCard, CardList, useRegisterExport } from './phoneUi.jsx'
 
 const KIND = { Slow: ['#8a6d0b', '#fbf5da'], Dead: ['#b5483b', '#fbeceb'] }
 const NOTE_COL = { clear: '#b5483b', restock: '#1f7a4d', balanced: 'var(--mu)', none: 'var(--mu)' }
-const NOTE_INFO = `Each variant is compared with its own product. Cover = stock / normal daily sale. "high stock \u00b7 low sale \u2192 clear": cover is ${VARIANT_NOTE.highRel}x the product's cover or more (or it has stock but no sale). "low stock \u00b7 high sale \u2192 restock": cover is ${VARIANT_NOTE.lowRel}x the product's cover or less and under ${VARIANT_NOTE.lowDays} days. Otherwise "balanced".`
+const NOTE_INFO = `Each variant is compared with its own product. Cover = stock / your planning rate (the rate picked at the top of the page). "high stock \u00b7 low sale \u2192 clear": cover is ${VARIANT_NOTE.highRel}x the product's cover or more (or it has stock but no sale). "low stock \u00b7 high sale \u2192 restock": cover is ${VARIANT_NOTE.lowRel}x the product's cover or less and under ${VARIANT_NOTE.lowDays} days. Otherwise "balanced".`
 const CSS = `
 .dp-sd{border:1px solid var(--ln);border-radius:10px;overflow:auto;max-height:640px;background:#fff}
 .dp-sd .r{display:grid;align-items:center;gap:0 10px;padding:8px 12px;border-bottom:1px solid #eef2ef;font-size:12.5px;font-variant-numeric:tabular-nums}
@@ -32,9 +33,11 @@ export default function SlowDeadTab({ d, phone }) {
   const [open, setOpen] = useState(() => new Set())
   const [q, setQ] = useState('')
   const [vq, setVq] = useState({})   // variant search per open product (independent of the product search)
-  const roll = useLazyCompute(() => (d.summary ? slowDeadRollup(d.summary.skus) : null), [d.summary])
+  // r15: days to clear follow the rate the user picked (plan rows -> planning rate); slow / dead thresholds stay sales-based (computed in the build)
+  const psum = useMemo(() => planningSummary(d.summary, d.plan), [d.summary, d.plan])
+  const roll = useLazyCompute(() => (psum ? slowDeadRollup(psum.skus) : null), [psum])
   const margin = false   // clearance prices are derived from the margin floor, so they are not shown to anyone (privacy rule)
-  const skuBy = useMemo(() => new Map((d.summary?.skus || []).map(s => [s.sku, s])), [d.summary])
+  const skuBy = useMemo(() => new Map((psum?.skus || []).map(s => [s.sku, s])), [psum])
   const rollBy = useMemo(() => new Map((roll?.rows || []).map(r => [r.sku, r])), [roll])
   const view = useMemo(() => {
     if (!roll) return { prods: [], clearRev: 0, clearUnits: 0 }
@@ -50,9 +53,9 @@ export default function SlowDeadTab({ d, phone }) {
   }, [roll, kind, skuBy])
   const variantsOf = useMemo(() => {
     const by = new Map()
-    for (const s of d.summary?.skus || []) { if (!by.has(s.product)) by.set(s.product, []); by.get(s.product).push(s) }
+    for (const s of psum?.skus || []) { if (!by.has(s.product)) by.set(s.product, []); by.get(s.product).push(s) }
     return key => sortVariantRows(productVariantRows(by.get(key) || []))
-  }, [d.summary])
+  }, [psum])
   useRegisterExport(d, phone, 'slowdead', () => exportCSV(slowDeadRows(roll, { withClearance: margin }), 'slow_dead_stock.csv'))
   if (!roll) return <><SkelCard rows={1} title={false} /><SkelCard rows={8} /></>
   const shownProds = searchActive(q) ? view.prods.filter(({ p, pr }) => matchSearch(q, p.name, p.category, p.key, pr.map(r => r.sku), variantsOf(p.key).map(s => s.sku))) : view.prods

@@ -3,6 +3,7 @@ import { useMemo, useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { priceListRows, medianDaysToClear, daysText } from '../index.js'
 import { variantProductList } from '../variantProducts.js'
+import { planningSummary } from '../choiceRates.js'
 import { exportCSV } from '../../utils.js'
 import { Card, Kpi, Info, SkelCard, TableSearch, StatusPill, DpStyle, useLazyCompute, n0, inrShort, pctText, ProductLink } from './kit.jsx'
 import { VariantBody, VariantCss, PhoneVariantSheet, useVariantInputs, skusOf, evaluateProduct } from './variantUi.jsx'
@@ -49,7 +50,7 @@ function PanelHead({ d, ap, ev, onClose, phone }) {
 }
 
 function VariantPanel({ d, phone, keyOpen, vi, onClose, prodByKey, row }) {
-  const summary = d.summary
+  const summary = useMemo(() => planningSummary(d.summary, d.plan), [d.summary, d.plan])   // r15: SKUs carry the user's planning rate
   const skus = useMemo(() => skusOf(summary, keyOpen), [summary, keyOpen])
   const ev = useMemo(() => evaluateProduct(skus, vi.get(keyOpen)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,7 +76,8 @@ export default function VariantBalanceTab({ d, phone }) {
   const [sel, setSel] = useState(null)
   const [q, setQ] = useState('')
   const [more, setMore] = useState(20)
-  const summary = d.summary
+  // r15: availability, fast / slow roles, days to clear and price moves use the rate the user picked (Forecast / Now / Normal / Best window / Custom)
+  const summary = useMemo(() => planningSummary(d.summary, d.plan), [d.summary, d.plan])
   const margin = !!d.access?.margin
   const rows = useLazyCompute(() => (summary ? variantProductList(summary, vi.inputs, { margin }) : null), [summary, vi.inputs, margin])
   const prodByKey = useMemo(() => new Map((d.products || []).map(p => [p.key, p])), [d.products])

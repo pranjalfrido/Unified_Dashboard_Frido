@@ -1,6 +1,7 @@
 // Rates and classes. Pure. History maths for the page is precomputed by the nightly generator; these functions mirror it
 // (deep-dive what-ifs, tests). `days` = chronological [{ date:'YYYY-MM-DD', stock, units, isSaleDay }].
 import { RULES } from './rules.js'
+import { resolveSkuRate } from './rateChoice.js'
 
 export const mean = v => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0)
 export function stdDev(v) {
@@ -42,27 +43,25 @@ export function normalRate(days, rules = RULES) {
   const u = withType(days).filter(usableForBase).slice(-rules.normalDays)
   return trimmedMean(u.map(d => d.units || 0), rules.trimPct)
 }
-function windows(days, n, lookbackDays) {
-  const t = withType(days)
-  if (!t.length) return []
-  const last = Date.parse(t[t.length - 1].date)
-  const u = t.filter(usableForBase).filter(d => (last - Date.parse(d.date)) / 864e5 < lookbackDays)
-  const out = []
-  for (let i = 0; i + n <= u.length; i++) {
-    const w = u.slice(i, i + n)
-    out.push({ rate: mean(w.map(d => d.units || 0)), start: w[0].date, end: w[n - 1].date })
+// r15 Best = best sales window (mirrors the generator): over rolling calendar windows of 7 / 15 / 30 days in the last 12 months,
+// window rate = units sold in the window / in-stock days in the window (stock unknown = counts as in stock); a window qualifies with enough
+// in-stock days (BEST_MIN_DAYS); Best N-day = the highest qualifying window, with its dates. excludeSale drops sale-event days from the window.
+export const BEST_MIN_DAYS = { 7: 5, 15: 10, 30: 20 }
+export function bestWindow(days, n, { excludeSale = false, lookbackDays = RULES.bestLookbackDays ?? 365 } = {}) {
+  if (!days.length) return { rate: 0, start: null, end: null, days: 0 }
+  const last = Date.parse(days[days.length - 1].date)
+  const d = days.filter(x => (last - Date.parse(x.date)) / 864e5 < lookbackDays)
+  let best = { rate: 0, start: null, end: null, days: 0 }
+  for (let i = 0; i + n <= d.length; i++) {
+    const w = d.slice(i, i + n).filter(x => !(excludeSale && x.isSaleDay))
+    const ins = w.filter(x => x.stock == null || x.stock > 0).length
+    if (ins < (BEST_MIN_DAYS[n] ?? n)) continue
+    const rate = w.reduce((a, x) => a + (x.units || 0), 0) / ins
+    if (rate > best.rate) best = { rate, start: d[i].date, end: d[i + n - 1].date, days: ins }
   }
-  return out
+  return best
 }
-export function bestRate(days, rules = RULES) {
-  const w = windows(days, rules.bestWindowDays, rules.bestLookbackDays)
-  return { rate: w.length ? percentile(w.map(x => x.rate), rules.bestPercentile) : 0, windows: w.length }
-}
-export function bestWindow(days, n, rules = RULES) {
-  const w = windows(days, n, rules.bestLookbackDays)
-  if (!w.length) return { rate: 0, start: null, end: null }
-  return w.reduce((b, x) => (x.rate > b.rate ? x : b))
-}
+export const bestRate = (days, opts) => bestWindow(days, 30, opts)
 
 export function seasonalityIndex(monthly) {
   const by = Array.from({ length: 12 }, () => [])
@@ -88,12 +87,8 @@ export function forecastRate({ normal, seasonIdx = 1, trend = 0, sigma = 0 }, ru
 }
 
 export const PLAN_METHODS = ['forecast', 'now', 'normal', 'best', 'custom']
-export function planningRate(sku, method = 'forecast', customRate = null) {
-  const r = sku?.rates || {}
-  if (method === 'custom') return Number.isFinite(Number(customRate)) && customRate !== null && customRate !== '' ? Math.max(0, Number(customRate)) : (r.forecast ?? r.normal ?? 0)
-  const v = r[method]
-  return v == null ? (r.forecast ?? r.normal ?? 0) : v
-}
+// Kept for callers/tests: the page itself uses resolveSkuRate (rateChoice.js), which this calls.
+export const planningRate = (sku, method = 'forecast', customRate = null) => resolveSkuRate(sku, { method: 'custom' === method && !(customRate !== null && customRate !== '' && Number.isFinite(Number(customRate))) ? 'forecast' : method, window: 30, excludeSale: false }, {}, { customRate }).rate
 
 export const coefVar = weekly => { const m = mean(weekly); return m > 0 ? stdDev(weekly) / m : 0 }
 export function xyzClass(cv, rules = RULES) { return cv < rules.xyzCut[0] ? 'X' : cv <= rules.xyzCut[1] ? 'Y' : 'Z' }

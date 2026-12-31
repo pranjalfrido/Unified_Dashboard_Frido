@@ -36,7 +36,7 @@ const kpis = summaryKpis(plan, products, summary, today)
 - `seasonalityIndex([{year, month(1-12), rate}]) -> number[12]` (mean 1.00)
 - `trendOf(now, normal) -> number`, `trendFactor(trend, rules?) -> number` (damped, capped)
 - `forecastRate({ normal, seasonIdx=1, trend=0, sigma=0 }, rules?) -> { rate, low, high }`
-- `planningRate(sku, method='forecast', customRate=null) -> number` (forecast|now|normal|best|custom)
+- `planningRate(sku, method='forecast', customRate=null) -> number` (thin wrapper over `resolveSkuRate`, rateChoice.js; the page uses `resolveSkuRate(sku, choice, ctx, override)` -> {rate, type, window, custom, estFromProduct} with choice = {method, window 7|15|30, excludeSale, custom:{product,sku}}; `bestRate/bestWindow` in rates.js = best sales window)
 - `coefVar(weeklyUnits)`, `xyzClass(cv)`, `abcClasses([{id, rev}]) -> { [id]: 'A'|'B'|'C' }`
 - `lifecycleOf({ daysSinceFirstSale, now, normal, yoy, trend, seasonAmp, lastSaleDays, abc, stock }, rules?) -> lifecycle label`
 - `whyBelowNormal({ now, normal, stock, cover, rules? }) -> 'supply'|'demand'|'both'|null`

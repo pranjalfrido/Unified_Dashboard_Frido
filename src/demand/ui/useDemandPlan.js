@@ -1,6 +1,7 @@
 // Page state for Inventory > Demand planning.
 //   const d = useDemandPlan({ isAdmin, allowedTabs })
 //   d = { summary, loading, error, plan, products, controls, setControls(patch), setSkuOverride(sku, patch), setProductOverride(key, patch), clearSkuOverride(sku),
+//         rateChoice, setRateChoice(patch|fn), resetRateChoice()   (shared rate choice, see rateChoice.js),
 //         clearOverrides(), qtyEdits, setQtyEdit(sku, qty|null), editedCount, today, access:{cost,margin},
 //         marketing {month, entries}, marketingRows, setMarketingMonth(m), setMarketingEntry(sku, patch), setMarketingMany(skus, patch), replaceMarketingFromCsv(entries), clearMarketing(),
 //         access:{cost,margin,marketingEdit,marketingView,marketingOnly},
@@ -18,6 +19,7 @@ import { defaultControls, planAll, withGlobal, withSkuOverride, withProductOverr
 import { rollupProducts } from '../index.js'
 import { fixtureSummary, fixtureToday } from '../fixtures.js'
 import { marketingRows } from '../marketing.js'
+import { choiceOf, withChoice, defaultChoice, loadChoice, saveChoice, writeChoiceToUrl } from '../rateChoice.js'
 import { applyMarketing, nextMonthOf } from './marketingUi.jsx'
 import { filterSummary, readSourceFromUrl, writeSourceToUrl } from '../source.js'
 
@@ -70,7 +72,7 @@ export function useDemandPlan(opts = {}) {
       setRawSummary(s)
       const v = filterSummary(s, sourceRef.current)
       sumRef.current = v
-      const controls = { ...defaultControls(), marketing: { month: nextMonthOf(toDateStr(today)), entries: {} } }
+      const controls = withChoice({ ...defaultControls(), marketing: { month: nextMonthOf(toDateStr(today)), entries: {} } }, loadChoice(toDateStr(today)))
       setCp({ controls, plan: planAll(v, controls, toDateStr(today)) })
     } catch (e) { setError(e.message || 'Could not load') } finally { setLoading(false) }
   }, [today])
@@ -96,6 +98,9 @@ export function useDemandPlan(opts = {}) {
     setCp(prev => (prev ? { controls: prev.controls, plan: planAll(v, prev.controls, today) } : prev))
   }, [today])
   const setControls = useCallback(patch => apply(c => withGlobal(c, patch)), [apply])
+  // r15: the ONE rate choice (method, Best window, exclude sale days, custom rates). setRateChoice(patch | fn(choice) -> choice); resetRateChoice() = Forecast, 30d, no custom.
+  const setRateChoice = useCallback(p => apply(c => { const cur = choiceOf(c); const n = typeof p === 'function' ? p(cur) : { ...cur, ...p, custom: { ...cur.custom, ...(p.custom || {}) } }; return withChoice(c, n) }), [apply])
+  const resetRateChoice = useCallback(() => apply(c => withChoice(c, defaultChoice())), [apply])
   const setSkuOverride = useCallback((sku, patch) => apply(c => withSkuOverride(c, sku, patch), new Set([sku])), [apply])
   const setProductOverride = useCallback((key, patch) => {
     const skus = new Set((sumRef.current?.skus || []).filter(x => x.product === key).map(x => x.sku))
@@ -137,6 +142,8 @@ export function useDemandPlan(opts = {}) {
 
   const plan = cp?.plan || null
   const controls = cp?.controls || null
+  const rateChoice = useMemo(() => choiceOf(controls), [controls])
+  useEffect(() => { if (!controls) return; saveChoice(rateChoice, toDateStr(today)); writeChoiceToUrl(rateChoice) }, [controls, rateChoice, today])
   const products = useMemo(() => (plan && summary ? rollupProducts(plan, summary) : []), [plan, summary])
   const access = useMemo(() => accessOf(summary, { isAdmin, allowedTabs, access: accessProp }), [summary, isAdmin, allowedTabs, accessProp])
   useEffect(() => { canEditRef.current = access.marketingEdit }, [access.marketingEdit])
@@ -168,7 +175,7 @@ export function useDemandPlan(opts = {}) {
   }, [])
 
   return {
-    summary, rawSummary, source, setSource, loading, error, reload: load, plan, products, controls, setControls, setSkuOverride, setProductOverride, clearSkuOverride: clearSku, clearOverrides,
+    rateChoice, setRateChoice, resetRateChoice, summary, rawSummary, source, setSource, loading, error, reload: load, plan, products, controls, setControls, setSkuOverride, setProductOverride, clearSkuOverride: clearSku, clearOverrides,
     qtyEdits, setQtyEdit, editedCount, today: toDateStr(today), access,
     openProduct: setOpenKey, closeProduct: useCallback(() => setOpenKey(null), []), openKey, loadHistory,
     plannerFilter, setPlannerFilter, registerExport, hasExport, runExport, exportVer,

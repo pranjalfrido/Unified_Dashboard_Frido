@@ -873,3 +873,17 @@ How to read it:
 - All four orders stay 0 under the default Forecast rate (stock + open PO cover the lead time + cover); under the Best method 6060-SG1 would order 2,132 and 8040-WB1 2,023.
 - Peak / Best are unchanged except 8040-WB1 Best 37.24 -> 36.28 (split share): the Aug - Sep windows have no known stock days and are judged by their sale days.
 Scripts: `.parity/r13_a_recon3.mjs`, `.parity/r13_a_cmp.mjs`-style replay (`r12_a_cmp.mjs` on `.parity/r13_a_out`), `.parity/r13_a_decomp.mjs`.
+
+## r15 - BGBM best sales window (Anti-Slip Bath Mat, 31 Dec 2026)
+Method (Suraj): window rate = units in the window / in-stock days in the window, over every rolling 7 / 15 / 30-day window of the last 12 months; qualifies with >= 5 / 10 / 20 in-stock days; Best = the highest. In-stock day = known sellable stock (RTD + RAW, blocked excluded, tiny-stock rule kept), a known out-of-stock day that still sold, or ANY day before the stock data starts (20 Oct 2026; days before the SKU's first sale are not counted). Sales = demand channels (D2C, Amazon, Flipkart, QC, Mkt, EBO). Sale-event days are INCLUDED by default; the "excluded" columns drop them (days and units).
+
+| SKU | Suraj 30-day | Page Best 30-day (sale days in) | window | in-stock days | 7-day | 15-day | 30-day sale days excluded (window, days) | 7 / 15-day excl. |
+|---|---|---|---|---|---|---|---|---|
+| 6060-WB1 | ~60.9 | **56.63** | 12 Oct - 10 Nov | 30 | 89.86 (11-17 Sep) | 78.73 (18 Oct - 1 Nov) | 63.10 (12 Oct - 10 Nov, 20 d) | 89.86 / 81.08 |
+| 6060-SG1 | ~51.3 | **46.67** | 15 Aug - 13 Sep | 30 | 65.14 (5-11 Sep) | 52.80 (29 Aug - 12 Sep) | 48.41 (13 Aug - 11 Sep, 27 d) | 65.14 / 52.80 |
+| 8040-WB1 | ~83.6 | **80.57** | 14 Aug - 12 Sep | 30 | 175.14 (19-25 Aug) | 115.27 (12-26 Aug) | 93.80 (28 Jul - 26 Aug, 20 d) | 175.14 / 148.10 |
+| 8040-SG1 | ~187.3 | **180.77** | 13 Aug - 11 Sep | 30 | 342.14 (24-30 Aug) | 255.60 (23 Aug - 6 Sep) | 205.60 (11 Aug - 9 Sep, 25 d) | 342.14 / 255.60 |
+Product (all four summed, any SKU in stock): 7-day 522.57 (21-27 Aug), 15-day 421.00 (20 Aug - 3 Sep), 30-day 345.77 (16 Aug - 14 Sep); excluding sale days 30-day 369.95 (8 Aug - 6 Sep, 22 d).
+
+Why the page is 1-7 % below Suraj's figures: the windows are the same (Aug-Sep for three SKUs, 12 Oct - 10 Nov for 6060-WB1) and all 30 days count as in stock (before 20 Oct there is no stock data, so no day can be dropped). I re-ran the same windows on the raw sales table: adding the B2B and International channels (which the demand plan leaves out, as it plans domestic demand channels) gives 59.3 / 50.9 / 81.6 / 183.4 against Suraj's 60.9 / 51.3 / 83.6 / 187.3, so the channel scope explains most of the gap; the last 1-2 % (e.g. 6060-WB1 59.3 vs 60.9) is probably order-date / cancellation handling in the sheet (not reproducible from the demand table). Sale days are not a cause (they are included here); excluding them gives a higher figure only because sale days are removed from the denominator, not from a different window. Blocked stock and the tiny-stock rule do not change these four windows (they sit before 20 Oct or in the high-stock part of the period). 8040-SG1's Best (180.8) versus a current Now of 1.17 is exactly the case the Investigate chip catches (stock sits there but nothing sells), and it is why its Best-30 order is large (0 -> 16,363) when the plan is run on Best.
+Scripts: `.parity/r15_g_bg.mjs`, `.parity/r15_g_sur.mjs` (channel check).

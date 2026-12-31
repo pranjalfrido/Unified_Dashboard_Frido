@@ -35,7 +35,10 @@ describe('phone product page', () => {
     expect(page.querySelector('h2').textContent).toBe(pick.name)
     expect(page.querySelector('[data-testid="pp-status"]').textContent.length).toBeGreaterThan(20)
     expect([...page.querySelectorAll('.dp-pp-t .k')].map(x => x.textContent)).toEqual(['Stock', 'Inbound', 'Cover', 'Order'])
-    expect(page.querySelectorAll('.dp-pp-r').length).toBe(4)
+    expect(page.querySelectorAll('.dp-pp-r').length).toBe(5)   // Now, Normal, Best, Forecast, Custom
+    expect(page.querySelector('[data-testid="pp-best-line"]').textContent).toMatch(/^Best 30-day: /)
+    expect(page.querySelector('[data-testid="pp-best-all"]').textContent).toMatch(/7d .* · 15d .* · 30d/)
+    expect(page.textContent).not.toMatch(/Peak/)
     const why = page.textContent
     expect(why).toContain(`Why order`); expect(why).toContain('At Best rate')
     if (page.querySelector('[data-testid="why-mix"]')) {   // r12: product covered in total but the mix is off -> per-SKU table whose orders add up to the headline
@@ -50,6 +53,27 @@ describe('phone product page', () => {
     const d = mount(); await wait()
     act(() => { document.querySelectorAll('.dp-pp-r')[2].click() })
     expect(d.setProductOverride).toHaveBeenCalledWith(pick.key, { method: 'best' })
+  })
+  it('Best window switch, Exclude sale days and product custom rate call the shared choice', async () => {
+    const setRateChoice = vi.fn()
+    mount(pick, { rateChoice: { method: 'forecast', window: 30, excludeSale: false, custom: { product: {}, sku: {} } }, setRateChoice, resetRateChoice: vi.fn() }); await wait()
+    const sw = document.querySelector('[data-testid="best-window-switch"]')
+    const b7 = [...sw.querySelectorAll('button')].find(b => b.textContent === '7d')
+    act(() => b7.click())
+    expect(setRateChoice).toHaveBeenCalledTimes(1)
+    expect(setRateChoice.mock.calls[0][0]({ method: 'forecast', window: 30, excludeSale: false, custom: {} })).toMatchObject({ window: 7 })
+    act(() => sw.querySelector('input[type="checkbox"]').click())
+    expect(setRateChoice.mock.calls[1][0]({ window: 30, excludeSale: false })).toMatchObject({ excludeSale: true })
+    type(document.querySelector('[data-testid="custom-rate"] input'), '12.5')
+    const upd = setRateChoice.mock.calls[2][0]({ custom: { product: {}, sku: {} } })
+    expect(upd.custom.product[pick.key]).toBe(12.5)
+  })
+  it('shows Planning-at line with a reset link when the choice is not the default', async () => {
+    const reset = vi.fn()
+    mount(pick, { rateChoice: { method: 'best', window: 30, excludeSale: false, custom: { product: {}, sku: {} } }, setRateChoice: vi.fn(), resetRateChoice: reset }); await wait()
+    expect(document.querySelector('[data-testid="planning-line"]').textContent).toBe('Planning at: Best 30-day (your choice)Reset to Forecast')
+    act(() => document.querySelector('[data-testid="planning-line"] button').click())
+    expect(reset).toHaveBeenCalled()
   })
   it('SKU list shows first 3, Show more reveals all, search narrows', async () => {
     const big = products.find(p => p.rows.length > 3)
