@@ -112,6 +112,7 @@ import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnl
 import { runPnl } from './lib/pnlHeadless.js';
 import { createWhatsApp, captureRes } from './lib/whatsapp.js';
 import { lookupNumber, personFrom } from './lib/waAccess.js';
+import { prefsOn, parsePrefs, describePrefs, createPrefsStore, PREFS_NOT_YET, prefsSaved } from './lib/prefs.js';
 import { excelOn, EXCEL_RE, workbookFromMarkdown, linkSecret, createLinkStore, EXCEL_NO_TABLE, EXCEL_GONE, EXCEL_DENIED } from './lib/excelLink.js';
 import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
@@ -687,6 +688,8 @@ export async function chatInProcess({ user, access, messages, recentFollowUps = 
   return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), ...(json.waAll === true ? { waAll: true } : {}), ...(excelOn() && Array.isArray(json.files) && json.files.length ? { files: json.files } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
 }
 // Excel links (#31): one in-memory store shared by WhatsApp (and its preview) and GET /x/<token>; NAVAI_EXCEL=1 and a secret only
+// Preferences store (#30): read-only lookup of public.navai_user_prefs; no writer until the proposed SQL is applied
+const prefsStore = prefsOn() ? createPrefsStore({ read: queryParams, write: null }) : null;
 const excelLinks = excelOn() && linkSecret() ? createLinkStore({ secret: linkSecret() }) : null;
 const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log, ...(excelLinks ? { links: excelLinks } : {}) });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
@@ -810,6 +813,18 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // dangerouslyAllowBrowser: this is a server; the SDK check only trips while the P&L tool's headless DOM globals exist.
     const anthropic = T.wrap(new Anthropic({ apiKey, dangerouslyAllowBrowser: true }));
 
+    // Preferences (#30, NAVAI_PREFS=1 only, lib/prefs.js): "always show D2C" / "reply in hinglish" / "forget my preferences" /
+    // "my preferences". Stored only once public.navai_user_prefs exists AND a writer is wired (neither today): until then a plain
+    // "can't save yet" reply, and no answer changes.
+    const prefCmd = prefsOn() && prefsStore ? parsePrefs(String(messages.at(-1)?.content ?? messages.at(-1)?.text ?? '')) : null;
+    if (prefCmd) {
+      let text;
+      if (prefCmd.action === 'show') { const p = await prefsStore.get(user.email); text = describePrefs(p || {}) ? `Your preferences: ${describePrefs(p)}.` : 'You have no saved preferences.'; }
+      else { const r = await prefsStore.set(user.email, prefCmd.action === 'clear' ? null : prefCmd.patch).catch(() => ({ stored: false })); text = r.stored ? prefsSaved(r.prefs) : PREFS_NOT_YET; }
+      T.set('prefs', prefCmd.action);
+      out.send(200, { text, waText: text, sql: null, model: null, tableKeys: [], fast: true, followUps: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+      return;
+    }
     // Excel (#31, NAVAI_EXCEL=1 only): "excel" / "excel bhejo" / "download" on the dashboard → an .xlsx of the previous answer's
     // tables, attached (built from the answer the person already has; no data is read). WhatsApp handles its own (signed link).
     if (excelOn() && !inject && prevAssistantTextOf(messages) && EXCEL_RE.test(String(messages.at(-1)?.content ?? messages.at(-1)?.text ?? ''))) {
