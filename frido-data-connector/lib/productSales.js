@@ -25,31 +25,33 @@ import { CHANNEL_DEFS, ORDER_SCOPES, channelLabel } from './channels.js';
 import { formatRupees, indianInt } from './format.js';
 import { rangeLabel, previousPeriod } from './dateRange.js';
 import { SUBCHANNEL_LABEL } from './intent.js';
+import { windowSpec } from './windowSpec.js';
 
 export const PRODUCT_SALES_METRICS = new Set(['drr', 'units', 'gross_revenue', 'gross_revenue_ex_gst', 'orders']);
 export const PS_MAX_BYTES = '3000000000';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const DAY = 864e5;
-const addDay = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
-const dayCount = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY) + 1;
+export const addDay = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+export const dayCount = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY) + 1;
 // words that are not a sales-volume question even with a sales metric in them (forecasts, targets, stock, inward)
-const NOT_THIS = /\b(?:forecast|predict\w*|project(?:ion|ed)?|target|stock|inventory|inward\w*|grn|doi|oos|out of stock|return\w*|rto|cancel\w*|refund\w*|margin|profit|cm[12]?|p\s*&\s*l|pnl|ads?|roas|spend|cac|asp|aov|price|cost|cogs)\b/i;
+export const NOT_THIS = /\b(?:forecast|predict\w*|project(?:ion|ed)?|target|stock|inventory|inward\w*|grn|doi|oos|out of stock|return\w*|rto|cancel\w*|refund\w*|margin|profit|cm[12]?|p\s*&\s*l|pnl|ads?|roas|spend|cac|asp|aov|price|cost|cogs)\b/i;
 
 // Sub-channels of the intent → the data's SubChannel / Channel values.
-const SUB = {
+export const SUB = {
   myfrido: { channels: ['Shopify'], subs: ['MyFrido'], scope: 'd2c' },
   mobility: { channels: ['Shopify'], subs: ['Mobility'], scope: 'd2c' },
   amazon_sc: { channels: ['Amazon'], subs: ['Amazon Seller Central'], scope: 'amazon' },
   amazon_vc: { channels: ['Amazon'], subs: ['Amazon Vendor Central'], scope: 'amazon' },
   quick_commerce: { channels: ['Blinkit', 'Zepto', 'Instamart'], subs: null, scopes: ['blinkit', 'zepto', 'instamart'] },
 };
-const DATA_OF = Object.fromEntries(CHANNEL_DEFS.map(c => [c.id, c.data]));
+export const DATA_OF = Object.fromEntries(CHANNEL_DEFS.map(c => [c.id, c.data]));
 // "daily sales", "units per day", "roz ki sale": a run-rate question (the headline is the DRR; the lane shows units and ₹ either way)
 export const DAILY_Q = /\b(?:daily|per day|a day|\/\s*day|each day|every day|per din|prati din|roz(?:ana)?)\b/i;
 
 // intent (lib/intent.js parseIntent) + question → { metric, channels, subChannel } or null (another lane / the agent answers)
 export function wantsProductSales(intent, question = '') {
   if (!intent || intent.list || intent.whyChange || intent.goOn) return null;
+  if (windowSpec(question)) return null; // best / worst window, peak day, trend: lib/productWindows.js
   const ms = intent.metrics || [];
   if (!ms.length || !ms.every(m => PRODUCT_SALES_METRICS.has(m))) return null;
   const lvl = intent.entity?.level;
@@ -140,11 +142,11 @@ export function aggregate(rows, { keepScope = () => true } = {}) {
 function mkPer() { return { byItem: new Map(), byScope: new Map(), byItemScope: new Map(), bySku: new Map(), all: zero(), scopes: new Set(), daily: new Map() }; }
 
 // ── wording ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const perDay = v => (v >= 100 ? indianInt(v) : v >= 10 ? (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') : (Math.round(v * 10) / 10).toFixed(1));
+export const perDay = v => (v >= 100 ? indianInt(v) : v >= 10 ? (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') : (Math.round(v * 10) / 10).toFixed(1));
 const pct = (a, b) => (b > 0 ? (a - b) / b * 100 : null);
 const chg = p => (p == null ? 'new' : `${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%`);
-const short = d => { const [, m, dd] = d.split('-').map(Number); return `${dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`; };
-const shortRange = (a, b) => (a === b ? short(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${short(b)}` : `${short(a)} – ${short(b)}`);
+export const short = d => { const [, m, dd] = d.split('-').map(Number); return `${dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`; };
+export const shortRange = (a, b) => (a === b ? short(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${short(b)}` : `${short(a)} – ${short(b)}`);
 const METRIC_WORD = { drr: 'DRR', units: 'Units', gross_revenue: 'Gross revenue (incl. GST)', gross_revenue_ex_gst: 'Gross revenue ex GST', orders: 'Orders' };
 
 // The periods: current (cut to yesterday) and previous. → { cur, prev, notes } | { error }
@@ -263,7 +265,7 @@ export function buildProductSales(agg, o) {
   return { text: lines.join('\n'), waText: wa.join('\n'), value: metric === 'drr' ? R.u : T.units };
 }
 
-function leftNote(left, brief = false) {
+export function leftNote(left, brief = false) {
   const names = left.map(channelLabel).join(', ');
   return brief ? `Not counted (no Sales access): ${names}` : `Not counted: ${names} — you don't have access to ${left.length === 1 ? 'that Sales tab' : 'those Sales tabs'} on the dashboard.`;
 }
@@ -301,6 +303,27 @@ export function productSetFor(matchFn, text, history = [], followUp = false) {
   return here;
 }
 
+// Channels of the question and the Sales permission per channel (shared with lib/productWindows.js).
+// spec: { channels, subChannel }; access(scope) → { ok, text }.
+// → { denied: answer } | { sub, asked, scopeIds, dataChannels, keepScope(scope), left (channels not counted, no access) }
+export function salesScope(spec, access) {
+  const sub = spec.subChannel ? SUB[spec.subChannel] : null;
+  const asked = sub ? (sub.scopes || [sub.scope]) : spec.channels;
+  if (asked.length) {
+    const refused = asked.filter(s => !access(s).ok);
+    if (refused.length === asked.length) return { denied: { text: access(refused[0]).text, denied: true, meta: { kind: 'denied' } } };
+    if (refused.length) return { denied: { text: `${access(refused[0]).text} (Ask without ${refused.map(channelLabel).join(', ')} to see the rest.)`, denied: true, meta: { kind: 'denied' } } };
+  }
+  const restricted = !asked.length && CHANNEL_DEFS.some(c => !access(c.id).ok);
+  const allowedAll = CHANNEL_DEFS.filter(c => access(c.id).ok).map(c => c.id);
+  if (!asked.length && !allowedAll.length) return { denied: { text: access('all').text || "You don't have access to Sales on the dashboard, so NavAI can't answer from it. Ask your admin for access.", denied: true, meta: { kind: 'denied' } } };
+  const scopeIds = sub ? [] : asked;
+  const dataChannels = sub ? sub.channels : asked.length ? asked.flatMap(s => DATA_OF[s] || []) : restricted ? allowedAll.flatMap(s => DATA_OF[s] || []) : null;
+  const keepScope = s => (asked.length || sub ? true : !restricted || allowedAll.includes(s));
+  const left = restricted ? CHANNEL_DEFS.map(c => c.id).filter(s => !allowedAll.includes(s)) : [];
+  return { sub, asked, scopeIds, dataChannels, keepScope, left, subLabel: sub ? SUBCHANNEL_LABEL[spec.subChannel] : null };
+}
+
 // ── the lane ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // deps: { match(text) → matcher result (current question first, then the follow-up's earlier question), access(scope) →
 // { ok, text }, run({query, params, types}) → rows, grid() → daily sales grid or null, today: 'YYYY-MM-DD', status? }
@@ -316,19 +339,9 @@ export async function productSalesAnswer(intent, question, deps) {
   if (!items.length) return null;
   const per = periodsFor(intent, deps.today);
   if (per.error) return { text: `There is no complete day in that period yet: today is still posting. Ask for yesterday or the last 7 days instead.`, meta: { kind: 'no_day' } };
-  // channels and permission (Sales tab per channel)
-  const sub = spec.subChannel ? SUB[spec.subChannel] : null;
-  const asked = sub ? (sub.scopes || [sub.scope]) : spec.channels;
-  if (asked.length) {
-    const refused = asked.filter(s => !deps.access(s).ok);
-    if (refused.length === asked.length) return { text: deps.access(refused[0]).text, denied: true, meta: { kind: 'denied' } };
-    if (refused.length) return { text: `${deps.access(refused[0]).text} (Ask without ${refused.map(channelLabel).join(', ')} to see the rest.)`, denied: true, meta: { kind: 'denied' } };
-  }
-  const restricted = !asked.length && CHANNEL_DEFS.some(c => !deps.access(c.id).ok);
-  const allowedAll = CHANNEL_DEFS.filter(c => deps.access(c.id).ok).map(c => c.id);
-  if (!asked.length && !allowedAll.length) return { text: deps.access('all').text || "You don't have access to Sales on the dashboard, so NavAI can't answer from it. Ask your admin for access.", denied: true, meta: { kind: 'denied' } };
-  const scopeIds = sub ? [] : asked;
-  const dataChannels = sub ? sub.channels : asked.length ? asked.flatMap(s => DATA_OF[s] || []) : restricted ? allowedAll.flatMap(s => DATA_OF[s] || []) : null;
+  const sc = salesScope(spec, deps.access);
+  if (sc.denied) return sc.denied;
+  const { sub, asked, scopeIds, dataChannels, keepScope, left } = sc;
   const sql = productSalesSql({ cur: per.cur, prev: per.prev, items, dataChannels, subChannels: sub?.subs || null });
   const key = JSON.stringify([sql.params, sql.query.length, deps.today]);
   let rows = memo.get(key)?.rows;
@@ -338,9 +351,7 @@ export async function productSalesAnswer(intent, question, deps) {
     memo.set(key, { rows, at: Date.now() });
     if (memo.size > 50) memo.delete(memo.keys().next().value);
   }
-  const keepScope = s => (asked.length || sub ? true : !restricted || allowedAll.includes(s));
   const agg = aggregate(rows, { keepScope });
-  const left = restricted ? CHANNEL_DEFS.map(c => c.id).filter(s => !allowedAll.includes(s)) : [];
   const out = buildProductSales(agg, { items, metric: spec.metric, scopeIds, subLabel: sub ? SUBCHANNEL_LABEL[spec.subChannel] : null, cur: per.cur, prev: per.prev, notes: per.notes, left, grid: deps.grid?.(), skuDetail: !!deps.skuDetail, today: deps.today });
   return { ...out, meta: { kind: out.empty ? 'empty' : 'product_sales', items: items.length, channels: asked.length || 'all', rows: rows.length } };
 }

@@ -80,6 +80,7 @@ import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
+import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
@@ -878,6 +879,39 @@ async function handleChat(req, res, inject = null) {
         log({ user: user.email, role: user.role, target: 'chat_allocation', allowed: !al.denied, kind: al.meta?.kind || null, intent: intent ? intentLog(intent) : null });
         if (alTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...alTiming });
         out.send(200, { text: al.text, sql: null, model: null, tableKeys: [], fast: true, ...(al.denied ? { denied: true } : {}), ...(alTiming && body?.debugTiming === true ? { timing: alTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Product windows lane (lib/productWindows.js, 31 Dec 2026): best / worst N-day window, peak day, best week / month, "at least
+    // N days", weekly trend of product(s) / category × channel(s) × lookback, from one fixed read-only query on the Sales page's own
+    // rows (no model). Likely-driver lines: channel-wide sale days (daily grid), ad spend (Ads access only), stock-outs (Inventory
+    // access only). Sales permission per channel; anything it cannot answer goes on unchanged.
+    if (intent && !flow && wantsProductWindows(intent, lastUserMsg)) {
+      let pw = null;
+      const pwDeps = {
+        match: async () => {
+          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
+        },
+        access: scope => checkSalesChannel(user, scope),
+        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { s: 'DATE', e: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PW_MAX_BYTES, jobTimeoutMs: 25000 }))[0],
+        grid: () => currentGrid(),
+        today: istDates().today,
+        status: label => out.status(label),
+        mayAds: mayReadAds(user),
+        mayStock: checkOos(user).ok,
+        ads: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { start: f.rollingStart, end: f.rollingEnd, rows: f.ads.adsDailyByCategory } : null; },
+      };
+      try { pw = await withDeadline(productWindowsAnswer(intent, lastUserMsg, pwDeps), B.left() - 1500); } catch (e) { T.set('product_windows', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (pw === TIMED_OUT) { pw = null; T.count('product_windows_timeout'); }
+      if (pw?.text) {
+        sendMeta = { path: 'product_windows', denied: !!pw.denied };
+        conv.meta = { path: 'product_windows', denied: !!pw.denied, kind: pw.meta?.kind || null };
+        if (!pw.denied) conv.used = { channel: intent?.channel || null, period: intent?.period || null, metric: intent?.metrics?.[0] || null };
+        const pwTiming = T.finish({ path: 'product_windows', kind: pw.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_product_windows', allowed: !pw.denied, kind: pw.meta?.kind || null, items: pw.meta?.items || null, channels: pw.meta?.channels || null, rows: pw.meta?.rows ?? null, intent: intentLog(intent) });
+        if (pwTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...pwTiming });
+        out.send(200, { text: pw.text, ...(pw.waText ? { waText: pw.waText } : {}), sql: null, model: null, tableKeys: [], fast: true, ...(pw.denied ? { denied: true } : {}), ...(pwTiming && body?.debugTiming === true ? { timing: pwTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
     }

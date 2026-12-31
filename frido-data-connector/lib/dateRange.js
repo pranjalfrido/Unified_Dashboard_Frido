@@ -282,6 +282,8 @@ function resolveCore(text, now = nowInstant()) {
     // "This week" = Monday till yesterday (complete days, like MTD); compared with the same weekdays of last week.
     [/\bthis week\b|\bwtd\b|\bweek to date\b/, () => { const dow = (today.getUTCDay() + 6) % 7; return mk('wtd', addDays(today, -dow), yest, 'this week till yesterday'); }],
     [/\blast fortnight\b|\blast two weeks\b|\blast 2 weeks\b/, () => mk('last_n_days', addDays(today, -14), yest, 'last 14 days', { days: 14 })],
+    // "last 12 weeks" / "pichhle 8 hafte" = the last N×7 complete days (product windows / trend questions, 31 Dec 2026)
+    [/\b(?:last|past|previous|pichhle|pichle|pichhli|pichli) (\d{1,2}) (?:weeks|wks|hafte|hafton|hafta)\b/, mm => { const n = Number(mm[1]) * 7; return mk('last_n_days', addDays(today, -n), yest, `last ${n} days`, { days: n }); }],
     [/\blast month(?:'s)?\b|\bprevious month\b|\bpast month\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 1; return mk('last_month', ymd(y, mo, 1), monthEnd(y, mo), 'last month'); }],
     [/\bmonth before last\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 2; return mk('month', ymd(y, mo, 1), monthEnd(y, mo), 'month before last'); }],
     [/\blast quarter\b|\bprevious quarter\b/, () => { const qs = fyQuarterStart(today); const ps = ymd(qs.getUTCFullYear(), qs.getUTCMonth() - 3, 1); return mk('last_quarter', ps, addDays(qs, -1), 'last quarter (FY)'); }],
