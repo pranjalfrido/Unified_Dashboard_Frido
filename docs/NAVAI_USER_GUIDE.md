@@ -45,6 +45,20 @@ answers to the same question.
 
 **Founders / admins** — everything above, across all channels.
 
+## How CS finds a customer from a complaint (escalation finder)
+
+For a social post or complaint with no order id (admins, and people with the **cs:escalation** permission; switched on by the team):
+
+- Paste it after **"find this customer:"** (or "who is this customer", "isko dhundo", "escalation:"). Keep the customer's name as it
+  appears in the post, and anything else it says: product, courier, city, COD / prepaid, the post date and "4 days" style delays.
+- NavAI shows up to **3 possible orders**, each with a match % and why it matched: order date, product, value, payment, delivery,
+  the return / exchange with the reverse courier, pickup attempts and their reasons, days pending, the replacement order, support
+  tickets, and a **Needs attention** line with the next step (e.g. "Picked up — replacement can be dispatched now").
+- Customer details stay masked: phone = last 4 digits, the city, never a name. **Verify with the customer before contacting.**
+- No strong match → it says what to ask the customer for (order id, the phone used for the order, or the AWB); with that, ask
+  NavAI again. Amazon / Flipkart and other marketplaces don't share names: ask for their order id.
+- On WhatsApp you get the short version; send "details" for the full cards. Every search is logged for audit.
+
 ## What NavAI can't do
 
 - **It can't show a tab you don't have.** If you ask for P&L numbers without P&L access, it says which tab you need and gives no

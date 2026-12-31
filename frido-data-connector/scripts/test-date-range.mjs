@@ -507,6 +507,8 @@ const EXPECT = {
   469: "last_n_days 2026-10-20..2026-12-14",
   470: "null",   // the analyst default (8 weeks)
   471: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
+  472: "day 2026-12-25..2026-12-25",   // 31 Dec: escalation finder rows 472–477 — the finder reads its own window (lib/escalation/clues.js);
+  473: "null", 474: "null", 475: "null", 476: "null", 477: "null",   // the base resolver result is only recorded here
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
