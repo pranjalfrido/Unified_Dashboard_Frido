@@ -89,6 +89,7 @@ import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/p
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
 import { laneText } from './lib/understand/laneText.js';
 import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer } from './lib/answerChecker.js';
+import { ensureChangeLine } from './lib/changeLine.js';
 import { analystDataOn, makeMoreProviders } from './lib/analyst/moreSeries.js';
 import { rowsFor as pnlRowsFor, channelValues as pnlChannelValues } from './lib/pnlProduct.js';
 import { understand } from './lib/understand/index.js';
@@ -833,6 +834,14 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let text = canonicalRupees(stripTechnical(obj.text));
       if (text !== canonicalRupees(obj.text)) T.count('answer_technical_stripped');
       const meta = { ...conv.meta, path: sendMeta?.path || conv.meta.path || null, denied: !!sendMeta?.denied };
+      // comparison headline → "A → B (▲ change)" line under it, code lanes and agent alike (lib/changeLine.js, NAVAI_CHECKER=1)
+      if (checkerOn() && st === 200 && !obj.error && !meta.denied && !obj.denied && meta.path !== 'lookup') {
+        try {
+          const withLine = ensureChangeLine(text);
+          if (withLine !== text) { text = withLine; T.count('answer_change_line'); }
+          if (typeof obj.waText === 'string') { const w = ensureChangeLine(obj.waText); if (w !== obj.waText) obj = { ...obj, waText: w }; }
+        } catch { /* never block an answer */ }
+      }
       let followUps = obj.followUps;
       if (st === 200 && !obj.error && meta.path !== 'lookup') {
         try {
@@ -1998,7 +2007,7 @@ httpServer.listen(PORT, () => {
         const { today } = istDates();
         const hourIst = Number(new Date(Date.now() + 5.5 * 3600000).toISOString().slice(11, 13));
         const plan = prefetchPlan({ today, hourIst, lastDailyDay });
-        const r = await runPrefetch(plan, { grid: () => (process.env.NAVAI_GRID === '0' ? null : salesGrid({ waitMs: 60000 })), fetchEndpoint: (ep, p) => fetchEndpoint(ep, p), pnl: (tab, s, e) => getPnlSummary(tab, s, e), heapMb: () => process.memoryUsage().heapUsed / 1048576 });
+        const r = await runPrefetch(plan, { grid: () => (process.env.NAVAI_GRID === '0' ? null : salesGrid({ waitMs: 60000 })), fetchEndpoint: (ep, p) => fetchEndpoint(ep, p), pnl: (tab, s, e) => getPnlSummary(tab, s, e, { keep: 'prefetch' }), heapMb: () => process.memoryUsage().heapUsed / 1048576 });
         if (plan.daily && r.done.length) lastDailyDay = today;
         log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, ...r });
       } catch (e) { log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, error: String(e?.message || e).slice(0, 120) }); } finally { running = false; }
