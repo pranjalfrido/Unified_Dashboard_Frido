@@ -503,6 +503,10 @@ const EXPECT = {
   465: "last_quarter 2026-07-01..2026-09-30",
   466: "null",
   467: "month 2027-03-01..2027-03-31",
+  468: "last_n_months 2026-06-01..2026-11-30",   // 31 Dec: ANALYST_DATA P&L trend (whole months)
+  469: "last_n_days 2026-10-20..2026-12-14",
+  470: "null",   // the analyst default (8 weeks)
+  471: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
