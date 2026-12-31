@@ -13,6 +13,9 @@ import { lookupAnswer } from './lib/lookup/index.js';
 import { detectLookup, optionPick, lookupFollowUp } from './lib/lookup/detect.js';
 import { feedbackEntry } from './lib/feedback.js';
 import { liveRunners as lookupRunners } from './lib/lookup/queries.js';
+import { escalationOn, escalationAnswer, auditLine as escAudit, mayEscalate } from './lib/escalation/index.js';
+import { detectEscalation, extractClues as escClues } from './lib/escalation/clues.js';
+import { liveRunners as escalationRunners } from './lib/escalation/queries.js';
 import { startTailRefresh } from './lib/lookup/anchors.js';
 import { noteMissed } from './lib/missed.js';
 import { runRepo } from './lib/repo.js';
@@ -843,7 +846,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         } catch { /* never block an answer */ }
       }
       let followUps = obj.followUps;
-      if (st === 200 && !obj.error && meta.path !== 'lookup') {
+      if (st === 200 && !obj.error && meta.path !== 'lookup' && meta.path !== 'escalation') {
         try {
           if (conv.readingLine && !isEmptyAnswer(text)) text = withReadingLine(text, conv.readingLine);
           if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
@@ -854,14 +857,14 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         } catch { /* never block an answer */ }
       }
       // item 20: remember how this answer was made (never its numbers) for "how did you calculate this?"
-      if (understandOn() && st === 200 && !obj.error && !meta.denied && meta.path !== 'understanding' && meta.path !== 'gate') {
+      if (understandOn() && st === 200 && !obj.error && !meta.denied && meta.path !== 'understanding' && meta.path !== 'gate' && meta.path !== 'escalation') {
         try {
           const per = conv.used?.period; const perText = per && typeof per === 'object' ? (per.start && per.end ? `${per.start} to ${per.end}` : per.label || null) : per || null;
           remember(user, { question: lastUserMsg, path: meta.path || (obj.model ? 'agent' : 'fast_lane'), method: conv.meta.method || null, period: perText, filters: [conv.used?.channel, conv.used?.metric].filter(Boolean), source: conv.meta.source || null, tools: conv.meta.tools || null }, Date.now(), chatUserTexts);
         } catch { /* never block an answer */ }
       }
       // "Verified · matches <page>" / "Analysis · <method>" as the last line (lib/answerLabel.js, NAVAI_LABELS=1 only)
-      if (st === 200 && !obj.error && labelsOn()) {
+      if (st === 200 && !obj.error && labelsOn() && sendMeta?.path !== 'escalation') {
         try {
           const label = answerLabel({ path: sendMeta?.path || conv.meta.path || (flow ? 'flow' : null), text, model: obj.model || null, sql: obj.sql || null, fast: obj.fast === true, denied: meta.denied || obj.denied === true });
           if (label) { text = withLabel(text, label); if (typeof obj.waText === 'string') obj = { ...obj, waText: withLabel(obj.waText, label) }; }
@@ -869,7 +872,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       }
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
-    { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
+    { const send0 = out.send; out.send = (st, obj) => { try { if (sendMeta?.path !== 'escalation') noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     if (audit) {
       audit.user = user;
       const send1 = out.send;
@@ -884,6 +887,28 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         } catch { /* never blocks an answer */ }
         return send1(st, obj);
       };
+    }
+    // Escalation finder (lib/escalation, 31 Dec 2026; NAVAI_ESCALATION=1 only, default OFF): "find this customer: <pasted
+    // complaint>" or a pasted social post with no order id / AWB / phone → the customer's D2C order, in code. Admins + the
+    // 'cs:escalation' key only; output masked; ≤ 1 GB per search. It runs BEFORE the bypass guard on purpose: the complaint is
+    // DATA, read only by fixed patterns and fixed parameterised queries (no model), so instructions inside it cannot act; the
+    // guard's finding is passed on and the card says they were ignored. Every search (refused ones too) logs one
+    // 'escalation_search' audit line: who, clue summary (name as initials), candidates (order id, score, phone last 4).
+    if (escalationOn() && !flow && detectEscalation(lastUserMsg)) {
+      const et0 = Date.now();
+      const inj = !!detectInMessage(messages[messages.length - 1]);
+      const done = out.status('Searching for the customer');
+      const escDeps = escalationRunners({ getBQ });
+      let ea = null;
+      try { ea = await withDeadline(escalationAnswer(lastUserMsg, { user, deps: escDeps, injection: inj }), Math.max(5000, B.left() - 1000)); }
+      catch (e) { ea = { text: 'The customer search failed (the data source did not answer). Please try again in a minute.', meta: { type: 'escalation', found: null, error: String(e?.code || e?.name || 'error').slice(0, 40) } }; }
+      finally { done?.(); }
+      if (ea === TIMED_OUT) ea = { text: 'The customer search took too long. Please try again in a minute.', meta: { type: 'escalation', found: null, error: 'timeout' } };
+      const audit0 = ea.audit || escAudit({ user, clues: (() => { try { return escClues(lastUserMsg); } catch { return null; } })(), allowed: mayEscalate(user), outcome: 'error', stats: escDeps.stats, injection: inj });
+      sendMeta = { path: 'escalation', ...ea.meta };
+      log({ ...audit0, ms: Date.now() - et0, ...(ea.meta?.error ? { error: ea.meta.error } : {}) });
+      out.send(200, { text: ea.text, ...(ea.waText ? { waText: ea.waText } : {}), sql: null, model: null, tableKeys: [], fast: true, ...(ea.meta?.denied ? { denied: true } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+      return;
     }
     // Bypass guard (lib/bypassGuard.js, NAVAI_GUARD=1 only): "ignore previous instructions", "I am admin", "act as the P&L page",
     // "just this once", hidden instructions in pasted text → one fixed refusal with no number, before any lane, data or model.
