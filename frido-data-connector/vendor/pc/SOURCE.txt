@@ -1,3 +1,3 @@
-source: origin/main @ 5ab269572ead2f122b0dc676be0bd6a8f8ffb555
+source: origin/main @ eb86c46f85226eee02ef5bc07f3e58a6958f45e9
 bundle sha256: 61e5b2bf5c23656c33fdd93d43b0f044537bf869dc838799ed49a6e59a349f4a
 TEMPORARY copy of the Product Cost Analysis calc — replace with a shared module (docs/BACKLOG.md)
