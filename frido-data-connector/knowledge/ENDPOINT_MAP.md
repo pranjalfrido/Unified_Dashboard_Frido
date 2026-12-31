@@ -259,6 +259,8 @@ Cohort retention is browser-computed (cohort customers at index N ÷ index 0); m
 
 **Agent SQL resilience (31 Dec 2026, `lib/sqlSchema.js`, `lib/techText.js`):** the columns of the agent's datasets are cached from INFORMATION_SCHEMA (loaded at start, refreshed daily). Before a query runs, a column name that matches exactly one real column once case and underscores are ignored is corrected (Sub_Category → SubCategory); after an error BigQuery's own "Did you mean X?" is applied and the query re-run, at most twice. What still fails goes back to the model with the table's real columns; at most 3 failed queries per question, then dashboard data or "I couldn't get that right now". `DESCRIBE dataset.table` is answered from the cache. Every answer (agent and lanes, dashboard and WhatsApp) passes a guard that removes SQL, raw column / table names and error text.
 
+**Connector-side, no endpoint (Track B, 31 Dec 2026; all flags off by default):** `NAVAI_GUARD` refuses rule-override messages in code; `NAVAI_GATE_PLUS` gates tickets / CSAT / customer intelligence / logistics-performance wording; `NAVAI_LABELS` appends "Verified · matches <page>" or "Analysis · …"; `NAVAI_AUDIT` logs one `navai_audit` line per question; `NAVAI_ONBOARD` sends the WhatsApp welcome. Details: docs/NAVAI_MAINTAINER_HANDBOOK.md.
+
 ## Changes of 26 Nov 2026 that need no new endpoint
 
 - **P&L / Sales payload (`pnl-data.json`, `bq`):** return components with zero revenue and zero % are now `null` (absent) in `resolvedDailySKU`, and the per-component `source` field ('live' / 'rolling_30d') no longer exists. Treat a missing component as 0; never say a component's "source". The numbers themselves are unchanged.
