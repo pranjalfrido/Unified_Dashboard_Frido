@@ -16,8 +16,8 @@ export const LEGEND_TEXT = {
 
 // Planner columns. Money columns (cost) are removed from the list, not just blanked, for users without cost access.
 export const PLANNER_COLS = [
-  ['product', 290], ['status', 104], ['gap', 84], ['gapLoss', 116], ['qty', 104], ['cost', 124], ['orderBy', 100], ['cover', 124],
-  ['src', 92], ['class', 70], ['lifecycle', 108], ['now', 70], ['normal', 78], ['best', 70], ['forecast', 84], ['rate', 200], ['doi', 116],
+  ['product', 320], ['status', 96], ['gap', 80], ['gapLoss', 108], ['qty', 120], ['cost', 124], ['orderBy', 150], ['cover', 116],
+  ['src', 76], ['class', 64], ['lifecycle', 100], ['now', 66], ['normal', 72], ['best', 66], ['forecast', 80], ['rate', 190], ['doi', 108],
 ]
 export const COST_COLS = new Set(['cost'])
 export const plannerCols = cost => PLANNER_COLS.filter(([id]) => cost || !COST_COLS.has(id))

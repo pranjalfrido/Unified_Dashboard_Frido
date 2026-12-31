@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { orderCalendar, RULES, coverText, backlogText, poDraftRows } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { ActionLines, Card, Table, TableSearch, ProductLink, SourceChip, cleanName, StatusPill, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
+import { ActionLines, NameCell, OrderByText, orderByPlain, Card, Table, TableSearch, ProductLink, SourceChip, cleanName, StatusPill, PoBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
 import { KPI_INFO, COL_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
 import { ProductCard, StatusChip, CardList, useRegisterExport, InvestigateChip } from './phoneUi.jsx'
@@ -12,6 +12,7 @@ import { productExpedite } from '../product.js'
 import { skuLabel, stockoutRows, CAL_TITLE, CAL_INFO, searchFilter, productFields, skuFields } from './plannerModel.js'
 
 const SRCS = ['Import', 'Domestic', 'In-house']
+const isPastOrd = (x, t) => !!x && x < t
 const expLine = rows => productExpedite(rows, dateShort)?.text || null   // r13: Critical only because the inbound is late (order 0)
 const Exp = ({ rows }) => <ActionLines lines={productExpedite(rows, dateShort)?.actions} testid="cr-expedite" />   // r15: both actions when the product also gets an order
 
@@ -79,6 +80,11 @@ export default function CriticalTab({ d, phone, marketing }) {
   const beforeShown = searchFilter(data.before, qB, r => skuFields(r, plan))
   const slotShown = searchFilter(slotList, qL, r => skuFields(r, plan))
   const srch = (q, setQ, shown, total, label) => <TableSearch value={q} onChange={setQ} shown={shown.length} total={total} label={label} />
+  const critRowH = p => {
+    const exp = productExpedite(p.rows, dateShort)?.actions?.length || 0
+    const chips = (p.rows.length > 1 ? 1 : 0) + (p.rows.some(r => r.poSuspect) ? 1 : 0) + (p.rows.some(r => r.marketingPush) ? 1 : 0) + (invChip(p.rows)?.props?.chip ? 1 : 0)
+    return 40 + (chips ? 16 : 0) + exp * 15 + (chips > 2 ? 16 : 0)
+  }
   const slotLabel = sel === 0 ? 'Overdue' : `week of ${dateShort(data.cal.weeks[sel - 1].weekStart)}`
   function renderPhone() {
     const pCard = p => {
@@ -119,7 +125,7 @@ export default function CriticalTab({ d, phone, marketing }) {
           <div style={{ marginBottom: 8 }}><b>{slotLabel}: {slotShown.length} SKUs · {n0(slotShown.reduce((a, r) => a + (r.qty || 0), 0))} units</b></div>
           <div className="dp-tsearch-row">{srch(qL, setQL, slotShown, slotList.length, 'Search order-by list')}</div>
           <CardList rows={slotShown} keyOf={r => r.sku} empty={qL.trim() ? 'No match.' : 'Nothing to order in this slot.'}
-            render={r => skuCard(r, skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory }), [['Order by', dateShort(r.orderBy)], ['Qty', n0(r.qty)], ['Source', r.source || '–']], <StatusChip status={r.status} />, null)} />
+            render={r => skuCard(r, skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory }), [['Order by', orderByPlain(r.orderBy, d.today), isPastOrd(r.orderBy, d.today) ? 'bad' : ''], ['Qty', n0(r.qty)], ['Source', r.source || '–']], <StatusChip status={r.status} />, null)} />
         </Card>
       </>
     )
@@ -130,31 +136,31 @@ export default function CriticalTab({ d, phone, marketing }) {
       <Card title="Critical products" sub={`${data.critical.length} · ranked by ₹ lost in the stock-out gap`} info={KPI_INFO.criticalNow}
         ctl={!phone && srch(qC, setQC, critShown, data.critical.length, 'Search critical products')}>
         {phone && <div className="dp-tsearch-row">{srch(qC, setQC, critShown, data.critical.length, 'Search critical products')}</div>}
-        <Table rows={critShown} phone={phone} fill rowKey={p => p.key} minWidth={1000}
+        <Table rows={critShown} phone={phone} rowHOf={critRowH} rowKey={p => p.key} minWidth={1240}
           cols={[
-            { h: 'Product', w: 'minmax(220px,2fr)', render: p => <span><ProductLink d={d} k={p.key}>{p.name}</ProductLink> <span className="dp-mut" style={{ fontSize: 11 }}>{p.rows.length > 1 ? `${p.rows.length} variants` : ''}</span>{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<Exp rows={p.rows} /></span> },
-            { h: 'Source', w: '90px', info: COL_INFO.src, render: p => <SourceChip source={p.source} /> },
-            { h: 'Availability', w: '100px', info: COL_INFO.availability, align: 'r', render: p => (p.availability == null ? '–' : pctText(p.availability)) },
-            { h: 'Runs out', w: '90px', info: COL_INFO.runsOut, render: p => dateShort(p.runsOutDate) },
-            { h: 'Cover', w: '110px', info: COL_INFO.cover, render: p => <span>{coverText(p)}{backlogText(p.worst) && <span className="dp-mut" style={{ fontSize: 11 }}> {backlogText(p.worst)}</span>}</span> },
-            { h: 'Order by', w: '90px', info: COL_INFO.orderBy, render: p => (p.worst.overdue ? <b className="dp-bad">Overdue</b> : dateShort(p.worst.orderBy)) },
-            { h: 'Gap (d)', w: '80px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className="dp-bad">{n0(p.gapDays)} d</b> : '0') },
-            { h: '₹ lost in gap', w: '120px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className="dp-bad">{inrShort(p.gapLoss)}</b> },
-            { h: 'At risk 30d', w: '100px', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },
-            { h: 'To order', w: '100px', align: 'r', info: COL_INFO.orderQty, render: p => n0(p.rows.reduce((a, r) => a + (r.notForSale ? 0 : r.orderQty || 0), 0)) },
-            { h: 'Status', w: '100px', info: COL_INFO.status, render: p => <StatusPill status={p.status} /> },
+            { h: 'Product', w: 'minmax(280px,400px)', render: p => <NameCell name={<ProductLink d={d} k={p.key}>{p.name}</ProductLink>} extra={<Exp rows={p.rows} />}>{p.rows.length > 1 && <span className="dp-mut">{p.rows.length} variants</span>}{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}</NameCell> },
+            { h: 'Source', w: '72px', info: COL_INFO.src, render: p => <SourceChip source={p.source} /> },
+            { h: 'Availability', w: 'minmax(84px,.8fr)', info: COL_INFO.availability, align: 'r', render: p => (p.availability == null ? '–' : pctText(p.availability)) },
+            { h: 'Runs out', w: 'minmax(70px,.7fr)', info: COL_INFO.runsOut, align: 'r', render: p => dateShort(p.runsOutDate) },
+            { h: 'Cover', w: 'minmax(110px,.9fr)', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined}>{coverText(p)}{backlogText(p.worst) && <span className="dp-mut" style={{ fontSize: 11 }}> {backlogText(p.worst)}</span>}</span> },
+            { h: 'Order by', w: 'minmax(164px,1.1fr)', info: COL_INFO.orderBy, align: 'r', render: p => <OrderByText date={p.worst.orderBy} today={d.today} overdue={p.worst.overdue} /> },
+            { h: 'Gap (d)', w: 'minmax(64px,.6fr)', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className="dp-bad">{n0(p.gapDays)} d</b> : '0') },
+            { h: '₹ lost in gap', w: 'minmax(104px,.8fr)', info: COL_INFO.gapLoss, align: 'r', render: p => <b className="dp-bad">{inrShort(p.gapLoss)}</b> },
+            { h: 'At risk 30d', w: 'minmax(92px,.7fr)', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },
+            { h: 'To order', w: 'minmax(80px,.6fr)', align: 'r', info: COL_INFO.orderQty, render: p => n0(p.rows.reduce((a, r) => a + (r.notForSale ? 0 : r.orderQty || 0), 0)) },
+            { h: 'Status', w: '92px', info: COL_INFO.status, render: p => <StatusPill status={p.status} /> },
           ]}
-          phoneRow={p => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="m"><SourceChip source={p.source} /> runs out {dateShort(p.runsOutDate)} · cover {coverText(p)}{backlogText(p.worst) && ` · ${backlogText(p.worst)}`} · order by {p.worst.overdue ? 'overdue' : dateShort(p.worst.orderBy)}{p.gapDays > 0 && ` · ${n0(p.gapDays)} d gap`}{expLine(p.rows) && ` · ${expLine(p.rows)}`}{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div></div><b className="dp-bad">{inrShort(p.gapLoss)}</b></>)} />
+          phoneRow={p => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={p.key}>{p.name}</ProductLink></div><div className="m"><SourceChip source={p.source} /> runs out {dateShort(p.runsOutDate)} · cover {coverText(p)}{backlogText(p.worst) && ` · ${backlogText(p.worst)}`} · {orderByPlain(p.worst.orderBy, d.today, p.worst.overdue)}{p.gapDays > 0 && ` · ${n0(p.gapDays)} d gap`}{expLine(p.rows) && ` · ${expLine(p.rows)}`}{p.rows.some(r => r.poSuspect) && <> <PoBadge /></>}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div></div><b className="dp-bad">{inrShort(p.gapLoss)}</b></>)} />
       </Card>
       <Card title="Investigate" sub={`${data.invest.length} SKUs · in stock but selling far below usual`} info={INVESTIGATE_TEXT}
         ctl={srch(qI, setQI, invShown, data.invest.length, 'Search investigate list')}>
         <Table rows={invShown} phone={phone} fill rowKey={r => r.sku} minWidth={600} empty={qI.trim() ? 'No match.' : 'No SKU is selling far below usual while in stock.'}
           cols={[
-            { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <span><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink><InvestigateChip chip={{ text: 'Investigate', title: INVESTIGATE_TEXT }} /></span> },
-            { h: 'Now', w: '76px', align: 'r', info: COL_INFO.now, render: r => n1(r.rates.now) },
-            { h: 'Best 30-day (12 mo)', w: '100px', align: 'r', render: r => n1(r.rates.best) },
-            { h: 'In stock', w: '100px', align: 'r', render: r => `${n0(r.inStockDays30)} of 30 d` },
-            { h: 'Stock', w: '80px', align: 'r', info: COL_INFO.stock, render: r => n0(r.stock) },
+            { h: 'SKU', w: 'minmax(260px,420px)', render: r => <NameCell name={<ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>}><InvestigateChip chip={{ text: 'Investigate', title: INVESTIGATE_TEXT }} /></NameCell> },
+            { h: 'Now', w: 'minmax(76px,1fr)', align: 'r', info: COL_INFO.now, render: r => n1(r.rates.now) },
+            { h: 'Best 30-day (12 mo)', w: 'minmax(140px,1fr)', align: 'r', render: r => n1(r.rates.best) },
+            { h: 'In stock', w: 'minmax(100px,1fr)', align: 'r', render: r => `${n0(r.inStockDays30)} of 30 d` },
+            { h: 'Stock', w: 'minmax(80px,1fr)', align: 'r', info: COL_INFO.stock, render: r => n0(r.stock) },
           ]}
           phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink></div><div className="m">now {n1(r.rates.now)} vs best {n1(r.rates.best)}/day · in stock {n0(r.inStockDays30)} of 30 d</div></div></>)} />
       </Card>
@@ -164,7 +170,7 @@ export default function CriticalTab({ d, phone, marketing }) {
           {phone && <div className="dp-tsearch-row">{srch(qF, setQF, fallenShown, data.fallen.length, 'Search fallen stars')}</div>}
           <Table rows={fallenShown} phone={phone} rowKey={r => r.sku} minWidth={520} fill
             cols={[
-              { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <span><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>{r.marketingPush && <> <MarketingTag row={r} month={mkMonth} compact /></>}</span> },
+              { h: 'SKU', w: 'minmax(220px,2.2fr)', render: r => <NameCell name={<ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>}>{r.marketingPush && <MarketingTag row={r} month={mkMonth} compact />}</NameCell> },
               { h: 'Now', w: '76px', align: 'r', info: COL_INFO.now, render: r => n1(r.now) },
               { h: 'Normal', w: '90px', align: 'r', info: COL_INFO.normal, render: r => n1(r.normal) },
               { h: 'Down', w: '72px', align: 'r', render: r => <b className="dp-bad">-{pctText(r.drop)}</b> },
@@ -177,7 +183,7 @@ export default function CriticalTab({ d, phone, marketing }) {
           {phone && <div className="dp-tsearch-row">{srch(qB, setQB, beforeShown, data.before.length, 'Search stock-out table')}</div>}
           <Table rows={beforeShown} phone={phone} fill rowKey={r => r.sku} minWidth={600}
             cols={[
-              { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <span><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>{r.poSuspect && <> <PoBadge /></>}{mkRow(r.sku)?.marketingPush && <> <MarketingTag row={mkRow(r.sku)} month={mkMonth} compact /></>}</span> },
+              { h: 'SKU', w: 'minmax(220px,2.2fr)', render: r => <NameCell name={<ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>}>{r.poSuspect && <PoBadge />}{mkRow(r.sku)?.marketingPush && <MarketingTag row={mkRow(r.sku)} month={mkMonth} compact />}</NameCell> },
               { h: 'Stock-out date', w: '110px', info: COL_INFO.runsOut, render: r => dateShort(r.stockoutDate) },
               { h: 'Inbound ETA', w: '100px', info: 'When the open PO is due. “–” = no open PO with a date.', render: r => dateShort(r.inboundEta) },
               { h: 'Gap days', w: '84px', info: COL_INFO.gap, align: 'r', render: r => `${n0(r.gapDays)} d` },
@@ -194,15 +200,15 @@ export default function CriticalTab({ d, phone, marketing }) {
           {!phone && srch(qL, setQL, slotShown, slotList.length, 'Search order-by list')}
         </div>
         {phone && <div className="dp-tsearch-row" style={{ marginTop: 8 }}>{srch(qL, setQL, slotShown, slotList.length, 'Search order-by list')}</div>}
-        <Table rows={slotShown} phone={phone} rowKey={r => r.sku} minWidth={560} rowH={40} fill empty={qL.trim() ? 'No match.' : 'Nothing to order in this slot.'}
+        <Table rows={slotShown} phone={phone} rowKey={r => r.sku} minWidth={560} empty={qL.trim() ? 'No match.' : 'Nothing to order in this slot.'}
           cols={[
-            { h: 'SKU', w: 'minmax(200px,2fr)', render: r => <span><i title={r.source} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: (SOURCE_COL[r.source] || SOURCE_COL.Domestic)[0], marginRight: 6 }} /><ProductLink d={d} k={r.product}>{skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory })}</ProductLink></span> },
-            { h: 'Source', w: '90px', render: r => <SourceChip source={r.source} /> },
-            { h: 'Order by', w: '80px', render: r => dateShort(r.orderBy) },
-            { h: 'Qty', w: '80px', align: 'r', render: r => n0(r.qty) },
-            { h: 'Status', w: '100px', render: r => <StatusPill status={r.status} /> },
+            { h: 'SKU', w: 'minmax(220px,2.2fr)', render: r => <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}><i title={r.source} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: (SOURCE_COL[r.source] || SOURCE_COL.Domestic)[0], marginRight: 6 }} /><ProductLink d={d} k={r.product}>{skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory })}</ProductLink></span> },
+            { h: 'Source', w: '72px', render: r => <SourceChip source={r.source} /> },
+            { h: 'Order by', w: 'minmax(164px,1fr)', align: 'r', render: r => <OrderByText date={r.orderBy} today={d.today} /> },
+            { h: 'Qty', w: 'minmax(70px,1fr)', align: 'r', render: r => n0(r.qty) },
+            { h: 'Status', w: '92px', render: r => <StatusPill status={r.status} /> },
           ]}
-          phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><i style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: (SOURCE_COL[r.source] || SOURCE_COL.Domestic)[0], marginRight: 6 }} />{skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory })}</div><div className="m"><SourceChip source={r.source} /> by {dateShort(r.orderBy)}</div></div><b>{n0(r.qty)}</b></>)} />
+          phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><i style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: (SOURCE_COL[r.source] || SOURCE_COL.Domestic)[0], marginRight: 6 }} />{skuLabel({ sku: r.sku, subCategory: plan.bySku?.[r.sku]?.subCategory })}</div><div className="m"><SourceChip source={r.source} /> <OrderByText date={r.orderBy} today={d.today} /></div></div><b>{n0(r.qty)}</b></>)} />
       </Card>
     </>
   )

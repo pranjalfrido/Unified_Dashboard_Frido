@@ -21,22 +21,22 @@ const CSS = `
 .dp-mkc .g span.k{color:var(--mu);display:block;font-size:11px}
 .dp-sf{display:grid;gap:10px}
 .dp-sf label{display:grid;gap:3px;font-size:12px;color:var(--mu)}
-.mk-wrap{overflow-x:auto;border:1px solid var(--ln);border-radius:14px;background:#fff}
+.mk-wrap{overflow:auto;max-height:65vh;border:1px solid var(--ln);border-radius:14px;background:#fff}
 .mk-h,.mk-p,.mk-v{display:grid;align-items:center;column-gap:8px;padding:0 12px;font-size:13px}
 .mk-h>div,.mk-p>div,.mk-v>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
-.mk-h{height:38px;background:#f8faf9;border-bottom:1px solid var(--ln);font-size:11px;letter-spacing:.02em;text-transform:uppercase;color:var(--mu)}
+.mk-h{position:sticky;top:0;z-index:4;height:36px;background:#f8faf9;border-bottom:1px solid var(--ln);font-size:11px;letter-spacing:.02em;text-transform:uppercase;color:var(--mu)}
 .mk-h>div{overflow:visible}
-.mk-p{height:54px;border-bottom:1px solid #eef2ef;background:#fff}.mk-p:hover{background:#fafcfb}.mk-p.open{background:#f4f9f6}
+.mk-p{height:40px;border-bottom:1px solid #eef2ef;background:#fff}.mk-p:hover{background:#fafcfb}.mk-p.open{background:#f4f9f6}
 .mk-p>div:first-child,.mk-v>div:first-child{overflow:hidden}
 .mk-p .nm{display:flex;align-items:center;gap:8px;min-width:0}.mk-p .nm b{overflow:hidden;text-overflow:ellipsis}
 .mk-p .ch{width:20px;height:20px;border:0;background:none;cursor:pointer;font-size:12px;color:var(--mu);padding:0;flex:none;transition:transform .15s}.mk-p.open .ch{transform:rotate(90deg)}
 .mk-p .sub{font-size:11px;color:var(--mu);font-weight:400}
 .mk-var{overflow-y:auto;overflow-x:hidden;background:#fafcfb;border-bottom:1px solid var(--ln);box-shadow:inset 0 4px 6px -6px rgba(15,42,29,.25)}
-.mk-vsb{position:sticky;top:0;z-index:3;background:#eef3f0}.mk-vs{height:38px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--ln)}.mk-vsb .mk-vh{position:static}
+.mk-vsb{position:sticky;top:0;z-index:3;background:#eef3f0}.mk-vs{height:40px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--ln)}.mk-vsb .mk-vh{position:static}
 .mk-vh{position:sticky;top:0;z-index:2;background:#eef3f0;height:32px;font-size:10.5px;letter-spacing:.02em;text-transform:uppercase;color:var(--mu);display:grid;align-items:center;column-gap:8px;padding:0 12px}
 .mk-vh>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-v{height:42px;border-bottom:1px solid #eef2ef}.mk-v>div:not(:first-child){overflow:visible}.mk-v>div:first-child{padding-left:28px}
-.dp-r{text-align:right}
+.mk-v{height:40px;border-bottom:1px solid #eef2ef;background:#fafcfb}.mk-v>div:not(:first-child){overflow:visible}.mk-v>div:first-child{padding-left:28px}
+.mk-h>div:first-child,.mk-p>div:first-child,.mk-v>div:first-child{position:sticky;left:0;z-index:1;background:inherit}
 .mk-pc{padding:12px 0;border-bottom:1px solid #eef2ef;display:grid;gap:8px;font-size:13px}
 .mk-pc .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;width:100%;background:none;border:0;padding:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
 .mk-pc .g{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px}.mk-pc .g span.k{color:var(--mu);display:block;font-size:11px}
@@ -151,7 +151,7 @@ export default function MarketingPlanTab({ d, phone }) {
   // ── pieces ──
   const monthSel = <Sel value={marketing.month} onChange={d.setMarketingMonth} options={months} label="Month" all="Month" />
   const kpis = (
-    <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: 'repeat(5,1fr)' }}>
+    <div className="dp-kpis">
       <Kpi label="SKUs pushed" value={n0(kp.pushed)} sub={`for ${months.find(m => m[0] === marketing.month)?.[1] || marketing.month}`} info={MK_INFO.kpiPushed} />
       <Kpi label={kp.scopeIsPushed ? 'Units: base → push' : 'Units: base → push (suggested)'} value={<span style={{ fontSize: phone ? 17 : 20 }}>{n0(kp.baseUnits)} → {n0(kp.pushUnits)}</span>} sub={kp.baseUnits ? `+${n0(kp.pushUnits - kp.baseUnits)} units` : ' '} tone="good" info={MK_INFO.kpiUnits} />
       <Kpi label="₹ sales: base → push" value={<span style={{ fontSize: phone ? 17 : 20 }}>{inrShort(kp.baseRev)} → {inrShort(kp.pushRev)}</span>} sub={kp.pushRev ? `+${inrShort(kp.pushRev - kp.baseRev)}` : ' '} info={MK_INFO.kpiRevenue} />
@@ -289,8 +289,8 @@ export default function MarketingPlanTab({ d, phone }) {
     { w: '84px', r: 1, h: H('Base units', 'base') },
     { w: '92px', r: 1, h: H('With push', 'push') },
     { w: '130px', r: 1, h: H('₹ base / push', 'revenue') },
-    { w: '104px', r: 1, h: H('Stock + inbound', 'stock') },
-    { w: '168px', h: H('Can support push', 'support') },
+    { w: '126px', r: 1, h: H('Stock + inbound', 'stock') },
+    { w: '176px', h: H('Can support push', 'support') },
     { w: '118px', r: 1, h: H('Last push lift', 'lastPush') },
     { w: '132px', r: 1, h: H('Uplift used', 'uplift') },
     { w: '190px', h: H('Push decision', 'pushToggle') },
@@ -318,7 +318,7 @@ export default function MarketingPlanTab({ d, phone }) {
       <div key={p.key}>
         <div className={`mk-p${isOpen ? ' open' : ''}`} style={{ gridTemplateColumns: tpl }} role="row">{cells.map((n, i) => cell(cols[i], i, n))}</div>
         {isOpen && (
-          <div className="mk-var" style={{ height: Math.min(searchVariants(p, vsearch[p.key]).length * 42 + 32 + 38, 320) }} role="region" aria-label={`Variants of ${p.name}`}>
+          <div className="mk-var" style={{ height: Math.min(searchVariants(p, vsearch[p.key]).length * 40 + 32 + 40, 320) }} role="region" aria-label={`Variants of ${p.name}`}>
             <div className="mk-vsb"><div className="mk-vs">{vsBox(p)}</div>
             <div className="mk-vh" style={{ gridTemplateColumns: tpl }}>{['SKU', ...(ranked ? [rankLabel] : []), 'Base units', 'With push', '₹ base / push', 'Stock + inbound', 'Can support push', 'Last push lift', 'Uplift used', 'Push decision', 'Ad spend ₹', 'Expected ×'].map((h, i) => <div key={i} className={cols[i].r ? 'dp-r' : ''}>{h}</div>)}</div></div>
             {searchVariants(p, vsearch[p.key]).map(r => {

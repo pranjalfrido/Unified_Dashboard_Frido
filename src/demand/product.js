@@ -92,7 +92,7 @@ export function healthMatrix(products) {
 export function topCritical(products, n = 5) {
   return products.filter(p => p.bucket === 'critical').sort((a, b) => b.gapLoss - a.gapLoss || b.salesAtRisk30 - a.salesAtRisk30).slice(0, n).map(p => {
     const worst = sortByGapLoss(p.rows.filter(r => !r.notForSale).length ? p.rows.filter(r => !r.notForSale) : p.rows)[0]
-    return { key: p.key, name: p.name, source: p.source, gapLoss: p.gapLoss, gapDays: p.gapDays, lostInGapUnits: p.lostInGapUnits, backlogDays: worst.backlogDays, salesAtRisk30: p.salesAtRisk30, runsOutDate: p.runsOutDate ?? worst.runsOutDate, orderBy: worst.orderBy, coverDays: p.coverDays ?? worst.coverDays, lt: worst.lt, availability: p.availability, effectivelyOos: p.effectivelyOos, sku: worst.sku }
+    return { key: p.key, name: p.name, source: p.source, gapLoss: p.gapLoss, gapDays: p.gapDays, lostInGapUnits: p.lostInGapUnits, backlogDays: worst.backlogDays, salesAtRisk30: p.salesAtRisk30, runsOutDate: p.runsOutDate ?? worst.runsOutDate, orderBy: worst.orderBy, overdue: !!worst.overdue, coverDays: p.coverDays ?? worst.coverDays, lt: worst.lt, availability: p.availability, effectivelyOos: p.effectivelyOos, sku: worst.sku }
   })
 }
 
