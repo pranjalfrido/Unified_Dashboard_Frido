@@ -21,7 +21,7 @@ export function canSee(id, tabs, d) {
   if (id === 'sales') return access.sales(tabs)
   if (id === 'ads') return access.ads(tabs)
   if (id === 'pnl') return access.pnl(tabs) || !!canProductCost
-  if (id === 'logistics') return tabs.includes('logistics') || access.cost(tabs)
+  if (id === 'logistics') return tabs.includes('logistics') || access.cost(tabs) || access.courierAlloc(tabs)
   if (id === 'inventory') return access.inventory(tabs)
   if (id === 'customer') return tabs.includes('customer') || tabs.includes('customer:support') || tabs.includes('customer:agent-activity')
   if (id === 'documents') return access.docs(tabs)
@@ -62,14 +62,15 @@ export function buildNavModel(d) {
     if (id === 'logistics') {
       const perf = !tabs || tabs.includes('logistics')
       const cost = !tabs || access.cost(tabs)
-      const first = perf ? 'logistics' : 'logistics-cost'
+      const alloc = !tabs || access.courierAlloc(tabs)
+      const first = perf ? 'logistics' : cost ? 'logistics-cost' : 'courier-allocation'
       it.href = pathForNav(first)
       it.onSelect = () => go.setPage(first)
       it.active = page === 'logistics' || page === 'logistics-cost' || page === 'courier-allocation' || page === 'cn-received'
       it.subs = [
         ...(perf ? [sub('logistics', 'Performance', pathForNav('logistics'), page === 'logistics', () => go.setPage('logistics'))] : []),
         ...(cost ? [sub('logistics-cost', 'Cost', pathForNav('logistics-cost'), page === 'logistics-cost' || page === 'cn-received', () => go.setPage('logistics-cost'))] : []),
-        ...(cost ? [sub('courier-allocation', 'Courier allocation', pathForNav('courier-allocation'), page === 'courier-allocation', () => go.setPage('courier-allocation'))] : []),
+        ...(alloc ? [sub('courier-allocation', 'Courier allocation', pathForNav('courier-allocation'), page === 'courier-allocation', () => go.setPage('courier-allocation'))] : []),
       ]
     }
     if (id === 'customer') {

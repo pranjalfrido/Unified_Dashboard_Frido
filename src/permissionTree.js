@@ -103,6 +103,7 @@ export const PERMISSION_TREE = [
           { key: 'logistics:cost:tpl', label: '3PL' },
         ],
       },
+      { key: 'logistics:courier-alloc', label: 'Courier Allocation' },
     ],
   },
   {
