@@ -31,6 +31,7 @@ process.env.LOG_STDOUT = '0';
 process.env.NAVAI_API_SECRET = 'analyst-navai-secret-0123456789-0123456789';   // test value only
 process.env.CONNECTOR_API_KEY = 'analyst-connector-key-0123456789';   // test value only
 for (const k of ['GCP_SA_KEY', 'GCP_SA_KEY_FILE', 'SUPABASE_DB_URL', 'NAVAI_FAST', 'NAVAI_WHY', 'NAVAI_ROUTER', 'NAVAI_SNAPSHOT_URL', 'NAVAI_UNDERSTAND_AI']) delete process.env[k];
+if (process.env.ALL_FLAGS === '1') for (const k of ['NAVAI_GUARD', 'NAVAI_GATE_PLUS', 'NAVAI_LABELS', 'NAVAI_AUDIT', 'NAVAI_NOTEBOOK', 'NAVAI_ONBOARD']) process.env[k] = '1';   // every new flag together (scripts/test-all-flags.mjs)
 process.env.NAVAI_UNDERSTAND = '1';
 process.env.NAVAI_ANALYST = '1';
 

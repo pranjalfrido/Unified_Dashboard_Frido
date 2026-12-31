@@ -12,6 +12,7 @@ import { wantsProductWindows } from '../lib/productWindows.js';
 import { gateQuestion } from '../lib/permGate.js';
 import { makeProviders, analystCap } from '../lib/analyst/providers.js';
 import { buildGrid } from '../lib/salesGrid.js';
+import { answerLabel } from '../lib/answerLabel.js';
 
 let n = 0, bad = 0;
 const ok = (c, name, extra = '') => { n++; if (!c) { bad++; console.log(`FAIL ${name}${extra ? ` :: ${String(extra).slice(0, 700)}` : ''}`); } };
@@ -199,6 +200,8 @@ ok(!big.ok && /400 days/.test(big.missing), 'sales series capped at 400 days');
   ok((await pv.ads({ start: '2026-11-01', end: '2026-12-30' })).rows.length === 1, 'ads file rows cut to the period');
   ok(analystCap(admin, { heavy: true }, {}) === 200 && analystCap(salesInv, { heavy: true }, {}) === 100 && analystCap({ email: 'f@x.com' }, { heavy: true }, { NAVAI_FOUNDER_EMAILS: 'f@x.com' }) === 200, 'cost tiers ₹100 / ₹200 heavy for admins + founders');
 }
+
+ok(answerLabel({ path: 'analyst', text: 'x\n\n_Analysis · m · Source: Sales_', fast: true }) === null && answerLabel({ path: 'understanding', text: 'Hi!', fast: true }) === null, 'labels (NAVAI_LABELS) skip analyst answers (own line) and understanding replies');
 
 console.log(`test-analyst: ${n - bad}/${n} passed (${Object.keys(answered).length} answered in code)`);
 process.exit(bad ? 1 : 0);

@@ -14,6 +14,9 @@
 import { ratingOf, feedbackEntry } from './feedback.js';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
+import { onboardOn, welcomeText } from './waOnboard.js';
+import { labelsOn, LABEL_LINE } from './answerLabel.js';
+import { auditOn, auditEntry } from './auditLog.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
 import { createStore } from './waState.js';
 import { nextLine, pickFollowUp } from './conversation.js';
@@ -120,6 +123,8 @@ export function createWhatsApp(deps = {}) {
   const baseUrl = env.NAVIGATOR_URL || env.DASHBOARD_URL || 'https://frido-navigator.vercel.app';
   const checkingMs = Number(env.WA_CHECKING_MS) || 1200;
   const waNext = env.NAVAI_WA_NEXT === '1';
+  const onboard = onboardOn(env);
+  const labels = labelsOn(env);
   const lastAns = new Map();   // number → { markdown, rest, link, q } of its last answer (for more / full / excel)
   const sentAns = new Map();   // sent message id (wamid) → { q, markdown, lane, ms }: what a 👍 / 👎 reaction refers to
 
@@ -143,6 +148,13 @@ export function createWhatsApp(deps = {}) {
     if (m.text == null || !String(m.text).trim()) { await meta.text(m.from, NON_TEXT); return L({ email, allowed: true, status: 'non_text' }); }
     let q = String(m.text).trim();
     if (RESET.test(q)) { store.reset(e164); await meta.text(m.from, RESET_DONE); return L({ email, allowed: true, status: 'reset' }); }
+    // onboarding (NAVAI_ONBOARD=1 only, lib/waOnboard.js): a number's first message gets a welcome + 5 examples from its own tabs;
+    // "help" / "hi" / "menu" show the same list instead of the quick-question menu. Off: the two lines above / below, unchanged.
+    if (onboard) {
+      const first = store.firstContact(e164);
+      if (GREETING.test(q)) { await meta.text(m.from, welcomeText({ name: who.user?.name, access: who.access, first })); return L({ email, allowed: true, status: first ? 'welcome' : 'help' }); }
+      if (first) await meta.text(m.from, welcomeText({ name: who.user?.name, access: who.access, first: true }));
+    }
     if (GREETING.test(q)) { await meta.interactive(m.from, menuMessage({ pnl: hasPnl(who.access) })); return L({ email, allowed: true, status: 'menu' }); }
     const lay = LAYOUT.exec(q);
     if (lay) {
@@ -162,7 +174,12 @@ export function createWhatsApp(deps = {}) {
     const prior = store.history(e164);
     const priorUser = prior.filter(x => x.role === 'user').map(x => x.content);
     // the refused question is kept in the chat, so a short follow-up ("and last month?") is refused the same way (permission audit 26 Dec 2026)
-    if (!hasPnl(who.access) && asksPnl(q, priorUser)) { await meta.text(m.from, NO_PNL); store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: NO_PNL }); return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) }); }
+    if (!hasPnl(who.access) && asksPnl(q, priorUser)) {
+      await meta.text(m.from, NO_PNL); store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: NO_PNL });
+      // this refusal never reaches /chat, so its audit line is written here (NAVAI_AUDIT=1 only, lib/auditLog.js)
+      if (auditOn(env) || auditOn()) log(auditEntry({ email, role: who.user?.role || null, channel: 'whatsapp', mode: 'wa_no_pnl', areas: ['pnl'], status: 200, denied: true, ms: now() - t0 }));
+      return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) });
+    }
     // "⏳ Checking…" only when the answer is not back quickly (the fast lane and the P&L lane answer within it)
     let checkingSent = false;
     const timer = setTimeout(() => { checkingSent = true; meta.text(m.from, CHECKING).catch(() => {}); }, checkingMs);
@@ -173,6 +190,8 @@ export function createWhatsApp(deps = {}) {
     if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, next: fus.length || undefined, question: q.slice(0, 300), checking: checkingSent }); }
     // an answer with a WhatsApp short form (waText: order / AWB card sections 1–4, purchase-cost summary) sends that; "details" sends r.text
     const wa = toWhatsApp(r.waText || r.text, { baseUrl, question: q, detailsHint: !!r.waText });
+    // the answer's label line (NAVAI_LABELS=1 only, lib/answerLabel.js) is kept in the short form, just before the Navigator link
+    if (labels) { const lab = LABEL_LINE.exec(r.waText || r.text)?.[0]; if (lab && !wa.text.includes(lab)) wa.text = /\n\nView in Navigator: /.test(wa.text) ? wa.text.replace(/\n\nView in Navigator: /, `\n\n${lab}\n\nView in Navigator: `) : `${wa.text}\n\n${lab}`; }
     // every answer is plain, full-width text (hotfix 24 Dec 2026): interactive reply buttons squeezed tables into a narrow
     // bubble, so no buttons, no separate "Ask next:" message and no suggested follow-ups on WhatsApp
     // NAVAI_WA_NEXT=1: at most 2 clearly useful next steps as ONE short italic line at the end ("_Next: why CM2 fell · vs last month_")

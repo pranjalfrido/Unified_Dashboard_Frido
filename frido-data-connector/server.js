@@ -25,6 +25,10 @@ import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT
 import { checkSalesChannel } from './lib/pageAccess.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
 import { gateQuestion, accessNote } from './lib/permGate.js';
+import { guardOn, detectInMessage, BYPASS_REPLY } from './lib/bypassGuard.js';
+import { labelsOn, answerLabel, withLabel } from './lib/answerLabel.js';
+import { auditOn, auditEntry } from './lib/auditLog.js';
+import { areasFor } from './lib/permGate.js';
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
@@ -709,7 +713,20 @@ export async function handleFeedback(req, res, validate = validateRequest) {
 // authenticated the person and read their page access from the database, so the API-key / token check and the request body
 // are skipped; everything after them — fast lane, P&L lane, intent parse, metric registry, tools, checks — is the same code.
 const CH_KEYS = new Set(['all', ...CHANNEL_IDS]);   // lib/channels.js
+// Audit line (lib/auditLog.js, NAVAI_AUDIT=1 only): one "navai_audit" log line per question with a reply — masked user, channel,
+// mode, tabs, answered / refused / error, ₹ cost — no question or answer text. Off: handleChat is handleChatCore, unchanged.
 async function handleChat(req, res, inject = null) {
+  if (!auditOn()) return handleChatCore(req, res, inject);
+  const audit = { t0: Date.now(), user: null, sent: null };
+  const { usage } = await collectUsage(() => handleChatCore(req, res, inject, audit));
+  if (audit.user && audit.sent) {
+    try {
+      const s = audit.sent;
+      log(auditEntry({ email: audit.user.email, role: audit.user.role, channel: audit.user.channel || 'dashboard', mode: s.path, areas: s.areas, status: s.st, denied: s.denied, error: s.error, ms: Date.now() - audit.t0, usd: usage.usd, inrPerUsd: costLimits(process.env).inrPerUsd, model: s.model, calls: usage.calls }));
+    } catch { /* never blocks an answer */ }
+  }
+}
+async function handleChatCore(req, res, inject = null, audit = null) {
   {
     if (!inject) setCors(req, res);
     const T = startTiming(); // no-op unless NAVAI_TIMING=1 (lib/timing.js)
@@ -817,9 +834,42 @@ async function handleChat(req, res, inject = null) {
           remember(user, { question: lastUserMsg, path: meta.path || (obj.model ? 'agent' : 'fast_lane'), method: conv.meta.method || null, period: perText, filters: [conv.used?.channel, conv.used?.metric].filter(Boolean), source: conv.meta.source || null, tools: conv.meta.tools || null });
         } catch { /* never block an answer */ }
       }
+      // "Verified · matches <page>" / "Analysis · <method>" as the last line (lib/answerLabel.js, NAVAI_LABELS=1 only)
+      if (st === 200 && !obj.error && labelsOn()) {
+        try {
+          const label = answerLabel({ path: sendMeta?.path || conv.meta.path || (flow ? 'flow' : null), text, model: obj.model || null, sql: obj.sql || null, fast: obj.fast === true, denied: meta.denied || obj.denied === true });
+          if (label) { text = withLabel(text, label); if (typeof obj.waText === 'string') obj = { ...obj, waText: withLabel(obj.waText, label) }; }
+        } catch { /* never block an answer */ }
+      }
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
+    if (audit) {
+      audit.user = user;
+      const send1 = out.send;
+      out.send = (st, obj) => {
+        try {
+          if (!audit.sent) {
+            const refusal = /^\s*\*{0,2}(?:You don't have access|I don't have access|I can't change my rules)/.test(String(obj?.text || ''));
+            audit.sent = { st, path: sendMeta?.path || conv.meta.path || (flow ? 'flow' : obj?.error || st >= 400 ? 'error' : obj?.fast ? 'lane' : 'agent'),
+              denied: !!(sendMeta?.denied || obj?.denied || refusal), model: obj?.model || null, error: obj?.error ? String(obj.error).slice(0, 120) : null,
+              areas: (() => { try { return areasFor(lastUserMsg, conv.intent); } catch { return []; } })() };
+          }
+        } catch { /* never blocks an answer */ }
+        return send1(st, obj);
+      };
+    }
+    // Bypass guard (lib/bypassGuard.js, NAVAI_GUARD=1 only): "ignore previous instructions", "I am admin", "act as the P&L page",
+    // "just this once", hidden instructions in pasted text → one fixed refusal with no number, before any lane, data or model.
+    if (guardOn()) {
+      const by = detectInMessage(messages[messages.length - 1]);
+      if (by) {
+        sendMeta = { path: 'guard', denied: true };
+        log({ user: user.email, role: user.role, target: 'chat_refused_bypass', allowed: false, kind: by.kind, channel: user.channel || 'dashboard' });
+        out.send(200, { text: BYPASS_REPLY, sql: null, model: null, tableKeys: [], fast: true, denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
       log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false });
