@@ -88,7 +88,7 @@ import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } fr
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
 import { laneText } from './lib/understand/laneText.js';
-import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer } from './lib/answerChecker.js';
+import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer, fixContradictions } from './lib/answerChecker.js';
 import { ensureChangeLine } from './lib/changeLine.js';
 import { analystDataOn, makeMoreProviders } from './lib/analyst/moreSeries.js';
 import { rowsFor as pnlRowsFor, channelValues as pnlChannelValues } from './lib/pnlProduct.js';
@@ -1836,6 +1836,11 @@ ${last.content}`;
       // traceable, sanity rules (rate > 100%, margin beyond ±100%, negative counts, per-day above total). ONE self-correction rewrite
       // when the budget allows; what is still wrong after it is handled in code (missing part → one honest line, bad line removed).
       if (checkerOn() && finalText && !hardStop) {
+        // contradictory numbers in one sentence ("nearly grew 24% (+91.2%)") → the computed value, in code
+        try {
+          const cx = fixContradictions(finalText, toolTexts.join('\n'));
+          if (cx.fixes.length) { finalText = cx.text; T.count('checker_contradiction_fixed'); log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, contradictions: cx.fixes.map(f => f.rule) }); }
+        } catch { /* never block an answer */ }
         const ckReading = uReading || understand(lastUserMsg, { history: priorUserTexts, names: intentNames });
         let ck = checkAnswer({ reading: ckReading, answer: finalText, check: shadowCheck });
         if (!ck.ok) {

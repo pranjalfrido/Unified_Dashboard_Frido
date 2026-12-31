@@ -68,7 +68,7 @@ export function makeMoreProviders({ getSummary, pnlTabs, rowsFor, channelValues,
       const late = [];   // [{ t, k }] not ready inside the budget
       for (const p of pairs) {
         const left = deadline - Date.now();
-        if (left <= 0) { late.push(p); continue; }
+        if (left <= Math.min(50, budgetMs / 4)) { late.push(p); continue; }   // timers can fire a little early: no 1 ms reads
         let timer;
         const work = readMonth(getSummary, p.t.tab, p.k);
         const s = await Promise.race([work.catch(() => null), new Promise(res => { timer = setTimeout(() => res(LATE), left); })]).finally(() => clearTimeout(timer));

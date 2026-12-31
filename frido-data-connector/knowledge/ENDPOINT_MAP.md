@@ -341,7 +341,7 @@ With `NAVAI_ANALYST_DATA=1` (default off) also P&L monthly, D2C returns, logisti
 
 ## Answer checker (connector only, `lib/answerChecker.js`, 31 Dec 2026; flag `NAVAI_CHECKER=1`, default off)
 On AI-written answers only, after the number / table-cell checks: every part of a multi-part question answered (the understanding layer's parts), numbers traceable (the existing number check), sanity rules (a rate above 100%, a margin beyond ±100%, negative units / orders, a per-day figure above its total). One self-correction rewrite within budget; still wrong after that → a missing part gets "Not answered here: …", a line failing a sanity rule is removed. Logged as `answer_checker` (counts only).
-Every answer whose headline compares two periods gets a change line under it, older first: "₹6.36 Cr → ₹9.79 Cr (▲ +54.0%)" (`lib/changeLine.js`).
+Every answer whose headline compares two periods gets a change line under it, older first: "₹6.36 Cr → ₹9.79 Cr (▲ +54.0%)" (`lib/changeLine.js`). A sentence stating a change in words that contradicts its own figures ("nearly grew 24% (+91.2%)") is rewritten in code with the computed value.
 
 ## Prefetch (connector only, `lib/analyst/prefetch.js`, 31 Dec 2026; flag `NAVAI_PREFETCH=1`, default off)
 2 min after each full hourly snapshot build: the daily sales grid and the `ads-data` file; once a day from 08:00 IST also `return-analysis` (12 months), `logistics` forward (8 weeks, 60 days), `customer-support` week grain (8 weeks) and the D2C P&L for the last 6 whole months, with the analyst's default parameters (P&L months kept 26 h). Shared source caches only (never per-person caches); sequential, 4 min cap, heap guard. Logged as `navai_prefetch` (done / failed / skipped job ids). Nothing for the model to do.
