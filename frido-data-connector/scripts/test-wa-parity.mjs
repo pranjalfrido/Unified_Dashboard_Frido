@@ -16,6 +16,8 @@ const { runPnl } = await import('../lib/pnlHeadless.js');
 const { parseIntent } = await import('../lib/intent.js');
 const { pnlLaneAnswer } = await import('../lib/pnlLane.js');
 const { toWhatsApp, fullMessages, tablesOf, tableKind } = await import('../lib/waFormat.js');
+// the dashboard text as it is sent: server.js runs every answer through stripTechnical first (31 Dec 2026: no SQL, column names or error text)
+const { stripTechnical } = await import('../lib/techText.js');
 
 const SHOW = process.argv.includes('--show');
 const saved = JSON.parse(readFileSync(new URL('./fixtures/wa-parity-answers.json', import.meta.url), 'utf8'));
@@ -58,7 +60,8 @@ const nums = s => new Set((String(s).replace(/https?:\/\/\S+/g, '').match(/\d[\d
 const waNums = t => nums(t.split('\n').filter(l => !/^\+\d+ more — reply 'more'$/.test(l)).map(l => l.replace(/^\d{1,3}\.\s/, '')).join('\n'));
 const mism = [];
 let checks = 0;
-for (const a of answers) {
+for (const a0 of answers) {
+  const a = { ...a0, text: stripTechnical(a0.text) };
   const w = toWhatsApp(a.text, { question: a.question || '' });
   const dash = nums(a.text);
   const extra = [...waNums(w.text)].filter(n => !dash.has(n));

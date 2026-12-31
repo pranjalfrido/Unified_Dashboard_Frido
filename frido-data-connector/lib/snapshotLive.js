@@ -29,6 +29,9 @@ export function setPayloadHook(fn) { payloadHook = typeof fn === 'function' ? fn
 // Called with (name, asOf) for a part that was not downloaded because it is unchanged (lib/pnlCache.js touchWarm); set by server.js.
 let unchangedHook = null;
 export function setUnchangedHook(fn) { unchangedHook = typeof fn === 'function' ? fn : null; }
+// Called (in the background, never awaited) after a build that produced a usable snapshot (lib/analyst/prefetch.js); set by server.js.
+let builtHook = null;
+export function setBuiltHook(fn) { builtHook = typeof fn === 'function' ? fn : null; }
 
 export const REBUILD_MS = 60 * 60 * 1000;
 export const DEFAULT_TIMEOUT_MS = 120000;
@@ -279,6 +282,7 @@ export function refreshSnapshot({ force = false, fetchImpl } = {}) {
       if (nothing) return current;
       const usable = Object.values(snap.sources).some(s => !s.missing);
       if (usable) current = snap;
+      if (usable && builtHook && !only) { try { Promise.resolve(builtHook(snap)).catch(() => {}); } catch { /* never breaks the build */ } }
       const { missing, stale } = staleParts(snap);
       const fr = freshnessReport(snap);
       // loud: ERROR when a required part has no copy at all, WARNING when a part warned in this build (a stale part: once an hour)

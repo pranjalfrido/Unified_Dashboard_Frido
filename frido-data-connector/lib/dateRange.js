@@ -1,7 +1,8 @@
 // One deterministic date-range resolver for NavAI questions (IST). Same conventions as the
 // dashboard's date picker (src/App.jsx DateRangePicker PRESETS):
 //   MTD / "this month" = 1st → yesterday (the dashboard's MTD; empty on the 1st)
-//   last 7 / 15 / 30 days = today−6 / −14 / −29 → today (the picker's presets include today)
+//   last 7 / 15 / 30 days = the last 7 / 15 / 30 COMPLETE days: today−N → yesterday (31 Dec 2026: today is still posting, so
+//   "last 15 days" never includes it; the picker's presets include today, NavAI does not)
 //   quarters = Indian FY quarters (Q1 Apr–Jun … Q4 Jan–Mar); YTD = 1 Apr → today
 //   last week = Mon–Sun before this week
 // resolveDateRange(text, now?) → null when the text names no range, else
@@ -273,14 +274,16 @@ function resolveCore(text, now = nowInstant()) {
     [/\btoday\b|\bright now\b|\bso far today\b/, () => mk('today', today, today, 'today')],
     [/\bday before yesterday\b/, () => mk('day', addDays(today, -2), addDays(today, -2), 'day before yesterday')],
     [/\byesterday(?:'s)?\b/, () => mk('yesterday', yest, yest, 'yesterday')],
-    [/\blast (\d{1,3}) days\b|\bpast (\d{1,3}) days\b|\bprevious (\d{1,3}) days\b/, mm => { const n = Number(mm[1] || mm[2] || mm[3]); return mk('last_n_days', addDays(today, -(n - 1)), today, `last ${n} days`, { days: n }); }],
+    [/\blast (\d{1,3}) days\b|\bpast (\d{1,3}) days\b|\bprevious (\d{1,3}) days\b/, mm => { const n = Number(mm[1] || mm[2] || mm[3]); return mk('last_n_days', addDays(today, -n), yest, `last ${n} days`, { days: n }); }],
     // "last 3 months" = the 3 whole calendar months before this one (22 Dec 2026: product P&L trend follow-ups)
     [/\b(?:last|past|previous) (\d{1,2}|two|three|four|five|six) months\b/, mm => { const w = { two: 2, three: 3, four: 4, five: 5, six: 6 }; const n = Number(w[mm[1]] || mm[1]); const y = today.getUTCFullYear(), mo = today.getUTCMonth(); return mk('last_n_months', ymd(y, mo - n, 1), monthEnd(y, mo - 1), `last ${n} months`, { months: n }); }],
     // Item 17: "last week" = the last full Mon–Sun; "week on week" alone = last week vs the week before.
     [/\blast (?:one |1 )?week\b|\bprevious week\b|\blast wk\b|\bweek (?:on|over) week\b|\bwow\b/, () => { const dow = (today.getUTCDay() + 6) % 7; const ws = addDays(today, -dow); return mk('last_week', addDays(ws, -7), addDays(ws, -1), 'last week'); }],
     // "This week" = Monday till yesterday (complete days, like MTD); compared with the same weekdays of last week.
     [/\bthis week\b|\bwtd\b|\bweek to date\b/, () => { const dow = (today.getUTCDay() + 6) % 7; return mk('wtd', addDays(today, -dow), yest, 'this week till yesterday'); }],
-    [/\blast fortnight\b|\blast two weeks\b|\blast 2 weeks\b/, () => mk('last_n_days', addDays(today, -13), today, 'last 14 days', { days: 14 })],
+    [/\blast fortnight\b|\blast two weeks\b|\blast 2 weeks\b/, () => mk('last_n_days', addDays(today, -14), yest, 'last 14 days', { days: 14 })],
+    // "last 12 weeks" / "pichhle 8 hafte" = the last N×7 complete days (product windows / trend questions, 31 Dec 2026)
+    [/\b(?:last|past|previous|pichhle|pichle|pichhli|pichli) (\d{1,2}) (?:weeks|wks|hafte|hafton|hafta)\b/, mm => { const n = Number(mm[1]) * 7; return mk('last_n_days', addDays(today, -n), yest, `last ${n} days`, { days: n }); }],
     [/\blast month(?:'s)?\b|\bprevious month\b|\bpast month\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 1; return mk('last_month', ymd(y, mo, 1), monthEnd(y, mo), 'last month'); }],
     [/\bmonth before last\b/, () => { const y = today.getUTCFullYear(), mo = today.getUTCMonth() - 2; return mk('month', ymd(y, mo, 1), monthEnd(y, mo), 'month before last'); }],
     [/\blast quarter\b|\bprevious quarter\b/, () => { const qs = fyQuarterStart(today); const ps = ymd(qs.getUTCFullYear(), qs.getUTCMonth() - 3, 1); return mk('last_quarter', ps, addDays(qs, -1), 'last quarter (FY)'); }],

@@ -33,7 +33,7 @@ const CONVS = [
   [['RTO % last month', 'same for this month'], { per: MTD, m: 'rto_pct' }],
   [['knee cap revenue last month', 'and units?'], { per: NOV, m: 'units', ent: 'Knee Cap' }],
   [['aov this month on d2c', 'last month?'], { ch: 'd2c', per: NOV, m: 'aov' }],
-  [['ad spend last 7 days', 'same for amazon'], { ch: 'amazon', per: '16–22 Dec 2026', m: 'ad_spend' }],
+  [['ad spend last 7 days', 'same for amazon'], { ch: 'amazon', per: '15–21 Dec 2026', m: 'ad_spend' }],   // last 7 COMPLETE days (31 Dec 2026)
   [['cm2 for d2c in Nov', 'same for amazon'], { ch: 'amazon', per: NOV, m: 'cm2' }],
   [['sales last week', 'product-wise'], { per: '14–20 Dec 2026', m: 'gross_revenue', bd: 'product' }],
   [['mtd orders', 'vs last month'], { per: MTD, m: 'orders', cmp: [MTD, NOV] }],

@@ -6,6 +6,8 @@ import { sendAlertEmail } from './mailer.js';
 const usageStore = new AsyncLocalStorage();
 export async function collectUsage(fn) {
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, usd: 0, calls: 0 };
+  // nested collectUsage (the audit line, NAVAI_AUDIT=1, around chatInProcess's own): usage also counts in the outer one
+  Object.defineProperty(usage, 'parent', { value: usageStore.getStore() || null, enumerable: false });
   const result = await usageStore.run(usage, fn);
   usage.usd = Math.round(usage.usd * 1e6) / 1e6;
   return { result, usage };
@@ -64,7 +66,7 @@ export async function trackUsage({ model, inputTokens, outputTokens, cacheRead =
 
   const cost = calcCost(model, inputTokens, outputTokens, cacheRead, cacheWrite, cacheWrite1h);
   const acc = usageStore.getStore();
-  if (acc) { acc.input += inputTokens || 0; acc.output += outputTokens || 0; acc.cacheRead += cacheRead || 0; acc.cacheWrite += cacheWrite || 0; acc.usd += cost; acc.calls += 1; }
+  for (let a = acc; a; a = a.parent) { a.input += inputTokens || 0; a.output += outputTokens || 0; a.cacheRead += cacheRead || 0; a.cacheWrite += cacheWrite || 0; a.usd += cost; a.calls += 1; }
   state.totalCost += cost;
   state.queryCount += 1;
 

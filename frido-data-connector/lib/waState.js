@@ -11,6 +11,7 @@ export function createStore({ now = () => Date.now(), perHour = 30, historyTurns
   const hits = new Map();
   const chats = new Map();
   const chains = new Map();
+  const known = new Set(); const knownMax = 50000;
   return {
     seen(id) {
       if (!id) return false;
@@ -38,6 +39,13 @@ export function createStore({ now = () => Date.now(), perHour = 30, historyTurns
       chats.set(phone, { at: now(), messages: [...prev, ...messages].slice(-historyTurns * 2) });
     },
     reset(phone) { chats.delete(phone); },
+    // onboarding (lib/waOnboard.js, NAVAI_ONBOARD=1 only): true the first time this instance sees a number, then false
+    firstContact(phone) {
+      if (!phone || known.has(phone)) return false;
+      known.add(phone);
+      if (known.size > knownMax) known.delete(known.values().next().value);
+      return true;
+    },
     serial(phone, fn) {
       const prev = chains.get(phone) || Promise.resolve();
       const next = prev.then(fn, fn);

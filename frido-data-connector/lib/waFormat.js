@@ -233,7 +233,7 @@ function blocksOf(markdown) {
 // detailsHint: the markdown is an answer's WhatsApp short form (waText: the card's sections 1–4, the purchase-cost summary); the full
 // answer is kept for "details", so the reply always says how to get it.
 export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app', question = '', cap = true, maxChars = MAX_CHARS, detailsHint = false } = {}) {
-  markdown = stripInternal(markdown); // item E2: never send text written for the model
+  markdown = stripTechnical(stripInternal(markdown)); // item E2: never send text written for the model; 31 Dec 2026: never SQL, column names or error text
   const blocks = blocksOf(markdown);
   const link = deepLink(markdown, baseUrl);
   // headline: the first text line before any table; a table-first answer leads with its first table's title row
@@ -326,4 +326,5 @@ export function menuMessage({ pnl = true, text = 'Ask me anything about sales, i
   return { type: 'list', body: { text }, action: { button: 'Quick questions', sections: [{ title: 'NavAI', rows }] } };
 }
 import { stripInternal } from './internalText.js';
+import { stripTechnical } from './techText.js';
 

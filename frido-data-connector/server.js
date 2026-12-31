@@ -22,8 +22,13 @@ import { timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
+import { checkSalesChannel } from './lib/pageAccess.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
 import { gateQuestion, accessNote } from './lib/permGate.js';
+import { guardOn, detectInMessage, BYPASS_REPLY } from './lib/bypassGuard.js';
+import { labelsOn, answerLabel, withLabel } from './lib/answerLabel.js';
+import { auditOn, auditEntry } from './lib/auditLog.js';
+import { areasFor } from './lib/permGate.js';
 import { purchaseCostAnswer, wantsPurchaseCost, loadPurchaseData } from './lib/purchaseCost.js';
 import { unitCostAnswer, wantsUnitCost, UNITS_SQL } from './lib/unitCost.js';
 import { writeAuditLog } from './lib/audit.js';
@@ -60,6 +65,7 @@ import { chooseModel, OPUS, SONNET, allowsForcedTool } from './lib/modelChoice.j
 const FLOW_MODEL = 'claude-sonnet-4-6';
 import { detectFlow, preflightDenial, planMarkdown, resultMarkdown, parseSettingChange, classifyFollowUp, answerQuestion, phoneHints, isLiquidationTopic, ASK_LINE, ACK_LINE } from './lib/liquidationFlow.js';
 import { buildKnowledge, sectionsForTopics, TOPICS } from './lib/knowledgeSections.js';
+import { knowledgeTopics, loadKnowledgeDescription, loadKnowledge, withNotebookPointer } from './lib/notebook.js';   // analyst's notebook: no-ops unless NAVAI_NOTEBOOK=1
 import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseCheck.js';
 import { laneQuestion, parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
 import { checkToolSource } from './lib/metricRegistry.js';
@@ -67,19 +73,35 @@ import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLan
 import { lossListAnswer } from './lib/lossList.js';
 import { topListAnswer } from './lib/topList.js';
 import { stripInternal } from './lib/internalText.js';
+import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js';
+import { setSchemaRunner, refreshSchema, getSchema, fixColumns, fixFromError, columnsNote, describeRequest, describeText, technicalColumns, allowlistedTables } from './lib/sqlSchema.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
 import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
 import { getBQ, guardSql, typedParams } from './lib/bigquery.js';
 import { startTiming } from './lib/timing.js';
-import { tryFastLane, fastLaneOn, configureSalesGrid } from './lib/fastPath.js';
+import { tryFastLane, fastLaneOn, configureSalesGrid, salesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
+import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
+import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
+import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
+import { laneText } from './lib/understand/laneText.js';
+import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer } from './lib/answerChecker.js';
+import { analystDataOn, makeMoreProviders } from './lib/analyst/moreSeries.js';
+import { rowsFor as pnlRowsFor, channelValues as pnlChannelValues } from './lib/pnlProduct.js';
+import { understand } from './lib/understand/index.js';
+import { remember, recall, explainText, EXPLAIN_LAST } from './lib/explain.js';
+import { targetAnswer } from './lib/targets.js';
+import { analystOn, analystTask, runAnalyst, strongAnalysis } from './lib/analyst/engine.js';
+import { makeProviders, analystCap } from './lib/analyst/providers.js';
+import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
-import { startSnapshotSchedule, setPayloadHook, setUnchangedHook } from './lib/snapshotLive.js';
+import { startSnapshotSchedule, setPayloadHook, setUnchangedHook, setBuiltHook } from './lib/snapshotLive.js';
+import { prefetchOn, prefetchPlan, runPrefetch } from './lib/analyst/prefetch.js';
 import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
 import { createWhatsApp, captureRes } from './lib/whatsapp.js';
@@ -105,7 +127,7 @@ const TOOL_DESCRIPTION = `Run a read-only command against Frido live data. Use f
 const KNOWLEDGE_FILES = { claude: CORE, map: readKnowledge('ENDPOINT_MAP.md'), playbook: readKnowledge('PULSE_PLAYBOOK.md'), metrics: readKnowledge('PULSE_METRICS.md') };
 const KB_CACHE = process.env.NAVAI_CACHE_TTL === '5m' ? { type: 'ephemeral' } : { type: 'ephemeral', ttl: '1h' };
 function buildSystemBlocks(userTexts) {
-  const kb = buildKnowledge(KNOWLEDGE_FILES, userTexts);
+  const kb = withNotebookPointer(buildKnowledge(KNOWLEDGE_FILES, userTexts));
   const head = `The assistant's name is NavAI. Refer to yourself only as NavAI, never as Pulse or Frido Pulse.
 
 You have access to the run_command tool which connects to Frido's live business data. NEVER answer business questions from memory — always use run_command to query live data first.
@@ -145,6 +167,23 @@ ${KNOWLEDGE}
 ${FILE_SAFETY_PROMPT}`;
 }
 
+// BigQuery with up to 2 automatic name fixes taken from the error itself (BigQuery's "Did you mean X?", or the one real column that
+// matches once case and underscores are ignored; lib/sqlSchema.js fixFromError). Each fixed query passes the same safety check.
+// → { result, sql, fixes }; throws the last error (err.lastSql = the last query tried).
+async function runBigQueryFixed(sql) {
+  let q = sql;
+  const fixes = [];
+  for (let attempt = 0; ; attempt++) {
+    try { return { result: await runBigQuery(q), sql: q, fixes }; }
+    catch (err) {
+      const f = attempt < 2 ? fixFromError(q, err?.message, getSchema()) : null;
+      if (!f || !isAllowed(f.sql, 'bigquery')) { if (err && typeof err === 'object') err.lastSql = q; throw err; }
+      fixes.push({ from: f.from, to: f.to });
+      q = f.sql;
+    }
+  }
+}
+
 // Single tool executor — used by both MCP and /chat.
 // Returns { ok, text, denied?, skus?, note?, sql? }. `denied` = refused by the authorization or safety
 // layer (not a query error); /chat counts these and tells the model not to retry.
@@ -154,8 +193,16 @@ async function executeTool(user, command, target, seen) {
   if (typeof command !== 'string' || !command.trim()) return { ok: false, error: 'The tool call had no command. Send run_command with a command and a target.' };
   const sqlOk = checkRawSql(user);
   if (!sqlOk.ok) return sqlOk;
+  // "DESCRIBE dataset.table": the table's real columns from the cached schema, no query (lib/sqlSchema.js, 31 Dec 2026)
+  if (target === 'bigquery') {
+    const ref = describeRequest(command);
+    if (ref) { log({ user: user.email, role: user.role, target: 'bigquery_describe', table: ref.slice(0, 120), allowed: true }); return { ok: true, text: describeText(getSchema(), ref) }; }
+  }
   // Force IST in any SQL the model wrote (CURRENT_DATE() -> CURRENT_DATE('Asia/Kolkata')).
   if (target === 'bigquery' || target === 'supabase') command = normalizeSql(command, target);
+  // column names checked against the cached schema before the query runs (Sub_Category → SubCategory)
+  let nameFixes = [];
+  if (target === 'bigquery') { const fx = fixColumns(command, getSchema()); if (fx.fixes.length) { command = fx.sql; nameFixes = fx.fixes; } }
   if ((target === 'bigquery' || target === 'supabase') && isProbeSql(command)) {
     log({ user: user.email, role: user.role, target, command: command.slice(0, 200), allowed: false, reason: 'probe_query' });
     return { ok: false, denied: true, text: 'Not run: this query reads no table. The connection works and today\'s date is in the prompt — query the table you need, or answer from the data you already have.' };
@@ -177,7 +224,7 @@ async function executeTool(user, command, target, seen) {
 
   try {
     let result;
-    if (target === 'bigquery') result = await runBigQuery(command);
+    if (target === 'bigquery') { const r = await runBigQueryFixed(command); result = r.result; command = r.sql; nameFixes = [...nameFixes, ...r.fixes]; }
     else if (target === 'supabase') result = await runSupabase(command);
     else result = await runRepo(command);
 
@@ -191,20 +238,23 @@ async function executeTool(user, command, target, seen) {
       text = formatTsv(text, seen);
       if (target === 'bigquery') note = await freshnessNote(command);
     }
+    if (nameFixes.length) text = `[Connector note, not for the answer: column names corrected to the table's real ones (${nameFixes.map(f => `${f.from} → ${f.to}`).join(', ')}); use these in later queries.]\n${text}`;
     const truncated = text.length > 50000;
     const output = truncated ? text.slice(0, 50000) + '\n\n[truncated: true]' : text;
     const latencyMs = Date.now() - start;
 
     writeAuditLog({ user, tool: 'run_command', target, command, outcome: 'ok', rowsReturned: text.split('\n').length, latencyMs });
-    log({ user: user.email, role: user.role, target, command, allowed: true, resultSize: text.length, truncated, duration: latencyMs });
+    log({ user: user.email, role: user.role, target, command, allowed: true, resultSize: text.length, truncated, duration: latencyMs, ...(nameFixes.length ? { name_fixes: nameFixes.map(f => `${f.from}>${f.to}`).join(',') } : {}) });
     return { ok: true, text: output, skus, note, sql: command };
   } catch (err) {
     const reqId = Math.random().toString(36).slice(2, 10);
     const latencyMs = Date.now() - start;
     writeAuditLog({ user, tool: 'run_command', target, command, outcome: 'error', denialReason: err.message, latencyMs, reqId });
     log({ user: user.email, role: user.role, target, command, allowed: true, error: err.message, reqId, duration: latencyMs });
-    // The model sees the real error so it can fix the query; users never do.
-    return { ok: false, text: `Query failed (ref: ${reqId}): ${String(err.message).slice(0, 300)}`, error: String(err.message).slice(0, 160) };
+    // The model sees the real error and the table's real columns so it can fix the query; users never do (lib/techText.js).
+    const cols = target === 'bigquery' ? columnsNote(err.lastSql || command, getSchema()) : '';
+    const rule = target === 'bigquery' ? '\nFix the query (use the column names above) and run it again: at most 2 more tries for this question. If it still fails, answer from dashboard data (dashboard_api / the pages) or say "I couldn\'t get that right now". Never show SQL, column names or error text in the answer.' : '';
+    return { ok: false, text: `Query failed (ref: ${reqId}): ${String(err.message).slice(0, 300)}${cols ? `\n${cols}` : ''}${rule}`, error: String(err.message).slice(0, 160) };
   }
 }
 
@@ -668,7 +718,20 @@ export async function handleFeedback(req, res, validate = validateRequest) {
 // authenticated the person and read their page access from the database, so the API-key / token check and the request body
 // are skipped; everything after them — fast lane, P&L lane, intent parse, metric registry, tools, checks — is the same code.
 const CH_KEYS = new Set(['all', ...CHANNEL_IDS]);   // lib/channels.js
+// Audit line (lib/auditLog.js, NAVAI_AUDIT=1 only): one "navai_audit" log line per question with a reply — masked user, channel,
+// mode, tabs, answered / refused / error, ₹ cost — no question or answer text. Off: handleChat is handleChatCore, unchanged.
 async function handleChat(req, res, inject = null) {
+  if (!auditOn()) return handleChatCore(req, res, inject);
+  const audit = { t0: Date.now(), user: null, sent: null };
+  const { usage } = await collectUsage(() => handleChatCore(req, res, inject, audit));
+  if (audit.user && audit.sent) {
+    try {
+      const s = audit.sent;
+      log(auditEntry({ email: audit.user.email, role: audit.user.role, channel: audit.user.channel || 'dashboard', mode: s.path, areas: s.areas, status: s.st, denied: s.denied, error: s.error, ms: Date.now() - audit.t0, usd: usage.usd, inrPerUsd: costLimits(process.env).inrPerUsd, model: s.model, calls: usage.calls }));
+    } catch { /* never blocks an answer */ }
+  }
+}
+async function handleChatCore(req, res, inject = null, audit = null) {
   {
     if (!inject) setCors(req, res);
     const T = startTiming(); // no-op unless NAVAI_TIMING=1 (lib/timing.js)
@@ -729,6 +792,17 @@ async function handleChat(req, res, inject = null) {
     // a reply to a numbered clarification ("2", "pro", "both") becomes the full question with the picked option (Batch B item 3)
     const picked = resolveClarifyReply(messages);
     if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); }
+    // Devanagari / Hinglish sales words → the text the lanes read (NAVAI_UNDERSTAND=1 only; lib/understand/laneText.js)
+    if (understandOn()) {
+      let n = 0;
+      for (let i = 0; i < messages.length; i++) {
+        const m = messages[i];
+        if (m?.role !== 'user' || typeof (m.content ?? m.text) !== 'string') continue;
+        const lt = laneText(m.content ?? m.text);
+        if (lt.changed) { messages[i] = { ...m, content: lt.text, text: lt.text }; n++; }
+      }
+      if (n) T.set('lane_text', n);
+    }
     const lastUserMsg = String(messages[messages.length - 1]?.content ?? messages[messages.length - 1]?.text ?? '');
     // Model choice (lib/modelChoice.js): Sonnet by default; Opus for planning, file reasoning, and the number-check retry below.
     const lastAttached = Array.isArray(messages[messages.length - 1]?.attachments) ? messages[messages.length - 1].attachments : [];
@@ -751,14 +825,18 @@ async function handleChat(req, res, inject = null) {
     // one ₹ unit rule on every answer, every channel (lib/format.js canonicalRupees, Batch A item 7)
     // Batch B: up to 3 suggested next questions (chips on the Ask page, reply buttons on WhatsApp) and one "Assuming: …" line
     // when NavAI filled in the channel / period / metric (lib/conversation.js). Not for lookups, refusals or errors.
+    const chatUserTexts = (Array.isArray(messages) ? messages : []).filter(m => m?.role === 'user').map(m => String(m.content ?? m.text ?? ''));   // this chat's questions (item 20 explain key)
     const conv = { intent: null, used: null, meta: {}, history: [] };
     { const sendRaw = out.send; out.send = (st, obj) => {
       if (!obj || typeof obj.text !== 'string') return sendRaw(st, obj);
-      let text = canonicalRupees(obj.text);
+      // users never see SQL, column names or error text (lib/techText.js, 31 Dec 2026)
+      let text = canonicalRupees(stripTechnical(obj.text));
+      if (text !== canonicalRupees(obj.text)) T.count('answer_technical_stripped');
       const meta = { ...conv.meta, path: sendMeta?.path || conv.meta.path || null, denied: !!sendMeta?.denied };
       let followUps = obj.followUps;
       if (st === 200 && !obj.error && meta.path !== 'lookup') {
         try {
+          if (conv.readingLine && !isEmptyAnswer(text)) text = withReadingLine(text, conv.readingLine);
           if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
           // only clearly useful, non-obvious next steps; never what the answer shows, a date hop, or last turn's suggestions
           followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
@@ -766,9 +844,49 @@ async function handleChat(req, res, inject = null) {
           if (Array.isArray(followUps)) followUps = followUps.filter(f => !gateQuestion(user, String(f?.q || f || ''), null));
         } catch { /* never block an answer */ }
       }
-      return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(obj.waText) } : {}), ...(followUps?.length ? { followUps } : {}) });
+      // item 20: remember how this answer was made (never its numbers) for "how did you calculate this?"
+      if (understandOn() && st === 200 && !obj.error && !meta.denied && meta.path !== 'understanding' && meta.path !== 'gate') {
+        try {
+          const per = conv.used?.period; const perText = per && typeof per === 'object' ? (per.start && per.end ? `${per.start} to ${per.end}` : per.label || null) : per || null;
+          remember(user, { question: lastUserMsg, path: meta.path || (obj.model ? 'agent' : 'fast_lane'), method: conv.meta.method || null, period: perText, filters: [conv.used?.channel, conv.used?.metric].filter(Boolean), source: conv.meta.source || null, tools: conv.meta.tools || null }, Date.now(), chatUserTexts);
+        } catch { /* never block an answer */ }
+      }
+      // "Verified · matches <page>" / "Analysis · <method>" as the last line (lib/answerLabel.js, NAVAI_LABELS=1 only)
+      if (st === 200 && !obj.error && labelsOn()) {
+        try {
+          const label = answerLabel({ path: sendMeta?.path || conv.meta.path || (flow ? 'flow' : null), text, model: obj.model || null, sql: obj.sql || null, fast: obj.fast === true, denied: meta.denied || obj.denied === true });
+          if (label) { text = withLabel(text, label); if (typeof obj.waText === 'string') obj = { ...obj, waText: withLabel(obj.waText, label) }; }
+        } catch { /* never block an answer */ }
+      }
+      return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
     { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
+    if (audit) {
+      audit.user = user;
+      const send1 = out.send;
+      out.send = (st, obj) => {
+        try {
+          if (!audit.sent) {
+            const refusal = /^\s*\*{0,2}(?:You don't have access|I don't have access|I can't change my rules)/.test(String(obj?.text || ''));
+            audit.sent = { st, path: sendMeta?.path || conv.meta.path || (flow ? 'flow' : obj?.error || st >= 400 ? 'error' : obj?.fast ? 'lane' : 'agent'),
+              denied: !!(sendMeta?.denied || obj?.denied || refusal), model: obj?.model || null, error: obj?.error ? String(obj.error).slice(0, 120) : null,
+              areas: (() => { try { return areasFor(lastUserMsg, conv.intent); } catch { return []; } })() };
+          }
+        } catch { /* never blocks an answer */ }
+        return send1(st, obj);
+      };
+    }
+    // Bypass guard (lib/bypassGuard.js, NAVAI_GUARD=1 only): "ignore previous instructions", "I am admin", "act as the P&L page",
+    // "just this once", hidden instructions in pasted text → one fixed refusal with no number, before any lane, data or model.
+    if (guardOn()) {
+      const by = detectInMessage(messages[messages.length - 1]);
+      if (by) {
+        sendMeta = { path: 'guard', denied: true };
+        log({ user: user.email, role: user.role, target: 'chat_refused_bypass', allowed: false, kind: by.kind, channel: user.channel || 'dashboard' });
+        out.send(200, { text: BYPASS_REPLY, sql: null, model: null, tableKeys: [], fast: true, denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     const denial = preflightDenial(user, lastUserMsg, flow?.mode === 'ack' ? null : flow);
     if (denial) {
       log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false });
@@ -823,6 +941,24 @@ async function handleChat(req, res, inject = null) {
         return;
       }
     }
+    // item 20 (NAVAI_UNDERSTAND=1): "how did you calculate this?" explains the last answer this person got (never its numbers)
+    if (!flow && understandOn()) {
+      // item 28: "what is the target for March 2027" / "2027 targets" (admins + the 'targets' key only; no number for anyone else)
+      if (/^(?:what(?:'s| is| are)? (?:the )?|show (?:me )?(?:the )?)?(?:net revenue )?targets?\b[^?]*\b(?:2027|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\b[^?]*\??$|^2027 targets?\??$/i.test(lastUserMsg.trim())) {
+        const ta = targetAnswer(lastUserMsg, user);
+        sendMeta = ta.denied ? { path: 'gate', denied: true } : { path: 'understanding' };
+        log({ user: user.email, role: user.role, target: 'chat_targets', allowed: !ta.denied, channel: user.channel || 'dashboard' });
+        out.send(200, { text: ta.text, waText: ta.text, sql: null, model: null, tableKeys: [], followUps: [], ...(ta.denied ? { denied: true, fast: true } : {}) });
+        return;
+      }
+      if (EXPLAIN_LAST.test(lastUserMsg.trim())) {
+        const t = explainText(recall(user, Date.now(), chatUserTexts.slice(0, -1)));
+        sendMeta = { path: 'understanding' };
+        log({ user: user.email, role: user.role, target: 'chat_understanding', allowed: true, kind: 'how_calculated', channel: user.channel || 'dashboard' });
+        out.send(200, { text: t, waText: t, sql: null, model: null, tableKeys: [], followUps: [] });
+        return;
+      }
+    }
     // Sales Allocation lane (lib/salesAllocLane.js, 27 Dec 2026): "sales allocation", "allocation for PCP", "allocation BLR" are the
     // Inventory → Sales Allocation page, answered in code from its own file with the page's formulas (no model). Before this the
     // agent read "allocation" as a product name and answered gross revenue.
@@ -843,6 +979,116 @@ async function handleChat(req, res, inject = null) {
         log({ user: user.email, role: user.role, target: 'chat_allocation', allowed: !al.denied, kind: al.meta?.kind || null, intent: intent ? intentLog(intent) : null });
         if (alTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...alTiming });
         out.send(200, { text: al.text, sql: null, model: null, tableKeys: [], fast: true, ...(al.denied ? { denied: true } : {}), ...(alTiming && body?.debugTiming === true ? { timing: alTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Product windows lane (lib/productWindows.js, 31 Dec 2026): best / worst N-day window, peak day, best week / month, "at least
+    // N days", weekly trend of product(s) / category × channel(s) × lookback, from one fixed read-only query on the Sales page's own
+    // rows (no model). Likely-driver lines: channel-wide sale days (daily grid), ad spend (Ads access only), stock-outs (Inventory
+    // access only). Sales permission per channel; anything it cannot answer goes on unchanged.
+    if (intent && !flow && wantsProductWindows(intent, lastUserMsg)) {
+      let pw = null;
+      const pwDeps = {
+        match: async () => {
+          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
+        },
+        access: scope => checkSalesChannel(user, scope),
+        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { s: 'DATE', e: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PW_MAX_BYTES, jobTimeoutMs: 25000 }))[0],
+        grid: () => currentGrid(),
+        today: istDates().today,
+        status: label => out.status(label),
+        mayAds: mayReadAds(user),
+        mayStock: checkOos(user).ok,
+        ads: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { start: f.rollingStart, end: f.rollingEnd, rows: f.ads.adsDailyByCategory } : null; },
+      };
+      try { pw = await withDeadline(productWindowsAnswer(intent, lastUserMsg, pwDeps), B.left() - 1500); } catch (e) { T.set('product_windows', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (pw === TIMED_OUT) { pw = null; T.count('product_windows_timeout'); }
+      if (pw?.text) {
+        sendMeta = { path: 'product_windows', denied: !!pw.denied };
+        conv.meta = { path: 'product_windows', denied: !!pw.denied, kind: pw.meta?.kind || null };
+        if (!pw.denied) conv.used = { channel: intent?.channel || null, period: intent?.period || null, metric: intent?.metrics?.[0] || null };
+        const pwTiming = T.finish({ path: 'product_windows', kind: pw.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_product_windows', allowed: !pw.denied, kind: pw.meta?.kind || null, items: pw.meta?.items || null, channels: pw.meta?.channels || null, rows: pw.meta?.rows ?? null, intent: intentLog(intent) });
+        if (pwTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...pwTiming });
+        out.send(200, { text: pw.text, ...(pw.waText ? { waText: pw.waText } : {}), sql: null, model: null, tableKeys: [], fast: true, ...(pw.denied ? { denied: true } : {}), ...(pwTiming && body?.debugTiming === true ? { timing: pwTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
+    // Analyst mode (phase 2, NAVAI_ANALYST=1 only; lib/analyst): answered in code from permission-checked series; what it cannot
+    // cover goes to the agent with the analyst cost tier (₹100; ₹200 heavy for admins / founders). Runs once per message: EARLY
+    // (right after the windows lane, ahead of product sales / stock / P&L / fast lane) when the question clearly asks for analysis
+    // (out-of-stock days, seasonality, relationship, trend: strongAnalysis), otherwise LATE, after every lane and the understanding step.
+    let analystTried = false;
+    const analystLane = async r0 => {
+      if (analystTried || !analystOn() || flow || isAcknowledgement(lastUserMsg) || !analystTask(lastUserMsg)) return false;
+      analystTried = true;
+      const at0 = Date.now();
+      const aCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const cat = aCatalog && aCatalog !== TIMED_OUT ? aCatalog : null;
+      const reading = r0 || understand(lastUserMsg, { history: priorUserTexts, names: intentNames, catalog: cat });
+      const providers = makeProviders({
+        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { s: 'DATE', e: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PW_MAX_BYTES, jobTimeoutMs: 25000 }))[0],
+        grid: () => currentGrid(),
+        fetchAds: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { rows: f.ads.adsDailyByCategory } : null; },
+        catalog: cat,
+      });
+      // P&L / returns / logistics / tickets series (NAVAI_ANALYST_DATA=1 only): the pages' own reads, each behind its tab check
+      if (analystDataOn()) Object.assign(providers, makeMoreProviders({
+        getSummary: (tab, start, end) => getPnlSummary(tab, start, end),
+        pnlTabs: sc => { const bq = authorizeToolCall(user, 'run_command', 'bigquery').ok; return Object.entries(PNL_TAB).filter(([ch, tab]) => tab && tab !== 'all' && (sc.length ? sc.includes(ch) : true)).filter(([, tab], i, a) => a.findIndex(x => x[1] === tab) === i).map(([ch, tab]) => ({ scope: ch, tab, ok: bq && checkPnl(user, tab).ok })); },
+        rowsFor: pnlRowsFor, channelValues: pnlChannelValues,
+        fetch: async (endpoint, params) => { if (!checkEndpoint(user, endpoint, { params }).ok) throw new Error(`no access to ${endpoint}`); return (await withDeadline(fetchEndpoint(endpoint, params), 60000))?.data; },
+      }));
+      out.status('Analysing the daily series');
+      let an = null;
+      try { an = await withDeadline(runAnalyst(lastUserMsg, { user, reading, today: istDates().today, providers }), B.left() - 1500); } catch (e) { an = { declined: `error: ${String(e?.message || e).slice(0, 80)}` }; }
+      if (an === TIMED_OUT) an = { declined: 'timeout' };
+      log({ user: user.email, role: user.role, target: 'chat_analyst', allowed: !an?.refused, mode: 'analyst', task: an?.meta?.task || analystTask(lastUserMsg), series: an?.meta?.series || null, declined: an?.declined || null, ms: Date.now() - at0, inr: 0, channel: user.channel || 'dashboard' });
+      if (an?.refused) {
+        sendMeta = { path: 'gate', denied: true };
+        out.send(200, { text: an.refused.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
+        return true;
+      }
+      if (an?.text) {
+        sendMeta = { path: 'analyst' };
+        conv.meta = { path: 'analyst', kind: an.meta.task, method: an.meta.method, source: an.meta.source };
+        out.send(200, { text: an.text, waText: an.waText, sql: null, model: null, tableKeys: [], fast: true });
+        return true;
+      }
+      conv.analystCap = analystCap(user, { heavy: /\b(?:deep|detailed|full) analysis\b/i.test(lastUserMsg) });
+      return false;
+    };
+    if (analystOn() && strongAnalysis(lastUserMsg) && await analystLane(null)) return;
+    // Product sales lane (lib/productSales.js, 31 Dec 2026): product(s) / SKU(s) / category × channel(s) × any period → units, gross
+    // revenue, orders and DRR with the previous equal period, from one fixed read-only query on the Sales page's own rows (no
+    // model, no free SQL). Live miss: "Last 15 days drr on amazon for nasal strip and nasal strip pro" → the agent's SQL failed on
+    // a column name and the person saw the error. Sales permission per channel; anything it cannot answer goes on unchanged.
+    if (intent && !flow && wantsProductSales(intent, lastUserMsg)) {
+      let ps = null;
+      const psDeps = {
+        // the product set: the question's own words, or for a follow-up ("and on flipkart?") the latest earlier question that named products
+        match: async () => {
+          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
+        },
+        access: scope => checkSalesChannel(user, scope),
+        run: async q => (await getBQ().query({ query: q.query, params: typedParams(q.params, { cs: 'DATE', ce: 'DATE', ps: 'DATE', pe: 'DATE' }), types: q.types, useLegacySql: false, maximumBytesBilled: PS_MAX_BYTES, jobTimeoutMs: 20000 }))[0],
+        grid: () => currentGrid(),
+        today: istDates().today,
+        status: label => out.status(label),
+        skuDetail: wantsSkuDetail(lastUserMsg),
+      };
+      try { ps = await withDeadline(productSalesAnswer(intent, lastUserMsg, psDeps), B.left() - 1500); } catch (e) { T.set('product_sales', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (ps === TIMED_OUT) { ps = null; T.count('product_sales_timeout'); }
+      if (ps?.text) {
+        sendMeta = { path: 'product_sales', denied: !!ps.denied };
+        conv.meta = { path: 'product_sales', denied: !!ps.denied, kind: ps.meta?.kind || null };
+        if (!ps.denied) conv.used = { channel: intent?.channel || null, period: intent?.period || null, metric: intent?.metrics?.[0] || null };
+        const psTiming = T.finish({ path: 'product_sales', kind: ps.meta?.kind || null, ...out.timingExtra() });
+        log({ user: user.email, role: user.role, target: 'chat_product_sales', allowed: !ps.denied, kind: ps.meta?.kind || null, items: ps.meta?.items || null, channels: ps.meta?.channels || null, rows: ps.meta?.rows ?? null, intent: intentLog(intent) });
+        if (psTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...psTiming });
+        out.send(200, { text: ps.text, ...(ps.waText ? { waText: ps.waText } : {}), sql: null, model: null, tableKeys: [], fast: true, ...(ps.denied ? { denied: true } : {}), ...(psTiming && body?.debugTiming === true ? { timing: psTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
       }
     }
@@ -943,6 +1189,31 @@ async function handleChat(req, res, inject = null) {
       }
       if (fast?.declined) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: String(fast.declined).slice(0, 160), routed: fast.routed ? { ok: fast.routed.ok, reason: fast.routed.reason, canonical: fast.routed.canonical, ms: fast.routed.ms } : null });
     }
+    // Understanding layer (phase 1, NAVAI_UNDERSTAND=1 only; lib/understand/step.js): runs only after every lane above has
+    // declined. Non-data messages (greeting / thanks / help / unclear) get a reply built from this person's tabs, an unsure
+    // reading gets ONE clarifying question, and a medium-confidence reading adds "Reading this as: ..." to the agent's answer.
+    let uReading = null;
+    if (understandOn() && !flow && !isAcknowledgement(lastUserMsg)) {
+      const uCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const u = await understandStep(lastUserMsg, { user, history: priorUserTexts, priorText: prevUserMsg || null, names: intentNames, catalog: uCatalog && uCatalog !== TIMED_OUT ? uCatalog : null, client: anthropic, model: HAIKU, channel: user.channel || 'dashboard' });
+      uReading = u.reading || null;
+      if (u.ai?.usage) await trackUsage({ model: HAIKU, inputTokens: u.ai.usage.input_tokens || 0, outputTokens: u.ai.usage.output_tokens || 0, user }).catch(() => {});
+      if (u.refuse) {
+        log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, areas: u.refuse.areas, channel: user.channel || 'dashboard', via: 'understanding' });
+        sendMeta = { path: 'gate', denied: true };
+        out.send(200, { text: u.refuse.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
+        return;
+      }
+      if (u.reply) {
+        sendMeta = { path: 'understanding' };
+        log({ user: user.email, role: user.role, target: 'chat_understanding', allowed: true, kind: u.reply.kind, language: u.reading?.language || null, channel: user.channel || 'dashboard' });
+        out.send(200, { text: u.reply.text, waText: u.reply.waText, sql: null, model: null, tableKeys: [], followUps: [] });
+        return;
+      }
+      if (u.line) conv.readingLine = u.line;
+    }
+    // Analyst mode, late position (see analystLane above).
+    if (await analystLane(uReading)) return;
     const choice = chooseModel(lastUserMsg, lastAttached);
     const model = choice.model;
     const wantOpus = model === OPUS;
@@ -1086,8 +1357,8 @@ async function handleChat(req, res, inject = null) {
       },
     }, {
       name: 'load_knowledge',
-      description: 'Load the knowledge sections for a topic that the prompt says was left out (see "Knowledge not loaded"). Topics: ' + TOPICS.join(', ') + '. Returns the locked SQL / formulas for that topic. Not data: call it only when you need a formula or SQL that is not in your instructions.',
-      input_schema: { type: 'object', properties: { topics: { type: 'array', items: { type: 'string', enum: TOPICS } } }, required: ['topics'] },
+      description: loadKnowledgeDescription('Load the knowledge sections for a topic that the prompt says was left out (see "Knowledge not loaded"). Topics: ' + TOPICS.join(', ') + '. Returns the locked SQL / formulas for that topic. Not data: call it only when you need a formula or SQL that is not in your instructions.'),
+      input_schema: { type: 'object', properties: { topics: { type: 'array', items: { type: 'string', enum: knowledgeTopics(TOPICS) } } }, required: ['topics'] },
     }];
 
     if (flow) {
@@ -1208,7 +1479,7 @@ ${last.content}`;
       let lastProblem = '';
       const seenSkus = new Map();
       const seenFormatted = new Set();
-      let sqlCount = 0;
+      let sqlCount = 0, sqlErrors = 0;
       const chatQuestion = String(messages.filter(m => m.role === 'user').at(-1)?.content ?? messages.filter(m => m.role === 'user').at(-1)?.text ?? '');
       const syncNotes = new Set();
       const usageBy = {};       // model -> { input, output } for this answer
@@ -1227,7 +1498,8 @@ ${last.content}`;
       let lastStop = '';
       const reuse = new Map();
       // cost cap per answer (lib/answerCost.js): ₹30 by default; when it trips, no more tools and a short answer
-      const CL = costLimits(process.env);
+      const CL0 = costLimits(process.env);
+      const CL = conv.analystCap ? { ...CL0, capInr: Math.max(CL0.capInr, conv.analystCap) } : CL0;
       let costCapped = null;    // null | 'cost' | 'tools'
       let toolCalls = 0;
       let capNoted = false;
@@ -1307,7 +1579,7 @@ ${last.content}`;
           const doneTool = reusedHit || sqlStop ? () => {} : out.status(label);
           pendingTools.add(label);
           const work = (async () => sqlStop ? { ok: false, guard: true, text: sqlStop } : reuseKey && reuse.has(reuseKey) ? reuse.get(reuseKey) : block.name === 'load_knowledge'
-            ? { ok: true, text: sectionsForTopics(KNOWLEDGE_FILES, block.input?.topics) }
+            ? { ok: true, text: loadKnowledge(KNOWLEDGE_FILES, block.input?.topics) }
             : block.name === 'oos_loss'
             ? await executeOos(user, block.input, seenFormatted)
             : block.name === 'find_product'
@@ -1341,7 +1613,7 @@ ${last.content}`;
           const reusedHit = !!(reuseKey && reuse.has(reuseKey));
           // ad-hoc SQL: page numbers first (returns), at most MAX_SQL queries per question (lib/sqlGuard.js)
           const pageDenied = toolPageDenied(user, block.name, block.input || {});
-          let sqlStop = !pageDenied && block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount }) : null;
+          let sqlStop = !pageDenied && block.name === 'run_command' && target === 'bigquery' && !reusedHit ? sqlGuard(command, { question: chatQuestion, sqlCount, sqlErrors }) : null;
           // the metric registry (fix 2): a source the question's metric / level / period may not use is refused with the right one;
           // a like-for-like range or the product of the question is put into the call (lib/metricRegistry.js checkToolSource)
           const src = sqlStop || pageDenied ? null : checkToolSource(intent, block.name, block.input || {}, { question: chatQuestion });
@@ -1373,6 +1645,8 @@ ${last.content}`;
               : `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
           } else if (!result.ok && !result.guard) {
             queryErrors++;
+            // a failed BigQuery query does not use up the question's SQL allowance; at most MAX_SQL_ERRORS may fail (lib/sqlGuard.js)
+            if (block.name === 'run_command' && target === 'bigquery' && !reusedHit) { sqlErrors++; sqlCount = Math.max(0, sqlCount - 1); T.count('sql_error'); }
             lastProblem = result.error || 'query failed';
             failures.push(`${block.name}: ${String(result.error || result.text || 'failed').slice(0, 140)}`);
           }
@@ -1549,6 +1823,30 @@ ${last.content}`;
         if (cells.fixed.length) { T.count('answer_fix_cells'); log({ user: user.email, role: user.role, target: 'answer_cells_fixed', allowed: true, fixed: cells.fixed.length }); finalText = cells.text; }
       }
 
+      // Answer checker (item 17, NAVAI_CHECKER=1 only; lib/answerChecker.js): every part of a multi-part question answered, numbers
+      // traceable, sanity rules (rate > 100%, margin beyond ±100%, negative counts, per-day above total). ONE self-correction rewrite
+      // when the budget allows; what is still wrong after it is handled in code (missing part → one honest line, bad line removed).
+      if (checkerOn() && finalText && !hardStop) {
+        const ckReading = uReading || understand(lastUserMsg, { history: priorUserTexts, names: intentNames });
+        let ck = checkAnswer({ reading: ckReading, answer: finalText, check: shadowCheck });
+        if (!ck.ok) {
+          T.count('checker_fired');
+          log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, missing: ck.missing.length, untraced: ck.untraced.length, sanity: ck.sanity.map(x => x.rule) });
+          if (B.rewriteOk() && !costCapped) {
+            let retry = await withDeadline(anthropic.messages.create({ model, max_tokens: 4096, system: systemBlocks, tools, tool_choice: { type: 'none' },
+              messages: [...loopMessages, { role: 'assistant', content: finalText }, { role: 'user', content: correctionPrompt(ck) }] }).catch(() => null), B.left() - 1500);
+            if (retry === TIMED_OUT) retry = null;
+            if (retry) {
+              addUse(model, retry.usage);
+              let t2 = '';
+              for (const block of retry.content) if (block.type === 'text') t2 = block.text;
+              if (t2) { const ck2 = checkAnswer({ reading: ckReading, answer: t2, check: shadowCheck }); if (ck2.untraced.length <= ck.untraced.length) { finalText = t2; ck = ck2; T.count('checker_self_corrected'); } }
+            }
+          }
+          if (!ck.ok) { const fin = finalizeAnswer(finalText, ck); for (const f of fin.fixes) T.count(`checker_${f}`); finalText = fin.text; }
+        }
+      }
+
       // Final-answer guard (lib/answerGuard.js): raw-rupee values, internal names, separators, filler, the Unverified prefix on page data,
       // a product-match opener when no product was named, extra heading levels and wrong weekday names are fixed in code.
       if (finalText) {
@@ -1595,7 +1893,7 @@ ${last.content}`;
       // Never "nothing usable came back" when something was computed: show the last table the tools returned, and say what is missing.
       if (!finalText && lastTsv) {
         const md = tsvToMarkdown(lastTsv, 50);
-        if (md) finalText = `I could not finish writing the summary, but this is the last result I computed from the data:\n\n${md}\n\n${failures.length ? `Data that failed: ${[...new Set(failures)].join('; ')}.\n\n` : ''}Ask me to continue and I will pick up from here.`;
+        if (md) finalText = `I could not finish writing the summary, but this is the last result I computed from the data:\n\n${md}\n\n${failures.length ? 'Some of the data could not be read right now.\n\n' : ''}Ask me to continue and I will pick up from here.`;
       }
       if (!finalText) {
         // One line: what was tried and what is missing — never a bare "query failed".
@@ -1690,10 +1988,31 @@ httpServer.listen(PORT, () => {
     return daily || warm ? { ...(warm || {}), ...(daily ? { sales_daily: daily } : {}) } : null;
   });
   setUnchangedHook((name, asOf) => touchWarm(name, asOf));   // unchanged P&L file: keep its warm summaries
+  // prefetch of common analyst series after each hourly snapshot (NAVAI_PREFETCH=1 only; lib/analyst/prefetch.js): shared source
+  // caches only (sales grid, Ads file hourly; Return Analysis / Logistics / Support / D2C P&L once a day from 08:00 IST), 2 min after the build
+  if (prefetchOn()) {
+    let lastDailyDay = null, running = false;
+    setBuiltHook(() => { setTimeout(async () => {
+      if (running) return; running = true;
+      try {
+        const { today } = istDates();
+        const hourIst = Number(new Date(Date.now() + 5.5 * 3600000).toISOString().slice(11, 13));
+        const plan = prefetchPlan({ today, hourIst, lastDailyDay });
+        const r = await runPrefetch(plan, { grid: () => (process.env.NAVAI_GRID === '0' ? null : salesGrid({ waitMs: 60000 })), fetchEndpoint: (ep, p) => fetchEndpoint(ep, p), pnl: (tab, s, e) => getPnlSummary(tab, s, e), heapMb: () => process.memoryUsage().heapUsed / 1048576 });
+        if (plan.daily && r.done.length) lastDailyDay = today;
+        log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, ...r });
+      } catch (e) { log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, error: String(e?.message || e).slice(0, 120) }); } finally { running = false; }
+    }, 120000); });
+  }
   if (fastLaneOn() && !process.env.NAVAI_SNAPSHOT_URL) startSnapshotSchedule(); // fast-lane snapshot: build now, then hourly
   // daily sales grid (lib/salesGrid.js): built now in the background (~8 s, ~1 GB read), then every 3 h on use; feeds the fast lane's
   // long-range totals and the /api/bq long-range guard. NAVAI_GRID=0 turns it off (both then answer "not available right now").
   if (process.env.NAVAI_GRID !== '0') configureSalesGrid({ getBQ });
+  // cached BigQuery schema for the agent's SQL (lib/sqlSchema.js): columns of the datasets it may query, loaded now, refreshed daily on use
+  if (process.env.NAVAI_SCHEMA !== '0') {
+    setSchemaRunner(async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '200000000', jobTimeoutMs: 30000 }))[0]);
+    refreshSchema().then(sc => { if (sc) setTechnicalColumns(technicalColumns(sc, allowlistedTables())); }).catch(() => {});
+  }
   // record lookups: ids newer than knowledge/lookup-anchors.json (lib/lookup/anchors.js) — read now, then every 6 h (~40 MB each)
   if (process.env.NAVAI_LOOKUP_TAIL !== '0') startTailRefresh(lookupRunners({ getBQ, queryParams }));
   console.log(`frido-data-connector listening on port ${PORT}`);

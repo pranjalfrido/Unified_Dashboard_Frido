@@ -1,0 +1,11750 @@
+{
+ "1": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "2": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "3": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "channel"
+  }
+ },
+ "4": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders",
+    "units"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "5": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "aov"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "6": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": true,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": "top 5"
+  }
+ },
+ "7": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "flipkart",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "8": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "myfrido",
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "9": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "10": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "11": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cir_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "12": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "13": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "14": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "sub_channel",
+   "ch": null,
+   "ent": null,
+   "sub": "quick_commerce",
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "15": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "16": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "17": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": "warehouse"
+  }
+ },
+ "18": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPC-M1",
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "19": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "20": {
+  "areas": [
+   "inventory",
+   "oos"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "21": {
+  "areas": [
+   "oos"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-ERFT-B1",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "22": {
+  "areas": [
+   "oos"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "23": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "24": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct",
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "courier"
+  }
+ },
+ "25": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "26": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "27": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ndr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "28": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "29": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "30": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "31": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "channel"
+  }
+ },
+ "32": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm1"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "33": {
+  "areas": [
+   "cogs"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cogs"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "34": {
+  "areas": [
+   "customers"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cac"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "35": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "36": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "37": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "38": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "39": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "40": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "41": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "asp"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "42": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "43": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": "breakdown"
+  }
+ },
+ "44": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": true,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": "top 3"
+  }
+ },
+ "45": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "now",
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "46": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "47": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "s2d_days"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Bluedart",
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "48": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "49": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "50": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPC-M1",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "51": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "warehouse",
+   "ch": null,
+   "ent": "GGN",
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "52": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "warehouse",
+   "ch": null,
+   "ent": "BLR",
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "53": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPC-M1",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "54": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPC-M1",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "55": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "warehouse",
+   "ch": null,
+   "ent": "GGN",
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "56": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "warehouse",
+   "ch": null,
+   "ent": "PNQ",
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "57": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "58": {
+  "areas": [
+   "pnl",
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm2",
+    "ad_spend"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "59": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "gross_margin",
+    "snd"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "60": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "61": {
+  "areas": [
+   "pnl",
+   "cogs"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm1",
+    "cogs"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "62": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm1",
+    "cm2"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "63": {
+  "areas": [
+   "sales",
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": true,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue",
+    "cm1"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "top 3"
+  }
+ },
+ "64": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm2"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "65": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm2",
+    "cm1"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "66": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm1"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "67": {
+  "areas": [
+   "cogs"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cogs"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "68": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "pnl"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "69": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": "day"
+  }
+ },
+ "70": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "71": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "72": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "73": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "74": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "75": {
+  "areas": [
+   "customers"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cac"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "76": {
+  "areas": [
+   "pnl",
+   "cogs"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm1",
+    "cogs",
+    "snd"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "77": {
+  "areas": [
+   "sales",
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units",
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "78": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "79": {
+  "areas": [
+   "inward",
+   "purchase_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": true,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward",
+    "purchase_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "80": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": "split"
+  }
+ },
+ "81": {
+  "areas": [
+   "inward",
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward",
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "82": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "83": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "84": {
+  "areas": [
+   "inward",
+   "purchase_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": true,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward",
+    "purchase_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "85": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "86": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "doi"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "87": {
+  "areas": [
+   "inventory",
+   "inward",
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock",
+    "inward",
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "88": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "89": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "90": {
+  "areas": [
+   "pnl",
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "91": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "92": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "93": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "94": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "95": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "96": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "month",
+   "n": 30,
+   "dir": "best",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": "top 5"
+  }
+ },
+ "97": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "98": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": "top 5"
+  }
+ },
+ "99": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "100": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "101": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "102": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "103": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "104": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPC-L1",
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "105": {
+  "areas": [
+   "inventory_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "106": {
+  "areas": [
+   "inventory_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "now",
+   "cmp": null,
+   "br": "top 5"
+  }
+ },
+ "107": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "108": {
+  "areas": [
+   "cogs",
+   "inventory_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cogs",
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "109": {
+  "areas": [
+   "inventory_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "110": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock",
+    "doi"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPC-L1",
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "111": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "split"
+  }
+ },
+ "112": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "mobility",
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "113": {
+  "areas": [
+   "pnl",
+   "unit_cost",
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "pnl",
+    "unit_cost",
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "114": {
+  "areas": [
+   "pnl",
+   "unit_cost",
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "pnl",
+    "unit_cost",
+    "net_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "115": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "mobility",
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "116": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "117": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "118": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "sku"
+  }
+ },
+ "119": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "120": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "121": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "122": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "123": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "124": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "125": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "126": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "127": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ndr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "128": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "129": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "130": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "131": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "132": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "133": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "134": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "135": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "136": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "137": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "s2d_days"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "138": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "s2d_days"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "139": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "140": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "141": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "142": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "143": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "144": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "145": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "146": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "147": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "148": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "149": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "150": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Bluedart",
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "151": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "152": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "153": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "154": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct",
+    "returns_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "155": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "aov"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "156": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "aov"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "157": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "asp"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "158": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "asp"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "159": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "160": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cir_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "161": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "162": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "163": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "164": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "165": {
+  "areas": [
+   "customers"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cac"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "166": {
+  "areas": [
+   "customers"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cac"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "167": {
+  "areas": [
+   "customers"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "repeat_rate"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "168": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "169": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "170": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "171": {
+  "areas": [
+   "customers"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ltv_cac"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "172": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "173": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "174": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct",
+    "rto_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "175": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "176": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct",
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "177": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cir_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "178": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cir_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "179": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "doi"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "180": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "doi"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "181": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "182": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "183": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "184": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "185": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPC-M1",
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "186": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "warehouse",
+   "ch": null,
+   "ent": "BLR",
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "187": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "188": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "189": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPPC-M1",
+   "per": "now",
+   "cmp": null,
+   "br": "sku"
+  }
+ },
+ "190": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm2"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "191": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": true,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "top 5"
+  }
+ },
+ "192": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "193": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "compare",
+   "cmp": "7v7",
+   "br": null
+  }
+ },
+ "194": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "myfrido",
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "195": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "7v7",
+   "br": null
+  }
+ },
+ "196": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "compare",
+   "cmp": "3v3",
+   "br": null
+  }
+ },
+ "197": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": true,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "top 5"
+  }
+ },
+ "198": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "myfrido",
+   "list": true,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "199": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "compare",
+   "cmp": "7v7",
+   "br": null
+  }
+ },
+ "200": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "compare",
+   "cmp": "7v7",
+   "br": null
+  }
+ },
+ "201": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "202": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm2"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "203": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "204": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "205": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "206": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm1"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "207": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "208": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm2"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "209": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "last_90_days",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "210": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Bluedart",
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "211": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "sub_channel",
+   "ch": "amazon",
+   "ent": null,
+   "sub": "amazon_vc",
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "212": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": true,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "213": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm2"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "214": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "aov"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "215": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "asp"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "216": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "compare",
+   "cmp": "11v11",
+   "br": null
+  }
+ },
+ "217": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "218": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "219": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "day",
+   "n": 1,
+   "dir": "worst",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "220": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "221": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sub_channel",
+   "ch": "amazon",
+   "ent": null,
+   "sub": "amazon_sc",
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "222": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct"
+   ],
+   "lvl": "channel",
+   "ch": "flipkart",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "223": {
+  "areas": [
+   "sales",
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "224": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "ebo",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "225": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct",
+    "orders"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "226": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "227": {
+  "areas": [
+   "cogs"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cogs"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "228": {
+  "areas": [
+   "sales",
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "229": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "230": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "breakeven_roas"
+   ],
+   "lvl": "channel",
+   "ch": "flipkart",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "231": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "232": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "233": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue",
+    "rto_pct",
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "234": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "235": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "236": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "237": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "238": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "239": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "240": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "snd",
+    "pnl"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "241": {
+  "areas": [
+   "sales",
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "242": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders",
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "243": {
+  "areas": [
+   "unit_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "unit_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "244": {
+  "areas": [
+   "sales",
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "roas"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "245": {
+  "areas": [
+   "sales",
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "246": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "247": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "blinkit",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "248": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "249": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "myfrido",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "250": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "251": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "252": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "253": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "254": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "255": {
+  "areas": [
+   "pnl",
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "pnl",
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "256": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "mobility",
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "257": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "myfrido",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "258": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "259": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "260": {
+  "areas": [
+   "sales",
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "261": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "262": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "263": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "day",
+   "n": 1,
+   "dir": "worst",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "264": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "265": {
+  "areas": [
+   "inventory",
+   "sales",
+   "allocation"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": true,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock",
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "266": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "267": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "268": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "269": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "270": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "271": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments",
+    "rto_pct"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Bluedart",
+   "per": null,
+   "cmp": null,
+   "br": "split"
+  }
+ },
+ "272": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct",
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "273": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v31",
+   "br": null
+  }
+ },
+ "274": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v31",
+   "br": null
+  }
+ },
+ "275": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v31",
+   "br": null
+  }
+ },
+ "276": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm2"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v31",
+   "br": null
+  }
+ },
+ "277": {
+  "areas": [
+   "customers"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cac"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v31",
+   "br": null
+  }
+ },
+ "278": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cir_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v31",
+   "br": null
+  }
+ },
+ "279": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "doi"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "7v7",
+   "br": null
+  }
+ },
+ "280": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "compare",
+   "cmp": "7v7",
+   "br": null
+  }
+ },
+ "281": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "282": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "283": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "warehouse",
+   "ch": null,
+   "ent": "BLR",
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "284": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "285": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "286": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "287": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "288": {
+  "areas": [
+   "cogs"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cogs"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "289": {
+  "areas": [
+   "unit_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "unit_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "290": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "291": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "292": {
+  "areas": [
+   "purchase_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": true,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "purchase_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "293": {
+  "areas": [
+   "unit_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": true,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "unit_cost"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPPC-L1",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "294": {
+  "areas": [
+   "unit_cost",
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "unit_cost",
+    "pnl"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": "channel"
+  }
+ },
+ "295": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "296": {
+  "areas": [],
+  "lookup": "order",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "297": {
+  "areas": [],
+  "lookup": "order",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "298": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": "awb",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "299": {
+  "areas": [],
+  "lookup": "customer",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "300": {
+  "areas": [],
+  "lookup": "ticket",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "301": {
+  "areas": [
+   "inward"
+  ],
+  "lookup": "grn",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "inward"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "302": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": "sku_orders",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders"
+   ],
+   "lvl": "sku",
+   "ch": null,
+   "ent": "FR-OPPC-L1",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "303": {
+  "areas": [],
+  "lookup": "ambiguous",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "304": {
+  "areas": [
+   "unit_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "unit_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "305": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "306": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "307": {
+  "areas": [],
+  "lookup": "order",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "308": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": "awb",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "309": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "310": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cm1"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "311": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "aov"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "312": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "asp"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "313": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "compare",
+   "cmp": "11v11",
+   "br": null
+  }
+ },
+ "314": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "315": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "316": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "day",
+   "n": 1,
+   "dir": "worst",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "317": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "318": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sub_channel",
+   "ch": "amazon",
+   "ent": null,
+   "sub": "amazon_sc",
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "319": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct"
+   ],
+   "lvl": "channel",
+   "ch": "flipkart",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "320": {
+  "areas": [
+   "sales",
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "321": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "ebo",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "322": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct",
+    "orders"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "323": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "324": {
+  "areas": [
+   "cogs"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "cogs"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "325": {
+  "areas": [
+   "sales",
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "pnl"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "326": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "327": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "breakeven_roas"
+   ],
+   "lvl": "channel",
+   "ch": "flipkart",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "328": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "329": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "330": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "331": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "332": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "333": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "334": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "335": {
+  "areas": [
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "336": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "337": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "snd",
+    "pnl"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "338": {
+  "areas": [
+   "sales",
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "roas"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "339": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders",
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "340": {
+  "areas": [
+   "unit_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "unit_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "341": {
+  "areas": [
+   "sales",
+   "roas"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue",
+    "roas"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "342": {
+  "areas": [
+   "sales",
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "343": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "344": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "blinkit",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "345": {
+  "areas": [
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "346": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "myfrido",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "347": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "348": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "349": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "350": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "351": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "352": {
+  "areas": [
+   "pnl",
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "pnl",
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "353": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "mobility",
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "354": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "sub_channel",
+   "ch": "d2c",
+   "ent": null,
+   "sub": "myfrido",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "355": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "356": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "357": {
+  "areas": [
+   "sales",
+   "courier_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "net_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "offline",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "358": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "359": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "360": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "day",
+   "n": 1,
+   "dir": "worst",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "361": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "362": {
+  "areas": [
+   "inventory",
+   "sales",
+   "allocation"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": true,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock",
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "363": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "364": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "365": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "366": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "367": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "368": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "shipments",
+    "rto_pct"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Bluedart",
+   "per": null,
+   "cmp": null,
+   "br": "split"
+  }
+ },
+ "369": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct",
+    "shipments"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "370": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "371": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "372": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "373": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "374": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "375": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "376": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "last_90_days",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "377": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": "awb",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "378": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "379": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "380": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "381": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "382": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "383": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "384": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "zepto",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "385": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": "product"
+  }
+ },
+ "386": {
+  "areas": [
+   "ads"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "ad_spend"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "last_90_days",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "387": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": true,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "list": true,
+   "per": "closed_month",
+   "cmp": null,
+   "br": "top 10"
+  }
+ },
+ "388": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "doi"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "389": {
+  "areas": [
+   "inventory"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "stock"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "now",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "390": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "391": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "392": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "393": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "394": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "395": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Delhivery",
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "396": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "delivered_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "397": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": "order",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "398": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "399": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "400": {
+  "areas": [
+   "purchase_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": true,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "purchase_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "401": {
+  "areas": [
+   "purchase_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": true,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "purchase_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "402": {
+  "areas": [
+   "unit_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "unit_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "403": {
+  "areas": [],
+  "lookup": "order",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "404": {
+  "areas": [],
+  "lookup": "order",
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "405": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "406": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "407": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "408": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "flipkart",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "409": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "410": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Delhivery",
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "411": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "412": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "413": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "414": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "rto_pct"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Bluedart",
+   "per": "compare",
+   "cmp": "30v30",
+   "br": null
+  }
+ },
+ "415": {
+  "areas": [
+   "purchase_cost"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": true,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "purchase_cost"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "416": {
+  "areas": [
+   "logistics"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "fasr_pct"
+   ],
+   "lvl": "courier",
+   "ch": null,
+   "ent": "Xpressbees",
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "417": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "cm1"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "418": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "compare",
+   "cmp": "30v31",
+   "br": null
+  }
+ },
+ "419": {
+  "areas": [
+   "allocation"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": true,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "420": {
+  "areas": [
+   "allocation"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": true,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "421": {
+  "areas": [
+   "allocation"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": true,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "warehouse",
+   "ch": null,
+   "ent": "BLR",
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "422": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "channel",
+   "ch": "myntra",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "423": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "returns_pct"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": "channel"
+  }
+ },
+ "424": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "425": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "426": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "427": {
+  "areas": [
+   "pnl"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": true,
+  "intent": {
+   "m": [
+    "snd"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "428": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "429": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "430": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "431": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "432": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "433": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "434": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units"
+   ],
+   "lvl": "channel",
+   "ch": "flipkart",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "435": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "436": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "mtd",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "437": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "438": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": true,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units"
+   ],
+   "lvl": "sku",
+   "ch": "amazon",
+   "ent": "FR-NSP-15",
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "439": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "myntra",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "440": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "blinkit",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "441": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "442": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "closed_month",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "443": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "444": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "445": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "units"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": "day"
+  }
+ },
+ "446": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "orders"
+   ],
+   "lvl": "channel",
+   "ch": "d2c",
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "447": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "drr"
+   ],
+   "lvl": "sub_channel",
+   "ch": "amazon",
+   "ent": null,
+   "sub": "amazon_vc",
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "448": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": null,
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": "compare",
+   "cmp": "15v15",
+   "br": null
+  }
+ },
+ "449": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "window",
+   "n": 7,
+   "dir": "best",
+   "atLeast": true,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "450": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "week",
+   "n": 7,
+   "dir": "best",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "451": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "week",
+   "n": 7,
+   "dir": "best",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "per": null,
+   "cmp": null,
+   "br": null
+  }
+ },
+ "452": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "window",
+   "n": 10,
+   "dir": "worst",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "last_90_days",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "453": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "window",
+   "n": 10,
+   "dir": "worst",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "454": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "day",
+   "n": 1,
+   "dir": "best",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "455": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "month",
+   "n": 30,
+   "dir": "best",
+   "atLeast": false,
+   "by": "rev"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "456": {
+  "areas": [
+   "sales"
+  ],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "trend",
+   "n": 7,
+   "dir": "best",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [
+    "gross_revenue"
+   ],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "457": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "window",
+   "n": 14,
+   "dir": "best",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "channel",
+   "ch": "amazon",
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "458": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "day",
+   "n": 1,
+   "dir": "best",
+   "atLeast": false,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ },
+ "459": {
+  "areas": [],
+  "lookup": null,
+  "option": false,
+  "allocation": false,
+  "windows": false,
+  "windowSpec": {
+   "mode": "window",
+   "n": 10,
+   "dir": "best",
+   "atLeast": true,
+   "by": "units"
+  },
+  "productSales": false,
+  "purchaseCost": false,
+  "unitCost": false,
+  "topList": false,
+  "pnlLane": false,
+  "intent": {
+   "m": [],
+   "lvl": "company",
+   "ch": null,
+   "ent": null,
+   "list": true,
+   "per": "range",
+   "cmp": null,
+   "br": null
+  }
+ }
+}
