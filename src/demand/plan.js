@@ -105,13 +105,15 @@ const srcKey = s => (s === 'Import' || s === 'In-house' ? s : 'Domestic')
 const finite = x => Number.isFinite(x)
 const num = x => (x === null || x === undefined || x === '' ? null : Number.isFinite(Number(x)) ? Number(x) : null)
 
-export function safetyStock({ rate, sigma, lt, abc, source, rule = 'statistical', fixedDays = 14, zTable = RULES.z, floorTable = RULES.floorDays, overrideDays = null }) {
+// halfZ (r17): the planning rate is already a Best (peak) rate, so the statistical part uses half the service-level z (the floor days stay).
+export const BEST_Z_FACTOR = 0.5
+export function safetyStock({ rate, sigma, lt, abc, source, rule = 'statistical', fixedDays = 14, zTable = RULES.z, floorTable = RULES.floorDays, overrideDays = null, halfZ = false }) {
   if (overrideDays != null) return { units: overrideDays * rate, days: overrideDays, floorApplied: false }
   if (rule === 'fixed') return { units: fixedDays * rate, days: fixedDays, floorApplied: false }
-  const stat = (zTable[abc] ?? zTable.C) * (sigma || 0) * Math.sqrt(Math.max(0, lt))
+  const stat = (zTable[abc] ?? zTable.C) * (halfZ ? BEST_Z_FACTOR : 1) * (sigma || 0) * Math.sqrt(Math.max(0, lt))
   const floor = (floorTable[srcKey(source)] ?? 7) * rate
   const units = Math.max(stat, floor)
-  return { units, days: rate > 0 ? units / rate : 0, floorApplied: floor >= stat }
+  return { units, days: rate > 0 ? units / rate : 0, floorApplied: floor >= stat, halfZ: !!halfZ }
 }
 
 // ONE run-out calculation (r9, 31 Dec 2026), used for the run-out date, the Cover figure, the stock-out gap and the status line, per SKU and pooled per product:
@@ -180,7 +182,7 @@ function compute(sku, controls, today, mk = null, summary = null) {
     { method, window: controls.bw, excludeSale: controls.xs, customRate: controls.overrides?.[sku.sku]?.customRate ?? (e.customTotal == null ? e.customRate : null), customTotal: e.customTotal })
   const rate = rr.rate * (pushApplied ? mk.season * mk.x : 1)
   const abc = sku.abc || 'C'
-  const ss = safetyStock({ rate, sigma: sku.sigma, lt, abc, source, rule: e.safetyRule, fixedDays: num(e.fixedSafetyDays) ?? 14, zTable: controls.z, floorTable: controls.floorDays, overrideDays: num(e.safetyDays) })
+  const ss = safetyStock({ rate, sigma: sku.sigma, lt, abc, source, rule: e.safetyRule, fixedDays: num(e.fixedSafetyDays) ?? 14, zTable: controls.z, floorTable: controls.floorDays, overrideDays: num(e.safetyDays), halfZ: rr.type === 'best' })
   const targetOverride = num(e.targetDoi) ?? (e.doiRule === 'fixed' ? num(e.fixedDoi) : null)
   const targetDoi = targetOverride ?? lt + review + ss.days
 
@@ -226,7 +228,7 @@ function compute(sku, controls, today, mk = null, summary = null) {
     sku: sku.sku, product: sku.product, name: sku.name, category: sku.category, subCategory: sku.subCategory, source, vendor: sku.vendor ?? null,
     size: sku.size ?? null, colour: sku.colour ?? null,
     abc, xyz: sku.xyz, lifecycle: sku.lifecycle, why: sku.why ?? null, notForSale: !!sku.notForSale,
-    method, rate, baseRate: rr.rate, rateType: rr.type, rateWindow: rr.window, rateCustom: rr.custom, rateEst: rr.estFromProduct, lt, ltFlagged, review, safetyUnits: ss.units, safetyDays: ss.days, safetyFloorApplied: ss.floorApplied, targetDoi, targetOverridden: targetOverride != null,
+    method, rate, baseRate: rr.rate, rateType: rr.type, rateWindow: rr.window, rateCustom: rr.custom, rateEst: rr.estFromProduct, lt, ltFlagged, review, safetyUnits: ss.units, safetyHalfZ: !!ss.halfZ && e.safetyRule !== 'fixed' && num(e.safetyDays) == null, safetyDays: ss.days, safetyFloorApplied: ss.floorApplied, targetDoi, targetOverridden: targetOverride != null,
     stock, putaway, openPo, backlog, available, availableDays: finite(availableDays) ? availableDays : null, coverDays: finite(coverDays) ? coverDays : null,
     orderQtyRaw, orderQty, carton: carton ?? null, orderCost,
     daysToStockout: finite(stockoutDays) ? stockoutDays : null,
@@ -264,7 +266,7 @@ export function orderBreakdown(row) {
   const suspect = row.openPoSuspectQty || 0
   const lines = [
     { key: 'demand', label: overridden ? `Rate x ${Math.round(row.targetDoi)} target days` : `Rate x ${Math.round((row.lt || 0) + (row.review || 0))} days (lead time + review)`, value: base, sign: '+' },
-    ...(overridden ? [] : [{ key: 'safety', label: 'Safety stock', value: safetyUnits, sign: '+' }]),
+    ...(overridden ? [] : [{ key: 'safety', label: row.safetyHalfZ ? 'Safety stock (half z, planning at Best)' : 'Safety stock', value: safetyUnits, sign: '+', halfZ: !!row.safetyHalfZ }]),
     { key: 'backlog', label: 'Backlog (orders waiting)', value: row.backlog || 0, sign: '+' },
     { key: 'stock', label: 'Stock on hand', value: row.stock || 0, sign: '-' },
     { key: 'putaway', label: 'In putaway', value: row.putaway || 0, sign: '-' },
@@ -280,10 +282,13 @@ export function orderBreakdown(row) {
 }
 
 // ── display helpers ──
-export const coverText = r => (r?.coverDays == null ? ((r?.stock || 0) + (r?.putaway || 0) > 0 ? '∞' : '–') : `${Math.round(Math.max(0, r.coverDays))} d`)
+// Days of cover for display: above a year it reads "1 yr+" (the real number stays in CSV exports only).
+export const COVER_CAP_DAYS = 365
+export const coverDaysText = n => (n == null || !Number.isFinite(Number(n)) ? '–' : Number(n) > COVER_CAP_DAYS ? '1 yr+' : `${Math.round(Math.max(0, Number(n)))} d`)
+export const coverText = r => (r?.coverDays == null ? ((r?.stock || 0) + (r?.putaway || 0) > 0 ? '∞' : '–') : !Number.isFinite(r.coverDays) ? '1 yr+' : coverDaysText(r.coverDays))
 export const backlogText = r => (r?.backlogDays > 0 ? `backlog ${Math.round(r.backlogDays)} d` : '')
 export const costLabel = r => (r?.unitCost == null ? 'no cost' : r.costEstimate ? 'estimate' : '')
-export const daysText = n => (n == null || !Number.isFinite(n) ? '–' : n > 365 ? '365+ days' : `${Math.round(n)} days`)
+export const daysText = n => (n == null || !Number.isFinite(n) ? '–' : n > 365 ? '1 yr+' : `${Math.round(n)} days`)
 // Default sort for Order planner and Critical: ₹ lost in the gap, then status priority, then 30-day sales at risk.
 export function sortByGapLoss(rows) {
   const so = s => { const i = STATUS_ORDER.indexOf(s); return i < 0 ? 99 : i }

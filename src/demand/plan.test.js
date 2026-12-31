@@ -228,7 +228,7 @@ describe('review fixes 30 Dec', () => {
     expect(costLabel(n)).toBe('no cost'); expect(n.costKnown).toBe(false); expect(n.orderCost).toBeNull()
     expect(costLabel(e)).toBe('estimate'); expect(e.costEstimate).toBe(true); expect(costLabel(planSku(base(), C, TODAY))).toBe('')
   })
-  it('daysText caps at 365+ days', () => { expect(daysText(400)).toBe('365+ days'); expect(daysText(40.4)).toBe('40 days'); expect(daysText(null)).toBe('–') })
+  it('daysText caps at 1 yr+', () => { expect(daysText(400)).toBe('1 yr+'); expect(daysText(40.4)).toBe('40 days'); expect(daysText(null)).toBe('–') })
   it('sortByGapLoss: gap loss desc then status', () => {
     const r = sortByGapLoss([{ gapLoss: 5, status: 'OK' }, { gapLoss: 50, status: 'Overdue' }, { gapLoss: 5, status: 'Critical' }])
     expect(r.map(x => x.gapLoss)).toEqual([50, 5, 5]); expect(r[1].status).toBe('Critical')

@@ -1,8 +1,8 @@
 // View 1: Summary (management). KPIs, health matrix, top critical products, why sales are below normal.
 import { useMemo, useState } from 'react'
-import { summaryKpis, healthMatrix, topCritical, growthBoth, coverText, backlogText, skuLabel } from '../index.js'
+import { summaryKpis, healthMatrix, topCritical, coverText, backlogText, skuLabel } from '../index.js'
 import { stockNote } from './diveHelpers.js'
-import { Card, Kpi, TableSearch, ProductLink, SourceChip, cleanName, inrShort, n0, dateShort, pctText, Info } from './kit.jsx'
+import { Card, Kpi, TableSearch, ProductLink, SourceChip, cleanName, inrShort, n0, dateShort, Info, OrderByText } from './kit.jsx'
 import { KPI_INFO } from './infoText.js'
 import { investigateRows, INVESTIGATE_TEXT } from '../investigate.js'
 import { searchFilter, productFields } from './plannerModel.js'
@@ -51,13 +51,9 @@ export default function SummaryTab({ d, phone, marketing }) {
   const why = k.whyBelowNormal
   const wmax = Math.max(why.supply, why.demand, why.both, 1)
   const open = bucket => { d.setPlannerFilter({ bucket }); d.goTab('planner') }
-  const gb = useMemo(() => growthBoth(summary), [summary])
-  const pctSigned = x => (x == null ? 'n/a' : `${x >= 0 ? '+' : ''}${pctText(x)}`)
-  const lfl = gb.likeForLike.lastQuarter ?? k.forecast90.growthLikeForLike ?? null
-  const tot = gb.total.lastQuarter ?? k.forecast90.growthTotal ?? null
   const margin = !!d.access?.margin
   const orderNowValue = useMemo(() => (margin ? orderNowSalesValue(plan.rows) : null), [plan, margin])
-  const investigateN = useMemo(() => (summary.investigate?.n != null ? summary.investigate.n : investigateRows(summary.skus).length), [summary])
+  const investigateN = useMemo(() => investigateRows(summary.skus).length, [summary])   // r17: always the live rule (payload n was built with the old 1/day floor)
   const poSuspectN = useMemo(() => plan.rows.filter(r => r.poSuspect && !r.notForSale).length, [plan])
   const mk = marketing ?? d.marketing ?? d.controls?.marketing
   const ms = useMemo(() => {
@@ -69,42 +65,49 @@ export default function SummaryTab({ d, phone, marketing }) {
   return (
     <>
       <div className="dp-kpis">
-        <Kpi tone="bad" label="Critical now" value={phone ? n0(k.criticalCount) : `${n0(k.criticalCount)} products`} sub="A/B items that run out before a new order can arrive" hint="products that run out before new stock can arrive" info={KPI_INFO.criticalNow} onClick={() => open('critical')} />
-        {!d.access?.marketingOnly && <Kpi tone="warn" label="Investigate" value={phone ? n0(investigateN) : `${n0(investigateN)} SKUs`} sub="selling far below usual while in stock" hint="in stock on 20+ of the last 30 days but Now is under 10% of the 12-month Best" info={INVESTIGATE_TEXT + '. SKU in stock on at least 20 of the last 30 days, Now under 10% of its 12-month Best (Best at least 1 unit/day).'} />}
-        <Kpi tone="bad" label={phone ? '₹ lost in gap' : '₹ lost in stock-out gap'} value={inrShort(k.gapLossTotal)} sub={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk in 30 d`} hint="sales missed while out of stock, if ordered today" info={KPI_INFO.overdue} />
-        <Kpi label="Lost to stock-outs · last 90 days" value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" hint="sales missed in the last 90 days while out of stock" info={KPI_INFO.lost90 + stockNote(summary, 'lost')} />
-        <Kpi tone="warn" label="To order now" value={margin ? `${inrShort(orderNowValue)}` : `${n0(k.toOrderNow.units)} units`} sub={margin ? `${n0(k.toOrderNow.units)} units · ${n0(k.toOrderNow.skus)} SKUs · est. at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} hint={margin ? `${n0(k.toOrderNow.units)} units across ${n0(k.toOrderNow.skus)} SKUs · est. at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} info={phone ? TO_ORDER_INFO : KPI_INFO.toOrderNow} />
-        <Kpi label="Overstock" value={`${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days of cover`} hint={`${n0(k.overstock.count)} SKUs with more than 180 days of stock`} info={phone ? OVERSTOCK_INFO : KPI_INFO.overstock} />
-        <Kpi tone="good" label="Forecast · next 90 days" value={inrShort(k.forecast90.revenue)} hint={`Like-for-like ${pctSigned(lfl)} · total ${pctSigned(tot)} vs last year`} sub={<>Like-for-like {pctSigned(lfl)} · Total {pctSigned(tot)}<Info text={`${KPI_INFO.growth}${gb.note ? ` ${gb.note}` : ''}`} label="About growth" /><br />vs same quarter last year</>} info={phone ? `${KPI_INFO.forecast90} ${KPI_INFO.growth}` : KPI_INFO.forecast90} />
+        <Kpi tone="bad" label="Critical now" value={phone ? n0(k.criticalCount) : `${n0(k.criticalCount)} products`} sub="run out before new stock can arrive" hint="products that run out before new stock can arrive" info={KPI_INFO.criticalNow} onClick={() => open('critical')} />
+        {!d.access?.marketingOnly && <Kpi tone="warn" label="Investigate" value={phone ? n0(investigateN) : `${n0(investigateN)} SKUs`} sub="in stock, selling far below usual" hint="in stock on 20+ of the last 30 days but Now is under 10% of the 12-month Best" info={INVESTIGATE_TEXT + '. SKU in stock on at least 20 of the last 30 days, Now under 10% of its 12-month Best (Best at least 1 unit/day).'} />}
+        <Kpi tone="bad" label={phone ? '₹ lost in gap' : '₹ lost in stock-out gap'} value={inrShort(k.gapLossTotal)} sub={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk`} subTitle={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk in the next 30 days`} hint="sales missed while out of stock, if ordered today" info={KPI_INFO.overdue} />
+        <Kpi label={phone ? 'Lost to stock-outs · last 90 days' : 'Lost to stock-outs (90 d)'} value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" hint="sales missed in the last 90 days while out of stock" info={KPI_INFO.lost90 + stockNote(summary, 'lost')} />
+        <Kpi tone="warn" label="To order now" value={margin ? `${inrShort(orderNowValue)}` : `${n0(k.toOrderNow.units)} units`} sub={margin ? `${n0(k.toOrderNow.units)} units · ${n0(k.toOrderNow.skus)} SKUs · at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} hint={margin ? `${n0(k.toOrderNow.units)} units across ${n0(k.toOrderNow.skus)} SKUs · est. at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} info={phone ? TO_ORDER_INFO : KPI_INFO.toOrderNow} />
+        <Kpi label="Overstock" value={`${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days cover`} hint={`${n0(k.overstock.count)} SKUs with more than 180 days of stock`} info={phone ? OVERSTOCK_INFO : KPI_INFO.overstock} />
       </div>
       <div className="dp-card" role="button" tabIndex={0} data-testid="mk-summary-tile" onClick={goMarketing} onKeyDown={e => { if (e.key === 'Enter') goMarketing() }}
-        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', padding: '12px 18px', flexWrap: 'wrap' }}>
-        <span>
-          <b>Marketing plan</b><Info text={MARKETING_TILE_INFO} label="About Marketing plan" />
-          <span className="dp-mut" style={{ marginLeft: 10, fontSize: 12.5 }}>{mk?.month ? monthLabel(mk.month) : ''}</span>
-          <br />
-          {tile.empty
-            ? <span className="dp-mut">Marketing plan: no marketing plan entered yet</span>
-            : <span>{tile.text}{ms.needMoreStock > 0 && <b className="dp-bad"> ⚠</b>}</span>}
-        </span>
-        <span className="dp-link dp-good">Open Marketing plan →</span>
+        style={tile.empty && !phone
+          ? { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', padding: '0 16px', height: 44, borderRadius: 12 }
+          : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', padding: '12px 16px', flexWrap: 'wrap' }}>
+        {tile.empty && !phone
+          ? <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <b>Marketing plan</b><Info text={MARKETING_TILE_INFO} label="About Marketing plan" />
+            <span className="dp-mut" style={{ marginLeft: 10 }}>{mk?.month ? `${monthLabel(mk.month)} · ` : ''}Marketing plan: no marketing plan entered yet</span>
+          </span>
+          : <span>
+            <b>Marketing plan</b><Info text={MARKETING_TILE_INFO} label="About Marketing plan" />
+            <span className="dp-mut" style={{ marginLeft: 10, fontSize: 12.5 }}>{mk?.month ? monthLabel(mk.month) : ''}</span>
+            <br />
+            {tile.empty
+              ? <span className="dp-mut">Marketing plan: no marketing plan entered yet</span>
+              : <span>{tile.text}{ms.needMoreStock > 0 && <b className="dp-bad"> ⚠</b>}</span>}
+          </span>}
+        <span className="dp-link dp-good" style={{ whiteSpace: 'nowrap' }}>Open Marketing plan →</span>
       </div>
       <div className="dp-grid dp-g3">
         <Card title="Health matrix" sub={phone ? undefined : 'products by stock cover and demand trend'} info={KPI_INFO.healthMatrix}>
-          {phone ? <div className="dp-hm" data-testid="dp-health">{matrix.map(m => { const [bg, fg] = BOX[m.bucket] || BOX.stable; return <button key={m.bucket} type="button" style={{ background: bg }} onClick={() => open(m.bucket)}><span className="l" style={{ color: fg }}>{m.label}</span><span className="c" style={{ color: fg }}>{n0(m.count)}</span></button> })}</div> : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, flex: 1 }}>
+          {phone ? <div className="dp-hm" data-testid="dp-health">{matrix.map(m => { const [bg, fg] = BOX[m.bucket] || BOX.stable; return <button key={m.bucket} type="button" style={{ background: bg }} onClick={() => open(m.bucket)}><span className="l" style={{ color: fg }}>{m.label}</span><span className="c" style={{ color: fg }}>{n0(m.count)}</span></button> })}</div> : <div className="dp-hmb">
             {matrix.map(m => {
               const [bg, fg] = BOX[m.bucket] || BOX.stable
               return (
-                <button key={m.bucket} type="button" onClick={() => open(m.bucket)} style={{ background: bg, border: 0, borderRadius: 12, padding: '10px 12px', textAlign: 'left', cursor: 'pointer', color: '#18221d', font: 'inherit', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 92 }}>
-                  <span><b style={{ color: fg, fontSize: 12.5 }}>{m.label}</b><br /><span className="dp-mut" style={{ fontSize: 11 }}>{HINT[m.bucket] || m.hint}</span></span>
-                  <span style={{ fontSize: 26, fontWeight: 700, color: fg }}>{n0(m.count)}</span>
+                <button key={m.bucket} type="button" onClick={() => open(m.bucket)} style={{ background: bg }}>
+                  <span className="t" style={{ color: fg }}>{m.label}</span>
+                  <span className="c" style={{ color: fg }}>{n0(m.count)}</span>
+                  <span className="h">{HINT[m.bucket] || m.hint}</span>
                 </button>
               )
             })}
           </div>}
           <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 8 }}>{phone ? 'Tap a box to see those products' : 'Click a box to filter the Order planner.'}</div>
         </Card>
-        <Card title="Top critical products" ctl={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>{!phone && <TableSearch value={q} onChange={setQ} shown={top.length} total={allCrit.length} label="Search top critical products" />}<button type="button" className="dp-link dp-good" onClick={() => d.goTab('critical')}>All {k.criticalCount} →</button></span>} info={KPI_INFO.topCritical}>
+        <Card title="Top critical products" ctl={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>{!phone && <TableSearch value={q} onChange={setQ} shown={top.length} total={allCrit.length} label="Search top critical products" placeholder="Search product" small />}<button type="button" className="dp-link dp-good" style={{ whiteSpace: 'nowrap' }} onClick={() => d.goTab('critical')}>All {k.criticalCount} →</button></span>} info={KPI_INFO.topCritical}>
           {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={top.length} total={allCrit.length} label="Search top critical products" /></div>}
           {top.length === 0 && <div className="dp-mut">{q.trim() ? 'No critical product matches.' : 'No critical products.'}</div>}
           {phone && <div className="dp-pcl">{top.map(t => (
@@ -115,24 +118,25 @@ export default function SummaryTab({ d, phone, marketing }) {
               </div>
               <div className="r"><b>{inrShort(t.gapLoss)}</b><span>lost in gap ›</span></div>
             </div>))}</div>}
-          {!phone && <div className="dp-list">
+          {!phone && <div className="dp-list dp-tight">
             {top.map(t => (
               <div key={t.key} className="dp-li">
                 <div style={{ minWidth: 0 }}>
-                  <div className="n"><ProductLink d={d} k={t.key}>{t.name}</ProductLink></div>
-                  <div className="m"><SourceChip source={t.source} /> {t.effectivelyOos ? 'effectively out of stock' : `runs out ${dateShort(t.runsOutDate)}`} · cover {coverText(t)}{backlogText(t) && ` · ${backlogText(t)}`} · order by {t.orderBy ? dateShort(t.orderBy) : '–'}<br />gap {n0(t.gapDays)} d · {inrShort(t.gapLoss)} lost</div>
+                  <div className="n" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}><ProductLink d={d} k={t.key}>{t.name}</ProductLink><SourceChip source={t.source} /></div>
+                  <div className="m">{t.effectivelyOos ? 'effectively out of stock' : `runs out ${dateShort(t.runsOutDate)}`} · cover {coverText(t)}{backlogText(t) && ` · ${backlogText(t)}`}<br /><OrderByText date={t.orderBy} today={d.today} overdue={t.overdue} /> · gap {n0(t.gapDays)} d · {inrShort(t.gapLoss)} lost</div>
                 </div>
-                <b className="dp-bad" style={{ whiteSpace: "nowrap" }}>{inrShort(t.gapLoss)}</b>
+                <b className="dp-bad" style={{ whiteSpace: "nowrap" }} title="Lost in the gap: sales missed in the days without stock if ordered today">{inrShort(t.gapLoss)}</b>
               </div>
             ))}
           </div>}
-          {!phone && <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 'auto', paddingTop: 8 }}>₹ = lost in the gap (days without stock if ordered today)</div>}
         </Card>
         <Card title="Why sales are below normal" sub="last 30 days" info={KPI_INFO.whyBelow}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-around', gap: 8 }}>
           <WhyBar label="Supply-limited" sub="no stock, or stock in the wrong warehouse → Supply team" v={why.supply} max={wmax} color="#b5483b" />
           <WhyBar label="Demand-limited" sub="in stock but selling below normal → Marketing / Category" v={why.demand} max={wmax} color="#d4a017" />
           <WhyBar label="Both" sub="short on stock and demand" v={why.both} max={wmax} color="#76807b" />
-          <div className="dp-note" style={{ marginTop: 'auto' }}>
+          </div>
+          <div className="dp-note" style={{ marginTop: 12 }}>
             {fallen.n} “fallen star{fallen.n === 1 ? '' : 's'}” {fallen.n === 1 ? 'is' : 'are'} in stock but selling 40%+ below normal{fallen.ex && fallen.s ? `, e.g. ${skuLabel(fallen.ex)} (now ${(fallen.s.rates.now ?? 0).toFixed(1)}/day, normal ${(fallen.s.rates.normal ?? 0).toFixed(1)}).` : '.'} Not a stock problem: they need a push.
           </div>
         </Card>

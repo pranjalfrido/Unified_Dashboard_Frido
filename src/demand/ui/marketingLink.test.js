@@ -46,7 +46,7 @@ describe('Summary tile text', () => {
 describe('Who sees Inventory > Demand planning', () => {
   const NAV = t => buildNavModel({
     allowedTabs: t, canProductCost: false, page: 'overview', invTab: 'health', pnlSub: null,
-    access: { sales: () => false, ads: () => false, pnl: () => false, cost: () => false, docs: () => false, inward: () => false,
+    access: { sales: () => false, ads: () => false, pnl: () => false, cost: () => false, courierAlloc: () => false, docs: () => false, inward: () => false,
       inventory: x => canOpenDemand(x) || x.includes('inventory'), demand: canOpenDemand },
     pnlPagesFor: () => [], go: { setPage() {}, setInvTab() {}, pnlSub() {} }, defaults: { sales: 'all', pnl: 'all', ads: null },
   }).flatMap(g => g.items).find(i => i.id === 'inventory')

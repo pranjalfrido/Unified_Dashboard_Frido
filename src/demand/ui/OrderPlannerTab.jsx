@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { productExpedite, skuActions } from '../product.js'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { ActionLines, BestWindowSwitch, Card, Seg, TableSearch, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
+import { ActionLines, BestWindowSwitch, Card, Seg, TableSearch, TableFoot, PAGE, useMaxTableH, NameCell, OrderByText, orderByPlain, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
 import { effQty, flatItems, groupCover, sortProducts, plannerCols, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
@@ -63,7 +63,9 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   }, [products, f, pf.bucket, sort, qtyEdits])
   const prods = useMemo(() => (base ? searchFilter(base, q, productFields) : base), [base, q])
 
-  const items = useMemo(() => (prods ? flatItems(prods, expanded, skuIdx) : []), [prods, expanded, skuIdx])
+  const [pmore, setPmore] = useState(PAGE)
+  const maxH = useMaxTableH()
+  const items = useMemo(() => (prods ? flatItems(prods.slice(0, pmore), expanded, skuIdx) : []), [prods, expanded, skuIdx, pmore])
   const toggle = k => setExpanded(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
   const ov = controls.overrides || {}, pov = controls.productOverrides || {}
   const globalMethod = controls.method
@@ -140,14 +142,20 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const gl = it.t === 'p' ? it.p.gapLoss : it.r.gapLoss
     const fullName = it.t === 'p' ? `${it.p.name} (${it.p.category || ''})` : rowName(it.r)
     const first = it.t === 'p'
-      ? <span title={fullName} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16 }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><ProductLink d={d} k={key}>{it.p.name}</ProductLink><br /><span className="dp-mut" style={{ fontSize: 11 }}>{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span><ActionLines lines={expActions(it.p.rows)} testid="pl-expedite" size={11} block={false} />{suspect.length > 0 && <> <PoBadge /></>}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <><br /><MarketingTag rows={it.p.rows} month={mkMonth} /></>}</span>
-          {it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad">●</span>}
+      ? <span title={fullName} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
+          <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16, lineHeight: '20px' }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
+          <NameCell name={<><ProductLink d={d} k={key}>{it.p.name}</ProductLink>{it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad"> ●</span>}</>}
+            extra={<ActionLines lines={expActions(it.p.rows)} testid="pl-expedite" size={11} />}>
+            <span className="dp-mut">{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span>
+            {suspect.length > 0 && <PoBadge />}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <MarketingTag rows={it.p.rows} month={mkMonth} />}
+          </NameCell>
         </span>
-      : <span title={fullName} style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button type="button" className="dp-link" onClick={() => toggle(it.r.sku)} aria-label="Warehouses" style={{ width: 14 }}>{expanded.has(it.r.sku) ? '▾' : '▸'}</button>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{rowName(it.r)}{adminChip([it.r])}{noteTags([it.r], true)}{it.r.poSuspect && <> <PoBadge qty={it.r.openPoSuspectQty} /></>}<ActionLines lines={skuActions(it.r, dateShort, effQty(it.r, qtyEdits))} testid="pl-expedite" size={11} block={false} />{it.r.marketingPush && <><br /><MarketingTag row={it.r} month={mkMonth} compact /></>}</span></span>
+      : <span title={fullName} style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'flex-start', minWidth: 0 }}>
+          <button type="button" className="dp-link" onClick={() => toggle(it.r.sku)} aria-label="Warehouses" style={{ width: 14, lineHeight: '20px' }}>{expanded.has(it.r.sku) ? '▾' : '▸'}</button>
+          <NameCell name={rowName(it.r)} extra={<ActionLines lines={skuActions(it.r, dateShort, effQty(it.r, qtyEdits))} testid="pl-expedite" size={11} />}>
+            {adminChip([it.r])}{noteTags([it.r], true)}{it.r.poSuspect && <PoBadge qty={it.r.openPoSuspectQty} />}{it.r.marketingPush && <MarketingTag row={it.r} month={mkMonth} compact />}
+          </NameCell>
+        </span>
     const r0 = it.t === 'v' ? it.r : (it.p.rows.length === 1 ? it.p.rows[0] : { ...rs[0], lifecycle: it.p.lifecycle, abc: it.p.abc, xyz: rs[0].xyz })
     const bl = backlogText({ backlogDays: backlog })
     return cellsFor({
@@ -155,7 +163,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       gap: gd > 0 ? <b className="dp-bad">{n0(gd)} d</b> : <span className="dp-mut">0</span>,
       gapLoss: gl > 0 ? <b className="dp-bad">{inrShort(gl)}</b> : <span className="dp-mut">–</span>,
       qty: single ? qtyCell(base || rs[0]) : <b>{n0(qty)}</b>,
-      orderBy: ob ? (overdue ? <b className="dp-bad">Overdue</b> : dateShort(ob)) : '—',
+      orderBy: ob ? <OrderByText date={ob} today={d.today} overdue={overdue} /> : <span className="dp-mut">–</span>,
       cover: <span>{cover == null ? '–' : coverText({ coverDays: cover })}{bl && <><br /><span className="dp-mut" style={{ fontSize: 11 }}>{bl}</span></>}</span>,
       src: <SourceChip source={it.p.source} />, class: <span>{r0.abc}{r0.xyz}</span>,
       lifecycle: <span style={{ color: r0.lifecycle === 'Fallen star' ? '#b5483b' : undefined }}>{r0.lifecycle}</span>,
@@ -181,7 +189,16 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       </span>
     )
   })
-  const rowH = items.some(it => (it.t === 'p' ? it.p.rows.some(r => r.marketingPush || (r.expedite && r.orderQty > 0)) : (it.r?.expedite && it.r.orderQty > 0))) ? 68 : 54
+  const tagCount = (rs, single) => (rs.some(r => r.poSuspect) ? 1 : 0) + (checkChip(summary, rs, admin) ? 1 : 0) + (investigateChipFor(skuIdx, rs, !d.access?.marketingOnly) ? 1 : 0) + (draftOf(skuIdx, rs) > 0 ? 1 : 0) + (single && rs.some(r => notInStock(skuIdx, r)) ? 1 : 0) + (rs.some(r => r.marketingPush) ? 1 : 0)
+  const rowHOf = it => {
+    if (it.t === 'w') return 32
+    const rs = it.t === 'p' ? it.p.rows : [it.r]
+    const exp = it.t === 'p' ? expActions(it.p.rows).length : skuActions(it.r, dateShort, effQty(it.r, qtyEdits)).length
+    const n = tagCount(rs, it.t === 'v' || rs.length === 1)
+    return 40 + (n > 0 ? 16 : 0) + (n > 2 ? 16 : 0) + exp * 15 + (it.t === 'v' && n === 0 ? 0 : 0)
+  }
+  const R_COLS = new Set(['gap', 'gapLoss', 'qty', 'cost', 'orderBy', 'cover', 'now', 'normal', 'best', 'forecast', 'doi'])
+  const alignR = COLS.map(([id]) => R_COLS.has(id))
   const gridCols = COLS.map(([, w]) => `${w}px`).join(' ')
   const gridMin = COLS.reduce((a, [, w]) => a + w, 0)
 
@@ -227,7 +244,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const gapped = GAPPED.has(p.status)
     const boxes = gapped
       ? [['Gap', p.gapDays > 0 ? `${n0(p.gapDays)} d` : '0', p.gapDays > 0 ? 'bad' : ''], ['₹ lost in gap', p.gapLoss > 0 ? inrShort(p.gapLoss) : '–', p.gapLoss > 0 ? 'bad' : ''], ['Order qty', n0(qty)]]
-      : [['Order by', ob ? (overdue ? 'Overdue' : dateShort(ob)) : '–', overdue ? 'bad' : ''], ['Cover', cover == null ? '–' : coverText({ coverDays: cover })], ['Order qty', n0(qty)]]
+      : [['Order by', ob ? orderByPlain(ob, d.today, overdue) : '–', overdue || (ob && ob < d.today) ? 'bad' : ''], ['Cover', cover == null ? '–' : coverText({ coverDays: cover })], ['Order qty', n0(qty)]]
     const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
     const dr = draftOf(skuIdx, p.rows), chk = checkChip(summary, p.rows, admin), inv = investigateChipFor(skuIdx, p.rows, !d.access?.marketingOnly)
     return <ProductCard key={p.key} name={cleanNm(p.name)} meta={meta} chip={<StatusChip status={p.status} />} boxes={boxes} onOpen={() => d.openProduct(p.key)}
@@ -323,9 +340,10 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
           </span>
         </div>
         {!prods ? <SkelCard rows={8} title={false} /> : (
-          <VirtualRows noClip rows={items} rowH={rowH} height={Math.min(640, Math.max(260, items.length * rowH + 44))} minWidth={gridMin} cols={gridCols} header={header} rowKey={it => it.k}
+          <VirtualRows noClip rows={items} rowHOf={rowHOf} alignR={alignR} height={Math.min(Math.round(maxH), Math.max(200, items.reduce((a, it) => a + rowHOf(it), 0) + 38))} minWidth={gridMin} cols={gridCols} header={header} rowKey={it => it.k}
             renderRow={rowCells} rowClass={it => (it.t === 'p' ? '' : 'dp-sub')} />
         )}
+        {prods && prods.length > 0 && <TableFoot shown={Math.min(pmore, prods.length)} total={prods.length} onMore={() => setPmore(m => m + PAGE)} />}
       </Card>}
       {phone && renderPhoneSheets()}
       <Sheet pop={!phone} open={!!bk} onClose={() => setBk(null)} title={bk ? `Order qty · ${rowName(bk)}` : ''}>{bk && <Breakdown r={bk} edited={qtyEdits[bk.sku]?.qty} />}</Sheet>

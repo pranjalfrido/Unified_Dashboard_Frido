@@ -5,7 +5,7 @@ import { priceListRows, medianDaysToClear, daysText } from '../index.js'
 import { variantProductList } from '../variantProducts.js'
 import { planningSummary } from '../choiceRates.js'
 import { exportCSV } from '../../utils.js'
-import { Card, Kpi, Info, SkelCard, TableSearch, StatusPill, DpStyle, useLazyCompute, n0, inrShort, pctText, ProductLink } from './kit.jsx'
+import { Card, Kpi, Info, SkelCard, TableSearch, TableFoot, PAGE, StatusPill, DpStyle, useLazyCompute, n0, inrShort, pctText, ProductLink } from './kit.jsx'
 import { VariantBody, VariantCss, PhoneVariantSheet, useVariantInputs, skusOf, evaluateProduct } from './variantUi.jsx'
 import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
@@ -16,12 +16,8 @@ const CSS = `
 .dp-vpp>*{flex:none}.dp-vpp>.dp-vbody{flex:1 1 auto;min-height:0}
 .dp-vph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.dp-vph h2{margin:0;font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-vph .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
-.dp-tw{overflow:auto;max-height:min(70vh,860px);border:1px solid var(--ln);border-radius:10px}
-.dp-tt{width:100%;border-collapse:collapse;font-size:12.5px}
-.dp-tt th{position:sticky;top:0;z-index:2;background:#f8faf9;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--mu);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--ln);line-height:1.25}
-.dp-tt th:first-child,.dp-tt td:first-child,.dp-tt th.l,.dp-tt td.l{text-align:left}
-.dp-tt td{padding:8px;border-bottom:1px solid #eef2ef;text-align:right;vertical-align:middle;font-variant-numeric:tabular-nums}
-.dp-tt .pn{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-tt .pn{max-width:340px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-vrow:hover td:first-child{background:#f4f9f6}.dp-vrow.on td:first-child{background:#e9f3ed}
 .dp-vrow{cursor:pointer}.dp-vrow:hover,.dp-vrow:focus{background:#f4f9f6;outline:0}.dp-vrow.on{background:#e9f3ed}
 .dp-vx{border:1px solid var(--ln);background:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
 /* r8 C */
@@ -76,6 +72,7 @@ export default function VariantBalanceTab({ d, phone }) {
   const [sel, setSel] = useState(null)
   const [q, setQ] = useState('')
   const [more, setMore] = useState(20)
+  const [dmore, setDmore] = useState(PAGE)
   // r15: availability, fast / slow roles, days to clear and price moves use the rate the user picked (Forecast / Now / Normal / Best window / Custom)
   const summary = useMemo(() => planningSummary(d.summary, d.plan), [d.summary, d.plan])
   const margin = !!d.access?.margin
@@ -103,7 +100,7 @@ export default function VariantBalanceTab({ d, phone }) {
   return (
     <>
       <VariantCss />{phone && <style>{CSS}</style>}
-      <div className="dp-kpis" style={phone ? undefined : { gridTemplateColumns: `repeat(${margin ? 4 : 2},1fr)` }}>
+      <div className="dp-kpis">
         <Kpi label="Effectively out of stock" value={`${n0(effOos)} products`} tone="bad" sub="stock exists, but the variants buyers pick are at 0" info={INFO2.vbOos} />
         <Kpi label="Stock in slow variants" value={`${n0(slowUnits)} units`} tone="warn" sub="units in the variants that sell slowly" info={INFO2.vbSlowCost} />
         {margin && <Kpi label="Revenue kept" value={`${inrShort(revenue)} / month`} tone="good" sub="estimated, see assumptions" info={INFO2.vbRevenue} />}
@@ -132,17 +129,18 @@ export default function VariantBalanceTab({ d, phone }) {
               <th>Product</th><th>Availability<Info text={INFO2.vbAvail || "Share of the product's normal demand that sits in variants with more than 7 days of stock."} /></th>
               <th>Stock in slow variants</th><th className="l">Suggested action</th>{margin && <th>Revenue kept / month<Info text={INFO2.vbRevenue} /></th>}
             </tr></thead>
-            <tbody>{shownRows.map(r => (
+            <tbody>{shownRows.slice(0, dmore).map(r => (
               <tr key={r.key} className={`dp-vrow${sel === r.key ? ' on' : ''}`} tabIndex={0} role="button" aria-label={`Open variants of ${r.name}`}
                 onClick={() => setSel(r.key)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(r.key) } }}>
                 <td className="pn" title={r.name}><b>{r.name}</b><div className="dp-mut" style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.category} · {r.fast} fast, {r.slow} slow variant{r.slow === 1 ? '' : 's'}</div></td>
                 <td>{avail(r)}</td>
                 <td>{money(r)}</td>
-                <td className="l" style={{ whiteSpace: 'normal' }} title={r.action}>{r.action}</td>
+                <td className="l" style={{ maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.action}>{r.action}</td>
                 {margin && <td><b className="dp-good">{inrShort(r.revenueKept)}</b></td>}
               </tr>))}</tbody>
           </table></div>
         )}
+        {!phone && shownRows.length > 0 && <TableFoot shown={Math.min(dmore, shownRows.length)} total={shownRows.length} onMore={() => setDmore(m => m + PAGE)} />}
       </Card>
       {sel && rows.some(r => r.key === sel) && <VariantPanel row={rows.find(r => r.key === sel)} d={d} phone={phone} keyOpen={sel} vi={vi} prodByKey={prodByKey} onClose={() => setSel(null)} />}
     </>

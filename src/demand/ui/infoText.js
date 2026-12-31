@@ -29,7 +29,7 @@ export const KPI_INFO = {
   calendar: 'Latest safe date to place each PO (run-out date - lead time - safety days), by week, for 9 weeks. Coloured by source (Import, Domestic, In-house). Overdue orders first.',
   stockoutBefore: 'Products whose stock runs out before the inbound (putaway and open POs) is available.',
   supplyList: 'Out of stock, or stock is not where the demand is. Owner: Supply team.',
-  demandList: 'In stock but selling well below normal. Owner: Marketing / Category. The gap compares Now with Best at the window you picked (highest average daily sale in any 7/15/30-day window in the last 12 months, in-stock days only); a rate you typed replaces Best for that SKU.',
+  demandList: 'In stock but selling well below normal. Owner: Marketing / Category. The gap compares Now with Normal (the same Normal as Summary > Why sales are below normal): (Normal - Now) x 30 days x price.',
   bothList: 'Both stock and demand are short.',
 }
 export const RATE_INFO = {

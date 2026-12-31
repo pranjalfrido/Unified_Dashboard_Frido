@@ -14,10 +14,10 @@ export const INFO_PLAIN = {
   growthTotal: 'Total: all units sold in the period vs the same period last year, including SKUs launched since and not adjusted for stock-outs. Higher than like-for-like when new SKUs launch, lower when stock-outs held sales back.',
   whatIf: 'Each line shows the order quantity if you change only that one thing. The order quantity is rate x (lead time + review + safety days) - stock - inbound + backlog, rounded up to the carton.',
   supplyLimited: 'Supply-limited: no stock now, or in stock on under 80% of the last 90 days, and selling below normal. Owner: Supply team. Rupees lost = planning rate x days out of stock x price (the rate you picked at the top of the page).',
-  demandLimited: 'Demand-limited: in stock but now selling over 20% below the normal rate. Owner: Marketing / Category. Rupees = (Best at your window - now) x 30 days x price. Best = highest average daily sale in any 7/15/30-day window in the last 12 months (in-stock days only); a rate you typed replaces it for that SKU.',
+  demandLimited: 'Demand-limited: in stock but now selling over 20% below the normal rate. Owner: Marketing / Category. Rupees = (Normal - now) x 30 days x price (same as Summary > Why sales are below normal).',
   variantProducts: 'Products with 2+ variants where the variants buyers choose most are empty or low (under 14 days of cover) while a same-size, other-colour variant holds 90+ days of stock. Biggest revenue kept first.',
   availabilityPct: 'Share of the product\'s demand at your planning rate that sits in variants with more than 7 days of stock. Under 50% with some stock on hand = effectively out of stock.',
-  daysToClear: 'Days to sell the slow variants at the suggested prices. Across products it is the median weighted by revenue kept, not a sum. Shown as 365+ when longer.',
+  daysToClear: 'Days to sell the slow variants at the suggested prices. Across products it is the median weighted by revenue kept, not a sum. Shown as 1 yr+ when longer.',
   seasonality: 'Season index per category and month. 1.00 = average month, 1.30 = 30% above. Built from in-stock days over complete months (needs 18+ months), each month compared with the 12 months around it. The months used are printed under the heatmap.',
   yoy: 'Year over year = units per in-stock day in the latest period vs the same period a year earlier. Like-for-like uses only SKUs sold in both years; total counts every unit including new SKUs. Worked examples are in HOW_IT_WORKS.md.',
 }
@@ -92,6 +92,6 @@ export const INFO2 = {
 
 // r15: Supply vs demand column texts
 export const SD_INFO = {
-  compare: 'Best at the window you picked at the top of the page: the highest average daily sale in any 7/15/30-day window in the last 12 months (in-stock days only). Shown whatever planning method you use. "(yours)" = a rate you typed for this SKU or product replaces Best.',
-  demandLost: 'Sales missed per month: (Best at your window - now rate) x 30 days x selling price. A rate you typed replaces Best for that SKU.',
+  compare: 'Normal = the usual daily sale for this SKU (the same Normal as Summary > "Why sales are below normal"). The same basis is used everywhere "below normal" appears; it does not change with the planning rate you pick at the top.',
+  demandLost: 'Sales missed per month: (Normal - now rate) x 30 days x selling price. Same number as the Demand-limited bar on Summary.',
 }
