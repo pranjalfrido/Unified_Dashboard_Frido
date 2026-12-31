@@ -81,6 +81,7 @@ import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
+import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
 import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
 import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
@@ -795,6 +796,7 @@ async function handleChat(req, res, inject = null) {
       let followUps = obj.followUps;
       if (st === 200 && !obj.error && meta.path !== 'lookup') {
         try {
+          if (conv.readingLine && !isEmptyAnswer(text)) text = withReadingLine(text, conv.readingLine);
           if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
           // only clearly useful, non-obvious next steps; never what the answer shows, a date hop, or last turn's suggestions
           followUps = followUps ?? suggestFollowUps({ question: lastUserMsg, text, intent: conv.intent, meta, recent: Array.isArray(body?.recentFollowUps) ? body.recentFollowUps.map(x => String(x?.q || x || '')).slice(0, 6) : [], history: conv.history, channel: user.channel || 'dashboard' });
@@ -1043,6 +1045,27 @@ async function handleChat(req, res, inject = null) {
         return;
       }
       if (fast?.declined) log({ user: user.email, role: user.role, target: 'chat_fast_lane_declined', allowed: true, reason: String(fast.declined).slice(0, 160), routed: fast.routed ? { ok: fast.routed.ok, reason: fast.routed.reason, canonical: fast.routed.canonical, ms: fast.routed.ms } : null });
+    }
+    // Understanding layer (phase 1, NAVAI_UNDERSTAND=1 only; lib/understand/step.js): runs only after every lane above has
+    // declined. Non-data messages (greeting / thanks / help / unclear) get a reply built from this person's tabs, an unsure
+    // reading gets ONE clarifying question, and a medium-confidence reading adds "Reading this as: ..." to the agent's answer.
+    if (understandOn() && !flow && !isAcknowledgement(lastUserMsg)) {
+      const uCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const u = await understandStep(lastUserMsg, { user, history: priorUserTexts, priorText: prevUserMsg || null, names: intentNames, catalog: uCatalog && uCatalog !== TIMED_OUT ? uCatalog : null, client: anthropic, model: HAIKU, channel: user.channel || 'dashboard' });
+      if (u.ai?.usage) await trackUsage({ model: HAIKU, inputTokens: u.ai.usage.input_tokens || 0, outputTokens: u.ai.usage.output_tokens || 0, user }).catch(() => {});
+      if (u.refuse) {
+        log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, areas: u.refuse.areas, channel: user.channel || 'dashboard', via: 'understanding' });
+        sendMeta = { path: 'gate', denied: true };
+        out.send(200, { text: u.refuse.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
+        return;
+      }
+      if (u.reply) {
+        sendMeta = { path: 'understanding' };
+        log({ user: user.email, role: user.role, target: 'chat_understanding', allowed: true, kind: u.reply.kind, language: u.reading?.language || null, channel: user.channel || 'dashboard' });
+        out.send(200, { text: u.reply.text, waText: u.reply.waText, sql: null, model: null, tableKeys: [], followUps: [] });
+        return;
+      }
+      if (u.line) conv.readingLine = u.line;
     }
     const choice = chooseModel(lastUserMsg, lastAttached);
     const model = choice.model;

@@ -495,6 +495,9 @@ const EXPECT = {
   457: "last_n_days 2026-08-17..2026-12-14",
   458: "last_n_days 2026-11-15..2026-12-14",
   459: "last_n_days 2026-06-18..2026-12-14",
+  460: "null",
+  461: "null", // Devanagari: the base resolver reads no date; the understanding layer (lib/understand/time.js) reads "last month"
+  462: "last_month 2026-11-01..2026-11-30",
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
