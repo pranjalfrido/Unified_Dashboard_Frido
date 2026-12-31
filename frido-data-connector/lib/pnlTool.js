@@ -89,12 +89,17 @@ export function productMarginLines(margins) {
 
 // The page's summary for one channel tab and range: the cache (pre-warmed hourly, or an earlier live run) or one live run.
 // → { summary, asOf, source: 'warm' | 'live' | 'cache' }
-export async function getPnlSummary(tab, start, end, { run = runPnl } = {}) {
+// keep: 'prefetch' (the daily prefetch of whole closed months) stores the result for PREFETCH_MS instead of 1 h, and turns a
+// live hit into a prefetch entry; ordinary callers are unchanged.
+export async function getPnlSummary(tab, start, end, { run = runPnl, keep = null } = {}) {
   const hit = pnlCacheGet(tab, start, end);
-  if (hit) return { summary: hit.summary, asOf: hit.asOf || null, source: hit.source === 'warm' ? 'warm' : 'cache' };
+  if (hit) {
+    if (keep === 'prefetch' && hit.source === 'live') pnlCachePut(tab, start, end, { ...hit, source: 'prefetch' });
+    return { summary: hit.summary, asOf: hit.asOf || null, source: hit.source === 'warm' ? 'warm' : 'cache' };
+  }
   const summary = await run({ tab, start, end });
   const asOf = new Date().toISOString();
-  pnlCachePut(tab, start, end, { summary, asOf, source: 'live' });
+  pnlCachePut(tab, start, end, { summary, asOf, source: keep === 'prefetch' ? 'prefetch' : 'live' });
   return { summary, asOf, source: 'live' };
 }
 

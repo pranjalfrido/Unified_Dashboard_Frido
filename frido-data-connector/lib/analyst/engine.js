@@ -356,6 +356,6 @@ export async function runAnalyst(question, { user, reading, today, providers = {
   let wa = ''; for (const l of waLines) { if ((wa + l).length > 760) break; wa += (wa ? '\n' : '') + l; }
   const waText = `${wa}\n\n_${tail.length > 120 ? `${tail.slice(0, 117)}…` : tail}_${wa.length < res.text.replace(/\n+/g, '\n').length ? '\nReply "details" for the full breakdown.' : ''}`;
   const out = { text, waText, meta: { mode: 'analyst', task, family: fam, series: [...used], numbers: res.numbers, method: res.method, source } };
-  memo.set(key, { at: now, out });
+  if (!res.partial) memo.set(key, { at: now, out });   // a partial answer (P&L months still loading) is never reused
   return out;
 }

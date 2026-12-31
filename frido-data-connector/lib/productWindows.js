@@ -39,6 +39,11 @@ const STOCK_TABLE = '`frido-429506.production.inventory_daily_page`';
 const BULK_SCOPES = new Set(['offline', 'ebo', 'international']);
 const AD_SCOPE = { Meta: 'd2c', Google: 'd2c', Amazon: 'amazon', Flipkart: 'flipkart', Myntra: 'myntra', Blinkit: 'blinkit', Zepto: 'zepto', Instamart: 'instamart' };
 
+// Not a sales question even when a product is named (31 Dec 2026, canary 00190-rih: "support tickets trend last 8 weeks" matched
+// the Knee / Lumbar Support products and got a sales trend). Support, logistics, customer and review topics go to their own
+// lanes / the analyst; this lane answers sales (units / revenue / orders / DRR) only. NOT_THIS covers stock, returns, P&L, ads.
+export const NON_SALES_TOPIC = /\b(?:tickets?|complaints?|csat|nps|interactions?|dispositions?|escalations?|queries|enquir(?:y|ies)|inquir(?:y|ies)|calls?|chats?|customer\s+(?:support|service|care)|support\s+(?:team|queue|volume)|reviews?|ratings?|stars?|feedback|ndr|deliver(?:y|ies|ed)|shipments?|shipped|courier\w*|awb|tat|s2d|pick\s*-?ups?|in[\s-]*transit|dispatch\w*|fulfil\w*|zones?|pincodes?|customers?|repeat|retention|cohort|ltv|traffic|sessions?|visitors?|conversion|cvr|ctr|impressions?|clicks?)\b/i;
+
 // intent + question → { ...windowSpec, channels, subChannel } or null
 export function wantsProductWindows(intent, question = '') {
   const w = windowSpec(question);
@@ -46,6 +51,7 @@ export function wantsProductWindows(intent, question = '') {
   if (!['product', 'sku', 'category'].includes(intent.entity?.level)) return null;
   if ((intent.metrics || []).some(m => !SALES_METRICS.has(m))) return null;
   if (NOT_THIS.test(String(question).replace(/\b(?:drr|run[- ]?rate)\b/gi, ' '))) return null;
+  if (NON_SALES_TOPIC.test(String(question))) return null;
   if (intent.subChannel && !SUB[intent.subChannel]) return null;
   const by = w.by === 'rev' || (intent.metrics || []).some(m => m === 'gross_revenue' || m === 'gross_revenue_ex_gst') && /\b(?:revenue|value|gmv|amount|rupee|rs)\b|₹/i.test(question) ? 'rev' : 'units';
   return { ...w, by, channels: intent.channels?.length ? [...intent.channels] : intent.channel ? [intent.channel] : [], subChannel: intent.subChannel || null };
