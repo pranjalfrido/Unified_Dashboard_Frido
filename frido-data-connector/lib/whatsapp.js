@@ -15,6 +15,7 @@ import { ratingOf, feedbackEntry } from './feedback.js';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
 import { labelsOn, LABEL_LINE } from './answerLabel.js';
+import { auditOn, auditEntry } from './auditLog.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
 import { createStore } from './waState.js';
 import { nextLine, pickFollowUp } from './conversation.js';
@@ -164,7 +165,12 @@ export function createWhatsApp(deps = {}) {
     const prior = store.history(e164);
     const priorUser = prior.filter(x => x.role === 'user').map(x => x.content);
     // the refused question is kept in the chat, so a short follow-up ("and last month?") is refused the same way (permission audit 26 Dec 2026)
-    if (!hasPnl(who.access) && asksPnl(q, priorUser)) { await meta.text(m.from, NO_PNL); store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: NO_PNL }); return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) }); }
+    if (!hasPnl(who.access) && asksPnl(q, priorUser)) {
+      await meta.text(m.from, NO_PNL); store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: NO_PNL });
+      // this refusal never reaches /chat, so its audit line is written here (NAVAI_AUDIT=1 only, lib/auditLog.js)
+      if (auditOn(env) || auditOn()) log(auditEntry({ email, role: who.user?.role || null, channel: 'whatsapp', mode: 'wa_no_pnl', areas: ['pnl'], status: 200, denied: true, ms: now() - t0 }));
+      return L({ email, allowed: false, status: 'no_pnl', question: q.slice(0, 300) });
+    }
     // "⏳ Checking…" only when the answer is not back quickly (the fast lane and the P&L lane answer within it)
     let checkingSent = false;
     const timer = setTimeout(() => { checkingSent = true; meta.text(m.from, CHECKING).catch(() => {}); }, checkingMs);
