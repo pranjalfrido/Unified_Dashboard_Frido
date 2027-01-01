@@ -205,6 +205,104 @@ export const DP_CSS = `
 .dp-tc{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef2ef;cursor:pointer;min-height:44px}.dp-tc:last-child{border-bottom:0}
 .dp-tc .n{font-weight:700;font-size:13.5px}.dp-tc .m{font-size:11.5px;color:var(--mu);margin-top:1px}
 .dp-tc .r{text-align:right;flex-shrink:0}.dp-tc .r b{display:block;color:var(--bad)}.dp-tc .r span{font-size:11px;color:var(--mu)}
+/* ── r18 laptop v3 (laptop only: every rule is scoped to .dp:not(.phone); the phone layout is unchanged) ── */
+.dp:not(.phone){--ln:#e4e9e6;--mu:#79847e}
+.dp:not(.phone) .dp-wrap{gap:16px}
+.dp:not(.phone) .dp-tabstrip{display:flex;align-items:center;height:46px;border-bottom:1px solid var(--ln);background:#f3f5f4;margin:0 -24px;padding:0 24px;overflow:visible}
+.dp:not(.phone) .dp-tabstrip.under-frame{margin-top:-14px;top:49px}
+.dp:not(.phone) .dp-tabs{border-bottom:0;overflow:visible}
+.dp:not(.phone) .dp-tab{padding:0 10px;height:46px;display:flex;align-items:center;margin-bottom:-1px}
+.dp:not(.phone) .dp-asof{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mu);white-space:nowrap}
+.dp:not(.phone) .dp-srcseg{margin:0;height:30px;border:0;border-radius:8px;background:var(--g);padding:2px;gap:2px}
+.dp:not(.phone) .dp-srcseg .dp-srclbl{color:#cfe3d7;font-size:11.5px;text-transform:none;letter-spacing:0;padding:0 6px 0 8px}
+.dp:not(.phone) .dp-srcseg button{height:26px;padding:0 10px;color:#e7f1ec;font-size:12.5px}
+.dp:not(.phone) .dp-srcseg button.on{background:#fff;color:var(--tx);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dp:not(.phone) .dp-planchip{height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;background:#fdf2df;color:#a5660f;font-size:12px;font-weight:600;border:1px solid #f1dcb2;white-space:nowrap}
+.dp:not(.phone) .dp-planchip button{border:0;background:none;color:var(--g);font:inherit;font-weight:700;cursor:pointer;padding:0 0 0 4px}
+.dp:not(.phone) .dp-btn{height:32px;padding:0 12px;border-radius:8px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dp:not(.phone) .dp-btn.ghost{border-color:transparent;background:none;color:var(--g)}
+.dp:not(.phone) .dp-tsearch{height:32px;border-radius:8px;min-width:200px;max-width:260px}
+/* cards: padding 0, header row (title + sub-line | search, buttons, export), optional filter row, full-bleed table, footer */
+.dp:not(.phone) .dp-card{padding:0;border-radius:12px;box-shadow:none;border-color:var(--ln)}
+.dp:not(.phone) .dp-card>.dp-ct{padding:12px 16px;margin:0;min-height:56px}
+.dp:not(.phone) .dp-card>.dp-ct>div:first-child{min-width:0}
+.dp:not(.phone) .dp-card>.dp-ct>div:last-child:not(:first-child){display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.dp:not(.phone) .dp-card .s{display:block;margin:1px 0 0;font-size:12px}
+.dp:not(.phone) .dp-card>*:not(.dp-ct){margin-left:16px;margin-right:16px}
+.dp:not(.phone) .dp-card>*:last-child{margin-bottom:16px}
+.dp:not(.phone) .dp-card>.dp-vs,.dp:not(.phone) .dp-card>.dp-flush{margin-left:0;margin-right:0;border:0;border-top:1px solid var(--ln);border-radius:0}
+.dp:not(.phone) .dp-card>.dp-vs:last-child,.dp:not(.phone) .dp-card>.dp-flush:last-child{margin-bottom:0}
+.dp:not(.phone) .dp-card>.dp-tfoot{margin:0;padding:10px 16px}
+.dp:not(.phone) .dp-card>.dp-frow{margin:0;padding:0 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dp:not(.phone) .dp-frow .dp-fl,.dp:not(.phone) .dp-frow .dp-fr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dp:not(.phone) .dp-frow .dp-fr{flex-wrap:nowrap;white-space:nowrap}
+.dp:not(.phone) .dp-sel{height:30px;border-radius:8px;padding:0 24px 0 10px}
+/* KPI strip: equal tiles, equal height, label one line, hint two lines max, nothing overflows */
+.dp:not(.phone) .dp-kpis{border-radius:12px;padding:0;box-shadow:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.dp:not(.phone) .dp-kpis.r2{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-columns:auto}
+.dp:not(.phone) .dp-kpis.r2 .dp-kpi:nth-child(4n+1){border-left:0}
+.dp:not(.phone) .dp-kpis.r2 .dp-kpi:nth-child(n+5){border-top:1px solid #eef1ef}
+.dp:not(.phone) .dp-kpi{height:auto;min-height:100px;padding:14px 16px;gap:0;overflow:hidden;border-left:1px solid #eef1ef;justify-content:flex-start}
+.dp:not(.phone) .dp-kpi:first-child{border-left:0}
+.dp:not(.phone) .dp-kpi .v{font-size:24px;line-height:1.15;margin:4px 0 2px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis}
+.dp:not(.phone) .dp-kpi .sb{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.35;text-overflow:clip}
+@media (max-width:1100px){.dp:not(.phone) .dp-kpis{grid-auto-flow:column}.dp:not(.phone) .dp-kpi:nth-child(3n+1){border-left:1px solid #eef1ef}.dp:not(.phone) .dp-kpi:first-child{border-left:0}}
+.dp:not(.phone) .dp-card.dp-strip>*{margin:0}
+.dp:not(.phone) .dp-card.dp-strip{margin-bottom:0}
+.dp:not(.phone) .dp-g3{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
+.dp:not(.phone) .dp-g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.dp:not(.phone) .dp-tsfull{margin-bottom:6px}.dp:not(.phone) .dp-tsfull .dp-tsearch{max-width:none;width:100%}
+.dp:not(.phone) .dp-hmb{grid-auto-rows:minmax(96px,auto);gap:8px;padding:0}
+.dp:not(.phone) .dp-hmb button{min-height:96px;overflow:visible;border-radius:10px;padding:10px 12px}
+.dp:not(.phone) .dp-hmb .c{font-size:24px;line-height:1.1;margin:4px 0 2px}.dp:not(.phone) .dp-hmb .t{font-size:12.5px}.dp:not(.phone) .dp-hmb .h{font-size:11px;line-height:1.3}
+.dp:not(.phone) .dp-pin{margin-top:auto!important}
+.dp:not(.phone) .dp-toplist .dp-li{padding:10px 0;border-bottom:0;border-top:1px solid #eef1ef}
+.dp:not(.phone) .dp-toplist .dp-li:first-child{border-top:0}
+.dp:not(.phone) .dp-tv{text-align:right;white-space:nowrap}.dp:not(.phone) .dp-tv b{display:block;font-weight:700}.dp:not(.phone) .dp-tv span{font-size:11.5px;color:var(--mu)}
+.dp:not(.phone) .dp-dnotes{font-size:11.5px;margin-top:-4px}
+.dp:not(.phone) .dp-list .dp-li .m .dp-src{font-size:11.5px}
+.dp:not(.phone) .dp-act{display:flex;flex-direction:column;align-items:flex-start;gap:2px}.dp:not(.phone) .dp-act .dp-bad{font-size:11.5px;line-height:1.3;white-space:normal}
+.dp:not(.phone) .dp-seg-dis .dp-seg{background:#eef1ef}.dp:not(.phone) .dp-seg-dis .dp-seg button{color:#a3aca7;pointer-events:none}.dp:not(.phone) .dp-seg-dis .dp-seg button.on{background:#f7f9f8;box-shadow:none;font-weight:600}
+.dp:not(.phone) .dp-avail{display:inline-flex;align-items:center;font-weight:600}
+.dp:not(.phone) .dp-ct-inl .s{display:inline;margin-left:8px}
+.dp:not(.phone) .dp-card>.dp-settings{margin:0;display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln);background:#fbfcfb;border-radius:12px 12px 0 0;flex-wrap:nowrap;white-space:nowrap}
+.dp:not(.phone) .dp-settings .grp{display:flex;align-items:center;gap:8px}
+.dp:not(.phone) .dp-settings .gl{font-size:11.5px;color:var(--mu);font-weight:600;white-space:nowrap}
+.dp:not(.phone) .dp-settings .sep{width:1px;height:24px;background:var(--ln)}
+.dp:not(.phone) .dp-settings label.ex{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#46514b;cursor:pointer}
+.dp:not(.phone) .dp-settings .push{margin-left:auto}
+.dp:not(.phone) .dp-colmenu{position:relative;display:inline-block}
+.dp:not(.phone) .dp-colpop{position:absolute;right:0;top:36px;z-index:12;background:#fff;border:1px solid var(--ln);border-radius:10px;box-shadow:0 8px 24px rgba(15,42,29,.14);padding:10px 12px;min-width:190px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;text-align:left}
+.dp:not(.phone) .dp-colpop label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.dp:not(.phone) .cls{font-size:12px;color:#46514b}.dp:not(.phone) .cls b{font-weight:700;color:var(--tx);margin-right:5px}
+/* tables: header 36, rows 48 (sub-rows 40), sticky header, own scroll, numbers right + tabular */
+.dp:not(.phone) .dp-vh{text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:600;color:var(--mu)}
+.dp:not(.phone) .dp-vh>div,.dp:not(.phone) .dp-vr>div{padding:0 12px}
+.dp:not(.phone) .dp-vr{font-size:13px}
+.dp:not(.phone) .dp-vr.dp-sub{background:#fbfcfb}
+.dp:not(.phone) .dp-tt th{text-transform:none;letter-spacing:0;font-size:11.5px}
+.dp:not(.phone) .dp-nmc{gap:0;line-height:1.3}
+.dp:not(.phone) .dp-nmc>.dp-nm1{font-weight:600;font-size:13px}
+.dp:not(.phone) .dp-nmc>.dp-nm1 .dp-link{font-weight:600}
+.dp:not(.phone) .dp-nmc>.dp-nmeta{font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;display:flex;align-items:center;gap:5px}
+.dp:not(.phone) .dp-nmc>.dp-nm2{gap:4px;margin-top:3px;flex-wrap:wrap}
+.dp:not(.phone) .dp-nmc>.dp-nm2>*{white-space:nowrap;flex-shrink:0}
+.dp:not(.phone) .dp-src{background:none!important;color:#46514b!important;padding:0;font-weight:500;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.dp:not(.phone) .dp-src::before{content:"";width:7px;height:7px;border-radius:50%;background:#2d5b9a;flex-shrink:0}
+.dp:not(.phone) .dp-src[data-src=Domestic]::before{background:#b8862b}
+.dp:not(.phone) .dp-src[data-src=In-house]::before{background:#5d977a}
+.dp:not(.phone) .dp-pill{height:22px;display:inline-flex;align-items:center;padding:0 8px;border-radius:11px;font-size:11.5px;font-weight:600}
+.dp:not(.phone) .dp-mbar{display:inline-block;width:72px;height:6px;border-radius:3px;background:#edf1ef;overflow:hidden;vertical-align:middle;margin-right:8px}
+.dp:not(.phone) .dp-mbar>i{display:block;height:100%;border-radius:3px}
+.dp:not(.phone) .dp-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.dp:not(.phone) .dp-tag.exp{background:#fcebe8;color:#b8372b}
+.dp:not(.phone) .dp-tag.est{background:#f2efe6;color:#8b7b55}
+.dp:not(.phone) .dp-tag.run{background:#e9f0fa;color:#2d5b9a}
+.dp:not(.phone) .dp-btn.sm{height:26px;padding:0 10px;font-size:12px}
+.dp:not(.phone) .dp-seg{height:30px;border-radius:8px;background:#e9eeeb;align-items:center}
+.dp:not(.phone) .dp-seg button{height:26px;padding:0 10px;border-radius:6px;font-size:12.5px;white-space:nowrap}
+.dp:not(.phone) .dp-seg.dis button{color:#a3aca7;pointer-events:none}
+.dp:not(.phone) .dp-note{border:1px solid #dcebe2;background:#f6faf8;border-radius:10px;padding:10px 12px;font-size:12px}
 `
 
 export function DpStyle() { return <style>{DP_CSS}</style> }
@@ -238,10 +336,11 @@ export function Info({ text, label = 'Definition' }) {
   )
 }
 
-export function Card({ title, sub, ctl, info, className = '', children, style }) {
+export function Card({ title, sub, ctl, info, className = '', children, style, top, inlineSub = false }) {
   return (
     <section className={`dp-card ${className}`} style={style}>
-      {(title || ctl) && <div className="dp-ct"><div><h3>{title}</h3>{info && <Info text={info} label={`About ${title}`} />}{sub && <span className="s">{sub}</span>}</div>{ctl && <div>{ctl}</div>}</div>}
+      {top}
+      {(title || ctl) && <div className="dp-ct"><div className={inlineSub ? 'dp-ct-inl' : undefined}><h3>{title}</h3>{info && <Info text={info} label={`About ${typeof title === 'string' ? title : 'this table'}`} />}{sub && <span className="s">{sub}</span>}</div>{ctl && <div>{ctl}</div>}</div>}
       {children}
     </section>
   )
@@ -330,7 +429,7 @@ export function TableSearch({ value, onChange, shown, total, label = 'Search tab
     </label>
   )
 }
-export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-src" style={{ color: c, background: b }}>{source}</span> }
+export function SourceChip({ source }) { if (!source) return <span className="dp-mut">–</span>; const [c, b] = SOURCE_COL[source] || SOURCE_COL.Domestic; return <span className="dp-src" data-src={source} style={{ color: c, background: b }}>{source}</span> }
 
 export function Skel({ w = '100%', h = 14, style }) { return <div className="dp-sk" aria-hidden="true" style={{ width: w, height: h, ...style }} /> }
 export function SkelCard({ rows = 4, title = true }) {
@@ -414,7 +513,7 @@ export function Sheet({ open, onClose, title, children, pop = false }) {
 
 
 // r16: table area is at most ~65% of the screen height and scrolls on its own; header 36 px, rows 40 px (more only when a row carries a second line).
-export const ROW_H = 40, HEAD_H = 36, PAGE = 25
+export const ROW_H = 48, SUB_H = 40, HEAD_H = 36, PAGE = 25
 export function useMaxTableH() {
   const calc = () => (typeof window === 'undefined' ? 600 : Math.max(240, Math.round(window.innerHeight * 0.65)))
   const [h, setH] = useState(calc)
@@ -430,8 +529,8 @@ export function OrderByText({ date, today, overdue, bold = false }) {
 }
 export const orderByPlain = (date, today, overdue) => (!date ? '–' : (overdue || isPast(date, today)) ? `Overdue since ${dateShort(date)}` : dateShort(date))
 // Name on the first line (truncates, full text on hover); chips / action lines on a second line so they are never cut off.
-export function NameCell({ name, children, extra }) {
-  return <span className="dp-nmc"><span className="dp-nm1" title={typeof name === 'string' ? cleanName(name) : undefined}>{name}</span>{children ? <span className="dp-nm2">{children}</span> : null}{extra ? <span className="dp-nm3">{extra}</span> : null}</span>
+export function NameCell({ name, children, extra, meta }) {
+  return <span className="dp-nmc"><span className="dp-nm1" title={typeof name === 'string' ? cleanName(name) : undefined}>{name}</span>{meta ? <span className="dp-nmeta">{meta}</span> : null}{children ? <span className="dp-nm2">{children}</span> : null}{extra ? <span className="dp-nm3">{extra}</span> : null}</span>
 }
 // Footer under every long table: 'Showing N of M' + 'Show 25 more'.
 export function TableFoot({ shown, total, onMore, step = PAGE }) {

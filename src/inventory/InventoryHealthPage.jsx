@@ -13,6 +13,7 @@ import { fmtUnitsShort } from './desktop/shared/ivFormat.js'
 import { statusFor } from '../config/metricTargets.js'
 import { sellableRows, notForSaleRowUnits, notForSaleText } from './notForSale.js'
 import { useViewTracked } from '../viewTrack.js'
+import { SOURCES, NOT_MAPPED, SOURCE_KEY, sourceOfFilters, withSource, countBySource } from '../productSource.js'
 // Inventory history (admin only), at the end of the page. Its code is a separate chunk, fetched (and its data
 // requested) only when the section scrolls into view; if it fails, the section says so and Health is untouched.
 const HistoryDesktop = lazy(() => import('./history/HistoryDesktop.jsx'))
@@ -650,6 +651,9 @@ function MobileAccordionSlicer({ label, options, selected, onChange, getKey, get
 
 function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover, drawer = false }) {
   const opts = data.filterOptions
+  const srcCounts = useMemo(() => data.sourceCounts || countBySource(data.skus), [data])   // SKUs per source, incl. Not mapped (the page's data may already be narrowed: InventoryPage attaches the full counts)
+  const srcSel = sourceOfFilters(filters)   // Product source: one choice, kept across the Inventory tabs (src/productSource.js)
+  const setSrc = v => setFilters(f => withSource(f, v))
   // Facility slicer offers Regular facilities only — the page shows Regular facilities only
   // (the Other Facilities view was removed 10-Dec-2026; the inventory source no longer carries
   // Dark Store / Frido Store / Internal Store stock).
@@ -669,7 +673,7 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
     const next = cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value]
     return { ...f, [key]: next }
   })
-  const anyActive = ['category', 'subCategory', 'facility', 'productId', 'location', 'stockStatus', 'websiteStatus']
+  const anyActive = ['category', 'subCategory', 'facility', 'productId', 'location', 'stockStatus', 'websiteStatus', SOURCE_KEY]
     .some(k => filters[k]?.length)
 
   // On mobile: renders as a fixed overlay drawer. On desktop: position:fixed panel anchored
@@ -702,6 +706,11 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
               <TileToggle key={s} label={s} active={(filters.websiteStatus || []).includes(s)} onClick={() => toggleTile('websiteStatus', s)} />
             ))}
           </div>
+          <SidebarSectionTitle title="Product Source" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+            {SOURCES.map(s => <TileToggle key={s} label={s} active={srcSel === s} onClick={() => setSrc(s)} />)}
+          </div>
+          {srcSel === 'All' && srcCounts[NOT_MAPPED] > 0 && <div style={{ fontSize: 11, color: IC.t3 }}>{srcCounts[NOT_MAPPED]} SKUs have no source ({NOT_MAPPED}): shown only under All</div>}
           <div style={{ height: 1, background: IC.border, margin: '2px 0' }} />
           <SidebarSectionTitle title="Avg Sale Window" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
@@ -762,6 +771,12 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
             <TileToggle key={s} label={s} active={(filters.websiteStatus || []).includes(s)} onClick={() => toggleTile('websiteStatus', s)} />
           ))}
         </div>
+
+        <SidebarSectionTitle title="Product Source" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+          {SOURCES.map(s => <TileToggle key={s} label={s} active={srcSel === s} onClick={() => setSrc(s)} />)}
+        </div>
+        {srcSel === 'All' && srcCounts[NOT_MAPPED] > 0 && <div style={{ fontSize: 11, color: IC.t3 }}>{srcCounts[NOT_MAPPED]} SKUs have no source ({NOT_MAPPED}): shown only under All</div>}
 
         <div style={{ height: 1, background: IC.border, margin: '2px 0' }} />
         <SidebarSectionTitle title="Avg Sale Window" />

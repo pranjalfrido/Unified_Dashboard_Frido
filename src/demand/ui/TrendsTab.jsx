@@ -56,6 +56,15 @@ const CSS = `
 .dp.phone .dp-tcard .nums{display:grid;grid-template-columns:repeat(3,auto);gap:2px 14px;margin-top:6px;font-size:11.5px;color:var(--mu)}.dp.phone .dp-tcard .nums b{display:block;font-size:13px}
 .dp.phone .dp-tcard .chev{margin-left:auto;font-size:20px;color:var(--mu)}
 .dp-mo{font-size:11.5px;color:var(--mu);margin-top:10px;line-height:1.5}
+.dp:not(.phone) .dp-hmt th.grp{text-align:center;height:28px}
+.dp:not(.phone) .dp-hmt thead tr:nth-child(2) th{top:28px;height:34px}
+.dp:not(.phone) .dp-hmt th.bl,.dp:not(.phone) .dp-hmt td.bl{border-left:1px solid #eef1ef}
+.dp:not(.phone) .dp-hmt td{height:44px;padding:0 12px}
+.dp:not(.phone) .dp-hmt .hm{min-width:0;padding-right:12px;text-align:left}
+.dp:not(.phone) .dp-hmt th.hm .dp-info{position:static;margin-left:4px}
+.dp:not(.phone) .dp-hmt .dp-hm i{max-width:none;min-width:30px;height:26px;line-height:26px;font-size:11px}
+.dp:not(.phone) .dp-hmt .dp-hh i{max-width:none;min-width:24px;font-size:9.5px}
+.dp:not(.phone) .dp-trendtw{max-height:560px}
 `
 
 function HeatLegend() {
@@ -157,14 +166,15 @@ export default function TrendsTab({ d, phone }) {
     if (searchActive(q)) r = r.filter(x => matchSearch(q, x.label, x.category, x.product, x.sub, x.key))
     return { rows: level === 'sku' ? r.slice(0, 300) : r, total: level === 'sku' ? Math.min(total, 300) : total }
   }, [all, level, sort, q])
+  const exportTrends = () => exportCSV(rows.map(r => ({
+    [TREND_LEVELS.find(x => x[0] === level)[1]]: r.label, Category: r.category || '', 'Revenue 12m': Math.round(r.rev12m || 0),
+    'Units YoY %': r.sales.unitsYoy == null ? '' : +(r.sales.unitsYoy * 100).toFixed(1), 'Revenue YoY %': r.sales.revYoy == null ? '' : +(r.sales.revYoy * 100).toFixed(1),
+    'Demand YoY like-for-like %': r.yoy.lfl == null ? '' : +(r.yoy.lfl * 100).toFixed(1), 'Demand YoY total %': r.yoy.total == null ? '' : +(r.yoy.total * 100).toFixed(1),
+    ...Object.fromEntries(MONS.map((m, i) => [`Seasonality ${m}`, r.season ? +r.season[i].toFixed(2) : ''])),
+  })), `trends_${level}.csv`)
   useEffect(() => {
     if (!phone || !d.registerExport) return undefined
-    return d.registerExport('trends', () => exportCSV(rows.map(r => ({
-      [TREND_LEVELS.find(x => x[0] === level)[1]]: r.label, Category: r.category || '', 'Revenue 12m': Math.round(r.rev12m || 0),
-      'Units YoY %': r.sales.unitsYoy == null ? '' : +(r.sales.unitsYoy * 100).toFixed(1), 'Revenue YoY %': r.sales.revYoy == null ? '' : +(r.sales.revYoy * 100).toFixed(1),
-      'Demand YoY like-for-like %': r.yoy.lfl == null ? '' : +(r.yoy.lfl * 100).toFixed(1), 'Demand YoY total %': r.yoy.total == null ? '' : +(r.yoy.total * 100).toFixed(1),
-      ...Object.fromEntries(MONS.map((m, i) => [`Seasonality ${m}`, r.season ? +r.season[i].toFixed(2) : ''])),
-    })), `trends_${level}.csv`))
+    return d.registerExport('trends', exportTrends)
   }, [phone, d.registerExport, rows, level]) // eslint-disable-line react-hooks/exhaustive-deps -- d.registerExport is read, d itself changes every render
   if (!all || !gb) return <><div className="dp-kpis"><SkelCard rows={1} title={false} /></div><SkelCard rows={8} /></>
   const g = summary.growth || {}
@@ -180,7 +190,7 @@ export default function TrendsTab({ d, phone }) {
   return (
     <>
       <style>{CSS}</style><VariantCss />
-      <div className="dp-kpis k8" data-testid="trends-kpis">
+      <div className={phone ? 'dp-kpis k8' : 'dp-kpis r2'} data-testid="trends-kpis">
         {phone ? <>
         <Kpi label="Units sold YoY" value={growthText(sy?.unitsYoy)} tone={tone(sy?.unitsYoy)} sub={PHONE_HINT.units} info={`${T_INFO.unitsYoy} ${salesPer}. All categories.`} />
         <Kpi label="Revenue YoY" value={growthText(sy?.revYoy)} tone={tone(sy?.revYoy)} sub={PHONE_HINT.rev} info={`${T_INFO.revYoy} ${salesPer}. All categories.`} />
@@ -201,14 +211,15 @@ export default function TrendsTab({ d, phone }) {
         <Kpi label={g.stockKnownDays90 != null && g.stockKnownDays90 < 90 ? `In stock (${g.stockKnownDays90} d)` : 'In stock (90 d)'} value={g.inStockDaysShare90 == null ? '–' : `${Math.round(g.inStockDaysShare90 * 100)}%`} tone={g.inStockDaysShare90 < 0.8 ? 'warn' : ''} sub={g.stockKnownDays90 != null && g.stockKnownDays90 < 90 ? `known days since ${stockFromText(summary)}` : 'rest had no stock'} subTitle={g.stockKnownDays90 != null && g.stockKnownDays90 < 90 ? `known days since ${stockFromText(summary)}, rest had no stock` : 'last 90 days, rest had no stock'} info={INFO2.gInStock + stockNote(summary, 'days')} />
         </>}
       </div>
-      {phone ? <PhoneSeasonality {...{ level, setLevel, sort, setSort, q, setQ, rows, total, d }} /> : <Card title="Trends & seasonality" sub={level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}${stockNote(summary, 'season')}`}
+      {phone ? <PhoneSeasonality {...{ level, setLevel, sort, setSort, q, setQ, rows, total, d }} /> : <Card inlineSub title="Trends & seasonality" sub={`· ${level === 'category' ? `${rows.length} categories` : level === 'sku' ? `top ${n0(rows.length)} SKUs by 12-month revenue` : `${n0(rows.length)} products`}`} info={`${INFO2.heatmap} ${INFO2.gLikeForLike}${stockNote(summary, 'season')}`}
         ctl={<span className="dp-ts">
           <Seg value={level} onChange={setLevel} label="Level" options={TREND_LEVELS} />
           <Seg value={sort} onChange={setSort} label="Sort" options={[['size', 'Biggest'], ['up', 'Growing'], ['down', 'Falling']]} />
-          {!phone && <TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" />}
+          {!phone && <TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" small />}
+          {!phone && <button type="button" className="dp-btn" onClick={exportTrends}>⤓ Export</button>}
         </span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" /></div>}
-        <HeatLegend />
+        {phone ? <HeatLegend /> : <div className="dp-frow"><HeatLegend /><span className="dp-mut">{monthsUsedText(summary)}</span></div>}
         {phone ? (
           <Table rows={rows} cols={[]} phone fill rowH={44} limit={20} rowKey={r => r.key} empty="Nothing to show for this view."
             phoneRow={r => (
@@ -224,24 +235,33 @@ export default function TrendsTab({ d, phone }) {
               </div>
             )} />
         ) : rows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>Nothing to show for this view.</div> : (
-          <div className="dp-tw"><table className="dp-tt">
-            <thead><tr>
-              <th>{TREND_LEVELS.find(x => x[0] === level)[1]}</th>
-              <th className="hm"><span className="dp-hh">{MONS.map((m, i) => <i key={i}>{m}</i>)}</span><Info text={T_INFO.months} label="About seasonality" /></th>
-              <th>Units YoY<Info text={T_INFO.unitsYoy} label="About units sold year on year" /></th>
-              <th>Revenue YoY<Info text={T_INFO.revYoy} label="About revenue year on year" /></th>
-              <th>Demand LFL<Info text={T_INFO.yoyL} label="About demand year on year like-for-like" /></th>
-              <th>Demand total<Info text={T_INFO.yoyT} label="About demand year on year total" /></th>
-              <th>30 d LFL<Info text={T_INFO.lfl} label="About like-for-like" /></th>
-              <th>30 d total<Info text={T_INFO.total} label="About total" /></th>
-              <th>Qtr LFL<Info text={T_INFO.lfl} label="About like-for-like" /></th>
-              <th>Qtr total<Info text={T_INFO.total} label="About total" /></th>
-            </tr></thead>
+          <div className="dp-tw dp-flush dp-trendtw"><table className="dp-tt dp-hmt">
+            <thead>
+              <tr>
+                <th rowSpan={2} className="l">{TREND_LEVELS.find(x => x[0] === level)[1]}</th>
+                <th className="grp hm">Seasonality (Jan → Dec)<Info text={T_INFO.months} label="About seasonality" /></th>
+                <th className="grp bl" colSpan={2}>Sales YoY</th>
+                <th className="grp bl" colSpan={2}>Demand YoY</th>
+                <th className="grp bl" colSpan={2}>Last 30 days</th>
+                <th className="grp bl" colSpan={2}>Last quarter</th>
+              </tr>
+              <tr>
+                <th className="hm"><span className="dp-hh">{MONS.map((m, i) => <i key={i}>{m}</i>)}</span></th>
+                <th className="bl">Units<Info text={T_INFO.unitsYoy} label="About units sold year on year" /></th>
+                <th>₹<Info text={T_INFO.revYoy} label="About revenue year on year" /></th>
+                <th className="bl">LFL<Info text={T_INFO.yoyL} label="About demand year on year like-for-like" /></th>
+                <th>Total<Info text={T_INFO.yoyT} label="About demand year on year total" /></th>
+                <th className="bl">LFL<Info text={T_INFO.lfl} label="About like-for-like" /></th>
+                <th>Total<Info text={T_INFO.total} label="About total" /></th>
+                <th className="bl">LFL<Info text={T_INFO.lfl} label="About like-for-like" /></th>
+                <th>Total<Info text={T_INFO.total} label="About total" /></th>
+              </tr>
+            </thead>
             <tbody>{rows.slice(0, tmore).map(r => (
               <tr key={r.key}>
-                <td><div className="dp-nm" title={r.label}>{name(r)}</div>{r.sub && <div className="dp-mut dp-nm" title={`${r.sub} · ${inrShort(r.rev12m)} / 12m`} style={{ fontSize: 11 }}>{r.sub} · {inrShort(r.rev12m)} / 12m</div>}</td>
+                <td className="l"><div className="dp-nm" title={r.label}>{name(r)}</div>{r.sub && <div className="dp-mut dp-nm" title={`${r.sub} · ${inrShort(r.rev12m)} / 12m`} style={{ fontSize: 11 }}>{r.sub} · {inrShort(r.rev12m)} / 12m</div>}</td>
                 <td className="hm"><Heat r={r} showNums /></td>
-                <td><G v={r.sales.unitsYoy} /></td><td><G v={r.sales.revYoy} /></td><td><G v={r.yoy.lfl} /></td><td><Yt y={r.yoy} /></td><td><G v={r.lfl.last30} /></td><td><G v={r.total.last30} /></td><td><G v={r.lfl.lastQuarter} /></td><td><G v={r.total.lastQuarter} /></td>
+                <td className="bl"><G v={r.sales.unitsYoy} /></td><td><G v={r.sales.revYoy} /></td><td className="bl"><G v={r.yoy.lfl} /></td><td><Yt y={r.yoy} /></td><td className="bl"><G v={r.lfl.last30} /></td><td><G v={r.total.last30} /></td><td className="bl"><G v={r.lfl.lastQuarter} /></td><td><G v={r.total.lastQuarter} /></td>
               </tr>))}</tbody>
           </table></div>
         )}

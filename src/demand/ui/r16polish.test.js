@@ -17,7 +17,7 @@ describe('r16 order-by text', () => {
 describe('r16 tables', () => {
   const rows = Array.from({ length: 60 }, (_, i) => ({ k: i }))
   const cols = [{ h: 'A', render: r => r.k }, { h: 'B', align: 'r', render: r => r.k * 2 }]
-  it('compact constants: 40 px rows, 36 px header', () => { expect(ROW_H).toBe(40); expect(HEAD_H).toBe(36) })
+  it('compact constants: 48 px rows, 36 px header', () => { expect(ROW_H).toBe(48); expect(HEAD_H).toBe(36) })
   it('Table shows the first 25 with "Showing 25 of 60" and "Show 25 more"', () => {
     const html = renderToStaticMarkup(h(Table, { rows, cols, rowKey: r => r.k }))
     expect(html).toContain('Showing 25 of 60')

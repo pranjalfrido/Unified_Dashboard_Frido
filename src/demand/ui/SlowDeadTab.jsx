@@ -10,6 +10,9 @@ import { INFO2 } from './infoText2.js'
 import { matchSearch, searchActive } from '../search.js'
 import { ProductCard, CardList, useRegisterExport } from './phoneUi.jsx'
 
+// laptop v3 "Suggested action": a plain rule on cover and kind (no cost or margin involved)
+const ACTION_INFO = 'Dead (no sale in 90 days): liquidate or sell B2B. Slow with more than a year of cover: stop reordering, discount or bundle. 6 to 12 months: discount or bundle. Under 6 months: keep watching, the turn is healthy.'
+const suggestedAction = (p, units) => (p.kind === 'Dead' ? 'Liquidate / B2B' : p.coverDays == null && units > 0 ? 'Stop reorder · discount / bundle' : p.coverDays > 365 ? 'Stop reorder · discount / bundle' : p.coverDays > 180 ? 'Discount / bundle' : 'Watch: healthy turn')
 const KIND = { Slow: ['#8a6d0b', '#fbf5da'], Dead: ['#b5483b', '#fbeceb'] }
 const NOTE_COL = { clear: '#b5483b', restock: '#1f7a4d', balanced: 'var(--mu)', none: 'var(--mu)' }
 const NOTE_INFO = `Each variant is compared with its own product. Cover = stock / your planning rate (the rate picked at the top of the page). "high stock \u00b7 low sale \u2192 clear": cover is ${VARIANT_NOTE.highRel}x the product's cover or more (or it has stock but no sale). "low stock \u00b7 high sale \u2192 restock": cover is ${VARIANT_NOTE.lowRel}x the product's cover or less and under ${VARIANT_NOTE.lowDays} days. Otherwise "balanced".`
@@ -27,6 +30,8 @@ const CSS = `
 .dp-sdv{height:320px;overflow:auto;border:1px solid var(--ln);border-radius:8px;background:#fff}
 .dp-sdv .r{padding:6px 10px}.dp-sdv .h{padding:5px 10px}
 .dp-sdv .r:last-child{border-bottom:0}
+.dp:not(.phone) .dp-sd .r.p{min-height:48px}.dp:not(.phone) .dp-sd .h{text-transform:none;letter-spacing:0;font-size:11.5px}
+.dp:not(.phone) .dp-sd .r>*:not(:first-child){padding:0}
 .dp-sdvh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
 .dp.phone .dp-sdvh{display:block}.dp.phone .dp-sdvh .dp-tsearch{margin-top:6px}
 `
@@ -66,7 +71,7 @@ export default function SlowDeadTab({ d, phone }) {
   const toggle = k => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   const T = roll.totals
   const pill = k => <Pill color={KIND[k][0]} bg={KIND[k][1]}>{k}</Pill>
-  const cols = phone ? 'minmax(0,1fr) 62px 58px' : `minmax(260px,3fr) 80px 84px 84px 84px 84px ${margin ? '130px ' : ''}minmax(110px,.6fr)`
+  const cols = phone ? 'minmax(0,1fr) 62px 58px' : `minmax(280px,1.5fr) 84px 108px 84px 92px 84px 84px ${margin ? '130px ' : ''}minmax(220px,1.3fr)`
   const vcols = phone ? 'minmax(0,1fr) 62px 58px' : `minmax(150px,1.4fr) 70px 70px 90px 84px 84px ${margin ? '110px ' : ''}minmax(190px,1.6fr)`
   const csv = () => exportCSV(slowDeadRows(roll, { withClearance: margin }), 'slow_dead_stock.csv')
   const head = (c, phoneCols, extra) => (
@@ -122,9 +127,9 @@ export default function SlowDeadTab({ d, phone }) {
         {margin && <Kpi label="Clear with suggested prices" value={`${inrShort(view.clearRev)} revenue`} tone="good" sub={`${n0(view.clearUnits)} units`} info={INFO2.sdClear} />}
         <Kpi label="Not for sale (separate)" value={`${n0(T.notForSale.units)} units`} sub="spare parts, raw materials" hint="spare parts, raw materials" info={INFO2.sdNfs} />
       </div>
-      <Card title="Slow & dead stock" sub="by product (sub-category) · click a product for its variants" info={INFO2.sdSlow}
+      <Card inlineSub title="Slow & dead stock" sub={phone ? 'by product (sub-category) · click a product for its variants' : `· by product · ${n0(shownProds.length)} products · open a product for its slow/dead variants`} info={INFO2.sdSlow}
         ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{!phone && <TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" />}<Seg value={kind} onChange={setKind} label="Filter" options={[['all', 'All'], ['Slow', 'Slow'], ['Dead', 'Dead']]} />
-          <button type="button" className="dp-btn" onClick={csv}>Export</button></span>}>
+          <button type="button" className="dp-btn" onClick={csv}>{phone ? 'Export' : '⤓ Export'}</button></span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" /></div>}
         {phone ? (
           <CardList rows={shownProds} keyOf={x => x.p.key} empty={view.prods.length ? 'No product matches your search.' : 'No slow or dead stock in this view.'}
@@ -134,8 +139,8 @@ export default function SlowDeadTab({ d, phone }) {
                 boxes={[['Stock', `${n0(units)} units`], ['Cover', p.coverDays != null ? coverText({ coverDays: p.coverDays, stock: units }) : '–'], ['Last sale', p.lastSale ? dateShort(p.lastSale) : '–']]} />
             }} />
         ) : shownProds.length ? (
-          <div className="dp-sd" role="table">
-            {head(cols, HP, <><span>Product</span><span>Status</span><span className="n">Stock</span><span className="n">Cover<Info text={INFO2.sdCover} /></span><span className="n">Last sale</span><span className="n">Last GRN</span>{margin && <span className="n">Clearance<Info text={INFO2.sdClearPrice} /></span>}<span>Action</span></>)}
+          <div className="dp-sd dp-flush" role="table">
+            {head(cols, HP, <><span>Product</span><span>Status</span><span className="n">Slow / dead variants</span><span className="n">Stock</span><span className="n">Cover<Info text={INFO2.sdCover} /></span><span className="n">Last sale</span><span className="n">Last GRN</span>{margin && <span className="n">Clearance<Info text={INFO2.sdClearPrice} /></span>}<span>Action</span></>)}
             {shownProds.slice(0, phone ? shownProds.length : pmore).map(({ p, pr }) => {
               const isOpen = open.has(p.key)
               const units = pr.reduce((a, r) => a + r.units, 0)
@@ -147,18 +152,18 @@ export default function SlowDeadTab({ d, phone }) {
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                   <button type="button" className="dp-btn" style={{ padding: '0 6px', lineHeight: '18px' }} aria-expanded={isOpen} aria-label={`Toggle variants of ${p.name}`} onClick={e => { e.stopPropagation(); toggle(p.key) }}>{isOpen ? '–' : '+'}</button>
                   <span style={{ minWidth: 0 }}><span className="t" style={{ display: 'block' }} title={p.name}><ProductLink d={d} k={p.key}>{p.name}</ProductLink></span>
-                    <span className="dp-mut t" style={{ display: 'block', fontSize: 11 }}>{!phone && <>{p.category} · </>}{pr.length} slow/dead variant{pr.length > 1 ? 's' : ''}{phone && margin && avgDisc != null && <> · clear <b>{pctSigned(avgDisc)}</b></>}</span></span>
+                    <span className="dp-mut t" style={{ display: 'block', fontSize: 11 }}>{!phone && <>{p.category} · </>}{phone ? <>{pr.length} slow/dead variant{pr.length > 1 ? 's' : ''}</> : null}{phone && margin && avgDisc != null && <> · clear <b>{pctSigned(avgDisc)}</b></>}</span></span>
                 </span>)
               return (
                 <div key={p.key}>
                   <div className={`r p${isOpen ? ' on' : ''}`} style={{ gridTemplateColumns: cols }} onClick={() => toggle(p.key)}>
-                    {title}<span>{pill(p.kind)}</span><span className="n">{n0(units)}</span>
+                    {title}<span>{pill(p.kind)}</span>{!phone && <span className="n">{n0(pr.length)}</span>}<span className="n"><b>{n0(units)}</b></span>
                     {!phone && <>
                       <span className="n">{p.coverDays != null ? coverText({ coverDays: p.coverDays, stock: units }) : '–'}</span>
                       <span className="n">{p.lastSale ? dateShort(p.lastSale) : '–'}</span>
                       <span className="n">{p.lastGrn ? dateShort(p.lastGrn) : '–'}</span>
                       {margin && <span className="n">{avgDisc != null ? <b>{pctSigned(avgDisc)} <span className="dp-mut" style={{ fontWeight: 400 }}>avg</span></b> : nBelow ? <span className="dp-warn">Below floor</span> : '–'}</span>}
-                      <span className="dp-mut t" title={nBelow && margin ? `${nBelow} below floor` : 'all variants'}>{nBelow && margin ? `${nBelow} below floor` : 'all variants'}</span></>}
+                      <span className="t" style={{ color: '#46514b' }} title={ACTION_INFO}>{suggestedAction(p, units)}</span></>}
                   </div>
                   {isOpen && variantArea(p)}
                 </div>)

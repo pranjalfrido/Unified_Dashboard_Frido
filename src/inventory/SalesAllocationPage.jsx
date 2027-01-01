@@ -10,6 +10,8 @@ import {
 import {
   IC, fmtNum, fmtInt, fmtCurrency, GlassCard, KpiTile, SearchableMultiSelect, ExportButton, PillToggle, exportCsv,
 } from './theme.jsx'
+import { ProductSourceSection } from './ProductSourceFilter.jsx'
+import { SOURCE_KEY, sourceOfFilters, matchesSource } from '../productSource.js'
 
 function SaKpiCarousel({ children }) {
   const count = Children.count(children)
@@ -107,7 +109,7 @@ function ChangeBadge({ pct }) {
 function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sidebarTop, popover, drawer = false }) {
   const opts = data.filterOptions
   const set = (key, arr) => setFilters(f => ({ ...f, [key]: arr }))
-  const anyActive = ['category', 'subCategory', 'sku', 'channel', 'salesType', 'facility', 'region']
+  const anyActive = ['category', 'subCategory', 'sku', 'channel', 'salesType', 'facility', 'region', SOURCE_KEY]
     .some(k => filters[k]?.length)
 
   const filterContent = (isMobileCtx) => (
@@ -133,6 +135,8 @@ function FilterSidebar({ data, filters, setFilters, open, onClose, isMobile, sid
         getKey={o => o.facility} getLabel={o => o.facility} width={SIDEBAR_WIDTH - 24} height={SLICER_HEIGHT} />
       <SearchableMultiSelect label="Region" options={opts.regions} selected={filters.region || []} onChange={v => set('region', v)}
         width={SIDEBAR_WIDTH - 24} height={SLICER_HEIGHT} />
+      <div style={{ height: 1, background: IC.border, margin: '2px 0' }} />
+      <ProductSourceSection filters={filters} setFilters={setFilters} />
       <div style={{ height: 1, background: IC.border, margin: '2px 0' }} />
       <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, color: IC.t2, cursor: 'pointer' }}>
         <input type="checkbox" checked={!!filters.comparePrevious} onChange={e => setFilters(f => ({ ...f, comparePrevious: e.target.checked }))} />
@@ -354,7 +358,7 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
     const hasFilter = (arr) => arr?.length > 0
     const anyActive = hasFilter(filters.category) || hasFilter(filters.subCategory) ||
       hasFilter(filters.sku) || hasFilter(filters.channel) || hasFilter(filters.salesType) ||
-      hasFilter(filters.facility) || hasFilter(filters.region)
+      hasFilter(filters.facility) || hasFilter(filters.region) || sourceOfFilters(filters) !== 'All'
     const dateStart = dateFilters?.start
     const dateEnd = dateFilters?.end
     const matrixCh = filters.matrixChannel || []
@@ -363,6 +367,7 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
     const dateMatchesCache = cacheRange && dateStart === cacheRange.start && dateEnd === cacheRange.end
     if (!anyActive && dateMatchesCache && matrixCh.length === 0 && data.matrixCellRows) return data
 
+    const srcSel = sourceOfFilters(filters)
     const rows = data.rawRows.filter(r => {
       if (dateStart && r.date < dateStart) return false
       if (dateEnd && r.date > dateEnd) return false
@@ -373,6 +378,7 @@ export default function SalesAllocationPage({ data, filters, setFilters, sidebar
       if (hasFilter(filters.salesType) && !filters.salesType.includes(r.salesType)) return false
       if (hasFilter(filters.facility) && !filters.facility.includes(r.facility)) return false
       if (hasFilter(filters.region) && !filters.region.includes(r.region)) return false
+      if (srcSel !== 'All' && !matchesSource(r.productSource, srcSel)) return false   // Product source (cache rows carry it; Not mapped only under All)
       return true
     })
 

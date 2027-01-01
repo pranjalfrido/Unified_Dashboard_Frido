@@ -66,7 +66,7 @@ export function supplyDemandRows(list, kind, plan, skuIdx) {
   return list.map(r => {
     const pr = plan?.bySku?.[r.sku] || r, s = skuIdx?.get(r.sku)
     const oos = s && s.oosDays90 != null ? s.oosDays90 : (s && s.inStockDays90 != null && s.stockKnownDays90 == null ? Math.max(0, 90 - s.inStockDays90) : null)
-    return { ...r, label: skuLabel({ sku: r.sku, subCategory: pr.subCategory }), oosDays90: oos, reason: reasonText(kind, { oosDays90: oos, knownDays90: s?.stockKnownDays90, stock: r.stock }), lost: kind === 'demand' ? r.gapRs : r.salesAtRisk30 }
+    return { ...r, label: skuLabel({ sku: r.sku, subCategory: pr.subCategory }), oosDays90: oos, knownDays90: s?.stockKnownDays90, reason: reasonText(kind, { oosDays90: oos, knownDays90: s?.stockKnownDays90, stock: r.stock }), lost: kind === 'demand' ? r.gapRs : r.salesAtRisk30 }
   })
 }
 // Pure helpers for the Order planner table.

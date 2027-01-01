@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, TableFoot, PAGE, NameCell, OrderByText, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
+import { DpStyle, ActionLines, Info, TableSearch, TableFoot, PAGE, NameCell, OrderByText, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
 import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares, stockNote } from './diveHelpers.js'
 import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
 import * as DM from '../index.js'
@@ -28,8 +28,15 @@ const monthLabel = w => { const [y, m] = w.split('-'); return `${MON[Number(m) -
 
 const CSS = `
 .dp-pnl-bg{position:fixed;inset:0;background:rgba(15,30,22,.35);z-index:800}
-.dp-pnl{position:fixed;top:0;right:0;bottom:0;width:min(920px,64vw);min-width:560px;background:var(--bg,#f3f6f4);z-index:801;overflow:auto;box-shadow:-12px 0 40px rgba(0,0,0,.18);padding:18px 20px 40px;display:flex;flex-direction:column;gap:14px}
-.dp-pnl-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.dp-pnl{position:fixed;top:0;right:0;bottom:0;width:min(920px,64vw);min-width:560px;background:var(--bg,#f3f6f4);z-index:801;overflow:auto;box-shadow:-12px 0 40px rgba(0,0,0,.18);padding:0 20px 40px;display:flex;flex-direction:column;gap:14px}
+.dp-pnl-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:0;z-index:5;background:var(--bg,#f3f6f4);padding:16px 0 10px;margin:0 0 -4px;border-bottom:1px solid var(--ln)}
+.dp-pnl-h .acts{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.dp-pnl-h .m{font-size:12px}
+.dp-pban{border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;background:#e4f1e9;color:#1f5a3d;border:1px solid #cfe5d8}.dp-pban.bad{background:#fbeceb;color:#8f2f25;border-color:#f0c8c3}.dp-pban.warn{background:#fff4dc;color:#7a5200;border-color:#efd79b}
+.dp-p6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#fff;border:1px solid var(--ln);border-radius:12px}.dp-p6>div{padding:10px 14px;min-width:0;border-left:1px solid #eef2ef}.dp-p6>div:first-child{border-left:0}.dp-p6 .k{font-size:11.5px;color:var(--mu);white-space:nowrap}.dp-p6 .v{font-size:19px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}.dp-p6 .h{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-pnl .dp-rc5{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.dp-rc5 .dp-rcard{padding:9px 10px}.dp-rc5 .dp-rcard.on{padding:8px 9px}.dp-rc5 .v{font-size:18px}
+.dp-pplan{font-size:12px;color:var(--mu);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:-6px}.dp-pplan b{color:var(--ink,#1a2a21)}
+.dp-pnl .dp-ct .dp-leg{margin:0;gap:12px}
 .dp-pnl-h h2{margin:0;font-size:20px}.dp-pnl-h .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .dp-x{border:1px solid var(--ln);background:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
 .dp-rc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.dp.phone .dp-rc{grid-template-columns:repeat(2,1fr)}
@@ -150,35 +157,60 @@ function Body({ d, p, phone }) {
   const grn = hist?.lastGrn || (sku.lastGrn ? { date: sku.lastGrn, qty: sku.lastGrnQty } : null)
   const wiLine = (label, qty, extra) => <div className="dp-ml"><span>{label}</span><b>{qty == null ? '–' : <>{n0(qty)} <span className="dp-mut" style={{ fontWeight: 400, fontSize: 11 }}>order qty</span></>}{extra}</b></div>
   const delta = (q) => (q == null || wi == null ? null : <span className={q - wi.base <= 0 ? 'dp-good' : 'dp-bad'} style={{ marginLeft: 6, fontWeight: 400, fontSize: 11 }}>{q - wi.base >= 0 ? '+' : '−'}{n0(Math.abs(q - wi.base))}</span>)
+  const prodStock = p.rows.reduce((a, r) => a + (r.stock || 0), 0), prodBlocked = p.rows.reduce((a, r) => a + (r.blockedStock || 0), 0)
+  const prodInbound = p.rows.reduce((a, r) => a + (r.openPo || 0), 0), prodOrder = p.rows.reduce((a, r) => a + (r.orderQty || 0), 0)
+  const prodGapLoss = p.rows.reduce((a, r) => a + (r.gapLoss || 0), 0)
+  const draftQty = prodOrder
+  const addPoAll = () => { if (d.setQtyEdit) { p.rows.forEach(r => { if (r.orderQty > 0) d.setQtyEdit(r.sku, r.orderQty) }); setMsg(`${n0(prodOrder)} units added to the PO draft.`) } }
+  const exportProduct = () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const lines = [['SKU', 'Stock', 'Inbound', 'Cover', 'Gap days', 'Order qty'].join(',')].concat(vAll.map(r => [r.sku, r.stock, r.openPo, coverText(r), r.gapDays || 0, r.orderQty || 0].map(q).join(',')))
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = `${p.name.replace(/[^\w]+/g, '_')}_variants.csv`; a.click()
+  }
+  const banner = row.stock <= 0 ? `Out of stock. ${row.orderQty > 0 ? `Order ${n0(row.orderQty)} now` : 'No order suggested'}${row.gapDays > 0 ? `; stock-out gap of ${n0(row.gapDays)} days costs about ${inrShort(row.gapLoss)}.` : '.'}`
+    : row.gapDays > 0 ? `Runs out ${row.runsOutDate ? dateShort(row.runsOutDate) : 'soon'} before an order placed today can arrive: ${n0(row.gapDays)} day gap, about ${inrShort(row.gapLoss)} lost.`
+    : row.orderQty > 0 ? `Healthy for now. Order ${n0(row.orderQty)} ${row.orderBy ? 'by ' + dateShort(row.orderBy) : 'soon'} to stay covered.` : 'Healthy: no order needed right now.'
   return (
     <>
-      <PlanningLine d={d} />
-      <div className="dp-pnl-h" style={phone ? { display: 'none' } : undefined}>
-        <div>
+      <div className="dp-pnl-h">
+        <div style={{ minWidth: 0 }}>
           <h2>{p.name}</h2>
           <div className="m"><SourceChip source={p.source} /><Pill>{p.abc}{sku.xyz}</Pill><Pill color="#1f5a3d" bg="#e4f1e9">{p.lifecycle}</Pill><StatusPill status={p.status} />{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}
-            <span className="dp-mut">first sale {firstSale ? dateShort(firstSale) + ' ' + firstSale.slice(0, 4) : '–'} · lead time {lt}d{row.ltFlagged ? ' (default)' : ''}</span></div>
+            <span className="dp-mut">{p.category ? p.category + ' · ' : ''}{skus.length} variant{skus.length === 1 ? '' : 's'} · first sale {firstSale ? dateShort(firstSale) + ' ' + firstSale.slice(0, 4) : '–'} · lead time {lt}d{row.ltFlagged ? ' (default)' : ''}{sku.vendor ? ' · ' + sku.vendor : ''}</span></div>
         </div>
-        <button type="button" className="dp-x" aria-label="Close" onClick={d.closeProduct}>×</button>
+        <div className="acts">
+          <button type="button" className="dp-btn" onClick={exportProduct}>⤓ Export</button>
+          <button type="button" className="dp-btn pri" disabled={!(draftQty > 0)} onClick={addPoAll}>Add to PO draft · {n0(draftQty)}</button>
+          <button type="button" className="dp-x" aria-label="Close" onClick={d.closeProduct}>×</button>
+        </div>
+      </div>
+      <div className={`dp-pban ${row.gapDays > 0 || row.stock <= 0 ? 'bad' : row.overdue ? 'warn' : ''}`} data-testid="pp-banner">{banner}</div>
+      <div className="dp-p6" data-testid="pp-strip">
+        <div><div className="k">Stock</div><div className="v">{n0(prodStock)}</div><div className="h">sellable{admin && prodBlocked > 0 ? ` · blocked ${n0(prodBlocked)}` : ''}</div></div>
+        <div><div className="k">Inbound</div><div className="v">{n0(prodInbound)}</div><div className="h">open POs</div></div>
+        <div><div className="k">Cover</div><div className="v">{coverText(row)}</div><div className="h">at {method} {n1(row.rate)}/day</div></div>
+        <div><div className="k">Runs out</div><div className="v">{row.runsOutDate ? dateShort(row.runsOutDate) : '–'}</div><div className="h">{skuLabel(sku)}</div></div>
+        <div><div className="k">Order qty</div><div className="v">{n0(prodOrder)}</div><div className="h">now, whole product</div></div>
+        <div><div className="k">₹ lost in gap</div><div className={`v${prodGapLoss > 0 ? ' dp-bad' : ''}`}>{prodGapLoss > 0 ? inrShort(prodGapLoss) : '–'}</div><div className="h">{row.gapDays > 0 ? `${n0(row.gapDays)} day gap` : 'no gap'}</div></div>
       </div>
       {phone && <div className="m" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}><SourceChip source={p.source} /><Pill>{p.abc}{sku.xyz}</Pill><Pill color="#1f5a3d" bg="#e4f1e9">{p.lifecycle}</Pill><StatusPill status={p.status} /><span className="dp-mut" style={{ fontSize: 12 }}>first sale {firstSale ? dateShort(firstSale) : '–'} · lead {lt}d</span></div>}
 
       <section className="dp-card" aria-label="Weekly history">
-        <div className="dp-ct"><div><h3>Weekly units since first sale</h3><Info text={INFO2.dvChart + ' Hatched = no stock data.' + stockNote(summary, 'chart')} label="About the history chart" /></div></div>
-        <div className="dp-leg"><span><i style={{ background: '#5e9a78' }} />Units / week</span><span><i style={{ background: '#c9d6cf' }} />Weeks out of stock</span><span><i style={{ background: 'repeating-linear-gradient(45deg,#f7f9f8 0 2px,#d9dfdb 2px 3px)', border: '1px solid #d9dfdb' }} />No stock data</span><span><i style={{ background: '#e0a43a' }} />Forecast + range</span></div>
+        <div className="dp-ct"><div><h3>Weekly units since first sale</h3><Info text={INFO2.dvChart + ' Hatched = no stock data.' + stockNote(summary, 'chart')} label="About the history chart" /></div>
+          <div className="dp-leg"><span><i style={{ background: '#5e9a78' }} />Units / week</span><span><i style={{ background: '#c9d6cf' }} />Out of stock</span><span><i style={{ background: 'repeating-linear-gradient(45deg,#f7f9f8 0 2px,#d9dfdb 2px 3px)', border: '1px solid #d9dfdb' }} />No stock data</span><span><i style={{ background: '#e0a43a' }} />Forecast + range</span></div></div>
         {res.err ? <div className="dp-note">History could not be loaded: {res.err}</div> : <HistoryChart series={series} loading={loading} />}
       </section>
 
       {skus.length > 1 && <div className="dp-mut" style={{ fontSize: 12 }}>Rates and order maths below are for variant <select className="dp-sel" aria-label="Variant" value={sku.sku} onChange={e => setSelSku(e.target.value)}>{skus.map(s => <option key={s.sku} value={s.sku}>{skuLabel(s)}{s.notForSale ? ' (not for sale)' : ''}</option>)}</select>. The chart covers the whole product.</div>}
 
-      <div className="dp-rc">
+      <div className="dp-rc dp-rc5">
         <RateCard title="Now" v={n1(rc.now)} on={method === 'now'} info={INFO2.dvNow + stockNote(summary)} sub="last 30 in-stock days" />
         <RateCard title="Normal" v={n1(rc.normal)} on={method === 'normal'} info={INFO2.dvNormal + stockNote(summary)} sub="typical in-stock day, spikes trimmed" />
         <RateCard title="Best" v={n1(rc.best)} on={method === 'best'} info={INFO2.dvBest + stockNote(summary)} sub={<BestSub entry={sku} choice={ch} est={estW(sku, ch.window)} />} extra={<BestHead d={d} />} />
         <RateCard title="Forecast" v={n1(rc.forecast)} on={method === 'forecast'} info={INFO2.dvForecast} sub={`range ${n1(rc.forecastLow)}–${n1(rc.forecastHigh)}`} />
         <RateCard title="Custom" v={customSku ? n1(ch.custom.sku[sku.sku]) : customProd ? n1(row.rate) : '–'} on={customSku || customProd} info="Type your own average sale per day. Product = spread over its variants by sales share; this variant = this one only." sub={<><div className="dp-mut" style={{ fontSize: 10.5 }}>Product (all variants)</div><CustomRate d={d} scope="product" id={key} shown={p.rows.reduce((a, r) => a + (r.rate || 0), 0)} testid="panel-custom-product" /><div className="dp-mut" style={{ fontSize: 10.5, marginTop: 4 }}>This variant only</div><CustomRate d={d} scope="sku" id={sku.sku} shown={row.rate} testid="panel-custom-sku" /></>} />
-        <RateCard title="Planning" v={n1(row.rate)} on={false} info={INFO2.dvPlanning} sub={row.marketingPush ? <>used for ordering (marketing push{row.marketingOverridden ? ', overridden' : ''})<br /><MarketingTag row={row} month={mkMonth} /></> : row.rateCustom ? 'used for ordering (Custom (your rate))' : row.rateType === 'best' ? `used for ordering (Best ${row.rateWindow?.size ?? ch.window}-day${row.rateEst ? ', est. from product' : ''})` : `used for ordering (${method})`} />
       </div>
+      <div className="dp-pplan" data-testid="pp-planning">Planning at <b>{method} {n1(row.rate)}/day</b>{row.marketingPush ? ' (marketing push)' : row.rateCustom ? ' (your rate)' : ''}{ch.excludeSale ? ' · sale days excluded' : ''} · applies to <b>{customProd ? 'whole product' : 'this variant'}</b> for ordering</div>
       <section className="dp-card" aria-label="Growth">
         <div className="dp-ct"><div><h3>Growth vs last year</h3><Info text={`${INFO2.dvGrowth} Growth here is for the whole product (all variants added together), not for one variant. Like-for-like = the same SKUs sold in both years; total also counts new SKUs.`} label="About growth" /><span className="s">whole product · demand per in-stock day · last 30 days</span></div></div>
         <div className="dp-ml" style={{ flexWrap: 'wrap' }}><span><b>This product, all variants combined</b></span><GrowthPair gb={gbProd} info={false} /></div>
