@@ -350,6 +350,8 @@ export function orderNowLine(r, fmt = d => d, qty = null) {
   return `Order ${Math.round(n).toLocaleString('en-IN')} now${r.orderArrives ? ` (arrives ~${fmt(r.orderArrives)})` : ''}`
 }
 // Both actions of one Critical SKU, in order: [order line?, expedite line?]
+// Variants table action: where the What-if card's air-ship applies (there is a gap to cover) the action reads 'Order + air-ship N' (or 'Air-ship N' when no order is needed)
+export const airShipText = (r, air) => (air && air.units > 0 ? `${(r?.orderQty || 0) > 0 ? 'Order + air-ship' : 'Air-ship'} ${Math.round(air.units).toLocaleString('en-IN')}` : null)
 export const skuActions = (r, fmt, qty = null) => (r?.expedite ? [orderNowLine(r, fmt, qty), expediteLine(r, fmt)].filter(Boolean) : [])
 // Product level: the worst SKU (largest gap) and the number of POs to expedite. (largest gap) and the number of POs to expedite.
 export function productExpedite(rows, fmt) {
