@@ -84,8 +84,8 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const visibleRows = useMemo(() => (prods || []).flatMap(p => p.rows), [prods])
   const exportPo = () => exportCSV(poDraftRows(visibleRows, qtyEdits), `PO_draft_${d.today}.csv`)
   useRegisterExport(d, phone, 'planner', exportPo)
-  const assumedSkus = useMemo(() => summary.skus.filter(s => s.poAssumed), [summary]), assumedN = assumedSkus.length
-  const exportAssumed = () => exportCSV(poAssumedRows(assumedSkus), `PO_qty_assumed_${d.today}.csv`)
+  const assumedSkus = useMemo(() => summary.skus.filter(s => s.poAssumed || s.poConverted > 0), [summary]), assumedN = assumedSkus.filter(s => s.poAssumed).length
+  const exportAssumed = () => exportCSV(poAssumedRows(assumedSkus), `PO_lines_check_${d.today}.csv`)
   const exportSummary = () => exportCSV(poSummary(visibleRows, qtyEdits).map(g => ({ Source: g.source, Vendor: g.vendor, Lines: g.lines, Units: g.units })), `PO_summary_${d.today}.csv`)
   const copy = () => {
     const rows = poDraftRows(visibleRows, qtyEdits)
@@ -343,7 +343,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
         <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />
         <button type="button" className="dp-btn" onClick={copy}>Copy</button>
         <button type="button" className="dp-btn" onClick={exportSummary}>By source &amp; vendor</button>
-        {assumedN > 0 && <button type="button" className="dp-btn" onClick={exportAssumed} data-testid="po-assumed-export">PO qty assumed ({n0(assumedN)})</button>}
+        {assumedSkus.length > 0 && <button type="button" className="dp-btn" onClick={exportAssumed} data-testid="po-assumed-export">PO lines check ({n0(assumedN)} left out)</button>}
         <button type="button" className="dp-btn pri" onClick={exportPo}>⤓ PO draft CSV</button>
       </>}>
       <div className="dp-frow">

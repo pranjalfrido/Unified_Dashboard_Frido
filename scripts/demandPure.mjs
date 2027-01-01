@@ -493,12 +493,13 @@ export const applyFrozenBlock = (t, fb) => (fb ? { ...t, ...Object.fromEntries(S
 //   2) otherwise the plausibility rule against the SKU's 12-month units (all channels), limit = max(PO_RULE.absFloor, PO_RULE.salesMult x units12m):
 //        cartons x pack (from the PO item code) when plausible, else the typed pieces when plausible, else SUSPECT (left out of the open PO, listed for the buyer).
 // Every such line is reported (sku, PO, status, cartons, pack, pieces used, rule) and the SKU gets the "PO qty assumed - check" flag.
-export const CARTON_RULES = { master: 'Item-master carton size', cartons: 'Cartons x pack (plausible)', typed: 'Typed pieces (cartons x pack not plausible)', typedOnly: 'Typed pieces (no carton copy)', suspect: 'Left out (no plausible reading, or over 6 months of Normal demand / the largest past PO)' }
+export const CARTON_RULES = { master: 'Item-master carton size', cartons: 'Cartons x pack (plausible)', typed: 'Typed pieces (cartons x pack not plausible)', typedOnly: 'Typed pieces (no carton copy)', suspect: 'Left out (no plausible reading, or over the demand ceiling / the largest past PO)' }
 const plausibleQty = (q, units12m) => q > 0 && !isRoundPlaceholder(q) && q <= Math.max(PO_RULE.absFloor, PO_RULE.salesMult * (units12m || 0))
 // r20 (1 Jan 2027): a conversion that used a carton copy (cartons x pack, or typed pieces next to a disagreeing carton copy) is accepted only when
 // the pending quantity is <= 6 months of Normal demand AND <= the largest quantity ever received against ONE PO for that SKU (GRN history).
 // No past PO = cannot be verified = left out. Item-master carton size and plain-only lines are not tightened.
-export const CARTON_LIMIT = { monthsDays: 182 }
+// r22: ceiling = 12 months (Import) or 6 months (Domestic / In-house / blank) of max(Normal, Forecast)
+export const CARTON_LIMIT = { monthsDays: 182, monthsDaysImport: 365, dayPerMonth: 30.4375 }
 // r21: GRN quantities come in two units. A GRN line whose item code carries the _PO<n> pack suffix is already multiplied to pieces; a plain one is in the unit of the
 // PO line - cartons on a carton line. `received` (pieces + plain units as they came) and `plain` (the plain part) go in; out comes received in PIECES on the carton basis:
 // the plain part is multiplied by the pack when it does not exceed the cartons ordered (+10%: more than that cannot be cartons, so it is pieces already).
@@ -522,9 +523,11 @@ export function resolveCartonLine(c, units12m, masterPack = null, limits = null)
     else { rule = 'suspect'; reason = 'implausible' }
     if (limits && (rule === 'cartons' || rule === 'typed')) {
       const pend = Math.max(pieces - (rule === 'typed' ? (c.received || 0) : recvC), 0)
-      const cap6 = (limits.normal || 0) * CARTON_LIMIT.monthsDays, past = limits.maxPast || 0
+      const rate = Math.max(limits.normal || 0, limits.forecast || 0)
+      const cap = rate * (limits.import ? CARTON_LIMIT.monthsDaysImport : CARTON_LIMIT.monthsDays), past = limits.maxPast || 0
+      out.monthsOfDemand = rate > 0 ? Math.round(pend / (rate * CARTON_LIMIT.dayPerMonth) * 10) / 10 : null
       if (!(past > 0)) { rule = 'suspect'; reason = 'noPast' }
-      else if (pend > cap6) { rule = 'suspect'; reason = 'over6m' }
+      else if (pend > cap) { rule = 'suspect'; reason = 'overCeiling' }
       else if (pend > past) { rule = 'suspect'; reason = 'overPast' }
       if (rule === 'suspect') pieces = null
     }

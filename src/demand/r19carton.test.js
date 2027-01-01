@@ -76,7 +76,7 @@ describe('export + chip + planning', () => {
   it('the chip renders the wording the buyers asked for', () => {
     const el = document.createElement('div'); document.body.appendChild(el); const root = createRoot(el)
     act(() => root.render(h(PoAssumedBadge)))
-    expect(el.textContent).toContain('PO qty assumed — check'); expect(el.querySelector('[data-testid=po-assumed]')).toBeTruthy()
+    expect(el.textContent).toContain('PO line left out — check'); expect(el.querySelector('[data-testid=po-assumed]')).toBeTruthy()
     act(() => root.unmount()); el.remove()
   })
   it('planSku carries the flag to the plan row', () => {
@@ -94,7 +94,7 @@ describe('r20 tightened carton conversion (6 months of Normal AND the largest si
   })
   it('left out when over 6 months of Normal demand', () => {
     const r = resolveCartonLine(c({}), 10000, null, { normal: 10, maxPast: 5000 })   // 1,820 < 2,000
-    expect(r.rule).toBe('suspect'); expect(r.reason).toBe('over6m'); expect(r.counted).toBe(false); expect(r.pending).toBe(0)
+    expect(r.rule).toBe('suspect'); expect(r.reason).toBe('overCeiling'); expect(r.counted).toBe(false); expect(r.pending).toBe(0)
   })
   it('left out when over the largest single past PO', () => {
     const r = resolveCartonLine(c({}), 10000, null, { normal: 50, maxPast: 1500 })
@@ -111,7 +111,7 @@ describe('r20 tightened carton conversion (6 months of Normal AND the largest si
   })
   it('the export names the reason a line was left out', async () => {
     const { poAssumedRows } = await import('./exports.js')
-    const rows = poAssumedRows([{ sku: 'S1', name: 'P', poAssumedLines: [{ po: 'PO1', status: 'APPROVED', cartons: 100, pack: 20, pieces: null, rule: 'suspect', reason: 'over6m', counted: false }] }])
-    expect(rows[0]['Rule used']).toMatch(/6 months of Normal/)
+    const rows = poAssumedRows([{ sku: 'S1', name: 'P', poAssumedLines: [{ po: 'PO1', status: 'APPROVED', cartons: 100, pack: 20, pieces: null, rule: 'suspect', reason: 'overCeiling', counted: false }] }])
+    expect(rows[0]['Rule used']).toMatch(/demand ceiling/)
   })
 })

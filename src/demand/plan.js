@@ -238,7 +238,7 @@ function compute(sku, controls, today, mk = null, summary = null) {
     overdue: gap > 0 && orderQty > 0,
     gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
     unitCost, asp, forecastRate: fc,
-    gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0, poAssumed: !!sku.poAssumed,
+    gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0, poAssumed: !!sku.poAssumed, poConverted: num(sku.poConverted) ?? 0,
     shortUntilInbound, expedite, orderArrives: addDays(today, Math.round(lt)), blockedStock: num(sku.blockedStock) ?? 0,
     inboundGapDays, inboundEtaAssumed: inboundEtaDays != null && !sku.openPoEta, inboundEtaUsed: inboundEtaDays != null ? addDays(today, inboundEtaDays) : null,
     gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,

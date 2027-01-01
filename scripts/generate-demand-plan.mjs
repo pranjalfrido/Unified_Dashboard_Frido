@@ -410,14 +410,15 @@ async function main() {
   const cartonK = new Map()
   for (const c of incoming.unclearLines) { const k = resolve(c.k); (cartonK.get(k) || cartonK.set(k, []).get(k)).push(c) }
   const cartonCache = new Map()
-  const cartonFor = (k, normal) => {
-    const key = k + '|' + Math.round((normal || 0) * 100)
+  const cartonFor = (k, normal, forecast = 0) => {
+    const isImport = normalizeSource(item.get(k)?.source) === 'Import'
+    const key = k + '|' + Math.round((normal || 0) * 100) + '|' + Math.round((forecast || 0) * 100)
     const hit = cartonCache.get(key); if (hit) return hit
     const out = { live: [], draft: [], reports: [] }
     const u12 = Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)
     for (const c of cartonK.get(k) || []) {
-      const res = resolveCartonLine(c, u12, masterPack.get(k) || null, { normal, maxPast: maxPastK.get(k) || 0 })
-      out.reports.push({ po: c.po, status: c.status, live: c.live, cartons: c.cartons, pack: res.pack, typed: c.typed, received: res.receivedPieces ?? c.received, pieces: res.pieces, rule: res.rule, reason: res.reason || null, pending: res.pending, counted: res.counted && c.live })
+      const res = resolveCartonLine(c, u12, masterPack.get(k) || null, { normal, forecast, import: isImport, maxPast: maxPastK.get(k) || 0 })
+      out.reports.push({ po: c.po, status: c.status, live: c.live, cartons: c.cartons, pack: res.pack, typed: c.typed, received: res.receivedPieces ?? c.received, pieces: res.pieces, rule: res.rule, reason: res.reason || null, pending: res.pending, monthsOfDemand: res.monthsOfDemand ?? null, counted: res.counted && c.live })
       if (!res.counted || !(res.pending > 0)) continue
       if (c.live) out.live.push({ po: c.po, qty: res.pending, eta: c.eta, vendor: c.vendor, status: c.status, ordered: res.pieces, received: res.receivedPieces ?? c.received, created: c.created, assumed: res.rule })
       else out.draft.push({ po: c.po, status: 'CREATED', ordered: res.pieces, received: res.receivedPieces ?? c.received, pending: res.pending, created: c.created, eta: c.eta })
@@ -425,14 +426,14 @@ async function main() {
     cartonCache.set(key, out); return out
   }
   const normalProxy = k => Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0) / 365
-  const poLinesAll = (k, normal) => [...(poLinesK.get(k) || []), ...cartonFor(k, normal).live]
-  const nAssumed = [...cartonK.keys()].filter(k => cartonFor(k, normalProxy(k)).reports.some(l => l.live)).length
-  if (incoming.unclear) warnings.push(`Open PO: ${incoming.unclear} carton PO lines with unclear units were read by rule (item-master carton size, else plausibility vs 12-month sales); ${nAssumed} SKUs carry the "PO qty assumed - check" flag`)
+  const poLinesAll = (k, normal, forecast = 0) => [...(poLinesK.get(k) || []), ...cartonFor(k, normal, forecast).live]
+  const nAssumed = [...cartonK.keys()].filter(k => cartonFor(k, normalProxy(k), normalProxy(k)).reports.some(l => l.live && !l.counted)).length
+  if (incoming.unclear) warnings.push(`Open PO: ${incoming.unclear} carton PO lines with unclear units were read by rule (item-master carton size, else plausibility vs 12-month sales, a demand ceiling of 12 months Import / 6 months other and the largest past PO); ${nAssumed} SKUs have a line left out ("PO line left out - check")`)
 
   // ---- population ----
   const recent365 = nDays - 365
   const pop = []
-  const hasOpenPo = k => splitPoLines(poLinesAll(k, normalProxy(k)), Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)).openPo > 0   // valid lines only (placeholder quantities do not keep a SKU)
+  const hasOpenPo = k => splitPoLines(poLinesAll(k, normalProxy(k), normalProxy(k)), Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)).openPo > 0   // valid lines only (placeholder quantities do not keep a SKU)
   for (const [k, r] of skus) {
     const it = item.get(k); if (!it || it.is_bundle) continue
     if (/COUP|DFA/.test(k)) continue
@@ -683,7 +684,7 @@ async function main() {
     // cost
     const g = grnK.get(k), p = poK.get(k)
     const units12m = Object.values(r.ch365).reduce((x, y) => x + y, 0)
-    const cf = cartonFor(k, norm90), poLinesNow = poLinesAll(k, norm90)
+    const cf = cartonFor(k, norm90, forecast), poLinesNow = poLinesAll(k, norm90, forecast)
     const poSplit = poLines.length ? splitPoLines(poLinesNow, units12m) : { openPo: p?.open_qty || 0, openPoEta: p?.eta || null, openPoRaw: p?.open_qty || 0, openPoSuspectQty: 0, openPoSuspect: false, suspect: [] }
     let unitCost = null, costFrom = null
     if (rateCardK.get(k)?.cogs > 0) { unitCost = rateCardK.get(k).cogs; costFrom = 'rate-card' }
@@ -707,7 +708,7 @@ async function main() {
       size, colour, sizeKnown, attrFrom, vendor: p?.vendor || null, carton: packOf(sn.code || it.sku), moq: null,
       lt: ltOk ? it.lead_time : R.defaultLeadTime[srcForDef], ltFrom: ltOk ? 'master' : 'default',
       stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, openPoLines: poLinesNow.filter(l => +l.qty > 0).map(l => ({ po: l.po, status: l.status || 'APPROVED', ordered: l.ordered ?? null, received: l.received ?? null, pending: l.qty, created: l.created || null, eta: l.eta || null, counted: !isSuspectPoQty(+l.qty, units12m) })),
-      poAssumed: cf.reports.some(l => l.live), poAssumedLines: cf.reports.filter(l => l.live).map(l => ({ ...l, live: undefined })), draftPo: [...(draftK.get(k) || []), ...cf.draft].reduce((a, l) => a + l.pending, 0), draftPoLines: [...(draftK.get(k) || []), ...cf.draft], notInStockTable: !stockNow.has(k), backlog: Math.round(backlog), stockByWh: sn.wh,
+      poAssumed: cf.reports.some(l => l.live && !l.counted), poLeftOut: cf.reports.some(l => l.live && !l.counted), poConverted: cf.reports.filter(l => l.live && l.counted && (l.rule === 'cartons' || l.rule === 'master')).length, poAssumedLines: cf.reports.filter(l => l.live).map(l => ({ ...l, live: undefined })), draftPo: [...(draftK.get(k) || []), ...cf.draft].reduce((a, l) => a + l.pending, 0), draftPoLines: [...(draftK.get(k) || []), ...cf.draft], notInStockTable: !stockNow.has(k), backlog: Math.round(backlog), stockByWh: sn.wh,
       channels90: r.ch90,
       rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
       best, bestW, bestWx, bestEst, bestEstW, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),

@@ -49,7 +49,7 @@ function mk(o) {
     push: o.push === undefined ? { x: 1.5, from: 'default', daysOn: 0, daysOff: 0, threshold: null, adPerDay: null } : o.push,
     lastPush: o.lastPush === undefined ? (o.lastAdPush === null ? null : { start: '2026-10-01', end: '2026-10-15', adSpend: 80000, x: null }) : o.lastPush,   // x null = push window found but not measured (r9: a measured lastPush.x beats every estimate, so the default fixtures keep none)
     notForSale: !!o.notForSale,
-    poAssumed: !!o.poAssumed, poAssumedLines: o.poAssumedLines || [], openPoSuspect: !!o.openPoSuspect, openPoRaw: o.openPoRaw ?? (o.openPo ?? 0), openPoSuspectQty: o.openPoSuspectQty ?? 0, openPoEta: o.openPoEta ?? null,
+    poAssumed: !!o.poAssumed, poConverted: o.poConverted ?? 0, poAssumedLines: o.poAssumedLines || [], openPoSuspect: !!o.openPoSuspect, openPoRaw: o.openPoRaw ?? (o.openPo ?? 0), openPoSuspectQty: o.openPoSuspectQty ?? 0, openPoEta: o.openPoEta ?? null,
     costEstimate: o.costEstimate === undefined ? (unitCost == null ? null : false) : o.costEstimate, costNote: o.costNote ?? null,
     sizeKnown: o.sizeKnown === undefined ? !!o.size : o.sizeKnown,
     slowDead: o.slowDead ?? null, lastSaleDays: o.lastSaleDays ?? 1, doi: o.doi ?? (normal ? Math.round((o.stock ?? 0) / normal) : null),

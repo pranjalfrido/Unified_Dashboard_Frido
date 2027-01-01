@@ -35,7 +35,7 @@ describe('resolveCartonLine uses received in pieces', () => {
   })
   it('without the conversion the same line would look like 3,960 pending and be left out', () => {
     const r = resolveCartonLine(c({ received: 40, recPlain: 0 }), 100000, null, { normal: 1, maxPast: 5000 })
-    expect(r.counted).toBe(false); expect(r.reason).toBe('over6m')
+    expect(r.counted).toBe(false); expect(r.reason).toBe('overCeiling')
   })
   it('typed reading keeps received as it came', () => {
     const r = resolveCartonLine(c({ cartons: 90000, pack: 100, typed: 3000, received: 1000, recPlain: 1000 }), 100000, null, { normal: 50, maxPast: 5000 })
