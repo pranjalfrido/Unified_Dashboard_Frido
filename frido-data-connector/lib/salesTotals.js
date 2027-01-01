@@ -101,6 +101,47 @@ export function gridAnswer({ metric, scope, range, grid }) {
   return { ok: true, text: out.join('\n'), value: v, start, end };
 }
 
+// ── cause 1 (NAVAI_AGENT2, 1 Jan 2027): ASP / AOV per channel for any range from the daily grid ──────────────────────────────
+// The snapshot has ASP / AOV only for the page's own window, so "D2C ASP 25–31 Dec" went to the agent, which hedged "not
+// available" 2 runs in 3. Same definitions as the page: ASP = gross (incl. GST) ÷ units with coupon / free-gift (COUP / DFA)
+// units left out (api/bq.js asp_qty); AOV = gross ÷ orders. Not from the grid (declined, the agent answers): all-channels ASP
+// (the page's six-channel scope needs Amazon Seller Central apart from Vendor Central), all-channels AOV (the headline is
+// D2C + Amazon SC), Amazon (grid rows mix SC and VC) and channels whose units stand in for orders (AOV).
+export const GRID_RATIO_METRICS = new Set(['asp', 'aov']);
+const RATIO_LABEL = { asp: 'Average selling price (ASP)', aov: 'Average order value (AOV)' };
+export function gridRatioScopeReason(metric, scope) {
+  if (!GRID_RATIO_METRICS.has(metric)) return `${metric} is not a grid ratio`;
+  if (scope === 'all' || scope === 'amazon') return `${metric} for ${scope} needs the page (scope not in the daily grid)`;
+  if (metric === 'aov' && !ORDER_SCOPES.has(scope)) return `aov for ${scope} needs the page (units count as orders there)`;
+  return null;
+}
+export function gridRatioAnswer({ metric, scope, range, grid }) {
+  const bad = gridRatioScopeReason(metric, scope);
+  if (bad) return { ok: false, reason: bad };
+  if (!grid?.days || !grid.end) return { ok: false, reason: 'sales grid not ready' };
+  if (!range?.start || !range?.end) return { ok: false, reason: 'no date range' };
+  const notes = [];
+  const end = range.end > grid.end ? grid.end : range.end;
+  if (range.end > grid.end) notes.push(`Counted to ${rangeLabel(end, end)} (yesterday): today's sales are not in the daily data until tomorrow.`);
+  const start = range.start < GRID_START ? GRID_START : range.start;
+  if (range.start < GRID_START) notes.push(`The daily data starts ${rangeLabel(GRID_START, GRID_START)}; earlier days are not included.`);
+  if (start > end) return { ok: false, reason: 'range is after the latest day in the grid' };
+  const s = sumRange(grid, scope, start, end);
+  if (metric === 'asp' && !s.aspKnown) return { ok: false, reason: 'asp: grid has no ASP units (built before 1 Jan 2027)' };
+  const where = CHANNEL_LABEL[scope] || scope;
+  const source = `Overview / Sales · data to ${rangeLabel(grid.end, grid.end)}`;
+  const den = metric === 'asp' ? s.aspUnits : s.orders;
+  if (!s.daysWithData || !(den > 0)) return { ok: true, empty: true, text: `**No sales recorded** for ${where} in ${rangeLabel(start, end)}, so there is no ${metric.toUpperCase()} for it.\n\nSource: ${source}.` };
+  const v = s.rev / den;
+  const lateFrom = addDay(grid.end, -2);
+  if (end >= lateFrom && LATE_POSTING.has(scope)) notes.push(`${where} posts the latest 2–3 days late: those days may still change.`);
+  const how = metric === 'asp'
+    ? `= ${formatRupees(s.rev)} gross (incl. GST) ÷ ${indian(den)} units (coupon / free-gift units left out${s.units !== den ? `; ${indian(s.units)} units in all` : ''}).`
+    : `= ${formatRupees(s.rev)} gross (incl. GST) ÷ ${indian(den)} orders (an order is counted on its order date).`;
+  const out = [`**${formatRupees(v)}** · ${RATIO_LABEL[metric]} · ${where} · ${rangeLabel(start, end)}`, '', how, ...notes, '', `Source: ${source}.`];
+  return { ok: true, text: out.join('\n'), value: v, start, end };
+}
+
 // ── item B9: yesterday / today — name the channels whose data has not posted yet (24 Dec 2026) ──
 // A channel that sells most days (≥ 5 of the 7 days before, ≥ ₹10 K a day on average) but shows nothing — or under 15% of
 // its usual level — on one of the latest 2 days has not posted that day yet (15–60% on a completed day: partly posted, E3) (marketplace feeds post late). Instead of a

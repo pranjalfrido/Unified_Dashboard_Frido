@@ -8,7 +8,8 @@ import { formatRupees } from './format.js';
 import { istTime } from './dates.js';
 import { METRICS, CHANNEL_LABEL, entryKey, maxAgeHours } from './snapshot.js';
 import { normalizeForLane } from './questionNormalize.js';
-import { gridAnswer, drrText, GRID_METRICS, notPostedChannels, notPostedNote, isRecentDay, salesCompareLine } from './salesTotals.js';
+import { gridAnswer, gridRatioAnswer, gridRatioScopeReason, GRID_RATIO_METRICS, drrText, GRID_METRICS, notPostedChannels, notPostedNote, isRecentDay, salesCompareLine } from './salesTotals.js';
+import { agent2On } from './agent2.js';
 import { sumRange } from './salesGrid.js';
 import { criticalLowAnswer } from './inventoryProducts.js';
 import { logisticsAction, ACTION_METRICS } from './logisticsAction.js';
@@ -327,6 +328,14 @@ function fastAnswerCore(snap, text, { now = new Date(), grid = null } = {}) {
     if (!grid) return { ok: false, needsGrid: true, reason: `${why} (needs the sales grid)`, metric, scope, range };
     const g = gridAnswer({ metric, scope, range, grid });
     return g.ok ? { ok: true, text: withGridAsOf(g.text, grid), metric, scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true, ...(entry ? { staleFallback: why } : {}) } : { ok: false, reason: entry ? `${why}; grid: ${g.reason}` : g.reason, metric, scope, range };
+  }
+  // cause 1 (NAVAI_AGENT2): ASP / AOV per channel for a range the snapshot lacks (or a stale one) from the daily grid
+  if (agent2On() && range && GRID_RATIO_METRICS.has(metric) && !q.breakdown && (!entry || age?.stale) && !gridRatioScopeReason(metric, scope)) {
+    const why = entry ? `stale: ${entry.source} is ${age.h.toFixed(1)} h old (limit ${age.limit} h)` : `not in snapshot: ${key}`;
+    if (!grid) return { ok: false, needsGrid: true, reason: `${why} (needs the sales grid)`, metric, scope, range };
+    const g = gridRatioAnswer({ metric, scope, range, grid });
+    if (g.ok) return { ok: true, text: withGridAsOf(g.text, grid), metric, scope, range, entry: { source: 'sales-grid', asOf: grid.builtAt }, key: `${key}|grid`, grid: true, ...(entry ? { staleFallback: why } : {}) };
+    if (!entry) return { ok: false, reason: `${why}; grid: ${g.reason}`, metric, scope, range };
   }
   if (!entry && range && metric === 'total_ad_spend' && scope === 'all' && snap.adsDaily && !q.breakdown?.match?.(/^(?:category|product|sku)$/)) {
     const a = adsRangeAnswer(snap, range, norm.text, now);

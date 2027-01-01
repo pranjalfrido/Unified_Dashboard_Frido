@@ -21,7 +21,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 export function gridSql(start, end) {
   if (!ISO.test(start) || !ISO.test(end)) throw new Error('gridSql: dates must be YYYY-MM-DD');
   const base = SALES_BASE_SQL.replaceAll('__START__', start).replaceAll('__END__', end);
-  return `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, Channel, SubChannel, ROUND(SUM(SellingPrice_Inc_GST),2) AS rev, ROUND(SUM(SellingPrice_Exc_GST),2) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS units FROM q WHERE NOT (SubChannel = 'Amazon Vendor Central' AND Order_Status = 'Return') GROUP BY 1,2,3`;
+  return `WITH q AS (${base}) SELECT CAST(OrderDate AS STRING) AS date, Channel, SubChannel, ROUND(SUM(SellingPrice_Inc_GST),2) AS rev, ROUND(SUM(SellingPrice_Exc_GST),2) AS exc_rev, COUNT(DISTINCT OrderId) AS orders, SUM(ItemQty) AS units, SUM(CASE WHEN UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%COUP%' AND UPPER(COALESCE(MasterSKU,'')) NOT LIKE '%DFA%' THEN ItemQty ELSE 0 END) AS asp_units FROM q WHERE NOT (SubChannel = 'Amazon Vendor Central' AND Order_Status = 'Return') GROUP BY 1,2,3`;
 }
 
 // Channel / sub-channel of a row → the fast lane's scope id (lib/snapshot.js CHANNEL_LABEL). Unknown channels count in 'all' only.
@@ -42,8 +42,10 @@ export function buildGrid(rows, { builtAt = new Date().toISOString(), start = GR
     if (!ISO.test(d)) continue;
     const s = scopeOfRow(r.Channel, r.SubChannel);
     let m = days.get(d); if (!m) { m = new Map(); days.set(d, m); }
+    // x[4] = ASP units (coupon / free-gift COUP / DFA SKUs left out, the Sales page's asp_qty); absent on rows built before 1 Jan 2027
     const x = m.get(s) || [0, 0, 0, 0];
     x[0] += Number(r.rev) || 0; x[1] += Number(r.exc_rev) || 0; x[2] += Number(r.orders) || 0; x[3] += Number(r.units) || 0;
+    if (r.asp_units == null) x.noAsp = true; else x[4] = (x[4] || 0) + (Number(r.asp_units) || 0);
     m.set(s, x);
     if (!last || d > last) last = d;
     if (!first || d < first) first = d;
@@ -53,7 +55,7 @@ export function buildGrid(rows, { builtAt = new Date().toISOString(), start = GR
 
 // Sum of [start, end] for a scope ('all' = every channel). Days outside the grid are reported, never guessed.
 export function sumRange(grid, scope, start, end) {
-  const out = { rev: 0, exc: 0, orders: 0, units: 0, daysWithData: 0, start, end, coveredStart: null, coveredEnd: null };
+  const out = { rev: 0, exc: 0, orders: 0, units: 0, aspUnits: 0, aspKnown: true, daysWithData: 0, start, end, coveredStart: null, coveredEnd: null };
   if (!grid?.days) return out;
   const lo = start < grid.start ? grid.start : start;
   const hi = end > grid.end ? grid.end : end;
@@ -65,6 +67,7 @@ export function sumRange(grid, scope, start, end) {
     for (const [s, x] of m) {
       if (scope !== 'all' && s !== scope) continue;
       out.rev += x[0]; out.exc += x[1]; out.orders += x[2]; out.units += x[3]; any = true;
+      if (x.length > 4 && !x.noAsp) out.aspUnits += x[4]; else out.aspKnown = false;
     }
     if (any) out.daysWithData++;
   }
