@@ -35,8 +35,8 @@ describe('who stops receiving push alerts keyed to an umbrella-looking key (sing
   it('overview (Overall revenue drop): the overview:* section keys, which are chips inside the Overview page, not a way to open it', () => {
     expect(lost('overview').sort()).toEqual(['overview:ads', 'overview:customers', 'overview:inventory', 'overview:logistics', 'overview:sales', 'overview:targets'])
   })
-  it('logistics (Performance): the Cost Analytics keys, which open Cost, not Performance', () => {
-    expect(lost('logistics').sort()).toEqual(['logistics:cost:all', 'logistics:cost:b2b', 'logistics:cost:b2c', 'logistics:cost:tpl'])
+  it('logistics (Performance): the Cost Analytics keys and Courier Allocation, which open other pages, not Performance', () => {
+    expect(lost('logistics').sort()).toEqual(['logistics:cost:all', 'logistics:cost:b2b', 'logistics:cost:b2c', 'logistics:cost:tpl', 'logistics:courier-alloc'])
   })
   it('customer (Customer Intelligence): Customer Support and Agent Activity keys', () => {
     expect(lost('customer').sort()).toEqual(['customer:agent-activity', 'customer:support'])

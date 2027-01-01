@@ -6,7 +6,7 @@ import { buildNavModel } from './navModel.js'
 
 const base = (tabs, extra = {}) => buildNavModel({
   allowedTabs: tabs, canProductCost: false, page: 'overview', invTab: 'health', pnlSub: null,
-  access: { sales: t => t.some(x => x.startsWith('sales')), ads: t => t.some(x => x.startsWith('ads')), pnl: t => t.some(x => x.startsWith('pnl')), cost: t => t.includes('logistics:cost'), docs: () => false, inward: () => false, inventory: t => t.includes('inventory') },
+  access: { sales: t => t.some(x => x.startsWith('sales')), ads: t => t.some(x => x.startsWith('ads')), pnl: t => t.some(x => x.startsWith('pnl')), cost: t => t.includes('logistics:cost'), courierAlloc: t => t.includes('logistics:courier-alloc'), docs: () => false, inward: () => false, inventory: t => t.includes('inventory') },
   pnlPagesFor: () => [], go: { setPage() {}, setInvTab() {}, pnlSub() {} }, defaults: { sales: 'all', pnl: 'all', ads: null }, ...extra,
 })
 const ids = g => g.flatMap(x => x.items.map(i => i.id))
@@ -31,7 +31,7 @@ describe('nav model', () => {
     expect(ids(g)).toEqual(['overview', 'inventory', 'feedback']); expect(g.map(x => x.label)).toEqual(['Analyse', 'Operate', 'Workspace'])
   })
   it('null tabs (admin) sees everything allowed by the access helpers', () => {
-    expect(ids(base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, docs: () => true, inward: () => true, inventory: () => true } }))).toContain('documents')
+    expect(ids(base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, courierAlloc: () => true, docs: () => true, inward: () => true, inventory: () => true } }))).toContain('documents')
   })
   it('marks the active page', () => {
     expect(base(['overview'])[0].items[0].active).toBe(true)
@@ -39,7 +39,7 @@ describe('nav model', () => {
 })
 
 describe('nav model: Inventory sub-items', () => {
-  const subsOf = (inward, extra = {}) => base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, docs: () => false, inward: () => inward, inventory: () => true }, ...extra })
+  const subsOf = (inward, extra = {}) => base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, courierAlloc: () => true, docs: () => false, inward: () => inward, inventory: () => true }, ...extra })
     .flatMap(x => x.items).find(i => i.id === 'inventory').subs
   it('lists Incoming after Inward for people with Inward access, linking to /inventory/incoming', () => {
     const subs = subsOf(true)
@@ -50,7 +50,7 @@ describe('nav model: Inventory sub-items', () => {
     expect(subsOf(false).map(s => s.id)).toEqual(['health', 'sales'])
   })
   it('lists Demand planning last, only with the inventory:demand key', () => {
-    const withDemand = d => base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, docs: () => false, inward: () => true, inventory: () => true, demand: () => d } }).flatMap(x => x.items).find(i => i.id === 'inventory').subs
+    const withDemand = d => base(null, { access: { sales: () => true, ads: () => true, pnl: () => true, cost: () => true, courierAlloc: () => true, docs: () => false, inward: () => true, inventory: () => true, demand: () => d } }).flatMap(x => x.items).find(i => i.id === 'inventory').subs
     expect(withDemand(true).map(s => s.id)).toEqual(['health', 'sales', 'inward', 'incoming', 'demand'])
     expect(withDemand(true).find(s => s.id === 'demand').href).toBe('/inventory/demand')
     expect(withDemand(false).map(s => s.id)).not.toContain('demand')
