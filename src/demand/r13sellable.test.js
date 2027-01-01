@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { splitProductRate, knownCalendar, stockStatus } from '../../scripts/demandPure.mjs'
 
-const src = readFileSync(new URL('../../scripts/generate-demand-plan.mjs', import.meta.url), 'utf8')
+const src = readFileSync(new URL('../../scripts/generate-demand-plan.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n')   // CRLF checkouts (Windows) would otherwise run the SQL slice on into the next query
 const sqlOf = name => { const i = src.indexOf(`const ${name} =`); return src.slice(i, src.indexOf('`\n', src.indexOf('`', i) + 1)) }
 
 describe('r13 sellable stock for demand', () => {
