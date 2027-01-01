@@ -233,6 +233,20 @@ const SQL_POLINES = [
   ["MAX(IF(is_carton AND NOT is_suffix_copy, order_qty * pack, NULL)) AS ordered_cartons,", "MAX(IF(is_carton AND NOT is_suffix_copy, order_qty * pack, NULL)) AS ordered_cartons,\n    MAX(IF(is_carton AND NOT is_suffix_copy, order_qty, NULL)) AS cartons_n, MAX(IF(is_carton AND NOT is_suffix_copy, pack, NULL)) AS pack_n,"],
   ["l.ordered_plain AS op, l.ordered_cartons AS oc_pcs,", "l.ordered_plain AS op, l.ordered_cartons AS oc_pcs, l.cartons_n AS cn, l.pack_n AS pk,"],
 ].reduce((q, [a, b]) => sqlSwap(q, a, b), INCOMING_SQL)
+// r20: the largest quantity ever received against ONE PO for a SKU (GRN history since GRN_FLOOR): the "largest single past PO" ceiling for accepting a carton conversion
+const SQL_POHIST = INCOMING_SQL.slice(0, INCOMING_SQL.indexOf('line AS (')) + `
+hist AS (
+  SELECT REGEXP_REPLACE(REGEXP_REPLACE(TRIM(g.POCode), r'^\\.+|\\.+$', ''), r'([-_]RTD)?(-[0-9]{1,2})?$', '') AS base_po, m.product_code AS sku,
+    SUM(SAFE_CAST(g.QuantityReceived AS FLOAT64) * COALESCE(SAFE_CAST(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1)) AS received
+  FROM ${'`frido-429506.production.unicommerce_grn_refined`'} g
+  JOIN skumap s ON s.productid = TRIM(REGEXP_REPLACE(REGEXP_REPLACE(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?[0-9]+$', ''), r'[-_]RAW$', ''))
+  JOIN master m ON m.product_code = s.masterskucode
+  WHERE SAFE.PARSE_DATE('%Y-%m-%d', SUBSTR(g.GRNDate, 1, 10)) >= DATE '2025-04-01'
+    AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(g.GRNInvoiceNo AS STRING), '')), r'WRONG')
+    AND g.POCode IS NOT NULL
+  GROUP BY 1, 2
+)
+SELECT UPPER(REGEXP_REPLACE(sku, r'[\\s_]+', '')) AS k, MAX(received) AS max_po, COUNT(*) AS n_po FROM hist WHERE received > 0 GROUP BY 1`
 const SQL_DIM = `SELECT norm_sku_ AS k, cogs, size, colour FROM (SELECT REGEXP_REPLACE(UPPER(TRIM(sku_code)), r'[\\s_]+', '') norm_sku_, SAFE_CAST(cogs AS FLOAT64) cogs, NULLIF(TRIM(sku_size),'') size, NULLIF(TRIM(sku_color),'') colour FROM \`${PROJECT}.production.dim_product\`)`
 const SQL_ADS = asof => `SELECT LOWER(TRIM(product_name)) pn, CAST(report_date AS STRING) d, SUM(spend) spend FROM \`${PROJECT}.production.fact_all_platform_ads_report\`
   WHERE report_date >= DATE_SUB('${asof}', INTERVAL 800 DAY) AND report_date <= '${asof}' AND spend > 0 AND product_name IS NOT NULL AND product_name NOT LIKE '%,%' AND LOWER(TRIM(product_name)) != 'all' GROUP BY 1, 2`
@@ -267,7 +281,7 @@ async function main() {
     // estimates only: use today as the end date for the remaining dry runs
     const asof = iso(Date.now() - DAY)
     await runQuery('items', SQL_ITEMS); await runQuery('map', SQL_MAP); await runQuery('sales', SQL_SALES(asof)); await runQuery('stock_page_r13', SQL_STOCK_PAGE(asof)); await runQuery('stock_days', SQL_STOCK_DAYS(asof)); await runQuery('stock_qty_r13', SQL_STOCK_QTY(asof))
-    await runQuery('stock_now_r13', SQL_NOW(asof)); await runQuery('putaway_r10', SQL_PUTAWAY(asof)); await runQuery('grn_r11', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines_r11', SQL_POLINES); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
+    await runQuery('stock_now_r13', SQL_NOW(asof)); await runQuery('putaway_r10', SQL_PUTAWAY(asof)); await runQuery('grn_r11', SQL_GRN); await runQuery('po', SQL_PO); await runQuery('po_lines_r11', SQL_POLINES); await runQuery('po_hist_r20', SQL_POHIST); await runQuery('dim', SQL_DIM); await runQuery('ads', SQL_ADS(asof)); await runQuery('shopify', SQL_SHOPIFY)
     { const { buildQuery } = await import('../api/_bq.js'); await runQuery('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asof))) }
     log(`DRY total ${(bytesTotal / 1e9).toFixed(3)} GB (cap 8 GB)`); return
   }
@@ -281,7 +295,7 @@ async function main() {
     runQuery('items', SQL_ITEMS), runQuery('map', SQL_MAP), runQuery('sales', SQL_SALES(asOf)), runQuery('stock_page_r13', SQL_STOCK_PAGE(asOf)), runQuery('stock_days', SQL_STOCK_DAYS(asOf)), runQuery('stock_now_r13', SQL_NOW(stockMax)), runQuery('putaway_r10', SQL_PUTAWAY(stockMax)), runQuery('stock_qty_r13', SQL_STOCK_QTY(asOf)),
   ])
   const { buildQuery } = await import('../api/_bq.js')
-  const [grn, po, poLines, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn_r11', SQL_GRN), soft('po', SQL_PO), soft('po_lines_r11', SQL_POLINES), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
+  const [grn, po, poLines, poHist, dim, adsRows, shop, salesPage] = await Promise.all([soft('grn_r11', SQL_GRN), soft('po', SQL_PO), soft('po_lines_r11', SQL_POLINES), soft('po_hist_r20', SQL_POHIST), soft('dim', SQL_DIM), soft('ads', SQL_ADS(asOf)), soft('shopify', SQL_SHOPIFY), soft('salespage', SQL_SALESPAGE(buildQuery, yoyWindows(asOf)))])
   log(`BigQuery total ${(bytesTotal / 1e9).toFixed(3)} GB`)
 
   // ---- reference data ----
@@ -377,23 +391,35 @@ async function main() {
   // item-master carton size: a master code <SKU>_PO<n> (the master has almost none: checked 31 Dec 2026, 2 codes, neither a carton of a sold SKU)
   const masterPack = new Map()
   for (const it of item.values()) { const m = /^(.+?)[-_]PO[-_]?(\d+)$/i.exec(it.sku || ''); if (m && +m[2] > 0) masterPack.set(resolve(normKey(m[1])), +m[2]) }
-  const poAssumedK = new Map()   // sku key -> [line reports]
-  for (const c of incoming.unclearLines) {
-    const k = resolve(c.k), u12 = Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)
-    const res = resolveCartonLine(c, u12, masterPack.get(k) || null)
-    ;(poAssumedK.get(k) || poAssumedK.set(k, []).get(k)).push({ po: c.po, status: c.status, live: c.live, cartons: c.cartons, pack: res.pack, typed: c.typed, received: c.received, pieces: res.pieces, rule: res.rule, pending: res.pending, counted: res.counted && c.live })
-    if (!res.counted || !(res.pending > 0)) continue
-    const line = { po: c.po, qty: res.pending, eta: c.eta, vendor: c.vendor, status: c.status, ordered: res.pieces, received: c.received, created: c.created, assumed: res.rule }
-    if (c.live) (poLinesK.get(k) || poLinesK.set(k, []).get(k)).push(line)
-    else (draftK.get(k) || draftK.set(k, []).get(k)).push({ po: c.po, status: 'CREATED', ordered: res.pieces, received: c.received, pending: res.pending, created: c.created, eta: c.eta })
+  // r20: the carton conversion needs the SKU's Normal rate, known only while its plan row is built. cartonFor(k, normal) resolves the unclear
+  // lines of one SKU against that rate (population uses units12m/365 as a stand-in: a SKU with no sales has 0 either way).
+  const maxPastK = new Map(); for (const r of poHist) { const k = resolve(r.k); maxPastK.set(k, Math.max(maxPastK.get(k) || 0, +r.max_po || 0)) }
+  const cartonK = new Map()
+  for (const c of incoming.unclearLines) { const k = resolve(c.k); (cartonK.get(k) || cartonK.set(k, []).get(k)).push(c) }
+  const cartonCache = new Map()
+  const cartonFor = (k, normal) => {
+    const key = k + '|' + Math.round((normal || 0) * 100)
+    const hit = cartonCache.get(key); if (hit) return hit
+    const out = { live: [], draft: [], reports: [] }
+    const u12 = Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)
+    for (const c of cartonK.get(k) || []) {
+      const res = resolveCartonLine(c, u12, masterPack.get(k) || null, { normal, maxPast: maxPastK.get(k) || 0 })
+      out.reports.push({ po: c.po, status: c.status, live: c.live, cartons: c.cartons, pack: res.pack, typed: c.typed, received: c.received, pieces: res.pieces, rule: res.rule, reason: res.reason || null, pending: res.pending, counted: res.counted && c.live })
+      if (!res.counted || !(res.pending > 0)) continue
+      if (c.live) out.live.push({ po: c.po, qty: res.pending, eta: c.eta, vendor: c.vendor, status: c.status, ordered: res.pieces, received: c.received, created: c.created, assumed: res.rule })
+      else out.draft.push({ po: c.po, status: 'CREATED', ordered: res.pieces, received: c.received, pending: res.pending, created: c.created, eta: c.eta })
+    }
+    cartonCache.set(key, out); return out
   }
-  const nAssumed = [...poAssumedK.values()].filter(a => a.some(l => l.live)).length
+  const normalProxy = k => Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0) / 365
+  const poLinesAll = (k, normal) => [...(poLinesK.get(k) || []), ...cartonFor(k, normal).live]
+  const nAssumed = [...cartonK.keys()].filter(k => cartonFor(k, normalProxy(k)).reports.some(l => l.live)).length
   if (incoming.unclear) warnings.push(`Open PO: ${incoming.unclear} carton PO lines with unclear units were read by rule (item-master carton size, else plausibility vs 12-month sales); ${nAssumed} SKUs carry the "PO qty assumed - check" flag`)
 
   // ---- population ----
   const recent365 = nDays - 365
   const pop = []
-  const hasOpenPo = k => splitPoLines(poLinesK.get(k), Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)).openPo > 0   // valid lines only (placeholder quantities do not keep a SKU)
+  const hasOpenPo = k => splitPoLines(poLinesAll(k, normalProxy(k)), Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)).openPo > 0   // valid lines only (placeholder quantities do not keep a SKU)
   for (const [k, r] of skus) {
     const it = item.get(k); if (!it || it.is_bundle) continue
     if (/COUP|DFA/.test(k)) continue
@@ -404,7 +430,7 @@ async function main() {
     pop.push(k)
   }
   // r11: SKUs with an open PO but no sales and no stock row at all are still planned (stock 0, flagged notInStockTable)
-  for (const k of poLinesK.keys()) if (!skus.has(k) && item.has(k) && !item.get(k).is_bundle && !/COUP|DFA/.test(k) && hasOpenPo(k)) { rec(k); pop.push(k) }
+  for (const k of new Set([...poLinesK.keys(), ...cartonK.keys()])) if (!skus.has(k) && item.has(k) && !item.get(k).is_bundle && !/COUP|DFA/.test(k) && hasOpenPo(k)) { rec(k); pop.push(k) }
   for (const [k, sn] of stockNow) if (!skus.has(k) && item.has(k) && !item.get(k).is_bundle && sn.stock > 0 && !/COUP|DFA/.test(k)) { rec(k); pop.push(k) }
   { const inPop = new Set(pop); const skipped = [...skus].filter(([k, r]) => !inPop.has(k) && Object.values(r.ch90).some(v => v > 0)); const noItem = skipped.filter(([k]) => !item.has(k)).length, bund = skipped.filter(([k]) => item.get(k)?.is_bundle).length
     if (skipped.length) warnings.push(`${skipped.length} SKU codes sold in the last 90 days are not planned (${bund} bundles / combos - components are planned instead, ${noItem} not in the item master, ${skipped.length - bund - noItem} coupon / DFA codes)`) }
@@ -644,7 +670,8 @@ async function main() {
     // cost
     const g = grnK.get(k), p = poK.get(k)
     const units12m = Object.values(r.ch365).reduce((x, y) => x + y, 0)
-    const poSplit = poLines.length ? splitPoLines(poLinesK.get(k), units12m) : { openPo: p?.open_qty || 0, openPoEta: p?.eta || null, openPoRaw: p?.open_qty || 0, openPoSuspectQty: 0, openPoSuspect: false, suspect: [] }
+    const cf = cartonFor(k, norm90), poLinesNow = poLinesAll(k, norm90)
+    const poSplit = poLines.length ? splitPoLines(poLinesNow, units12m) : { openPo: p?.open_qty || 0, openPoEta: p?.eta || null, openPoRaw: p?.open_qty || 0, openPoSuspectQty: 0, openPoSuspect: false, suspect: [] }
     let unitCost = null, costFrom = null
     if (rateCardK.get(k)?.cogs > 0) { unitCost = rateCardK.get(k).cogs; costFrom = 'rate-card' }
     else if (dm?.cogs > 0) { unitCost = dm.cogs; costFrom = 'dim_product' }
@@ -666,8 +693,8 @@ async function main() {
       sku: it.sku, _k: k, product: productKey, name: it.name, category, subCategory, source,
       size, colour, sizeKnown, attrFrom, vendor: p?.vendor || null, carton: packOf(sn.code || it.sku), moq: null,
       lt: ltOk ? it.lead_time : R.defaultLeadTime[srcForDef], ltFrom: ltOk ? 'master' : 'default',
-      stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, openPoLines: (poLinesK.get(k) || []).filter(l => +l.qty > 0).map(l => ({ po: l.po, status: l.status || 'APPROVED', ordered: l.ordered ?? null, received: l.received ?? null, pending: l.qty, created: l.created || null, eta: l.eta || null, counted: !isSuspectPoQty(+l.qty, units12m) })),
-      poAssumed: (poAssumedK.get(k) || []).some(l => l.live), poAssumedLines: (poAssumedK.get(k) || []).filter(l => l.live).map(l => ({ ...l, live: undefined })), draftPo: (draftK.get(k) || []).reduce((a, l) => a + l.pending, 0), draftPoLines: draftK.get(k) || [], notInStockTable: !stockNow.has(k), backlog: Math.round(backlog), stockByWh: sn.wh,
+      stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, openPoLines: poLinesNow.filter(l => +l.qty > 0).map(l => ({ po: l.po, status: l.status || 'APPROVED', ordered: l.ordered ?? null, received: l.received ?? null, pending: l.qty, created: l.created || null, eta: l.eta || null, counted: !isSuspectPoQty(+l.qty, units12m) })),
+      poAssumed: cf.reports.some(l => l.live), poAssumedLines: cf.reports.filter(l => l.live).map(l => ({ ...l, live: undefined })), draftPo: [...(draftK.get(k) || []), ...cf.draft].reduce((a, l) => a + l.pending, 0), draftPoLines: [...(draftK.get(k) || []), ...cf.draft], notInStockTable: !stockNow.has(k), backlog: Math.round(backlog), stockByWh: sn.wh,
       channels90: r.ch90,
       rates: { now: r2(now30), normal: r2(norm90), best: r2(bestRate), forecast: r2(forecast), forecastLow: r2(forecast * (1 - spread)), forecastHigh: r2(forecast * (1 + spread)) },
       best, bestW, bestWx, bestEst, bestEstW, sigma: r2(sig), abc: 'C', xyz, rev12m: Math.round(rev12), lifecycle, why, trend: r4(trendRaw), yoy30: r4(yoy30), yoyQ: r4(yoyQ),

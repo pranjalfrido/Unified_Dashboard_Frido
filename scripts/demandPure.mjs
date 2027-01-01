@@ -493,20 +493,32 @@ export const applyFrozenBlock = (t, fb) => (fb ? { ...t, ...Object.fromEntries(S
 //   2) otherwise the plausibility rule against the SKU's 12-month units (all channels), limit = max(PO_RULE.absFloor, PO_RULE.salesMult x units12m):
 //        cartons x pack (from the PO item code) when plausible, else the typed pieces when plausible, else SUSPECT (left out of the open PO, listed for the buyer).
 // Every such line is reported (sku, PO, status, cartons, pack, pieces used, rule) and the SKU gets the "PO qty assumed - check" flag.
-export const CARTON_RULES = { master: 'Item-master carton size', cartons: 'Cartons x pack (plausible)', typed: 'Typed pieces (cartons x pack not plausible)', typedOnly: 'Typed pieces (no carton copy)', suspect: 'Left out (no plausible reading)' }
+export const CARTON_RULES = { master: 'Item-master carton size', cartons: 'Cartons x pack (plausible)', typed: 'Typed pieces (cartons x pack not plausible)', typedOnly: 'Typed pieces (no carton copy)', suspect: 'Left out (no plausible reading, or over 6 months of Normal demand / the largest past PO)' }
 const plausibleQty = (q, units12m) => q > 0 && !isRoundPlaceholder(q) && q <= Math.max(PO_RULE.absFloor, PO_RULE.salesMult * (units12m || 0))
-export function resolveCartonLine(c, units12m, masterPack = null) {
+// r20 (1 Jan 2027): a conversion that used a carton copy (cartons x pack, or typed pieces next to a disagreeing carton copy) is accepted only when
+// the pending quantity is <= 6 months of Normal demand AND <= the largest quantity ever received against ONE PO for that SKU (GRN history).
+// No past PO = cannot be verified = left out. Item-master carton size and plain-only lines are not tightened.
+export const CARTON_LIMIT = { monthsDays: 182 }
+export function resolveCartonLine(c, units12m, masterPack = null, limits = null) {
   const out = { po: c.po, status: c.status, cartons: c.cartons, pack: c.pack, typed: c.typed, received: c.received }
   const mp = masterPack > 0 ? masterPack : null
-  let pieces = null, rule = null
+  let pieces = null, rule = null, reason = null
   if (mp && c.cartons > 0) { pieces = c.cartons * mp; rule = 'master'; out.pack = mp }
   else {
     const cp = c.cartons > 0 && c.pack > 0 ? c.cartons * c.pack : null
     if (plausibleQty(cp, units12m)) { pieces = cp; rule = 'cartons' }
     else if (plausibleQty(c.typed, units12m)) { pieces = c.typed; rule = cp ? 'typed' : 'typedOnly' }
-    else rule = 'suspect'
+    else { rule = 'suspect'; reason = 'implausible' }
+    if (limits && (rule === 'cartons' || rule === 'typed')) {
+      const pend = Math.max(pieces - (c.received || 0), 0)
+      const cap6 = (limits.normal || 0) * CARTON_LIMIT.monthsDays, past = limits.maxPast || 0
+      if (!(past > 0)) { rule = 'suspect'; reason = 'noPast' }
+      else if (pend > cap6) { rule = 'suspect'; reason = 'over6m' }
+      else if (pend > past) { rule = 'suspect'; reason = 'overPast' }
+      if (rule === 'suspect') pieces = null
+    }
   }
   const counted = rule !== 'suspect'
   const pending = counted ? Math.max(pieces - (c.received || 0), 0) : 0
-  return { ...out, pieces: counted ? pieces : null, rule, ruleLabel: CARTON_RULES[rule], counted, pending, ordered: counted ? pieces : null }
+  return { ...out, pieces: counted ? pieces : null, rule, reason, ruleLabel: CARTON_RULES[rule], counted, pending, ordered: counted ? pieces : null }
 }

@@ -11,7 +11,7 @@ import { productGrowthOf } from '../trends.js'
 const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
 import { KPI_INFO } from './infoText.js'
-import { CARTON_RULE_TEXT } from '../exports.js'
+import { ruleText } from '../exports.js'
 import { BestHead, CustomRate, BestSub } from './rateUi.jsx'
 import { resolveSkuRate, defaultChoice, estW } from '../rateChoice.js'
 import { matchSearch, searchActive } from '../search.js'
@@ -231,7 +231,7 @@ function Body({ d, p, phone }) {
           <div className="dp-ml"><span>+ safety stock ({row.abc} class{row.safetyFloorApplied ? ', floor applied' : ''}, {n0(row.safetyDays)} days)</span><b>+ {n0(safetyLine)}</b></div>
           <div className="dp-ml"><span>+ sold while out of stock, not yet shipped (inferred)</span><b>+ {n0(row.backlog)}</b></div>
           <div className="dp-ml"><span>− stock {n0(row.stock)} + putaway {n0(row.putaway)} + open POs {n0(row.openPo)}{row.poSuspect && suspectQty != null ? ` (PO line of ${n0(suspectQty)} left out)` : ''}</span><b>− {n0(avail)}</b></div>
-          {row.poAssumed && <div className="dp-ml" data-testid="po-assumed-note"><span><span className="dp-cst" style={{ color: '#8a5a00', background: '#fff4d6' }}>PO qty assumed — check</span><Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /> {(sku.poAssumedLines || []).map(l => `${l.po}: ${l.cartons ? n0(l.cartons) + ' cartons × ' + (l.pack || '?') + ' = ' : ''}${l.pieces != null ? n0(l.pieces) + ' pcs' : 'left out'} (${CARTON_RULE_TEXT[l.rule] || l.rule})`).join('; ')}</span><b>{n0((sku.poAssumedLines || []).reduce((a, l) => a + (l.counted ? l.pending : 0), 0))}</b></div>}
+          {row.poAssumed && <div className="dp-ml" data-testid="po-assumed-note"><span><span className="dp-cst" style={{ color: '#8a5a00', background: '#fff4d6' }}>PO qty assumed — check</span><Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /> {(sku.poAssumedLines || []).map(l => `${l.po}: ${l.cartons ? n0(l.cartons) + ' cartons × ' + (l.pack || '?') + ' = ' : ''}${l.pieces != null ? n0(l.pieces) + ' pcs' : 'left out'} (${ruleText(l)})`).join('; ')}</span><b>{n0((sku.poAssumedLines || []).reduce((a, l) => a + (l.counted ? l.pending : 0), 0))}</b></div>}
           {row.poSuspect && <div className="dp-ml"><span><span className="dp-cst" style={{ color: '#b5483b', background: '#fbeceb' }}>PO quantity looks wrong</span><Info text={INFO2.dvPoSuspect} label="About the PO quantity check" /> the open PO line is not counted as available</span><b>{suspectQty != null ? n0(suspectQty) : '–'}</b></div>}
           <div className="dp-ml tot"><span>Order now{row.carton ? ` (carton of ${row.carton})` : ''}</span><b>{n0(row.orderQty)}{cost && row.orderCost != null ? <> · {inrShort(row.orderCost)}{row.costEstimate && <CostTag row={row} />}</> : cost && noCost ? <> · <CostTag row={row} /></> : ''}</b></div>
           <div className="dp-ml"><span>Stock-out gap if ordered today<Info text={INFO2.dvGap} /></span><b className={row.gapDays > 0 ? 'dp-bad' : ''}>{row.gapDays > 0 ? `${n0(row.gapDays)} days` : 'none'}</b></div>

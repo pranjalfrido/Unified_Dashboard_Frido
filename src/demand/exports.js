@@ -71,11 +71,13 @@ export function slowDeadRows(rollup, { withClearance = false } = {}) {
 
 // r19: carton PO lines whose unit was unclear (read by rule): one row per line, for buyers to confirm. rows = summary SKUs (poAssumedLines per SKU). No cost or margin.
 export const CARTON_RULE_TEXT = { master: 'Item-master carton size', cartons: 'Cartons x pack (plausible vs 12-month sales)', typed: 'Typed pieces (cartons x pack not plausible)', typedOnly: 'Typed pieces (no carton copy)', suspect: 'Left out (no plausible reading)' }
+export const CARTON_REASON_TEXT = { implausible: 'no plausible reading vs 12-month sales', over6m: 'more than 6 months of Normal demand', overPast: 'more than the largest single past PO', noPast: 'no past PO received to check against' }
+export const ruleText = l => (l.rule === 'suspect' && l.reason && CARTON_REASON_TEXT[l.reason] ? `Left out: ${CARTON_REASON_TEXT[l.reason]}` : (CARTON_RULE_TEXT[l.rule] || l.rule))
 export function poAssumedRows(rows) {
   const out = []
   for (const r of rows || []) for (const l of r.poAssumedLines || []) out.push({
     SKU: r.sku, Product: r.name || r.product || '', 'PO code': l.po, Status: l.status, Cartons: l.cartons ?? '', 'Pack size': l.pack ?? '', 'Typed pieces': l.typed ?? '',
-    'Pieces used': l.pieces ?? '(left out)', 'Received (pcs)': l.received ?? 0, 'Pending counted (pcs)': l.counted ? l.pending : 0, 'Rule used': CARTON_RULE_TEXT[l.rule] || l.rule,
+    'Pieces used': l.pieces ?? '(left out)', 'Received (pcs)': l.received ?? 0, 'Pending counted (pcs)': l.counted ? l.pending : 0, 'Rule used': ruleText(l),
   })
   return out.sort((a, b) => String(a.SKU).localeCompare(String(b.SKU)) || String(a['PO code']).localeCompare(String(b['PO code'])))
 }

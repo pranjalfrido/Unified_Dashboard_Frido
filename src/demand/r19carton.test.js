@@ -85,3 +85,33 @@ describe('export + chip + planning', () => {
     expect(planSku({ ...base, poAssumed: false }, defaultControls(), TODAY, S).poAssumed).toBe(false)
   })
 })
+
+describe('r20 tightened carton conversion (6 months of Normal AND the largest single past PO)', () => {
+  const c = o => ({ po: 'PO1', status: 'APPROVED', cartons: 100, pack: 20, typed: null, received: 0, ...o })   // 2,000 pcs
+  it('accepted when pending <= 6 months of Normal and <= the largest past PO', () => {
+    const r = resolveCartonLine(c({}), 10000, null, { normal: 15, maxPast: 2500 })   // 6 months = 2,730
+    expect(r.rule).toBe('cartons'); expect(r.pending).toBe(2000)
+  })
+  it('left out when over 6 months of Normal demand', () => {
+    const r = resolveCartonLine(c({}), 10000, null, { normal: 10, maxPast: 5000 })   // 1,820 < 2,000
+    expect(r.rule).toBe('suspect'); expect(r.reason).toBe('over6m'); expect(r.counted).toBe(false); expect(r.pending).toBe(0)
+  })
+  it('left out when over the largest single past PO', () => {
+    const r = resolveCartonLine(c({}), 10000, null, { normal: 50, maxPast: 1500 })
+    expect(r.reason).toBe('overPast')
+  })
+  it('no past PO = cannot be verified = left out', () => {
+    const r = resolveCartonLine(c({}), 10000, null, { normal: 50, maxPast: 0 })
+    expect(r.reason).toBe('noPast')
+  })
+  it('received is taken off before the check; item-master size and plain-only lines are not tightened', () => {
+    expect(resolveCartonLine(c({ received: 1000 }), 10000, null, { normal: 6, maxPast: 1500 }).rule).toBe('cartons')   // pending 1,000 <= 1,092 and <= 1,500
+    expect(resolveCartonLine(c({}), 10000, 20, { normal: 0, maxPast: 0 }).rule).toBe('master')
+    expect(resolveCartonLine(c({ cartons: null, pack: null, typed: 300 }), 1000, null, { normal: 0, maxPast: 0 }).rule).toBe('typedOnly')
+  })
+  it('the export names the reason a line was left out', async () => {
+    const { poAssumedRows } = await import('./exports.js')
+    const rows = poAssumedRows([{ sku: 'S1', name: 'P', poAssumedLines: [{ po: 'PO1', status: 'APPROVED', cartons: 100, pack: 20, pieces: null, rule: 'suspect', reason: 'over6m', counted: false }] }])
+    expect(rows[0]['Rule used']).toMatch(/6 months of Normal/)
+  })
+})
