@@ -236,7 +236,7 @@ export function incomingPoLines(rows, normKey = x => x) {
         unclear++
         // r19 (31 Dec 2026): unclear carton lines are no longer dropped here; they go to unclearLines and resolveCartonLine() decides (needs the SKU's 12-month units)
         const rec = Math.round(+r.r || 0), live = !(r.oc != null && !(+r.oc > 0)), n = +r.cn, pk = +r.pk
-        if (r.s) unclearLines.push({ k: normKey(r.s), po: r.po, status: live ? (r.st || 'APPROVED') : 'CREATED', live, cartons: n > 0 ? n : null, pack: pk > 0 ? pk : null, typed: plain > 0 ? plain : null, cartonPcs: cartons > 0 ? cartons : null, received: rec, eta: (live ? r.eta : (r.eta_d || r.eta)) || null, vendor: r.v || null, created: r.rd || null })
+        if (r.s) unclearLines.push({ k: normKey(r.s), po: r.po, status: live ? (r.st || 'APPROVED') : 'CREATED', live, cartons: n > 0 ? n : null, pack: pk > 0 ? pk : null, typed: plain > 0 ? plain : null, cartonPcs: cartons > 0 ? cartons : null, received: rec, recPlain: Math.round(+r.rp || 0), eta: (live ? r.eta : (r.eta_d || r.eta)) || null, vendor: r.v || null, created: r.rd || null })
         continue
       }
     }
@@ -499,10 +499,21 @@ const plausibleQty = (q, units12m) => q > 0 && !isRoundPlaceholder(q) && q <= Ma
 // the pending quantity is <= 6 months of Normal demand AND <= the largest quantity ever received against ONE PO for that SKU (GRN history).
 // No past PO = cannot be verified = left out. Item-master carton size and plain-only lines are not tightened.
 export const CARTON_LIMIT = { monthsDays: 182 }
+// r21: GRN quantities come in two units. A GRN line whose item code carries the _PO<n> pack suffix is already multiplied to pieces; a plain one is in the unit of the
+// PO line - cartons on a carton line. `received` (pieces + plain units as they came) and `plain` (the plain part) go in; out comes received in PIECES on the carton basis:
+// the plain part is multiplied by the pack when it does not exceed the cartons ordered (+10%: more than that cannot be cartons, so it is pieces already).
+export const RECEIVED_CARTON_TOL = 0.1
+export function receivedPieces(received, plain, cartons, pack) {
+  const r = +received || 0, pl = +plain || 0
+  if (!(pack > 1) || !(pl > 0) || !(cartons > 0) || pl > cartons * (1 + RECEIVED_CARTON_TOL)) return r
+  return r + pl * (pack - 1)
+}
 export function resolveCartonLine(c, units12m, masterPack = null, limits = null) {
   const out = { po: c.po, status: c.status, cartons: c.cartons, pack: c.pack, typed: c.typed, received: c.received }
   const mp = masterPack > 0 ? masterPack : null
   let pieces = null, rule = null, reason = null
+  // received on the basis of the cartons reading (pieces): see receivedPieces; the typed reading keeps received as it came
+  const recvC = receivedPieces(c.received, c.recPlain, c.cartons, mp || c.pack)
   if (mp && c.cartons > 0) { pieces = c.cartons * mp; rule = 'master'; out.pack = mp }
   else {
     const cp = c.cartons > 0 && c.pack > 0 ? c.cartons * c.pack : null
@@ -510,7 +521,7 @@ export function resolveCartonLine(c, units12m, masterPack = null, limits = null)
     else if (plausibleQty(c.typed, units12m)) { pieces = c.typed; rule = cp ? 'typed' : 'typedOnly' }
     else { rule = 'suspect'; reason = 'implausible' }
     if (limits && (rule === 'cartons' || rule === 'typed')) {
-      const pend = Math.max(pieces - (c.received || 0), 0)
+      const pend = Math.max(pieces - (rule === 'typed' ? (c.received || 0) : recvC), 0)
       const cap6 = (limits.normal || 0) * CARTON_LIMIT.monthsDays, past = limits.maxPast || 0
       if (!(past > 0)) { rule = 'suspect'; reason = 'noPast' }
       else if (pend > cap6) { rule = 'suspect'; reason = 'over6m' }
@@ -519,6 +530,8 @@ export function resolveCartonLine(c, units12m, masterPack = null, limits = null)
     }
   }
   const counted = rule !== 'suspect'
-  const pending = counted ? Math.max(pieces - (c.received || 0), 0) : 0
+  const recvUsed = rule === 'cartons' || rule === 'master' ? recvC : (c.received || 0)
+  const pending = counted ? Math.max(pieces - recvUsed, 0) : 0
+  out.receivedPieces = recvUsed
   return { ...out, pieces: counted ? pieces : null, rule, reason, ruleLabel: CARTON_RULES[rule], counted, pending, ordered: counted ? pieces : null }
 }

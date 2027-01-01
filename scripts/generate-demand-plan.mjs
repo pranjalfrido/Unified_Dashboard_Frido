@@ -231,13 +231,21 @@ const SQL_POLINES = [
   ["l.copies AS cp, l.open_copies AS oc", "l.copies AS cp, l.open_copies AS oc, l.live_st AS st, CAST(l.eta_draft AS STRING) AS eta_d"],
   // r19: cartons ordered and the pack size (from the PO item code _PO<n>) as separate columns, for the carton-line rule
   ["MAX(IF(is_carton AND NOT is_suffix_copy, order_qty * pack, NULL)) AS ordered_cartons,", "MAX(IF(is_carton AND NOT is_suffix_copy, order_qty * pack, NULL)) AS ordered_cartons,\n    MAX(IF(is_carton AND NOT is_suffix_copy, order_qty, NULL)) AS cartons_n, MAX(IF(is_carton AND NOT is_suffix_copy, pack, NULL)) AS pack_n,"],
+  // r21: the part of received that came in on GRN lines WITHOUT the _PO<n> pack suffix (plain units: cartons for a carton line, see receivedPieces in demandPure.mjs)
+  ["        * COALESCE(SAFE_CAST(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1)) AS received,", "        * COALESCE(SAFE_CAST(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1)) AS received,\n    SUM(IF(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') IS NULL, SAFE_CAST(g.QuantityReceived AS FLOAT64), 0)) AS received_plain,"],
+  ["IFNULL(g.received, 0) AS r,", "IFNULL(g.received, 0) AS r, IFNULL(g.received_plain, 0) AS rp,"],
   ["l.ordered_plain AS op, l.ordered_cartons AS oc_pcs,", "l.ordered_plain AS op, l.ordered_cartons AS oc_pcs, l.cartons_n AS cn, l.pack_n AS pk,"],
 ].reduce((q, [a, b]) => sqlSwap(q, a, b), INCOMING_SQL)
 // r20: the largest quantity ever received against ONE PO for a SKU (GRN history since GRN_FLOOR): the "largest single past PO" ceiling for accepting a carton conversion
 const SQL_POHIST = INCOMING_SQL.slice(0, INCOMING_SQL.indexOf('line AS (')) + `
-hist AS (
+po_unit AS (
+  SELECT base_po, sku, MAX(IF(is_carton AND NOT is_suffix_copy, order_qty, NULL)) AS cartons_n, MAX(IF(is_carton AND NOT is_suffix_copy, pack, NULL)) AS pack_n
+  FROM pr WHERE sku IS NOT NULL GROUP BY 1, 2
+),
+hist0 AS (
   SELECT REGEXP_REPLACE(REGEXP_REPLACE(TRIM(g.POCode), r'^\\.+|\\.+$', ''), r'([-_]RTD)?(-[0-9]{1,2})?$', '') AS base_po, m.product_code AS sku,
-    SUM(SAFE_CAST(g.QuantityReceived AS FLOAT64) * COALESCE(SAFE_CAST(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64), 1)) AS received
+    SUM(IF(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') IS NULL, 0, SAFE_CAST(g.QuantityReceived AS FLOAT64) * SAFE_CAST(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') AS INT64))) AS recv_suffixed,
+    SUM(IF(REGEXP_EXTRACT(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?([0-9]+)$') IS NULL, SAFE_CAST(g.QuantityReceived AS FLOAT64), 0)) AS recv_plain
   FROM ${'`frido-429506.production.unicommerce_grn_refined`'} g
   JOIN skumap s ON s.productid = TRIM(REGEXP_REPLACE(REGEXP_REPLACE(g.ItemSkuCode, r'[-_]RAW[-_]?PO[-_]?[0-9]+$', ''), r'[-_]RAW$', ''))
   JOIN master m ON m.product_code = s.masterskucode
@@ -245,6 +253,11 @@ hist AS (
     AND NOT REGEXP_CONTAINS(UPPER(IFNULL(CAST(g.GRNInvoiceNo AS STRING), '')), r'WRONG')
     AND g.POCode IS NOT NULL
   GROUP BY 1, 2
+),
+-- r21: plain GRN units on a carton PO line are cartons when they do not exceed the cartons ordered (+10%): convert them to pieces on the line's own pack, so the past-PO ceiling is in pieces like the pending quantity (same rule as receivedPieces in demandPure.mjs)
+hist AS (
+  SELECT h.base_po, h.sku, h.recv_suffixed + h.recv_plain * IF(u.pack_n > 1 AND h.recv_plain > 0 AND h.recv_plain <= 1.1 * u.cartons_n, u.pack_n, 1) AS received
+  FROM hist0 h LEFT JOIN po_unit u USING (base_po, sku)
 )
 SELECT UPPER(REGEXP_REPLACE(sku, r'[\\s_]+', '')) AS k, MAX(received) AS max_po, COUNT(*) AS n_po FROM hist WHERE received > 0 GROUP BY 1`
 const SQL_DIM = `SELECT norm_sku_ AS k, cogs, size, colour FROM (SELECT REGEXP_REPLACE(UPPER(TRIM(sku_code)), r'[\\s_]+', '') norm_sku_, SAFE_CAST(cogs AS FLOAT64) cogs, NULLIF(TRIM(sku_size),'') size, NULLIF(TRIM(sku_color),'') colour FROM \`${PROJECT}.production.dim_product\`)`
@@ -404,10 +417,10 @@ async function main() {
     const u12 = Object.values(skus.get(k)?.ch365 || {}).reduce((x, y) => x + y, 0)
     for (const c of cartonK.get(k) || []) {
       const res = resolveCartonLine(c, u12, masterPack.get(k) || null, { normal, maxPast: maxPastK.get(k) || 0 })
-      out.reports.push({ po: c.po, status: c.status, live: c.live, cartons: c.cartons, pack: res.pack, typed: c.typed, received: c.received, pieces: res.pieces, rule: res.rule, reason: res.reason || null, pending: res.pending, counted: res.counted && c.live })
+      out.reports.push({ po: c.po, status: c.status, live: c.live, cartons: c.cartons, pack: res.pack, typed: c.typed, received: res.receivedPieces ?? c.received, pieces: res.pieces, rule: res.rule, reason: res.reason || null, pending: res.pending, counted: res.counted && c.live })
       if (!res.counted || !(res.pending > 0)) continue
-      if (c.live) out.live.push({ po: c.po, qty: res.pending, eta: c.eta, vendor: c.vendor, status: c.status, ordered: res.pieces, received: c.received, created: c.created, assumed: res.rule })
-      else out.draft.push({ po: c.po, status: 'CREATED', ordered: res.pieces, received: c.received, pending: res.pending, created: c.created, eta: c.eta })
+      if (c.live) out.live.push({ po: c.po, qty: res.pending, eta: c.eta, vendor: c.vendor, status: c.status, ordered: res.pieces, received: res.receivedPieces ?? c.received, created: c.created, assumed: res.rule })
+      else out.draft.push({ po: c.po, status: 'CREATED', ordered: res.pieces, received: res.receivedPieces ?? c.received, pending: res.pending, created: c.created, eta: c.eta })
     }
     cartonCache.set(key, out); return out
   }
