@@ -19,6 +19,8 @@ const ORDERS = [
   ord({ line: 4, pi_number: "PI-200", supplier_order_no: "9", supplier_name: "Shenzhen Rest Ltd", sku: "FR-TNP-CB1", product_description: "Neck pillow", order_qty: "1000", rate_usd: "1.1" }),
 ];
 const n = async (db, t, where = "true") => Number((await db.query(`SELECT count(*) n FROM public.${t} WHERE ${where}`)).rows[0].n);
+// Two-digit year in India time, the same clock the engine uses (import_orders_today()).
+const istYY = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "2-digit" }).format(new Date());
 const history = async (db) => (await db.query("SELECT * FROM public.import_orders_history ORDER BY id")).rows;
 const orderRow = async (db, q) => (await call.orderRows(db, U, q, null, 500)).rows;
 const shipRow = async (db, q) => (await call.shipmentRows(db, U, q, null, 500)).rows;
@@ -299,7 +301,19 @@ describe("section 12 checks", () => {
     expect(r.summary.errors).toBe(1);
   });
 
-  it("PI actions: payment, hold, close; next FSH id (FSH26042 after FSH26041)", async () => {
+  it("next FSH id starts a new series on a year boundary (India time)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-31T17:00:00Z")); // 22:30 IST on 31 Dec 2026
+      expect(await call.nextShipmentId(db, U)).toBe("FSH26001");
+      vi.setSystemTime(new Date("2026-12-31T18:45:00Z")); // 00:15 IST on 1 Jan 2027
+      expect(await call.nextShipmentId(db, U)).toBe("FSH27001");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("PI actions: payment, hold, close; next FSH id (FSH<yy>001 when none, then +1)", async () => {
     await call.orders(db, U, ORDERS, { source: "upload" });
     await call.piAction(db, U, ["PI-100"], "payment", { payment_status: "Advance Paid", advance_amount_usd: 500, advance_payment_date: "2026-11-10" });
     expect((await orderRow(db, "PI-100"))[0]).toMatchObject({ payment_status: "Advance Paid" });
@@ -308,7 +322,7 @@ describe("section 12 checks", () => {
     await call.piAction(db, U, ["PI-100"], "close", {});
     const closed = await orderRow(db, "PI-100");
     expect(closed.every((r) => r.line_state === "Closed" && Number(r.pending_qty) === 0)).toBe(true);
-    expect(await call.nextShipmentId(db, U)).toBe("FSH26001"); // FSH + year + running number
+    expect(await call.nextShipmentId(db, U)).toBe(`FSH${istYY()}001`); // FSH + year (India time) + running number
     await call.shipments(db, U, [shp({ line: 2, shipment_id: "FSH26041", link_pi_number: "PI-200", sku: "FR-TNP-CB1", supplier_name: "Shenzhen Rest Ltd" })], { source: "grid" });
     expect(await call.nextShipmentId(db, U)).toBe("FSH26042");
   });
