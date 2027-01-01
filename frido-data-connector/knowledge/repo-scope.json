@@ -65,6 +65,8 @@
     "src/config/demandSaleWindows.js",
     "scripts/generate-demand-plan.mjs",
     "scripts/demandPure.mjs",
+    "src/productSource.js",
+    "scripts/generate-sales-alloc-cache.mjs",
     "docs/demand/**",
     "api/data/demand/*"
   ],
