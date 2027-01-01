@@ -11,7 +11,7 @@ import { writeFileSync, readFileSync } from 'fs';
 const [mode, a, b, out] = process.argv.slice(2);
 const TABS = [['shopify', 'D2C'], ['amazon', 'Amazon'], ['ebo', 'EBO'], ['offline', 'Offline']];
 const KPI = ['gross', 'net', 'returnRev', 'units', 'cogs', 'cogsPct', 'gm', 'gmPct', 'snd', 'sndPct', 'cm1', 'cm1Pct', 'spend', 'spendPct', 'roas', 'cm2', 'cm2Pct'];
-const ROW = ['gross', 'net', 'units', 'returnPct', 'cogsPct', 'gmPct', 'sndPct', 'cm1', 'cm1Pct', 'spend', 'roas', 'cm2', 'cm2Pct'];
+const ROW = ['gross', 'net', 'units', 'asp', 'returnPct', 'cogsPct', 'gmPct', 'sndPct', 'cm1', 'cm1Pct', 'spend', 'roas', 'cm2', 'cm2Pct'];
 
 if (mode === 'snapshot') {
   await import('./fixtures/pnl-offline.mjs');
@@ -36,7 +36,7 @@ if (mode === 'snapshot') {
 if (mode !== 'diff') { console.error('usage: snapshot <out.json> | diff <old.json> <new.json> [out.md]'); process.exit(2); }
 const O = JSON.parse(readFileSync(a, 'utf8')), N = JSON.parse(readFileSync(b, 'utf8'));
 const pct = k => /Pct$/.test(k);
-const show = (k, v) => v == null ? '—' : k === 'roas' ? `${v.toFixed(2)}×` : pct(k) ? `${(+v).toFixed(1)}%` : k === 'units' ? Math.round(v).toLocaleString('en-IN') : `₹${(v / 1e5).toFixed(2)} L`;
+const show = (k, v) => v == null ? '—' : k === 'roas' ? `${v.toFixed(2)}×` : pct(k) ? `${(+v).toFixed(1)}%` : k === 'units' ? Math.round(v).toLocaleString('en-IN') : k === 'asp' ? `₹${Math.round(v).toLocaleString('en-IN')}` : `₹${(v / 1e5).toFixed(2)} L`;
 const same = (k, x, y) => (x == null && y == null) || (x != null && y != null && Math.abs(x - y) <= (pct(k) || k === 'roas' ? 0.05 : 1));
 const lines = [`# P&L bundle re-vendor: old vs new`, '', `- old: ${O.bundle}`, `- new: ${N.bundle}`, '', 'Only values that differ are listed (₹ to the rupee; % and ROAS to 0.05). "new" = what the live page shows for the same saved payload.', ''];
 let changed = 0;
