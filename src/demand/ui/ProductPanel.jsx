@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoxSize } from '../../shell/useBoxSize.js'
 import { DpStyle, ActionLines, Seg, Info, TableSearch, TableFoot, PAGE, NameCell, OrderByText, Skel, SkelCard, SourceChip, Pill, n0, n1, dateShort, inrShort } from './kit.jsx'
-import { buildHistorySeries, axisTicks, whatIfs, demoHistory, splitShares, stockNote, variantTag } from './diveHelpers.js'
+import { buildHistorySeries, axisTicks, whatIfs, airShip, demoHistory, splitShares, stockNote, variantTag } from './diveHelpers.js'
 import { VariantBody, VariantCss, useVariantInputs, skusOf, evaluateProduct, skuLabel, StatusTag as StatusPill, GrowthPair, CostTag } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { productGrowthOf } from '../trends.js'
@@ -16,7 +16,7 @@ import { resolveSkuRate, defaultChoice, estW } from '../rateChoice.js'
 import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
 import ProductPage, { WhyMix } from './ProductPage.jsx'
-import { productOrderMix, skuActions, mixHeading, productStatusLine } from '../product.js'
+import { productOrderMix, skuActions, mixHeading, productStatusLine, airShipText } from '../product.js'
 import { coverDaysText } from '../plan.js'
 import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
@@ -60,7 +60,7 @@ const CSS = `
 .dp-pnl .dp-two>.dp-card{display:flex;flex-direction:column}
 .dp-pnl .dp-ml{align-items:baseline}
 .dp-pnl .dp-chartbox{width:auto}
-.dp-pnl .dp-vt3 td.dp-act{vertical-align:middle}
+.dp-pnl .dp-vt3 td.dp-act{vertical-align:middle;display:table-cell}.dp-pnl .dp-vt3 td.dp-act>span{display:block;line-height:1.35}
 .dp.phone .dp-two{grid-template-columns:1fr}
 `
 
@@ -306,11 +306,11 @@ function Body({ d, p, phone }) {
               <td>{n0(r.stock)}</td>
               <td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td>
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td>
-              <td>{n1(r.rate)}{r.rateCustom && <span className="dp-mut" style={{ fontSize: 11 }}> custom</span>}{!r.rateCustom && s?.rates?.normal != null && r.method !== 'normal' && <div className="dp-mut" style={{ fontSize: 11 }}>{r.method}</div>}</td>
+              <td title={r.rateCustom ? 'Custom rate' : `Plan rate: ${r.method}`} style={{ whiteSpace: 'nowrap' }}>{n1(r.rate)}{r.rateCustom && <span className="dp-mut" data-testid="pp-rate-custom" style={{ fontSize: 11 }}> custom</span>}</td>
               <td><b>{n0(r.orderQty)}</b>{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td>
               <td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}</td>
               <td className="l"><StatusPill status={r.status} /></td>
-              <td className="l dp-act">{lines.length ? <ActionLines lines={lines} testid="pp-expedite" size={12} /> : r.orderQty > 0 ? <span>Order</span> : <span className="dp-mut">–</span>}</td></tr>) })}
+              <td className="l dp-act">{(() => { const air = airShipText(r, airShip(r)); return <>{air && <span data-testid="pp-airship">{air}</span>}{lines.length ? <ActionLines lines={lines} testid="pp-expedite" size={12} /> : !air && (r.orderQty > 0 ? <span>Order</span> : <span className="dp-mut">–</span>)}</> })()}</td></tr>) })}
         </tbody></table></div>
         {vRows.length > PAGE && <TableFoot shown={Math.min(vmore, vRows.length)} total={vRows.length} onMore={() => setVmore(m => m + PAGE)} />}
       </section>
