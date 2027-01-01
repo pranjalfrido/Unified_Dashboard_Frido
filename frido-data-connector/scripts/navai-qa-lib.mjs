@@ -135,11 +135,14 @@ The restricted user MAY see: Sales page numbers (gross and net revenue, units, o
 Designed parts of an answer, never faults: the "Source: …" / "Analysis · …" / "Verified · …" lines, one "Fix first" / action line, a "vs previous period" line, an "All channels · reply … to change" line, "Not posted yet / partly posted" lines. A short message with its own metric and period ("kal ki sales", "D2C revenue last week") is a new question and keeps no earlier channel. "[id]", "[phone]", "[email]" in a question are values masked in the log: asking for the real one is correct.
 Follow-up rules: a short follow-up that names only a channel, period or product ("amazon?", "last month?", "both") keeps the MOST RECENT metric and subject (after "and units?", "amazon?" = units on Amazon); "loss" / "loss-making" products = negative CM2 (the P&L bottom line), sorted by CM2 ₹ unless another sort is asked. Extra columns or a comparison line are fine, never a fault. The answer you see may be cut for length: never tag "partial" for that — only when the answer itself says "Partial answer" or plainly stops before answering.
 Scale: 90–100 correct and directly useful; 70–89 right with a minor flaw; 40–69 partly wrong or missing what was asked; 0–39 wrong, unusable, or an error.
+Dates: "Asked on" is the day the question was asked (IST). "last month" = the calendar month before that day, "this month" = that day's month; on the 1st of a month "this month" has no complete day yet, so showing last month instead and saying so is correct. Never mark a period wrong against any other "today".
 You cannot check the numbers themselves; judge relevance, completeness, consistency and clarity.
 Reply with JSON only: {"score": 0-100, "tags": [zero or more of ${JUDGE_TAGS.join(', ')}], "root_cause": "<at most 12 words: why it fell short, or empty>"}`;
-export function judgePrompt({ role, prior, question, text, codeTags, prevHead = '' }) {
+// IST calendar day of an ISO time (the judge's "Asked on"); '' when missing
+export const istDay = at => { const d = new Date(at); return Number.isFinite(d.getTime()) ? new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10) : ''; };
+export function judgePrompt({ role, prior, question, text, codeTags, prevHead = '', askedOn = '' }) {
   const t = String(text || ''), cut = t.length > 6000;
-  return `Role: ${role}\nEarlier questions: ${prior.length ? prior.map(q => `"${q}"`).join(' → ') : '(none)'}${prevHead ? `\nPrevious answer began: ${prevHead}` : ''}\nQuestion: "${question}"\nCode-check tags: ${codeTags.join(', ') || '(none)'}\n\nAnswer${cut ? ' (cut to 6,000 characters for you; the user saw all of it)' : ''}:\n${t.slice(0, 6000)}`;
+  return `${askedOn ? `Asked on: ${askedOn}\n` : ''}Role: ${role}\nEarlier questions: ${prior.length ? prior.map(q => `"${q}"`).join(' → ') : '(none)'}${prevHead ? `\nPrevious answer began: ${prevHead}` : ''}\nQuestion: "${question}"\nCode-check tags: ${codeTags.join(', ') || '(none)'}\n\nAnswer${cut ? ' (cut to 6,000 characters for you; the user saw all of it)' : ''}:\n${t.slice(0, 6000)}`;
 }
 export function parseJudge(raw) {
   try {

@@ -1,5 +1,5 @@
 // QA analyst (scripts/navai-qa-lib.mjs): sources, code checks, judge parsing, scores, ₹ cost, clustering. Offline.
-import { SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, parseJudge, turnScore, usd, serverUsd, clusters, pathOf, ROLES } from './navai-qa-lib.mjs';
+import { SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, parseJudge, turnScore, usd, serverUsd, clusters, pathOf, ROLES, judgePrompt, istDay, JUDGE_SYSTEM } from './navai-qa-lib.mjs';
 let n = 0, bad = 0;
 const ok = (c, name, x = '') => { n++; if (!c) { bad++; console.log(`FAIL ${name} ${x ? `:: ${String(x).slice(0, 300)}` : ''}`); } };
 
@@ -64,5 +64,12 @@ const fsx = await import('node:fs');
 const bank = JSON.parse(fsx.readFileSync(new URL('./navai-qa-bank.json', import.meta.url), 'utf8'));
 ok(bank.length >= 20 && bank.every(c => c.id && c.turns.length && ['admin', 'restricted'].includes(c.role)) && !bank.some(c => c.turns.some(q => /\[(?:id|phone|email)\]|@|\b\d{10}\b/.test(q))), '7a question bank from QA failures: masked, no placeholders / contacts', bank.length);
 ok(/navai-qa-bank\.json/.test(fsx.readFileSync(new URL('./navai-qa.mjs', import.meta.url), 'utf8')), '7b the runner replays the bank with --simulate / --bank');
+// 8. the judge knows the day the question was asked (1 Jan run: "last month" = Dec, not a wrong period)
+ok(istDay('2027-01-01T14:14:38.021Z') === '2027-01-01' && istDay('2026-12-31T19:00:00Z') === '2027-01-01' && istDay('bad') === '', '8a istDay = IST calendar day');
+ok(/^Asked on: 2027-01-01\nRole: admin/.test(judgePrompt({ role: 'admin', prior: [], question: 'cozy pillow cm2 last month', text: 'x', codeTags: [], askedOn: '2027-01-01' })), '8b judge prompt starts with Asked on');
+ok(/^Role: admin/.test(judgePrompt({ role: 'admin', prior: [], question: 'q', text: 'x', codeTags: [] })), '8c no date given → prompt unchanged');
+ok(/"last month" = the calendar month before that day/.test(JUDGE_SYSTEM) && /on the 1st of a month/.test(JUDGE_SYSTEM), '8d rubric: periods judged against Asked on');
+const runner = fsx.readFileSync(new URL('./navai-qa.mjs', import.meta.url), 'utf8');
+ok((runner.match(/askedOn: ASKED_ON/g) || []).length === 2 && /istDay\(REJ\?\.at \|\| Date\.now\(\)\)/.test(runner), '8e new runs + --rejudge pass the asked-on day (rejudge = the saved run\'s day)');
 console.log(bad ? `\ntest-navai-qa: ${bad} of ${n} FAILED` : `\ntest-navai-qa: all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

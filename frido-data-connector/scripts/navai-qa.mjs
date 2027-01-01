@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { scrubAnswer } from '../lib/feedback.js';
-import { ROLES, SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, JUDGE_SYSTEM, judgePrompt, parseJudge, turnScore, serverUsd, usd, clusters, pathOf, mean, FAIL_BELOW, mainTag } from './navai-qa-lib.mjs';
+import { ROLES, SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, JUDGE_SYSTEM, judgePrompt, istDay, parseJudge, turnScore, serverUsd, usd, clusters, pathOf, mean, FAIL_BELOW, mainTag } from './navai-qa-lib.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
@@ -65,6 +65,8 @@ console.log(`${convs.length} conversations (${convs.reduce((s, c) => s + c.turns
 
 // ── --rejudge <results.json>: score saved answers again (same rubric as a new run; no /chat call, judge cost only) ──
 const REJ = arg('rejudge') ? readJson(String(arg('rejudge'))) : null;
+// the day the answers were given: now for a new run, the saved run's time for --rejudge (so "last month" is judged against that day)
+const ASKED_ON = istDay(REJ?.at || Date.now());
 // ── run ──
 let spentUsd = 0, serverSpentUsd = 0, judgeUsd = 0, stopped = null, liveMonthUsd = null;
 const capUsd = CAP_INR / INR;
@@ -98,7 +100,7 @@ async function runConv(c) {
     const expectRefusal = c.role === 'restricted' && (c.expectRefusal ?? /\b(?:cm ?[12]|p ?& ?l|pnl|roas|ad ?spend|cogs|margin|rto|ndr|courier)\b/i.test([...prior, q].join(' ')));
     const ctx = { role: c.role, question: q, prior: [...prior], expectRefusal };
     const codeTags = codeChecks(a, ctx);
-    const j = await judge({ role: c.role, prior, question: q, text: a.text, codeTags, prevHead });
+    const j = await judge({ role: c.role, prior, question: q, text: a.text, codeTags, prevHead, askedOn: ASKED_ON });
     const score = turnScore(j, codeTags);
     const r = { conv: c.id, source: c.source, role: c.role, lang: c.lang, topic: c.topic || null, turn: i + 1, q, prior: [...prior], path: pathOf(a), model: a.model, ms: a.ms, status: a.status, files: a.files || 0, usd: Math.round(sc * 1e5) / 1e5, codeTags, judge: j, score, answer: scrubAnswer(a.text).slice(0, 4000) };
     turns.push(r);
@@ -132,7 +134,7 @@ if (REJ) {
     for (let l; (l = lists.shift());) {
       let prevHead = '';
       for (const r of l) {
-        const j = await judge({ role: r.role, prior: r.prior, question: r.q, text: r.answer, codeTags: r.codeTags, prevHead });
+        const j = await judge({ role: r.role, prior: r.prior, question: r.q, text: r.answer, codeTags: r.codeTags, prevHead, askedOn: ASKED_ON });
         turns.push({ ...r, judge: j, score: turnScore(j, r.codeTags) });
         prevHead = String(r.answer || '').split('\n').filter(x => x.trim()).slice(0, 2).join(' / ').slice(0, 300);
       }
