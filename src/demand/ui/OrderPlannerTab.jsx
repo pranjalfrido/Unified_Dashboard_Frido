@@ -1,12 +1,13 @@
 // View 2: Order planner (buyers). Global controls, filters, editable virtualised table (product > variants > warehouses), PO draft export.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { productExpedite, skuActions } from '../product.js'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { ActionLines, BestWindowSwitch, Card, Seg, TableSearch, TableFoot, PAGE, useMaxTableH, NameCell, OrderByText, orderByPlain, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
-import { effQty, flatItems, groupCover, sortProducts, plannerCols, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
+import { ActionLines, BestWindowSwitch, Card, Seg, SUB_H, TableSearch, TableFoot, PAGE, useMaxTableH, NameCell, OrderByText, orderByPlain, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
+import { effQty, flatItems, groupCover, sortProducts, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
+import { orderNowSalesValue } from './SummaryTab.jsx'
 import { ProductCard, StatusChip, CardList, OptionSheet, Field, useRegisterExport, GAPPED, CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { resolveSkuRate } from '../rateChoice.js'
@@ -21,7 +22,13 @@ const PH_SORTS = [['gapLoss', '₹ lost'], ['gapDays', 'gap days'], ['qty', 'ord
 const PH_SORT_DIR = { gapLoss: -1, gapDays: -1, qty: -1, name: 1 }
 const COVER_OPTS = [['auto', 'Lead + review'], ['60', '60 days'], ['90', '90 days']]
 const NO_FILTER = { category: '', abc: '', lifecycle: '', status: '' }   // a typed search is not a filter chip (it lives in the table header)
-const COLS = plannerCols(false)   // privacy: no cost column for anyone
+// r18 laptop v3: ten default columns, the rest under "Columns" (remembered in this browser). Privacy: no cost column for anyone.
+const LCOLS = [['product', 300], ['status', 96], ['gap', 72], ['gapLoss', 112], ['qty', 128], ['orderBy', 156], ['cover', 108], ['cl', 150], ['normal', 76], ['rate', 190], ['now', 70], ['best', 70], ['forecast', 84], ['doi', 104], ['src', 84]]
+const DEFAULT_LC = ['product', 'status', 'gap', 'gapLoss', 'qty', 'orderBy', 'cover', 'cl', 'normal', 'rate']
+const LC_LABEL = { now: 'Now rate', best: 'Best rate', forecast: 'Forecast rate', doi: 'Target DOI', src: 'Source column' }
+const LC_KEY = 'dp-planner-cols'
+const loadCols = () => { try { const v = JSON.parse(localStorage.getItem(LC_KEY) || 'null'); if (Array.isArray(v)) return DEFAULT_LC.concat(v.filter(x => LC_LABEL[x])) } catch { /* private mode */ } return DEFAULT_LC }
+const SORT_LABEL = { gapLoss: '₹ lost in gap', gapDays: 'gap days', qty: 'order qty', name: 'name', status: 'status' }
 const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0)
 const expLine = rows => productExpedite(rows, dateShort)?.text || null   // r13: Critical because the inbound is late
 const expActions = rows => productExpedite(rows, dateShort)?.actions || []   // r15: + 'Order N now (arrives ~date)' when the SKU also gets an order
@@ -47,6 +54,9 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const [bk, setBk] = useState(null)
   const [ps, setPs] = useState(null)       // phone sheet: 'rate' | 'cover' | 'filter' | 'sort'
   const [draft, setDraft] = useState(NO_FILTER)
+  const [colIds, setColIds] = useState(loadCols)
+  const COLS = useMemo(() => LCOLS.filter(([id]) => colIds.includes(id)), [colIds])
+  const setCols = ids => { setColIds(ids); try { localStorage.setItem(LC_KEY, JSON.stringify(ids.filter(x => LC_LABEL[x]))) } catch { /* private mode */ } }
   const skuIdx = useMemo(() => new Map(summary.skus.map(s => [s.sku, s])), [summary])
   const opts = useMemo(() => {
     const u = k => [...new Set(plan.rows.map(r => r[k]).filter(Boolean))].sort()
@@ -145,8 +155,8 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       ? <span title={fullName} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
           <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16, lineHeight: '20px' }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
           <NameCell name={<><ProductLink d={d} k={key}>{it.p.name}</ProductLink>{it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad"> ●</span>}</>}
+            meta={<><SourceChip source={it.p.source} /><span>· {it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span></>}
             extra={<ActionLines lines={expActions(it.p.rows)} testid="pl-expedite" size={11} />}>
-            <span className="dp-mut">{it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span>
             {suspect.length > 0 && <PoBadge />}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <MarketingTag rows={it.p.rows} month={mkMonth} />}
           </NameCell>
         </span>
@@ -166,6 +176,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       orderBy: ob ? <OrderByText date={ob} today={d.today} overdue={overdue} /> : <span className="dp-mut">–</span>,
       cover: <span>{cover == null ? '–' : coverText({ coverDays: cover })}{bl && <><br /><span className="dp-mut" style={{ fontSize: 11 }}>{bl}</span></>}</span>,
       src: <SourceChip source={it.p.source} />, class: <span>{r0.abc}{r0.xyz}</span>,
+      cl: <span className="cls"><b>{r0.abc}{r0.xyz}</b><span style={{ color: r0.lifecycle === 'Fallen star' ? '#b5483b' : undefined }}>{r0.lifecycle}</span></span>,
       lifecycle: <span style={{ color: r0.lifecycle === 'Fallen star' ? '#b5483b' : undefined }}>{r0.lifecycle}</span>,
       now: n1(rate('now')), normal: n1(rate('normal')), best: <span className="dp-mut" title={single && base?.rateWindow?.start ? `${base.rateWindow.size}-day window ${base.rateWindow.start} to ${base.rateWindow.end}` : undefined}>{n1(rate('best'))}</span>, forecast: n1(rate('forecast')),
       rate: methodCell(rs, key, single), doi: doiCell(rs, key, single),
@@ -174,8 +185,8 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const HEAD = {
     product: ['Product', COL_INFO.product], status: ['Status', COL_INFO.status], gap: ['Gap (d)', COL_INFO.gap], gapLoss: ['₹ lost in gap', COL_INFO.gapLoss],
     qty: ['Order qty', COL_INFO.orderQty], orderBy: ['Order by', COL_INFO.orderBy], cover: ['Cover', COL_INFO.cover],
-    src: ['Src', COL_INFO.src], class: ['Class', LEGEND_TEXT.class], lifecycle: ['Lifecycle', LEGEND_TEXT.lifecycle], now: ['Now', COL_INFO.now], normal: ['Normal', COL_INFO.normal],
-    best: ['Best', COL_INFO.best], forecast: ['Forecast', COL_INFO.forecast], rate: ['Planning rate', COL_INFO.planningRate], doi: ['Target DOI', COL_INFO.targetDoi],
+    src: ['Source', COL_INFO.src], cl: ['Class · lifecycle', LEGEND_TEXT.line], class: ['Class', LEGEND_TEXT.class], lifecycle: ['Lifecycle', LEGEND_TEXT.lifecycle], now: ['Now', COL_INFO.now], normal: ['Normal', COL_INFO.normal],
+    best: ['Best', COL_INFO.best], forecast: ['Forecast', COL_INFO.forecast], rate: ['Plan rate', COL_INFO.planningRate], doi: ['Target DOI', COL_INFO.targetDoi],
   }
   const header = COLS.map(([id]) => {
     const [label, info] = HEAD[id], sk = SORTABLE[id]
@@ -195,9 +206,9 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const rs = it.t === 'p' ? it.p.rows : [it.r]
     const exp = it.t === 'p' ? expActions(it.p.rows).length : skuActions(it.r, dateShort, effQty(it.r, qtyEdits)).length
     const n = tagCount(rs, it.t === 'v' || rs.length === 1)
-    return 40 + (n > 0 ? 16 : 0) + (n > 2 ? 16 : 0) + exp * 15 + (it.t === 'v' && n === 0 ? 0 : 0)
+    return (it.t === 'p' ? 48 : SUB_H) + (n > 0 ? 18 : 0) + (n > 2 ? 18 : 0) + exp * 15
   }
-  const R_COLS = new Set(['gap', 'gapLoss', 'qty', 'cost', 'orderBy', 'cover', 'now', 'normal', 'best', 'forecast', 'doi'])
+  const R_COLS = new Set(['gap', 'gapLoss', 'qty', 'cost', 'cover', 'now', 'normal', 'best', 'forecast', 'doi'])
   const alignR = COLS.map(([id]) => R_COLS.has(id))
   const gridCols = COLS.map(([, w]) => `${w}px`).join(' ')
   const gridMin = COLS.reduce((a, [, w]) => a + w, 0)
@@ -211,7 +222,6 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     ...Object.keys(FILTER_LABEL).filter(k => f[k]).map(k => ({ id: k, text: `${FILTER_LABEL[k]}: ${f[k]}`, clear: () => setF(x => ({ ...x, [k]: '' })) })),
   ]
   const clearAll = () => { setF(NO_FILTER); if (pf.bucket || pf.search) d.setPlannerFilter({}) }
-  const lbl = (text, info) => <span className="dp-mut dp-clabel">{text}{info && <Info text={info} />}</span>
 
   // ── phone (r8): settings row, filter sheet, sort, product cards ──
   const nFilters = Object.values(f).filter(Boolean).length + (pf.bucket ? 1 : 0)
@@ -292,59 +302,79 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     </>
   )
 
-  return (
-    <>
-      {phone ? renderPhoneSettings() : <Card className="dp-ctrl">
-        <div className="dp-cbar">
-          <div className="dp-crow">
-            <span className="dp-cgrp">{lbl('Rate method', CONTROL_INFO.method)}
-              <Seg dark label="Rate method" value={controls.method} onChange={m => d.setControls({ method: m, customRate: m === 'custom' ? (controls.customRate ?? 1) : controls.customRate })} options={METHODS} />
-              {controls.method === 'custom' && <Num label="Custom rate per day" w={60} ed value={controls.customRate} onChange={v => d.setControls({ customRate: v })} />}
-              <BestWindowSwitch d={d} compact /></span>
-            <span className="dp-cgrp">{lbl('Days of cover', CONTROL_INFO.doi)}
-              <Seg dark label="Days of cover" value={controls.doiRule === 'auto' ? 'auto' : String(controls.fixedDoi)}
-                onChange={v => d.setControls(v === 'auto' ? { doiRule: 'auto' } : { doiRule: 'fixed', fixedDoi: Number(v) })}
-                options={[['auto', 'Auto'], ['60', '60 d'], ['90', '90 d']]} /></span>
-            <span className="dp-cgrp">{lbl('Safety rule', CONTROL_INFO.safety)}
-              <Seg dark label="Safety rule" value={controls.safetyRule} onChange={v => d.setControls({ safetyRule: v })} options={[['statistical', 'By class'], ['fixed', 'Fixed days']]} />
-              {controls.safetyRule === 'fixed' && <Num label="Safety days" w={50} ed value={controls.fixedSafetyDays} onChange={v => d.setControls({ fixedSafetyDays: v ?? 14 })} />}</span>
-            <span className="dp-cgrp dp-cend">
-              <Info text="Changes apply to this session and the export. Per-row edits (green dot) override the method. Reset returns to system values." label="About these controls" />
-              {d.editedCount > 0 && <button type="button" className="dp-btn" onClick={d.clearOverrides}>Reset ({d.editedCount} edits)</button>}
-            </span>
-          </div>
-          <div className="dp-crow">
-            {lbl('Filter')}
-            {filterSel('category', 'Category', opts.category)}
-            {filterSel('abc', 'Class', ['A', 'B', 'C'])}
-            {filterSel('lifecycle', 'Lifecycle', opts.lifecycle)}
-            {filterSel('status', 'Status', STATUS_ORDER)}
-          </div>
+  // ── laptop (r18 v3): ONE card = settings row, header (count + search + buttons), filter row, table, footer ──
+  const c = d.rateChoice || { method: 'forecast', window: 30, excludeSale: false }
+  const isBest = controls.method === 'best'
+  const [colOpen, setColOpen] = useState(false)
+  const colRef = useRef(null)
+  useEffect(() => {
+    if (!colOpen) return undefined
+    const close = e => { if (!colRef.current?.contains(e.target)) setColOpen(false) }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [colOpen])
+  const settingsRow = (
+    <div className="dp-settings" data-testid="dp-settings-row">
+      <div className="grp"><span className="gl">Rate<Info text={CONTROL_INFO.method} /></span>
+        <Seg dark label="Rate method" value={controls.method} onChange={m => d.setControls({ method: m, customRate: m === 'custom' ? (controls.customRate ?? 1) : controls.customRate })} options={METHODS} />
+        {controls.method === 'custom' && <Num label="Custom rate per day" w={60} ed value={controls.customRate} onChange={v => d.setControls({ customRate: v })} />}</div>
+      <div className="grp"><span className="gl">Window</span>
+        <span className={isBest ? undefined : 'dp-seg-dis'} title={isBest ? undefined : 'The window only applies when the rate is Best'}>
+          <Seg label="Best window" value={c.window} onChange={w => d.setRateChoice(p => ({ ...p, window: w }))} options={[7, 15, 30].map(w => [w, `${w}d`])} dark={isBest} /></span></div>
+      <span className="sep" />
+      <div className="grp"><span className="gl">Cover<Info text={CONTROL_INFO.doi} /></span>
+        <Seg label="Days of cover" value={controls.doiRule === 'auto' ? 'auto' : String(controls.fixedDoi)} onChange={v => d.setControls(v === 'auto' ? { doiRule: 'auto' } : { doiRule: 'fixed', fixedDoi: Number(v) })} options={[['auto', 'Auto'], ['60', '60 d'], ['90', '90 d']]} /></div>
+      <div className="grp"><span className="gl">Safety<Info text={CONTROL_INFO.safety} /></span>
+        <Seg label="Safety rule" value={controls.safetyRule} onChange={v => d.setControls({ safetyRule: v })} options={[['statistical', 'By class'], ['fixed', 'Fixed']]} />
+        {controls.safetyRule === 'fixed' && <Num label="Safety days" w={50} ed value={controls.fixedSafetyDays} onChange={v => d.setControls({ fixedSafetyDays: v ?? 14 })} />}</div>
+      <label className="ex"><input type="checkbox" aria-label="Exclude sale days" checked={!!c.excludeSale} onChange={e => { const v = e.target.checked; d.setRateChoice(p => ({ ...p, excludeSale: v })) }} />Exclude sale days</label>
+      <span className="push" />
+      {d.editedCount > 0 && <button type="button" className="dp-btn ghost" onClick={d.clearOverrides}>Reset ({d.editedCount})</button>}
+    </div>
+  )
+  const orderValue = d.access?.margin ? orderNowSalesValue(visibleRows.filter(r => effQty(r, qtyEdits) > 0)) : null
+  const laptopSub = `${n0(totals.qty)} units to order${orderValue ? ` · ${inrShort(orderValue)} est.` : ''}`
+  const laptopCard = (
+    <Card className="dp-plcard" top={settingsRow} inlineSub title={`${n0(prods?.length)} products`} sub={laptopSub} info={`Rates are units/day. Not-for-sale items are excluded. ${LEGEND_TEXT.line}`}
+      ctl={<>
+        <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />
+        <button type="button" className="dp-btn" onClick={copy}>Copy</button>
+        <button type="button" className="dp-btn" onClick={exportSummary}>By source &amp; vendor</button>
+        <button type="button" className="dp-btn pri" onClick={exportPo}>⤓ PO draft CSV</button>
+      </>}>
+      <div className="dp-frow">
+        <div className="dp-fl">
+          {filterSel('category', 'Category', opts.category)}{filterSel('abc', 'Class', ['A', 'B', 'C'])}{filterSel('lifecycle', 'Lifecycle', opts.lifecycle)}{filterSel('status', 'Status', STATUS_ORDER)}
         </div>
-        {chips.length > 0 && (
-          <div className="dp-chips" data-testid="dp-active-filters">
-            <span className="dp-mut">Active filters</span>
-            {chips.map(c => <button key={c.id} type="button" className="dp-chip" title={`Remove ${c.text}`} onClick={c.clear}>{c.text} <span aria-hidden>✕</span></button>)}
-            <button type="button" className="dp-link dp-good" onClick={clearAll}>Clear all</button>
-          </div>
-        )}
-      </Card>}
-      {phone ? renderPhoneBody() : <Card>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
-          <span><b>{n0(prods?.length)}</b> products · to order <b>{n0(totals.qty)}</b> units<Info text={`Rates are units/day. Not-for-sale items are excluded. ${LEGEND_TEXT.line}`} label="About this table" /></span>
-          <span style={{ display: 'inline-flex', gap: 8 }}>
-            <button type="button" className="dp-btn pri" onClick={exportPo}>PO draft CSV</button>
-            <button type="button" className="dp-btn" onClick={exportSummary}>By source &amp; vendor</button>
-            <button type="button" className="dp-btn" onClick={copy}>Copy</button>
-            <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />
+        <div className="dp-fr">
+          <span className="dp-mut">Sorted by {SORT_LABEL[sort.key] || sort.key}</span>
+          <span className="dp-colmenu" ref={colRef}>
+            <button type="button" className="dp-btn" aria-expanded={colOpen} onClick={() => setColOpen(o => !o)}>Columns</button>
+            {colOpen && <div className="dp-colpop" role="group" aria-label="Optional columns">
+              {Object.entries(LC_LABEL).map(([id, label]) => <label key={id}><input type="checkbox" checked={colIds.includes(id)} onChange={e => setCols(e.target.checked ? [...colIds, id] : colIds.filter(x => x !== id))} />{label}</label>)}
+              <button type="button" className="dp-link dp-good" onClick={() => setCols(DEFAULT_LC)}>Back to default</button>
+            </div>}
           </span>
         </div>
-        {!prods ? <SkelCard rows={8} title={false} /> : (
-          <VirtualRows noClip rows={items} rowHOf={rowHOf} alignR={alignR} height={Math.min(Math.round(maxH), Math.max(200, items.reduce((a, it) => a + rowHOf(it), 0) + 38))} minWidth={gridMin} cols={gridCols} header={header} rowKey={it => it.k}
-            renderRow={rowCells} rowClass={it => (it.t === 'p' ? '' : 'dp-sub')} />
-        )}
-        {prods && prods.length > 0 && <TableFoot shown={Math.min(pmore, prods.length)} total={prods.length} onMore={() => setPmore(m => m + PAGE)} />}
-      </Card>}
+      </div>
+      {chips.length > 0 && (
+        <div className="dp-chips" data-testid="dp-active-filters" style={{ marginTop: 0, paddingTop: 8, paddingBottom: 8 }}>
+          <span className="dp-mut">Active filters</span>
+          {chips.map(ch => <button key={ch.id} type="button" className="dp-chip" title={`Remove ${ch.text}`} onClick={ch.clear}>{ch.text} <span aria-hidden>✕</span></button>)}
+          <button type="button" className="dp-link dp-good" onClick={clearAll}>Clear all</button>
+        </div>
+      )}
+      {!prods ? <SkelCard rows={8} title={false} /> : (
+        <VirtualRows noClip rows={items} rowHOf={rowHOf} alignR={alignR} height={Math.min(Math.round(maxH), Math.max(200, items.reduce((a, it) => a + rowHOf(it), 0) + 38))} minWidth={gridMin} cols={gridCols} header={header} rowKey={it => it.k}
+          renderRow={rowCells} rowClass={it => (it.t === 'p' ? '' : 'dp-sub')} />
+      )}
+      {prods && prods.length > 0 && <TableFoot shown={Math.min(pmore, prods.length)} total={prods.length} onMore={() => setPmore(m => m + PAGE)} />}
+    </Card>
+  )
+  return (
+    <>
+      {phone ? renderPhoneSettings() : laptopCard}
+      {phone && renderPhoneBody()}
       {phone && renderPhoneSheets()}
       <Sheet pop={!phone} open={!!bk} onClose={() => setBk(null)} title={bk ? `Order qty · ${rowName(bk)}` : ''}>{bk && <Breakdown r={bk} edited={qtyEdits[bk.sku]?.qty} />}</Sheet>
     </>
