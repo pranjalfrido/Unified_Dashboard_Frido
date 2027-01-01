@@ -138,3 +138,13 @@ export function categoryYoy(summary) {
   }
   return Object.fromEntries([...m].map(([k, c]) => [k, c.y / c.w]))
 }
+
+// Short variant name inside one product: the SKU without the part every variant shares (FR-3DEM-B1 -> B1).
+export function variantTag(rows, sku) {
+  const list = rows.map(r => r.sku)
+  if (list.length < 2) return sku
+  let a = list[0]
+  for (const x of list) { let k = 0; while (k < a.length && k < x.length && a[k] === x[k]) k++; a = a.slice(0, k) }
+  const cut = a.lastIndexOf('-') + 1
+  return sku.slice(cut) || sku
+}
