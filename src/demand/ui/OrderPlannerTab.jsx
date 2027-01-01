@@ -1,9 +1,10 @@
 // View 2: Order planner (buyers). Global controls, filters, editable virtualised table (product > variants > warehouses), PO draft export.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { productExpedite, skuActions } from '../product.js'
+import { poAssumedRows } from '../exports.js'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
-import { ActionLines, BestWindowSwitch, Card, Seg, SUB_H, TableSearch, TableFoot, PAGE, useMaxTableH, NameCell, OrderByText, orderByPlain, Info, StatusPill, SourceChip, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
+import { ActionLines, BestWindowSwitch, Card, Seg, SUB_H, TableSearch, TableFoot, PAGE, useMaxTableH, NameCell, OrderByText, orderByPlain, Info, StatusPill, SourceChip, PoBadge, PoAssumedBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
 import { effQty, flatItems, groupCover, sortProducts, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
@@ -83,6 +84,8 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const visibleRows = useMemo(() => (prods || []).flatMap(p => p.rows), [prods])
   const exportPo = () => exportCSV(poDraftRows(visibleRows, qtyEdits), `PO_draft_${d.today}.csv`)
   useRegisterExport(d, phone, 'planner', exportPo)
+  const assumedSkus = useMemo(() => summary.skus.filter(s => s.poAssumed || s.poConverted > 0), [summary]), assumedN = assumedSkus.filter(s => s.poAssumed).length
+  const exportAssumed = () => exportCSV(poAssumedRows(assumedSkus), `PO_lines_check_${d.today}.csv`)
   const exportSummary = () => exportCSV(poSummary(visibleRows, qtyEdits).map(g => ({ Source: g.source, Vendor: g.vendor, Lines: g.lines, Units: g.units })), `PO_summary_${d.today}.csv`)
   const copy = () => {
     const rows = poDraftRows(visibleRows, qtyEdits)
@@ -157,13 +160,13 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
           <NameCell name={<><ProductLink d={d} k={key}>{it.p.name}</ProductLink>{it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad"> ●</span>}</>}
             meta={<><SourceChip source={it.p.source} /><span>· {it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span></>}
             extra={<ActionLines lines={expActions(it.p.rows)} testid="pl-expedite" size={11} />}>
-            {suspect.length > 0 && <PoBadge />}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <MarketingTag rows={it.p.rows} month={mkMonth} />}
+            {suspect.length > 0 && <PoBadge />}{it.p.rows.some(r => r.poChip) && <PoAssumedBadge />}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <MarketingTag rows={it.p.rows} month={mkMonth} />}
           </NameCell>
         </span>
       : <span title={fullName} style={{ paddingLeft: 26, display: 'flex', gap: 6, alignItems: 'flex-start', minWidth: 0 }}>
           <button type="button" className="dp-link" onClick={() => toggle(it.r.sku)} aria-label="Warehouses" style={{ width: 14, lineHeight: '20px' }}>{expanded.has(it.r.sku) ? '▾' : '▸'}</button>
           <NameCell name={rowName(it.r)} extra={<ActionLines lines={skuActions(it.r, dateShort, effQty(it.r, qtyEdits))} testid="pl-expedite" size={11} />}>
-            {adminChip([it.r])}{noteTags([it.r], true)}{it.r.poSuspect && <PoBadge qty={it.r.openPoSuspectQty} />}{it.r.marketingPush && <MarketingTag row={it.r} month={mkMonth} compact />}
+            {adminChip([it.r])}{noteTags([it.r], true)}{it.r.poSuspect && <PoBadge qty={it.r.openPoSuspectQty} />}{it.r.poChip && <PoAssumedBadge />}{it.r.marketingPush && <MarketingTag row={it.r} month={mkMonth} compact />}
           </NameCell>
         </span>
     const r0 = it.t === 'v' ? it.r : (it.p.rows.length === 1 ? it.p.rows[0] : { ...rs[0], lifecycle: it.p.lifecycle, abc: it.p.abc, xyz: rs[0].xyz })
@@ -200,7 +203,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       </span>
     )
   })
-  const tagCount = (rs, single) => (rs.some(r => r.poSuspect) ? 1 : 0) + (checkChip(summary, rs, admin) ? 1 : 0) + (investigateChipFor(skuIdx, rs, !d.access?.marketingOnly) ? 1 : 0) + (draftOf(skuIdx, rs) > 0 ? 1 : 0) + (single && rs.some(r => notInStock(skuIdx, r)) ? 1 : 0) + (rs.some(r => r.marketingPush) ? 1 : 0)
+  const tagCount = (rs, single) => (rs.some(r => r.poSuspect) ? 1 : 0) + (rs.some(r => r.poChip) ? 1 : 0) + (checkChip(summary, rs, admin) ? 1 : 0) + (investigateChipFor(skuIdx, rs, !d.access?.marketingOnly) ? 1 : 0) + (draftOf(skuIdx, rs) > 0 ? 1 : 0) + (single && rs.some(r => notInStock(skuIdx, r)) ? 1 : 0) + (rs.some(r => r.marketingPush) ? 1 : 0)
   const rowHOf = it => {
     if (it.t === 'w') return 32
     const rs = it.t === 'p' ? it.p.rows : [it.r]
@@ -258,7 +261,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
     const dr = draftOf(skuIdx, p.rows), chk = checkChip(summary, p.rows, admin), inv = investigateChipFor(skuIdx, p.rows, !d.access?.marketingOnly)
     return <ProductCard key={p.key} name={cleanNm(p.name)} meta={meta} chip={<StatusChip status={p.status} />} boxes={boxes} onOpen={() => d.openProduct(p.key)}
-      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.marketingPush) || dr > 0 || chk || inv || expLine(p.rows)) ? <div><ActionLines lines={expActions(p.rows)} testid="pl-expedite" size={12} />{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<CheckChip chip={chk} /><InvestigateChip chip={inv} />{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}</div> : null} />
+      extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.poChip) || p.rows.some(r => r.marketingPush) || dr > 0 || chk || inv || expLine(p.rows)) ? <div><ActionLines lines={expActions(p.rows)} testid="pl-expedite" size={12} />{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}<CheckChip chip={chk} /><InvestigateChip chip={inv} />{dr > 0 && <MutedTag testid="draft-po-note">{draftNote(dr)}</MutedTag>}</div> : null} />
   }
   const renderPhoneBody = () => (
     <>
@@ -340,6 +343,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
         <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />
         <button type="button" className="dp-btn" onClick={copy}>Copy</button>
         <button type="button" className="dp-btn" onClick={exportSummary}>By source &amp; vendor</button>
+        {assumedSkus.length > 0 && <button type="button" className="dp-btn" onClick={exportAssumed} data-testid="po-assumed-export">PO lines check ({n0(assumedN)} left out)</button>}
         <button type="button" className="dp-btn pri" onClick={exportPo}>⤓ PO draft CSV</button>
       </>}>
       <div className="dp-frow">
