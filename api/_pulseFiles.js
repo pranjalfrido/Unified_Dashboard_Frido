@@ -7,7 +7,8 @@ export const FILE_LIMITS = {
   maxTotalChars: 4_000_000,    // Vercel's request limit is 4.5 MB; the converted files together must stay under this
   maxNameLen: 120,
 }
-export const FILES_TAB = 'ask:files'
+// One NavAI permission (1 Jan 2027): anyone with NavAI ('ask') may attach files; a file never unlocks data.
+export const FILES_TAB = 'ask'
 
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/

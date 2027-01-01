@@ -4,7 +4,7 @@ import { AttachButton, AttachChips } from './ComposerExtras.jsx'
 import { VoiceSlot } from './VoiceSlot.jsx';
 import { useAttachments, useFileDrop } from './useAttachments.js';
 
-// canFiles: the person has the 'ask:files' permission (admins always do). Without it there is no paperclip and
+// canFiles: the person has NavAI ('ask'; admins always do). Without it there is no paperclip and
 // the server refuses attachments anyway.
 export default function ChatComposer({ onSend, disabled, canFiles = false }) {
   const ref = useRef(null);

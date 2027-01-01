@@ -2,7 +2,9 @@
 // api/pulse.js already did, this is the second line of defence). Files are used for this request only: never stored,
 // never written to a log. Callers log name/type/size only (describeAttachments).
 
-export const FILES_TAB = 'ask:files';
+// One NavAI permission (1 Jan 2027): any NavAI user ('ask') may attach files. A file never unlocks data: it is read as the
+// person's own text, and every data tool still checks their dashboard tabs.
+export const FILES_TAB = 'ask';
 export const LIMITS = { maxFiles: 3, maxTotalChars: 4_000_000 };
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 

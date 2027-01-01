@@ -330,7 +330,7 @@ Privacy: phone → last 4, email → first letter + domain, address → city + p
 
 ## Group 6b — Escalation finder (connector only, `lib/escalation`, 31 Dec 2026; flag `NAVAI_ESCALATION=1`)
 
-"find this customer: <complaint>" → D2C order by the customer's name, in code (admins + `cs:escalation`): ClickPost returns `pickup_name` / shipments `drop_name`, `dim_customer_profile` (to May 2026); then Sales lines, ClickPost pulls (pickup reasons; else scan remarks), Freshdesk tickets (never Subject). ≤ 1 GB per search; masked; audit `escalation_search`.
+"find this customer: <complaint>" → D2C order by the customer's name, in code (admins + the Customer Support tab `customer:support`; the retired `cs:escalation` key still works): ClickPost returns `pickup_name` / shipments `drop_name`, `dim_customer_profile` (to May 2026); then Sales lines, ClickPost pulls (pickup reasons; else scan remarks), Freshdesk tickets (never Subject). ≤ 1 GB per search; masked; audit `escalation_search`.
 
 ## Chat response fields (Batch B, 24 Dec 2026; connector only, no dashboard endpoint)
 

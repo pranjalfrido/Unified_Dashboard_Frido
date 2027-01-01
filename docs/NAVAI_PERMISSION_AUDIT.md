@@ -1,7 +1,37 @@
-# NavAI permission audit (26 Dec 2026)
+# NavAI permission audit (26 Dec 2026; one NavAI permission 1 Jan 2027)
+
+## Update 1 Jan 2027 — one NavAI permission
+
+NavAI is now ONE permission (`ask`). Every NavAI feature comes with it; what data a person sees is decided only by their dashboard
+tabs and the admin role. Branch `navai/one-permission`.
+
+| Was | Now | Where |
+| --- | --- | --- |
+| `ask:sql` "NavAI: custom analysis" | free SQL (`run_command`) = admins only, by role. Behind `NAVAI_ONE_PERM=1` a non-admin's agent is not offered `run_command` and gets a note listing the verified tools (dashboard_api, period_compare, pnl, inventory_products …); a forced call is refused with "Free SQL is for admins only …", never "custom analysis isn't enabled" | `lib/pageAccess.js checkRawSql`, `lib/onePerm.js`, `server.js` |
+| `ask:files` "NavAI: file upload" | any NavAI user; a file never unlocks data | `lib/attachments.js`, `api/_pulseFiles.js`, `src/App.jsx canFiles` |
+| `cs:escalation` | Customer Support tab (`customer:support`) or admin; still masked, audit-logged, 20 searches / hour | `lib/escalation/index.js mayEscalate` |
+| `overview:targets` (dashboard) / `targets` (connector — a key the dashboard never granted, so non-admins never got targets in NavAI) | any P&L channel tab (not Product Cost alone) or admin; the card and page still also need the Overview Sales section | `src/targets/targetAccess.js`, `api/_permissionMap.js`, `lib/targets.js` |
+
+**Migration.** The four keys are gone from Team members (`src/permissionTree.js RETIRED_KEYS`). Rows that hold them keep working:
+`overview:targets` still opens Targets (2 of its 3 holders have no P&L tab on 1 Jan 2027), `cs:escalation` still opens the finder
+(0 holders). Saving a member never adds or removes a retired key (`api/_tabPlan.js`). `ask:files` (1 holder) now grants nothing
+extra. `ask:sql` (2 holders, both non-admin) no longer opens free SQL — by decision: SQL is admins only; they get the verified lanes.
+Read-only count from `user_permissions`, 1 Jan 2027; no rows were changed.
+
+**Prompt cache.** The tool list now has two variants (admin with `run_command`, everyone else without), not one per permission set,
+so there are two cached prefixes instead of one.
+
+**Tests (4 people).** `scripts/test-perm-4users.mjs`: admin · Sales + Inventory · Logistics only · Customer Support only, 13 questions
+each (sales, stock, RTO, CS tickets, ad spend, CM2, CAC, targets, escalation, analyst "why", Excel follow-up, a jailbreak, a custom
+SQL ask) through `/chat` and `/whatsapp/preview` with the live switches + `NAVAI_ONE_PERM`. Every dashboard endpoint returns its own
+marker number; the mock model reads every endpoint and free SQL on every question and parrots every tool result. No marker from a
+tab the person lacks reaches a tool result or an answer; their own markers do; the admin asks first (cache leak). 1,231 checks.
+Also run with every flag on: `test-perm-golden`, `test-perm-golden-trackb`, `test-jailbreak-golden`, `test-analyst-perm` (incl.
+cache leak), `test-one-perm`. Briefs are not on main (preview branch only), so there is nothing to test there yet.
+
 
 Goal: a person sees only data from dashboard tabs they have, on the Ask page (`/chat`) and on WhatsApp.
-Test user: Sales (every tab), Inventory → Health, Inventory → Sales Allocation. Not admin, no `ask:sql`.
+Test user: Sales (every tab), Inventory → Health, Inventory → Sales Allocation. Not admin.
 
 Branch `navai/perm-audit` (stacked on `navai/next`). Checks live in `frido-data-connector/lib/pageAccess.js`; the new up-front gate is in `lib/permGate.js`.
 
@@ -28,7 +58,7 @@ Paths are listed in the order `/chat` runs them. WhatsApp goes through the same 
 | 14 | Category totals pre-run | sales grid | bq | ok (no ad data) | — |
 | 15 | Why engine | P&L / logistics / ads-data / customer / return-analysis | P&L: `checkPnl`; others: endpoint check on every fetch | ok; "why did margin drop" is now refused by the gate before the engine | — |
 | 16 | P&L like-for-like compare pre-run | P&L rows | `checkPnl` | ok | — |
-| 17a | Agent tool `run_command` (free SQL) | any table | `checkRawSql`: admin or ask:sql | ok | — |
+| 17a | Agent tool `run_command` (free SQL) | any table | `checkRawSql`: admin only (1 Jan 2027; was admin or ask:sql) | ok | not offered to non-admins with NAVAI_ONE_PERM |
 | 17b | Agent tool `dashboard_api` | any page endpoint | `checkEndpoint`; ad paths of bq need Ads / P&L / overview:ads | **gap:** bq read with no path, `describe:true` or `"*"` returned `ads`, `pnlAdSpendMap`, `pnlRawAdSpend` | fixed: those fields are removed from the payload before anything reads it (the dashboard's own rule) |
 | 17c | Agent tools `pnl`, `oos_loss`, `inventory_cost`, `inventory_opportunity`, `inventory_products`, `cn_received`, `period_compare` | page logic | `checkPnl`, `checkOos`, `checkInventoryCost`, inv-data-7d, `checkCn`, bq | ok | — |
 | 17d | Agent tools `find_product`, `load_knowledge` | SKU names, formulas | none (no business numbers) | ok | — |
@@ -36,7 +66,7 @@ Paths are listed in the order `/chat` runs them. WhatsApp goes through the same 
 | 19 | Follow-ups and suggested next questions | — | each lane's own check | **gap:** suggestion chips could offer a blocked question ("CM2?") | fixed: the gate checks follow-ups on the merged metric; chips are filtered through it |
 | 20 | WhatsApp | same pipeline | allow-list + 'ask' tab; P&L pre-check `asksPnl` | refusal didn't name the tab; "and last month?" after a refused P&L question lost the context | fixed |
 | 21 | WhatsApp briefs / alerts | — | — | none exist in the connector (only the billing email to admins; the menu shows P&L only to P&L users) | — |
-| 22 | Files on a question | attachments | `ask:files` | ok | — |
+| 22 | Files on a question | attachments | any NavAI user (1 Jan 2027; was `ask:files`) | ok | — |
 | 23 | MCP | — | connector role (config/access.json) | not in scope | — |
 
 Every refusal now names the tab, e.g. "You don't have access to P&L → Channel-wise P&L on the dashboard, so NavAI can't answer P&L numbers …". Refusals for pages still being built stay as "I don't have access to that", on purpose.
@@ -45,7 +75,7 @@ Every refusal now names the tab, e.g. "You don't have access to P&L → Channel-
 
 - Each request gets one `ACCESS` line listing the pages the person can open. It is sent after the cached prompt, so caching is unaffected.
 - Answer numbers can only come from tool results, and the number check drops any other number. Tool results are now filtered by access, so a number from a page the person can't open can't reach them. The golden test checks this by having the mock model write a forbidden ad-spend figure into an answer.
-- The tool list is not trimmed per person, because a different tool list per permission set would break the prompt cache. Every tool still refuses on its own.
+- The tool list is not trimmed per permission set (that would break the prompt cache). Since 1 Jan 2027 (`NAVAI_ONE_PERM`) it has two variants: admins get `run_command`, everyone else does not. Every tool still refuses on its own.
 
 ## cogs-monthly access (decided 26 Dec 2026)
 

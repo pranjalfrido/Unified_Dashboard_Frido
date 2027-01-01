@@ -45,19 +45,19 @@ const PDF = b64('%PDF-1.4\n' + 'x'.repeat(40))
 const att = { png: { type: 'image', name: 'screenshot.png', media_type: 'image/png', data: PNG }, jpg: { type: 'image', name: 'photo.jpg', media_type: 'image/jpeg', data: JPG }, pdf: { type: 'pdf', name: 'invoice.pdf', media_type: 'application/pdf', data: PDF }, txt: { type: 'text', name: 'sheet.xlsx', media_type: 'text/plain', data: `## Sheet: One\na,b\n1,${NEEDLE}\n` } }
 const ask = (attachments, extra = {}) => run({ messages: [{ role: 'user', content: 'earlier question' }, { role: 'assistant', content: 'an answer' }, { role: 'user', content: 'analyse this', ...(attachments ? { attachments } : {}) }], ...extra })
 
-// ── 1. permission: without ask:files the API refuses attachments (403); without attachments nothing changes ──
+// ── 1. permission (one NavAI permission, 1 Jan 2027): any NavAI member ('ask') may attach files; without NavAI nothing goes ──
 tabs = [{ tab: 'ask' }]; profile = { is_active: true, is_admin: false }
 let r = await ask()
-check('member without ask:files, no attachments: allowed', r.code === 200)
-r = await ask([att.png])
-check('member without ask:files + attachment: 403', r.code === 403)
-check('...and the refusal says why, politely', /isn't enabled for your account; ask an admin/.test(r.body?.error || ''))
-check('...and nothing was sent to the connector', forwarded === null)
-r = await ask([att.png], { access: { isAdmin: true, tabs: ['ask:files'] } })
-check('forged access in the request body does not grant files', r.code === 403)
-tabs = [{ tab: 'ask' }, { tab: 'ask:files' }]
+check('NavAI member, no attachments: allowed', r.code === 200)
 r = await ask([att.png, att.pdf, att.txt])
-check('member with ask:files: image + PDF + text file accepted', r.code === 200 && forwarded?.messages?.at(-1)?.attachments?.length === 3)
+check('NavAI member: image + PDF + text file accepted (no separate file-upload key)', r.code === 200 && forwarded?.messages?.at(-1)?.attachments?.length === 3)
+forwarded = null
+tabs = [{ tab: 'sales:all' }]
+r = await ask([att.png], { access: { isAdmin: true, tabs: ['ask', 'ask:files'] } })
+check('no NavAI permission: refused, forged access in the request body grants nothing', r.code === 403 && forwarded === null)
+tabs = [{ tab: 'ask' }, { tab: 'ask:files' }]
+r = await ask([att.png])
+check('member with the retired ask:files key: still accepted', r.code === 200)
 profile = { is_active: true, is_admin: true }; tabs = [{ tab: 'ask' }]  // an admin still needs NavAI itself ('ask')
 r = await ask([att.jpg])
 check('admin: allowed without a grant', r.code === 200)

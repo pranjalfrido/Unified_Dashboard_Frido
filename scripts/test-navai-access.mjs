@@ -117,14 +117,14 @@ check('inward: wrong secret is refused', bad.ok === true, false)
   globalThis.__fakeFetch = undefined
 }
 
-// Permission key for custom SQL: a grantable chip under NavAI in Team members
+// One NavAI permission (1 Jan 2027): the NavAI group holds only 'ask'; the old keys are retired (not shown, not granted)
 {
-  const { PERMISSION_TREE, getAllLeafKeys } = await import(new URL('../src/permissionTree.js', import.meta.url))
+  const { PERMISSION_TREE, getAllLeafKeys, RETIRED_KEYS } = await import(new URL('../src/permissionTree.js', import.meta.url))
   const ask = PERMISSION_TREE.find(n => n.key === 'ask')
-  const sql = ask?.children?.find(c => c.key === 'ask:sql')
-  const files = ask?.children?.find(c => c.key === 'ask:files')
-  check("permission tree: 'ask:files' sits under NavAI with the agreed label", files?.label === 'NavAI: file upload' && getAllLeafKeys(ask).includes('ask:files'), true)
-  check("permission tree: 'ask:sql' sits under NavAI with the agreed label", sql?.label === 'NavAI: custom analysis' && getAllLeafKeys(ask).includes('ask') && getAllLeafKeys(ask).includes('ask:sql'), true)
+  const all = PERMISSION_TREE.flatMap(getAllLeafKeys)
+  check("permission tree: NavAI group = the one key 'ask'", JSON.stringify(getAllLeafKeys(ask)), JSON.stringify(['ask']))
+  check('permission tree: retired keys are not grantable anywhere', ['ask:sql', 'ask:files', 'cs:escalation', 'overview:targets'].some(k => all.includes(k)), false)
+  check('permission tree: RETIRED_KEYS lists the four', JSON.stringify([...RETIRED_KEYS].sort()), JSON.stringify(['ask:files', 'ask:sql', 'cs:escalation', 'overview:targets']))
 }
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll checks passed')

@@ -2,6 +2,7 @@
 // Pure JS, no imports from the app (api/targets.js imports it too). `tabs` = stored permission keys (array; anything else grants nothing).
 import { overviewSections } from '../../api/_overviewSections.js'
 
+// Retired key (1 Jan 2027): Targets now come with any P&L tab (or admin). Existing holders of this key keep Targets.
 export const TARGETS_KEY = 'overview:targets'
 
 // Channel groups of the Target plan page: same grouping as the mockup. `keys` = the Sales keys that open each member channel.
@@ -22,7 +23,8 @@ const has = (tabs, k) => Array.isArray(tabs) && tabs.includes(k)
 export function targetAccess({ isAdmin = false, tabs = null } = {}) {
   const admin = !!isAdmin
   const t = Array.isArray(tabs) ? tabs : []
-  const targets = admin || has(t, TARGETS_KEY)
+  const pnlTab = t.some(k => k === 'pnl' || (k.startsWith('pnl:') && !k.startsWith('pnl:product-cost')))
+  const targets = admin || pnlTab || has(t, TARGETS_KEY)
   // The Sales section of the Overview (api/_overviewSections.js: on with the Overview page, admins always)
   const salesSection = overviewSections({ admin, tabs: t }).sales === true
   const card = targets && salesSection
@@ -41,5 +43,6 @@ export function targetAccess({ isAdmin = false, tabs = null } = {}) {
   }
 }
 
-// Alerts, actions, push and NavAI: a target figure is shown only when the person holds the Targets key AND the Sales section.
+// Alerts, actions, push and NavAI: a target figure is shown only when the person may see targets (a P&L tab, the old Targets key,
+// or admin) AND has the Overview Sales section.
 export const canSeeTargets = a => !!(a && a.targets && a.card)

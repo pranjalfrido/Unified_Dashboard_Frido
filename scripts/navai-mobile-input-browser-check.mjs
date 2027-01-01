@@ -104,7 +104,7 @@ for (const vp of [ANDROID, IPHONE, LAPTOP].filter(v => want(v.id))) {
   if (!photo) photo = await makePhoto(browser)
   ok(`${tag} test photo is real size (5-8 MB)`, photo.length > 5e6 && photo.length < 8.5e6, `${(photo.length / 1048576).toFixed(1)} MB`)
   const attach = page.getByRole('button', { name: 'Upload or add files' })
-  ok(`${tag} 📎 shown for a person with ask:files`, (await attach.count()) === 1)
+  ok(`${tag} 📎 shown for a NavAI user`, (await attach.count()) === 1)
   await attach.click()
   await page.waitForTimeout(500)
   if (vp.phone) {

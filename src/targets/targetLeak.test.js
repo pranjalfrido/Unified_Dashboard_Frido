@@ -70,9 +70,9 @@ describe('target figures stay inside /api/targets', () => {
     expect(src).not.toMatch(/targets\//)
   })
 
-  it('the permission map serves the route only to overview:targets and nothing else lists it', async () => {
+  it('the permission map serves the route only to P&L tabs (and the retired overview:targets key) and nothing else lists it', async () => {
     const { requirementFor } = await import('../../api/_permissionMap.js')
-    expect(requirementFor('/api/targets').specs).toEqual(['overview:targets'])
+    expect(requirementFor('/api/targets').specs).toEqual(['pnl-channel', 'overview:targets'])
     const html = scan(['public']).filter(f => /\.(html|json)$/.test(f)).filter(f => /api\/targets/.test(readFileSync(f, 'utf8'))).map(rel)
     expect(html).toEqual([])
   })

@@ -39,11 +39,13 @@ check('system prompt asks to label file facts "From your file:"', /From your fil
 
 // ── unit: permission and limits ──
 const member = { access: { isAdmin: false, tabs: ['ask'] } };
-const withFiles = { access: { isAdmin: false, tabs: ['ask', 'ask:files'] } };
+const withFiles = { access: { isAdmin: false, tabs: ['ask', 'ask:files'] } };   // retired key: still fine
+const noNavai = { access: { isAdmin: false, tabs: ['sales:all'] } };
 const admin = { access: { isAdmin: true, tabs: [] } };
 const msgs = a => [{ role: 'user', content: 'q', attachments: a }];
-check('member without ask:files: refused 403', checkAttachments(msgs(atts), member).status === 403);
-check('member with ask:files: allowed', checkAttachments(msgs(atts), withFiles).ok);
+check('one NavAI permission: any NavAI member may attach files', checkAttachments(msgs(atts), member).ok);
+check('no NavAI permission: refused 403', checkAttachments(msgs(atts), noNavai).status === 403);
+check('member with the retired ask:files key: allowed', checkAttachments(msgs(atts), withFiles).ok);
 check('admin: allowed', checkAttachments(msgs(atts), admin).ok);
 check('no attachments never needs the permission', checkAttachments([{ role: 'user', content: 'q' }], member).ok);
 check('MCP caller (no access object) is not affected', canUseFiles({}));
@@ -77,12 +79,12 @@ for (let i = 0; i < 60 && !/listening|running|started|:\d{4}/i.test(childOut); i
 await new Promise(r => setTimeout(r, 500));
 const chat = async body => { const r = await fetch(`http://127.0.0.1:${PORT}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': KEY }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
 try {
-  let r = await chat({ messages: [{ role: 'user', content: 'analyse this', attachments: atts }], access: { isAdmin: false, tabs: ['ask'] } });
-  check('e2e: member without ask:files gets 403 and the model is never called', r.status === 403 && modelRequests.length === 0);
+  let r = await chat({ messages: [{ role: 'user', content: 'analyse this', attachments: atts }], access: { isAdmin: false, tabs: ['sales:all'] } });
+  check('e2e: a person without NavAI gets 403 and the model is never called', r.status === 403 && modelRequests.length === 0);
   r = await chat({ messages: [{ role: 'user', content: 'analyse this', attachments: atts }] });
   check('e2e: a direct call without access info is refused too (fail closed)', r.status === 403 && modelRequests.length === 0);
-  r = await chat({ messages: [{ role: 'user', content: 'analyse this', attachments: atts }], access: { isAdmin: false, tabs: ['ask', 'ask:files'] } });
-  check('e2e: member with ask:files gets an answer', r.status === 200 && /From your file/.test(r.body?.text || ''));
+  r = await chat({ messages: [{ role: 'user', content: 'analyse this', attachments: atts }], access: { isAdmin: false, tabs: ['ask'] } });
+  check('e2e: a NavAI member gets an answer', r.status === 200 && /From your file/.test(r.body?.text || ''));
   const sent = modelRequests.at(-1);
   const last = sent?.messages?.at(-1)?.content;
   check('e2e: the model received image, document and the wrapped text blocks', Array.isArray(last) && last.some(b => b.type === 'image') && last.some(b => b.type === 'document') && last.some(b => b.type === 'text' && b.text.includes('<file name="orders.xlsx">')));
