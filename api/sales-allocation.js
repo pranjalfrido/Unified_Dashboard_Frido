@@ -1,6 +1,7 @@
 import { getBQ, requestTimer } from './_bq.js'
 import { buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility, isPseudoSku, buildSkuMap, resolveMasterSkuKey, sortByLocationOrder, salesTypeFor } from './_inventory_shared.js'
 import { respCached } from './_respCache.js'
+import { matchesSource, parseSource, sourceLabelOf } from '../src/productSource.js'   // the one Product_Source mapping
 
 // BigQuery NUMERIC columns come back as {value: "123.45"} objects, not plain numbers.
 const num = v => {
@@ -43,7 +44,7 @@ async function salesAllocationHandler(req, res) {
 
   const {
     start, end, category, subCategory, sku, channel: channelFilter, salesType, facility, region: regionFilter,
-    comparePrevious, momentumWindow, topN, matrixChannel, drasticChannel,
+    comparePrevious, momentumWindow, topN, matrixChannel, drasticChannel, productSource,
   } = req.body
   if (!start || !end) return res.status(400).json({ error: 'Missing start or end date' })
   const topNVal = Math.max(1, Math.min(50, parseInt(topN, 10) || 10))
@@ -83,7 +84,7 @@ async function salesAllocationHandler(req, res) {
         maximumBytesBilled: '5000000000',
       }),
       bq.query({
-        query: `SELECT Product_Code, Category_Name, Sub_category, Type
+        query: `SELECT Product_Code, Category_Name, Sub_category, Type, Product_Source
                 FROM \`frido-429506.sharepoint_to_gcp.Frido_Item_Master__frido_item_sku_master\``,
         maximumBytesBilled: '1000000000',
       }),
@@ -152,7 +153,7 @@ async function salesAllocationHandler(req, res) {
       // category (kept as a belt-and-suspenders exclusion alongside the Type check).
       if (norm(r.Type) === 'BUNDLE') continue
       if (norm(r.Category_Name) === 'COMBO') continue
-      itemMaster.set(normSku(r.Product_Code), { category: cleanLabel(r.Category_Name) || 'Uncategorized', subCategory: cleanLabel(r.Sub_category) || 'Uncategorized' })
+      itemMaster.set(normSku(r.Product_Code), { category: cleanLabel(r.Category_Name) || 'Uncategorized', subCategory: cleanLabel(r.Sub_category) || 'Uncategorized', productSource: sourceLabelOf(r.Product_Source) })
     }
 
     // Current total inventory per SKU (for dead-stock / mover cross-reference).
@@ -171,6 +172,7 @@ async function salesAllocationHandler(req, res) {
     }
 
     const skuFilterVals = splitCsv(sku)
+    const srcSel = parseSource(productSource)
     const facilityFilterVals = splitCsv(facility)
 
     // ── Apply filters (category resolved via item master, channel/region/facility via ref maps) ──
@@ -186,6 +188,7 @@ async function salesAllocationHandler(req, res) {
       if (!master) return false
       if (category && !matchesMulti(master.category, category)) return false
       if (subCategory && !matchesMulti(master.subCategory, subCategory)) return false
+      if (srcSel !== 'All' && !matchesSource(master.productSource, srcSel)) return false   // Product source (SKU master); Not mapped SKUs are only in All
       if (skuFilterVals && !skuFilterVals.includes(r.final_sku)) return false
       if (facilityFilterVals && !facilityFilterVals.includes(r.Facility)) return false
       if (channelFilter) {

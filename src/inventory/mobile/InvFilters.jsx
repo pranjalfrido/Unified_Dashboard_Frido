@@ -4,6 +4,7 @@ import FilterSheet from '../../responsive/FilterSheet.jsx'
 import HeaderFilterButton from '../../responsive/HeaderFilterButton.jsx'
 import { STATUS_ORDER } from './invStatus.js'
 import { LABELS, invFilterCount, invClearFilters } from './invFilterState.js'
+import { SOURCES, sourceOfFilters, withSource } from '../../productSource.js'
 
 // Inventory filters on phones and tablets (INVENTORY_MOBILE_REDESIGN_PROMPT.md §1): the filter icon
 // opens FilterSheet. Same filter keys and stores as the desktop sidebars (InventoryHealthPage /
@@ -14,6 +15,8 @@ import { LABELS, invFilterCount, invClearFilters } from './invFilterState.js'
 // here too (topChannel is the mobile twin of the card's local top20Channel). Drastic change's
 // Channel is left out: it only takes effect on an API fetch, not on the static cache (BACKLOG).
 const opt = v => ({ value: v })
+// Product source: ONE choice (All / Import / Domestic / In-house), the same on every Inventory tab (src/productSource.js)
+const sourceRow = (f, set) => ({ key: 'productSource', label: LABELS.productSource, toggle: SOURCES.map(s => ({ id: s, label: s })), value: sourceOfFilters(f), onChange: v => set(p => withSource(p, v)) })
 const summary = sel => (sel?.length ? (sel.length > 1 ? `${sel[0]} +${sel.length - 1}` : sel[0]) : 'All')
 
 export function InvFilterButton({ tab, ctrl, tone = 'dark' }) {
@@ -28,6 +31,7 @@ export function InvFilterButton({ tab, ctrl, tone = 'dark' }) {
       // The desktop cards' Channel dropdowns list unifiedChannels2; the sidebar's Channel lists channels.
       const cardChannels = (o.unifiedChannels2 || []).map(opt)
       return [
+        sourceRow(f, set),
         row('category', 'categories', (o.categories || []).map(opt)),
         row('subCategory', 'sub-categories', (o.subCategories || []).map(opt)),
         row('sku', 'SKUs', (o.skus || []).map(opt)),
@@ -37,13 +41,14 @@ export function InvFilterButton({ tab, ctrl, tone = 'dark' }) {
         row('region', 'regions', (o.regions || []).map(opt)),
         row('topChannel', 'channels', cardChannels),
         row('matrixChannel', 'channels', cardChannels),
-      ].map(r => ({ ...r, set: r.selected.length > 0, summary: summary(r.selected) }))
+      ].map(r => (r.toggle ? r : { ...r, set: r.selected.length > 0, summary: summary(r.selected) }))
     }
     const f = ctrl?.invHealthFilters || {}, set = ctrl?.setInvHealthFilters, o = ctrl?.invHealthOpts
     if (!o || !set) return []
     const row = (key, noun, options, extra = {}) => ({ key, label: LABELS[key], noun, options, selected: f[key] || [], onApply: v => set(p => ({ ...p, [key]: v })), ...extra })
     const statuses = [...(o.stockStatuses || [])].sort((a, b) => STATUS_ORDER.indexOf(a) - STATUS_ORDER.indexOf(b))
     return [
+      sourceRow(f, set),
       row('location', 'locations', (o.locations || []).map(opt)),
       row('stockStatus', 'statuses', statuses.map(opt)),
       row('rtdLevel', 'levels', (o.rtdLevels || []).map(opt)),

@@ -1,7 +1,7 @@
 // Inventory mobile filter state helpers (shared by InvFilters.jsx and the header in App.jsx).
 // Keys are the desktop sidebars' own filter keys.
-export const HEALTH_KEYS = ['location', 'stockStatus', 'websiteStatus', 'facility', 'category', 'subCategory', 'productId', 'rtdLevel']
-export const SALES_KEYS = ['category', 'subCategory', 'sku', 'channel', 'salesType', 'facility', 'region']
+export const HEALTH_KEYS = ['location', 'stockStatus', 'websiteStatus', 'facility', 'category', 'subCategory', 'productId', 'rtdLevel', 'productSource']
+export const SALES_KEYS = ['category', 'subCategory', 'sku', 'channel', 'salesType', 'facility', 'region', 'productSource']
 export const SALES_CARD_KEYS = ['topChannel', 'matrixChannel']
 const count = (f, keys) => keys.reduce((a, k) => a + (f?.[k]?.length ? 1 : 0), 0)
 export const invFilterCount = (tab, ctrl) => tab === 'sales'
@@ -11,7 +11,7 @@ export const invFilterCount = (tab, ctrl) => tab === 'sales'
 export const LABELS = {
   location: 'Location', stockStatus: 'Stock status', websiteStatus: 'Website status', facility: 'Facility', category: 'Category', subCategory: 'Sub-category',
   productId: 'SKU', rtdLevel: 'RTD level', sku: 'SKU', channel: 'Channel', salesType: 'Sales type', region: 'Region',
-  topChannel: 'Top products channel', matrixChannel: 'Daily sales channel',
+  productSource: 'Product source', topChannel: 'Top products channel', matrixChannel: 'Daily sales channel',
 }
 // "Filtered:" strip items for the header (FilteredStrip).
 export function invStripItems(tab, ctrl) {
