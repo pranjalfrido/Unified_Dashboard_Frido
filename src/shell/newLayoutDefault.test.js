@@ -13,7 +13,7 @@ describe('new layout is the default for everyone', () => {
 
 const inc = (tabs, keys) => !tabs || keys.some(k => tabs.includes(k))
 const access = {
-  sales: t => inc(t, ['sales']), ads: t => inc(t, ['ads']), pnl: t => inc(t, ['pnl']), cost: t => inc(t, ['logistics:cost']),
+  sales: t => inc(t, ['sales']), ads: t => inc(t, ['ads']), pnl: t => inc(t, ['pnl']), cost: t => inc(t, ['logistics:cost']), courierAlloc: t => inc(t, ['logistics:courier-alloc']),
   docs: t => inc(t, ['documents']), inward: t => inc(t, ['inventory:inward']), inventory: t => inc(t, ['inventory', 'inventory:sales']),
 }
 const nav = tabs => buildNavModel({

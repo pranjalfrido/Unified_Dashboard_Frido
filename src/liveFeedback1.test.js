@@ -5,7 +5,7 @@ import { returnStatus } from './overview/desktop/productsStatesData.js'
 import { SALES_MOBILE } from './sales/mobileChannelConfig.js'
 import { overviewSectionsFor } from './overview/sectionAccess.js'
 import { overviewSections } from '../api/_overviewSections.js'
-import { logisticsPhoneTabs, hasCostAccess } from './responsive/logisticsTabs.js'
+import { logisticsPhoneTabs, hasCostAccess, hasCourierAllocAccess } from './responsive/logisticsTabs.js'
 import { requirementFor, isAllowed } from '../api/_permissionMap.js'
 import { gateAdsPayload } from '../api/_overviewGate.js'
 
@@ -63,22 +63,23 @@ describe('item 3: Courier allocation is the third Logistics sub-tab', () => {
   const ids = t => logisticsPhoneTabs(t).map(x => x.id)
   it('admin (all keys, or null) sees all three, in order', () => {
     expect(ids(null)).toEqual(['logistics', 'logistics-cost', 'courier-allocation'])
-    expect(ids(['overview', 'logistics', 'logistics:cost', 'logistics:cost:all'])).toEqual(['logistics', 'logistics-cost', 'courier-allocation'])
+    expect(ids(['overview', 'logistics', 'logistics:cost', 'logistics:cost:all', 'logistics:courier-alloc'])).toEqual(['logistics', 'logistics-cost', 'courier-allocation'])
   })
   it('same keys as the desktop page and the server', () => {
     expect(ids(['logistics'])).toEqual(['logistics'])
-    expect(ids(['logistics:cost:b2c'])).toEqual(['logistics-cost', 'courier-allocation'])
+    expect(ids(['logistics:cost:b2c'])).toEqual(['logistics-cost'])
+    expect(ids(['logistics:courier-alloc'])).toEqual(['courier-allocation'])
     expect(ids(['sales:all'])).toEqual([])
-    for (const tabs of [['logistics'], ['logistics:cost:all'], ['logistics:cost:b2b'], ['sales:all'], []]) {
+    for (const tabs of [['logistics'], ['logistics:cost:all'], ['logistics:cost:b2b'], ['logistics:courier-alloc'], ['sales:all'], []]) {
       const server = isAllowed(requirementFor('/api/courier-allocation', 'POST').specs, { admin: false, tabs })
       expect(logisticsPhoneTabs(tabs).some(t => t.id === 'courier-allocation')).toBe(server)
-      expect(hasCostAccess(tabs)).toBe(server)
+      expect(hasCourierAllocAccess(tabs)).toBe(server)
     }
     expect(isAllowed(requirementFor('/api/courier-allocation', 'POST').specs, { admin: true, tabs: [] })).toBe(true)
   })
   it('the launcher lists Courier Allocation under the same gate', () => {
     expect(read('./responsive/navConfig.js')).toMatch(/id: 'courier-allocation'/)
-    expect(read('./App.jsx')).toMatch(/id === 'courier-allocation' \|\| id === 'cn-received'\) return hasCostAccess/)
+    expect(read('./App.jsx')).toMatch(/id === 'courier-allocation'\) return hasCourierAllocAccess/)
   })
 })
 
