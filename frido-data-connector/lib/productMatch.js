@@ -46,6 +46,7 @@ export function cachedSkuNames() {
 // Words that describe the question, not the product. A product word is never in this list.
 const STOP = new Set(('a an and any are as at be by can could did do does for from get give has have how i in is it its last list me my of on or our ' +
   'please show tell that the their them there these this those to us was we were what when which who why will with you your about across all also ' +
+  'both dono donon sab sabhi saare sare teeno tino everything ' +
   'compare comparison data details detail latest current currently now new old per than then up down vs versus ' +
   'inward inwarded inwards grn grns received receive receipt receipts stock inventory doi days day week weeks month months year years quarter ytd mtd wtd ' +
   'today yesterday tomorrow previous prev next first second third top bottom best worst highest lowest most least many much total totals overall ' +
@@ -224,6 +225,27 @@ export function closestCodes(catalog, code, limit = 3) {
   for (const r of rest) add(r.x);
   return out.map(fmt);
 }
+// everyday words that are never a product name, however close they are spelt to one (QA fix F1)
+export const COMMON_WORDS = new Set(('came come comes coming went go goes going track tracking tracked trace status phone mobile number numbers customer customers ' +
+  'order orders awb awbs shipment kahan kaha kidhar kaise kaisa kaisi kaun kya kyu kyun kab nikalte nikalo nikal nikala hota hoti hote hain hai tha thi ' +
+  'batao bata btao dikhao dikha bhejo bhej inward inwards grn received receive require required requirement need needed want wanted detail details ' +
+  'complete actual actually exactly tell show send please pls much many what when where which who why update latest current previous trend issue ' +
+  'issues problem problems complaint complaints reason reasons happen happened doing done make made take taken calculate calculated calculation ' +
+  'formula mean means meaning define definition explain work works working check checked report reports data info information summary today ' +
+  'yesterday week weeks month months year years daily weekly monthly number value values amount count total overall breakdown split compare ' +
+  'comparison versus against since till until upto between during average avg growth change changes increase decrease drop dropped fell rise ' +
+  'rose higher lower highest lowest best worst good bad more less full list lists table excel download file sheet').split(' '));
+// a leftover word is a possible typo of a product word: not an everyday word, ≥ 3 letters, and spelt within 1 in 4 letters of a
+// product-name word, whole or as its start ("cozi" → cozy, "pilo" → pillow; "track" ≠ travel, "came" is everyday)
+export function typoOfProductWord(catalog, w) {
+  if (!w || w.length < 3 || COMMON_WORDS.has(w) || /^\d+$/.test(w)) return false;
+  const th = w.length >= 7 ? 0.7 : 0.75;   // as the matcher's own typo step (long words may be two letters off)
+  for (const v of catalog.vocab) {
+    if (sim(w, v) >= th) return true;
+    if (v.length > w.length && v.startsWith(w.slice(0, 3)) && sim(w, v.slice(0, w.length)) >= th) return true;
+  }
+  return false;
+}
 function closest(catalog, words, limit = 4) {
   const scored = [];
   for (const p of catalog.products) {
@@ -244,6 +266,47 @@ export function familiesOf(matches) {
     keys.add(k || String(m.sub || '').toLowerCase());
   }
   return keys.size;
+}
+
+// The product TYPE is the last word of the name that is not a variant word: "Ultimate Cozy Pillow" and "Ultimate Cozy Classic
+// Pillow" are both pillows; "Posture Corrector" and "Posture Corrector Seat" are a corrector and a seat (31 Dec 2026).
+export function typesOf(matches) {
+  const keys = new Set();
+  for (const m of matches || []) { const w = tokens(m.sub || '').filter(x => !VARIANT_WORDS.has(x) && !/^\d+$/.test(x)); keys.add(w.at(-1) || String(m.sub || '').toLowerCase()); }
+  return keys.size;
+}
+// Sales / units / DRR / stock / returns and P&L (CM1 / CM2 / S&D / COGS / ASP / GM %) questions about 2–4 products of one type are answered for each product + combined with
+// one "Covers: A, B" line; no "which one?" question (31 Dec 2026 live miss: "current drr of cozy pillow in d2c" asked, then looped).
+// A match across clearly different product types, or more than 4 products, still asks.
+export const SIMPLE_METRIC_Q = /\b(?:sales?|sold|sell(?:ing)?|units?|drr|run ?rate|daily run|revenue|gmv|orders?|stock|inventory|doi|returns?|rto|bikri|bika|bike|becha|maal|cm ?[12]|contribution margin|s ?& ?d|snd|s and d|selling (?:and|&) distribution|cogs|asp|gm|gross margin|margins?|p ?& ?l|pnl|profit(?:ability)?|loss)\b/i;
+// NAVAI_AGENT_FIXES (1 Jan 2027): a STOCK question whose typed words are in every matched name ("posture corrector" →
+// Posture Corrector, … Pro, … Seat) is one family too — stock adds up, so each product + the total is shown, no "which one?".
+export const STOCK_Q = /\b(?:stock|inventory|doi|days of inventory|oos|out of stock|maal|kitna (?:stock|maal)|warehouse)\b/i;
+const typedInAll = (matches, words) => words?.length > 0 && matches.every(m => { const t = new Set(tokens(m.sub || '')); return words.every(w => t.has(w)); });
+export function isSmallFamily(matches, text, words = null) {
+  const n = (matches || []).length;
+  if (!(n >= 2 && n <= 4 && SIMPLE_METRIC_Q.test(String(text || '')))) return false;
+  if (typesOf(matches) === 1) return true;
+  return process.env.NAVAI_AGENT_FIXES === '1' && STOCK_Q.test(String(text || '')) && typedInAll(matches, words);
+}
+export const coversLine = subs => `Covers: ${subs.join(', ')}`;
+
+// A clarify reply pins the product set of ONE mention (lib/conversation.js resolveClarifyReply): the original question is re-run
+// and that mention matches exactly the picked products — the option text is never added to the question. catalog.pin =
+// { options: [every option offered], subs: [the picked ones], text? }.
+export const withPin = (catalog, pin) => (catalog && pin?.subs?.length ? { ...catalog, pin } : catalog);
+function applyPin(catalog, result) {
+  const pin = catalog?.pin;
+  const real = new Set((catalog?.products || []).map(p => p.sub));
+  const subs = (pin?.subs || []).filter(x => real.has(x));   // an option that is not a product name (agent-written) pins nothing
+  if (!subs.length) return result;
+  const opts = new Set([...(pin.options || []), ...subs]);
+  const objOf = sub => { const p = (catalog.products || []).find(x => x.sub === sub); return { sub, category: p?.category || null, skus: (p?.skus || []).map(x => x.code || x), score: 1, exact: true }; };
+  const pinned = m => { const matches = subs.map(sub => m?.matches?.find(x => x.sub === sub) || objOf(sub)); return { text: m?.text || pin.text || subs.join(' / '), kind: subs.length === 1 ? 'one' : 'several', distinct: false, small: subs.length > 1, pinned: true, matches, also: [] }; };
+  let hit = false;
+  const mentions = result.mentions.map(m => { if (hit || m.kind === 'sku' || !m.matches.some(x => opts.has(x.sub))) return m; hit = true; return pinned(m); });
+  if (!hit) mentions.push(pinned(null));
+  return { ...result, mentions, none: hit ? result.none : [] };
 }
 
 // ── facility names ───────────────────────────────────────────────────────────────────────────────────────────
@@ -324,18 +387,22 @@ export function matchProducts(catalog, text0) {
     const matches = (exact.length ? exact : hits).sort((a, b) => b.score - a.score || a.sub.localeCompare(b.sub));
     const sameSet = mentions.find(m => m.kind !== 'sku' && m.matches.map(x => x.sub).join('|') === matches.map(x => x.sub).join('|'));
     if (sameSet) continue;
-    mentions.push({ text: s.words.join(' '), kind: matches.length === 1 ? 'one' : 'several', distinct: familiesOf(matches) > 1, matches, also: exact.length && hits.length > exact.length ? hits.filter(h => !h.exact).map(h => h.sub) : [] });
+    const small = isSmallFamily(matches, raw, s.words);
+    mentions.push({ text: s.words.join(' '), kind: matches.length === 1 ? 'one' : 'several', distinct: familiesOf(matches) > 1 && !small, small, matches, also: exact.length && hits.length > exact.length ? hits.filter(h => !h.exact).map(h => h.sub) : [] });
   }
 
   // 3. leftover product-looking words that resemble a product name: a typo -> "no match", with the closest names
   const none = [];
-  const left = toks.filter((w, i) => !taken.has(i) && !isStop(w) && !isGeneric(w) && !catalog.vocab.has(w));
+  let left = toks.filter((w, i) => !taken.has(i) && !isStop(w) && !isGeneric(w) && !catalog.vocab.has(w));
+  // QA fix F1 (31 Dec 2026, NAVAI_QA_FIXES=1): only a word that looks like a misspelt product word asks "did you mean" — not
+  // an everyday English / Hinglish word ("kaise nikalte", "inward came", "track awb", "customer phone" asked about products)
+  if (process.env.NAVAI_QA_FIXES === '1') left = left.filter(w => typoOfProductWord(catalog, w));
   if (!mentions.length && left.length) {
     const c = closest(catalog, left);
     if (c.length) none.push({ text: left.join(' '), closest: c });
   }
   for (const c of unknownCodes) none.push({ text: c, code: true, closest: closestCodes(catalog, c) });
-  return { mentions, none, codeWords: [...codeWords], unknownCodes };
+  return applyPin(catalog, { mentions, none, codeWords: [...codeWords], unknownCodes });
 }
 
 // The block that goes in front of the model's question. Empty string = no product in the question.
@@ -354,10 +421,10 @@ export function describeMatch(result, { skuDetail = false } = {}) {
       lines.push(`- "${m.text}" matches ${m.matches.length} products. Do NOT guess one. Use ALL of them, in this order:`);
       if (m.matches.length <= MANY) {
         for (const x of m.matches) lines.push(`    * "${x.sub}" (${x.category || '-'}), ${x.skus.length} SKU${x.skus.length === 1 ? '' : 's'}: ${x.skus.join(', ')}`);
-        lines.push(`  Answer with the TOTAL across all of them first, then a short table with one row per product above (same order, same columns, a Total row)${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then up to 3 of these products numbered 1. 2. 3. (full names) and a last numbered line "Both" (2 products) or "All of them"' : '. These are variants / combos of the same product, so do NOT ask which one they meant'}. Never drop a product and never add one.`);
+        lines.push(`  Answer with the TOTAL across all of them first, then a short table with one row per product above (same order, same columns, a Total row)${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then up to 3 of these products numbered 1. 2. 3. (full names) and a last numbered line "Both" (2 products) or "All of them"' : (m.pinned ? `. The person already picked exactly these products in reply to a "which one" question: do NOT ask again; add one line "${coversLine(m.matches.map(x => x.sub))}"` : m.small ? `. These are products of one type: do NOT ask which one they meant; add one line "${coversLine(m.matches.map(x => x.sub))}"` : '. These are variants / combos of the same product, so do NOT ask which one they meant')}. Never drop a product and never add one.`);
       } else {
         for (const x of m.matches) lines.push(`    * "${x.sub}" (${x.category || '-'}), ${x.skus.length} SKUs`);
-        lines.push(`  That is a long list, so filter by the master Sub_category (join the SKU master) with exactly these ${m.matches.length} names, never by a SKU list you write yourself. Answer with the TOTAL across all of them first, then a table of the TOP 10 products by the metric asked (ties: name A to Z) plus an "Other ${m.matches.length - 10} products" row and a Total row${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then the 3 biggest of these products numbered 1. 2. 3. (full names) and a last numbered line "All of them"' : '. These are variants / combos of the same product, so do NOT ask which one they meant'}. Never drop a product and never add one.`);
+        lines.push(`  That is a long list, so filter by the master Sub_category (join the SKU master) with exactly these ${m.matches.length} names, never by a SKU list you write yourself. Answer with the TOTAL across all of them first, then a table of the TOP 10 products by the metric asked (ties: name A to Z) plus an "Other ${m.matches.length - 10} products" row and a Total row${m.distinct ? ', and end with ONE question: the line "Which one did you mean? Reply with a number or a name:" then the 3 biggest of these products numbered 1. 2. 3. (full names) and a last numbered line "All of them"' : (m.pinned ? `. The person already picked exactly these products in reply to a "which one" question: do NOT ask again; add one line "${coversLine(m.matches.map(x => x.sub))}"` : m.small ? `. These are products of one type: do NOT ask which one they meant; add one line "${coversLine(m.matches.map(x => x.sub))}"` : '. These are variants / combos of the same product, so do NOT ask which one they meant')}. Never drop a product and never add one.`);
       }
     }
   }

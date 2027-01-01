@@ -147,6 +147,9 @@ export const PERMISSION_TREE = [
       { key: 'ask:sql', label: 'NavAI: custom analysis' },
       // Only meaningful together with 'ask': lets the person attach files (images, PDF, Excel/CSV, Word) to a question.
       { key: 'ask:files', label: 'NavAI: file upload' },
+      // Only meaningful together with 'ask': NavAI's escalation finder — find a D2C customer's order from a pasted complaint /
+      // social post by name (frido-data-connector lib/escalation, switch NAVAI_ESCALATION). Admins have it without the key.
+      { key: 'cs:escalation', label: 'NavAI: find a customer from a complaint' },
     ],
   },
   // Admins always have this. Grant it to a non-admin to let them see the Usage Analytics tab

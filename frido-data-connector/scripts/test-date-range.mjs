@@ -503,6 +503,28 @@ const EXPECT = {
   465: "last_quarter 2026-07-01..2026-09-30",
   466: "null",
   467: "month 2027-03-01..2027-03-31",
+  468: "today 2026-12-15..2026-12-15",   // 468–484: Demand planning rows from main (feat/demand-planning), resolver result recorded
+  469: "null", 470: "null", 471: "null", 472: "null", 473: "null", 474: "null", 475: "null", 476: "null",
+  477: "null", 478: "null", 479: "null", 480: "null", 481: "null", 482: "null",
+  483: "last_n_months 2025-12-01..2026-11-30",
+  484: "null",
+  485: "last_n_months 2026-06-01..2026-11-30",   // 31 Dec: ANALYST_DATA P&L trend (whole months)
+  486: "last_n_days 2026-10-20..2026-12-14",
+  487: "null",   // the analyst default (8 weeks)
+  488: "compare 2026-12-07..2026-12-13 vs 2026-11-30..2026-12-06",
+  489: "day 2026-12-25..2026-12-25",   // 31 Dec: escalation finder rows 489–494 — the finder reads its own window (lib/escalation/clues.js);
+  490: "null", 491: "null", 492: "null", 493: "null", 494: "null",   // the base resolver result is only recorded here
+  495: "last_n_days 2026-12-08..2026-12-14",   // 31 Dec: "current drr" = the last 7 complete days (clarify loop rows 495–501)
+  496: "null", 497: "null", 498: "null", 499: "null",   // clarify replies: the original question is re-run (lib/conversation.js)
+  500: "last_n_days 2026-12-08..2026-12-14",   // "abhi ka drr"
+  501: "last_month 2026-11-01..2026-11-30",
+  502: "last_month 2026-11-01..2026-11-30",   // 31 Dec canary: P&L small family, "both" after an answer, did-you-mean, mixed types
+  503: "null", 504: "null", 505: "last_month 2026-11-01..2026-11-30",
+  506: "mtd 2026-12-01..2026-12-14", 507: "null", 508: "null", 509: "null",
+  510: "null", 511: "last_week 2026-12-07..2026-12-13", 512: "yesterday 2026-12-14..2026-12-14",   // 31 Dec QA run fixes (NAVAI_QA_FIXES)
+  513: "null", 514: "last_week 2026-12-07..2026-12-13", 515: "null",   // 31 Dec live top-20 chat (list follow-ups re-run row 506; the follow-ups are recorded only)
+  532: "mtd 2026-12-01..2026-12-14", 533: "mtd 2026-12-01..2026-12-14", 534: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14", 535: "null", 536: "null", 537: "mtd 2026-12-01..2026-12-14",   // 1 Jan 2027 agent fixes (NAVAI_AGENT_FIXES; conversations recorded by their first turn)
+  538: "null", 539: "mtd 2026-12-01..2026-12-14",   // 1 Jan 2027 stock family + month start (the 1st-of-month behaviour is pinned in test-agent-fixes)
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));

@@ -11,6 +11,7 @@ import { renderMarkdown } from './markdown.js';
 import { answerBlocks } from './answerTables.js';
 import ExcelButton from './ExcelButton.jsx';
 import AnswerFiles from './AnswerFiles.jsx';
+import AnswerChart from './AnswerChart.jsx'
 import ThinkingSteps from './ThinkingSteps.jsx';
 
 function AssistantTable({ table }) {
@@ -73,6 +74,7 @@ function AssistantMessage({ msg, question, isAdmin, onFollowUp }) {
               <AnswerBody text={msg.text} />
             )}
             <AssistantTable table={msg.table} />
+            <AnswerChart chart={msg.chart} />
             <AnswerFiles files={msg.files} />
             <FollowUpChips items={msg.followUps} onPick={onFollowUp} />
             {reportable && <AnswerRating question={question} answer={msg.text} path="ask" />}

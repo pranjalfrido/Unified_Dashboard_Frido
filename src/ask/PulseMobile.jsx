@@ -12,6 +12,7 @@ import { renderMarkdown } from './markdown.js'
 import { chatTime, displayTitle, groupByDate, QUICK_QUESTIONS } from './pulseShared.js'
 import PulseTable from './PulseTable.jsx'
 import AnswerFiles from './AnswerFiles.jsx'
+import AnswerChart from './AnswerChart.jsx'
 import ThinkingSteps from './ThinkingSteps.jsx'
 import ExcelButton from './ExcelButton.jsx'
 import { answerBlocks } from './answerTables.js'
@@ -85,6 +86,7 @@ function Answer({ msg, question, isAdmin, onFollowUp, sending }) {
             : b.type === 'src' ? <div key={i} className="pm-src">{b.text}</div>
             : <div key={i} dangerouslySetInnerHTML={{ __html: renderMarkdown(b.text) }} />)}
           {tables.length > 1 && <div className="pm-tbar nx-xl-all-bar"><ExcelButton tables={tables} all /></div>}
+          <AnswerChart chart={msg.chart} className="pm-chart" />
           <AnswerFiles files={msg.files} className="pm-files" />
         </div>
       )}

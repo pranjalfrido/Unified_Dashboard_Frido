@@ -11,7 +11,7 @@ import PriceSimulator from './PriceSimulator.jsx'
 import BreakevenRoasCalculator from './BreakevenRoasCalculator.jsx'
 import B2BCostingCalculator from './B2BCostingCalculator.jsx'
 import POApprovalChecker from './POApprovalChecker.jsx'
-import { fmtSigned, netRevenueOf, getCogsPerUnit, getCogsForRange } from './pnlUtils.js'
+import { fmtSigned, netRevenueOf, pickPnlRow, getCogsPerUnit, getCogsForRange } from './pnlUtils.js'
 import { loadCogsMonthly } from './cogsLoad.js'
 import { kpiSummaryOf } from './kpiSummary.js'
 import { C } from '../utils.js'
@@ -102,13 +102,10 @@ const PNL_TABS = [
 ]
 const PNL_EBO_SUBS = [{ id: '', label: 'Overall' }, { id: 'EBO-MyFrido', label: 'MyFrido' }, { id: 'EBO-Mobility', label: 'Mobility' }]
 
-// Same shared per-row pick used by every existing FlatCategoryProductMatrix caller — kept
-// local (not imported) since it's a 2-line pure function, not worth a shared-module trip.
-// grossUnits: Offline-only (Sales-only ItemQty, pre-Credit-Note) — carried through alongside the
-// standard `units` (already Sales − Credit Note for Offline) purely for display ("Sold Units" vs
-// "Net Units" in the Offline tables), same pairing as Gross Revenue/Net Revenue. Not consumed by
-// netRevenueOf()/COGS — those correctly keep using `units` (net) as before.
-const pick = v => ({ rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, grossUnits: v.grossUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 })
+// Shared per-row pick (see pickPnlRow in ./pnlUtils.js): grossUnits is passed through only when the
+// row carries it (Offline), so netRevenueOf() falls back to `units` for every other channel and ASP
+// (gross ÷ sold units) is never divided by a made-up 0.
+const pick = pickPnlRow
 
 // Aggregates every {category: {subCategory: d}} row's Net Revenue via the shared netRevenueOf()
 // formula (see ./pnlUtils.js) — no scName/mobility override passed here, since the Mobility

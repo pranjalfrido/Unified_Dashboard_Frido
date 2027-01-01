@@ -12,6 +12,12 @@ answers to the same question.
   it assumed in a line starting with "Assuming".
 - **Ask follow-ups.** After an answer you can say "and Amazon?", "and last month?", "why?" — NavAI keeps the earlier channel, product
   and period.
+- **A product name that fits a few products** ("cozy pillow" = Ultimate Cozy Pillow and Ultimate Cozy Classic Pillow): for sales,
+  units, DRR, stock, returns and P&L numbers (CM1, CM2, S&D, COGS, ASP, GM %) NavAI answers for each of them plus the combined total and says "Covers: …". It asks "Which one?"
+  only when the products are clearly different (a slipper and a seat cushion) or more than 4. Reply with the number, a name, or
+  "both" / "all" / "dono"; NavAI answers your original question for exactly that choice and never asks the same question twice.
+  After any answer, "both" or "dono" on its own repeats your last question for all the products it matches.
+- **"Current DRR"** (also "current sales rate", "abhi ka DRR") means the last 7 complete days, compared with the 7 days before.
 - **Ask "why".** "Why did D2C sales drop last week?" gives the main reasons it can see in the data you have access to.
 - **Check the source.** Most answers end with a "Source:" line naming the dashboard page the number comes from, so you can open the
   same page and see it. (If your team has labels switched on, answers also end with "Verified · matches <page>" when the number was
@@ -45,6 +51,20 @@ answers to the same question.
 
 **Founders / admins** — everything above, across all channels.
 
+## How CS finds a customer from a complaint (escalation finder)
+
+For a social post or complaint with no order id (admins, and people with the **cs:escalation** permission; switched on by the team):
+
+- Paste it after **"find this customer:"** (or "who is this customer", "isko dhundo", "escalation:"). Keep the customer's name as it
+  appears in the post, and anything else it says: product, courier, city, COD / prepaid, the post date and "4 days" style delays.
+- NavAI shows up to **3 possible orders**, each with a match % and why it matched: order date, product, value, payment, delivery,
+  the return / exchange with the reverse courier, pickup attempts and their reasons, days pending, the replacement order, support
+  tickets, and a **Needs attention** line with the next step (e.g. "Picked up — replacement can be dispatched now").
+- Customer details stay masked: phone = last 4 digits, the city, never a name. **Verify with the customer before contacting.**
+- No strong match → it says what to ask the customer for (order id, the phone used for the order, or the AWB); with that, ask
+  NavAI again. Amazon / Flipkart and other marketplaces don't share names: ask for their order id.
+- On WhatsApp you get the short version; send "details" for the full cards. Every search is logged for audit.
+
 ## What NavAI can't do
 
 - **It can't show a tab you don't have.** If you ask for P&L numbers without P&L access, it says which tab you need and gives no
@@ -59,3 +79,9 @@ answers to the same question.
 
 Open the page named on the Source line and compare. If they differ, send 👎 (WhatsApp) or use the feedback buttons on the Ask
 page, or write to data.team@myfrido.com with the question and the time you asked.
+
+## Excel of an answer (when NAVAI_EXCEL is on)
+
+After any answer with a table, reply **excel** (or "excel bhejo", "download", "send excel").
+- **Dashboard (Ask page):** the Excel of that answer's tables is attached right away. Numbers are real numbers, so you can sort and sum them.
+- **WhatsApp:** you get a link to the Excel file. It works for 24 hours and only for you. If your dashboard access changes, the link stops working. If it has expired, reply "excel" again.

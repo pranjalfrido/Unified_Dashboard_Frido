@@ -60,9 +60,14 @@ export async function getSeries(id, args = {}, { user, providers = {}, now = Dat
   const source = got?.source || s.label;
   // denied: parts of the series this person's tabs exclude (e.g. P&L channel tabs they can't open), never read
   const denied = Array.isArray(got?.denied) && got.denied.length ? got.denied : null;
-  cache.set(key, { at: now, rows, source, denied });
-  if (cache.size > 200) cache.delete(cache.keys().next().value);
-  return { ok: true, rows, id, source, cached: false, ...(denied ? { denied } : {}) };
+  // partial: { loaded, wanted } when the provider stopped at its time budget (P&L months still loading) — never cached, so the
+  // next ask reads the months that finished loading in the background
+  const partial = got?.partial && got.partial.loaded < got.partial.wanted ? { loaded: got.partial.loaded, wanted: got.partial.wanted } : null;
+  if (!partial) {
+    cache.set(key, { at: now, rows, source, denied });
+    if (cache.size > 200) cache.delete(cache.keys().next().value);
+  }
+  return { ok: true, rows, id, source, cached: false, ...(denied ? { denied } : {}), ...(partial ? { partial } : {}) };
 }
 
 // one line naming the tab that would add more ("Ads access would show if ad spend changed")

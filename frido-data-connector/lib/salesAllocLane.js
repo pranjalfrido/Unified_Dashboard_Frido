@@ -112,6 +112,25 @@ const pct0 = f => (f == null ? 'n/a' : `${Math.round(f * 100)}%`);
 const signPct = p => (p == null ? 'n/a' : `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(Math.round(p))}%`);
 
 // intent: lib/intent.js parseIntent (entity, period). deps: { load: () => compact file, access: () => { ok, text } }
+// Top rows by SKU or product (sub-category) for the window + filters (NAVAI_AGENT_FIXES: "sku wise" / "more" after an allocation
+// question; the server passes deps.breakdown only then). Same filter rules as computeAllocation.
+export function allocationBreakdown(file, { start, end, category, subCategory, sku } = {}, by = 'sku', top = 20) {
+  const { col, dict, n } = file;
+  const dateOk = new Uint8Array(dict.date.length); dict.date.forEach((d, i) => { dateOk[i] = d >= start && d <= end ? 1 : 0; });
+  const catS = ids(dict.category, category), subS = ids(dict.subCategory, subCategory), skuS = ids(dict.sku, sku);
+  const key = by === 'product' ? col.subCategory : col.sku, names = by === 'product' ? dict.subCategory : dict.sku;
+  const agg = new Map(); let all = 0;
+  for (let r = 0; r < n; r++) {
+    if (!dateOk[col.date[r]]) continue;
+    if (catS && !catS.has(col.category[r])) continue;
+    if (subS && !subS.has(col.subCategory[r])) continue;
+    if (skuS && !skuS.has(col.sku[r])) continue;
+    const k = key[r], a = agg.get(k) || { qty: 0, rev: 0 }; a.qty += col.qty[r]; a.rev += col.rev[r]; all += col.qty[r]; agg.set(k, a);
+  }
+  const rows = [...agg.entries()].map(([k, a]) => ({ name: names[k] || '—', product: by === 'sku' ? (dict.subCategory[(file.skuMeta.get(k) || [])[0]] || '') : '', units: a.qty, revenue: a.rev, share: all ? a.qty / all : 0 }))
+    .sort((x, y) => y.units - x.units || x.name.localeCompare(y.name));
+  return { rows: rows.slice(0, top), count: rows.length, units: all };
+}
 export async function allocationAnswer(intent, text, deps) {
   if (!wantsAllocation(text)) return null;
   const acc = deps.access?.();
@@ -159,6 +178,12 @@ export async function allocationAnswer(intent, text, deps) {
   }
   L.push('', '**Location-wise sales vs allocation**', '', '| Location | Sales (region demand) | % of total | Allocation (shipped from here) | % of total | Fill rate |', '| --- | --- | --- | --- | --- | --- |');
   for (const x of r.locations) L.push(`| ${x.location === loc ? `**${x.location}**` : x.location} | ${indianInt(x.demand)} | ${pct0(x.demandShare)} | ${indianInt(x.shipped)} | ${pct0(x.shippedShare)} | ${pct0(x.fillRate)} |`);
+  const bdBy = deps.breakdown ? deps.breakdown(text) : null;
+  if (bdBy) {
+    const b = allocationBreakdown(file, filters, bdBy, 20);
+    L.push('', `**Top ${b.rows.length} of ${indianInt(b.count)} ${bdBy === 'product' ? 'products' : 'SKUs'} by units**`, '', `| # | ${bdBy === 'product' ? 'Product' : 'SKU | Product'} | Units | ${r.revenueAvailable ? 'Revenue | ' : ''}% of units |`, `| --- | --- | ${bdBy === 'product' ? '' : '--- | '}---: | ${r.revenueAvailable ? '---: | ' : ''}---: |`);
+    b.rows.forEach((x, i) => L.push(`| ${i + 1} | ${x.name} | ${bdBy === 'product' ? '' : `${x.product || '—'} | `}${indianInt(x.units)} | ${r.revenueAvailable ? `${formatRupees(x.revenue)} | ` : ''}${pct0(x.share)} |`));
+  }
   if (notes.length) L.push('', ...notes);
   L.push('', `Sales = units whose nearest warehouse is that location; allocation = units shipped from it. Source: Inventory → Sales Allocation · ${rangeLabel(win.start, win.end)} · data as of ${istTime(file.asOf)}.`);
   return { text: L.join('\n'), meta: { kind: loc ? 'allocation_location' : e ? 'allocation_product' : 'allocation', units: r.units, revenue: r.revenue, start: win.start, end: win.end, location: loc } };

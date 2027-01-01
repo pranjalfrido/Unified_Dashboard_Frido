@@ -213,19 +213,33 @@ export function headlineFirst(text) {
   // is not a share (22 Dec 2026: "▼ 13% — Returns, the largest of 13").
   const metricRows = /^(?:metric|metrics|kpi|kpis|line|line item|particulars?|measure)$/i.test(head[0] || '');
   const changeCol = h => /^(?:change|variance|var|diff|difference|delta|Δ|growth|mom|yoy|wow|vs\b.*|% ?change|change ?%)$/i.test(h);
-  const pcol = metricRows ? -1 : head.findIndex((h, j) => j > 0 && !changeCol(h) && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)));
-  if (pcol > 0 && data.length) {
+  // a margin / rate column (GM %, CM1 %, CM2 %, ASP …) is not a share: its highest row is not the business point (31 Dec 2026: "76.3% —
+  // 5, the largest of 10" over a top-20 loss list); a numbered list's name is the column after "#" (never the row number)
+  const v2 = process.env.NAVAI_LISTS === '1';   // off: the rule as before
+  const marginCol = h => v2 && /\b(?:gm|gross margin|cm\s?-?[123]|margin|ebitda|asp|roas|returns?|rto|ndr|conversion|growth|cogs|s\s?&\s?d|snd)\b/i.test(h);
+  const nameAt = !v2 ? 0 : /^(?:#|rank|no\.?|s\.?\s?no\.?|sr\.?)$/i.test(head[0] || '') || (data.length && data.every(r => /^\d{1,3}$/.test(plainCell(r[0] || '')))) ? 1 : 0;
+  // QA fix F2 (31 Dec 2026, NAVAI_QA_FIXES=1): "the largest of N" only for a SHARE column (header says share / of total / mix /
+  // split, or the rows add up to ~100%) — never a rate (S&D % of net, return %, CM1 %), and never a cell that is not a number
+  // ("**21.9%** — Flipkart, the largest of 8" over an S&D table; "**not available** — 1, the largest of 10")
+  const qa = process.env.NAVAI_QA_FIXES === '1';
+  const sumsTo100 = j => { const v = data.map(r => pctOf(r[j] || '')); return v.every(x => x !== null) && Math.abs(v.reduce((a, x) => a + x, 0) - 100) <= 2; };
+  const shareCol = (h, j) => !qa || /share|of total|% of all|\bmix\b|split|contribution/i.test(h) || sumsTo100(j);
+  const pcol = metricRows ? -1 : head.findIndex((h, j) => j > nameAt && !changeCol(h) && !marginCol(h) && (/%|share|pct|percent/i.test(h) || data.every(r => pctOf(r[j] || '') !== null)) && shareCol(h, j));
+  const bestOk = pcol > 0 && data.length && (!qa || data.some(r => pctOf(r[pcol] || '') !== null));
+  if (bestOk) {
     const best = data.reduce((a, r) => ((pctOf(r[pcol]) ?? -Infinity) > (pctOf(a[pcol]) ?? -Infinity) ? r : a), data[0]);
-    headline = `**${plainCell(best[pcol])}** — ${plainCell(best[0])}, the largest of ${data.length}.`;
+    headline = `**${plainCell(best[pcol])}** — ${plainCell(best[nameAt])}, the largest of ${data.length}.`;
   } else if (total) {
     const j = total.findIndex((c, i) => i > 0 && /\d/.test(c));
     if (j > 0) headline = `**${plainCell(total[j])}** total ${head[j] ? head[j].toLowerCase() : ''} across ${data.length} rows.`.replace(/\s+across/, ' across');
   } else if (data.length) {
-    const j = data[0].findIndex((c, i) => i > 0 && /\d/.test(c));
+    // QA fix F2: in a numbered list the name is the column after "#" (never the row number), and the value a number
+    const nm = qa && /^(?:#|rank|no\.?|s\.?\s?no\.?|sr\.?)$/i.test(head[0] || '') ? 1 : 0;
+    const j = data[0].findIndex((c, i) => i > nm && /\d/.test(c));
     // "top of N" only on a ranked list; a P&L / metric table's first row is not "the top" of anything (22 Dec 2026). The
     // column name keeps its case (month names: "Gross Revenue (Nov 2026)", never "(nov 2026)").
     const col = head[j] ? head[j].replace(/^[A-Z][a-z]+(?=\s|$)/, w => (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*$/i.test(w) ? w : w.toLowerCase())) : 'top row';
-    if (j > 0) headline = !metricRows && isRankedList(head, data) ? `**${plainCell(data[0][j])}** — ${plainCell(data[0][0])} (${col}), top of ${data.length}.` : `**${plainCell(data[0][j])}** — ${plainCell(data[0][0])} (${col}).`;
+    if (j > 0) headline = !metricRows && isRankedList(head, data) ? `**${plainCell(data[0][j])}** — ${plainCell(data[0][nm])} (${col}), top of ${data.length}.` : `**${plainCell(data[0][j])}** — ${plainCell(data[0][nm])} (${col}).`;
   }
   if (!headline) return String(text);
   return [headline, '', ...lines.slice(first)].join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -327,10 +341,19 @@ export function claimCheck(text, opts = {}) {
       }
       const mm = MULT_CLAIM.exec(s);
       if (mm) {
-        const ns = numsIn(s).filter(n => !n.pct && n.v > 0);
-        if (ns.length >= 2) {
-          const [a, b] = ns, hi = Math.max(a.v, b.v), lo = Math.min(a.v, b.v), r = hi / lo;
-          const w = mm[1].toLowerCase();
+        // only the claim's own clause counts (31 Dec 2026, canary 00194: "Orders nearly doubled (+91.2%), but AOV fell ₹1,765 →
+        // ₹1,421" was judged on the AOV pair and became "grew 24%"); a % right after the claim is its own evidence
+        const B = /,\s|;\s|\s(?:but|while|whereas|with|as|and)\s|\s[—–]\s/gi;
+        let from = 0, to = s.length;
+        for (const m of s.matchAll(B)) { if (m.index + m[0].length <= mm.index) from = m.index + m[0].length; else if (m.index >= mm.index + mm[0].length) { to = m.index; break; } }
+        const clause = s.slice(from, to);
+        const after = /^\s*\(\s*([+−-])?\s?(\d+(?:\.\d+)?)\s?%/.exec(s.slice(mm.index + mm[0].length));
+        const ns = numsIn(clause).filter(n => !n.pct && n.v > 0);
+        const w0 = mm[1].toLowerCase();
+        const rOwn = after ? (/halved/.test(w0) ? 1 / Math.max(0.01, 1 - Number(after[2]) / 100) : 1 + (after[1] === '−' || after[1] === '-' ? -1 : 1) * Number(after[2]) / 100) : null;
+        if (rOwn != null || ns.length >= 2) {
+          const [a, b] = ns, hi = rOwn != null ? rOwn : Math.max(a.v, b.v), lo = rOwn != null ? 1 : Math.min(a.v, b.v), r = hi / lo;
+          const w = w0;
           const want = /tripled|three/.test(w) ? 3 : 2;
           if (Math.abs(r - want) / want > 0.1) {
             const rep = /halved/.test(w) ? `fell ${Math.round((1 - lo / hi) * 100)}%` : /twice|three/.test(w) ? `${r.toFixed(1)}× as ${w.split(/\s+/).at(-1)}` : `grew ${Math.round((r - 1) * 100)}%`;

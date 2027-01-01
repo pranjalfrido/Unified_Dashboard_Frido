@@ -1,3 +1,4 @@
+import { withChart } from './answerChart.js';
 // Streaming status lines for /chat (Phase 2 step 1, D7/D9, plan P2.9).
 //
 // A request with `stream: true` (and NAVAI_STREAM=1 on the connector) gets NDJSON — one JSON object per line,
@@ -56,6 +57,7 @@ export function startReply(res, { stream = false, heartbeatMs = 10000, t0 = Date
     },
     send(httpStatus, obj) {
       if (ended || res.writableEnded) return;
+      obj = withChart(httpStatus, obj);   // NAVAI_CHARTS=1 only (lib/answerChart.js): a trend chart for the Ask page
       if (stream) {
         write(httpStatus >= 200 && httpStatus < 300 ? { type: 'answer', ...obj } : { type: 'error', status: httpStatus, error: obj?.error || 'Chat failed. Please try again.' });
         stop();

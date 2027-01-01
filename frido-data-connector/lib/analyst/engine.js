@@ -349,13 +349,14 @@ export async function runAnalyst(question, { user, reading, today, providers = {
   if (res.declined) return res;
   const source = [...used].map(id => SERIES[id].label).join(' + ');
   const tail = `Analysis · ${res.method} · Source: ${source}`;
-  const covers = (reading.products || []).length > 1 ? `Covers ${reading.products.length} products: ${reading.products.slice(0, 8).join(', ')}${reading.products.length > 8 ? ` and ${reading.products.length - 8} more` : ''}.` : '';
+  // product-level series only (sales / stock): a tickets / logistics / returns / P&L channel answer is not per product
+  const covers = ['sales', 'stock'].includes(fam) && (reading.products || []).length > 1 ? `Covers ${reading.products.length} products: ${reading.products.slice(0, 8).join(', ')}${reading.products.length > 8 ? ` and ${reading.products.length - 8} more` : ''}.` : '';
   if (covers) res.text = res.text.replace(/\n/, `\n${covers}\n`);
   const text = `${res.text}\n\n_${tail}_`;
   const waLines = res.text.split('\n').filter(Boolean);
   let wa = ''; for (const l of waLines) { if ((wa + l).length > 760) break; wa += (wa ? '\n' : '') + l; }
   const waText = `${wa}\n\n_${tail.length > 120 ? `${tail.slice(0, 117)}…` : tail}_${wa.length < res.text.replace(/\n+/g, '\n').length ? '\nReply "details" for the full breakdown.' : ''}`;
   const out = { text, waText, meta: { mode: 'analyst', task, family: fam, series: [...used], numbers: res.numbers, method: res.method, source } };
-  memo.set(key, { at: now, out });
+  if (!res.partial) memo.set(key, { at: now, out });   // a partial answer (P&L months still loading) is never reused
   return out;
 }
