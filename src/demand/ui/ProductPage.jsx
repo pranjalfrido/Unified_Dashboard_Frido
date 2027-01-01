@@ -21,6 +21,7 @@ import { matchSearch, searchActive } from '../search.js'
 import { exportCSV } from '../../utils.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
+const leftOutLines = rows => rows.reduce((a, r) => a + (r.poLeftOutN || 0), 0)
 const TAB_LABEL = { summary: 'Summary', planner: 'Order planner', critical: 'Critical & watch', supply: 'Supply vs demand', trends: 'Trends & seasonality', variants: 'Variant balance', slowdead: 'Slow & dead stock', marketing: 'Marketing plan' }
 const EXPORT_TABS = new Set(['slowdead', 'trends'])
 const SHOW_FIRST = 3
@@ -243,8 +244,9 @@ export default function ProductPage({ d, p }) {
           <Line short label="Vendor (last PO)" v={vendor || '–'} />
           <Line short label="Last GRN" v={grn?.date ? `${dateShort(grn.date)} · ${n0(grn.qty)} units` : '–'} />
           <Line short label={<>Open POs<Info text={INFO2.openPos} label="About open POs" /></>} v={inbound > 0 ? `${n0(inbound)} units${nextEta ? ` · ${dateShort(nextEta)}` : ''}` : 'None'} />
-          {rows.some(r => r.poAssumed) && <div style={{ textAlign: 'right' }}><PoAssumedBadge /></div>}
-          {!rows.some(r => r.poAssumed) && rows.some(r => r.poConverted > 0) && <div className="dp-mut" data-testid="po-converted-note" style={{ fontSize: 11.5, textAlign: 'right' }}>PO qty converted from cartons: {rows.reduce((a, r) => a + (r.poConverted || 0), 0)} line{rows.reduce((a, r) => a + (r.poConverted || 0), 0) === 1 ? '' : 's'}</div>}
+          {rows.some(r => r.poChip) && <div style={{ textAlign: 'right' }}><PoAssumedBadge /></div>}
+          {!rows.some(r => r.poChip) && rows.some(r => r.poLeftOut) && <div className="dp-mut" data-testid="po-leftout-note" style={{ fontSize: 11.5, textAlign: 'right' }}>PO lines left out (not shown as a flag): {leftOutLines(rows)} line{leftOutLines(rows) === 1 ? '' : 's'} — see buyer export</div>}
+          {!rows.some(r => r.poChip) && rows.some(r => r.poConverted > 0) && <div className="dp-mut" data-testid="po-converted-note" style={{ fontSize: 11.5, textAlign: 'right' }}>PO qty converted from cartons: {rows.reduce((a, r) => a + (r.poConverted || 0), 0)} line{rows.reduce((a, r) => a + (r.poConverted || 0), 0) === 1 ? '' : 's'}</div>}
           {draft > 0 && <div className="dp-mut" data-testid="draft-po-line" style={{ fontSize: 11.5, textAlign: 'right' }}>Draft PO: {n0(draft)} units (not counted)</div>}
         </section>
 

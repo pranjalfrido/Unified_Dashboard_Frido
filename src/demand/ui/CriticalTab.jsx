@@ -90,7 +90,7 @@ export default function CriticalTab({ d, phone, marketing }) {
   const toOrderOf = p => p.rows.reduce((a, r) => a + (r.notForSale ? 0 : r.orderQty || 0), 0)
   const critRowH3 = p => {
     const exp = productExpedite(p.rows, dateShort)?.actions?.length || 0
-    const chips = (p.rows.some(r => r.poSuspect) ? 1 : 0) + (p.rows.some(r => r.poAssumed) ? 1 : 0) + (p.rows.some(r => r.marketingPush) ? 1 : 0) + (invChip(p.rows)?.props?.chip ? 1 : 0)
+    const chips = (p.rows.some(r => r.poSuspect) ? 1 : 0) + (p.rows.some(r => r.poChip) ? 1 : 0) + (p.rows.some(r => r.marketingPush) ? 1 : 0) + (invChip(p.rows)?.props?.chip ? 1 : 0)
     return Math.max(48 + (chips ? 18 : 0), exp ? 14 + exp * 32 + (toOrderOf(p) > 0 ? 30 : 0) : 0)
   }
   const addPo = p => p.rows.forEach(r => { if (!r.notForSale && r.orderQty > 0) d.setQtyEdit(r.sku, r.orderQty) })
@@ -105,7 +105,7 @@ export default function CriticalTab({ d, phone, marketing }) {
       const meta = [p.category, `${p.rows.length} SKU${p.rows.length === 1 ? '' : 's'}`, `${p.abc || r0.abc || ''}${r0.xyz || ''}`, p.lifecycle || r0.lifecycle].filter(Boolean).join(' · ')
       return <ProductCard name={cleanName(p.name)} meta={meta} chip={<StatusChip status={p.status} />} onOpen={() => d.openProduct(p.key)}
         boxes={[['Gap', p.gapDays > 0 ? `${n0(p.gapDays)} d` : '0', p.gapDays > 0 ? 'bad' : ''], ['₹ lost in gap', inrShort(p.gapLoss), 'bad'], ['Order qty', n0(qty)]]}
-        extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.poAssumed) || p.rows.some(r => r.marketingPush) || expLine(p.rows) || investigateRows(p.rows.map(r => data.idx.get(r.sku) || r)).length) ? <div><Exp rows={p.rows} />{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.poAssumed) && <PoAssumedBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div> : null} />
+        extra={(p.rows.some(r => r.poSuspect) || p.rows.some(r => r.poChip) || p.rows.some(r => r.marketingPush) || expLine(p.rows) || investigateRows(p.rows.map(r => data.idx.get(r.sku) || r)).length) ? <div><Exp rows={p.rows} />{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.poChip) && <PoAssumedBadge />}{p.rows.some(r => r.marketingPush) && <> <MarketingTag rows={p.rows} month={mkMonth} /></>}</div> : null} />
     }
     const skuCard = (r, name, boxes, chip, meta) => <ProductCard name={name} meta={meta} chip={chip} boxes={boxes} onOpen={() => d.openProduct(r.product)} />
     const cols = [{ label: 'Overdue', n: data.cal.overdue.count }, ...data.cal.weeks.map(x => ({ label: dateShort(x.weekStart), n: x.count }))]
@@ -160,7 +160,7 @@ export default function CriticalTab({ d, phone, marketing }) {
         </>}>
         <Table rows={critShown} phone={phone} rowHOf={critRowH3} rowKey={p => p.key} minWidth={1180}
           cols={[
-            { h: 'Product', w: 'minmax(260px,1.7fr)', render: p => <NameCell name={<ProductLink d={d} k={p.key}>{p.name}</ProductLink>} meta={<><SourceChip source={p.source} /><span>· {p.category}{p.rows.length > 1 ? ` · ${p.rows.length} variants` : ''}</span></>}>{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.poAssumed) && <PoAssumedBadge />}{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}</NameCell> },
+            { h: 'Product', w: 'minmax(260px,1.7fr)', render: p => <NameCell name={<ProductLink d={d} k={p.key}>{p.name}</ProductLink>} meta={<><SourceChip source={p.source} /><span>· {p.category}{p.rows.length > 1 ? ` · ${p.rows.length} variants` : ''}</span></>}>{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.poChip) && <PoAssumedBadge />}{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}</NameCell> },
             { h: 'Available', w: '144px', info: COL_INFO.availability, align: 'r', render: p => availBar(p.availability) },
             { h: 'Runs out', w: '84px', info: COL_INFO.runsOut, align: 'r', render: p => dateShort(p.runsOutDate) },
             { h: 'Cover', w: '120px', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined}>{coverText(p)}{backlogText(p.worst) && <span className="dp-mut" style={{ fontSize: 11 }}> {backlogText(p.worst)}</span>}</span> },
@@ -204,7 +204,7 @@ export default function CriticalTab({ d, phone, marketing }) {
           {phone && <div className="dp-tsearch-row">{srch(qB, setQB, beforeShown, data.before.length, 'Search stock-out table')}</div>}
           <Table rows={beforeShown} phone={phone} fill rowKey={r => r.sku} minWidth={600}
             cols={[
-              { h: 'SKU', w: 'minmax(220px,2.2fr)', render: r => <NameCell name={<ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>}>{r.poSuspect && <PoBadge />}{r.poAssumed && <PoAssumedBadge />}{mkRow(r.sku)?.marketingPush && <MarketingTag row={mkRow(r.sku)} month={mkMonth} compact />}</NameCell> },
+              { h: 'SKU', w: 'minmax(220px,2.2fr)', render: r => <NameCell name={<ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>}>{r.poSuspect && <PoBadge />}{r.poChip && <PoAssumedBadge />}{mkRow(r.sku)?.marketingPush && <MarketingTag row={mkRow(r.sku)} month={mkMonth} compact />}</NameCell> },
               { h: 'Stock-out date', w: '110px', info: COL_INFO.runsOut, render: r => dateShort(r.stockoutDate) },
               { h: 'Inbound ETA', w: '100px', info: 'When the open PO is due. “–” = no open PO with a date.', render: r => dateShort(r.inboundEta) },
               { h: 'Gap days', w: '84px', info: COL_INFO.gap, align: 'r', render: r => `${n0(r.gapDays)} d` },
