@@ -25,6 +25,7 @@ import packagingProductsHandler from './api/packaging-products.js'
 import authAdminHandler from './api/auth-admin.js'
 import pulseHandler from './api/pulse.js'
 import presenceHandler from './api/presence.js'
+import offlineCostsHandler from './api/offline-costs.js'
 
 config()
 
@@ -325,6 +326,7 @@ app.post('/api/cogs-monthly', (req, res) => cogsMonthlyHandler(req, res))
 app.post('/api/auth-admin', (req, res) => authAdminHandler(req, res))
 app.post('/api/pulse', (req, res) => pulseHandler(req, res))
 app.post('/api/presence', (req, res) => presenceHandler(req, res)) // live-users count ("– live" was blank locally: the route only existed on Vercel)
+app.post('/api/offline-costs', (req, res) => offlineCostsHandler(req, res))
 app.get('/api/packaging-products', (req, res) => packagingProductsHandler(req, res))
 
 // ── API: Meta UTM analytics ───────────────────────────────────
