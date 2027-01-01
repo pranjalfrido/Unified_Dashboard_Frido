@@ -53,7 +53,7 @@ const cmp = (a, b) => {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
 }
 
-export default function ViewAllModal({ title, sub, noun = 'items', rows, columns, fileName, sheet, onClose, defaultSort = null, rowKey, note, onRowClick }) {
+export default function ViewAllModal({ title, sub, noun = 'items', rows, columns, fileName, sheet, onClose, defaultSort = null, rowKey, note, onRowClick, exportGet: exportGetOverride = null, exportLabel, exportOnlyFormat = null }) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(defaultSort)   // { key, dir: 1 | -1 } | null = the order the rows came in
   const box = useRef(null), closeBtn = useRef(null)
@@ -86,7 +86,8 @@ export default function ViewAllModal({ title, sub, noun = 'items', rows, columns
   }, [rows, columns, q, sort])
 
   const clickSort = c => setSort(s => (s && s.key === c.key ? (s.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: c.num ? -1 : 1 }))
-  const exportGet = () => ({ headers: columns.map(c => c.label), rows: shown.map(r => columns.map(c => (c.text ? c.text(r) : val(c, r)) ?? '')) })
+  const defaultExportGet = () => ({ headers: columns.map(c => c.label), rows: shown.map(r => columns.map(c => (c.text ? c.text(r) : val(c, r)) ?? '')) })
+  const exportGet = exportGetOverride || defaultExportGet
   const count = rows.length
   return createPortal(
     <div className="vam-ov" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -99,7 +100,7 @@ export default function ViewAllModal({ title, sub, noun = 'items', rows, columns
         <div className="vam-bar">
           <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={`Search ${noun}`} aria-label={`Search ${noun}`} />
           <span className="vam-c" aria-live="polite">{q.trim() ? `${shown.length.toLocaleString('en-IN')} of ${count.toLocaleString('en-IN')}` : `${count.toLocaleString('en-IN')} ${noun}`}</span>
-          <ExportButton disabled={!shown.length} fileName={fileName || title} sheet={sheet || title} get={exportGet} />
+          <ExportButton disabled={!shown.length} fileName={fileName || title} sheet={sheet || title} get={exportGet} label={exportLabel} onlyFormat={exportOnlyFormat} />
         </div>
         <div className="vam-b">
           <table>
