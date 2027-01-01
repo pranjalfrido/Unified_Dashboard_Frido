@@ -105,6 +105,7 @@ The **CN Received** button (top right of Cost Analytics → Overview) opens `/lo
 | Slow moving / dead stock | `slowMoving`, `deadStock` (sub-category roll-ups); SKU dead = `skus` `where:{isDead:true}`; counts `summary.deadStockCount`, `summary.deadStockUnits`. |
 | Stock by location (all types) | path `locations` (location,totalInvt,rtdInvt,rawInvt,rawBlockedInvt,avgSale,doi,stockStatus). Regular only → `regular:true`. |
 | Sales Allocation questions (27 Dec 2026) | answered in code (`lib/salesAllocLane.js`) from `sales-alloc-data` rawRows, the page's default 7-day view; a warehouse = its row of the location card. |
+| Sales Allocation follow-ups (1 Jan 2027, NAVAI_AGENT_FIXES=1) | "more" / "sku wise" / "location wise" right after an allocation question stay in `lib/salesAllocLane.js` (same window and filters) and add a top-20 table by SKU (with its product) or by product (`allocationBreakdown`, units, revenue, % of units) |
 | Sales by warehouse | `sales-alloc-data` path `facilityAllocation` (location,qty,qtyPerDay,rev,sharePct); fill rate `fillRateByWarehouse` (fraction 0–1). Products `productSales`, categories `categorySales`. |
 | Inward by vendor / facility / week / SKU | `/api/inward`, see Group 3b. |
 

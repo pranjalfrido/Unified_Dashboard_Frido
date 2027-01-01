@@ -89,6 +89,7 @@ import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid, salesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
+import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp } from './lib/agentFixes.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
@@ -1035,7 +1036,17 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     let intent = null;
     let intentNames = pnlNames();
     if (!intentNames && !flow) { const c = await withDeadline(loadCat().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
-    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : pinIntent(parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }), clarifyPin); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : pinIntent(parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }), clarifyPin); if (intent && agentFixesOn()) intent = shiftEmptyMonth(intent); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    // NAVAI_AGENT_FIXES: right after a page refusal, a short continuation with no subject of its own ("which products?", "what
+    // should we do?") gets the same refusal, never an answer about something else (QA run 1 Jan 2027)
+    if (!flow && agentFixesOn()) {
+      const again = refusalCarry(messages, lastUserMsg, intent);
+      if (again) {
+        log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, carried: true });
+        out.send(200, { text: again, sql: null, model: null, tableKeys: [], denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     if (intent) T.set('intent', intentLog(intent));
     conv.intent = intent;
     // Permission gate (lib/permGate.js, 26 Dec 2026): a question whose metric (its own, or the chat's earlier one for a follow-up)
@@ -1072,11 +1083,14 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // Sales Allocation lane (lib/salesAllocLane.js, 27 Dec 2026): "sales allocation", "allocation for PCP", "allocation BLR" are the
     // Inventory → Sales Allocation page, answered in code from its own file with the page's formulas (no model). Before this the
     // agent read "allocation" as a product name and answered gross revenue.
-    if (!flow && !isAcknowledgement(lastUserMsg) && wantsAllocation(lastUserMsg)) {
+    // NAVAI_AGENT_FIXES: "more" / "sku wise" right after a Sales Allocation question stays in this lane, with a top-20 table
+    const allocQ = agentFixesOn() && !flow ? allocationFollowUp(lastUserMsg, prevUserMsg, wantsAllocation) : null;
+    if (!flow && !isAcknowledgement(lastUserMsg) && (wantsAllocation(lastUserMsg) || allocQ)) {
       let al = null;
       const done = out.status('Reading Sales Allocation');
       try {
-        al = await withDeadline(allocationAnswer(intent, lastUserMsg, {
+        al = await withDeadline(allocationAnswer(intent, allocQ || lastUserMsg, {
+          ...(agentFixesOn() ? { breakdown: t => (/\bsku/i.test(t) ? 'sku' : allocQ || /\bproduct[- ]?wise\b/i.test(t) ? 'product' : null) } : {}),
           access: () => { const a = checkEndpoint(user, 'sales-alloc-data', {}); return a.ok ? { ok: true } : { ok: false, text: a.text || "You don't have access to Inventory → Sales Allocation on the dashboard. Ask your admin for access to that tab." }; },
           load: () => loadAllocFile(name => fetchStaticFile(name)),
         }), B.left() - 1500);
@@ -1516,10 +1530,19 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       // An earlier liquidation plan / result of this chat (carries the hidden state) is not sent to the model for an unrelated question: it is ~10k tokens.
       const OMITTED = '[Earlier NavAI answer: the stock liquidation plan / lists, already shown to the user, left out here.]';
       let loopMessages = messages.map(m => (m.role === 'assistant' && parseHidden(String(m.content ?? m.text ?? '')) ? { role: m.role, content: OMITTED } : { role: m.role, content: buildContent(m) }));
+      // NAVAI_AGENT_FIXES: a question with its own subject and period is answered on its own (the earlier turns are left out);
+      // a short follow-up gets one line naming the previous question; an empty month shifted in code says so
+      const fixNotes = [];
+      if (agentFixesOn() && messages.length > 1) {
+        if (newQuestionOnly(lastUserMsg, intent)) { loopMessages = loopMessages.slice(-1); T.count('agent_new_question_only'); }
+        else { const n1 = followUpNote(lastUserMsg, priorUserTexts, intent); if (n1) fixNotes.push(n1); }
+      }
+      if (agentFixesOn() && shiftNote(intent)) fixNotes.push(shiftNote(intent));
+      if (fixNotes.length) { const last = loopMessages[loopMessages.length - 1]; const note = { type: 'text', text: fixNotes.join('\n') }; if (last?.role === 'user') loopMessages = [...loopMessages.slice(0, -1), { ...last, content: Array.isArray(last.content) ? [...last.content, note] : [{ type: 'text', text: String(last.content) }, note] }]; }
       T.mark('before_product_match');
       const { block: matchBlock, computed } = await productMatchBlock(messages, user, clarifyPin);
       T.mark('product_match');
-      const userTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
+      const userTexts = agentFixesOn() && loopMessages.length === 1 && messages.length > 1 ? [lastUserMsg] : messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
       const { blocks: systemBlocks, kb } = buildSystemBlocks(userTexts);
       T.mark('knowledge');
       T.set('topics', kb.topics.join(','));
@@ -2074,6 +2097,7 @@ ${last.content}`;
       const stats = getStats();
       // last pass of the contradiction fix (NAVAI_CHECKER): the code fixes above can rewrite a sentence after the checker ran
       if (checkerOn() && finalText) { try { const cx = fixContradictions(finalText, toolTexts.join('\n')); if (cx.fixes.length) { finalText = cx.text; T.count('checker_contradiction_fixed_late'); log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, contradictions: cx.fixes.map(f => f.rule), late: true }); } } catch { /* never block an answer */ } }
+      if (agentFixesOn() && finalText) { const sc = scrubInternal(finalText); if (sc !== finalText) { T.count('agent_internal_text_removed'); finalText = sc; } }
       out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });
     } catch (err) {
       console.error('Chat error:', err);
