@@ -45,6 +45,17 @@ import { fmt } from '../utils.js'
 // other pages keep utils.fmt unchanged. Same output as fmt for zero and positive values.
 export const fmtSigned = v => (v < 0 ? `−${fmt(-v)}` : fmt(v))
 
+// Per-row pick used by every PnLPage.jsx channel transform (Category -> Product -> SKU maps).
+// grossUnits (Offline only: Sales-only ItemQty, before Credit Notes) is carried through ONLY when the
+// row has it. Defaulting it to 0 (as before) made netRevenueOf() keep that 0 (it null-checks so an
+// Offline credit-note-only row keeps a real 0), which zeroed ASP (gross / grossUnits) for every
+// non-Offline product. Leaving it out lets netRevenueOf() fall back to `units`.
+export const pickPnlRow = v => {
+  const row = { rev: v.rev || 0, excRev: v.excRev || 0, units: v.units || v.aspUnits || 0, returnUnits: v.returnUnits || 0, cancelRev: v.cancelRev || 0, codCancelRev: v.codCancelRev || 0, rtoRev: v.rtoRev || 0, cirRev: v.cirRev || 0, exchRev: v.exchRev || 0, returnRev: v.returnRev || 0 }
+  if (v.grossUnits != null) row.grossUnits = v.grossUnits
+  return row
+}
+
 const isMobilityWhitelistCategory = catName => catName === undefined || catName === 'Mobility' || /^sparepart/i.test(catName || '')
 // netScale (confirmed 2026-08-19): PnL's row-level blended-GST-ratio Net Revenue and the Sales
 // tab's whole-range real-per-line-item-GST Net Revenue (api/_bq.js's computeNetRevenueMeasures)
