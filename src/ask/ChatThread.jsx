@@ -10,7 +10,7 @@ import { SUGGESTIONS } from './pulseShared.js';
 import { renderMarkdown } from './markdown.js';
 import { answerBlocks } from './answerTables.js';
 import ExcelButton from './ExcelButton.jsx';
-import AnswerFiles from './AnswerFiles.jsx';
+import AnswerFiles from './AnswerFiles.jsx';
 import AnswerChart from './AnswerChart.jsx'
 import ThinkingSteps from './ThinkingSteps.jsx';
 
