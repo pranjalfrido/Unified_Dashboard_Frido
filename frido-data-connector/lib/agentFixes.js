@@ -85,3 +85,27 @@ export function allocationFollowUp(question, prevUserText, wantsAllocation) {
   if (!p || !ALLOC_FOLLOW.test(q) || typeof wantsAllocation !== 'function' || !wantsAllocation(p)) return null;
   return `${p} ${q}`;
 }
+
+// 7. month start (1 Jan 2027 ask): on the 1st, "this month" = month-to-date with 0 complete days → say so, then last month +
+//    today so far. emptyMonthToDate reads the parsed intent; the two rewrites go through the existing lanes unchanged.
+const THIS_MONTH = /\b(?:this month|current month|month[- ]to[- ]date|mtd|is mahine(?: ka| ki| ke| mein| me)?|is month|iss mahine)\b/gi;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function emptyMonthToDate(intent) {
+  const p = intent?.period;
+  if (!p?.empty || p.kind !== 'mtd' || intent.comparison || !/^\d{4}-\d{2}-01$/.test(p.start || '')) return null;
+  const [y, m] = p.start.split('-').map(Number);
+  const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+  return { month: `${MONTHS[m - 1]} ${y}`, lastMonth: `${MONTHS[pm - 1]} ${py}`, today: `1 ${MONTHS[m - 1]}` };
+}
+export function monthStartRewrites(question) {
+  const q = String(question ?? '');
+  THIS_MONTH.lastIndex = 0;
+  if (!THIS_MONTH.test(q)) return null;
+  const sub = w => q.replace(THIS_MONTH, w).replace(/\s+/g, ' ').trim();
+  return { lastMonth: sub('last month'), today: sub('today') };
+}
+export const monthStartLead = ms => `**${ms.month} has no completed day yet** (0 complete days this month) — so here is last month (${ms.lastMonth}) and today so far (${ms.today}, still in progress).`;
+export const monthStartNote = ms => `Period: "this month" is ${ms.month} and has 0 complete days (today is ${ms.today}). Say that in the first line, then give last month's figure (${ms.lastMonth}) and today's figure so far (${ms.today}, partial — still rising), each labelled. Never present ${ms.lastMonth} as "this month" and never answer only "no data yet".`;
+export function monthStartAnswer(ms, lastText, todayText) {
+  return [monthStartLead(ms), '', `**Last month · ${ms.lastMonth}**`, String(lastText).trim(), '', `**Today so far · ${ms.today} (partial)**`, String(todayText).trim()].join('\n');
+}

@@ -1,5 +1,5 @@
 // QA analyst (scripts/navai-qa-lib.mjs): sources, code checks, judge parsing, scores, ₹ cost, clustering. Offline.
-import { SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, parseJudge, turnScore, usd, serverUsd, clusters, pathOf, ROLES, judgePrompt, istDay, JUDGE_SYSTEM } from './navai-qa-lib.mjs';
+import { SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, parseJudge, turnScore, usd, serverUsd, clusters, pathOf, ROLES, judgePrompt, istDay, JUDGE_SYSTEM, turnFits } from './navai-qa-lib.mjs';
 let n = 0, bad = 0;
 const ok = (c, name, x = '') => { n++; if (!c) { bad++; console.log(`FAIL ${name} ${x ? `:: ${String(x).slice(0, 300)}` : ''}`); } };
 
@@ -71,5 +71,8 @@ ok(/^Role: admin/.test(judgePrompt({ role: 'admin', prior: [], question: 'q', te
 ok(/"last month" = the calendar month before that day/.test(JUDGE_SYSTEM) && /on the 1st of a month/.test(JUDGE_SYSTEM), '8d rubric: periods judged against Asked on');
 const runner = fsx.readFileSync(new URL('./navai-qa.mjs', import.meta.url), 'utf8');
 ok((runner.match(/askedOn: ASKED_ON/g) || []).length === 2 && /istDay\(REJ\?\.at \|\| Date\.now\(\)\)/.test(runner), '8e new runs + --rejudge pass the asked-on day (rejudge = the saved run\'s day)');
+// 9. ₹ cap checked before every turn, counting turns still running (1 Jan run overshot ₹300 by ₹17)
+ok(turnFits(2.0, 0.1, 0, 3.6) && !turnFits(3.55, 0.1, 0, 3.6) && !turnFits(3.2, 0.1, 4, 3.6) && turnFits(3.0, 0.1, 5, 3.6), '9a a turn starts only if it + every running turn fit');
+ok(/if \(!turnFits\(spentUsd, dearestTurnUsd\(\), inFlight, capUsd\)\) \{ stopped = /.test(runner) && /inFlight\+\+/.test(runner) && /finally \{ inFlight--; \}/.test(runner), '9b the runner checks before each turn and counts running turns');
 console.log(bad ? `\ntest-navai-qa: ${bad} of ${n} FAILED` : `\ntest-navai-qa: all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

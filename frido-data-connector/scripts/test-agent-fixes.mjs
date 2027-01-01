@@ -1,7 +1,8 @@
 // Agent-answer fixes (lib/agentFixes.js, NAVAI_AGENT_FIXES=1) — golden cases from the 1 Jan 2027 QA run on live 00203-yec.
 // Offline: pure helpers + the intent parser + a small Sales Allocation fixture + the WhatsApp formatter. No data, no model.
 //   node scripts/test-agent-fixes.mjs
-import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp } from '../lib/agentFixes.js';
+import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp, emptyMonthToDate, monthStartRewrites, monthStartLead, monthStartNote, monthStartAnswer } from '../lib/agentFixes.js';
+import { buildCatalog, matchProducts } from '../lib/productMatch.js';
 import { parseIntent } from '../lib/intent.js';
 import { wantsAllocation, compactAllocFile, defaultWindow, allocationAnswer, allocationBreakdown } from '../lib/salesAllocLane.js';
 import { readFileSync } from 'fs';
@@ -100,5 +101,33 @@ ok(/const allocQ = agentFixesOn\(\) && !flow \? allocationFollowUp\(lastUserMsg,
 ok(/if \(agentFixesOn\(\) && messages\.length > 1\) \{\s*if \(newQuestionOnly\(lastUserMsg, intent\)\) \{ loopMessages = loopMessages\.slice\(-1\)/.test(src), '8 new-question isolation behind the switch');
 ok(/if \(agentFixesOn\(\) && finalText\) \{ const sc = scrubInternal\(finalText\)/.test(src), '8 internal-text scrub behind the switch');
 
+// 9. month start: "this month" on the 1st = 0 complete days → lead line + last month + today so far
+for (const q of ['Total AOV this month', 'RTO % this month', 'is mahine ki sales', 'D2C revenue MTD']) {
+  const ms = emptyMonthToDate(P(q));
+  ok(ms && ms.month === 'Jan 2027' && ms.lastMonth === 'Dec 2026' && ms.today === '1 Jan', `9 "${q}" on 1 Jan → empty month-to-date`, JSON.stringify(ms));
+}
+ok(emptyMonthToDate(parseIntent('Total AOV this month', { now: new Date('2027-01-05T09:00:00+05:30') })) === null, '9 on 5 Jan → nothing changes');
+ok(emptyMonthToDate(P('D2C P&L this month vs last month')) === null && emptyMonthToDate(P('D2C revenue last month')) === null && emptyMonthToDate(null) === null, '9 comparisons / other periods → not this rule');
+ok(emptyMonthToDate(parseIntent('D2C revenue this month', { now: new Date('2027-03-01T08:00:00+05:30') }))?.lastMonth === 'Feb 2027', '9 1 Mar → last month Feb 2027');
+const rw = monthStartRewrites('Total AOV this month');
+ok(rw.lastMonth === 'Total AOV last month' && rw.today === 'Total AOV today', '9 rewrites: last month / today', JSON.stringify(rw));
+ok(monthStartRewrites('is mahine ki sales D2C').lastMonth === 'last month sales D2C' && monthStartRewrites('D2C revenue MTD').today === 'D2C revenue today', '9 Hinglish / MTD rewrites');
+ok(monthStartRewrites('D2C revenue yesterday') === null, '9 no this-month words → no rewrite');
+const ms9 = emptyMonthToDate(P('Total AOV this month'));
+ok(/^\*\*Jan 2027 has no completed day yet\*\* \(0 complete days this month\)/.test(monthStartLead(ms9)) && /last month \(Dec 2026\) and today so far \(1 Jan, still in progress\)/.test(monthStartLead(ms9)), '9 lead line', monthStartLead(ms9));
+const a9 = monthStartAnswer(ms9, '**AOV ₹1,531** · Dec 2026', '**AOV ₹1,402** · today so far');
+ok(a9.split('\n')[0] === monthStartLead(ms9) && /\*\*Last month · Dec 2026\*\*\n\*\*AOV ₹1,531\*\*/.test(a9) && /\*\*Today so far · 1 Jan \(partial\)\*\*\n\*\*AOV ₹1,402\*\*/.test(a9), '9 combined answer: lead, last month, today (partial)', a9);
+ok(/0 complete days/.test(monthStartNote(ms9)) && /Never present Dec 2026 as "this month"/.test(monthStartNote(ms9)), '9 agent note when a lane declines');
+ok(/const monthStart = agentFixesOn\(\) && !flow \? emptyMonthToDate\(intent\) : null;/.test(src) && /if \(monthStart\) fixNotes\.push\(monthStartNote\(monthStart\)\)/.test(src) && /if \(monthStart && finalText && !\/no completed day\|0 complete days\/i/.test(src), '9 server: lanes first, agent note + lead line fallback, behind the switch');
+
+// 10. stock question on a small same-name family → each product + total, no "which one?"
+const subs10 = ['Orthotics Posture Corrector', 'Orthotics Posture Corrector Pro', 'Orthotics Posture Corrector Seat', 'Ultimate Cozy Pillow', 'Ultimate Cozy Classic Pillow', 'Cervical Pillow'];
+const cat10 = buildCatalog(subs10.map((s, i) => ({ Sub_category: s, Category_Name: 'X', Product_Code: `FR-X${i}-M1`, Name: '' })));
+const m10 = (q, on) => { if (on) process.env.NAVAI_AGENT_FIXES = '1'; else delete process.env.NAVAI_AGENT_FIXES; const m = matchProducts(cat10, q).mentions[0]; delete process.env.NAVAI_AGENT_FIXES; return m; };
+for (const q of ['Posture corrector inventory', 'posture corrector stock in BLR', 'posture corrector ka kitna stock hai', 'posture corrector DOI'])
+  { const m = m10(q, true); ok(m.small === true && m.distinct === false && m.matches.length === 3, `10 on: "${q}" = one family of 3, no "which one?"`); }
+ok(m10('posture corrector sales yesterday', true).small === false && m10('posture corrector sales yesterday', true).distinct === true, '10 on: a SALES question on corrector + seat still asks (different types)');
+ok(m10('Posture corrector inventory', false).small === false, '10 off: unchanged (asks)');
+ok(m10('pillow stock', true).small === true && m10('pillow stock', false).small === true, '10 same-type family already answered whole, on and off');
 console.log(bad ? `\ntest-agent-fixes: ${bad} of ${n} FAILED` : `\ntest-agent-fixes: all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

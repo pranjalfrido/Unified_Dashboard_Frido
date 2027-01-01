@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { scrubAnswer } from '../lib/feedback.js';
-import { ROLES, SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, JUDGE_SYSTEM, judgePrompt, istDay, parseJudge, turnScore, serverUsd, usd, clusters, pathOf, mean, FAIL_BELOW, mainTag } from './navai-qa-lib.mjs';
+import { ROLES, SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, JUDGE_SYSTEM, judgePrompt, istDay, turnFits, parseJudge, turnScore, serverUsd, usd, clusters, pathOf, mean, FAIL_BELOW, mainTag } from './navai-qa-lib.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
@@ -87,13 +87,21 @@ async function judge(input) {
     return parseJudge((resp.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
   } catch (e) { return null; }
 }
+// ₹ cap before every turn (1 Jan 2027: the per-conversation check with parallel workers overshot ₹300 by ₹17): a turn starts only
+// when the spend so far + one dearest-turn estimate for it and for every turn still running stays under the cap
+let inFlight = 0;
+const dearestTurnUsd = () => Math.max(5 / INR, ...turns.map(t => t.usd || 0));
 async function runConv(c) {
   const messages = [], prior = [];
   let prevHead = '';
   for (let i = 0; i < c.turns.length; i++) {
     const q = c.turns[i];
+    if (stopped) break;
+    if (!turnFits(spentUsd, dearestTurnUsd(), inFlight, capUsd)) { stopped = `₹ cap (₹${CAP_INR}) reached`; break; }
+    inFlight++;
     messages.push({ role: 'user', content: q });
-    const a = await chat(messages, ROLES[c.role]);
+    let a;
+    try { a = await chat(messages, ROLES[c.role]); } finally { inFlight--; }
     const sc = serverUsd(a.usage); serverSpentUsd += sc; spentUsd += sc;
     if (Number.isFinite(a.monthly)) liveMonthUsd = a.monthly;
     // the restricted user's "expected refusal" for replayed questions: the question itself names a blocked topic

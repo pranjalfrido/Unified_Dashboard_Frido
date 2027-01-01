@@ -279,9 +279,15 @@ export function typesOf(matches) {
 // one "Covers: A, B" line; no "which one?" question (31 Dec 2026 live miss: "current drr of cozy pillow in d2c" asked, then looped).
 // A match across clearly different product types, or more than 4 products, still asks.
 export const SIMPLE_METRIC_Q = /\b(?:sales?|sold|sell(?:ing)?|units?|drr|run ?rate|daily run|revenue|gmv|orders?|stock|inventory|doi|returns?|rto|bikri|bika|bike|becha|maal|cm ?[12]|contribution margin|s ?& ?d|snd|s and d|selling (?:and|&) distribution|cogs|asp|gm|gross margin|margins?|p ?& ?l|pnl|profit(?:ability)?|loss)\b/i;
-export function isSmallFamily(matches, text) {
+// NAVAI_AGENT_FIXES (1 Jan 2027): a STOCK question whose typed words are in every matched name ("posture corrector" →
+// Posture Corrector, … Pro, … Seat) is one family too — stock adds up, so each product + the total is shown, no "which one?".
+export const STOCK_Q = /\b(?:stock|inventory|doi|days of inventory|oos|out of stock|maal|kitna (?:stock|maal)|warehouse)\b/i;
+const typedInAll = (matches, words) => words?.length > 0 && matches.every(m => { const t = new Set(tokens(m.sub || '')); return words.every(w => t.has(w)); });
+export function isSmallFamily(matches, text, words = null) {
   const n = (matches || []).length;
-  return n >= 2 && n <= 4 && typesOf(matches) === 1 && SIMPLE_METRIC_Q.test(String(text || ''));
+  if (!(n >= 2 && n <= 4 && SIMPLE_METRIC_Q.test(String(text || '')))) return false;
+  if (typesOf(matches) === 1) return true;
+  return process.env.NAVAI_AGENT_FIXES === '1' && STOCK_Q.test(String(text || '')) && typedInAll(matches, words);
 }
 export const coversLine = subs => `Covers: ${subs.join(', ')}`;
 
@@ -381,7 +387,7 @@ export function matchProducts(catalog, text0) {
     const matches = (exact.length ? exact : hits).sort((a, b) => b.score - a.score || a.sub.localeCompare(b.sub));
     const sameSet = mentions.find(m => m.kind !== 'sku' && m.matches.map(x => x.sub).join('|') === matches.map(x => x.sub).join('|'));
     if (sameSet) continue;
-    const small = isSmallFamily(matches, raw);
+    const small = isSmallFamily(matches, raw, s.words);
     mentions.push({ text: s.words.join(' '), kind: matches.length === 1 ? 'one' : 'several', distinct: familiesOf(matches) > 1 && !small, small, matches, also: exact.length && hits.length > exact.length ? hits.filter(h => !h.exact).map(h => h.sub) : [] });
   }
 

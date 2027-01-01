@@ -89,7 +89,7 @@ import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid, salesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
-import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp } from './lib/agentFixes.js';
+import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp, emptyMonthToDate, monthStartRewrites, monthStartNote, monthStartLead, monthStartAnswer } from './lib/agentFixes.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
@@ -1293,6 +1293,25 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     }
     // a list follow-up no list lane took: the agent gets the person's own message back, unchanged
     if (listOpts && messages[messages.length - 1] !== listOrig) { messages[messages.length - 1] = listOrig; listOpts = null; T.set('list_followup_missed', 1); }
+    // NAVAI_AGENT_FIXES month start: "this month" on the 1st has 0 complete days → one lead line, then last month + today so far,
+    // both through the fast lane as rewritten questions (no model call). If either is declined, the agent answers with a note.
+    const monthStart = agentFixesOn() && !flow ? emptyMonthToDate(intent) : null;
+    if (monthStart && !intent?.subChannel) {
+      const rw = monthStartRewrites(laneQuestion(intent) || lastUserMsg);
+      if (rw) {
+        const one = q => tryFastLane({ text: q, messages: [{ role: 'user', content: q }], user, attachments: lastAttached, anthropic, T, noRouter: true }).catch(() => null);
+        const [a, b] = await Promise.all([one(rw.lastMonth), one(rw.today)]);
+        if (a?.text && b?.text) {
+          conv.meta = { path: 'fast_lane', metric: a.meta?.metric, scope: a.meta?.scope, range: 'month_start' };
+          const msTiming = T.finish({ path: 'fast_lane', metric: a.meta?.metric, key: 'month_start', ...out.timingExtra() });
+          log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: a.meta?.metric, key: 'month_start' });
+          if (msTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...msTiming });
+          out.send(200, { text: monthStartAnswer(monthStart, a.text, b.text), sql: null, model: null, tableKeys: [], fast: true, ...(msTiming && body?.debugTiming === true ? { timing: msTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+          return;
+        }
+        T.set('month_start', `lane: last month ${a?.text ? 'ok' : 'no'}, today ${b?.text ? 'ok' : 'no'}`);
+      }
+    }
     // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
     // no model call. Anything it is unsure of returns null / declined and goes on to the agent below unchanged.
     // a sub-channel question (MyFrido, Mobility, Amazon SC / VC, quick commerce) skips it: the snapshot holds whole channels
@@ -1538,6 +1557,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         else { const n1 = followUpNote(lastUserMsg, priorUserTexts, intent); if (n1) fixNotes.push(n1); }
       }
       if (agentFixesOn() && shiftNote(intent)) fixNotes.push(shiftNote(intent));
+      if (monthStart) fixNotes.push(monthStartNote(monthStart));
       if (fixNotes.length) { const last = loopMessages[loopMessages.length - 1]; const note = { type: 'text', text: fixNotes.join('\n') }; if (last?.role === 'user') loopMessages = [...loopMessages.slice(0, -1), { ...last, content: Array.isArray(last.content) ? [...last.content, note] : [{ type: 'text', text: String(last.content) }, note] }]; }
       T.mark('before_product_match');
       const { block: matchBlock, computed } = await productMatchBlock(messages, user, clarifyPin);
@@ -2098,6 +2118,7 @@ ${last.content}`;
       // last pass of the contradiction fix (NAVAI_CHECKER): the code fixes above can rewrite a sentence after the checker ran
       if (checkerOn() && finalText) { try { const cx = fixContradictions(finalText, toolTexts.join('\n')); if (cx.fixes.length) { finalText = cx.text; T.count('checker_contradiction_fixed_late'); log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, contradictions: cx.fixes.map(f => f.rule), late: true }); } } catch { /* never block an answer */ } }
       if (agentFixesOn() && finalText) { const sc = scrubInternal(finalText); if (sc !== finalText) { T.count('agent_internal_text_removed'); finalText = sc; } }
+      if (monthStart && finalText && !/no completed day|0 complete days/i.test(finalText.slice(0, 300))) finalText = `${monthStartLead(monthStart)}\n\n${finalText}`;
       out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });
     } catch (err) {
       console.error('Chat error:', err);

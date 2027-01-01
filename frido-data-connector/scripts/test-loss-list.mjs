@@ -1,5 +1,8 @@
 // Loss / negative-margin lists (lib/lossList.js, 23 Dec 2026). Golden case: canary 00154 "Top 10 loss products d2c" was titled
 // "most negative CM2" but listed CM1 values, some positive, not ranked by CM2. Synthetic Financial View rows, no live data.
+// fixed clock (1 Jan 2027: "this month" checks failed on the 1st, when the month has no completed day) — a mid-month IST day;
+// PULSE_NOW from the caller still wins, as in test-paraphrase
+process.env.PULSE_NOW = process.env.PULSE_NOW || '2026-12-16T05:30:00Z';
 import { wantsLossList, lossListText, lossListAnswer } from '../lib/lossList.js';
 import { parseIntent } from '../lib/intent.js';
 

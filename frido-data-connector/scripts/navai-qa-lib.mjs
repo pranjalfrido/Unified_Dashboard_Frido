@@ -198,3 +198,6 @@ export function clusters(results) {
 }
 export const pathOf = a => a.status !== 200 ? 'error' : a.denied ? 'refusal' : a.model ? 'agent' : a.fast ? 'lane' : 'lane';
 export const mean = xs => xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length * 10) / 10 : null;
+
+// a new turn starts only when spend so far + one dearest-turn estimate for it and for each turn still running fits the ₹ cap
+export const turnFits = (spent, dearest, running, cap) => spent + (running + 1) * dearest <= cap;
