@@ -130,10 +130,15 @@ const qb = 'Last month and current month D2C P&L variance';
   ok(r.text.startsWith(`**ROAS ${X(top.roas)}** · ${top.sc} · Amazon · 1–18 Dec 2026`), `${q}: ${r.text.split('\n')[0]}`);
 }
 {
-  // family: "posture corrector" = 4 products; the Total row is these rows only (never the channel total)
-  const q = 'posture corrector roas d2c last month', r = await ask(q); show(q, r);
-  const rows = (await getSummary('shopify', '2026-11-01', '2026-11-30')).summary.fvRows.filter(x => /posture corrector/i.test(x.sc));
+  // family (31 Dec 2026 rule: 2–4 products of ONE type): "slipper" = 2 slippers; the Total row is these rows only (never the channel total)
+  const q = 'slipper roas d2c last month', r = await ask(q); show(q, r);
+  const rows = (await getSummary('shopify', '2026-11-01', '2026-11-30')).summary.fvRows.filter(x => /slippers/i.test(x.sc));
   ok(rows.length >= 2 && cell(r.text, 'Total')?.[0] === X(rows.reduce((a, x) => a + x.excRev, 0) / rows.reduce((a, x) => a + x.spend, 0)), `${q}: family Total = ΣexcRev ÷ Σspend of ${rows.length} rows`);
+  ok(/^Covers: Cloud Comfort Slippers, Cloud Comfort Arch Support Slippers$/m.test(r.text), `${q}: one Covers line`);
+  // "posture corrector" = 3 correctors + a Posture Corrector SEAT (another product type) → not answered here: "which one?" is asked
+  const q2 = 'posture corrector roas d2c last month';
+  ok(await ask(q2) === null, `${q2}: mixed product types → the lane steps aside (the question is asked)`);
+  ok(await ask('knee cm2 d2c last month') === null, 'knee: 7 products of 5 types → the lane steps aside');
   ok(rows.every(x => r.text.includes(`| ${x.sc} | ${X(x.roas)} |`)), `${q}: each product row = page`);
 }
 {

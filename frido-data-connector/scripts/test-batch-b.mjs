@@ -9,7 +9,7 @@ import { createHmac } from 'crypto';
 process.env.PULSE_NOW = '2026-12-22T06:00:00Z';
 const { parseIntent } = await import('../lib/intent.js');
 const { normalizeText, isCorrection, GLOSSARY } = await import('../lib/normalize.js');
-const { assumptionLine, withAssumption, clarifyBlock, resolveClarifyReply, CLARIFY_HEAD } = await import('../lib/conversation.js');
+const { assumptionLine, withAssumption, clarifyBlock, resolveClarifyReply, pinIntent, CLARIFY_HEAD } = await import('../lib/conversation.js');
 const { createWhatsApp, inboundMessages, FU_PREFIX } = await import('../lib/whatsapp.js');
 const { contextUserTexts } = await import('../lib/chatContext.js');
 
@@ -113,14 +113,16 @@ ok(normalizeText('no, Amazon') === 'Amazon', 'correction prefix stripped before 
   const five = clarifyBlock(q, ['A', 'B', 'C', 'D', 'E']);
   ok(five.split('\n').length === 5 && five.endsWith('4. All of them'), 'max 4 numbered lines (3 options + All of them)');
   const conv = reply => resolveClarifyReply([{ role: 'user', content: q }, { role: 'assistant', content: block }, { role: 'user', content: reply }]);
-  ok(conv('2')?.question === 'Orthotics Posture Corrector revenue last month', `"2" → ${conv('2')?.question}`);
-  ok(conv('pro')?.question === 'Orthotics Posture Corrector Pro revenue last month', `"pro" → ${conv('pro')?.question}`);
+  // 31 Dec 2026: the ORIGINAL question is re-run unchanged and the pick is pinned (never option text added to the question)
+  ok(conv('2')?.question === q && conv('2').picked.join('|') === 'Orthotics Posture Corrector' && conv('2').pin.subs.join('|') === 'Orthotics Posture Corrector', `"2" → ${JSON.stringify(conv('2'))}`);
+  ok(conv('pro')?.question === q && conv('pro').picked.join('|') === 'Orthotics Posture Corrector Pro', `"pro" → ${JSON.stringify(conv('pro'))}`);
   ok(conv('Pro.')?.picked?.[0] === 'Orthotics Posture Corrector Pro', '"Pro." (case, punctuation) works');
   ok(conv('both')?.picked?.length === 2 && conv('dono')?.picked?.length === 2 && conv('3')?.picked?.length === 2, '"both" / "dono" / "3" (= Both) pick all');
-  ok(conv('posture') === null, 'a word in every option is not a pick');
-  ok(conv('7') === null && conv('what is the weather') === null, 'out-of-range number / unrelated reply → not a pick');
-  const rq = conv('pro').question;
-  ok(parseIntent(rq, { now, names }).entity?.name === 'Orthotics Posture Corrector Pro', 'rewritten question parses to the picked product');
+  // loop guard: a short reply that matches no option answers for all of them (and says so); a new question is not a reply
+  ok(conv('posture')?.unresolved && conv('posture').picked.length === 2, 'a word in every option is not a pick → all options, unresolved');
+  ok(conv('7')?.unresolved && conv('what is the weather') === null, 'out-of-range number → all options; an unrelated question → not a pick');
+  const pi = pinIntent(parseIntent(q, { now, names }), conv('pro').pin);
+  ok(pi.entity?.name === 'Orthotics Posture Corrector Pro' && pi.entity.names.length === 1 && !pi.entity.several, 'pinned intent names exactly the picked product');
   ok(resolveClarifyReply([{ role: 'user', content: 'revenue' }, { role: 'assistant', content: '**Revenue ₹1 Cr**\n1. a\n2. b' }, { role: 'user', content: '2' }]) === null, 'numbered list that is not a clarification → no rewrite');
 }
 

@@ -20,6 +20,7 @@ import { auditOn, auditEntry } from './auditLog.js';
 import { toE164, maskPhone, personFrom, asksPnl, hasPnl, NOT_AUTHORISED, NO_PNL } from './waAccess.js';
 import { createStore } from './waState.js';
 import { nextLine, pickFollowUp } from './conversation.js';
+import { excelOn, EXCEL_RE, workbookFromMarkdown, EXCEL_LINK_REPLY, EXCEL_NO_TABLE } from './excelLink.js';
 
 export const CHECKING = '⏳ Checking…';
 export const NON_TEXT = 'Please send your question as text.';
@@ -158,8 +159,24 @@ export function createWhatsApp(deps = {}) {
       tipAfter = first;
     }
     if (GREETING.test(q)) { await meta.interactive(m.from, menuMessage({ pnl: hasPnl(who.access) })); return L({ email, allowed: true, status: 'menu' }); }
+    // Excel (#31, NAVAI_EXCEL=1 only, lib/excelLink.js): "excel" / "excel bhejo" / "download" → a 24 h signed link to an .xlsx of
+    // the last answer's tables (deps.links + NAVAI_PUBLIC_URL); without them the old "open the page" reply
+    if (excelOn(env) && EXCEL_RE.test(q)) {
+      const last = lastAns.get(e164);
+      if (!last) { await meta.text(m.from, NOTHING_YET); return L({ email, allowed: true, status: 'layout_nothing' }); }
+      const pub = String(env.NAVAI_PUBLIC_URL || '').replace(/\/$/, '');
+      if (!deps.links || !pub) { await meta.text(m.from, EXCEL_REPLY(last.link)); return L({ email, allowed: true, status: 'layout_excel' }); }
+      const file = last.file || await workbookFromMarkdown(last.markdown, { title: last.q || 'NavAI answer' }).catch(() => null);
+      if (!file) { await meta.text(m.from, EXCEL_NO_TABLE); return L({ email, allowed: true, status: 'excel_no_table' }); }
+      const ln = deps.links.put({ owner: e164, email, access: who.access, file });
+      await meta.text(m.from, EXCEL_LINK_REPLY(`${pub}/x/${ln.token}`, file.rows));
+      return L({ email, allowed: true, status: 'excel_link', link: ln.id });
+    }
     const lay = LAYOUT.exec(q);
-    if (lay) {
+    // "more" after a list sent in full (explicit count, no rows held back): the next page comes from the list lane (server.js list
+    // follow-up), so it goes on as a question (31 Dec 2026)
+    const listMore = lay && lay[1].toLowerCase() === 'more' && lastAns.get(e164)?.listMore && !lastAns.get(e164)?.rest?.length;
+    if (lay && !listMore) {
       const c = lay[1].toLowerCase(), last = lastAns.get(e164);
       if (!last) { await meta.text(m.from, NOTHING_YET); return L({ email, allowed: true, status: 'layout_nothing' }); }
       if (c === 'more') { const mm = moreMessage(last.rest, last.link); last.rest = mm.rest; await meta.text(m.from, mm.text); }
@@ -192,13 +209,22 @@ export function createWhatsApp(deps = {}) {
     if (!r?.text) { await meta.text(m.from, r?.error && /budget|limit/i.test(String(r.error)) ? String(r.error).slice(0, 300) : FAILED); return L({ email, allowed: true, status: 'failed', lane, next: fus.length || undefined, question: q.slice(0, 300), checking: checkingSent }); }
     // an answer with a WhatsApp short form (waText: order / AWB card sections 1–4, purchase-cost summary) sends that; "details" sends r.text
     const wa = toWhatsApp(r.waText || r.text, { baseUrl, question: q, detailsHint: !!r.waText });
+    // an explicit count ("top 20", "all 20", "full list") on a list lane: every row, split into 2–3 messages, never "reply more"
+    if (r.waAll) {
+      const parts = fullMessages(r.waText || r.text, { baseUrl, question: q });
+      lastAns.set(e164, { markdown: r.text, rest: [], link: wa.link, q, followUps: [], listMore: true, lane, ms: now() - t0, ...(r.files?.[0] ? { file: r.files[0] } : {}) });
+      let ok = true, chars = 0;
+      for (const part of parts) { const sent = await meta.text(m.from, part); ok = ok && !!sent?.ok; chars += part.length; if (sent?.id) sentAns.set(sent.id, { q, markdown: r.text, lane, ms: now() - t0 }); }
+      store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });
+      return L({ email, allowed: true, status: ok ? 'answered' : 'send_failed', lane, question: q.slice(0, 300), checking: checkingSent, chars, table: true, parts: parts.length });
+    }
     // the answer's label line (NAVAI_LABELS=1 only, lib/answerLabel.js) is kept in the short form, just before the Navigator link
     if (labels) { const lab = LABEL_LINE.exec(r.waText || r.text)?.[0]; if (lab && !wa.text.includes(lab)) wa.text = /\n\nView in Navigator: /.test(wa.text) ? wa.text.replace(/\n\nView in Navigator: /, `\n\n${lab}\n\nView in Navigator: `) : `${wa.text}\n\n${lab}`; }
     // every answer is plain, full-width text (hotfix 24 Dec 2026): interactive reply buttons squeezed tables into a narrow
     // bubble, so no buttons, no separate "Ask next:" message and no suggested follow-ups on WhatsApp
     // NAVAI_WA_NEXT=1: at most 2 clearly useful next steps as ONE short italic line at the end ("_Next: why CM2 fell · vs last month_")
     const fus = waNext && Array.isArray(r.followUps) ? r.followUps.filter(f => f && f.q && f.label).slice(0, 2) : [];
-    lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q, followUps: fus });
+    lastAns.set(e164, { markdown: r.text, rest: wa.more, link: wa.link, q, followUps: fus, ...(r.files?.[0] ? { file: r.files[0] } : {}) });
     if (lastAns.size > 2000) lastAns.delete(lastAns.keys().next().value);
     const body = fus.length ? `${wa.text}\n\n${nextLine(fus)}` : wa.text;
     const sent = await meta.text(m.from, tipAfter ? withTip(body) : body);

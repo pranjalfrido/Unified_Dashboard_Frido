@@ -1,3 +1,3 @@
-source: origin/main @ 21f712c68f1589317aad0246673ebe08f2ac0930
-bundle sha256: 9e3dee281f7ce9a80c2a5b4dc0326cbabc7b9fc62acbc039dcba7c97bc7af7ac
+source: fix/pnl-asp-zero @ 8949cf00c5a84209dd5f5bf7d56849d73b537c93
+bundle sha256: 45130dbade1c1f6fe4bb8a0856d99b8dc86d751785b697bcd5eece9267f76f8d
 TEMPORARY copy of PnLPage logic — replace with a shared module (docs/BACKLOG.md)

@@ -94,3 +94,50 @@ export function finalizeAnswer(answer, res) {
   }
   return { text, fixes };
 }
+
+// ── contradictory numbers in one sentence (31 Dec 2026, canary 00190/00191 "wow": "Orders nearly grew 24% (+91.2%)") ─────────
+// A change stated in words next to a second figure for the same change. The computed value wins, in this order: the % the
+// sentence's own "A → B" values give; else the one of the two figures found in the tool results (evidence); else the figure in
+// brackets (the precise one the tools print). Rewritten in code (no model call); the sentence keeps everything else.
+//   1. "<verb> [by] X% (±Y%)"            → "<grew|fell> Y%"      (adverbs like nearly / almost dropped with the wrong figure)
+//   2. "<verb> [by] X% (A → B)"          → X replaced by (B − A) ÷ A
+//   3. "A → B (▲/▼ ±X%)"                  → X replaced by (B − A) ÷ A
+// Tolerance: 1 pp or 5% of the computed change, whichever is larger (rounded ₹ Cr / L values stay within it).
+const VERB = '(?:grew|grown|rose|risen|increased|climbed|jumped|went up|was up|were up|up|fell|fallen|dropped|declined|decreased|slipped|went down|was down|were down|down)';
+const ADV = '(?:(?:nearly|almost|about|around|roughly|approximately|over|just|only|some|~)\\s+)?';
+const NUMV = '₹?\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:Cr|crore|L|lakh|K))?';
+const toVal = s => { const m = /([\d,]+(?:\.\d+)?)/.exec(s); if (!m) return null; const v = Number(m[1].replace(/,/g, '')); return /cr|crore/i.test(s) ? v * 1e7 : /\dL\b|\sL\b|lakh/i.test(s) ? v * 1e5 : /\dK\b|\sK\b/.test(s) ? v * 1e3 : v; };
+const DOWN = /fell|fallen|dropped|declined|decreased|slipped|down/i;
+const near = (a, b) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.05);
+const fmtP = v => `${Math.abs(v).toFixed(1)}%`;
+const inEvidence = (v, ev) => !!ev && new RegExp(`(?<![\\d.])${String(Math.abs(v)).replace('.', '\\.')}(?:0)?\\s?%`).test(ev);
+const pairPct = (a, b) => { const x = toVal(a), y = toVal(b); return x && y != null ? ((y - x) / x) * 100 : null; };
+
+export function fixContradictions(answer, evidence = '') {
+  let text = String(answer ?? '');
+  const fixes = [];
+  // 2. verb X% (A → B)
+  text = text.replace(new RegExp(`(\\b${ADV})(${VERB})(\\s+(?:by\\s+)?)(\\d+(?:\\.\\d+)?)\\s?%(\\s*\\(\\s*)(${NUMV})(\\s*→\\s*)(${NUMV})(\\s*\\))`, 'gi'), (m, adv, verb, sp, x, o, a, arr, b, c) => {
+    const p = pairPct(a, b); if (p == null || near(Number(x) * (DOWN.test(verb) ? -1 : 1), p)) return m;
+    fixes.push({ rule: 'pct_vs_values', from: `${x}%`, to: fmtP(p) });
+    return `${p >= 0 ? 'grew' : 'fell'}${sp}${fmtP(p)}${o}${a}${arr}${b}${c}`;
+  });
+  // 1. verb X% (±Y%)
+  text = text.replace(new RegExp(`(\\b${ADV})(${VERB})(\\s+(?:by\\s+)?)(\\d+(?:\\.\\d+)?)\\s?%\\s*\\(\\s*([+−-])?\\s?(\\d+(?:\\.\\d+)?)\\s?%\\s*\\)`, 'gi'), (m, adv, verb, sp, x, sg, y) => {
+    const X = Number(x) * (DOWN.test(verb) ? -1 : 1), Y = Number(y) * (sg === '−' || sg === '-' ? -1 : sg ? 1 : (DOWN.test(verb) ? -1 : 1));
+    if (near(X, Y)) return m;
+    const v = inEvidence(Y, evidence) || !inEvidence(X, evidence) ? Y : X;
+    fixes.push({ rule: 'pct_vs_pct', from: `${x}%`, to: fmtP(v) });
+    return `${v >= 0 ? 'grew' : 'fell'}${sp}${fmtP(v)}`;
+  });
+  // 3. A → B (▲/▼ ±X%)
+  text = text.replace(new RegExp(`(${NUMV})(\\s*→\\s*)(${NUMV})(\\s*\\(\\s*)([▲▼]?\\s?)([+−-]?)\\s?(\\d+(?:\\.\\d+)?)\\s?%(\\s*\\))`, 'g'), (m, a, arr, b, o, tri, sg, x, c) => {
+    if (/%/.test(a) || /%/.test(b)) return m;
+    const p = pairPct(a, b); if (p == null) return m;
+    const X = Number(x) * (sg === '−' || sg === '-' || /▼/.test(tri) ? -1 : 1);
+    if (near(X, p)) return m;
+    fixes.push({ rule: 'arrow_pct', from: `${x}%`, to: fmtP(p) });
+    return `${a}${arr}${b}${o}${p >= 0 ? '▲' : '▼'} ${p >= 0 ? '+' : '−'}${fmtP(p)}${c}`;
+  });
+  return { text, fixes };
+}

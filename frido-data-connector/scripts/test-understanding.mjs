@@ -20,6 +20,7 @@ const catalog = buildCatalog([
   ...R('Nasal Strip Pro', 'Personal Care', 'FR-NSP-15', 'FR-NSP-30'), ...R('Nasal Strips', 'Personal Care', 'FR-NS-15', 'FR-NS-30'),
   ...R('Orthotics Posture Corrector Pro', 'Orthotics', 'FR-OPPC-M1'), ...R('Orthotics Posture Corrector', 'Orthotics', 'FR-OPC-M1'), ...R('Ultimate Pro Posture Corrector', 'Orthotics', 'FR-UPPC-G'),
   ...R('Cloud Comfort Slippers', 'Footwear', 'FR-CCS-7'), ...R('Lapdesk Pillow', 'Pillows', 'FR-LDP-1'), ...R('Dual Gel Insoles', 'Insoles', 'FR-DGI-M'),
+  ...R('Knee Rest Pillow', 'Pillows', 'FR-KRP-1'), ...R('Orthotics Knee Cap', 'Orthotics', 'FR-OKC-1'),
 ]);
 const names = { products: catalog.products.map(p => ({ sub: p.sub, category: p.category })), categories: ['Personal Care', 'Orthotics', 'Footwear', 'Pillows', 'Insoles'] };
 const now = new Date('2026-12-31T00:23:00+05:30');
@@ -163,8 +164,16 @@ if (process.env.WRITE_SAMPLE) {
 
 // ── 4. clarifying questions, defaults, corrections, follow-ups ───────────────────────────────────────────────────────────
 {
-  const a = U('posture corrector sales on amazon last month');
-  ok(a.clarify?.field === 'products' && a.clarify.options.length <= 4 && /Which one do you mean by "posture corrector"\?/.test(clarifyText(a.clarify)) && a.clarify.options.includes('Orthotics Posture Corrector'), '4a ambiguous product → one question, ≤ 4 numbered options', clarifyText(a.clarify));
+  // 31 Dec 2026: a sales / units / DRR / stock / returns question about 2–4 products of one type is answered for all ("Covers: …");
+  // the question is asked for other metrics (CM2 here) or when the products are of different types / more than 4
+  const a0 = U('posture corrector sales on amazon last month');
+  ok(!a0.clarify && a0.covers?.length === 3, '4a0 small family (3 correctors) + sales → no question, covers all 3', JSON.stringify({ c: a0.clarify, v: a0.covers }));
+  // 31 Dec 2026 (Suraj): P&L metrics follow the same rule — 3 correctors + CM2 → no question, covers all 3
+  const a1 = U('posture corrector cm2 last month');
+  ok(!a1.clarify && a1.covers?.length === 3, '4a1 small family (3 correctors) + CM2 → no question, covers all 3', JSON.stringify({ c: a1.clarify, v: a1.covers }));
+  // different product types (a knee pillow and a knee cap) → still one question
+  const a = U('knee cm2 last month');
+  ok(a.clarify?.field === 'products' && a.clarify.options.length <= 4 && /Which one do you mean by "knee"\?/.test(clarifyText(a.clarify)) && a.clarify.options.includes('Orthotics Knee Cap'), '4a ambiguous product (2 product types) → one question, ≤ 4 numbered options', clarifyText(a.clarify));
   const b = U('sales of zebra blanket on amazon');
   ok(b.clarify?.field === 'products' && /couldn't find/.test(b.clarify.question), '4b unknown product → "Did you mean / couldn\'t find"', JSON.stringify(b.clarify));
   ok(!U('amazon sales').clarify && !U('nasal strip sales').clarify && !U('margin of PCP on amazon last month').clarify, '4c no question for documented defaults (period, "sales", "margin")');
@@ -241,7 +250,7 @@ if (process.env.WRITE_SAMPLE) {
   const noop = () => {};
   const s1 = await understandStep('hi', { user: salesInv, now, names, catalog, write: noop });
   ok(s1.reply?.kind === 'greeting' && /Test/.test(s1.reply.text), '6r step: greeting → reply');
-  const s2 = await understandStep('posture corrector sales on amazon last month', { user: salesInv, now, names, catalog, write: noop });
+  const s2 = await understandStep('knee cm2 last month', { user: { ...salesInv, access: { isAdmin: true, tabs: [] } }, now, names, catalog, write: noop });
   ok(s2.reply?.kind === 'clarify' && /1\. /.test(s2.reply.text) && /Reply with the number/.test(s2.reply.text), '6s step: ambiguous product → one numbered question');
   const s3 = await understandStep('पीसीपी का मार्जिन पिछले महीने', { user: salesInv, now, names, catalog, write: noop });
   ok(s3.refuse && /P&L/.test(s3.refuse.text) && !/₹/.test(s3.refuse.text), '6t step: Devanagari "margin" refused for Sales+Inventory, naming the tab', JSON.stringify(s3.refuse || s3.reading?.norm));

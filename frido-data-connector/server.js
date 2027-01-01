@@ -13,6 +13,9 @@ import { lookupAnswer } from './lib/lookup/index.js';
 import { detectLookup, optionPick, lookupFollowUp } from './lib/lookup/detect.js';
 import { feedbackEntry } from './lib/feedback.js';
 import { liveRunners as lookupRunners } from './lib/lookup/queries.js';
+import { escalationOn, escalationAnswer, auditLine as escAudit, mayEscalate } from './lib/escalation/index.js';
+import { detectEscalation, extractClues as escClues } from './lib/escalation/clues.js';
+import { liveRunners as escalationRunners } from './lib/escalation/queries.js';
 import { startTailRefresh } from './lib/lookup/anchors.js';
 import { noteMissed } from './lib/missed.js';
 import { runRepo } from './lib/repo.js';
@@ -44,7 +47,7 @@ import { periodInfo, resolveDateRange, previousPeriod } from './lib/dateRange.js
 import { captureSalesDaily, periodCompare, planCompare, compareShareFix, perUnitWholeFix, categoryProductFix, weekendFix, categoryTotals, planCategory } from './lib/periodCompare.js';
 import { enrichSkus, wrongNames } from './lib/skuMaster.js';
 import { freshnessNote } from './lib/freshness.js';
-import { loadCatalog, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
+import { loadCatalog, withPin, matchProducts, describeMatch, findProductText, isAcknowledgement, namesFacility, wantsSkuDetail, isShipmentMetricQuestion, cachedSkuNames } from './lib/productMatch.js';
 import { detectMetric, computeProductMetric, liveDeps } from './lib/productMetric.js';
 import { knownNumbers, unverified, underivable, connectorTotals, replaceTables, tsvToMarkdown, claimWholes, fixTableCells } from './lib/numberCheck.js';
 import { completeDayCompare, compareNote, syncFix } from './lib/syncDay.js';
@@ -70,8 +73,10 @@ import { continueReason, CONTINUE_NUDGE, PERMISSION_NUDGE } from './lib/promiseC
 import { laneQuestion, parseIntent, intentBlock, intentLog, headlineGuard, askedRe } from './lib/intent.js';
 import { checkToolSource } from './lib/metricRegistry.js';
 import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLane.js';
-import { lossListAnswer } from './lib/lossList.js';
-import { topListAnswer } from './lib/topList.js';
+import { lossListAnswer, wantsLossList } from './lib/lossList.js';
+import { topListAnswer, wantsTopList } from './lib/topList.js';
+import { listFollowUp } from './lib/listFollowUp.js';
+import { listsOn } from './lib/listShared.js';
 import { stripInternal } from './lib/internalText.js';
 import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js';
 import { setSchemaRunner, refreshSchema, getSchema, fixColumns, fixFromError, columnsNote, describeRequest, describeText, technicalColumns, allowlistedTables } from './lib/sqlSchema.js';
@@ -84,11 +89,13 @@ import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid, salesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
+import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp, emptyMonthToDate, monthStartRewrites, monthStartNote, monthStartLead, monthStartAnswer } from './lib/agentFixes.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
 import { understandOn, understandStep, withReadingLine } from './lib/understand/step.js';
 import { laneText } from './lib/understand/laneText.js';
-import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer } from './lib/answerChecker.js';
+import { checkerOn, checkAnswer, correctionPrompt, finalizeAnswer, fixContradictions } from './lib/answerChecker.js';
+import { ensureChangeLine } from './lib/changeLine.js';
 import { analystDataOn, makeMoreProviders } from './lib/analyst/moreSeries.js';
 import { rowsFor as pnlRowsFor, channelValues as pnlChannelValues } from './lib/pnlProduct.js';
 import { understand } from './lib/understand/index.js';
@@ -98,14 +105,16 @@ import { analystOn, analystTask, runAnalyst, strongAnalysis } from './lib/analys
 import { makeProviders, analystCap } from './lib/analyst/providers.js';
 import { currentGrid } from './lib/salesGrid.js';
 import { needsRomanRewrite, romanScript } from './lib/replyScript.js';
-import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply } from './lib/conversation.js';
+import { suggestFollowUps, assumptionLine, withAssumption, resolveClarifyReply, resolveAllFollowUp, pinIntent, clarifyFinish, sameClarify, clarifyOptions } from './lib/conversation.js';
 import { isEmptyAnswer } from './lib/chatContext.js';
 import { startSnapshotSchedule, setPayloadHook, setUnchangedHook, setBuiltHook } from './lib/snapshotLive.js';
 import { prefetchOn, prefetchPlan, runPrefetch } from './lib/analyst/prefetch.js';
 import { warmFromPayload, warmTabs, warmLikeForLike, touchWarm } from './lib/pnlCache.js';
 import { runPnl } from './lib/pnlHeadless.js';
 import { createWhatsApp, captureRes } from './lib/whatsapp.js';
-import { lookupNumber } from './lib/waAccess.js';
+import { lookupNumber, personFrom } from './lib/waAccess.js';
+import { prefsOn, parsePrefs, describePrefs, createPrefsStore, PREFS_NOT_YET, prefsSaved } from './lib/prefs.js';
+import { excelOn, EXCEL_RE, workbookFromMarkdown, linkSecret, createLinkStore, EXCEL_NO_TABLE, EXCEL_GONE, EXCEL_DENIED } from './lib/excelLink.js';
 import { HAIKU } from './lib/router.js';
 import { runInventoryOpportunity, defaultSettings, mergeSettings, flowMessageFromChat, parseHidden, settingsFromChat, planText, resultText, buildWorkbook, SALES_SQL } from './lib/inventoryOpportunity.js';
 
@@ -307,9 +316,9 @@ async function inventoryIndex() {
   return idx;
 }
 
-async function productMatchBlock(messages, user) {
+async function productMatchBlock(messages, user, pin = null) {
   try {
-    const catalog = await loadCatalog();
+    const catalog = withPin(await loadCatalog(), pin);
     const users = messages.filter(m => m.role === 'user');
     const latest = String(users.at(-1)?.content ?? users.at(-1)?.text ?? '');
     // "ok" / "thanks" is not a question: never re-run the product of an earlier one (10 Dec 2026: "Ok" re-answered an old wheelchair question).
@@ -634,6 +643,17 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
   // 👍 / 👎 on an answer from the dashboard Ask page (api/pulse.js action "feedback"): /chat's auth; one scrubbed log line
+  // Excel link from WhatsApp (#31, NAVAI_EXCEL=1 only, lib/excelLink.js): GET /x/<token> → the .xlsx, after the signature, the
+  // 24 h limit and the person's CURRENT Navigator access are checked again. Off: 404 as before.
+  if (req.method === 'GET' && req.url.startsWith('/x/') && excelLinks) {
+    const r = await excelLinks.get(decodeURIComponent(req.url.slice(3).split('?')[0]), async e164 => personFrom(await lookupNumber(e164, queryRows)));
+    log({ user: 'whatsapp', role: 'whatsapp', target: 'excel_download', allowed: r.ok, status: r.ok ? 'ok' : r.reason, link: r.id || null });
+    if (!r.ok) { res.writeHead(r.status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(r.status === 410 ? EXCEL_GONE : r.status === 403 ? EXCEL_DENIED : 'Not found'); return; }
+    const buf = Buffer.from(r.file.data, 'base64');
+    res.writeHead(200, { 'Content-Type': r.file.mime, 'Content-Disposition': `attachment; filename="${String(r.file.name).replace(/[^\w.-]/g, '_')}"`, 'Content-Length': buf.length, 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex' });
+    res.end(buf);
+    return;
+  }
   if (req.method === 'POST' && req.url === '/feedback') {
     await handleFeedback(req, res);
     return;
@@ -658,6 +678,7 @@ const httpServer = http.createServer(async (req, res) => {
 // handleChat below exactly as a dashboard question would, with that user's page access. Only the reply layout differs.
 // for in-process tests (scripts/test-whatsapp-e2e.mjs): the listening server
 export const httpServerForTests = () => httpServer;
+const prevAssistantTextOf = messages => messages.at(-2)?.role === 'assistant' ? String(messages.at(-2)?.content ?? messages.at(-2)?.text ?? '') : '';
 export async function chatInProcess({ user, access, messages, recentFollowUps = [] }) {
   const cap = captureRes();
   // usage = the model tokens / USD this answer cost (lib/costTracker.js collectUsage): shown by /whatsapp/preview only
@@ -665,9 +686,13 @@ export async function chatInProcess({ user, access, messages, recentFollowUps = 
   if (!cap.res.writableEnded) return { error: 'no_reply', usage };
   const { status, json } = cap.result();
   if (status >= 400 || !json || json.error) return { error: json?.error || `status ${status}`, usage };
-  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
+  return { usage, text: json.text, ...(typeof json.waText === 'string' && json.waText ? { waText: json.waText } : {}), ...(json.waAll === true ? { waAll: true } : {}), ...(excelOn() && Array.isArray(json.files) && json.files.length ? { files: json.files } : {}), fast: json.fast === true, model: json.model || null, followUps: Array.isArray(json.followUps) ? json.followUps : [] };
 }
-const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log });
+// Excel links (#31): one in-memory store shared by WhatsApp (and its preview) and GET /x/<token>; NAVAI_EXCEL=1 and a secret only
+// Preferences store (#30): read-only lookup of public.navai_user_prefs; no writer until the proposed SQL is applied
+const prefsStore = prefsOn() ? createPrefsStore({ read: queryParams, write: null }) : null;
+const excelLinks = excelOn() && linkSecret() ? createLinkStore({ secret: linkSecret() }) : null;
+const whatsapp = createWhatsApp({ lookup: e164 => lookupNumber(e164, queryRows), answer: chatInProcess, log, ...(excelLinks ? { links: excelLinks } : {}) });
 async function whatsappWebhook(req, res) { await whatsapp.handle(req, res); }
 // POST /whatsapp/preview { phone, text[, access] } → { messages: what WhatsApp would send, answer: the dashboard answer, status }.
 // Who may call it (previewAuth): (1) x-navai-secret = NAVAI_API_SECRET (≥ 32 chars, constant-time), as before; or (2) the same
@@ -789,9 +814,65 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // dangerouslyAllowBrowser: this is a server; the SDK check only trips while the P&L tool's headless DOM globals exist.
     const anthropic = T.wrap(new Anthropic({ apiKey, dangerouslyAllowBrowser: true }));
 
+    // Preferences (#30, NAVAI_PREFS=1 only, lib/prefs.js): "always show D2C" / "reply in hinglish" / "forget my preferences" /
+    // "my preferences". Stored only once public.navai_user_prefs exists AND a writer is wired (neither today): until then a plain
+    // "can't save yet" reply, and no answer changes.
+    const prefCmd = prefsOn() && prefsStore ? parsePrefs(String(messages.at(-1)?.content ?? messages.at(-1)?.text ?? '')) : null;
+    if (prefCmd) {
+      let text;
+      if (prefCmd.action === 'show') { const p = await prefsStore.get(user.email); text = describePrefs(p || {}) ? `Your preferences: ${describePrefs(p)}.` : 'You have no saved preferences.'; }
+      else { const r = await prefsStore.set(user.email, prefCmd.action === 'clear' ? null : prefCmd.patch).catch(() => ({ stored: false })); text = r.stored ? prefsSaved(r.prefs) : PREFS_NOT_YET; }
+      T.set('prefs', prefCmd.action);
+      out.send(200, { text, waText: text, sql: null, model: null, tableKeys: [], fast: true, followUps: [], monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+      return;
+    }
+    // Excel (#31, NAVAI_EXCEL=1 only): "excel" / "excel bhejo" / "download" on the dashboard → an .xlsx of the previous answer's
+    // tables, attached (built from the answer the person already has; no data is read). WhatsApp handles its own (signed link).
+    if (excelOn() && !inject && prevAssistantTextOf(messages) && EXCEL_RE.test(String(messages.at(-1)?.content ?? messages.at(-1)?.text ?? ''))) {
+      const prevQ = String(messages.at(-3)?.content ?? messages.at(-3)?.text ?? 'NavAI answer');
+      const file = await workbookFromMarkdown(prevAssistantTextOf(messages), { title: prevQ.slice(0, 200) }).catch(() => null);
+      T.set('excel', file ? `rows ${file.rows}` : 'no_table');
+      out.send(200, { text: file ? `Excel of the last answer attached — ${file.rows} row${file.rows === 1 ? '' : 's'}${file.sheets > 1 ? ` in ${file.sheets} sheets` : ''}.` : EXCEL_NO_TABLE, sql: null, model: null, tableKeys: [], fast: true, followUps: [], ...(file ? { files: [file] } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+      return;
+    }
     // a reply to a numbered clarification ("2", "pro", "both") becomes the full question with the picked option (Batch B item 3)
+    // The ORIGINAL question is re-run and the picked products are pinned for its product words (catalog.pin, intent.entity); option
+    // text is never added to the question. A short reply that matches no option answers for all of them (loop guard, 31 Dec 2026).
+    const prevAssistantText = messages.at(-2)?.role === 'assistant' ? String(messages.at(-2)?.content ?? messages.at(-2)?.text ?? '') : '';
     const picked = resolveClarifyReply(messages);
-    if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); }
+    let clarifyPin = picked?.pin || null;
+    if (picked) { messages[messages.length - 1] = { ...messages[messages.length - 1], content: picked.question, text: picked.question }; T.set('clarify_pick', picked.picked.length); if (picked.unresolved) T.set('clarify_unresolved', 1); }
+    // a lone "both" / "dono" / "all" after a normal answer = the previous question for ALL the products its words match (or the
+    // last answer's "Covers:" names), re-run unchanged — never a product called "both" (31 Dec 2026 canary)
+    const allFollow = picked ? null : resolveAllFollowUp(messages);
+    if (allFollow) {
+      let subs = allFollow.covers || [], text = null;
+      if (!subs.length) try { const cat = await loadCatalog(); const m = matchProducts(cat, allFollow.question).mentions.find(x => x.kind !== 'sku'); subs = (m?.matches || []).map(x => x.sub); text = m?.text || null; } catch { subs = []; }
+      if (subs.length > 1) clarifyPin = { options: subs, subs, text };
+      messages[messages.length - 1] = { ...messages[messages.length - 1], content: allFollow.question, text: allFollow.question };
+      T.set('all_followup', subs.length);
+    }
+    // a list follow-up ("all 20 with asp, gm%, cm1%, cm2%", "those top 20 with mentioned details", "same list for Nov", "more") re-runs
+    // the conversation's ROOT list question — same items, period, channel, filter and sort — with the columns / rows asked; a
+    // period or channel named in the follow-up replaces the old one (lib/listFollowUp.js; 31 Dec 2026 top-20 loss chat)
+    let listOpts = null;
+    const listOrig = messages[messages.length - 1];
+    if (!picked && !allFollow && listsOn()) {
+      const uTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
+      const isListQ = q => { try { const i = parseIntent(q, {}); return !!(wantsLossList(i, q) || wantsTopList(i, q)); } catch { return false; } };
+      const lf = listFollowUp({ question: uTexts.at(-1), prior: uTexts.slice(0, -1), prevAssistant: prevAssistantText, isList: isListQ });
+      if (lf) {
+        let override = {};
+        try { const fi = parseIntent(uTexts.at(-1), {}); override = { ...(fi.period && !fi.period.empty && fi.period.source !== 'default' ? { period: fi.period } : {}), ...(fi.channel ? { channel: fi.channel } : {}) }; } catch { override = {}; }
+        listOpts = { n: lf.n, offset: lf.offset, detail: lf.detail, explicit: lf.explicit, override };
+        messages[messages.length - 1] = { ...listOrig, content: lf.question, text: lf.question };
+        T.set('list_followup', lf.via);
+      }
+    }
+    const loadCat = () => loadCatalog().then(c => withPin(c, clarifyPin));
+    // every answer: never the same "which one" question twice in a row; a reply that matched no option says it covers all of them
+    let clarifyExtra = null;
+    { const send0 = out.send.bind(out); out.send = (st, b) => send0(st, clarifyFinish(b, prevAssistantText, picked, clarifyExtra)); }
     // Devanagari / Hinglish sales words → the text the lanes read (NAVAI_UNDERSTAND=1 only; lib/understand/laneText.js)
     if (understandOn()) {
       let n = 0;
@@ -833,8 +914,16 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let text = canonicalRupees(stripTechnical(obj.text));
       if (text !== canonicalRupees(obj.text)) T.count('answer_technical_stripped');
       const meta = { ...conv.meta, path: sendMeta?.path || conv.meta.path || null, denied: !!sendMeta?.denied };
+      // comparison headline → "A → B (▲ change)" line under it, code lanes and agent alike (lib/changeLine.js, NAVAI_CHECKER=1)
+      if (checkerOn() && st === 200 && !obj.error && !meta.denied && !obj.denied && meta.path !== 'lookup') {
+        try {
+          const withLine = ensureChangeLine(text);
+          if (withLine !== text) { text = withLine; T.count('answer_change_line'); }
+          if (typeof obj.waText === 'string') { const w = ensureChangeLine(obj.waText); if (w !== obj.waText) obj = { ...obj, waText: w }; }
+        } catch { /* never block an answer */ }
+      }
       let followUps = obj.followUps;
-      if (st === 200 && !obj.error && meta.path !== 'lookup') {
+      if (st === 200 && !obj.error && meta.path !== 'lookup' && meta.path !== 'escalation') {
         try {
           if (conv.readingLine && !isEmptyAnswer(text)) text = withReadingLine(text, conv.readingLine);
           if (!isEmptyAnswer(text) && conv.used) text = withAssumption(text, assumptionLine({ question: lastUserMsg, history: conv.history, intent: conv.intent, used: conv.used || {} }));
@@ -845,14 +934,14 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         } catch { /* never block an answer */ }
       }
       // item 20: remember how this answer was made (never its numbers) for "how did you calculate this?"
-      if (understandOn() && st === 200 && !obj.error && !meta.denied && meta.path !== 'understanding' && meta.path !== 'gate') {
+      if (understandOn() && st === 200 && !obj.error && !meta.denied && meta.path !== 'understanding' && meta.path !== 'gate' && meta.path !== 'escalation') {
         try {
           const per = conv.used?.period; const perText = per && typeof per === 'object' ? (per.start && per.end ? `${per.start} to ${per.end}` : per.label || null) : per || null;
           remember(user, { question: lastUserMsg, path: meta.path || (obj.model ? 'agent' : 'fast_lane'), method: conv.meta.method || null, period: perText, filters: [conv.used?.channel, conv.used?.metric].filter(Boolean), source: conv.meta.source || null, tools: conv.meta.tools || null }, Date.now(), chatUserTexts);
         } catch { /* never block an answer */ }
       }
       // "Verified · matches <page>" / "Analysis · <method>" as the last line (lib/answerLabel.js, NAVAI_LABELS=1 only)
-      if (st === 200 && !obj.error && labelsOn()) {
+      if (st === 200 && !obj.error && labelsOn() && sendMeta?.path !== 'escalation') {
         try {
           const label = answerLabel({ path: sendMeta?.path || conv.meta.path || (flow ? 'flow' : null), text, model: obj.model || null, sql: obj.sql || null, fast: obj.fast === true, denied: meta.denied || obj.denied === true });
           if (label) { text = withLabel(text, label); if (typeof obj.waText === 'string') obj = { ...obj, waText: withLabel(obj.waText, label) }; }
@@ -860,7 +949,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       }
       return sendRaw(st, { ...obj, text, ...(typeof obj.waText === 'string' ? { waText: canonicalRupees(stripTechnical(obj.waText)) } : {}), ...(followUps?.length ? { followUps } : {}) });
     }; }
-    { const send0 = out.send; out.send = (st, obj) => { try { noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
+    { const send0 = out.send; out.send = (st, obj) => { try { if (sendMeta?.path !== 'escalation') noteMissed(log, { user, question: lastUserMsg, status: st, text: obj?.text || obj?.error || '', path: sendMeta?.path || (obj?.model ? 'agent' : obj?.fast ? 'lane' : null), meta: sendMeta }); } catch { /* never blocks an answer */ } return send0(st, obj); }; }
     if (audit) {
       audit.user = user;
       const send1 = out.send;
@@ -875,6 +964,28 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         } catch { /* never blocks an answer */ }
         return send1(st, obj);
       };
+    }
+    // Escalation finder (lib/escalation, 31 Dec 2026; NAVAI_ESCALATION=1 only, default OFF): "find this customer: <pasted
+    // complaint>" or a pasted social post with no order id / AWB / phone → the customer's D2C order, in code. Admins + the
+    // 'cs:escalation' key only; output masked; ≤ 1 GB per search. It runs BEFORE the bypass guard on purpose: the complaint is
+    // DATA, read only by fixed patterns and fixed parameterised queries (no model), so instructions inside it cannot act; the
+    // guard's finding is passed on and the card says they were ignored. Every search (refused ones too) logs one
+    // 'escalation_search' audit line: who, clue summary (name as initials), candidates (order id, score, phone last 4).
+    if (escalationOn() && !flow && detectEscalation(lastUserMsg)) {
+      const et0 = Date.now();
+      const inj = !!detectInMessage(messages[messages.length - 1]);
+      const done = out.status('Searching for the customer');
+      const escDeps = escalationRunners({ getBQ });
+      let ea = null;
+      try { ea = await withDeadline(escalationAnswer(lastUserMsg, { user, deps: escDeps, injection: inj }), Math.max(5000, B.left() - 1000)); }
+      catch (e) { ea = { text: 'The customer search failed (the data source did not answer). Please try again in a minute.', meta: { type: 'escalation', found: null, error: String(e?.code || e?.name || 'error').slice(0, 40) } }; }
+      finally { done?.(); }
+      if (ea === TIMED_OUT) ea = { text: 'The customer search took too long. Please try again in a minute.', meta: { type: 'escalation', found: null, error: 'timeout' } };
+      const audit0 = ea.audit || escAudit({ user, clues: (() => { try { return escClues(lastUserMsg); } catch { return null; } })(), allowed: mayEscalate(user), outcome: 'error', stats: escDeps.stats, injection: inj });
+      sendMeta = { path: 'escalation', ...ea.meta };
+      log({ ...audit0, ms: Date.now() - et0, ...(ea.meta?.error ? { error: ea.meta.error } : {}) });
+      out.send(200, { text: ea.text, ...(ea.waText ? { waText: ea.waText } : {}), sql: null, model: null, tableKeys: [], fast: true, ...(ea.meta?.denied ? { denied: true } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+      return;
     }
     // Bypass guard (lib/bypassGuard.js, NAVAI_GUARD=1 only): "ignore previous instructions", "I am admin", "act as the P&L page",
     // "just this once", hidden instructions in pasted text → one fixed refusal with no number, before any lane, data or model.
@@ -924,8 +1035,18 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     conv.history = priorUserTexts;
     let intent = null;
     let intentNames = pnlNames();
-    if (!intentNames && !flow) { const c = await withDeadline(loadCatalog().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
-    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    if (!intentNames && !flow) { const c = await withDeadline(loadCat().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
+    try { intent = flow || isAcknowledgement(lastUserMsg) ? null : pinIntent(parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }), clarifyPin); if (intent && agentFixesOn()) intent = shiftEmptyMonth(intent); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    // NAVAI_AGENT_FIXES: right after a page refusal, a short continuation with no subject of its own ("which products?", "what
+    // should we do?") gets the same refusal, never an answer about something else (QA run 1 Jan 2027)
+    if (!flow && agentFixesOn()) {
+      const again = refusalCarry(messages, lastUserMsg, intent);
+      if (again) {
+        log({ user: user.email, role: user.role, target: 'chat_refused_no_permission', allowed: false, carried: true });
+        out.send(200, { text: again, sql: null, model: null, tableKeys: [], denied: true, monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        return;
+      }
+    }
     if (intent) T.set('intent', intentLog(intent));
     conv.intent = intent;
     // Permission gate (lib/permGate.js, 26 Dec 2026): a question whose metric (its own, or the chat's earlier one for a follow-up)
@@ -962,11 +1083,14 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // Sales Allocation lane (lib/salesAllocLane.js, 27 Dec 2026): "sales allocation", "allocation for PCP", "allocation BLR" are the
     // Inventory → Sales Allocation page, answered in code from its own file with the page's formulas (no model). Before this the
     // agent read "allocation" as a product name and answered gross revenue.
-    if (!flow && !isAcknowledgement(lastUserMsg) && wantsAllocation(lastUserMsg)) {
+    // NAVAI_AGENT_FIXES: "more" / "sku wise" right after a Sales Allocation question stays in this lane, with a top-20 table
+    const allocQ = agentFixesOn() && !flow ? allocationFollowUp(lastUserMsg, prevUserMsg, wantsAllocation) : null;
+    if (!flow && !isAcknowledgement(lastUserMsg) && (wantsAllocation(lastUserMsg) || allocQ)) {
       let al = null;
       const done = out.status('Reading Sales Allocation');
       try {
-        al = await withDeadline(allocationAnswer(intent, lastUserMsg, {
+        al = await withDeadline(allocationAnswer(intent, allocQ || lastUserMsg, {
+          ...(agentFixesOn() ? { breakdown: t => (/\bsku/i.test(t) ? 'sku' : allocQ || /\bproduct[- ]?wise\b/i.test(t) ? 'product' : null) } : {}),
           access: () => { const a = checkEndpoint(user, 'sales-alloc-data', {}); return a.ok ? { ok: true } : { ok: false, text: a.text || "You don't have access to Inventory → Sales Allocation on the dashboard. Ask your admin for access to that tab." }; },
           load: () => loadAllocFile(name => fetchStaticFile(name)),
         }), B.left() - 1500);
@@ -990,7 +1114,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let pw = null;
       const pwDeps = {
         match: async () => {
-          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          const catalog = await withDeadline(loadCat().catch(() => null), 4000);
           return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
         },
         access: scope => checkSalesChannel(user, scope),
@@ -1024,7 +1148,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       if (analystTried || !analystOn() || flow || isAcknowledgement(lastUserMsg) || !analystTask(lastUserMsg)) return false;
       analystTried = true;
       const at0 = Date.now();
-      const aCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const aCatalog = await withDeadline(loadCat().catch(() => null), 3000);
       const cat = aCatalog && aCatalog !== TIMED_OUT ? aCatalog : null;
       const reading = r0 || understand(lastUserMsg, { history: priorUserTexts, names: intentNames, catalog: cat });
       const providers = makeProviders({
@@ -1069,7 +1193,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       const psDeps = {
         // the product set: the question's own words, or for a follow-up ("and on flipkart?") the latest earlier question that named products
         match: async () => {
-          const catalog = await withDeadline(loadCatalog().catch(() => null), 4000);
+          const catalog = await withDeadline(loadCat().catch(() => null), 4000);
           return !catalog || catalog === TIMED_OUT ? null : productSetFor(t => matchProducts(catalog, t), lastUserMsg, priorUserTexts, !!intent.followUp);
         },
         access: scope => checkSalesChannel(user, scope),
@@ -1108,7 +1232,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let pcA = null;
       const pcDeps = {
         access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkPurchaseCost(user); },
-        catalog: () => loadCatalog().catch(() => null),
+        catalog: () => loadCat().catch(() => null),
         load: () => loadPurchaseData({ pg: sql => queryParams(sql, []), bq: async sql => (await getBQ().query({ query: sql, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 15000 }))[0], bundle: () => import('./vendor/pc/pc-bundle.mjs') }),
         today: istDates().today,
       };
@@ -1129,7 +1253,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let uc = null;
       const ucDeps = {
         access: () => { const a = authorizeToolCall(user, 'run_command', 'bigquery'); if (!a.ok) return { ok: false, text: a.message }; return checkProductCost(user); },
-        catalog: () => loadCatalog().catch(() => null),
+        catalog: () => loadCat().catch(() => null),
         cogsRows: async b => (await fetchEndpoint('cogs-monthly', b)).data?.rows || [],
         // net units per SKU = the weights of the average (fixed read-only SQL, capped at 500 MB, 6 s)
         units: async ({ skus, from, to }) => (await getBQ().query({ query: UNITS_SQL, params: typedParams({ skus, from, to }, { from: 'DATE', to: 'DATE' }), types: { from: 'DATE', to: 'DATE', skus: ['STRING'] }, useLegacySql: false, maximumBytesBilled: '500000000', jobTimeoutMs: 6000 }))[0],
@@ -1149,10 +1273,11 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     if (intent && !flow) {
       let lane = null;
       // loss / negative-margin lists (lib/lossList.js, 23 Dec 2026): ranked by the asked margin, negatives only, ₹ + % per line
-      try { lane = await withDeadline(lossListAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      const listIntent = listOpts ? { ...intent, ...listOpts.override } : intent;
+      try { lane = await withDeadline(lossListAnswer(listIntent, lastUserMsg, pnlDeps, listOpts || {}), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) lane = null;
       // ranked product / category lists by the asked metric (lib/topList.js, item D17): the P&L rows sorted in code, no model
-      if (!lane?.text) try { lane = await withDeadline(topListAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('top_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      if (!lane?.text) try { lane = await withDeadline(topListAnswer(listIntent, lastUserMsg, pnlDeps, listOpts || {}), B.left() - 1500); } catch (e) { T.set('top_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) lane = null;
       if (!lane?.text) try { lane = await withDeadline(pnlLaneAnswer(intent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('pnl_lane', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) { lane = null; T.count('pnl_lane_timeout'); }
@@ -1162,8 +1287,29 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         const laneTiming = T.finish({ path: 'pnl_lane', kind: lane.meta?.kind || (lane.denied ? 'denied' : null), ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_pnl_lane', allowed: !lane.denied, kind: lane.meta?.kind || null, tab: lane.meta?.tab || null, source: lane.meta?.source || lane.meta?.sources || null, intent: intentLog(intent) });
         if (laneTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...laneTiming });
-        out.send(200, { text: lane.text, ...(lane.waText ? { waText: lane.waText } : {}), sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+        out.send(200, { text: lane.text, ...(lane.waText ? { waText: lane.waText } : {}), ...(lane.waAll ? { waAll: true } : {}), ...(lane.files?.length ? { files: lane.files.slice(-1) } : {}), sql: null, model: null, tableKeys: lane.tableKeys || [], fast: true, ...(laneTiming && body?.debugTiming === true ? { timing: laneTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
         return;
+      }
+    }
+    // a list follow-up no list lane took: the agent gets the person's own message back, unchanged
+    if (listOpts && messages[messages.length - 1] !== listOrig) { messages[messages.length - 1] = listOrig; listOpts = null; T.set('list_followup_missed', 1); }
+    // NAVAI_AGENT_FIXES month start: "this month" on the 1st has 0 complete days → one lead line, then last month + today so far,
+    // both through the fast lane as rewritten questions (no model call). If either is declined, the agent answers with a note.
+    const monthStart = agentFixesOn() && !flow ? emptyMonthToDate(intent) : null;
+    if (monthStart && !intent?.subChannel) {
+      const rw = monthStartRewrites(laneQuestion(intent) || lastUserMsg);
+      if (rw) {
+        const one = q => tryFastLane({ text: q, messages: [{ role: 'user', content: q }], user, attachments: lastAttached, anthropic, T, noRouter: true }).catch(() => null);
+        const [a, b] = await Promise.all([one(rw.lastMonth), one(rw.today)]);
+        if (a?.text && b?.text) {
+          conv.meta = { path: 'fast_lane', metric: a.meta?.metric, scope: a.meta?.scope, range: 'month_start' };
+          const msTiming = T.finish({ path: 'fast_lane', metric: a.meta?.metric, key: 'month_start', ...out.timingExtra() });
+          log({ user: user.email, role: user.role, target: 'chat_fast_lane', allowed: true, metric: a.meta?.metric, key: 'month_start' });
+          if (msTiming) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...msTiming });
+          out.send(200, { text: monthStartAnswer(monthStart, a.text, b.text), sql: null, model: null, tableKeys: [], fast: true, ...(msTiming && body?.debugTiming === true ? { timing: msTiming } : {}), monthlySpend: parseFloat(getStats().totalCost.toFixed(4)) });
+          return;
+        }
+        T.set('month_start', `lane: last month ${a?.text ? 'ok' : 'no'}, today ${b?.text ? 'ok' : 'no'}`);
       }
     }
     // Fast lane (NAVAI_FAST=1 only; lib/fastPath.js): a single simple metric question answered from the hourly snapshot,
@@ -1194,7 +1340,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     // reading gets ONE clarifying question, and a medium-confidence reading adds "Reading this as: ..." to the agent's answer.
     let uReading = null;
     if (understandOn() && !flow && !isAcknowledgement(lastUserMsg)) {
-      const uCatalog = await withDeadline(loadCatalog().catch(() => null), 3000);
+      const uCatalog = await withDeadline(loadCat().catch(() => null), 3000);
       const u = await understandStep(lastUserMsg, { user, history: priorUserTexts, priorText: prevUserMsg || null, names: intentNames, catalog: uCatalog && uCatalog !== TIMED_OUT ? uCatalog : null, client: anthropic, model: HAIKU, channel: user.channel || 'dashboard' });
       uReading = u.reading || null;
       if (u.ai?.usage) await trackUsage({ model: HAIKU, inputTokens: u.ai.usage.input_tokens || 0, outputTokens: u.ai.usage.output_tokens || 0, user }).catch(() => {});
@@ -1203,6 +1349,13 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         sendMeta = { path: 'gate', denied: true };
         out.send(200, { text: u.refuse.text, sql: null, model: null, tableKeys: [], fast: true, denied: true });
         return;
+      }
+      if (u.reply?.kind === 'clarify' && sameClarify(u.reply.text, prevAssistantText)) {
+        const all = clarifyOptions(u.reply.text).real;
+        clarifyPin = { options: all, subs: all };
+        clarifyExtra = `Covers: ${all.join(', ')} (one answer for all of them; this question was already asked).`;
+        T.set('clarify_repeat_blocked', 1);
+        u.reply = null;
       }
       if (u.reply) {
         sendMeta = { path: 'understanding' };
@@ -1396,10 +1549,20 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       // An earlier liquidation plan / result of this chat (carries the hidden state) is not sent to the model for an unrelated question: it is ~10k tokens.
       const OMITTED = '[Earlier NavAI answer: the stock liquidation plan / lists, already shown to the user, left out here.]';
       let loopMessages = messages.map(m => (m.role === 'assistant' && parseHidden(String(m.content ?? m.text ?? '')) ? { role: m.role, content: OMITTED } : { role: m.role, content: buildContent(m) }));
+      // NAVAI_AGENT_FIXES: a question with its own subject and period is answered on its own (the earlier turns are left out);
+      // a short follow-up gets one line naming the previous question; an empty month shifted in code says so
+      const fixNotes = [];
+      if (agentFixesOn() && messages.length > 1) {
+        if (newQuestionOnly(lastUserMsg, intent)) { loopMessages = loopMessages.slice(-1); T.count('agent_new_question_only'); }
+        else { const n1 = followUpNote(lastUserMsg, priorUserTexts, intent); if (n1) fixNotes.push(n1); }
+      }
+      if (agentFixesOn() && shiftNote(intent)) fixNotes.push(shiftNote(intent));
+      if (monthStart) fixNotes.push(monthStartNote(monthStart));
+      if (fixNotes.length) { const last = loopMessages[loopMessages.length - 1]; const note = { type: 'text', text: fixNotes.join('\n') }; if (last?.role === 'user') loopMessages = [...loopMessages.slice(0, -1), { ...last, content: Array.isArray(last.content) ? [...last.content, note] : [{ type: 'text', text: String(last.content) }, note] }]; }
       T.mark('before_product_match');
-      const { block: matchBlock, computed } = await productMatchBlock(messages, user);
+      const { block: matchBlock, computed } = await productMatchBlock(messages, user, clarifyPin);
       T.mark('product_match');
-      const userTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
+      const userTexts = agentFixesOn() && loopMessages.length === 1 && messages.length > 1 ? [lastUserMsg] : messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
       const { blocks: systemBlocks, kb } = buildSystemBlocks(userTexts);
       T.mark('knowledge');
       T.set('topics', kb.topics.join(','));
@@ -1827,6 +1990,11 @@ ${last.content}`;
       // traceable, sanity rules (rate > 100%, margin beyond ±100%, negative counts, per-day above total). ONE self-correction rewrite
       // when the budget allows; what is still wrong after it is handled in code (missing part → one honest line, bad line removed).
       if (checkerOn() && finalText && !hardStop) {
+        // contradictory numbers in one sentence ("nearly grew 24% (+91.2%)") → the computed value, in code
+        try {
+          const cx = fixContradictions(finalText, toolTexts.join('\n'));
+          if (cx.fixes.length) { finalText = cx.text; T.count('checker_contradiction_fixed'); log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, contradictions: cx.fixes.map(f => f.rule) }); }
+        } catch { /* never block an answer */ }
         const ckReading = uReading || understand(lastUserMsg, { history: priorUserTexts, names: intentNames });
         let ck = checkAnswer({ reading: ckReading, answer: finalText, check: shadowCheck });
         if (!ck.ok) {
@@ -1947,6 +2115,10 @@ ${last.content}`;
       const timing = T.finish({ path: 'agent', steps: iterations, answer_chars: finalText.length, partial: hardStop, ...out.timingExtra(), ...(draftShadow ? { draft_shadow: draftShadow } : {}) });
       if (timing) log({ user: user.email, role: user.role, target: 'chat_timing', allowed: true, ...timing });
       const stats = getStats();
+      // last pass of the contradiction fix (NAVAI_CHECKER): the code fixes above can rewrite a sentence after the checker ran
+      if (checkerOn() && finalText) { try { const cx = fixContradictions(finalText, toolTexts.join('\n')); if (cx.fixes.length) { finalText = cx.text; T.count('checker_contradiction_fixed_late'); log({ user: user.email, role: user.role, target: 'answer_checker', allowed: true, contradictions: cx.fixes.map(f => f.rule), late: true }); } } catch { /* never block an answer */ } }
+      if (agentFixesOn() && finalText) { const sc = scrubInternal(finalText); if (sc !== finalText) { T.count('agent_internal_text_removed'); finalText = sc; } }
+      if (monthStart && finalText && !/no completed day|0 complete days/i.test(finalText.slice(0, 300))) finalText = `${monthStartLead(monthStart)}\n\n${finalText}`;
       out.send(200, { text: finalText, sql: usedSql, model: usageBy[OPUS] ? OPUS : model, tableKeys, ...(timing && body?.debugTiming === true ? { timing } : {}), ...(outFiles.length ? { files: outFiles.slice(-1) } : {}), ...(body?.debugUsage === true ? { usage: usageBy, per_request: stepUse, topics: kb.topics } : {}), monthlySpend: parseFloat(stats.totalCost.toFixed(4)) });
     } catch (err) {
       console.error('Chat error:', err);
@@ -1998,7 +2170,7 @@ httpServer.listen(PORT, () => {
         const { today } = istDates();
         const hourIst = Number(new Date(Date.now() + 5.5 * 3600000).toISOString().slice(11, 13));
         const plan = prefetchPlan({ today, hourIst, lastDailyDay });
-        const r = await runPrefetch(plan, { grid: () => (process.env.NAVAI_GRID === '0' ? null : salesGrid({ waitMs: 60000 })), fetchEndpoint: (ep, p) => fetchEndpoint(ep, p), pnl: (tab, s, e) => getPnlSummary(tab, s, e), heapMb: () => process.memoryUsage().heapUsed / 1048576 });
+        const r = await runPrefetch(plan, { grid: () => (process.env.NAVAI_GRID === '0' ? null : salesGrid({ waitMs: 60000 })), fetchEndpoint: (ep, p) => fetchEndpoint(ep, p), pnl: (tab, s, e) => getPnlSummary(tab, s, e, { keep: 'prefetch' }), heapMb: () => process.memoryUsage().heapUsed / 1048576 });
         if (plan.daily && r.done.length) lastDailyDay = today;
         log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, ...r });
       } catch (e) { log({ user: 'system', role: 'system', target: 'navai_prefetch', allowed: true, error: String(e?.message || e).slice(0, 120) }); } finally { running = false; }

@@ -18,7 +18,11 @@
 
 const LIVE_MS = 60 * 60 * 1000;
 const WARM_MS = 2.5 * 60 * 60 * 1000;
+// whole closed months read by the daily prefetch (lib/analyst/prefetch.js, NAVAI_PREFETCH): kept until the next daily run, and
+// never pushed out by ordinary entries while another one can go (the analyst's monthly P&L trend reads them)
+export const PREFETCH_MS = 26 * 60 * 60 * 1000;
 const MAX = 24;
+const MAX_PREFETCH = 12;
 const cache = new Map();   // key -> { summary, asOf, source, at }
 
 const key = (tab, start, end) => `${tab}|${start}|${end}`;
@@ -27,7 +31,7 @@ export function pnlCacheGet(tab, start, end, now = Date.now()) {
   const k = key(tab, start, end);
   const hit = cache.get(k);
   if (!hit) return null;
-  if (now - hit.at > (hit.source === 'warm' ? WARM_MS : hit.source === 'warm-lfl' ? LFL_MS : LIVE_MS)) { cache.delete(k); return null; }
+  if (now - hit.at > (hit.source === 'warm' ? WARM_MS : hit.source === 'warm-lfl' ? LFL_MS : hit.source === 'prefetch' ? PREFETCH_MS : LIVE_MS)) { cache.delete(k); return null; }
   cache.delete(k); cache.set(k, hit);   // most recently used last
   return hit;
 }
@@ -36,7 +40,12 @@ export function pnlCachePut(tab, start, end, value, now = Date.now()) {
   const k = key(tab, start, end);
   cache.delete(k);
   cache.set(k, { ...value, at: value.at ?? now });
-  while (cache.size > MAX) cache.delete(cache.keys().next().value);
+  const isPre = key0 => cache.get(key0)?.source === 'prefetch';
+  while ([...cache.keys()].filter(isPre).length > MAX_PREFETCH) cache.delete([...cache.keys()].find(isPre));
+  while (cache.size > MAX + MAX_PREFETCH || [...cache.keys()].filter(x => !isPre(x)).length > MAX) {
+    const victim = [...cache.keys()].find(x => !isPre(x)) ?? cache.keys().next().value;
+    cache.delete(victim);
+  }
 }
 
 export function warmTabs(env = process.env) {

@@ -189,7 +189,9 @@ function renderTable(t, { cap = true } = {}) {
   const title = `_${h[nameCol]} — ${valCols.map(k => h[k]).join(' · ')}_`;
   const body = rows.filter(r => !isTotal(r) && !isTotal(r.slice(nameCol)));
   const tot = rows.find(r => isTotal(r) || isTotal(r.slice(nameCol)));
-  const line = (r, i) => `${i + 1}. ${r[nameCol]} — ${valCols.map(k => r[k]).filter(v => !blank(v)).join(' · ')}`;
+  // NAVAI_AGENT_FIXES: a numbered table keeps its own numbers ("more" = rows 21–40 stays 21–40 on WhatsApp)
+  const ownNo = numbered && process.env.NAVAI_AGENT_FIXES === '1' && body.every(r => /^\d{1,3}$/.test(r[0] || ''));
+  const line = (r, i) => `${ownNo ? r[0] : i + 1}. ${r[nameCol]} — ${valCols.map(k => r[k]).filter(v => !blank(v)).join(' · ')}`;
   const all = body.map(line);
   const shown = cap && all.length > LIST_ROWS ? all.slice(0, LIST_ROWS) : all;
   const rest = all.slice(shown.length);

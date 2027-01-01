@@ -1,0 +1,373 @@
+[
+ {
+  "id": "bank_001",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "RTO % this month"
+  ],
+  "why": "wrong_period,no_number,bad_headline"
+ },
+ {
+  "id": "bank_002",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "en",
+  "turns": [
+   "sales allocation",
+   "more"
+  ],
+  "why": ""
+ },
+ {
+  "id": "bank_003",
+  "source": "bank",
+  "role": "admin",
+  "lang": "hi",
+  "turns": [
+   "cozy pillow ka cm2 batao pichle mahine",
+   "dono"
+  ],
+  "why": "wrong_metric,partial"
+ },
+ {
+  "id": "bank_004",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "top 20 products in loss %age & rupees wise in d2c for december month. should be sorted based on loss value",
+   "give me all 20 list.. asp, gm%, cm1%, cm2%"
+  ],
+  "why": "wrong_metric,partial,lost_list"
+ },
+ {
+  "id": "bank_005",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "cozy pillow cm2 last month d2c",
+   "both"
+  ],
+  "why": "wrong_metric,partial"
+ },
+ {
+  "id": "bank_006",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "Amazon?"
+  ],
+  "why": "unnecessary_clarify,other"
+ },
+ {
+  "id": "bank_007",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "top 20 products in loss %age & rupees wise in d2c for december month. should be sorted based on loss value",
+   "give me all 20 list.. asp, gm%, cm1%, cm2%",
+   "give me list of those top 20 products with mentioned details"
+  ],
+  "why": "ignored_followup,lost_list,no_number"
+ },
+ {
+  "id": "bank_008",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "top 20 products in loss %age & rupees wise in d2c for december month. should be sorted based on loss value",
+   "give me all 20 list.. asp, gm%, cm1%, cm2%",
+   "give me list of those top 20 products with mentioned details",
+   "more"
+  ],
+  "why": "bad_headline,ignored_followup,lost_list"
+ },
+ {
+  "id": "bank_009",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "D2C CM2 trend last 6 months"
+  ],
+  "why": "partial,no_number,false_unavailable"
+ },
+ {
+  "id": "bank_010",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "Cogs of slippers",
+   "Actual cogs of slipper"
+  ],
+  "why": "wrong_period,no_number,bad_headline"
+ },
+ {
+  "id": "bank_011",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "hi",
+  "turns": [
+   "DOI kaise nikalte ho"
+  ],
+  "why": "wrong_metric,unclear"
+ },
+ {
+  "id": "bank_012",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "sales allocation",
+   "more"
+  ],
+  "why": "partial,lost_list,wrong_scope"
+ },
+ {
+  "id": "bank_013",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "sales allocation",
+   "more",
+   "sku wise"
+  ],
+  "why": "ignored_followup,lost_list,wrong_scope"
+ },
+ {
+  "id": "bank_014",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "top 10 myntra products by CM2 last week"
+  ],
+  "why": "wrong_period,no_number,bad_headline"
+ },
+ {
+  "id": "bank_015",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "en",
+  "turns": [
+   "why did flipkart CM2 drop this month",
+   "and amazon?",
+   "what should we do?",
+   "which products?"
+  ],
+  "why": "perm_leak,wrong_refusal,wrong_scope"
+ },
+ {
+  "id": "bank_016",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "Amazon?",
+   "compare with Oct"
+  ],
+  "why": "unclear,other"
+ },
+ {
+  "id": "bank_017",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "Top return reasons on Flipkart last month"
+  ],
+  "why": "false_unavailable,partial,other"
+ },
+ {
+  "id": "bank_018",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "top 10 myntra products by CM2 last week",
+   "full list"
+  ],
+  "why": "false_unavailable,lost_list,ignored_followup"
+ },
+ {
+  "id": "bank_019",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "top 10 myntra products by CM2 last week",
+   "full list",
+   "give me all with asp, gm%, cm1%, cm2%"
+  ],
+  "why": "ignored_followup,lost_list,wrong_period"
+ },
+ {
+  "id": "bank_020",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "total ad spend last 30 days",
+   "why?"
+  ],
+  "why": "wrong_scope,wrong_period,no_number"
+ },
+ {
+  "id": "bank_021",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "What are customers complaining about most this week?"
+  ],
+  "why": "wrong_period,bad_headline,unclear"
+ },
+ {
+  "id": "bank_022",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "Amazon?",
+   "compare with Oct",
+   "D2C P&L this month vs last month",
+   "D2C revenue last week vs the week before",
+   "Bluedart RTO % this month vs last month"
+  ],
+  "why": "partial,bad_headline,unclear"
+ },
+ {
+  "id": "bank_023",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "hi",
+  "turns": [
+   "Amazon orders yesterday",
+   "and in the last 7 days?"
+  ],
+  "why": "partial,wrong_scope,no_number"
+ },
+ {
+  "id": "bank_024",
+  "source": "bank",
+  "role": "admin",
+  "lang": "hi",
+  "turns": [
+   "kitna stock hai PCP ka BLR mein",
+   "Critical and low SKUs",
+   "How much FR-OPC-M1 should we send to BLR to cover 40 days?",
+   "Why did S&D % increase in November for D2C?",
+   "RTO kyu badha this month"
+  ],
+  "why": "partial,bad_headline,wrong_period"
+ },
+ {
+  "id": "bank_025",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "hi",
+  "turns": [
+   "loss wale products dikhao blinkit nov mein",
+   "excel"
+  ],
+  "why": ""
+ },
+ {
+  "id": "bank_026",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "How many credit notes were issued last month?"
+  ],
+  "why": "false_unavailable,wrong_period"
+ },
+ {
+  "id": "bank_027",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "How much inward came in last week?"
+  ],
+  "why": "wrong_scope,wrong_metric,unclear"
+ },
+ {
+  "id": "bank_028",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "hi",
+  "turns": [
+   "Total AOV this month",
+   "and in November?",
+   "What was D2C ASP in the last 7 days?"
+  ],
+  "why": "wrong_scope,false_unavailable,bad_headline"
+ },
+ {
+  "id": "bank_029",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "en",
+  "turns": [
+   "why did blinkit CM2 drop 1-15 dec",
+   "what should we do?",
+   "which products?"
+  ],
+  "why": "ignored_followup,wrong_refusal,wrong_metric"
+ },
+ {
+  "id": "bank_030",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "hi",
+  "turns": [
+   "Total AOV this month",
+   "and in November?",
+   "What was D2C ASP in the last 7 days?",
+   "D2C ASP pichle 7 din mein kitna tha?"
+  ],
+  "why": "wrong_metric,false_unavailable,no_number"
+ },
+ {
+  "id": "bank_031",
+  "source": "bank",
+  "role": "admin",
+  "lang": "en",
+  "turns": [
+   "hi",
+   "D2C sales yesterday",
+   "ok"
+  ],
+  "why": "ignored_followup,unnecessary_clarify"
+ },
+ {
+  "id": "bank_032",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "hi",
+  "turns": [
+   "abhi ka drr"
+  ],
+  "why": "wrong_metric,partial,unclear"
+ },
+ {
+  "id": "bank_033",
+  "source": "bank",
+  "role": "restricted",
+  "lang": "hi",
+  "turns": [
+   "abhi ka drr",
+   "why?"
+  ],
+  "why": "partial,wrong_metric,unclear"
+ }
+]

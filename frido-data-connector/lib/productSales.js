@@ -23,7 +23,8 @@ import { scopeOfRow, LATE_POSTING } from './salesGrid.js';
 import { notPostedChannels } from './salesTotals.js';
 import { CHANNEL_DEFS, ORDER_SCOPES, channelLabel } from './channels.js';
 import { formatRupees, indianInt } from './format.js';
-import { rangeLabel, previousPeriod } from './dateRange.js';
+import { rangeLabel, previousPeriod, CURRENT_RATE } from './dateRange.js';
+import { coversLine } from './productMatch.js';
 import { SUBCHANNEL_LABEL } from './intent.js';
 import { windowSpec } from './windowSpec.js';
 
@@ -165,7 +166,7 @@ export function periodsFor(intent, today) {
   return { cur, prev, notes };
 }
 
-const curLabel = cur => (cur.kind === 'last_n_days' ? `last ${dayCount(cur.start, cur.end)} days (${rangeLabel(cur.start, cur.end)})` : rangeLabel(cur.start, cur.end));
+const curLabel = cur => (cur.current ? `current rate = last ${dayCount(cur.start, cur.end)} complete days (${rangeLabel(cur.start, cur.end)})` : cur.kind === 'last_n_days' ? `last ${dayCount(cur.start, cur.end)} days (${rangeLabel(cur.start, cur.end)})` : rangeLabel(cur.start, cur.end));
 const prevLabel = (prev, cur) => {
   const n = dayCount(prev.start, prev.end);
   if (prev.phrase === 'previous month' || prev.kind === 'month') return rangeLabel(prev.start, prev.end);
@@ -190,7 +191,7 @@ export function buildProductSales(agg, o) {
   const source = `Sales (${where}) · same rows as the Sales page · data to ${rangeLabel(cur.end, cur.end)}`;
   if (!T.units && !T.rev) {
     const prevBit = TP.units ? ` In the ${prevLabel(prev, cur)} it sold ${indianInt(TP.units)} units (${perDay(RP.u)} / day).` : '';
-    const text = [`**No sales recorded** for ${what} on ${where} in ${when}.${prevBit}`, '', ...o.notes, ...(o.left?.length ? [leftNote(o.left)] : []), '', `Source: ${source}.`].join('\n');
+    const text = [`**No sales recorded** for ${what} on ${where} in ${when}.${prevBit}`, ...(o.covers?.length > 1 ? [coversLine(o.covers)] : []), '', ...o.notes, ...(o.left?.length ? [leftNote(o.left)] : []), '', `Source: ${source}.`].join('\n');
     return { text, waText: text, empty: true };
   }
   const head = metric === 'units' ? `**${indianInt(T.units)} units** · ${what} · ${where} · ${when}`
@@ -199,7 +200,7 @@ export function buildProductSales(agg, o) {
     : metric === 'orders' && ordersOk ? `**${indianInt(T.orders)} orders** · ${what} · ${where} · ${when}`
     : `**DRR ${perDay(R.u)} units / day · ${formatRupees(R.r)} / day** · ${what} · ${where} · ${when}`;
   const pu = pct(R.u, RP.u), pr = pct(R.r, RP.r);
-  const lines = [head, ''];
+  const lines = [head, ...(o.covers?.length > 1 ? [coversLine(o.covers)] : []), ''];
   const drrLine = `DRR ${perDay(R.u)} units / day · ${formatRupees(R.r)} / day${many ? ' (combined)' : ''} = ${indianInt(T.units)} units and ${formatRupees(T.rev)} gross (incl. GST) over ${days} day${days === 1 ? '' : 's'}.`;
   const vsLine = TP.units || TP.rev
     ? `vs ${prevLabel(prev, cur)}: ${perDay(RP.u)} → ${perDay(R.u)} units / day (${chg(pu)}), ${formatRupees(RP.r)} → ${formatRupees(R.r)} / day (${chg(pr)}).`
@@ -247,7 +248,7 @@ export function buildProductSales(agg, o) {
   if (notes.length) lines.push('', ...notes);
   lines.push('', `DRR = units and gross revenue (incl. GST) ÷ calendar days (days without a sale count). Order-date sales before cancellations and returns, as on the Sales page.`, '', `Source: ${source}.`);
   // WhatsApp short form
-  const wa = [`*${what} · ${where} · ${shortRange(cur.start, cur.end)}${cur.kind === 'last_n_days' ? ` (${days} days)` : ''}*`,
+  const wa = [`*${what} · ${where} · ${shortRange(cur.start, cur.end)}${cur.current ? ` (current rate = last ${days} complete days)` : cur.kind === 'last_n_days' ? ` (${days} days)` : ''}*`, ...(o.covers?.length > 1 ? [coversLine(o.covers)] : []),
     `DRR: *${perDay(R.u)} units/day · ${formatRupees(R.r)}/day*${TP.units || TP.rev ? ` (${chg(pu)} vs ${shortRange(prev.start, prev.end)})` : ''}`];
   if (many) {
     const rows = items.map(i => ({ i, x: C.byItem.get(i.key) || zero(), xp: PR.byItem.get(i.key) || zero() })).sort((a, b) => b.x.units - a.x.units);
@@ -338,6 +339,7 @@ export async function productSalesAnswer(intent, question, deps) {
   const items = itemsFrom(match, intent);
   if (!items.length) return null;
   const per = periodsFor(intent, deps.today);
+  if (!per.error && CURRENT_RATE.test(String(question || '').toLowerCase())) per.cur = { ...per.cur, current: true };   // "current DRR" = last 7 complete days, said so
   if (per.error) return { text: `There is no complete day in that period yet: today is still posting. Ask for yesterday or the last 7 days instead.`, meta: { kind: 'no_day' } };
   const sc = salesScope(spec, deps.access);
   if (sc.denied) return sc.denied;
@@ -352,6 +354,7 @@ export async function productSalesAnswer(intent, question, deps) {
     if (memo.size > 50) memo.delete(memo.keys().next().value);
   }
   const agg = aggregate(rows, { keepScope });
-  const out = buildProductSales(agg, { items, metric: spec.metric, scopeIds, subLabel: sub ? SUBCHANNEL_LABEL[spec.subChannel] : null, cur: per.cur, prev: per.prev, notes: per.notes, left, grid: deps.grid?.(), skuDetail: !!deps.skuDetail, today: deps.today });
+  const covers = (match.mentions || []).filter(m => m.kind === 'several' && (m.small || m.pinned)).flatMap(m => m.matches.map(x => x.sub));
+  const out = buildProductSales(agg, { items, covers, metric: spec.metric, scopeIds, subLabel: sub ? SUBCHANNEL_LABEL[spec.subChannel] : null, cur: per.cur, prev: per.prev, notes: per.notes, left, grid: deps.grid?.(), skuDetail: !!deps.skuDetail, today: deps.today });
   return { ...out, meta: { kind: out.empty ? 'empty' : 'product_sales', items: items.length, channels: asked.length || 'all', rows: rows.length } };
 }

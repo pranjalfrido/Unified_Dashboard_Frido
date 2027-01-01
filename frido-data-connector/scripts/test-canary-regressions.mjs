@@ -143,11 +143,13 @@ const PCP = 'Posture corrector pro D2C ROAS last month', VAR = 'Last month and c
   const r = await lane('Footwear CM1 Amazon last month');
   ok(/^\*\*CM1 % [\d.]+%\*\* · Footwear \(category\) · Amazon · Nov 2026/.test(first(r.text)) && clean(r.text), 'c8 206');
 }
-{ // 207 — the family's own total ROAS leads
-  const r = await lane('posture corrector roas d2c last month');
-  const rows = nov.fvRows.filter(x => /posture corrector/i.test(x.sc));
+{ // 207 — the family's own total ROAS leads (31 Dec 2026: a family = 2–4 products of one type; "posture corrector" includes a Seat,
+  // another type, so that question now gets "which one?"; the same check runs on the slipper family)
+  ok(await lane('posture corrector roas d2c last month') === null, 'c8 207: mixed product types → not the P&L lane');
+  const r = await lane('slipper roas d2c last month');
+  const rows = nov.fvRows.filter(x => /slippers/i.test(x.sc));
   const tot = rows.reduce((a, x) => a + x.excRev, 0) / rows.reduce((a, x) => a + x.spend, 0);
-  ok(first(r.text) === `**ROAS ${tot.toFixed(2)}x** · ${rows.length} products matching "posture corrector" · D2C · Nov 2026 (Σ gross ex GST ÷ Σ ad spend).`, `c8 207: ${first(r.text)}`);
+  ok(first(r.text) === `**ROAS ${tot.toFixed(2)}x** · ${rows.length} products matching "slipper" · D2C · Nov 2026 (Σ gross ex GST ÷ Σ ad spend).`, `c8 207: ${first(r.text)}`);
   ok(rows.every(x => r.text.includes(`| ${x.sc} |`)) && /^\| \*\*Total\*\* \| \*\*/m.test(r.text), 'c8 207: one row per product + Total');
 }
 {

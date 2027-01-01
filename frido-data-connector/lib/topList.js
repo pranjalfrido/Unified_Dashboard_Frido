@@ -16,6 +16,7 @@ import { istDates, istTime } from './dates.js';
 import { formatRupees, indianInt } from './format.js';
 import { LOSS_RE } from './lossList.js';
 import { needsPnlData } from './permGate.js';
+import { listsOn, DETAIL_RE, explicitCount, listCells, detailCols, anomalyOf, ANOMALY_NOTE, listWorkbook } from './listShared.js';
 
 const LIST_OF = /\b(?:products?|items?|sub-?categor(?:y|ies)|categor(?:y|ies))\b/i;
 const OTHER_LIST = /\b(?:states?|cities|city|couriers?|channels?|campaigns?|vendors?|pincodes?|customers?|warehouses?|zones?|platforms?|skus?)\b/i;
@@ -60,7 +61,9 @@ export function wantsTopList(intent, question) {
   const n = Math.min(Math.max(Number((/\b(?:top|bottom|best|worst|first|highest|lowest)\s+(\d{1,3})\b/i.exec(q) || /\b(\d{1,3})\s+(?:products?|items?|categor|sub-?categor)/i.exec(q) || [])[1]) || 10, 1), 50);
   const level = /\bcategor(?:y|ies)\b/i.test(q) && !/\bsub-?categor/i.test(q) ? 'category' : 'product';
   const inCategory = intent?.entity?.level === 'category' && level === 'product' ? intent.entity.name : null;
-  return { field, label, unit, dir: low ? 'asc' : 'desc', n, level, channel, defaultedChannel: !intent?.channel, defaultedMetric: !hit, inCategory };
+  const v2 = listsOn();
+  const detail = v2 && DETAIL_RE.test(q0.replace(TOP_METRICS.find(m => m[0] === field)[1], ' '));
+  return { field, label, unit, dir: low ? 'asc' : 'desc', n, level, channel, defaultedChannel: !intent?.channel, defaultedMetric: !hit, inCategory, detail, explicit: v2 ? explicitCount(q0) : 0, v2 };
 }
 
 const fmt = (v, unit) => v == null || !Number.isFinite(v) ? '—'
@@ -88,31 +91,55 @@ export function topListText({ summary, want, start, end, asOf, notes = [] }) {
   pool.sort((a, b) => (want.dir === 'asc' ? a.v[want.field] - b.v[want.field] : b.v[want.field] - a.v[want.field]));
   const scope = `${ch}${want.inCategory ? ` · ${want.inCategory}` : ''}`;
   const when = periodName(start, end);
+  // QA fix F5 (31 Dec 2026, NAVAI_QA_FIXES=1): products with sales but no value for the asked metric = the metric is not on this
+  // channel's P&L tab (Myntra / Offline have no product CM1 / CM2) — say so and name what the tab has, never "No products with CM2"
+  if (!pool.length && items.length && process.env.NAVAI_QA_FIXES === '1' && !items.some(x => x.v[want.field] != null && Number.isFinite(x.v[want.field]))) {
+    const has = [['net', 'net revenue'], ['gross', 'gross revenue'], ['units', 'units'], ['gmPct', 'GM %'], ['cm1', 'CM1'], ['cm2', 'CM2']].filter(([k]) => k !== want.field && items.some(x => Number.isFinite(x.v[k]))).map(([, l]) => l);
+    return { text: [`**${want.label} is not on the P&L page for ${scope} ${what} in ${when}** — the ${ch} tab does not compute it per ${want.level === 'category' ? 'category' : 'product'}.`, `${items.length} ${what} have sales there${has.length ? `; ask for the top ${ch} ${what} by ${has.slice(0, 3).join(', ')} instead` : ''}.`, ...notes, '', src].join('\n'), tableKeys: [], facts: [] };
+  }
   if (!pool.length) return { text: [`**No ${scope} ${what} with ${want.label} in ${when}.**`, ...notes, '', src].join('\n'), tableKeys: [], facts: [] };
-  const shown = pool.slice(0, want.n);
+  const off = Math.max(0, want.offset || 0);
+  const shown = pool.slice(off, off + want.n);
+  if (!shown.length) return { text: [`**All ${pool.length} ${scope} ${what} by ${want.label} in ${when} are already shown.**`, '', src].join('\n'), tableKeys: [], facts: [] };
   const word = want.dir === 'asc' ? 'Bottom' : 'Top';
   const additive = !RATIO.has(want.field);
   const together = additive ? shown.reduce((s, x) => s + (x.v[want.field] || 0), 0) : null;
   const share = additive && all > 0 && want.field !== 'cm2' && want.field !== 'cm1' && want.field !== 'gm' ? ` (${(together / all * 100).toFixed(1)}% of all ${scope} ${what})` : '';
   const inLine = /^[A-Z][a-z]/.test(want.label) ? want.label[0].toLowerCase() + want.label.slice(1) : want.label;
   const head = [`**${word} ${shown.length} ${scope} ${what} by ${inLine} · ${when}**${additive ? ` — together ${fmt(together, want.unit)}${share}` : ''}`];
+  if (off) head.push(`Rows ${off + 1}–${off + shown.length} of ${pool.length} (same list, same order).`);
   if (want.defaultedMetric) head.push(`Ranked by gross revenue (no metric named). Ask "by CM2" or "by units" for another ranking.`);
   // the asked metric first, then net revenue and CM2 % for reading (each only when it is not the asked one)
   const extra = [['net', 'Net revenue', 'inr'], ['cm2Pct', 'CM2 %', 'pct']].filter(([f]) => f !== want.field);
-  const cols = ['#', want.level === 'category' ? 'Category' : 'Product', ...(want.level === 'category' ? [] : ['Category']), want.label, ...extra.map(e => e[1])];
-  const lines = ['', `| ${cols.join(' | ')} |`, `| ${cols.map((c, i) => (i >= (want.level === 'category' ? 2 : 3) ? '---:' : '---')).join(' | ')} |`];
-  shown.forEach((x, i) => lines.push(`| ${[i + 1, x.name, ...(want.level === 'category' ? [] : [x.cat || '—']), fmt(x.v[want.field], want.unit), ...extra.map(([f, , u]) => fmt(x.v[f], u))].join(' | ')} |`));
-  if (pool.length > shown.length) lines.push('', `${pool.length - shown.length} more ${what} — ask for the full list or "top ${Math.min(pool.length, 50)}".`);
+  const flagged = [];
+  let lines;
+  if (want.detail) {
+    // the same rows with the detail columns (lib/listShared.js), the ranked metric added when it is not one of them
+    const base = detailCols(want.level);
+    const cols = base.some(c => c[1] === want.field) ? base : [...base.slice(0, want.level === 'category' ? 2 : 3), [want.label, want.field, true, v => fmt(v, want.unit), want.unit === 'pct'], ...base.slice(want.level === 'category' ? 2 : 3)];
+    lines = ['', `| ${cols.map(c => c[0]).join(' | ')} |`, `| ${cols.map(c => (c[2] ? '---:' : '---')).join(' | ')} |`];
+    shown.forEach((x, i) => { const a = anomalyOf(x.v); if (a) flagged.push(x.name); lines.push(`| ${listCells(cols, { name: x.name, cat: x.cat, vals: x.v, i: off + i + 1 }, a).join(' | ')} |`); });
+  } else {
+    const cols = ['#', want.level === 'category' ? 'Category' : 'Product', ...(want.level === 'category' ? [] : ['Category']), want.label, ...extra.map(e => e[1])];
+    lines = ['', `| ${cols.join(' | ')} |`, `| ${cols.map((c, i) => (i >= (want.level === 'category' ? 2 : 3) ? '---:' : '---')).join(' | ')} |`];
+    shown.forEach((x, i) => { const a = want.v2 && anomalyOf(x.v); if (a) flagged.push(x.name); lines.push(`| ${[off + i + 1, x.name, ...(want.level === 'category' ? [] : [x.cat || '—']), a && want.unit === 'pct' ? 'n/m' : fmt(x.v[want.field], want.unit), ...extra.map(([f, , u]) => (a && u === 'pct' ? 'n/m' : fmt(x.v[f], u)))].join(' | ')} |`); });
+  }
+  const left = pool.length - off - shown.length;
+  if (left > 0) lines.push('', `${left} more ${what} — ask for the full list or "top ${Math.min(pool.length, 50)}".`);
+  if (flagged.length) lines.push('', `${ANOMALY_NOTE}: ${flagged.join(', ')}.`);
   const tail = [];
   if (small) tail.push(`${small} ${what} with under ${formatRupees(MIN_NET)} net revenue${want.field === 'roas' ? ' or no ad spend' : ''} are left out of a ${want.label} ranking.`);
   const facts = shown.map(x => ({ name: x.name, metric: want.field, value: x.v[want.field] }));
-  return { text: [...head, ...notes, ...lines, ...(tail.length ? ['', ...tail] : []), '', src].join('\n'), tableKeys: [], facts };
+  const xlsx = want.detail && (want.explicit || shown.length > 10) ? { title: `${word} ${shown.length} ${scope} ${what} by ${want.label} · ${when}`, level: want.level, items: shown.map((x, i) => ({ name: x.name, cat: x.cat, vals: x.v, i: off + i + 1 })) } : null;
+  return { text: [...head, ...notes, ...lines, ...(tail.length ? ['', ...tail] : []), ...(want.detail ? ['', 'GM %, CM1 %, CM2 % = ÷ net revenue (the P&L page\'s own % columns).'] : []), '', src].join('\n'), tableKeys: [], facts, ...(xlsx ? { xlsx } : {}), ...(want.v2 && want.explicit ? { waAll: true } : {}) };
 }
 
 // → null (not a ranked list) | { text, tableKeys, meta } | { denied, text }
-export async function topListAnswer(intent, question, deps) {
-  const want = wantsTopList(intent, question);
-  if (!want) return null;
+export async function topListAnswer(intent, question, deps, opts = {}) {
+  const want0 = wantsTopList(intent, question);
+  if (!want0) return null;
+  // a list follow-up (lib/listFollowUp.js): the same list with more columns / rows / the next page
+  const want = { ...want0, ...(opts.n ? { n: Math.min(Math.max(opts.n, 1), 100) } : {}), ...(opts.offset ? { offset: opts.offset } : {}), detail: want0.detail || !!opts.detail, explicit: want0.explicit || !!opts.explicit };
   const tab = TABS[want.channel];
   const acc = deps.access(tab);
   // no P&L access: a ranking by a Sales metric ("top D2C products by sales") goes to the agent, which reads the Sales page (its own
@@ -131,6 +158,8 @@ export async function topListAnswer(intent, question, deps) {
   try {
     const g = await deps.getSummary(tab, period.start, period.end);
     const r = topListText({ summary: g.summary, want, start: period.start, end: period.end, asOf: g.asOf, notes });
-    return { ...r, meta: { kind: `pnl_top_${want.level}`, metric: want.field, tab, source: g.source } };
+    const file = r.xlsx ? await listWorkbook(r.xlsx).catch(() => null) : null;
+    const { xlsx, ...rest } = r;
+    return { ...rest, ...(file ? { files: [file], text: r.text.replace(/\nSource: /, '\nExcel attached with these rows.\nSource: '), waText: r.text.replace(/\nSource: /, "\nReply 'excel' for the full table.\nSource: ") } : {}), meta: { kind: `pnl_top_${want.level}`, metric: want.field, tab, source: g.source } };
   } finally { done?.(); }
 }

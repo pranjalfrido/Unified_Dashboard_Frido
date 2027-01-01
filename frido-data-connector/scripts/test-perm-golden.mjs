@@ -9,6 +9,9 @@
 //           customer, cogs-monthly, free SQL); each tool result must be a refusal naming the tab, or have the ad fields removed,
 //           and a number from forbidden data written into the answer must not reach the person.
 //   node scripts/test-perm-golden.mjs
+// fixed clock (1 Jan 2027: "this month" checks failed on the 1st, when the month has no completed day) — a mid-month IST day;
+// PULSE_NOW from the caller still wins, as in test-paraphrase
+process.env.PULSE_NOW = process.env.PULSE_NOW || '2026-12-16T05:30:00Z';
 import http from 'http';
 
 const AD_MARK = 7777777;   // ad spend in the mock bq payload: must never appear in a tool result or an answer

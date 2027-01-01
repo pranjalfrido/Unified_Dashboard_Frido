@@ -28,6 +28,14 @@ check('the always part is in every case: for-every-question, tables, defaults, a
 check('follow-up keeps the topic of the chat ("and for Bluedart?" after a courier question)', buildKnowledge(files, ['Delhivery delivery rate Sep', 'and for Bluedart?']).topics.includes('logistics'));
 check('the prompt tells which sections were left out and how to get them', /Knowledge not loaded/.test(rev.selected) && /load_knowledge/.test(rev.selected));
 check('load_knowledge returns the sections of a topic (and says so for an unknown one)', /EXACT SQL for Logistics Performance/.test(sectionsForTopics(files, ['logistics'])) && /Unknown topic/.test(sectionsForTopics(files, ['nope'])));
+// Demand planning (Group 7): sent with inventory / planning questions only, and every Demand planning row of the test set gets it.
+{
+  const csv = readFileSync(new URL('../../docs/pulse_test_set.csv', import.meta.url), 'utf8').split(/\r?\n/);
+  const qs = csv.filter(l => /^\d+,Demand planning,/.test(l)).map(l => { const m = l.match(/^\d+,Demand planning,("(?:[^"]|"")*"|[^,]*)/); return m[1].replace(/^"|"$/g, '').replace(/""/g, '"'); });
+  const miss = qs.filter(q => !has(kb(q), '## Group 7 '));
+  check(`Demand planning: all ${qs.length} test-set questions get Group 7`, qs.length >= 10 && miss.length === 0, miss.join(' | '));
+  check('Demand planning section is not sent with a revenue or courier question', !has(rev, '## Group 7 ') && !has(log, '## Group 7 '));
+}
 console.log(`\nsizes (characters): all ${size(all)} | revenue ${size(rev)} | courier ${size(log)} | inventory ${size(inv)} | plan ${size(pl)} | files ${full.length}`);
 // 65% -> 70% on 23 Dec 2026: main's PULSE_METRICS items 49-70 (ported into navai/phase2) sit in the always-sent part; splitting METRICS by topic is open.
 check('a one-topic question sends at most 70% of everything', size(rev) <= size(all) * 0.70 && size(inv) <= size(all) * 0.70, `${Math.round(size(rev) / size(all) * 100)}% / ${Math.round(size(inv) / size(all) * 100)}%`);

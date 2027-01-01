@@ -268,7 +268,8 @@ export function familyTable({ summary, entity, channel, start, end, metrics = []
   const absent = (entity.names || []).filter(n => !listed.has(String(n).toLowerCase()));
   const absentLine = absent.length ? `Also matching "${entity.text || entity.name}" but not in this table (no ${CHANNEL_LABEL[channel] || channel} sales, so no P&L row, in ${periodName(start, end)}): ${absent.slice(0, 8).join(', ')}${absent.length > 8 ? ` and ${absent.length - 8} more` : ''}.` : null;
   const t = [`| Product | ${keys.map(k => LINE[k][1]).join(' | ')} |`, `| --- |${keys.map(() => ' ---: |').join('')}`, ...list.slice(0, 10).map(r => `| ${r.name} | ${keys.map(k => fmtLine(k, r.v)).join(' | ')} |`), `| **Total** | ${keys.map(k => `**${fmtLine(k, tot)}**`).join(' | ')} |`];
-  return { text: [head, '', ...t, '', ...(absentLine ? [absentLine] : []), 'Ask for one product by name for its full P&L card.', '', `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].join('\n'), tableKeys: [main ? LINE[main][1] : null] };
+  const covers = (entity.names || []).length >= 2 && (entity.names || []).length <= 4 ? [`Covers: ${entity.names.join(', ')}`] : [];
+  return { text: [head, ...covers, '', ...t, '', ...(absentLine ? [absentLine] : []), 'Ask for one product by name for its full P&L card.', '', `Source: ${SOURCE(channel, entity)}${asOfLine(asOf)}.`].join('\n'), tableKeys: [main ? LINE[main][1] : null] };
 }
 
 // Month by month (a "last 3 months" follow-up): Month | asked metric(s) | gross | CM2 %.

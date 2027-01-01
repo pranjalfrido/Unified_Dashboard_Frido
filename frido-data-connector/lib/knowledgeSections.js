@@ -13,7 +13,7 @@ const KEYWORDS = {
   logistics: /logistic|courier|delhivery|blue ?dart|ekart|shadowfax|xpress|shipment|shipping|awb|delivery|delivered|tat\b|edd\b|pickup|pick-up|stuck|ndr|zone|clickpost|\bcn\b|credit note|freight|weight|dispute|lost|damage|sla\b|ageing|aging|ftl|ptl|3pl|invoice|fasr|rasr|z.?rto|zero.?attempt|\bofd\b|out.for.delivery|attempt|\bs2d\b|\bo2d\b|\bs2a\b|in.?transit|processing time|fulfil+ment|\brvp\b|non.?delivery|first.attempt|re.?attempt/i,
   inventory: /inventor|liquidat|slow.?moving|high.?doi|push for sale|excess|cover days|days of cover|stock|doi\b|warehouse|facility|inward|grn\b|dead|excess|critical|cogs|value at cost|units|allocation|transfer|dark store|dc\b|fulfil/i,
   oos: /\boos\b|out.of.stock|stock.?out|avg.?daily|average daily|daily sale|run.?rate|loss of sales|days out/i,
-  plan: /\bplan|reorder|replenish|how much to (order|transfer)|forecast|days of cover|cover for/i,
+  plan: /\bplan|reorder|replenish|how much to (order|transfer)|forecast|days of cover|cover for|demand|yoy|like.for.like|seasonal|strong months|order (now|planner|calendar)|(should|to) (we )?order|overdue|variants?\b|slow sellers?|dead stock|push plan|marketing push|stock.?out gap|backlog|next order|year before|growth/i,
   pnl: /p&l|pnl|profit|margin|cm1|cm2|snd\b|s&d|marketing|roas|\bads?\b|ad spend|spend|cac\b|customers?\b|ltv|retention|repeat|support|ticket|breakeven|cogs|\bctr\b|\bcpc\b|\bcpm\b|\bcpo\b|acos|tacos|impression|clicks?\b|cost per (order|click)|campaign|pacing|landed|duty|import|packaging|\bbom\b|product cost|purchase|vendors?\b|suppl(?:y|ier|iers|ies)\b|frt\b|\bart\b|ttr\b|aov|cohort/i,
 };
 
@@ -44,6 +44,7 @@ const MAP_RULES = [
   [/^## Group 4 /, ['sales', 'returns']],
   [/^## Group 5 /, ['pnl']],
   [/^## Group 5b /, ['pnl']],   // purchase cost by vendor (25 Dec 2026)
+  [/^## Group 7 /, ['plan']],   // Inventory → Demand planning (main, 30 Dec 2026); the plan keywords carry its words
 ];
 
 const split = md => String(md || '').split(/\n(?=## )/);
