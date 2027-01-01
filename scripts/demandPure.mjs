@@ -228,11 +228,17 @@ export function incomingPoLines(rows, normKey = x => x) {
     if (prev) { deduped++; if (String(r.rd || '') < String(prev.rd || '')) continue }   // keep the latest-raised row of the same PO + SKU
     best.set(key, r)
   }
-  const lines = [], draftLines = []; let unclear = 0
+  const lines = [], draftLines = [], unclearLines = []; let unclear = 0
   for (const r of best.values()) {
     if (r.ct === true || r.ct === 'true') {   // r11: the bq CLI returns booleans as strings ('false' is truthy): every plain line was dropped as 'unclear carton'
       const plain = +r.op, cartons = +r.oc_pcs
-      if (!(plain > 0 && cartons > 0 && Math.abs(plain - cartons) <= PO_UNIT_TOL * cartons)) { unclear++; continue }
+      if (!(plain > 0 && cartons > 0 && Math.abs(plain - cartons) <= PO_UNIT_TOL * cartons)) {
+        unclear++
+        // r19 (31 Dec 2026): unclear carton lines are no longer dropped here; they go to unclearLines and resolveCartonLine() decides (needs the SKU's 12-month units)
+        const rec = Math.round(+r.r || 0), live = !(r.oc != null && !(+r.oc > 0)), n = +r.cn, pk = +r.pk
+        if (r.s) unclearLines.push({ k: normKey(r.s), po: r.po, status: live ? (r.st || 'APPROVED') : 'CREATED', live, cartons: n > 0 ? n : null, pack: pk > 0 ? pk : null, typed: plain > 0 ? plain : null, cartonPcs: cartons > 0 ? cartons : null, received: rec, recPlain: Math.round(+r.rp || 0), eta: (live ? r.eta : (r.eta_d || r.eta)) || null, vendor: r.v || null, created: r.rd || null })
+        continue
+      }
     }
     const ordered = +r.op || 0, received = Math.round(+r.r || 0)
     const pending = Math.max(ordered - received, 0)
@@ -242,7 +248,7 @@ export function incomingPoLines(rows, normKey = x => x) {
     if (draft) { draftLines.push({ k: normKey(r.s), po: r.po, status: 'CREATED', qty: pending, eta: r.eta_d || r.eta || null, vendor: r.v || null, ordered, received, created: r.rd || null }); continue }
     lines.push({ k: normKey(r.s), po: r.po, status: r.st || 'APPROVED', qty: pending, eta: r.eta || null, vendor: r.v || null, ordered, received, created: r.rd || null })
   }
-  return { lines, draft: draftLines, unclear, deduped }
+  return { lines, draft: draftLines, unclear, unclearLines, deduped }
 }
 
 // ---------- slow / dead classification (r9, 31 Dec 2026) ----------
@@ -479,3 +485,56 @@ export const frozenBlock = t => Object.fromEntries(SEASON_FROZEN_KEYS.map(k => [
 export const buildFrozenSeason = (monthKey, blocks) => ({ frozenFor: monthKey, blocks })
 // Overlay a frozen block on a freshly computed trend block (other keys of `t` are kept live).
 export const applyFrozenBlock = (t, fb) => (fb ? { ...t, ...Object.fromEntries(SEASON_FROZEN_KEYS.filter(k => fb[k] !== undefined).map(k => [k, fb[k]])) } : t)
+
+// ---------- carton PO lines with unclear units (r19, 31 Dec 2026) ----------
+// A carton line (item code ending _PO<n>) has two copies in Unicommerce: the carton copy (cartons x pack) and a plain copy (typed pieces). When both exist and agree within 10 % the plain
+// quantity is used (incomingPoLines). When they do not agree (carton copy only, plain copy only, or both but different) the line used to be dropped; now:
+//   1) item-master carton size first: masterPack = the pack size of the SKU's carton code in the item master (<SKU>_PO<n>) -> pieces = cartons x masterPack (the plausibility check below is NOT applied; the generic suspect-line rule still is);
+//   2) otherwise the plausibility rule against the SKU's 12-month units (all channels), limit = max(PO_RULE.absFloor, PO_RULE.salesMult x units12m):
+//        cartons x pack (from the PO item code) when plausible, else the typed pieces when plausible, else SUSPECT (left out of the open PO, listed for the buyer).
+// Every such line is reported (sku, PO, status, cartons, pack, pieces used, rule) and the SKU gets the "PO qty assumed - check" flag.
+export const CARTON_RULES = { master: 'Item-master carton size', cartons: 'Cartons x pack (plausible)', typed: 'Typed pieces (cartons x pack not plausible)', typedOnly: 'Typed pieces (no carton copy)', suspect: 'Left out (no plausible reading, or over the demand ceiling / the largest past PO)' }
+const plausibleQty = (q, units12m) => q > 0 && !isRoundPlaceholder(q) && q <= Math.max(PO_RULE.absFloor, PO_RULE.salesMult * (units12m || 0))
+// r20 (1 Jan 2027): a conversion that used a carton copy (cartons x pack, or typed pieces next to a disagreeing carton copy) is accepted only when
+// the pending quantity is <= 6 months of Normal demand AND <= the largest quantity ever received against ONE PO for that SKU (GRN history).
+// No past PO = cannot be verified = left out. Item-master carton size and plain-only lines are not tightened.
+// r22: ceiling = 12 months (Import) or 6 months (Domestic / In-house / blank) of max(Normal, Forecast)
+export const CARTON_LIMIT = { monthsDays: 182, monthsDaysImport: 365, dayPerMonth: 30.4375 }
+// r21: GRN quantities come in two units. A GRN line whose item code carries the _PO<n> pack suffix is already multiplied to pieces; a plain one is in the unit of the
+// PO line - cartons on a carton line. `received` (pieces + plain units as they came) and `plain` (the plain part) go in; out comes received in PIECES on the carton basis:
+// the plain part is multiplied by the pack when it does not exceed the cartons ordered (+10%: more than that cannot be cartons, so it is pieces already).
+export const RECEIVED_CARTON_TOL = 0.1
+export function receivedPieces(received, plain, cartons, pack) {
+  const r = +received || 0, pl = +plain || 0
+  if (!(pack > 1) || !(pl > 0) || !(cartons > 0) || pl > cartons * (1 + RECEIVED_CARTON_TOL)) return r
+  return r + pl * (pack - 1)
+}
+export function resolveCartonLine(c, units12m, masterPack = null, limits = null) {
+  const out = { po: c.po, status: c.status, cartons: c.cartons, pack: c.pack, typed: c.typed, received: c.received }
+  const mp = masterPack > 0 ? masterPack : null
+  let pieces = null, rule = null, reason = null
+  // received on the basis of the cartons reading (pieces): see receivedPieces; the typed reading keeps received as it came
+  const recvC = receivedPieces(c.received, c.recPlain, c.cartons, mp || c.pack)
+  if (mp && c.cartons > 0) { pieces = c.cartons * mp; rule = 'master'; out.pack = mp }
+  else {
+    const cp = c.cartons > 0 && c.pack > 0 ? c.cartons * c.pack : null
+    if (plausibleQty(cp, units12m)) { pieces = cp; rule = 'cartons' }
+    else if (plausibleQty(c.typed, units12m)) { pieces = c.typed; rule = cp ? 'typed' : 'typedOnly' }
+    else { rule = 'suspect'; reason = 'implausible' }
+    if (limits && (rule === 'cartons' || rule === 'typed')) {
+      const pend = Math.max(pieces - (rule === 'typed' ? (c.received || 0) : recvC), 0)
+      const rate = Math.max(limits.normal || 0, limits.forecast || 0)
+      const cap = rate * (limits.import ? CARTON_LIMIT.monthsDaysImport : CARTON_LIMIT.monthsDays), past = limits.maxPast || 0
+      out.monthsOfDemand = rate > 0 ? Math.round(pend / (rate * CARTON_LIMIT.dayPerMonth) * 10) / 10 : null
+      if (!(past > 0)) { rule = 'suspect'; reason = 'noPast' }
+      else if (pend > cap) { rule = 'suspect'; reason = 'overCeiling' }
+      else if (pend > past) { rule = 'suspect'; reason = 'overPast' }
+      if (rule === 'suspect') pieces = null
+    }
+  }
+  const counted = rule !== 'suspect'
+  const recvUsed = rule === 'cartons' || rule === 'master' ? recvC : (c.received || 0)
+  const pending = counted ? Math.max(pieces - recvUsed, 0) : 0
+  out.receivedPieces = recvUsed
+  return { ...out, pieces: counted ? pieces : null, rule, reason, ruleLabel: CARTON_RULES[rule], counted, pending, ordered: counted ? pieces : null }
+}

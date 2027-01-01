@@ -413,6 +413,10 @@ export function EstTag({ text = COL_INFO.estimate }) { return <span className="d
 export function PoBadge({ qty }) {
   return <span className="dp-chk" title="PO quantity looks wrong">PO quantity looks wrong{qty ? ` (${Number(qty).toLocaleString('en-IN')})` : ''}<Info text={KPI_INFO.poSuspect} label="About suspect PO quantity" /></span>
 }
+// r22: shown ONLY when at least one live PO line of the SKU was left out (no plausible reading / over the ceiling / over the largest past PO). Accepted carton conversions get no chip, just a note on the product page.
+export function PoAssumedBadge() {
+  return <span className="dp-chk" title="PO line left out - check" data-testid="po-assumed" style={{ color: '#b3261e', background: '#fde8e6', borderColor: '#f2b8b5' }}>PO line left out — check<Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /></span>
+}
 // Search box in a table's own header (top-right of the card; top of the list on phone). Shows "N of M" while filtering.
 export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category', small = false }) {
   const on = String(value || '').trim() !== ''
