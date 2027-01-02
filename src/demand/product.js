@@ -368,3 +368,15 @@ export function mixText(mix) {
   if (mix.enough) return 'Total stock + inbound covers the product; the mix is off. Some SKUs have extra while others are short, so each SKU is ordered for its own need.'
   return 'Some SKUs have extra while others are short, so each SKU is ordered for its own need.'
 }
+
+// r26: the action lines of a cell collapsed to ONE short red line ("Expedite 2 POs · gap 27 d"); the full lines go in the tooltip.
+export function shortAction(lines) {
+  const ls = (lines || []).filter(Boolean)
+  if (!ls.length) return null
+  const multi = ls.map(t => /^(\d+) POs to expedite \(worst: .*?gap (\d+) d\)/.exec(t)).find(Boolean)
+  if (multi) return `Expedite ${multi[1]} POs · gap ${multi[2]} d`
+  const one = ls.map(t => /^Expedite .*gap (\d+) d$/.exec(t)).find(Boolean)
+  if (one) return `Expedite 1 PO · gap ${one[1]} d`
+  const ord = ls[0].replace(/ \(arrives.*\)$/, '')
+  return ord
+}

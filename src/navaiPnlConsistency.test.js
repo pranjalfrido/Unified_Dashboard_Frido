@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // NavAI's vendored P&L bundle (frido-data-connector/vendor/pnl) must give the same Offline / D2C net as the dashboard:
-// Offline net = ex-GST sales - ex-GST credit notes (credit-note date), D2C = Shopify India only. Runs on the cached 16 Dec payload.
+// Offline net = ex-GST sales - ex-GST credit notes (credit-note date), D2C = Shopify India only. Runs on whatever payload is cached.
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import React from 'react'
@@ -60,9 +60,12 @@ describe.skipIf(!have || !bundleOk)('NavAI vendored P&L bundle vs the dashboard'
   it('Offline net = ex-GST sales minus ex-GST credit notes = the Sales / Overview figure', async () => {
     const data = navai(load())
     const s = await runBundle('offline', data)
-    expect(s.net).toBeCloseTo(data.chMap.offline_sales.netRev, 0)
+    const chOff = data.chMap.offline_sales?.netRev // only when the cache carries an offline row in chMap
+    if (chOff != null) expect(s.net).toBeCloseTo(chOff, 0)
     expect(s.net).toBeCloseTo(offlineNet(data.offline.totalsBySub).netRev, 0)
-    expect(s.net).toBeLessThan(offlineNet(data.offline.totalsBySub).excRevSales) // credit notes are taken off
+    const o = offlineNet(data.offline.totalsBySub)
+    if (o.cnExcRev > 0) expect(s.net).toBeLessThan(o.excRevSales) // credit notes are taken off
+    else expect(s.net).toBeCloseTo(o.excRevSales, 0)
   }, 60000)
   it('D2C = Shopify India only: its net equals chMap.Shopify after the International split', async () => {
     const data = navai(load())

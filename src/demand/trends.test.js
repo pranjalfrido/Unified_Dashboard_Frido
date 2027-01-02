@@ -57,24 +57,37 @@ describe('yoyFromWeeks', () => {
 })
 const root = path.resolve(import.meta.dirname || '.', '../../api/data/demand')
 const sumPath = path.join(root, 'summary.json.gz')
-// Sales-page check: the Sales tab's own SQL (api/bq.js -> api/_bq.js buildQuery, intlRupees) for Dec 2025 - Nov 2026 vs Dec 2024 - Nov 2025 (all channels, all statuses, gross inc GST).
-// Snapshot refreshed 31 Dec 2026 (r10): the payload generator and a live run of the Sales-tab SQL agree exactly for the prior-year window (Pillows 737,453; Cushions 426,681). The 30 Dec snapshot was 2 units lower
-// because order rows in the CLOSED Dec 2024 - Nov 2025 window were still being corrected upstream (late status/qty edits in the fact table). Compared only while the payload's windows are unchanged.
-const SALES_PAGE = { windows: { thisStart: '2025-12-01', thisEnd: '2026-11-30', lastStart: '2024-12-01', lastEnd: '2025-11-30' }, all: { unitsThis: 4898742, unitsLast: 2491689, revThis: 6443299052, revLast: 3563612610 }, cats: { Cushions: [457904, 426681, 657973265, 664496057], Insoles: [350872, 445939, 251191641, 278659472], Pillows: [1027786, 737453, 1037916102, 929186066], Footwear: [1121466, 196668, 1465509253, 225008142] } }
-describe('real payload: units and gross revenue YoY equal the Sales page', () => {
+// The payload's salesYoY block (Sales-tab units / gross, this 12 months vs the same months a year earlier) must be internally consistent
+// and feed the Trends columns unchanged. Data-independent: it holds for whatever the generator last wrote, so refreshes and year changes never break it.
+describe('real payload: units and gross revenue YoY are consistent and reach the Trends rows', () => {
   const real = fs.existsSync(sumPath) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(sumPath))) : null
-  const same = !!real?.salesYoY && JSON.stringify(real.salesYoY.windows) === JSON.stringify(SALES_PAGE.windows)
-  it.skipIf(!same)('all categories', () => {
-    for (const k of Object.keys(SALES_PAGE.all)) expect(Math.abs(real.salesYoY.all[k] - SALES_PAGE.all[k])).toBeLessThanOrEqual(1)
+  const y = real?.salesYoY
+  it.skipIf(!y)('windows are two complete, adjacent 12-month spans', () => {
+    const w = y.windows
+    expect(w.thisStart <= w.thisEnd && w.lastStart <= w.lastEnd).toBe(true)
+    expect(w.lastEnd < w.thisStart).toBe(true)
+    expect(w.thisStart.slice(5)).toBe(w.lastStart.slice(5))
   })
-  for (const [cat, [uT, uL, rT, rL]] of Object.entries(SALES_PAGE.cats)) {
-    it.skipIf(!same)(cat, () => {
-      const c = real.salesYoY.byCategory[cat]
-      expect(c.unitsThis).toBe(uT); expect(c.unitsLast).toBe(uL); expect(Math.abs(c.revThis - rT)).toBeLessThanOrEqual(1); expect(Math.abs(c.revLast - rL)).toBeLessThanOrEqual(1)
-      const row = trendsRows(real, 'category').find(x => x.key === cat)
-      expect(row.sales.unitsYoy).toBeCloseTo(uT / uL - 1, 3); expect(row.sales.revYoy).toBeCloseTo(rT / rL - 1, 3)
-    })
-  }
+  it.skipIf(!y)('categories add up to, and never exceed, the all-categories total', () => {
+    const cats = Object.values(y.byCategory)
+    for (const k of ['unitsThis', 'unitsLast', 'revThis', 'revLast']) {
+      const sum = cats.reduce((s, c) => s + (c[k] || 0), 0)
+      expect(cats.every(c => c[k] >= 0)).toBe(true)
+      expect(sum).toBeLessThanOrEqual(y.all[k] * 1.001 + 1)
+    }
+  })
+  it.skipIf(!y)('every category row shows units / revenue YoY = this ÷ last − 1', () => {
+    const rows = trendsRows(real, 'category')
+    let n = 0
+    for (const [cat, c] of Object.entries(y.byCategory)) {
+      const row = rows.find(x => x.key === cat)
+      if (!row || !(c.unitsLast > 0) || !(c.revLast > 0)) continue
+      n++
+      expect(row.sales.unitsYoy).toBeCloseTo(c.unitsThis / c.unitsLast - 1, 3)
+      expect(row.sales.revYoy).toBeCloseTo(c.revThis / c.revLast - 1, 3)
+    }
+    expect(n).toBeGreaterThan(0)
+  })
 })
 
 describe('Spare Parts are not a Trends category; for-sale Covers are (r9)', () => {

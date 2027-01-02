@@ -10,7 +10,7 @@ export default function MarketingTag({ row, rows, month, compact = false }) {
   if (!t) return null
   const label = compact ? (t.short || t.text) : t.text
   return (
-    <span style={STYLE} data-testid="mk-tag">
+    <span className="dp-mktag" style={STYLE} data-testid="mk-tag">
       {label}{t.count ? ` · ${t.count}` : ''}{t.uplift ? ` ${t.uplift}` : ''}
       <Info text={t.info} label="About Marketing push" />
     </span>

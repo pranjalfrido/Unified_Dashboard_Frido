@@ -26,7 +26,7 @@ export default function SupplyDemandTab({ d, phone }) {
   const search = (q, setQ, shown, total, label) => <TableSearch value={q} onChange={setQ} shown={shown} total={total} label={label} />
   // laptop v3: product name (never the item-master name) + SKU code under it; short "why"
   const prodName = new Map(d.products.map(p => [p.key, p.name]))
-  const skuCell = r => <NameCell name={<ProductLink d={d} k={r.product}>{prodName.get(r.product) || r.label}</ProductLink>} meta={<span>{r.sku}{plan.bySku?.[r.sku]?.subCategory ? ` · ${plan.bySku[r.sku].subCategory}` : ''}</span>} />
+  const skuCell = r => <NameCell name={<ProductLink d={d} k={r.product}>{prodName.get(r.product) || r.label}</ProductLink>} meta={<span>{r.sku}{(() => { const sc = plan.bySku?.[r.sku]?.subCategory, nm = prodName.get(r.product) || r.label; return sc && String(sc).toLowerCase() !== String(nm || '').toLowerCase() ? ` · ${sc}` : '' })()}</span>} />
   const whyShort = (r, kind) => {
     if (kind === 'demand') { const nm = Number(r.target ?? r.normal), nw = Number(r.now); return nm > 0 && Number.isFinite(nw) ? `−${Math.round((1 - nw / nm) * 100)}% vs ${cmp}` : 'In stock but slow' }
     return r.oosDays90 > 0 ? `Out ${Math.round(r.oosDays90)} of ${r.knownDays90 > 0 ? Math.round(r.knownDays90) : 90} d` : (r.stock <= 0 ? 'Out of stock now' : 'Stock is low')
@@ -47,7 +47,7 @@ export default function SupplyDemandTab({ d, phone }) {
       </div>
       <div className="dp-grid dp-g2">
         <Card title="Supply-limited → Supply team" sub="not enough stock" info={KPI_INFO.supplyList}
-          ctl={!phone && <>{search(qS, setQS, supShown.length, supRows.length, 'Search supply-limited table')}<button type="button" className="dp-btn" aria-label="Export supply-limited list" onClick={() => exp(supShown, 'supply')}>⤓</button></>}>
+          ctl={!phone && <>{search(qS, setQS, supShown.length, supRows.length, 'Search supply-limited table')}<button type="button" className="dp-btn" aria-label="Export supply-limited list" title="Download the supply-limited list as CSV" onClick={() => exp(supShown, 'supply')}>Export</button></>}>
           {phone && <div className="dp-tsearch-row">{search(qS, setQS, supShown.length, supRows.length, 'Search supply-limited table')}</div>}
           {phone ? <CardList rows={supShown} keyOf={r => r.sku} render={r => card(r, true)} empty={qS.trim() ? 'No match.' : 'No supply-limited products.'} /> : <Table rows={supShown} phone={phone} rowKey={r => r.sku} minWidth={560} empty={qS.trim() ? 'No match.' : 'No supply-limited products.'}
             cols={[
@@ -60,7 +60,7 @@ export default function SupplyDemandTab({ d, phone }) {
             phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n">{nameCell(r)}</div><div className="m">{cmp} {tgt(r)} → now {n1(r.now)} per day · {r.reason}</div></div><b className="dp-bad" style={{ whiteSpace: "nowrap" }}>{inrShort(r.lost)}</b></>)} />}
         </Card>
         <Card title="Demand-limited → Marketing" sub={`in stock, but selling well below ${cmp}`} info={KPI_INFO.demandList}
-          ctl={!phone && <>{search(qD, setQD, demShown.length, demRows.length, 'Search demand-limited table')}<button type="button" className="dp-btn" aria-label="Export demand-limited list" onClick={() => exp(demShown, 'demand')}>⤓</button></>}>
+          ctl={!phone && <>{search(qD, setQD, demShown.length, demRows.length, 'Search demand-limited table')}<button type="button" className="dp-btn" aria-label="Export demand-limited list" title="Download the demand-limited list as CSV" onClick={() => exp(demShown, 'demand')}>Export</button></>}>
           {phone && <div className="dp-tsearch-row">{search(qD, setQD, demShown.length, demRows.length, 'Search demand-limited table')}</div>}
           {phone ? <CardList rows={demShown} keyOf={r => r.sku} render={r => card(r, false)} empty={qD.trim() ? 'No match.' : 'No demand-limited products.'} /> : <Table rows={demShown} phone={phone} rowKey={r => r.sku} minWidth={560} empty={qD.trim() ? 'No match.' : 'No demand-limited products.'}
             cols={[
