@@ -40,7 +40,7 @@ const MAP_RULES = [
   [/^## Group 1 /, ['logistics']],
   [/^## Group 2b /, ['logistics']],
   [/^## Group 2 /, ['logistics']],
-  [/^## Group 3[bcd]? /, ['inventory', 'oos', 'plan']],
+  [/^## Group 3[abcd]? /, ['inventory', 'oos', 'plan']],
   [/^## Group 4 /, ['sales', 'returns']],
   [/^## Group 5 /, ['pnl']],
   [/^## Group 5b /, ['pnl']],   // purchase cost by vendor (25 Dec 2026)
