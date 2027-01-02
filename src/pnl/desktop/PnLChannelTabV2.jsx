@@ -679,8 +679,8 @@ export default function PnLChannelTabV2(p) {
   const [activeRule, setActiveRule] = useState(null)
   const [highlightKey, setHighlightKey] = useState(null)
 
-  const fvRows = useMemo(() => buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate }).allRows,
-    [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate])
+  const fvRows = useMemo(() => buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, offlineOverride: tab === 'offline' }).allRows,
+    [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, tab])
   const prevStatus = prevSummary?.status || 'off'
   const prevReady = prevStatus === 'ready'
   const margin = useMarginRules({

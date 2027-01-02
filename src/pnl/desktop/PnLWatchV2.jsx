@@ -236,7 +236,7 @@ async function buildInvoiceLevelExport({ invoiceExport, productNames }) {
   })
   const rows = lines.map(l => {
     const asp = l.units > 0 ? l.rev / l.units : 0
-    const { totalCogs } = getCogsForRange({ sku: l.sku, units: l.units, startDate, endDate, cogsMonthlyMap, asp })
+    const { totalCogs } = getCogsForRange({ sku: l.sku, units: l.units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride: true })
     const sndPerUnit = sndPerUnitBySku[l.sku]
     const snd = sndPerUnit != null ? sndPerUnit * l.units : null
     const gm = l.excRev - totalCogs

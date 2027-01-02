@@ -68,7 +68,7 @@ import { buildFinancialRows, MIN_REV_FOR_RATIOS } from './financialRows.js'
 // Ex GST, Net, Returns, COGS, GM, SnD, CM1, Spend, ROAS, BE ROAS, CM2, Flags (after Product / Category).
 const COL_ORDER = ['units', 'asp', 'gross', 'excRev', 'net', 'returnPct', 'cogsPct', 'gmPct', 'sndPct', 'cm1Pct', 'spendPct', 'roas', 'beRoas', 'cm2Pct', 'flags']
 
-export default function PnLFinancialTable({ subCatData, skuData, adSpendMap = {}, sndBySku, title = 'Financial View', showMarketing = true, includeUnmatched = false, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, hasReturnBreakdown = true, spendAllocated = false, headerInfo = null, margin = null, flagFilter = null, onClearFlag, onSimulate, simulateLabel = 'Simulate', highlightKey = null }) {
+export default function PnLFinancialTable({ subCatData, skuData, adSpendMap = {}, sndBySku, title = 'Financial View', showMarketing = true, includeUnmatched = false, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, hasReturnBreakdown = true, spendAllocated = false, headerInfo = null, margin = null, flagFilter = null, onClearFlag, onSimulate, simulateLabel = 'Simulate', highlightKey = null, offlineOverride = false }) {
   const [expandedSku, setExpandedSku] = useState({})
   const [search, setSearch] = useState('')
   const toggleSku = key => setExpandedSku(prev => ({ ...prev, [key]: !prev[key] }))
@@ -79,7 +79,7 @@ export default function PnLFinancialTable({ subCatData, skuData, adSpendMap = {}
 
   // Rows (Net Revenue, COGS, SnD, CM1, CM2 per Category × Product): src/pnl/financialRows.js, shared
   // with the margin watchlist and the mobile list so they always match this table.
-  const { allRows, mapRow, pctOf } = buildFinancialRows({ subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate })
+  const { allRows, mapRow, pctOf } = buildFinancialRows({ subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, offlineOverride })
   const searchedRows = q ? allRows.filter(r => r.cat.toLowerCase().includes(q) || r.sc.toLowerCase().includes(q) || Object.keys(skuData?.[r.cat]?.[r.sc] || {}).some(sku => sku.toLowerCase().includes(q))) : allRows
   const filteredRows = flagFilter ? searchedRows.filter(r => flagFilter.keys.has(`${r.cat}::${r.sc}`)) : searchedRows
   const flagsOf = r => margin?.flagsByKey?.[`${r.cat}::${r.sc}`] || []
@@ -359,7 +359,7 @@ export default function PnLFinancialTable({ subCatData, skuData, adSpendMap = {}
                   </tr>
                   {isOpen && skus.map(sk_ => {
                     const skAsp = sk_.units > 0 ? sk_.gross / sk_.units : 0
-                    const skPerUnitCogs = getCogsForRange({ sku: sk_.sku, units: sk_.units, startDate, endDate, cogsMonthlyMap, asp: skAsp }).perUnitBlended
+                    const skPerUnitCogs = getCogsForRange({ sku: sk_.sku, units: sk_.units, startDate, endDate, cogsMonthlyMap, asp: skAsp, offlineOverride }).perUnitBlended
                     const costed = skPerUnitCogs > 0 || sk_.netUnits > 0
                     const skCogs = costed ? skPerUnitCogs * sk_.netUnits : 0
                     const skGm = costed ? sk_.net - skCogs : null
