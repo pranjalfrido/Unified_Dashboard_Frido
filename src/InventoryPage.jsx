@@ -6,6 +6,8 @@ import { IC, getDefaultDates } from './inventory/theme.jsx'
 import LoadingOverlay from './LoadingOverlay.jsx'
 import { SkeletonStack, CardError, MSkeletonStack } from './shell/Skeleton.jsx'
 import InventoryHealthPage from './inventory/InventoryHealthPage.jsx'
+import StaleStockBanner from './inventory/StaleStockBanner.jsx'
+import { istLabel } from './inventory/stockFreshness.js'
 import { HealthFilterSidebar } from './inventory/InventoryHealthPage.jsx'
 import { SalesFilterSidebar } from './inventory/SalesAllocationPage.jsx'
 import SalesAllocationPage from './inventory/SalesAllocationPage.jsx'
@@ -673,7 +675,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           {!isMobile && (
             <span style={{ fontSize: 11, color: IC.t3 }}>
               {inv.data?.lastSnapshotUpdated
-                ? `Snapshot updated ${new Date(inv.data.lastSnapshotUpdated.replace('Z','') + '+05:30').toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
+                ? `Snapshot updated ${istLabel(inv.data.lastSnapshotUpdated)}`
                 : inv.loading ? 'Loading snapshot time…' : ''}
             </span>
           )}
@@ -897,6 +899,7 @@ export default function InventoryPage({ onTopbarDateControl, tab = 'health', set
           </div>
         )}
 
+        {(tab === 'health' || tab === 'sales') && inv.data && <StaleStockBanner lastLoad={inv.data.lastSnapshotUpdated} />}
         <div style={{ display: tab === 'health' ? 'contents' : 'none' }}><InventoryHealthPage data={invData} filters={healthFilters} setFilters={setHealthFilters} sidebarTop={sidebarTop} asOf={inv.data?.asOf || null} lastSalesDate={invLastSales} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={setHealthMenu} v2={v2on ? { active: tab === 'health', oosOpen, setOosOpen, loading: !!inv.loading, rawSkus: inv.data?.skus || null } : null} /></div>
         <div style={{ display: tab === 'sales' ? 'contents' : 'none' }}><SalesAllocationPage data={sales.data} filters={salesFilters} setFilters={setSalesFilters} sidebarTop={sidebarTop} dateFilters={sales.dateFilters} asOf={sales.data?.asOf || null} lastSalesDate={sales.data?.lastSalesDateConsidered || null} invMobile={invMobile} mobileInvData={invMobile ? inv.data : null} onMenu={setSalesMenu} v2={v2on ? { active: tab === 'sales', setDateFilters: sales.setDateFilters, refresh: () => sales.fetchData({ ...sales.dateFilters, ...salesFilterBody }), loading: !!sales.loading, invData: inv.data } : null} /></div>
         {tab === 'inward' && (hasInward

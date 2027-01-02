@@ -1,5 +1,6 @@
 import { getBQ } from './_bq.js'
 import { getPool } from './_db.js'
+import { stockFreshnessFlag } from '../src/inventory/stockFreshness.js'
 import {
   buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility,
   stockStatus, requiredStock, rtdLevel, parseLaunchDate, isNewLaunch, isPseudoSku, REORDER_POINT_DOI,
@@ -597,6 +598,7 @@ export default async function inventoryHandler(req, res) {
 
     const payload = {
       asOf: lastSnapshotUpdated,
+      lastSnapshotUpdated, stockFreshness: stockFreshnessFlag(lastSnapshotUpdated),
       lastSalesDate: maxSalesDate,
       // Last COMPLETE day (max - 1): maxSalesDate is today's partial feed. The page's
       // "Latest sales" label and its first range auto-correction read this field.

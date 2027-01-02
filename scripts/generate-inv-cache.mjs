@@ -2,6 +2,7 @@
 // inventory payload for 7d/15d/30d windows, writes 3 static JSON files to public/.
 
 import pkg from 'pg'
+import { stockFreshnessFlag, staleStockMessage } from '../src/inventory/stockFreshness.js'
 import { writeFileSync, readFileSync } from 'fs'
 import {
   buildFacilityMaps, norm, normSku, cleanLabel, computeRowInventory, isStockFacility,
@@ -84,6 +85,11 @@ for (const row of invRows) {
   const ups = upd instanceof Date ? upd.toISOString() : upd
   if (ups && (!lastSnapshotUpdated || ups > lastSnapshotUpdated)) lastSnapshotUpdated = ups
 }
+// Freshness of the stock data itself (its latest Unicommerce batch), not of this file: the page, NavAI and the
+// alerts read stockFreshness to say "stale since <time>" instead of showing stock from a dead feed as current.
+const stockFreshness = stockFreshnessFlag(lastSnapshotUpdated)
+const staleMsg = staleStockMessage(lastSnapshotUpdated)
+if (staleMsg) console.log(`::warning title=Inventory data stale::${staleMsg}`)
 
 const lastSaleBySkuKey = new Map()
 for (const r of lastSaleRows) {
@@ -552,7 +558,7 @@ function computePayload(windowDays) {
     ...(d2cAsOf ? { d2cUnits365AsOf: d2cAsOf } : {}),
     ...(bestWinAsOf ? { bestWindowAsOf: bestWinAsOf } : {}),
     avgSaleWindow: { start, end },
-    lastSalesDateConsidered: end, lastSnapshotUpdated,
+    lastSalesDateConsidered: end, lastSnapshotUpdated, stockFreshness,
     summary: {
       totalInvt: Math.round(totalInvt), rawInvt: Math.round(totalRaw), rawBlockedInvt: Math.round(totalRawBlocked),
       rtdInvt: Math.round(totalRtd), avgSale: Math.round(totalAvgSaleB2C), avgSaleB2C: Math.round(totalAvgSaleB2C),
