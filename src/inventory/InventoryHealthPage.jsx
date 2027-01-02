@@ -1700,7 +1700,7 @@ const HEALTH_UNDER_MAINTENANCE = true
 function MaintenanceOverlay() {
   return (
     <div style={{
-      position: 'fixed', inset: 0, zIndex: 9999,
+      position: 'absolute', inset: 0, zIndex: 50,
       backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
       background: 'rgba(15, 17, 21, 0.35)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -1725,14 +1725,14 @@ export default function InventoryHealthPage({ data, filters, setFilters, sidebar
   const [sidebarOpen, setSidebarOpen] = useState(false)
   if (!data) return null
   return (
-    <>
+    <div style={{ position: 'relative' }}>
       <InventoryHealthInner
         data={data} filters={filters} setFilters={setFilters}
         sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
         asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={onMenu} v2={v2}
       />
       {HEALTH_UNDER_MAINTENANCE && <MaintenanceOverlay />}
-    </>
+    </div>
   )
 }
 
