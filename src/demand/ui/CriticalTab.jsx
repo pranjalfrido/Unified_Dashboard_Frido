@@ -156,19 +156,19 @@ export default function CriticalTab({ d, phone, marketing }) {
         ctl={<>
           <Seg label="Critical, watch or expedite" value={seg} onChange={v => setSeg(v)} options={[['critical', `Critical ${data.critical.length}`], ['watch', `Watch ${data.watch.length}`], ['expedite', `Expedite ${data.expedite.length}`]]} />
           {srch(qC, setQC, critShown, segList.length, 'Search critical products')}
-          <button type="button" className="dp-btn" onClick={() => exportCSV(poDraftRows(critRows(), d.qtyEdits), `PO_draft_${seg}_${d.today}.csv`)}>⤓ Export</button>
+          <button type="button" className="dp-btn" title="Download these products as a PO draft (CSV)" onClick={() => exportCSV(poDraftRows(critRows(), d.qtyEdits), `PO_draft_${seg}_${d.today}.csv`)}>Export</button>
         </>}>
         <Table rows={critShown} phone={phone} rowHOf={critRowH3} rowKey={p => p.key} minWidth={1180}
           cols={[
             { h: 'Product', w: 'minmax(260px,1.7fr)', render: p => <NameCell name={<ProductLink d={d} k={p.key}>{p.name}</ProductLink>} meta={<><SourceChip source={p.source} /><span>· {p.category}{p.rows.length > 1 ? ` · ${p.rows.length} variants` : ''}</span></>}>{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.poChip) && <PoAssumedBadge />}{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}</NameCell> },
             { h: 'Available', w: '144px', info: COL_INFO.availability, align: 'r', render: p => availBar(p.availability) },
             { h: 'Runs out', w: '84px', info: COL_INFO.runsOut, align: 'r', render: p => dateShort(p.runsOutDate) },
-            { h: 'Cover', w: '120px', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined}>{coverText(p)}{backlogText(p.worst) && <span className="dp-mut" style={{ fontSize: 11 }}> {backlogText(p.worst)}</span>}</span> },
+            { h: 'Cover', w: '120px', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined} style={{ whiteSpace: 'nowrap' }}>{coverText(p)}{backlogText(p.worst) && <span className="dp-quiet">+backlog</span>}</span> },
             { h: 'Order by', w: '164px', info: COL_INFO.orderBy, render: p => <OrderByText date={p.worst.orderBy} today={d.today} overdue={p.worst.overdue} /> },
-            { h: 'Gap', w: '70px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className="dp-bad">{n0(p.gapDays)} d</b> : '0') },
-            { h: '₹ lost in gap', w: '112px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className="dp-bad">{inrShort(p.gapLoss)}</b> },
+            { h: 'Gap', w: '70px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{n0(p.gapDays)} d</b> : '0') },
+            { h: '₹ lost in gap', w: '112px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{inrShort(p.gapLoss)}</b> },
             { h: 'At risk 30 d', w: '100px', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },
-            { h: 'To order', w: '86px', align: 'r', info: COL_INFO.orderQty, render: p => <b>{n0(toOrderOf(p))}</b> },
+            { h: 'Order qty', w: '110px', align: 'r', info: COL_INFO.orderQty, render: p => <span className="dp-qty"><span className="dp-qtyin-ro">{n0(toOrderOf(p))}</span></span> },
             { h: 'Action', w: 'minmax(200px,1.1fr)', render: p => <span className="dp-act">{toOrderOf(p) > 0 && <button type="button" className="dp-btn sm" onClick={() => addPo(p)}>Add to PO</button>}<Exp rows={p.rows} /></span> },
           ]}
           phoneRow={() => null} />
@@ -194,7 +194,7 @@ export default function CriticalTab({ d, phone, marketing }) {
               { h: 'SKU', w: 'minmax(220px,2.2fr)', render: r => <NameCell name={<ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink>}>{r.marketingPush && <MarketingTag row={r} month={mkMonth} compact />}</NameCell> },
               { h: 'Now', w: '76px', align: 'r', info: COL_INFO.now, render: r => n1(r.now) },
               { h: 'Normal', w: '90px', align: 'r', info: COL_INFO.normal, render: r => n1(r.normal) },
-              { h: 'Down', w: '72px', align: 'r', render: r => <b className="dp-bad">-{pctText(r.drop)}</b> },
+              { h: 'Down', w: '72px', align: 'r', render: r => <b className="dp-neutral">-{pctText(r.drop)}</b> },
               { h: 'Stock', w: '80px', align: 'r', info: COL_INFO.stock, render: r => n0(r.stock) },
             ]}
             phoneRow={r => (<><div style={{ minWidth: 0 }}><div className="n"><ProductLink d={d} k={r.product}>{skuLabel(r)}</ProductLink></div><div className="m">now {n1(r.now)} vs normal {n1(r.normal)}/day{r.marketingPush && <> <MarketingTag row={r} month={mkMonth} compact /></>}</div></div><b className="dp-bad">-{pctText(r.drop)}</b></>)} />

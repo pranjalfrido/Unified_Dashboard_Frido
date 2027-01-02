@@ -129,7 +129,7 @@ export default function SlowDeadTab({ d, phone }) {
       </div>
       <Card inlineSub title="Slow & dead stock" sub={phone ? 'by product (sub-category) · click a product for its variants' : `· by product · ${n0(shownProds.length)} products · open a product for its slow/dead variants`} info={INFO2.sdSlow}
         ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{!phone && <TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" />}<Seg value={kind} onChange={setKind} label="Filter" options={[['all', 'All'], ['Slow', 'Slow'], ['Dead', 'Dead']]} />
-          <button type="button" className="dp-btn" onClick={csv}>{phone ? 'Export' : '⤓ Export'}</button></span>}>
+          <button type="button" className="dp-btn" onClick={csv}>Export</button></span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownProds.length} total={view.prods.length} label="Search products" /></div>}
         {phone ? (
           <CardList rows={shownProds} keyOf={x => x.p.key} empty={view.prods.length ? 'No product matches your search.' : 'No slow or dead stock in this view.'}

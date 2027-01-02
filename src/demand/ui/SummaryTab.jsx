@@ -97,7 +97,7 @@ export default function SummaryTab({ d, phone, marketing }) {
             {matrix.map(m => {
               const [bg, fg] = BOX[m.bucket] || BOX.stable
               return (
-                <button key={m.bucket} type="button" onClick={() => open(m.bucket)} style={{ background: bg }}>
+                <button key={m.bucket} type="button" data-bucket={m.bucket} onClick={() => open(m.bucket)} style={{ background: bg }}>
                   <span className="t" style={{ color: fg }}>{m.label}</span>
                   <span className="c" style={{ color: fg }}>{n0(m.count)}</span>
                   <span className="h">{HINT[m.bucket] || m.hint}</span>
@@ -126,7 +126,7 @@ export default function SummaryTab({ d, phone, marketing }) {
                   <div className="n" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><ProductLink d={d} k={t.key}>{t.name}</ProductLink></div>
                   <div className="m"><SourceChip source={t.source} /> · {t.effectivelyOos ? 'effectively out of stock' : `runs out ${dateShort(t.runsOutDate)}`} · cover {coverText(t)}{backlogText(t) && ` · ${backlogText(t)}`} · <OrderByText date={t.orderBy} today={d.today} overdue={t.overdue} /></div>
                 </div>
-                <div className="dp-tv" title="Lost in the gap: sales missed in the days without stock if ordered today"><b className="dp-bad">{inrShort(t.gapLoss)}</b><span>gap {n0(t.gapDays)} d</span></div>
+                <div className="dp-tv" title="Lost in the gap: sales missed in the days without stock if ordered today"><b className="dp-neutral">{inrShort(t.gapLoss)}</b><span>gap {n0(t.gapDays)} d</span></div>
               </div>
             ))}
           </div>}
@@ -134,7 +134,7 @@ export default function SummaryTab({ d, phone, marketing }) {
         <Card title="Why sales are below normal" sub="last 30 days" info={KPI_INFO.whyBelow}>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-around', gap: 8 }}>
           <WhyBar label="Supply-limited" sub="no stock, or stock in the wrong warehouse → Supply team" v={why.supply} max={wmax} color="#b5483b" />
-          <WhyBar label="Demand-limited" sub="in stock but selling below normal → Marketing / Category" v={why.demand} max={wmax} color="#d4a017" />
+          <WhyBar label="Demand-limited" sub="in stock but selling below normal → Marketing / Category" v={why.demand} max={wmax} color={phone ? '#d4a017' : '#5e9a78'} />
           <WhyBar label="Both" sub="short on stock and demand" v={why.both} max={wmax} color="#76807b" />
           </div>
           <div className="dp-note dp-pin" style={{ marginTop: 12 }}>
