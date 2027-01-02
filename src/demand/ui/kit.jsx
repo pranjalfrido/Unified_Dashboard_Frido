@@ -20,6 +20,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom'
 import { inrShort, inrUnit, pctText } from '../format.js'
 import { COL_INFO, KPI_INFO } from './infoText.js'
+import { shortAction } from '../product.js'
 import { BEST_WINDOWS, BEST_INFO, planningLabel, isDefault, defaultChoice } from '../rateChoice.js'
 
 export { inrShort, inrUnit, pctText }
@@ -303,6 +304,61 @@ export const DP_CSS = `
 .dp:not(.phone) .dp-seg button{height:26px;padding:0 10px;border-radius:6px;font-size:12.5px;white-space:nowrap}
 .dp:not(.phone) .dp-seg.dis button{color:#a3aca7;pointer-events:none}
 .dp:not(.phone) .dp-note{border:1px solid #dcebe2;background:#f6faf8;border-radius:10px;padding:10px 12px;font-size:12px}
+/* ── r25 declutter (laptop only; the phone layout is untouched) ── */
+/* A. the tab row sticks right under the Inventory pill row (its real height, measured in DemandPlanPage), opaque, one line */
+.dp:not(.phone) .dp-tabstrip.under-frame{top:var(--dp-tabtop,60px);z-index:4;box-shadow:0 1px 0 var(--ln)}
+.dp:not(.phone) .dp-tabstrip .dp-asof{margin-left:auto;flex:none;white-space:nowrap}
+.dp:not(.phone) .dp-tabstrip .dp-tabs{flex:0 1 auto;min-width:0;flex-wrap:nowrap}
+.dp:not(.phone) .dp-tab{white-space:nowrap}
+/* H. colour discipline: ink / one green / amber for watch / red only for critical and alerts */
+.dp:not(.phone) .dp-pill[data-st]{background:#eef1ef!important;color:#46514b!important}
+.dp:not(.phone) .dp-pill[data-st="Critical"],.dp:not(.phone) .dp-pill[data-st="Overdue"]{background:#fbeceb!important;color:#a8382c!important}
+.dp:not(.phone) .dp-pill[data-st="Order now"],.dp:not(.phone) .dp-pill[data-st="Order soon"],.dp:not(.phone) .dp-pill[data-st="Watch"]{background:#fbf3df!important;color:#8a5a00!important}
+.dp:not(.phone) .dp-pill[data-st="OK"]{background:#e4f1e9!important;color:#1f5a3d!important}
+.dp:not(.phone) .dp-pill[data-st="Overstock"],.dp:not(.phone) .dp-pill[data-st="Not for sale"]{background:#eef1ef!important;color:#66716b!important}
+.dp:not(.phone) .dp-neutral{color:var(--tx);font-weight:600}
+.dp:not(.phone) .cls span{color:#66716b!important}
+/* E/F. the meta line under a product name: one muted line, no decorative dots */
+.dp:not(.phone) .dp-nmc>.dp-nmeta{font-size:11.5px;color:#7b8781;font-weight:400}
+.dp:not(.phone) .dp-nmc>.dp-nmeta .dp-src{color:#7b8781!important;font-weight:400}
+.dp:not(.phone) .dp-dot{background:#9bb8a8;width:5px;height:5px}
+/* G. quiet chips: small, soft grey; only "PO line left out" and Expedite lines stay red */
+.dp:not(.phone) .dp-check,.dp:not(.phone) .dp-investigate,.dp:not(.phone) .dp-mktag,.dp:not(.phone) .dp-chk{margin-left:0!important;height:17px;display:inline-flex!important;align-items:center;padding:0 6px!important;border-radius:4px!important;font-size:10.5px!important;font-weight:600!important;color:#5f6b65!important;background:#f1f4f2!important;border:1px solid #e3e9e5;line-height:1}
+.dp:not(.phone) .dp-chk.left{color:#a8382c!important;background:#fdf0ee!important;border-color:#f0cdc8}
+.dp:not(.phone) .dp-nm2 .dp-mut{margin-left:0!important}
+.dp:not(.phone) .dp-act .dp-bad,.dp:not(.phone) .dp-nm3 .dp-bad{font-weight:600}
+/* H. KPI values: red only for alerts; amber / green values become ink */
+.dp:not(.phone) .dp-kpi.warn .v,.dp:not(.phone) .dp-kpi.good .v{color:var(--tx)}
+/* H. Summary: the health matrix keeps red / amber / green for critical / watch / healthy only; the other tiles are neutral, the "why" bars are one green + greys */
+.dp:not(.phone) button[data-bucket=fallenStar]{background:#eef1ef!important}
+.dp:not(.phone) button[data-bucket=fallenStar] .t,.dp:not(.phone) button[data-bucket=fallenStar] .c{color:#46514b!important}
+/* A. Trends heat table: the Seasonality header cells were position:relative (so row 2's top:28px pushed the month labels down over the first data row); make them sticky like the others */
+.dp:not(.phone) .dp-hmt th.hm{position:sticky;left:auto;z-index:2;background:#f8faf9}
+/* I. cover / numbers on one line, never wrapped */
+.dp:not(.phone) .dp-vr>div.dp-r,.dp:not(.phone) .dp-tt td.dp-r,.dp:not(.phone) .dp-vt td,.dp:not(.phone) .dp-vt th{white-space:nowrap}
+/* C. one Order qty look everywhere: right-aligned bold tabular number; the planner's input looks the same until hovered or edited */
+.dp:not(.phone) .dp-qty{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px}
+.dp:not(.phone) .dp-qtyin{width:76px;height:28px;text-align:right;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;border:1px solid transparent;background:transparent;border-radius:6px;padding:0 8px}
+.dp:not(.phone) .dp-qtyin:hover{border-color:var(--ln);background:#fff}.dp:not(.phone) .dp-qtyin:focus{border-color:var(--g);background:#fff;outline:0}.dp:not(.phone) .dp-qtyin.ed{border-color:#9fcab2;background:#f4f9f6}
+.dp:not(.phone) .dp-qty .dp-info{flex:none;margin:0}
+.dp-pnl .dp-ml-po{align-items:center}
+.dp:not(.phone) .dp-qtyin-ro{display:inline-block;width:76px;text-align:right;padding:0 9px;font-weight:700;font-variant-numeric:tabular-nums}.dp:not(.phone) .dp-qty .how-sp{display:inline-block;width:24px}
+.dp:not(.phone) .dp-quiet{color:var(--mu);font-size:11px;font-weight:500;margin-left:6px}
+/* J. short button labels never wrap */
+.dp:not(.phone) .dp-btn,.dp:not(.phone) .dp-link{white-space:nowrap}
+/* B. drawer: nothing clipped at the right, no sticky overlay in the Variants table */
+.dp-pnl{overflow-x:hidden}
+.dp-pnl>*{min-width:0;max-width:100%}
+.dp-pnl .dp-vwrap{overflow-x:auto;max-width:100%}
+.dp-pnl .dp-vt3 th:first-child,.dp-pnl .dp-vt3 td:first-child{position:static;border-right:0;background:transparent;padding-left:14px}
+.dp-pnl .dp-vt3 th:first-child{text-align:left}
+.dp-pnl .dp-vt3 td:first-child .dp-nm2,.dp-pnl .dp-vt3 td:first-child small{white-space:nowrap}
+.dp-pnl .dp-vt3 tr>*:last-child{padding-right:14px}
+.dp-pnl .dp-vt3 th:nth-child(n+2):nth-child(-n+7),.dp-pnl .dp-vt3 td:nth-child(n+2):nth-child(-n+7){text-align:right}
+.dp-pnl .dp-vt3 .dp-qtyin-ro{width:auto;padding:0}
+.dp-pnl .dp-pnote{border:1px solid #e3e9e5;background:#f7f9f8;border-radius:10px;padding:8px 12px;font-size:12px;color:#46514b;line-height:1.4}
+.dp-pnl .dp-pnote.left{border-color:#f0cdc8;background:#fdf6f5;color:#8f2f25}
+.dp-pnl .dp-pnote b{font-weight:700}
 `
 
 export function DpStyle() { return <style>{DP_CSS}</style> }
@@ -403,10 +459,15 @@ export function PlanningLine({ d }) {
 }
 
 // r15: one line per action of a Critical SKU: 'Order N now (arrives ~date)' and 'Expedite PO <code> (ETA <date>)'.
-export const ActionLines = ({ lines, testid, size = 11.5, block = true }) => (lines && lines.length ? <>{lines.map((t, i) => (block ? <div key={i} className="dp-bad" data-testid={testid} style={{ fontSize: size, fontWeight: 700 }}>{t}</div> : <span key={i}><br /><span className="dp-bad" data-testid={testid} style={{ fontSize: size, fontWeight: 700 }}>{t}</span></span>))}</> : null)
+export const ActionLines = ({ lines, testid, size = 11.5, block = true }) => {
+  const t = shortAction(lines)
+  if (!t) return null
+  const full = lines.join(' · ')
+  return block ? <div className="dp-bad" data-testid={testid} title={full} style={{ fontSize: size, fontWeight: 700, whiteSpace: 'nowrap' }}>{t}</div> : <span><br /><span className="dp-bad" data-testid={testid} title={full} style={{ fontSize: size, fontWeight: 700 }}>{t}</span></span>
+}
 
-export function Pill({ children, color = '#18221d', bg = '#eef2ef', title }) { return <span className="dp-pill" title={title} style={{ color, background: bg }}>{children}</span> }
-export function StatusPill({ status }) { const [c, b] = STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b}>{status}</Pill> }
+export function Pill({ children, color = '#18221d', bg = '#eef2ef', title, st }) { return <span className="dp-pill" data-st={st} title={title} style={{ color, background: bg }}>{children}</span> }
+export function StatusPill({ status }) { const [c, b] = STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b} st={status}>{status}</Pill> }
 // Small 'est.' tag: cost is an estimate (rate card / last PO price).
 export function EstTag({ text = COL_INFO.estimate }) { return <span className="dp-est">est.<Info text={text} label="About estimate" /></span> }
 // Data-check badge for a suspect open-PO quantity.
@@ -415,7 +476,7 @@ export function PoBadge({ qty }) {
 }
 // r22: shown ONLY when at least one live PO line of the SKU was left out (no plausible reading / over the ceiling / over the largest past PO). Accepted carton conversions get no chip, just a note on the product page.
 export function PoAssumedBadge() {
-  return <span className="dp-chk" title="PO line left out - check" data-testid="po-assumed" style={{ color: '#b3261e', background: '#fde8e6', borderColor: '#f2b8b5' }}>PO line left out — check<Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /></span>
+  return <span className="dp-chk left" title="PO line left out - check" data-testid="po-assumed" style={{ color: '#b3261e', background: '#fde8e6', borderColor: '#f2b8b5' }}>PO line left out — check<Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /></span>
 }
 // Search box in a table's own header (top-right of the card; top of the list on phone). Shows "N of M" while filtering.
 export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category', small = false }) {
