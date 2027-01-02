@@ -82,6 +82,8 @@ import { stripInternal } from './lib/internalText.js';
 import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js';
 import { setSchemaRunner, refreshSchema, getSchema, fixColumns, fixFromError, columnsNote, describeRequest, describeText, technicalColumns, allowlistedTables } from './lib/sqlSchema.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
+import { agent2On } from './lib/agent2.js';
+import { returnReasonNote } from './lib/agent2Returns.js';
 import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
 import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
@@ -1624,7 +1626,9 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         if (pnlPre === TIMED_OUT) pnlPre = null;
         if (pnlPre?.text) { toolTexts.push(pnlPre.text); T.count('pnl_compare_prerun'); }
       }
-      const preBlock = [accessNote(user), intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      const rrNote = agent2On() ? returnReasonNote(latestQ) : null;   // cause 1: which channels have return reasons (no numbers)
+      if (rrNote) T.count('agent2_return_reason_note');
+      const preBlock = [accessNote(user), intentBlock(intent), periodNote, rrNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}

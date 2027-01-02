@@ -14,6 +14,8 @@ import { getSnapshot } from './snapshotLive.js';
 import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, isTransferQuestion, transferAnswer } from './inventoryProducts.js';
 import { maxAgeHours } from './snapshot.js';
 import { cachedSkuNames } from './productMatch.js';
+import { agent2On } from './agent2.js';
+import { returnReasonAnswer } from './agent2Returns.js';
 
 // Daily sales grid (lib/salesGrid.js): the server configures the BigQuery runner once at start-up (configureSalesGrid) and the
 // grid loads in the background; tests never configure it, so no test can run a live query. A question that needs the grid
@@ -63,6 +65,15 @@ function accessFor(metric) {
 export async function tryFastLane({ text, messages = null, user, attachments = [], anthropic, T, now = nowInstant(), noRouter = false }) {
   if (!fastLaneOn() || attachments.length || !text || text.length > 300) return null;
   try {
+    // cause 1 (NAVAI_AGENT2): return reasons of a channel with no period summary: which channels have reasons, in code (no numbers)
+    if (agent2On()) {
+      const rr = returnReasonAnswer(text);
+      if (rr) {
+        if (!checkEndpoint(user, 'bq', {}).ok && !checkEndpoint(user, 'return-analysis', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
+        T?.set('fast_lane', `answered: return reasons coverage (${rr.channel})`);
+        return { text: rr.text, meta: { metric: 'return_reason_coverage', scope: rr.channel, key: `return_reasons|${rr.channel}`, source: null, asOf: null } };
+      }
+    }
     const snap = await loadSnapshot();
     T?.mark('fast_snapshot');
     if (!snap) return null;
