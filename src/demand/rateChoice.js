@@ -20,7 +20,7 @@ export function isDefault(choice) {
 export function planningLabel(choice) {
   const c = choice || defaultChoice()
   const nProd = Object.keys(c.custom?.product || {}).length, nSku = Object.keys(c.custom?.sku || {}).length
-  const base = c.method === 'best' ? `Best ${c.window}-day${c.excludeSale ? ' (sale days excluded)' : ''}` : c.method === 'custom' ? 'Custom (your rate)' : c.method.charAt(0).toUpperCase() + c.method.slice(1)
+  const base = c.method === 'best' ? `Best ${c.window}-day${c.excludeSale ? ' (sale days excluded)' : ''}` : c.method === 'custom' ? 'Custom' : c.method.charAt(0).toUpperCase() + c.method.slice(1)
   const extra = c.method !== 'custom' && (nProd || nSku) ? ` + custom rate on ${[nProd ? `${nProd} product${nProd > 1 ? 's' : ''}` : '', nSku ? `${nSku} SKU${nSku > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}` : ''
   return `Planning at: ${base} (your choice)${extra} · Reset to Forecast`
 }

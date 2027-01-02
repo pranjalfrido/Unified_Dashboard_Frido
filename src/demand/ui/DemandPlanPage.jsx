@@ -4,6 +4,7 @@ import { lazyRetry } from '../../lazyRetry.js'
 import { useDemandPlan } from './useDemandPlan.js'
 import { DpStyle, SkelCard, Card, Skel, dateShort, DemandCtx, Sheet, PlanningLine, Info } from './kit.jsx'
 import { planningChipText } from '../rateChoice.js'
+import { countRateEdits } from './plannerModel.js'
 import { marketingTabs, defaultTab } from './marketingUi.jsx'
 import { poDraftRows } from '../index.js'
 import { freshness } from './freshness.js'
@@ -29,6 +30,8 @@ const PHONE_LABEL = { summary: 'Summary', planner: 'Planner', critical: 'Critica
 
 // Phone: tabs that fall back to the PO draft when they register no export of their own (see useDemandPlan header).
 const PO_FALLBACK = new Set(['summary', 'planner', 'critical', 'supply'])
+// Laptop header Export = the full PO draft; only on Summary, which has no export of its own (every other tab has an Export / PO draft button in its card).
+const LAPTOP_PO_EXPORT = new Set(['summary'])   // Planner (PO draft, filtered) and Critical (critical-only PO draft) have their own button in the card
 // "How demand planning works" sheet (phone): plain-word headings of docs/demand/HOW_IT_WORKS.md.
 const HOW = [
   ['Which sales count', 'Only real customer demand: all sales channels, minus cancelled and returned orders and days the product was out of stock.'],
@@ -104,13 +107,15 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
     if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest' })
   }, [phone, tab])
   // r18 laptop v3: row 1 (next to the Inventory pills) = planning chip (only when not default) + Source + Export; row 2 = tabs + "Data as of".
-  const chipText = !phone && d.rateChoice ? planningChipText(d.rateChoice, Object.keys(d.controls?.overrides || {}).length + Object.keys(d.controls?.productOverrides || {}).length) : null
+  const chipText = !phone && d.rateChoice ? planningChipText(d.rateChoice, countRateEdits(d.controls)) : null
   const resetAll = () => { d.resetRateChoice(); d.setControls({ overrides: {}, productOverrides: {} }) }
   const controls = phone ? null : (
     <>
       {chipText && <span className="dp-planchip" data-testid="planning-chip" role="status">{chipText}<button type="button" onClick={resetAll}>Reset</button></span>}
       <div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div>
-      {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={() => { if (!runExport(tab)) exportPo() }} disabled={!d.plan}>Export</button>}
+      {/* r29: on laptop every tab registers no export of its own (that is phone-only), so this button always downloaded the PO draft, even on
+          Trends / Variant balance / Slow & dead / Marketing / Supply, next to their own "Export". It now shows only where the PO draft is the tab's export. */}
+      {!d.access.marketingOnly && LAPTOP_PO_EXPORT.has(tab) && <button type="button" className="dp-btn" title="Download the PO draft (CSV)" onClick={() => { if (!runExport(tab)) exportPo() }} disabled={!d.plan}>Export</button>}
     </>
   )
   const asOf = !phone && d.summary ? <span className="dp-asof" data-testid="dp-asof">{fresh.since ? `Data as of ${fresh.since}` : fresh.label}<Info text={`Stock ${fresh.stockDay || '–'} · sales to ${dateShort(d.summary.asOf)} · refreshes nightly. The time is when the nightly demand file was built; stock is the latest warehouse snapshot at build time.`} label="About data freshness" /></span> : null

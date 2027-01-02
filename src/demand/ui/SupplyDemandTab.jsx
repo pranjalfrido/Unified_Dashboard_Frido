@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { supplyDemandLists } from '../index.js'
 import { supplyDemandView } from '../choiceRates.js'
-import { ProductCard, CardList } from './phoneUi.jsx'
+import { ProductCard, CardList, useRegisterExport } from './phoneUi.jsx'
 import { Card, Table, TableSearch, ProductLink, SkelCard, Kpi, NameCell, useLazyCompute, inrShort, n0, n1 } from './kit.jsx'
 import { exportCSV } from '../../utils.js'
 import { KPI_INFO, COL_INFO } from './infoText.js'
@@ -16,6 +16,13 @@ export default function SupplyDemandTab({ d, phone }) {
   const [qS, setQS] = useState('')
   const [qD, setQD] = useState('')
   const lists = useLazyCompute(() => (choice ? supplyDemandView(supplyDemandLists(plan.rows, summary), summary, plan, choice) : supplyDemandLists(plan.rows, summary)), [plan, summary, choice])
+  // r29: phone "Export this tab" = both lists of this tab (it used to fall back to the PO draft); same columns as the laptop table exports + List
+  useRegisterExport(d, phone, 'supply', () => {
+    if (!lists) return
+    const idx = new Map(summary.skus.map(x => [x.sku, x])), names = new Map(d.products.map(p => [p.key, p.name]))
+    const rowsOf = (list, kind) => supplyDemandRows(list, kind, plan, idx).map(r => ({ List: kind === 'demand' ? 'Demand-limited' : kind === 'both' ? 'Both (supply)' : 'Supply-limited', SKU: r.sku, Product: names.get(r.product) || '', [`${cmp} / day`]: n1(r.target ?? r.normal), 'Now / day': n1(r.now), '₹ at risk / below Normal (30 d)': Math.round(r.lost || 0), Why: r.reason }))
+    exportCSV([...rowsOf(lists.supply, 'supply'), ...rowsOf(lists.both, 'both'), ...rowsOf(lists.demand, 'demand')], `supply_demand_${d.today}.csv`)
+  })
   if (!lists) return <><SkelCard rows={6} /><SkelCard rows={6} /></>
   const sup = lists.supply, dem = lists.demand, both = lists.both
   const sumF = (a, k) => a.reduce((x, r) => x + (r[k] || 0), 0)

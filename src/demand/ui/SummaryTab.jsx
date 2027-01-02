@@ -14,7 +14,7 @@ const MK = Object.values(import.meta.glob('../marketing.js', { eager: true }))[0
 const BOX = { critical: ['#fbeceb', '#b5483b'], watch: ['#fbf1e1', '#b4590f'], healthy: ['#e4f1e9', '#1f5a3d'], fallenStar: ['#fbeee4', '#a8602f'], stable: ['#eef2ef', '#33423a'], overstock: ['#e9edf0', '#52606a'] }
 const TO_ORDER_INFO = 'Order quantity for every SKU whose status is Critical, Overdue or Order now. Order qty = rate x (lead time + review + safety days) - available, rounded up to the carton.'
 const OVERSTOCK_INFO = 'Units above the cover limit (180 days for imports, 120 for others), for SKUs over that limit.'
-const HINT = { critical: 'falling cover · rising demand', watch: 'low cover · steady demand', healthy: 'cover in range', fallenStar: 'in stock · demand dropped >40%', stable: 'steady demand · good cover', overstock: '>180 days cover' }
+const HINT = { critical: 'falling cover · rising demand', watch: 'low cover · steady demand', healthy: 'cover in range', fallenStar: 'in stock · demand dropped >40%', stable: 'steady demand · good cover', overstock: '>180 d import · >120 d other' }
 
 // "To order now" valued at current selling price (asp), never cost. Same SKU set as summaryKpis().toOrderNow.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -70,7 +70,7 @@ export default function SummaryTab({ d, phone, marketing }) {
         <Kpi tone="bad" label={phone ? '₹ lost in gap' : '₹ lost in stock-out gap'} value={inrShort(k.gapLossTotal)} sub={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk`} subTitle={`${n0(k.overdueCount)} Overdue SKUs · ${inrShort(k.salesAtRisk30)} at risk in the next 30 days`} hint="sales missed while out of stock, if ordered today" info={KPI_INFO.overdue} />
         <Kpi label={phone ? 'Lost to stock-outs · last 90 days' : 'Lost to stock-outs 90 d'} value={inrShort(k.lostToStockouts90)} sub="supply-limited sales" hint="sales missed in the last 90 days while out of stock" info={KPI_INFO.lost90 + stockNote(summary, 'lost')} />
         <Kpi tone="warn" label="To order now" value={margin ? `${inrShort(orderNowValue)}` : `${n0(k.toOrderNow.units)} units`} sub={margin ? `${n0(k.toOrderNow.units)} units · ${n0(k.toOrderNow.skus)} SKUs · at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} hint={margin ? `${n0(k.toOrderNow.units)} units across ${n0(k.toOrderNow.skus)} SKUs · est. at selling price` : `${n0(k.toOrderNow.skus)} SKUs to order now`} info={phone ? TO_ORDER_INFO : KPI_INFO.toOrderNow} />
-        <Kpi label="Overstock" value={`${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over 180 days cover`} hint={`${n0(k.overstock.count)} SKUs with more than 180 days of stock`} info={phone ? OVERSTOCK_INFO : KPI_INFO.overstock} />
+        <Kpi label="Overstock" value={`${n0(k.overstock.units)} units`} sub={`${n0(k.overstock.count)} SKUs over cover limit`} subTitle={`${n0(k.overstock.count)} SKUs over the cover limit: 180 days for imports, 120 days for other sources`} hint={`${n0(k.overstock.count)} SKUs over the cover limit (180 d import, 120 d other)`} info={phone ? OVERSTOCK_INFO : KPI_INFO.overstock} />
       </div>
       <div className="dp-card dp-strip" role="button" tabIndex={0} data-testid="mk-summary-tile" onClick={goMarketing} onKeyDown={e => { if (e.key === 'Enter') goMarketing() }}
         style={tile.empty && !phone

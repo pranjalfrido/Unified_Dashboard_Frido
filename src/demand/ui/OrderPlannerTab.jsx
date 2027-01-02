@@ -5,7 +5,7 @@ import { poAssumedRows } from '../exports.js'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { ActionLines, BestWindowSwitch, Card, Seg, SUB_H, TableSearch, TableFoot, PAGE, useMaxTableH, NameCell, OrderByText, orderByPlain, Info, StatusPill, SourceChip, PoBadge, PoAssumedBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
-import { effQty, flatItems, groupCover, sortProducts, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
+import { effQty, parseQtyInput, flatItems, groupCover, sortProducts, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
 import { orderNowSalesValue } from './SummaryTab.jsx'
@@ -123,8 +123,10 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   }
   const qtyCell = r => {
     const edited = qtyEdits[r.sku]?.qty != null
-    return <span className="dp-qty">{edited && <i className="dp-dot" title="Edited this session" />}<input className={`dp-in dp-qtyin${edited ? ' ed' : ''}`} aria-label="Order qty" inputMode="numeric" defaultValue={effQty(r, qtyEdits)} key={`${r.sku}-${effQty(r, qtyEdits)}`}
-      onBlur={e => { const v = e.target.value.trim(); if (v === '') { d.setQtyEdit(r.sku, null) } else if (Number(v) !== effQty(r, qtyEdits)) { d.setQtyEdit(r.sku, Number(v)) } }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+    // r29: shown with thousands separators like every other qty; typed commas are accepted, anything unreadable puts the current value back
+    const cur = effQty(r, qtyEdits)
+    return <span className="dp-qty">{edited && <i className="dp-dot" title="Edited this session" />}<input className={`dp-in dp-qtyin${edited ? ' ed' : ''}`} aria-label="Order qty" inputMode="numeric" defaultValue={n0(cur)} key={`${r.sku}-${cur}`}
+      onBlur={e => { const v = parseQtyInput(e.target.value); if (v === null) d.setQtyEdit(r.sku, null); else if (v === undefined || v === cur) e.target.value = n0(cur); else d.setQtyEdit(r.sku, v) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
       <button type="button" className="dp-info" aria-label="How this order quantity is worked out" title="How is this worked out?" onClick={() => setBk(r)}>i</button></span>
   }
   // r11: admin-only Check chip, draft PO note and 'Not in stock table' tag for a set of SKU rows.
@@ -281,7 +283,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   )
   const renderPhoneSheets = () => (
     <>
-      <OptionSheet open={ps === 'rate'} onClose={() => setPs(null)} title="Planning rate" value={controls.method} options={METHODS}
+      <OptionSheet open={ps === 'rate'} onClose={() => setPs(null)} title="Planning rate" value={controls.method} options={METHODS} stayOpen={m => m === 'custom'}
         onPick={m => d.setControls({ method: m, customRate: m === 'custom' ? (controls.customRate ?? 1) : controls.customRate })}>
         {controls.method === 'custom' && <div style={{ marginTop: 10 }}><span className="dp-mut">Custom rate per day </span><Num label="Custom rate per day" w={70} ed value={controls.customRate} onChange={v => d.setControls({ customRate: v })} /></div>}
         <div style={{ marginTop: 10 }}><BestWindowSwitch d={d} /></div>

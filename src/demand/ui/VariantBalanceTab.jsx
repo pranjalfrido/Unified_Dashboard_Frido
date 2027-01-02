@@ -101,6 +101,8 @@ export default function VariantBalanceTab({ d, phone }) {
   const money = r => (r.slowUnits ? `${n0(r.slowUnits)} units` : '–')
   const availBar = r => { if (r.availability == null) return '–'; const v = Math.round(r.availability * 100); return <span className="dp-avail"><span className="dp-mbar"><i style={{ width: `${Math.min(100, Math.max(0, v))}%`, background: v < 50 ? '#b8372b' : v < 80 ? '#d39a2e' : '#5d977a' }} /></span><span className={v < 50 ? 'dp-bad' : ''}>{v}%</span></span> }
   const csv = () => exportCSV(priceListRows(rows.map(r => r.ev), { withMargin: margin }), 'price_list_all.csv')
+  // r29: without margin access the laptop card had no Export (the header one only ever gave the PO draft): same table CSV the phone menu gives
+  const tableCsv = () => exportCSV(rows.map(r => ({ Product: r.name, Category: r.category, 'Availability %': r.availability != null ? Math.round(r.availability * 100) : '', 'Units in slow variants': r.slowUnits, 'Suggested action': r.action })), 'variant_balance.csv')
   return (
     <>
       <VariantCss />{phone && <style>{CSS}</style>}
@@ -113,7 +115,8 @@ export default function VariantBalanceTab({ d, phone }) {
       <Card title="Products to rebalance" sub={phone ? `${n0(rows.length)} products · click one to see its variants` : `${n0(rows.length)} products · open one to see its variants`} info={INFO2.vbAll}
         ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {!phone && <TableSearch value={q} onChange={setQ} shown={shownRows.length} total={rows.length} label="Search products" />}
-          {margin && rows.length > 0 && <button type="button" className="dp-btn" title="Download the suggested price lists as CSV" onClick={csv}>{phone ? 'Export all price lists' : 'Export'}</button>}</span>}>
+          {margin && rows.length > 0 && <button type="button" className="dp-btn" title="Download the suggested price lists as CSV" onClick={csv}>{phone ? 'Export all price lists' : 'Export'}</button>}
+          {!margin && !phone && rows.length > 0 && <button type="button" className="dp-btn" title="Download this list as CSV" onClick={tableCsv}>Export</button>}</span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownRows.length} total={rows.length} label="Search products" /></div>}
         {phone ? (
           shownRows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{rows.length ? 'No product matches your search.' : 'No product has fast variants out while a same-size variant holds extra stock.'}</div> : (

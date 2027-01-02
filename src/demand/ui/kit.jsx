@@ -18,7 +18,7 @@
 //   fmt helpers: n0, n1, dateShort, inrShort / inrUnit (re-exported).
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { inrShort, inrUnit, pctText } from '../format.js'
+import { inrShort, inrUnit, pctText, fixText } from '../format.js'
 import { COL_INFO, KPI_INFO } from './infoText.js'
 import { shortAction } from '../product.js'
 import { BEST_WINDOWS, BEST_INFO, planningLabel, isDefault, defaultChoice } from '../rateChoice.js'
@@ -560,15 +560,22 @@ export function VirtualRows({ rows, rowH = ROW_H, rowHOf, height = 560, cols, he
 }
 
 // Some item-master names carry a broken character (Men\uFFFDs); show it as an apostrophe / nothing.
-export const cleanName = s => (typeof s === 'string' ? s.replace(/(\p{L})\uFFFD(?=s\b)/gu, "$1'").replace(/\uFFFD/g, '') : s)
+export const cleanName = s => fixText(s)   // r29: also repairs double-encoded names (format.js fixText)
 export function ProductLink({ d, k, children }) { return <button type="button" className="dp-link" onClick={() => d.openProduct(k)}>{cleanName(children)}</button> }
 
 export function Sheet({ open, onClose, title, children, pop = false }) {
+  // r29: Escape closes the sheet / pop-over too (it could only be closed by clicking the backdrop)
+  useEffect(() => {
+    if (!open || !onClose) return undefined
+    const key = e => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [open, onClose])
   if (!open) return null
   return createPortal(
     <>
       <div className="dp-sheet-bg" onClick={onClose} />
-      <div className={`dp dp-sheet phone${pop ? ' dp-pop' : ''}`} role="dialog" aria-label={title}><DpStyle /><h4>{title}</h4>{children}</div>
+      <div className={`dp dp-sheet phone${pop ? ' dp-pop' : ''}`} role="dialog" aria-modal="true" aria-label={title}><DpStyle /><h4>{title}</h4>{children}</div>
     </>, document.body)
 }
 

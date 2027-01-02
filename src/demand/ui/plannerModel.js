@@ -71,6 +71,20 @@ export function supplyDemandRows(list, kind, plan, skuIdx) {
 }
 // Pure helpers for the Order planner table.
 export function effQty(r, edits) { return edits?.[r.sku]?.qty != null ? edits[r.sku].qty : r.orderQty }
+// r29: per-row edits for the laptop planning chip. Custom rates are already counted from the rate choice (they live in choice.custom AND in
+// controls.overrides as method 'custom'), and a reset custom rate leaves an empty {} behind: count only overrides with a real non-custom value.
+const CUSTOM_KEYS = new Set(['customRate', 'customTotal'])
+export function countRateEdits(controls) {
+  const real = o => !!o && Object.entries(o).some(([k, v]) => v != null && !CUSTOM_KEYS.has(k) && !(k === 'method' && v === 'custom'))
+  return Object.values(controls?.overrides || {}).filter(real).length + Object.values(controls?.productOverrides || {}).filter(real).length
+}
+// r29: typed order qty -> whole units. '' = clear the edit (null); '1,200' / '1 200' = 1200; anything else (letters, negative) = undefined (keep the current value).
+export function parseQtyInput(v) {
+  const t = String(v ?? '').replace(/[,\s_]/g, '')
+  if (t === '') return null
+  const n = Number(t)
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined
+}
 export function effCost(r, edits) { const q = effQty(r, edits); return r.unitCost != null ? q * r.unitCost : (q === 0 ? 0 : null) }
 
 // Builds the flat row list (product / variant / warehouse) the table renders.
