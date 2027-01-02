@@ -10,7 +10,7 @@
 //      Undo upload takes the whole upload back (asks first if a row changed after it).
 // Both the new templates (one tab per PI / shipment) and the current sheets (one row per product)
 // are read (parse.js). Nothing is saved until Save.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X, Save, Download, RefreshCw, CheckCircle2, Upload, Undo2, FileSpreadsheet } from "lucide-react";
 import { KINDS, detectKind, CHOICES } from "./schema.js";
 import { readSheet, parseAoa } from "./parse.js";
@@ -32,7 +32,7 @@ const LINE_COLS = {
 const STATUS = {
   fix: { label: "To fix", bg: "#FEF2F2", fg: "#991B1B", bd: "#FCA5A5" },
   check: { label: "To check", bg: "#FFFBEB", fg: "#92400E", bd: "#FDE68A" },
-  update: { label: "Updates a saved", bg: "#EFF6FF", fg: "#1E40AF", bd: "#BFDBFE" },
+  update: { label: "Updates", long: "Updates a saved", bg: "#EFF6FF", fg: "#1E40AF", bd: "#BFDBFE" },
   new: { label: "New", bg: "#F0FDF4", fg: "#166534", bd: "#BBF7D0" },
   same: { label: "No change", bg: "#F9FAFB", fg: "#6B7280", bd: "#E5E7EB" },
 };
@@ -165,7 +165,8 @@ export default function UploadPreview({ file: given, onClose, onSaved }) {
       const c = cleaned.info.get(r.line) ?? { fixes: [], warnings: [], errors: [] };
       const sr = byLine.get(r.line);
       m.get(k).rows.push({ row: r, fixes: c.fixes, errors: [...c.errors, ...(sr?.errors || [])], warnings: [...c.warnings, ...(sr?.warnings || [])],
-        action: sr?.action, changes: (sr?.changes || []).filter((x) => x.field !== "item_key"), stale: sr?.stale, result: sr?.group_result, existing: !!sr?.row_id || ["update", "unchanged"].includes(sr?.action) });
+        action: sr?.action, changes: (sr?.changes || []).filter((x) => x.field !== "item_key"), stale: sr?.stale, result: sr?.group_result, // the check is a trial save, so new rows come back with an id too: go by its verdict
+        existing: ["update", "unchanged"].includes(sr?.action) });
     }
     return [...m.values()].map((g) => {
       const differ = groupFields.filter((f) => new Set(g.rows.map((x) => s(x.row[f.key])).filter(Boolean)).size > 1 && !(groupEdits[g.key] || {})[f.key]).map((f) => f.key);
@@ -245,7 +246,7 @@ export default function UploadPreview({ file: given, onClose, onSaved }) {
                 {cleaned.empty > 0 && <span>· {cleaned.empty} empty rows ignored</span>}
                 {cleaned.skipped.length > 0 && <span>· {cleaned.skipped.length} rows skipped</span>}
                 {cleaned.merged.length > 0 && <span>· {cleaned.merged.length} duplicates merged</span>}
-                {cleaned.legacy && <span style={{ color: "#92400E" }}>· current sheet: first-load rules</span>}
+                {cleaned.legacy && <span style={{ color: "#92400E" }} title="One row per product, as in the team's current sheets">· the team's current sheet format</span>}
               </div>
               {skuC && <SkuSummary counts={skuC} />}
               {parsed.ignored.length > 0 && <div style={banner("warn")}>Ignored: {parsed.ignored.join(", ")}. Shipped, Pending, In transit and Under production are worked out from the shipments.</div>}
@@ -263,7 +264,7 @@ export default function UploadPreview({ file: given, onClose, onSaved }) {
                   ))}
                 </Section>
               )}
-              {cleaned.questions.length > 0 && <Questions questions={cleaned.questions} decide={decide} setDecisions={setDecisions} />}
+              {cleaned.questions.length > 0 && <Questions questions={cleaned.questions} open={open.length} decide={decide} setDecisions={setDecisions} />}
               {open.length > 0 && <div style={banner("warn")}>Answer the {open.length} question{open.length === 1 ? "" : "s"} marked * to check the file.</div>}
               {!result && !busy && !open.length && rows.length > 0 && (
                 <div style={{ margin: "6px 0 10px" }}><button style={primaryBtn} onClick={check}><RefreshCw size={13} /> Check again</button></div>
@@ -272,8 +273,8 @@ export default function UploadPreview({ file: given, onClose, onSaved }) {
               {groups.length > 0 && (
                 <div style={{ display: "flex", gap: 12, flex: 1, minHeight: 360 }}>
                   <div style={{ width: 300, flexShrink: 0, border: `1px solid ${C.border}`, borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 8, borderBottom: `1px solid ${C.border}` }}>
-                      {[["all", `All ${groups.length}`], ...Object.entries(STATUS).filter(([k]) => counts[k]).map(([k, v]) => [k, `${v.label}${k === "update" ? ` ${noun}` : ""} ${counts[k]}`])].map(([k, l]) => (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 8, rowGap: 4, borderBottom: `1px solid ${C.border}` }}>
+                      {[["all", `All ${groups.length}`], ...Object.entries(STATUS).filter(([k]) => counts[k]).map(([k, v]) => [k, `${v.label} ${counts[k]}`])].map(([k, l]) => (
                         <button key={k} onClick={() => setListFilter(k)} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${listFilter === k ? C.accent : C.border}`, background: listFilter === k ? "#EAF1EC" : C.card, color: listFilter === k ? C.accent : C.t2 }}>{l}</button>
                       ))}
                     </div>
@@ -287,7 +288,7 @@ export default function UploadPreview({ file: given, onClose, onSaved }) {
                               <div style={{ fontFamily: "monospace", fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.label}</div>
                               <div style={{ fontSize: 11, color: C.t3 }}>{g.rows.length} product{g.rows.length === 1 ? "" : "s"}{g.result === "draft" ? " · kept as draft" : g.result === "skipped" ? " · not saved" : ""}</div>
                             </span>
-                            <span style={{ fontSize: 10.5, fontWeight: 600, padding: "1px 7px", borderRadius: 999, background: st.bg, color: st.fg, border: `1px solid ${st.bd}`, whiteSpace: "nowrap" }}>{st.label}{g.status === "update" ? ` ${noun}` : ""}</span>
+                            <span style={{ fontSize: 10.5, fontWeight: 600, padding: "1px 7px", borderRadius: 999, background: st.bg, color: st.fg, border: `1px solid ${st.bd}`, whiteSpace: "nowrap" }}>{st.label}</span>
                           </button>
                         );
                       })}
@@ -316,7 +317,7 @@ export default function UploadPreview({ file: given, onClose, onSaved }) {
           )}
           {step === 2 && result && (
             <span style={{ fontSize: 12.5, color: C.t2, marginRight: result.needs_confirm ? 0 : "auto" }}>
-              Save will keep {willSave} {noun}{willSave === 1 ? "" : "s"}{willDraft ? ` · ${willDraft} kept as draft${willDraft === 1 ? "" : "s"} (to fix)` : ""}{willSkip ? ` · ${willSkip} not saved (errors)` : ""}{counts.same ? ` · ${counts.same} unchanged` : ""}
+              {willSave} {noun}{willSave === 1 ? "" : "s"} will be saved{willDraft ? ` · ${willDraft} kept as draft${willDraft === 1 ? "" : "s"} (to fix)` : ""}{willSkip ? ` · ${willSkip} not saved (errors)` : ""}{counts.same ? ` · ${counts.same} unchanged` : ""}
             </span>
           )}
           {step === 2 && groups.some((g) => g.status === "fix") && (
@@ -357,7 +358,7 @@ function GroupDetail({ kind, noun, g, groupFields, labels, master, checked, line
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
         <div style={{ fontSize: 14, fontWeight: 800 }}>{kind === "orders" ? "PI" : "Shipment"} <span style={{ fontFamily: "monospace" }}>{g.label}</span></div>
-        <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: st.bg, color: st.fg, border: `1px solid ${st.bd}` }}>{st.label}{g.status === "update" ? ` ${noun}` : ""}</span>
+        <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: st.bg, color: st.fg, border: `1px solid ${st.bd}` }}>{st.long ? `${st.long} ${noun}` : st.label}</span>
         {checked && <span style={{ fontSize: 12, color: C.t3 }}>{g.result === "draft" ? `Will be kept as a draft (fix the errors, then save the ${noun} again)` : g.result === "skipped" ? "Will not be saved until the errors are fixed" : g.status === "same" ? "Nothing changes" : "Will be saved"}</span>}
       </div>
 
@@ -393,7 +394,6 @@ function GroupDetail({ kind, noun, g, groupFields, labels, master, checked, line
           <thead><tr>
             <th style={th("left", { padding: "7px 8px", position: "static" })}>Row</th>
             {cols.map((k) => <th key={k} style={th("left", { padding: "7px 8px", position: "static" })}>{labels[k] ?? k}</th>)}
-            <th style={th("left", { padding: "7px 8px", position: "static" })}>Check</th>
           </tr></thead>
           <tbody>
             {g.rows.map((x) => {
@@ -401,26 +401,36 @@ function GroupDetail({ kind, noun, g, groupFields, labels, master, checked, line
               const bg = x.errors.length ? "#FEF2F2" : C.card;
               const td = { padding: "3px 6px", borderBottom: "1px solid #F0ECE3", background: bg, verticalAlign: "top" };
               const lineChanges = x.changes.filter((c) => cols.includes(c.field));
+              const notes = [
+                ...x.errors.map((e, i) => <div key={`e${i}`} style={{ color: C.red, fontWeight: 600 }}>{e}</div>),
+                ...lineChanges.map((c, i) => <div key={`c${i}`} style={{ color: "#1E40AF" }}>{labels[c.field] ?? c.field}: {showVal(c.old)} → {showVal(c.new)}</div>),
+                ...(x.stale ? [<div key="st" style={{ color: "#92400E" }}>Changed in the dashboard after the export</div>] : []),
+                ...x.warnings.filter((w) => !/is not in the SKU master$|^No SKU assigned yet$/.test(w) && !QUIET.test(w)).slice(0, 3).map((w, i) => <div key={`w${i}`} style={{ color: "#92400E" }}>{w}</div>),
+                ...(x.fixes.length ? [<div key="fx" style={{ color: C.t3 }} title={x.fixes.map((f) => `${f.field}: ${f.from === "" ? "" : `"${f.from}" → `}${f.to === "" ? "blank" : `"${f.to}"`}${f.note ? ` (${f.note})` : ""}`).join("\n")}>{x.fixes.length} fix{x.fixes.length === 1 ? "" : "es"} made (hover to see)</div>] : []),
+              ];
+              const quiet = x.warnings.filter((w) => QUIET.test(w) && !/is not in the SKU master$|^No SKU assigned yet$/.test(w));
+              const cell = notes.length || quiet.length ? { ...td, borderBottom: "none" } : td;
               return (
-                <tr key={r.line}>
-                  <td style={{ ...td, fontFamily: "monospace", color: C.t3, whiteSpace: "nowrap", paddingTop: 7 }} title={lineLabel(r.line)}>{r.line}</td>
+                <Fragment key={r.line}>
+                <tr>
+                  <td style={{ ...cell, fontFamily: "monospace", color: C.t3, whiteSpace: "nowrap", paddingTop: 7 }} title={lineLabel(r.line)}>{r.line}</td>
                   {cols.map((k) => (
-                    <td key={k} style={td}>
-                      <input aria-label={`${labels[k] ?? k} row ${r.line}`} value={s(r[k])} onChange={(e) => onEditRow(r.line, k, e.target.value)}
-                        style={{ ...input, padding: "3px 5px", width: ["product_description", "remarks", "supplier_name"].includes(k) ? 180 : ["sku", "link_pi_number", "supplier_invoice_no"].includes(k) ? 130 : 80,
+                    <td key={k} style={cell}>
+                      <input aria-label={`${labels[k] ?? k} row ${r.line}`} type={k.endsWith("_date") && (s(r[k]) === "" || /^\d{4}-\d{2}-\d{2}$/.test(s(r[k]))) ? "date" : "text"} value={s(r[k])} onChange={(e) => onEditRow(r.line, k, e.target.value)}
+                        style={{ ...input, padding: "3px 5px", width: ["product_description", "remarks", "supplier_name"].includes(k) ? 180 : ["sku", "link_pi_number", "supplier_invoice_no"].includes(k) || k.endsWith("_date") ? 130 : 80,
                           fontFamily: ["sku", "link_pi_number"].includes(k) ? "monospace" : "inherit", background: lineChanges.some((c) => c.field === k) ? "#FEF3C7" : C.card }} />
                       {k === "sku" && <div style={{ marginTop: 2 }}><SkuBadge value={r.sku} master={master} compact onUse={(v) => onEditRow(r.line, "sku", v)} /></div>}
                     </td>
                   ))}
-                  <td style={{ ...td, minWidth: 220, fontSize: 11.5, paddingTop: 6 }}>
-                    {x.errors.map((e, i) => <div key={`e${i}`} style={{ color: C.red }}>{e}</div>)}
-                    {lineChanges.map((c, i) => <div key={`c${i}`} style={{ color: "#1E40AF" }}>{labels[c.field] ?? c.field}: {showVal(c.old)} → {showVal(c.new)}</div>)}
-                    {x.stale && <div style={{ color: "#92400E" }}>Changed in the dashboard after the export</div>}
-                    {x.warnings.filter((w) => !/is not in the SKU master$|^No SKU assigned yet$/.test(w)).slice(0, 3).map((w, i) => <div key={`w${i}`} style={{ color: QUIET.test(w) ? C.t3 : "#92400E" }}>{w}</div>)}
-                    {x.fixes.length > 0 && <div style={{ color: C.t3 }} title={x.fixes.map((f) => `${f.field}: ${f.from === "" ? "" : `"${f.from}" → `}${f.to === "" ? "blank" : `"${f.to}"`}${f.note ? ` (${f.note})` : ""}`).join("\n")}>{x.fixes.length} fix{x.fixes.length === 1 ? "" : "es"} made (hover)</div>}
-                    {checked && !x.errors.length && x.action === "new" && <div style={{ color: C.green }}>New</div>}
-                  </td>
                 </tr>
+                {(notes.length > 0 || quiet.length > 0) && (
+                  <tr><td style={{ ...td, borderBottom: "1px solid #F0ECE3" }} />
+                    <td colSpan={cols.length} style={{ ...td, paddingTop: 0, paddingBottom: 6, fontSize: 11.5 }}>
+                      {notes}
+                      {quiet.length > 0 && <div style={{ color: C.t3 }}>{quiet.join(" · ")}</div>}
+                    </td></tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>
@@ -453,7 +463,7 @@ function Report({ kind, noun, report, cleaned, undone, onUndo, busy }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         {tiles.map(([k, v]) => (
           <div key={k} style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 10px", minWidth: 100 }}>
-            <div style={{ fontSize: 10.5, color: C.t3, textTransform: "uppercase" }}>{k}</div>
+            <div style={{ fontSize: 11, color: C.t3 }}>{k}</div>
             <div style={{ fontSize: 16, fontWeight: 800, fontFamily: "monospace" }}>{Number(v ?? 0).toLocaleString("en-IN")}</div>
           </div>
         ))}
@@ -504,8 +514,19 @@ function Section({ title, note, children, right }) {
   );
 }
 
-function Questions({ questions, decide, setDecisions }) {
+function Questions({ questions, open, decide, setDecisions }) {
+  const [shown, setShown] = useState(null); // null: open while something is unanswered
   const by = (t) => questions.filter((q) => q.type === t);
+  if (!(shown ?? open > 0)) {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 10, border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 14px", marginBottom: 12, fontSize: 12.5 }}>
+        <CheckCircle2 size={14} style={{ color: C.green }} />
+        <span>{questions.length} question{questions.length === 1 ? "" : "s"} about the file answered</span>
+        <button style={{ ...ghostBtn, padding: "2px 10px", marginLeft: "auto" }} onClick={() => setShown(true)}>Show answers</button>
+      </div>
+    );
+  }
+  const hide = open === 0 && <button style={{ ...ghostBtn, padding: "2px 10px", marginBottom: 8 }} onClick={() => setShown(false)}>Hide answered questions</button>;
   const sup = by("supplier"), dup = by("dup"), drag = by("drag"), swap = by("swap");
   const opt = (q, value, label, onPick) => (
     <label key={String(value)} style={{ display: "inline-flex", alignItems: "center", gap: 5, marginRight: 14, fontSize: 12.5, cursor: "pointer" }}>
@@ -514,11 +535,12 @@ function Questions({ questions, decide, setDecisions }) {
   );
   return (
     <>
+      {hide}
       {sup.length > 0 && (
         <Section title="Same supplier?" note="The two files spell some suppliers differently. Your answer is saved as a spelling of that supplier.">
           {sup.map((q) => (
             <div key={q.id} style={{ padding: "6px 0", borderTop: `1px solid ${C.border}` }}>
-              <div style={{ fontSize: 12.5, marginBottom: 4 }}>{q.text} <span style={{ color: C.red }}>*</span> <span style={{ color: C.t3 }}>rows {q.lines.slice(0, 6).join(", ")}{q.lines.length > 6 ? "…" : ""}</span></div>
+              <div style={{ fontSize: 12.5, marginBottom: 4 }}>{q.text} {q.answer == null && <span style={{ color: C.red }}>*</span>} <span style={{ color: C.t3 }}>rows {q.lines.slice(0, 6).join(", ")}{q.lines.length > 6 ? "…" : ""}</span></div>
               {q.options.map((o) => opt(q, o.value, o.label, () => decide("suppliers", q.key, o.value)))}
             </div>
           ))}
@@ -533,7 +555,7 @@ function Questions({ questions, decide, setDecisions }) {
           <div style={{ maxHeight: 220, overflow: "auto" }}>
             {dup.map((q) => (
               <div key={q.id} style={{ padding: "5px 0", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                <span style={{ fontSize: 12.5, flex: "1 1 360px" }}>{q.text} <span style={{ color: C.red }}>*</span></span>
+                <span style={{ fontSize: 12.5, flex: "1 1 360px" }}>{q.text} {q.answer == null && <span style={{ color: C.red }}>*</span>}</span>
                 {q.options.map((o) => opt(q, o.value, o.label, () => decide("dups", q.group, o.value)))}
               </div>
             ))}
