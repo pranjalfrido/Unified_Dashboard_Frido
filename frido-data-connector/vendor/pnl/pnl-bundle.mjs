@@ -125290,6 +125290,97 @@ function netRevenueOf(d, scName, mobilityNetBySubCat = {}, catName, netScale = 1
   return { gross, excRev, net, units, netUnits, grossUnits, totalReturnRev };
 }
 var estimateCogsPerUnit = (asp) => asp > 0 ? asp * (asp < 5e3 ? 0.4 : 0.5) : 0;
+var OFFLINE_BAD_COGS_SKUS = /* @__PURE__ */ new Set([
+  "FR-ACAWS-BB-W-COM-6",
+  "FR-ACAWS-BP-W-COM-6",
+  "FR-ACAWS-DO-W-COM-6",
+  "FR-ACS-AQB-M-COM-6",
+  "FR-ACS-BLK-M-COM-6",
+  "FR-ACS-LBK-M-COM-6",
+  "FR-ACS-LBR-M-COM-6",
+  "FR-ACS-MUY-M-COM-6",
+  "FR-ACS-OLG-M-COM-6",
+  "FR-ACS-OWH-M-COM-6",
+  "FR-ACSL-CB-M-COM-12",
+  "FR-ACSL-CR-W-COM-6",
+  "FR-ACSL-CW-M-COM-6",
+  "FR-ACSL-MG-M-COM-6",
+  "FR-ACSL-MR-M-COM-6",
+  "FR-ACSL-NB-M-COM-6",
+  "FR-ACSL-W-LC-W-COM-6",
+  "FR-ACSL-W-MR-W-COM-6",
+  "FR-ACSL-W-PP-W-COM-6",
+  "FR-ASWS-CB-W-COM-6",
+  "FR-ASWS-DM-W-COM-6",
+  "FR-ASWS-SC-W-COM-6",
+  "FR-CCASS-CB-M-COM-12",
+  "FR-CCASS-CG-M-COM-12",
+  "FR-CCASS-NB-M-COM-12",
+  "FR-CCASS-OG-M-COM-12",
+  "FR-CCASS-SP-W-COM-12",
+  "FR-CCS-BL-W-COM-6",
+  "FR-CCS-CB-M-COM-6",
+  "FR-CCS-CG-M-COM-6",
+  "FR-CCS-DS-W-COM-6",
+  "FR-CCS-M-BL-COM-6",
+  "FR-PACS-BL-M-COM-6",
+  "FR-PACS-BR-M-COM-6",
+  "FR-WCFS-BF-COM-6",
+  "FR-WCFS-BN-COM-6",
+  "FR-WCFS-CB-COM-6",
+  "FR-WCFS-EG-COM-6",
+  "FR-WCFS-ID-COM-6",
+  "FR-WECFS-CB-COM-6",
+  "FR-WECFS-FG-COM-6",
+  "FR-WECFS-MM-COM-6",
+  "FR-WECFS-NS-COM-6",
+  "FR-WECFS-PM-COM-6",
+  "FR-WECFS-RP-COM-6",
+  "FR-WECFS-SG-COM-6",
+  "FR-CCS-P-W-COM-6",
+  "FR-CCS-T-W-COM-6",
+  "FR-CCS-TU-W-COM-6",
+  "FR-CCSWL-B-M-COM-6",
+  "FR-CCSWL-N-M-COM-6",
+  "FR-CCSWL-O-M-COM-6",
+  "FR-CCS-NB-M-COM-6",
+  "FR-CCS-OG-M-COM-6",
+  "FR-CCS-SP-W-COM-6",
+  "FR-CCS-SP-M-COM-6",
+  "FR-CFS-BLK-M-COM-6",
+  "FR-CFS-BR-M-COM-6",
+  "FR-CCS-M-T-COM-6",
+  "FR-UOVSS-B-M-COM-6",
+  "FR-WACS-DS-COM-12",
+  "FR-WACS-LG-COM-12",
+  "FR-WACS-RG-COM-12",
+  "FR-WACWS-BS-BN-COM-6",
+  "FR-WACWS-BS-MB-COM-6",
+  "FR-WACWS-BS-SC-COM-6",
+  "FR-WACWS-VS-SC-COM-6",
+  "FR-CCASS-SP-M-COM-12",
+  "FR-CCS-M-CNB-COM-6",
+  "FR-CCS-M-OG-COM-6",
+  "FR-CCS-M-SG-COM-6",
+  "FR-CCS-RG-W-COM-6",
+  "FR-MTSCS-CB-COM-6",
+  "FR-MTSCS-CBK-COM-6",
+  "FR-MTSCS-OLG-COM-6",
+  "FR-MTSCS-WBR-COM-6",
+  "FR-WACWS-VS-MC-COM-6",
+  "FR-WCCS-BS-DB-COM-6",
+  "FR-WCCS-BS-IV-COM-6",
+  "FR-WCCS-BS-IW-COM-6",
+  "FR-WCCS-BS-PH-COM-6",
+  "FR-WCCS-BS-SG-COM-6",
+  "FR-WCCS-TL-B-COM-6",
+  "FR-WCCS-TL-DS-COM-6",
+  "FR-WCCS-TL-L-COM-6",
+  "FR-WCCS-TL-P-COM-6",
+  "FR-WCCS-TL-T-COM-6",
+  "FR-WCCS-TL-TU-COM-6"
+]);
+var OFFLINE_BAD_COGS_RATE = 0.6;
 function cogsMonthlyMapOf(rows) {
   const map = {};
   const subCatSums = {};
@@ -125313,7 +125404,8 @@ function cogsMonthlyMapOf(rows) {
   map.__subCategoryAvg = subCategoryAvgOf;
   return map;
 }
-function getCogsPerUnit({ sku, date, cogsMonthlyMap, asp }) {
+function getCogsPerUnit({ sku, date, cogsMonthlyMap, asp, offlineOverride = false }) {
+  if (offlineOverride && OFFLINE_BAD_COGS_SKUS.has(sku)) return asp > 0 ? asp * OFFLINE_BAD_COGS_RATE : 0;
   const month = `${String(date).slice(0, 7)}-01`;
   const entry = cogsMonthlyMap?.[sku]?.[month];
   if (entry && entry.cogs != null) return entry.cogs;
@@ -125322,18 +125414,18 @@ function getCogsPerUnit({ sku, date, cogsMonthlyMap, asp }) {
   if (avgEntry != null) return avgEntry;
   return estimateCogsPerUnit(asp);
 }
-function getCogsForRange({ sku, units, startDate, endDate, cogsMonthlyMap, asp }) {
+function getCogsForRange({ sku, units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride = false }) {
   if (!(units > 0)) return { totalCogs: 0, perUnitBlended: 0 };
   const months = monthsBetween(startDate, endDate);
   if (months.length <= 1) {
-    const rate = getCogsPerUnit({ sku, date: startDate, cogsMonthlyMap, asp });
+    const rate = getCogsPerUnit({ sku, date: startDate, cogsMonthlyMap, asp, offlineOverride });
     return { totalCogs: rate * units, perUnitBlended: rate };
   }
   const totalDays = months.reduce((s, m) => s + m.daysInRange, 0);
   let totalCogs = 0;
   months.forEach((m) => {
     const shareUnits = units * (m.daysInRange / totalDays);
-    const rate = getCogsPerUnit({ sku, date: m.month, cogsMonthlyMap, asp });
+    const rate = getCogsPerUnit({ sku, date: m.month, cogsMonthlyMap, asp, offlineOverride });
     totalCogs += rate * shareUnits;
   });
   return { totalCogs, perUnitBlended: totalCogs / units };
@@ -126312,7 +126404,7 @@ function FlagChips({ ids = [], names = {}, variant = "laptop", max = 2, labels =
 // .pnl-src/src/pnl/financialRows.js
 init_define_import_meta_env();
 var MIN_REV_FOR_RATIOS = 100;
-function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate }) {
+function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, offlineOverride = false }) {
   const mapRow = (d, scName, catName) => netRevenueOf(d, scName, mobilityNetBySubCat, catName, netScale);
   const pctOf4 = (n2, d) => d > 0 ? n2 / d * 100 : 0;
   const pctOfFloored = (n2, d) => d > MIN_REV_FOR_RATIOS ? n2 / d * 100 : 0;
@@ -126327,7 +126419,7 @@ function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBySku, mo
       const rStandard = mapRow(d);
       const r = whitelistNet != null && standardNetTotal > 0 ? { ...rStandard, net: whitelistNet * (rStandard.net / standardNetTotal) } : rStandard;
       const asp = r.units > 0 ? r.gross / r.units : 0;
-      const { perUnitBlended: perUnitCogs } = getCogsForRange({ sku, units: r.units, startDate, endDate, cogsMonthlyMap, asp });
+      const { perUnitBlended: perUnitCogs } = getCogsForRange({ sku, units: r.units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride });
       if (perUnitCogs > 0 || r.netUnits > 0) {
         cogs += perUnitCogs * r.netUnits;
         if (cogsMonthlyMap !== void 0) {
@@ -129555,7 +129647,7 @@ function computeOfflinePartyRows({ partySkuRows, offSndBySku, cogsMonthlyMap, st
   const cogsBySku = /* @__PURE__ */ new Map();
   bySku.forEach((s, sku) => {
     const asp = s.units > 0 ? s.rev / s.units : 0;
-    const { totalCogs } = getCogsForRange({ sku, units: s.units, startDate, endDate, cogsMonthlyMap, asp });
+    const { totalCogs } = getCogsForRange({ sku, units: s.units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride: true });
     cogsBySku.set(sku, { totalCogs, poolPosUnits: s.posUnits });
   });
   const offSubTabOf2 = (sc) => isB2BSub(sc) ? "b2b" : isStockistSub(sc) ? "Stockist" : "misc";
@@ -133368,7 +133460,7 @@ function OfflinePartyTable({ partySkuRows, offSndBySku, cogsMonthlyMap, startDat
     const m = /* @__PURE__ */ new Map();
     bySku.forEach((s, sku) => {
       const asp = s.units > 0 ? s.rev / s.units : 0;
-      const { totalCogs } = getCogsForRange({ sku, units: s.units, startDate, endDate, cogsMonthlyMap, asp });
+      const { totalCogs } = getCogsForRange({ sku, units: s.units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride: true });
       m.set(sku, { totalCogs, poolPosUnits: s.posUnits, poolUnits: s.units });
     });
     return m;
@@ -137960,7 +138052,7 @@ async function loadCogsMonthly(startDate, endDate) {
 
 // .pnl-src/src/pnl/kpiSummary.js
 init_define_import_meta_env();
-function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }) {
+function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters, offlineOverride = false }) {
   if (inProgress) {
     return { net: activeData?.net ?? 0, cogs: null, gm: null, snd: null, cm1: null, spend: null, cm2: null, roas: null, cogsPct: null, gmPct: null, sndPct: null, cm1Pct: null, spendPct: null, cm2Pct: null };
   }
@@ -137992,7 +138084,7 @@ function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdSpendMap
         const netUnits = skR.netUnits;
         const skUnits = skR.units || 0;
         const skAsp = skUnits > 0 ? skR.gross / skUnits : 0;
-        const perUnitCogs = getCogsForRange({ sku, units: skUnits, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp: skAsp }).perUnitBlended;
+        const perUnitCogs = getCogsForRange({ sku, units: skUnits, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp: skAsp, offlineOverride }).perUnitBlended;
         if (perUnitCogs > 0 || netUnits > 0) {
           rowCogs += perUnitCogs * netUnits;
           rowNetCovered += skNet;
@@ -139023,12 +139115,6 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     }).sort((a, b) => a.isBucket - b.isBucket || b.gross - a.gross);
   }, [data, sndRates, cogsMonthlyMap, filters.start, filters.end]);
   const OFFLINE_TRANSPORT_PER_KG = 20;
-  const OFFLINE_PAYMENT_GW_RATE = 0.011;
-  const offlinePaymentGwSubChannels = (sc) => {
-    const isB2B = sc === "Shopify B2B" || sc?.startsWith("Offline_B2B");
-    const isStockist = sc?.startsWith("Stockist");
-    return isB2B || isStockist;
-  };
   const offSndBySku = useMemo17(() => {
     const rows = data?.offline?.skuRows;
     if (!rows?.length || !sndRates) return {};
@@ -139038,20 +139124,17 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     const bySku = {};
     filtered.forEach((row) => {
       if (!row.sku) return;
-      if (!bySku[row.sku]) bySku[row.sku] = { weightGms: 0, units: 0, unitWeightGms: row.unitWeightGms || 0, paymentGw: 0 };
+      if (!bySku[row.sku]) bySku[row.sku] = { weightGms: 0, units: 0, unitWeightGms: row.unitWeightGms || 0 };
       bySku[row.sku].weightGms += row.weightGms || 0;
       bySku[row.sku].units += row.units || 0;
       if (!bySku[row.sku].unitWeightGms && row.unitWeightGms) bySku[row.sku].unitWeightGms = row.unitWeightGms;
-      if (offlinePaymentGwSubChannels(row.subChannel)) {
-        bySku[row.sku].paymentGw += (row.excRev || 0) * OFFLINE_PAYMENT_GW_RATE;
-      }
     });
     const out = {};
-    Object.entries(bySku).forEach(([sku, { weightGms, units, unitWeightGms, paymentGw }]) => {
+    Object.entries(bySku).forEach(([sku, { weightGms, units, unitWeightGms }]) => {
       const transport = weightGms / 1e3 * OFFLINE_TRANSPORT_PER_KG;
       const rate = fulfilmentForWeight(sndRates, unitWeightGms);
       const fulfilment = (rate ? rate.fulfilment : 0) * units;
-      out[sku] = transport + fulfilment + paymentGw;
+      out[sku] = transport + fulfilment;
     });
     return out;
   }, [data, offlineSub, sndRates]);
@@ -140031,7 +140114,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const offlineCm1ByProduct = useMemo17(() => {
     const d = channelData?.offline;
     if (activeTool !== "poApproval" || !d?.subCatData) return null;
-    const { allRows } = buildFinancialRows({ subCatData: d.subCatData, skuData: d.skuData, sndBySku: offSndBySku, netScale: d.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end });
+    const { allRows } = buildFinancialRows({ subCatData: d.subCatData, skuData: d.skuData, sndBySku: offSndBySku, netScale: d.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end, offlineOverride: true });
     return Object.fromEntries(allRows.filter((r) => r.cm1Pct != null).map((r) => [`${r.cat}::${r.sc}`, r.cm1Pct]));
   }, [activeTool, channelData, offSndBySku, cogsMonthlyMap, filters.start, filters.end]);
   const offlineProductGroups = useMemo17(() => {
@@ -140047,7 +140130,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       g.gross += r.rev || 0;
       g.excRev += r.excRev || 0;
       const asp = r.units > 0 ? (r.rev || 0) / r.units : 0;
-      const { perUnitBlended: cogsPerUnit } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp });
+      const { perUnitBlended: cogsPerUnit } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp, offlineOverride: true });
       g.cogsTotal += cogsPerUnit * (r.units || 0);
       const weightGm = offlineSkuWeightGm[r.sku];
       if (weightGm != null) {
@@ -140079,7 +140162,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
   const activeMobilityNetBySubCat = activeTab === "shopify" && (d2cSubCh === "Mobility" || d2cSubCh === "all") ? activeData?.mobilityNetBySubCat || {} : {};
   const activeMobNotListed = newFrame && activeTab === "shopify" && (d2cSubCh === "Mobility" || d2cSubCh === "all") ? mobilityNotListed(data?.shopify) : null;
   const activeNetScale = activeData?.netScale ?? 1;
-  const kpiSummary = useMemo17(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]);
+  const kpiSummary = useMemo17(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters, offlineOverride: activeTab === "offline" }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]);
   const offlinePnl = useMemo17(() => {
     if (activeTab !== "offline" || !offlineCosts || kpiSummary?.cm1 == null) return null;
     if (offlineCosts.noData) return { cm2: null, cm3: null, ebitda: null, cm2Pct: null, cm3Pct: null, ebitdaPct: null, cm2Costs: 0, cm3Costs: 0, ebitdaCosts: 0 };
@@ -140129,14 +140212,13 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
       if (!bySub[sc]) bySub[sc] = { cogs: 0, snd: 0, units: 0 };
       const g = bySub[sc];
       const asp = r.units > 0 ? (r.rev || 0) / r.units : 0;
-      const { perUnitBlended } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp });
+      const { perUnitBlended } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp, offlineOverride: true });
       g.cogs += perUnitBlended * (r.units || 0);
       g.units += r.units || 0;
       const transport = (r.weightGms || 0) / 1e3 * OFFLINE_TRANSPORT_PER_KG;
       const rate = fulfilmentForWeight(sndRates, r.unitWeightGms || 0);
       const fulfilment = (rate ? rate.fulfilment : 0) * (r.units || 0);
-      const paymentGw = offlinePaymentGwSubChannels(sc) ? (r.excRev || 0) * OFFLINE_PAYMENT_GW_RATE : 0;
-      g.snd += transport + fulfilment + paymentGw;
+      g.snd += transport + fulfilment;
     });
     return bySub;
   }, [activeTab, data, cogsMonthlyMap, sndRates, filters.start, filters.end, offCategoryFilter, offSubCategoryFilter, offCategoryFinanceFilter]);
@@ -140179,8 +140261,8 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     };
     return PNL_TABS.filter((t) => t.id !== "all" && channelData[t.id]).map((t) => {
       const cd = channelData[t.id], inp = inputs[t.id] || {};
-      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: cd.mobilityNetBySubCat || {}, activeNetScale: cd.netScale ?? 1, filters });
-      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: cd.mobilityNetBySubCat || {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null;
+      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: cd.mobilityNetBySubCat || {}, activeNetScale: cd.netScale ?? 1, filters, offlineOverride: t.id === "offline" });
+      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: cd.mobilityNetBySubCat || {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end, offlineOverride: t.id === "offline" }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null;
       const salesKey = { shopify: "Shopify", ebo: "EBO", amazon: "Amazon", flipkart: "Flipkart", blinkit: "Blinkit", cred: "CRED", firstcry: "Firstcry", instamart: "Instamart", zepto: "Zepto", myntra: "Myntra", offline: "offline_sales" }[t.id];
       const salesNet = salesKey ? data?.chMap?.[salesKey]?.netRev ?? null : null;
       return {
@@ -140237,7 +140319,7 @@ function PnLPage({ data: dataIn, filters, setFilters, activeTab: activeTabProp, 
     (activeData.dailyPnL || []).forEach((d) => {
       if (byDate[d.date]) Object.assign(byDate[d.date], d);
     });
-    const margins = withMargins ? Object.fromEntries(buildFinancialRows({ subCatData: activeData.subCatData, skuData: activeData.skuData, adSpendMap: activeAdSpendMap || {}, sndBySku: activeSndBySku, mobilityNetBySubCat: activeMobilityNetBySubCat, netScale: activeNetScale, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1, spend: r.spend, cm2: r.cm2 }])) : null;
+    const margins = withMargins ? Object.fromEntries(buildFinancialRows({ subCatData: activeData.subCatData, skuData: activeData.skuData, adSpendMap: activeAdSpendMap || {}, sndBySku: activeSndBySku, mobilityNetBySubCat: activeMobilityNetBySubCat, netScale: activeNetScale, cogsMonthlyMap, startDate: filters.start, endDate: filters.end, offlineOverride: activeTab === "offline" }).allRows.filter((r) => r.cm1 != null).map((r) => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1, spend: r.spend, cm2: r.cm2 }])) : null;
     onSummary({
       kpi: kpiSummary,
       gross: activeData.gross,
