@@ -40,12 +40,19 @@ describe('phone product page', () => {
     expect(page.querySelector('[data-testid="pp-best-all"]').textContent).toMatch(/7d .* · 15d .* · 30d/)
     expect(page.textContent).not.toMatch(/Peak/)
     const why = page.textContent
-    expect(why).toContain(`Why order`); expect(why).toContain('At Best rate')
-    if (page.querySelector('[data-testid="why-mix"]')) {   // r12: product covered in total but the mix is off -> per-SKU table whose orders add up to the headline
-      expect(why).toContain('the mix is off')
-      const orders = [...page.querySelectorAll('[data-testid="why-mix-row"] td:last-child b')].map(b => Number(b.textContent.replace(/,/g, '')))
-      expect(orders.reduce((a, b) => a + b, 0)).toBe(Number(page.querySelector('.dp-pp-t:last-child .v').textContent.replace(/,/g, '')))
-    } else { expect(why).toContain('Safety stock'); expect(why).toContain('Sold while out of stock'); expect(why).toContain('Stock in hand and inbound') }
+    expect(why).toContain('Why order')
+    // r28: calm per-SKU card: one row per SKU, orders add up to the headline, working opens on tap
+    const headline = Number(page.querySelector('.dp-pp-t:last-child .v').textContent.replace(/,/g, ''))
+    const orders = [...page.querySelectorAll('[data-testid="sn-order"]')].map(b => Number(b.textContent.replace(/,/g, '')))
+    expect(orders.length).toBeGreaterThan(0)
+    expect(orders.reduce((a, b) => a + b, 0)).toBe(headline)
+    expect(orders).toEqual([...orders].sort((a, b) => b - a))
+    expect(page.querySelector('[data-testid="sn-sum"]')).toBeTruthy(); expect(page.querySelector('[data-testid="sn-note"]').textContent.length).toBeGreaterThan(5)
+    expect(page.querySelectorAll('[data-testid="sn-work"]').length).toBe(0)
+    act(() => page.querySelector('[data-testid="sn-row"]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(page.querySelectorAll('[data-testid="sn-work"]').length).toBe(1)
+    expect(page.querySelector('[data-testid="sn-seg"]').textContent).toMatch(/Forecast · .*Normal · .*Best/)
+    expect(page.querySelector('[data-testid="sn-work"]').textContent).toContain('Order now')
     expect(page.querySelector('.dp-pp-foot').textContent).toContain('Add to PO draft')
     expect(page.textContent).not.toMatch(/COGS|CM1|CM2|unit cost/i)
   })

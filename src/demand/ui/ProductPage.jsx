@@ -7,16 +7,19 @@ import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, Skel, Sheet, StatusPill, PoAssumedBadge, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
-import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
+import { buildHistorySeries, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
 import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { poNotes } from '../poNote.js'
 import { lastRealVendor } from '../vendor.js'
 import { productGrowthOf } from '../trends.js'
-import { productStatusLine, productOrderLines, productOrderMix, skuActions, mixHeading, mixText } from '../product.js'
+import { productStatusLine, productOrderMix, skuActions, mixText } from '../product.js'
 import { coverText, coverDaysText } from '../plan.js'
 import { INFO2 } from './infoText2.js'
 import { BestHead, CustomRate, bestHeadline, bestAllText } from './rateUi.jsx'
+import SkuNeedCard from './SkuNeedCard.jsx'
+import { skuNeedModel, methodLabel } from '../skuNeed.js'
+import { planSku, withSkuOverride } from '../plan.js'
 
 import { bestWindowOf, resolveSkuRate, defaultChoice, estW } from '../rateChoice.js'
 import { matchSearch, searchActive } from '../search.js'
@@ -132,7 +135,6 @@ export default function ProductPage({ d, p }) {
     [hist, skus])
 
   const status = productStatusLine(p, d.today, dateShort, inrShort)
-  const lines = productOrderLines(p.rows)
   const mix = productOrderMix(p.rows, d.qtyEdits)
   const orderTotal = mix.total
   const inbound = rows.reduce((a, r) => a + (r.openPo || 0), 0)
@@ -151,13 +153,18 @@ export default function ProductPage({ d, p }) {
   const customOn = ch.custom?.product?.[key] != null
   const rc = { now: rateSum('now'), normal: rateSum('normal'), best: bestP ? bestP.rate : bestSkuSum, forecast: rateSum('forecast') }
   const estCount = live.filter(s => estW(s, ch.window)).length
-  const wi = useMemo(() => {
-    if (!d.controls) return null
-    let best = 0, normal = 0
-    for (const r of rows) { const s = skus.find(x => x.sku === r.sku); if (!s) continue; const w = whatIfs(s, d.controls, d.today, r, summary); best += w.best; normal += w.normal }
-    return { best, normal }
+  // Order total if the whole product were planned at each method (the active method = the headline itself).
+  const mt = useMemo(() => {
+    const out = { forecast: 0, normal: 0, best: 0 }
+    if (!d.controls) return out
+    for (const r of rows) { const s = skus.find(x => x.sku === r.sku); if (!s) continue; for (const m of ['forecast', 'normal', 'best']) out[m] += planSku(s, withSkuOverride(d.controls, s.sku, { method: m }), d.today, summary).orderQty }
+    return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, skus, d.controls, d.today])
+  const activeM = customOn ? null : method
+  const mtShown = { forecast: activeM === 'forecast' ? orderTotal : mt.forecast, normal: activeM === 'normal' ? orderTotal : mt.normal, best: activeM === 'best' ? orderTotal : mt.best }
+  const methodsList = [['forecast', 'Forecast'], ['normal', 'Normal'], ['best', `Best ${ch.window}d`]].map(([id, label]) => ({ id, label, total: mtShown[id], on: activeM === id }))
+  const planText = customOn || (method || 'forecast') !== 'forecast' ? methodLabel(ch, customOn ? 'custom' : method) : null
   const pg = productGrowthOf(summary, key, DM.productGrowth)
   const gbProd = { likeForLike: { last30: pg.lfl.last30, lastQuarter: pg.lfl.lastQuarter }, total: { last30: pg.total.last30, lastQuarter: pg.total.lastQuarter } }
   const gbAll = DM.growthBoth(summary)
@@ -175,6 +182,7 @@ export default function ProductPage({ d, p }) {
     m.sort((a, b) => (b.orderQty || 0) - (a.orderQty || 0) || (b.stock || 0) - (a.stock || 0))
     return m
   }, [p.rows, skus])
+  const needModel = useMemo(() => skuNeedModel(skuRows, d.qtyEdits, dateShort), [skuRows, d.qtyEdits])
   const shown = searchActive(q) ? skuRows.filter(r => matchSearch(q, r.sku, r.colour, r.size, p.name, p.category)) : skuRows
   const vis = all || searchActive(q) ? shown : shown.slice(0, SHOW_FIRST)
 
@@ -186,7 +194,6 @@ export default function ProductPage({ d, p }) {
   }
   const po = d.controls?.productOverrides?.[key] || {}
   const setP = (k, v) => d.setProductOverride && d.setProductOverride(key, { [k]: v === '' ? null : Number(v) })
-  const sgn = v => `${v >= 0 ? '+' : '−'} ${n0(Math.abs(v))}`
 
   return createPortal(
     <div className="dp phone dp-pp" role="dialog" aria-label={`${p.name} product page`}>
@@ -228,19 +235,8 @@ export default function ProductPage({ d, p }) {
           </div>
         </section>
 
-        <section className="dp-card" aria-label="Why order">
-          <div className="dp-ct"><div><h3>{mix.mixOff ? mixHeading(mix) : `Why order ${n0(orderTotal)}`}</h3></div><Info text={INFO2.dvOrderMaths} label="About order maths" /></div>
-          {mix.mixOff ? <WhyMix mix={mix} /> : <>
-          <Line label={`Need for ${lines.lt} d lead + ${lines.review} d review (${n1(lines.rate)}/day)`} v={n0(lines.need)} />
-          <Line label="+ Safety stock" v={sgn(lines.safety)} />
-          <Line label="+ Sold while out of stock" v={sgn(lines.backlog)} />
-          <Line label="− Stock in hand and inbound" v={sgn(-lines.avail)} />
-          {Math.abs(lines.round + orderTotal - lines.qty) >= 1 && <Line label="+ Rounded to cartons / floor at 0 / your edits" v={sgn(lines.round + orderTotal - lines.qty)} />}
-          <Line tot label="Order qty" v={n0(orderTotal)} />
-          </>}
-          {wi && <div className="dp-mut" style={{ fontSize: 11.5, marginTop: 6 }}>At Best rate: {n0(wi.best)} · at Normal rate: {n0(wi.normal)}</div>}
-          {msg && <div className="dp-mut" style={{ fontSize: 12, marginTop: 6 }}>{msg}</div>}
-        </section>
+        <SkuNeedCard model={needModel} planText={planText} forecastTotal={mt.forecast} methods={methodsList} onPick={setM} onForecast={() => setM('forecast')} />
+        {msg && <div className="dp-mut" style={{ fontSize: 12, marginTop: -4 }}>{msg}</div>}
 
         <section className="dp-card" aria-label="Vendor and stock">
           <Line short label="Vendor (last PO)" v={vendor || '–'} />
