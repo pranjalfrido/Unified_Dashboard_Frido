@@ -380,7 +380,7 @@ function OfflinePartyTable({ partySkuRows, offSndBySku, cogsMonthlyMap, startDat
     const m = new Map()
     bySku.forEach((s, sku) => {
       const asp = s.units > 0 ? s.rev / s.units : 0
-      const { totalCogs } = getCogsForRange({ sku, units: s.units, startDate, endDate, cogsMonthlyMap, asp })
+      const { totalCogs } = getCogsForRange({ sku, units: s.units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride: true })
       m.set(sku, { totalCogs, poolPosUnits: s.posUnits, poolUnits: s.units })
     })
     return m
