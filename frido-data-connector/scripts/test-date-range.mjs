@@ -527,6 +527,7 @@ const EXPECT = {
   538: "null", 539: "mtd 2026-12-01..2026-12-14",   // 1 Jan 2027 stock family + month start (the 1st-of-month behaviour is pinned in test-agent-fixes)
   540: "null", 541: "null", 542: "null", 543: "null", 544: "null", 545: "null", 546: "null", 547: "null",   // demand planning + product source rows (main #270, 2 Jan 2027):
   548: "null", 549: "null", 550: "null", 551: "null", 552: "null", 553: "null", 554: "null",   // page definitions, no period in the question
+  555: "null", 556: "last_week 2026-12-07..2026-12-13", 557: "last_month 2026-11-01..2026-11-30", 558: "last_month 2026-11-01..2026-11-30", 559: "null", 560: "mtd 2026-12-01..2026-12-14", 561: "mtd 2026-12-01..2026-12-14",   // 2 Jan 2027 agent lift 2 + stale stock + targets rule
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
