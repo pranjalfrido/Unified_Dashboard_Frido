@@ -90,6 +90,8 @@ import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid, salesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
+import { agent2On } from './lib/agent2.js';
+import { revenueDefNote, revenueLabelFix, tidyAnswer, runNaCorrection, correctionFits } from './lib/agent2Answer.js';
 import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp, emptyMonthToDate, monthStartRewrites, monthStartNote, monthStartLead, monthStartAnswer } from './lib/agentFixes.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
 import { wantsProductWindows, productWindowsAnswer, PW_MAX_BYTES } from './lib/productWindows.js';
@@ -1559,6 +1561,8 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       }
       if (agentFixesOn() && shiftNote(intent)) fixNotes.push(shiftNote(intent));
       if (monthStart) fixNotes.push(monthStartNote(monthStart));
+      // NAVAI_AGENT2 cause 5: one revenue definition (gross / net) across the chat unless the person names the other
+      if (agent2On()) { const rn = revenueDefNote(lastUserMsg, messages); if (rn) { fixNotes.push(rn); T.count('agent2_revenue_def_note'); } }
       if (fixNotes.length) { const last = loopMessages[loopMessages.length - 1]; const note = { type: 'text', text: fixNotes.join('\n') }; if (last?.role === 'user') loopMessages = [...loopMessages.slice(0, -1), { ...last, content: Array.isArray(last.content) ? [...last.content, note] : [{ type: 'text', text: String(last.content) }, note] }]; }
       T.mark('before_product_match');
       const { block: matchBlock, computed } = await productMatchBlock(messages, user, clarifyPin);
@@ -2019,6 +2023,23 @@ ${last.content}`;
         }
       }
 
+      // NAVAI_AGENT2: an answer that says a figure is "not available" while quoting a number for it gets ONE correction pass
+      // (no tools), only when it fits the answer's cost cap and time budget; kept only if it has fewer contradictions.
+      if (agent2On() && finalText && !hardStop && !costCapped) {
+        const fits = B.rewriteOk() && correctionFits({ usdSoFar: answerUsd(usageBy), steps: iterations, limits: CL });
+        const nc = await runNaCorrection(finalText, { fits, create: async prompt => {
+          let r = await withDeadline(anthropic.messages.create({ model, max_tokens: 4096, system: systemBlocks, tools, tool_choice: { type: 'none' },
+            messages: [...loopMessages, { role: 'assistant', content: finalText }, { role: 'user', content: prompt }] }).catch(() => null), B.left() - 1500);
+          if (!r || r === TIMED_OUT) return null;
+          addUse(model, r.usage);
+          let t = '';
+          for (const block of r.content) if (block.type === 'text') t = block.text;
+          return t;
+        } });
+        if (nc.claims) T.count(nc.fixed ? 'agent2_na_corrected' : nc.tried ? 'agent2_na_kept' : 'agent2_na_skipped');
+        if (nc.fixed) finalText = nc.text;
+      }
+
       // Final-answer guard (lib/answerGuard.js): raw-rupee values, internal names, separators, filler, the Unverified prefix on page data,
       // a product-match opener when no product was named, extra heading levels and wrong weekday names are fixed in code.
       if (finalText) {
@@ -2057,6 +2078,13 @@ ${last.content}`;
       // item E2: a line written for the model (tool instructions) never reaches the person
       { const si = stripInternal(finalText); if (si !== finalText) { T.count('answer_internal_stripped'); finalText = si; } }
       if (costCapped && finalText) finalText = ensureAskDetails(finalText);
+      // NAVAI_AGENT2 cause 5 (label / flag the revenue definition) + cause 6 (tidy-up; never drops a number, table row or permission line)
+      if (agent2On() && finalText) {
+        const rl = revenueLabelFix(finalText, { question: lastUserMsg, messages, toolTexts });
+        if (rl.fix) { T.count(`agent2_revenue_${rl.fix}`); finalText = rl.text; }
+        const td = tidyAnswer(finalText);
+        if (td.fixes.length) { for (const f of td.fixes) T.count(`agent2_tidy_${f}`); finalText = td.text; }
+      }
 
       // Cost per answer: one line with the model(s) used and the tokens (no question text), and the spend tracker per model.
       for (const [m, u] of Object.entries(usageBy)) await trackUsage({ model: m, inputTokens: u.input, outputTokens: u.output, cacheRead: u.cache_read, cacheWrite: u.cache_write, cacheWrite1h: u.cache_write_1h, user }).catch(() => {});
