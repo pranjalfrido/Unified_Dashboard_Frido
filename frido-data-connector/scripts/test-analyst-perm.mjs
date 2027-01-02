@@ -5,6 +5,8 @@
 // tickets) are refused naming the tab, with no number and no model call — including follow-ups and "why". Then a cache-leak
 // check: an admin asks a "why" first (answer carries ad spend), the restricted user asks the same → no ad number.
 // Offline: a local mock model + dashboard; the daily sales grid is a fixture; no BigQuery / Supabase.
+// fixed clock: the mock series run to 30 Dec 2026; on a real 1st-of-month "this month" has no complete day and one code answer drops
+process.env.PULSE_NOW ||= '2026-12-31T12:00:00Z';
 import http from 'http';
 
 const AD_MARK = 7777777;
