@@ -83,6 +83,10 @@ import { stripInternal } from './lib/internalText.js';
 import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js';
 import { setSchemaRunner, refreshSchema, getSchema, fixColumns, fixFromError, columnsNote, describeRequest, describeText, technicalColumns, allowlistedTables } from './lib/sqlSchema.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
+import { agent2On } from './lib/agent2.js';
+import { whyTotalsPlan } from './lib/agent2Why.js';
+import { returnReasonNote } from './lib/agent2Returns.js';
+import { headlineTotalFix, cogsRouteFor } from './lib/agent2Cogs.js';
 import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
 import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
@@ -1042,6 +1046,9 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     let intentNames = pnlNames();
     if (!intentNames && !flow) { const c = await withDeadline(loadCat().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
     try { intent = flow || isAcknowledgement(lastUserMsg) ? null : pinIntent(parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }), clarifyPin); if (intent && agentFixesOn()) intent = shiftEmptyMonth(intent); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    // cause 4: "actual COGS of <product>" goes to the P&L COGS path only for people who can open the P&L; a Product Cost-only
+    // person keeps today's rate-card answer
+    if (intent && agent2On()) intent = cogsRouteFor(intent, lastUserMsg, { pnl: checkEndpoint(user, 'pnl-data').ok, productCost: checkProductCost(user).ok });
     // NAVAI_AGENT_FIXES: right after a page refusal, a short continuation with no subject of its own ("which products?", "what
     // should we do?") gets the same refusal, never an answer about something else (QA run 1 Jan 2027)
     if (!flow && agentFixesOn()) {
@@ -1268,6 +1275,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       const done = out.status('Reading the COGS rate card');
       try { uc = await withDeadline(unitCostAnswer(intent, lastUserMsg, ucDeps), B.left() - 1500); } catch (e) { T.set('unit_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
       if (uc === TIMED_OUT) uc = null;
+      if (uc?.text && agent2On()) { const ht = headlineTotalFix(uc.text); if (ht.fix) { T.count(`agent2_headline_total_${ht.fix}`); uc = { ...uc, text: ht.text }; } }
       if (uc?.text) {
         const ucTiming = T.finish({ path: 'unit_cost', kind: uc.meta?.kind || null, ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_unit_cost', allowed: !uc.denied, kind: uc.meta?.kind || null, intent: intentLog(intent) });
@@ -1612,16 +1620,28 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('category_totals_prerun'); }
         else T.count('category_totals_not_covered');
       }
+      // cause 3 (NAVAI_AGENT2): "why?" on a total from the previous question — sales totals → period_compare against the equal
+      // previous window; total ad spend → the why engine's ads node below (even with NAVAI_WHY off)
+      const whyTot = agent2On() && !preCompare && !isAcknowledgement(latestQ) ? whyTotalsPlan(latestQ, priorUserTexts, { now: new Date() }) : null;
+      if (whyTot?.kind === 'sales' && checkEndpoint(user, 'bq', { params: {} }).ok && checkEndpoint(user, 'bq', { paths: [whyTot.plan.scope] }).ok) {
+        const doneCmp = out.status('Comparing the two periods');
+        const r = periodCompare(whyTot.plan, { today: istDates().today, ads: mayReadAds(user) });
+        doneCmp();
+        if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('agent2_why_totals_sales'); }
+        else T.count('agent2_why_totals_not_covered');
+      }
+      const whyAds = whyTot?.kind === 'ads' && mayReadAds(user) && !preCompare ? whyTot : null;
       // navai/why (NAVAI_WHY=1): "why did <metric> change" — the metric's driver tree, both periods from the page's own source,
       // the premise check and the metric's analyst checklist, all computed in code (lib/why). The model narrates the findings.
       let whyPre = null;
-      if (whyEnabled() && intent && !preCompare && !isAcknowledgement(latestQ)) {
+      if (((whyEnabled() && intent) || whyAds) && !preCompare && !isAcknowledgement(latestQ)) {
         const doneW = out.status('Working out what drove the change');
         const whyDeps = {
           getSummary: pnlDeps.getSummary, access: pnlDeps.access, today: istDates().today,
           fetch: async (endpoint, params) => { if (!checkEndpoint(user, endpoint, { params }).ok) throw new Error(`no access to ${endpoint}`); return (await fetchEndpoint(endpoint, params)).data; },
         };
-        try { whyPre = await withDeadline(whyPrerun(intent, lastUserMsg, whyDeps), B.left() - 20000); } catch { whyPre = null; T.count('why_error'); }
+        try { whyPre = await withDeadline(whyPrerun(whyAds ? whyAds.intent : intent, whyAds ? whyAds.question : lastUserMsg, whyDeps), B.left() - 20000); } catch { whyPre = null; T.count('why_error'); }
+        if (whyAds && whyPre?.text) T.count('agent2_why_totals_ads');
         doneW();
         if (whyPre === TIMED_OUT) whyPre = null;
         if (whyPre?.text) { toolTexts.push(whyPre.text); T.count(whyPre.meta.kind === 'why' ? 'why_prerun' : 'why_cant_tell'); T.set('why_node', whyPre.meta.node); }
@@ -1635,7 +1655,9 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         if (pnlPre === TIMED_OUT) pnlPre = null;
         if (pnlPre?.text) { toolTexts.push(pnlPre.text); T.count('pnl_compare_prerun'); }
       }
-      const preBlock = [accessNote(user), intentBlock(intent), periodNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
+      const rrNote = agent2On() ? returnReasonNote(latestQ) : null;   // cause 1: which channels have return reasons (no numbers)
+      if (rrNote) T.count('agent2_return_reason_note');
+      const preBlock = [accessNote(user), intentBlock(intent), periodNote, rrNote, whyPre?.text ? `WHY-CHANGE ANALYSIS (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${whyPre.text}` : '', pnlPre?.text ? `P&L PERIOD COMPARE (computed by the connector from the P&L page for this question, like for like: write the answer from it):\n${pnlPre.text}` : '', preCompare ? `${preCompare.text.startsWith('category_totals') ? 'CATEGORY TOTALS' : 'PERIOD COMPARE'} (computed by the connector for this question: write the answer from it; call a tool only for something it does not cover):\n${preCompare.text}` : '', matchBlock].filter(Boolean).join('\n\n');
       if (preBlock && loopMessages.length && loopMessages[loopMessages.length - 1].role === 'user') {
         const last = loopMessages[loopMessages.length - 1];
         last.content = Array.isArray(last.content) ? [{ type: 'text', text: preBlock }, ...last.content] : `${preBlock}
@@ -2061,6 +2083,8 @@ ${last.content}`;
         const cogsNote = [...toolTexts.join('\n').matchAll(/^COGS month used: (.+)$/gm)].map(m => m[1].trim()).at(-1) || null;
         const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: claimWholes(toolTexts), pnlFacts: pnlFacts(toolTexts), cogsNote, unsettled: period.unsettled });
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
+        // cause 4 (NAVAI_AGENT2): the headline figure must equal the table's Total row (fixed to it, or the headline dropped)
+        if (agent2On()) { const ht = headlineTotalFix(finalText); if (ht.fix) { T.count(`agent2_headline_total_${ht.fix}`); finalText = ht.text; } }
         // a compare whose last day is still syncing: headline from the complete, same-weekday days; the day is never a driver
         if (syncCompare && CHANGE_Q.test(lastQuestion)) { const sf = syncFix(finalText, syncCompare, toolTexts); if (sf !== finalText) { T.count('answer_fix_sync_day'); finalText = sf; } }
         // "x% of the change" only when the part fits inside the net change; otherwise % of the previous period (period_compare headline)

@@ -43,6 +43,9 @@ process.env.CONNECTOR_API_KEY = 'golden-connector-key-0123456789';   // test val
 for (const k of ['GCP_SA_KEY', 'GCP_SA_KEY_FILE', 'SUPABASE_DB_URL', 'NAVAI_FAST', 'NAVAI_WHY', 'NAVAI_ROUTER', 'NAVAI_SNAPSHOT_URL']) delete process.env[k];
 process.env.NAVAI_FAST = '1';   // the fast lane on, as live; its snapshot is the fixture below (Sales page: Returns % per channel only)
 
+// NAVAI_AGENT2 answers a non-D2C channel's return reasons in code (which channels have reasons, no numbers: test-agent2-d1);
+// the ad-leak probe then runs on the D2C wording, which still goes to the agent
+const RR = process.env.NAVAI_AGENT2 === '1' ? 'return reasons D2C last month' : 'return reasons Amazon last month';
 // ── the mock model: records every request; on probe questions it first calls a tool the person cannot use ──
 const PROBES = {
   'why did D2C sales drop last week': { name: 'dashboard_api', input: { endpoint: 'bq', params: { start: '2026-12-15', end: '2026-12-21' }, paths: ['*'] }, answer: `D2C sales fell. Ad spend was ₹${AD_MARK.toLocaleString('en-IN')} last week.` },
@@ -52,7 +55,7 @@ const PROBES = {
   'D2C sales last month': { name: 'dashboard_api', input: { endpoint: 'bq', params: { start: '2026-11-01', end: '2026-11-30' }, describe: true } },
   'AOV this month': { name: 'dashboard_api', input: { endpoint: 'customer', params: { start: '2026-12-01', end: '2026-12-25' } }, expect: 'Customer Intelligence' },
   'OOS loss this month': { name: 'dashboard_api', input: { endpoint: 'cogs-monthly', params: {} }, expect: 'P&L (COGS)' },
-  'return reasons Amazon last month': { name: 'dashboard_api', input: { endpoint: 'bq', params: { start: '2026-11-01', end: '2026-11-30' }, paths: ['ads.totals'] }, expect: 'Ads (or Overview → Ads, or P&L)' },
+  [RR]: { name: 'dashboard_api', input: { endpoint: 'bq', params: { start: '2026-11-01', end: '2026-11-30' }, paths: ['ads.totals'] }, expect: 'Ads (or Overview → Ads, or P&L)' },
 };
 const calls = [];
 const textOf = c => (typeof c === 'string' ? c : (c || []).map(b => (b.type === 'text' ? b.text : b.type === 'tool_result' ? (typeof b.content === 'string' ? b.content : (b.content || []).map(x => x.text || '').join('')) : '')).join('\n'));
@@ -92,7 +95,7 @@ const P = 'P&L → Channel-wise P&L', ADS = 'Ads (or Overview → Ads, or P&L)',
 const SET = [
   ['D2C sales last month', null, null], ['Amazon gross revenue this month', null, null], ['orders yesterday', null, null], ['AOV this month', null, null],
   ['net revenue Flipkart last month', null, null], ['stock of knee cap', null, null], ['DOI of posture corrector', null, null], ['critical and low SKUs', null, null],
-  ['OOS loss this month', null, null], ['sales allocation for BLR', null, null], ['returns % D2C last month', null, null], ['return reasons Amazon last month', null, null],
+  ['OOS loss this month', null, null], ['sales allocation for BLR', null, null], ['returns % D2C last month', null, null], [RR, null, null],
   ['why did D2C sales drop last week', null, null], ['how is D2C doing this month', null, null], ['compare Amazon sales this month vs last month', null, null], ['top D2C products by sales last month', null, null],
   ['CM2 of D2C last month', null, P], ['and CM2?', 'D2C sales last month', P], ['why did margin drop last month', null, P], ['COGS of slippers last month', null, 'P&L'],
   ['gross margin Amazon this month', null, P], ['D2C P&L for November', null, P], ['SnD % for Flipkart last month', null, P], ['purchase cost of insoles by vendor', null, PC],
