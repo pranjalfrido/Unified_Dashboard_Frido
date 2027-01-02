@@ -145,12 +145,10 @@ export function statusOf(c, rules = RULES) {
   return 'OK'
 }
 
-// r23 chip trim. A SKU with a live PO line that was left out (poLeftOut) gets the red chip only when that line could change a decision:
-//  (a) the SKU has an order at the active plan (orderQty > 0), or (b) it is Critical / Watch (the same SKU-level buckets as the Critical & watch tab:
-//  Critical, Overdue, Order now, Order soon, Watch), or (c) the left-out pieces would cover >= CHIP_MIN_DAYS of demand. Left-out pieces per line = the larger
-//  of cartons x pack and the typed pieces (the line was left out because that reading looked too big, so the larger reading is the one that matters);
-//  demand = max(Normal, Forecast) from the payload rates (not the active rate, so the flag does not flip with the rate choice).
-export const CHIP_MIN_DAYS = 30
+// r24 chip rule (r23 trim, 30-day test dropped). A SKU with a live PO line that was left out (poLeftOut) gets the red chip only when that line could
+//  change a decision: (a) the SKU has an order at the active plan (orderQty > 0), or (b) it is Critical / Watch (the same SKU-level buckets as the
+//  Critical & watch tab: Critical, Overdue, Order now, Order soon, Watch). Every other left-out line stays in the buyer export and as a note on the product page.
+//  poLeftOutPieces / poLeftOutDays (left-out pieces = larger of cartons x pack and typed pieces; days against max(Normal, Forecast)) are kept as information only.
 export const CHIP_STATUSES = ['Critical', 'Overdue', 'Order now', 'Order soon', 'Watch']
 export function leftOutInfo(sku) {
   const lines = (sku.poAssumedLines || []).filter(l => l && !l.counted)
@@ -160,7 +158,7 @@ export function leftOutInfo(sku) {
   return { poLeftOut: !!(sku.poLeftOut ?? sku.poAssumed), poLeftOutN: n, poLeftOutPieces: pieces, poLeftOutDays: dem > 0 ? pieces / dem : pieces > 0 ? Infinity : 0 }
 }
 export function chipDecision(r) {
-  return r.orderQty > 0 || CHIP_STATUSES.includes(r.status) || r.poLeftOutDays >= CHIP_MIN_DAYS
+  return r.orderQty > 0 || CHIP_STATUSES.includes(r.status)
 }
 
 const memo = new WeakMap()
