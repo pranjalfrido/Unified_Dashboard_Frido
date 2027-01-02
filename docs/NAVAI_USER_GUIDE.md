@@ -4,6 +4,17 @@ NavAI answers questions about Frido's business from the same data as the Navigat
 **Ask** page or on **WhatsApp**. It answers only from the tabs you can open on the dashboard, so two people can get different
 answers to the same question.
 
+**One NavAI permission.** If you have NavAI, you have all of it: asking, follow-ups, analysis, Excel, charts and attaching files.
+Which numbers you get is decided only by your dashboard tabs (and, for admins, the admin role):
+
+| Feature | Who |
+| --- | --- |
+| Questions, follow-ups, analysis, Excel, charts | everyone with NavAI, for the tabs they have |
+| Attaching files (images, PDF, Excel/CSV, Word) | everyone with NavAI. A file never unlocks data: NavAI still answers only from your tabs |
+| Finding a customer from a complaint (escalation finder) | people with the Customer Support tab, and admins |
+| Net revenue targets | people with any P&L tab, and admins |
+| Custom queries beyond the dashboard pages | admins only. Everyone else gets answers from the dashboard's own numbers |
+
 ## How to ask
 
 - **Ask in plain words.** "D2C sales yesterday", "Amazon gross revenue this month", "stock of posture corrector". English,
@@ -53,7 +64,7 @@ answers to the same question.
 
 ## How CS finds a customer from a complaint (escalation finder)
 
-For a social post or complaint with no order id (admins, and people with the **cs:escalation** permission; switched on by the team):
+For a social post or complaint with no order id (admins, and people with the **Customer Support** tab):
 
 - Paste it after **"find this customer:"** (or "who is this customer", "isko dhundo", "escalation:"). Keep the customer's name as it
   appears in the post, and anything else it says: product, courier, city, COD / prepaid, the post date and "4 days" style delays.

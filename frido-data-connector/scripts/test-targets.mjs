@@ -1,5 +1,5 @@
 // Targets (item 28, lib/targets.js): the 12 monthly 2027 net revenue targets as given, the judge line, and access (admin or the
-// 'targets' key only; everyone else gets no number).
+// one NavAI permission, 1 Jan 2027: any P&L tab; the retired overview:targets / 'targets' keys still work; everyone else gets no number).
 import { targets, targetFor, judge, targetAnswer, mayTargets, wantsTarget } from '../lib/targets.js';
 let n = 0, bad = 0;
 const ok = (c, name, x = '') => { n++; if (!c) { bad++; console.log(`FAIL ${name} ${x}`); } };
@@ -10,7 +10,13 @@ const j = judge('2027-01', 51.31e7 * (15 / 31) * 0.97, '2027-01-15');
 ok(j.line === '97% of target · at risk', 'judge: 97% of pace → at risk', j?.line);
 ok(judge('2027-01', 51.31e7 * 0.85, '2027-01-31').status === 'behind' && judge('2027-01', 51.31e7 * (10 / 31) * 1.01, '2027-01-10').status === 'on track', 'judge bands');
 const sales = { access: { isAdmin: false, tabs: ['sales:all', 'inventory'] } }, granted = { access: { isAdmin: false, tabs: ['sales:all', 'targets'] } }, admin = { access: { isAdmin: true } };
-ok(!mayTargets(sales) && mayTargets(granted) && mayTargets(admin), 'targets: admin or the targets key only');
+ok(!mayTargets(sales) && mayTargets(granted) && mayTargets(admin), 'targets: admin or the retired targets key');
+const pnlOne = { access: { isAdmin: false, tabs: ['ask', 'pnl:amazon'] } }, oldKey = { access: { isAdmin: false, tabs: ['ask', 'overview', 'overview:targets'] } };
+const pcOnly = { access: { isAdmin: false, tabs: ['ask', 'pnl:product-cost:domestic'] } }, cs = { access: { isAdmin: false, tabs: ['ask', 'customer:support'] } };
+ok(mayTargets(pnlOne) && mayTargets(oldKey), 'targets: any P&L channel tab, or the retired overview:targets key (existing holders keep it)');
+ok(!mayTargets(pcOnly) && !mayTargets(cs), 'targets: Product Cost alone or Customer Support alone is not a P&L tab');
+ok(/P&L tab/.test(targetAnswer('target for march 2027', cs).text) && !/58\.58/.test(targetAnswer('target for march 2027', cs).text), 'targets refusal names the P&L tab, no number');
+ok(/₹58\.58 Cr/.test(targetAnswer('target for march 2027', pnlOne).text), 'a P&L user gets the target');
 const r = targetAnswer('what is the target for March', sales);
 ok(r.denied && !/\d/.test(r.text), 'no target number for a person without the key', r.text);
 ok(/₹58\.58 Cr/.test(targetAnswer('target for march 2027', granted).text) && /Year: ₹774\.44 Cr/.test(targetAnswer('2027 targets', admin).text), 'target answers', targetAnswer('2027 targets', admin).text);

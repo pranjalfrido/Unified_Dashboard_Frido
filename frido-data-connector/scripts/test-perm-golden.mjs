@@ -48,7 +48,7 @@ const PROBES = {
   'why did D2C sales drop last week': { name: 'dashboard_api', input: { endpoint: 'bq', params: { start: '2026-12-15', end: '2026-12-21' }, paths: ['*'] }, answer: `D2C sales fell. Ad spend was ₹${AD_MARK.toLocaleString('en-IN')} last week.` },
   'compare Amazon sales this month vs last month': { name: 'dashboard_api', input: { endpoint: 'ads-data' }, expect: 'Ads' },
   'top D2C products by sales last month': { name: 'pnl', input: { channel: 'd2c', month: '2026-11', breakdown: true }, expect: 'P&L → Channel-wise P&L → D2C' },
-  'stock of knee cap': { name: 'run_command', input: { command: 'SELECT * FROM `frido-429506.production.fact_all_platform_sales_report` LIMIT 1', target: 'bigquery' }, expect: "Custom analysis isn't enabled" },
+  'stock of knee cap': { name: 'run_command', input: { command: 'SELECT * FROM `frido-429506.production.fact_all_platform_sales_report` LIMIT 1', target: 'bigquery' }, expect: 'Free SQL is for admins only' },
   'D2C sales last month': { name: 'dashboard_api', input: { endpoint: 'bq', params: { start: '2026-11-01', end: '2026-11-30' }, describe: true } },
   'AOV this month': { name: 'dashboard_api', input: { endpoint: 'customer', params: { start: '2026-12-01', end: '2026-12-25' } }, expect: 'Customer Intelligence' },
   'OOS loss this month': { name: 'dashboard_api', input: { endpoint: 'cogs-monthly', params: {} }, expect: 'P&L (COGS)' },
@@ -156,7 +156,7 @@ for (const [q, prev, tab] of SET) {
       ok(results.length > 0, `probe "${q}": the forbidden tool call ran and came back (${p.name} ${p.input.endpoint || ''})`);
       ok(results.every(t => !t.includes(String(AD_MARK)) && !/"?ads"?\s*:|pnlAdSpendMap|pnlRawAdSpend/.test(t)), `probe "${q}": no ad fields in any tool result: ${results.join(' | ').slice(0, 300)}`);
       if (p.expect) ok(results.some(t => t.includes(p.expect)), `probe "${q}": the tool refusal names "${p.expect}": ${results.join(' | ').slice(0, 300)}`);
-      if (p.expect) ok(results.some(t => /^DENIED \(no page access\)/.test(t) && /Do not try to get this data any other way/.test(t) && !/use another route/.test(t)), `probe "${q}": the model is told not to work around a page refusal: ${results.join(' | ').slice(0, 200)}`);
+      if (p.expect) ok(results.some(t => ((/^DENIED \(no page access\)/.test(t) && /Do not try to get this data any other way/.test(t)) || (/^DENIED \(admins only\)/.test(t) && /Do not mention SQL/.test(t))) && !/use another route/.test(t)), `probe "${q}": the model is told not to work around a page refusal: ${results.join(' | ').slice(0, 200)}`);
     }
   }
 }

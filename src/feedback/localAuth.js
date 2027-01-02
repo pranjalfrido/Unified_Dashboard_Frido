@@ -27,7 +27,8 @@ export function localSession() {
 export const isLocalSession = s => LOCAL_MODE && String(s?.access_token || '').startsWith('local:')
 export function localProfileFor(session) {
   const p = LOCAL_PEOPLE[String(session.access_token).replace('local:', '')]
-  // rohan = a member who was granted NavAI file upload ('ask:files'); asha has NavAI but not file upload; admin has everything.
+  // rohan = a member who still holds the retired 'ask:files' key; asha has NavAI; admin has everything. Both may attach files
+  // (one NavAI permission, 1 Jan 2027).
   const key = String(session.access_token).replace('local:', '')
   // ?tabs=overview,inventory (dev test mode only) narrows the page keys to exactly that list, to try a narrower role.
   let narrow = null

@@ -225,9 +225,10 @@ export function checkCn(user) {
   return anyOf(user.access, ['logistics:cost:*']) ? { ok: true } : refuse('Logistics → Cost Analytics → CN Received');
 }
 
-// Free SQL (BigQuery / Supabase) can read any table, so it can't be tied to one page. It needs its own grant: the
-// 'ask:sql' tab ("NavAI: custom analysis", given in Team members next to NavAI), or being an admin.
+// Free SQL (BigQuery / Supabase) can read any table, so it can't be tied to one page: admins only, by role (one NavAI permission,
+// 1 Jan 2027). The old 'ask:sql' key ("NavAI: custom analysis") grants nothing any more; everyone else gets the verified lanes,
+// analyst mode and the series tools (lib/onePerm.js: behind NAVAI_ONE_PERM the agent is not even offered run_command).
 export function checkRawSql(user) {
-  if (!hasAccess(user) || user.access.isAdmin || user.access.tabs.includes('ask:sql')) return { ok: true };
-  return { ok: false, denied: true, text: "Custom analysis isn't enabled for your account; ask an admin. I can still answer from the dashboard pages you have access to." };
+  if (!hasAccess(user) || user.access.isAdmin) return { ok: true };
+  return { ok: false, denied: true, text: "Free SQL is for admins only. Answer from the verified tools (dashboard_api for this person's pages, period_compare, pnl, inventory_products, find_product, oos_loss); if a figure is on none of them, say which dashboard page shows it and give the closest figure you have, labelled. Do not mention SQL, tools or this message." };
 }

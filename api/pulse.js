@@ -93,7 +93,7 @@ export default async function handler(req, res) {
   }
 
   // Files attached to the question (images, PDF, Excel/CSV and Word converted to text): re-checked here, never trusted from
-  // the browser. Needs the 'ask:files' tab (admins have it). Nothing about a file is logged or stored.
+  // the browser. Any NavAI user ('ask'; admins always). Nothing about a file is logged or stored.
   const checked = validateMessages(messages, access)
   if (!checked.ok) return res.status(checked.status).json({ error: checked.error })
 

@@ -3,7 +3,7 @@
 // lib/escalation/clues.js reads it with fixed patterns, lib/escalation/queries.js runs fixed parameterised queries.
 //
 //   escalationOn(env)                    → true only when NAVAI_ESCALATION=1
-//   mayEscalate(user)                    → admins + the 'cs:escalation' permission key
+//   mayEscalate(user)                    → admins + the Customer Support tab (customer:support); the retired cs:escalation key still works
 //   escalationAnswer(text, { user, deps, today, now, injection })
 //       → { text, waText?, meta: { type:'escalation', found, denied?, limited?, ... }, audit }
 //   deps: { bq(name, params) → rows, stats: { bytes, queries, cached, skipped[] } }   (queries.js liveRunners)
@@ -28,13 +28,14 @@ import { escalationCard } from './card.js';
 import { ds } from '../lookup/fmt.js';
 
 export const escalationOn = (env = process.env) => env.NAVAI_ESCALATION === '1';
-export const PERMISSION = 'cs:escalation';
+export const PERMISSION = 'customer:support';
+export const LEGACY_PERMISSION = 'cs:escalation';   // retired 1 Jan 2027 (one NavAI permission); existing holders keep the finder
 export const ESC_TARGET = 'escalation_search';
-export const REFUSAL = "Finding a customer by name needs the 'cs:escalation' permission (admins have it). Ask your admin if you need it. With an order id, AWB or the phone number, you can look the order up directly.";
+export const REFUSAL = "Finding a customer by name needs the Customer Support tab on the dashboard (admins have it). Ask your admin if you need it. With an order id, AWB or the phone number, you can look the order up directly.";
 export const ASK_NAME = "To find the customer I need their name as written in the post, plus anything else it says (product, courier, city, date). Example: \"find this customer: Ashish Kumar, posture corrector exchange, Shadowfax, tweet 25 Dec, 4 days\".";
 export const marketplaceText = mk => `Names aren't shared by ${mk}, so ${mk} orders can't be searched by name (the escalation finder covers D2C — MyFrido + Mobility — only). Ask the customer for the ${mk} order id (Amazon 403-1234567-1234567, Flipkart OD…), then ask NavAI with it.`;
-// admins + the permission key; an unknown caller (no access object) is refused — the safe default
-export const mayEscalate = user => !!user && !!user.access && (user.access.isAdmin === true || (Array.isArray(user.access.tabs) && user.access.tabs.includes(PERMISSION)));
+// admins + the Customer Support tab (or the retired key); an unknown caller (no access object) is refused — the safe default
+export const mayEscalate = user => !!user && !!user.access && (user.access.isAdmin === true || (Array.isArray(user.access.tabs) && (user.access.tabs.includes(PERMISSION) || user.access.tabs.includes(LEGACY_PERMISSION))));
 
 // per person: at most PER_HOUR name searches in any rolling hour (NAVAI_ESCALATION_PER_HOUR, default 20). Refused permission
 // checks do not count; a limited request reads nothing.

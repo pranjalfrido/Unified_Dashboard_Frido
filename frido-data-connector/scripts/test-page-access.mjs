@@ -40,8 +40,10 @@ const rows = [
   ['OOS without inventory tab', checkOos(u(false, ['inventory:sales'])).ok, false],
   ['raw SQL: non-admin with only ask', checkRawSql(u(false, ['ask'])).ok, false],
   ['raw SQL: non-admin with ask + sales tabs, no ask:sql', checkRawSql(u(false, ['ask', 'sales:all'])).ok, false],
-  ['raw SQL: non-admin with ask + ask:sql', checkRawSql(u(false, ['ask', 'ask:sql'])).ok, true],
-  ['raw SQL: refusal text is the polite message', /Custom analysis isn't enabled for your account; ask an admin/.test(checkRawSql(u(false, ['ask'])).text), true],
+  // one NavAI permission (1 Jan 2027): free SQL is admins only, by role; the retired ask:sql key grants nothing
+  ['raw SQL: non-admin with ask + retired ask:sql', checkRawSql(u(false, ['ask', 'ask:sql'])).ok, false],
+  ['raw SQL: admin', checkRawSql(u(true, [])).ok, true],
+  ['raw SQL: refusal text is the polite message', /^Free SQL is for admins only\. Answer from the verified tools/.test(checkRawSql(u(false, ['ask'])).text), true],
   ['ask:sql does not open any page', checkEndpoint(u(false, ['ask', 'ask:sql']), 'bq', {}).ok, false],
   // Overview section keys (21 Dec 2026)
   ['overview-only user: bq without ad paths', checkEndpoint(u(false, ['overview']), 'bq', { paths: ['chMap'] }).ok, true],

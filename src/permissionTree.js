@@ -12,9 +12,6 @@ export const PERMISSION_TREE = [
       { key: 'overview:customers', label: 'Overview: Customers' },
       { key: 'overview:inventory', label: 'Overview: Inventory snapshot' },
       { key: 'overview:logistics', label: 'Overview: Logistics' },
-      // Net revenue target card, Target plan page, target alerts (src/targets/targetAccess.js). Works together with the Sales section.
-      // Never granted by "Select all" (BULK_EXCLUDED_KEYS): it is ticked on purpose. Admins always have it.
-      { key: 'overview:targets',   label: 'Targets', isNew: true, hint: 'Net revenue target card, Target plan page, target alerts' },
     ],
   },
   {
@@ -142,14 +139,10 @@ export const PERMISSION_TREE = [
   },
   {
     key: 'ask', label: 'NavAI', isGroup: true, children: [
+      // ONE NavAI permission (1 Jan 2027): every NavAI feature for everyone who has it. What data NavAI shows is decided only by
+      // the person's dashboard tabs (and the admin role): custom SQL = admins only (by role), escalation finder = Customer Support
+      // tab or admin, targets = any P&L tab or admin, file upload = any NavAI user (a file never unlocks data).
       { key: 'ask',     label: 'NavAI' },
-      // Only meaningful together with 'ask': lets NavAI run custom queries (SQL) beyond the pages the person can open.
-      { key: 'ask:sql', label: 'NavAI: custom analysis' },
-      // Only meaningful together with 'ask': lets the person attach files (images, PDF, Excel/CSV, Word) to a question.
-      { key: 'ask:files', label: 'NavAI: file upload' },
-      // Only meaningful together with 'ask': NavAI's escalation finder — find a D2C customer's order from a pasted complaint /
-      // social post by name (frido-data-connector lib/escalation, switch NAVAI_ESCALATION). Admins have it without the key.
-      { key: 'cs:escalation', label: 'NavAI: find a customer from a complaint' },
     ],
   },
   // Admins always have this. Grant it to a non-admin to let them see the Usage Analytics tab
@@ -203,4 +196,10 @@ export function getAllLeafKeys(node) {
 export const INVENTORY_HEALTH_KEYS = ['inventory', 'inventory:detail']
 
 // Keys that the group "Select all" / "Remove all" buttons leave alone: they are ticked (or unticked) one by one.
-export const BULK_EXCLUDED_KEYS = ['overview:targets']
+export const BULK_EXCLUDED_KEYS = []
+
+// Keys no longer shown in Team members (1 Jan 2027, one NavAI permission). Rows that still hold them keep working while people
+// move over: overview:targets (and the connector's old 'targets') still opens Targets, cs:escalation still opens the escalation
+// finder; ask:files and ask:sql grant nothing extra any more (file upload comes with 'ask'; custom SQL is admins only).
+// Saving a member in Team members never adds these and never removes them (api/auth-admin.js setTabs).
+export const RETIRED_KEYS = ['ask:sql', 'ask:files', 'cs:escalation', 'overview:targets']

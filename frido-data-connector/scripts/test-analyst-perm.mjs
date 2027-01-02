@@ -125,7 +125,7 @@ ok(/Myntra slowed/.test(why.text) && /Ads access would show if ad spend changed/
 const how = await chatInProcess({ user, access, messages: [{ role: 'user', content: 'why did Myntra slow in Nov' }, { role: 'assistant', content: 'x' }, { role: 'user', content: 'how did you calculate this?' }] });
 ok(/why did Myntra slow in Nov/.test(how.text) && /period vs the month before/.test(how.text) && /Source: Sales/.test(how.text) && !/₹\s?\d/.test(how.text), `"how did you calculate this?" explains the last answer, no numbers: ${String(how.text).slice(0, 300)}`);
 const tg = await chatInProcess({ user, access, messages: [{ role: 'user', content: 'what is the target for March 2027?' }] });
-ok(/targets' permission/.test(tg.text) && !/58\.58/.test(tg.text), `targets refused for a person without the key: ${tg.text}`);
+ok(/P&L tab/.test(tg.text) && !/58\.58/.test(tg.text), `targets refused for a person without the key: ${tg.text}`);
 const tgA = await chatInProcess({ user: { ...user, email: 'admin.user@myfrido.com' }, access: { isAdmin: true, tabs: [] }, messages: [{ role: 'user', content: 'what is the target for March 2027?' }] });
 ok(/₹58\.58 Cr/.test(tgA.text), `admin sees the March 2027 target: ${tgA.text}`);
 

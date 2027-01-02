@@ -34,9 +34,11 @@ describe('/api/targets', () => {
     expect(f.notes).toMatch(/netRevenueCalc/)
     expect(existsSync(new URL('../public/net_revenue_2027.json', import.meta.url))).toBe(false)
   })
-  it('the permission map ties the route to overview:targets', () => {
+  it('the permission map ties the route to P&L tabs (and the retired overview:targets key)', () => {
     const { specs } = requirementFor('/api/targets')
-    expect(specs).toEqual(['overview:targets'])
+    expect(specs).toEqual(['pnl-channel', 'overview:targets'])
+    expect(isAllowed(specs, { admin: false, tabs: ['pnl:myntra'] })).toBe(true)
+    expect(isAllowed(specs, { admin: false, tabs: ['pnl:product-cost:domestic'] })).toBe(false)
     expect(isAllowed(specs, { admin: false, tabs: ['overview', 'overview:sales'] })).toBe(false)
     expect(isAllowed(specs, { admin: false, tabs: ['overview:targets'] })).toBe(true)
     expect(isAllowed(specs, { admin: true, tabs: [] })).toBe(true)

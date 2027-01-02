@@ -2,7 +2,8 @@
 //   1. VITE_FEEDBACK_LOCAL=1 VITE_SUPABASE_URL=https://placeholder.invalid VITE_SUPABASE_ANON_KEY=x \
 //        npx vite --config <copy of vite.config.js without server.proxy> --port 5199 --strictPort --host 127.0.0.1
 //   2. node scripts/navai-files-voice-browser-check.mjs [outDir]
-// Test people (src/feedback/localAuth.js): admin (everything), asha (NavAI, no file upload), rohan (NavAI + 'ask:files').
+// Test people (src/feedback/localAuth.js): admin (everything), asha (NavAI), rohan (NavAI + the retired 'ask:files' key). Since the
+// one NavAI permission (1 Jan 2027) both may attach files.
 // /api/pulse is answered by the test itself, which records what the browser sent. The microphone is a stand-in object that
 // follows the Web Speech API (the real browser engine cannot be driven by a test); "unsupported browser" is tested by removing it.
 import { chromium, webkit } from 'playwright'
@@ -237,7 +238,7 @@ for (const vp of VIEWPORTS.filter(v => !process.env.ONLY || v.id.includes(proces
   // ── Files: permission ──
   {
     const { browser, page } = await session(vp, 'asha', SPEECH)
-    ok(`${tag} member without ask:files: no paperclip`, (await page.getByRole('button', { name: 'Upload or add files' }).count()) === 0 && (await page.locator('[data-testid^=nx-file-input],[data-testid^=nx-input-]').count()) === 0)
+    ok(`${tag} NavAI member (no separate file key, one NavAI permission): sees the paperclip`, (await page.getByRole('button', { name: 'Upload or add files' }).count()) === 1)
     ok(`${tag} ...the mic is still there (laptop) / absent (phone)`, (await page.locator('.nx-mic').count()) === (vp.phone ? 0 : 1))
     await browser.close()
   }
