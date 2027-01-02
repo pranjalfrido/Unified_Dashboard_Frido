@@ -13,7 +13,7 @@ const KEYWORDS = {
   logistics: /logistic|courier|delhivery|blue ?dart|ekart|shadowfax|xpress|shipment|shipping|awb|delivery|delivered|tat\b|edd\b|pickup|pick-up|stuck|ndr|zone|clickpost|\bcn\b|credit note|freight|weight|dispute|lost|damage|sla\b|ageing|aging|ftl|ptl|3pl|invoice|fasr|rasr|z.?rto|zero.?attempt|\bofd\b|out.for.delivery|attempt|\bs2d\b|\bo2d\b|\bs2a\b|in.?transit|processing time|fulfil+ment|\brvp\b|non.?delivery|first.attempt|re.?attempt/i,
   inventory: /inventor|liquidat|slow.?moving|high.?doi|push for sale|excess|cover days|days of cover|stock|doi\b|warehouse|facility|inward|grn\b|dead|excess|critical|cogs|value at cost|units|allocation|transfer|dark store|dc\b|fulfil/i,
   oos: /\boos\b|out.of.stock|stock.?out|avg.?daily|average daily|daily sale|run.?rate|loss of sales|days out/i,
-  plan: /\bplan|reorder|replenish|how much to (order|transfer)|forecast|days of cover|cover for|demand|yoy|like.for.like|seasonal|strong months|order (now|planner|calendar)|(should|to) (we )?order|overdue|variants?\b|slow sellers?|dead stock|push plan|marketing push|stock.?out gap|backlog|next order|year before|growth/i,
+  plan: /\bplan|reorder|replenish|how much to (order|transfer)|forecast|days of cover|cover for|demand|yoy|like.for.like|seasonal|strong months|order (now|planner|calendar)|(should|to) (we )?order|overdue|variants?\b|slow sellers?|dead stock|push plan|marketing push|stock.?out gap|backlog|next order|year before|growth|investigate|\bchips?\b|\bcover\b|\d+\s*yrs?\s*\+|po lines?|\bpos?\b|purchase order|cartons?|pieces|left out|order.?by|safety stock|lead.?time|best window|below normal|supply.vs.demand|overstock|health matrix|rate choice|planning rate|marketing plan/i,   // Group 7 page words (chips, cover, PO lines, cartons) too, 2 Jan 2027
   pnl: /p&l|pnl|profit|margin|cm1|cm2|snd\b|s&d|marketing|roas|\bads?\b|ad spend|spend|cac\b|customers?\b|ltv|retention|repeat|support|ticket|breakeven|cogs|\bctr\b|\bcpc\b|\bcpm\b|\bcpo\b|acos|tacos|impression|clicks?\b|cost per (order|click)|campaign|pacing|landed|duty|import|packaging|\bbom\b|product cost|purchase|vendors?\b|suppl(?:y|ier|iers|ies)\b|frt\b|\bart\b|ttr\b|aov|cohort/i,
 };
 
@@ -40,7 +40,7 @@ const MAP_RULES = [
   [/^## Group 1 /, ['logistics']],
   [/^## Group 2b /, ['logistics']],
   [/^## Group 2 /, ['logistics']],
-  [/^## Group 3[bcd]? /, ['inventory', 'oos', 'plan']],
+  [/^## Group 3[abcd]? /, ['inventory', 'oos', 'plan']],
   [/^## Group 4 /, ['sales', 'returns']],
   [/^## Group 5 /, ['pnl']],
   [/^## Group 5b /, ['pnl']],   // purchase cost by vendor (25 Dec 2026)

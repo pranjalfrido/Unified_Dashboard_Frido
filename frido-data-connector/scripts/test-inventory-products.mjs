@@ -2,17 +2,21 @@
 // Every number in a fast-lane answer is compared with the Inventory > Health page logic, recomputed here from the raw
 // inv-data-7d file independently of lib/inventoryProducts.js (copies of InventoryHealthPage.jsx regularSkus / tableTotals /
 // regularLocations / regStockStatus).
-// Data: C:\temp\inv-data-7d-live.json (scripts/fetch-live-expected.mjs) if present, else ../public/inv-data-7d.json.
+// Data: the pinned inv-data-7d (scripts/fixtures/pinned.mjs: main at 31 Dec 2026 11:34 UTC, before the feed outage), so the
+// result does not change with the hourly file. INV_FILE=<path> checks another copy, e.g. C:\temp\inv-data-7d-live.json from
+// scripts/fetch-live-expected.mjs.
 import { readFileSync, existsSync } from 'fs';
 import { buildInventoryIndex, inventoryAnswer, inventoryProductsTool, isInventoryQuestion, resolveInventoryAsk, mayBeInventoryChat, inventoryFinal, hasSkuTable, isModifierOnly, transferAnswer, isTransferQuestion, stockCodeAnswer } from '../lib/inventoryProducts.js';
 import { buildSnapshot } from '../lib/snapshot.js';
+import { pinnedPath, PIN_NOW } from './fixtures/pinned.mjs';
+process.env.PULSE_NOW ||= PIN_NOW;   // the clock that matches the pinned data
 import { tryFastLane, _setSnapshotForTest } from '../lib/fastPath.js';
 
 let bad = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${!ok && info ? ` -> ${info}` : ''}`); if (!ok) bad++; };
 
-const FILE = ['C:/temp/inv-data-7d-live.json', '../public/inv-data-7d.json', 'public/inv-data-7d.json'].find(f => existsSync(f));
-if (!FILE) { console.log('skip  no inv-data-7d file (running from the image)'); process.exit(0); }
+const FILE = process.env.INV_FILE || pinnedPath('public/inv-data-7d.json');
+if (!existsSync(FILE)) { console.log(`skip  no inv-data-7d file (${FILE})`); process.exit(0); }
 const data = JSON.parse(readFileSync(FILE, 'utf8'));
 console.log(`data: ${FILE} · stock snapshot ${data.lastSnapshotUpdated}`);
 

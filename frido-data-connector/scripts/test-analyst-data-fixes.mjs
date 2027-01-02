@@ -7,6 +7,8 @@
 //  3. Logistics trends: weeks with more than 10% of shipments still in transit are marked "open, not final"; the headline compares
 //     closed weeks only; the courier ranking leaves out open days.
 //   node scripts/test-analyst-data-fixes.mjs
+// fixed clock: the mock P&L months (Jun–Nov 2026) are "the last 6 whole months" only from a December 2026 / early-January "now"
+process.env.PULSE_NOW ||= '2026-12-31T12:00:00Z';
 import fs from 'node:fs';
 import { understand } from '../lib/understand/index.js';
 import { runAnalyst, _clearAnalystMemo } from '../lib/analyst/engine.js';
