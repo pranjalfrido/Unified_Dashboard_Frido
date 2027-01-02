@@ -40,7 +40,7 @@ export const INFO2 = {
   gProduct: 'A single product is compared with itself, so for products like-for-like and total are the same thing.',
   // Variant balance
   vbOos: 'Products with 2 or more variants where the variants buyers choose most are out of stock (availability under 50% of demand) although other variants still have stock.',
-  vbSlowCost: 'Money tied up (at cost) in slow variants that can be swapped for a fast variant: same size, different colour. Sizes never swap.',
+  vbSlowCost: 'Units of stock in slow variants that can be swapped for a fast variant: same size, different colour. Sizes never swap.',
   vbRevenue: 'Revenue we keep each month by moving buyers from the empty variant to variants with stock, using the suggested prices. An estimate; the price response is assumed when the product has too few past price changes.',
   vbDays: 'Median across products (weighted by the revenue each product keeps) of the days needed to sell its slow variants at the suggested prices. It is a typical product, not a total, so it is never a sum of days. Shown as 365+ days when longer.',
   vbShare: 'Share of demand for the empty colour that is assumed to move to a colour that is in stock when it is cheaper. Default 25% (an assumption; adjust to your experience).',

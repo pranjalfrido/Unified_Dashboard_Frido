@@ -149,7 +149,9 @@ export function useDemandPlan(opts = {}) {
   useEffect(() => { canEditRef.current = access.marketingEdit }, [access.marketingEdit])
   const marketing = controls?.marketing || null
   const marketingRowsMemo = useMemo(() => (plan && summary && marketing ? marketingRows(summary, plan.rows, { month: marketing.month, today: toDateStr(today), entries: marketing.entries }) : null), [plan, summary, marketing, today])
-  const editedCount = (controls ? Object.keys(controls.overrides || {}).length + Object.keys(controls.productOverrides || {}).length : 0) + Object.keys(qtyEdits).length
+  // r29: a cleared override (e.g. a reset custom rate) leaves an empty {} behind; count only overrides that still hold a value
+  const liveOv = o => Object.values(o || {}).filter(v => v && Object.values(v).some(x => x != null)).length
+  const editedCount = (controls ? liveOv(controls.overrides) + liveOv(controls.productOverrides) : 0) + Object.keys(qtyEdits).length
 
   // Per-tab CSV export registry (see header). Stored in a ref so a registering tab never re-renders the page.
   const exportsRef = useRef({})

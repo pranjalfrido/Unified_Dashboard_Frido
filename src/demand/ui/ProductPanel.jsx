@@ -22,6 +22,7 @@ import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 import { ruleText } from '../exports.js'
+import { planningSummary } from '../choiceRates.js'
 import { poNotes, poLineShort } from '../poNote.js'
 import { lastRealVendor } from '../vendor.js'
 
@@ -115,7 +116,11 @@ function Body({ d, p, phone }) {
   const [vq, setVq] = useState('')
   const [vmore, setVmore] = useState(PAGE)
   const [scope, setScope] = useState(null)   // where the single Custom input applies: 'sku' (this variant) or 'product'; null = follow what is already set
-  const sku = skus.find(s => s.sku === selSku) || primary
+  // r29: pin the variant shown when the drawer opens. `primary` is re-ranked by order qty on every plan change, so typing a Custom rate
+  // (which lowers that variant's order) used to jump the drawer to another variant: the typed value and its "reset" link vanished.
+  // (Body is keyed by the product key, so this initial value is per product.)
+  const [pinSku] = useState(() => primary?.sku ?? null)
+  const sku = skus.find(s => s.sku === selSku) || skus.find(s => s.sku === pinSku) || primary
   const row = d.plan?.bySku?.[sku?.sku]
   const [res, setRes] = useState({ key: null, h: null, err: null })
   const [edit, setEdit] = useState(false)
@@ -140,11 +145,14 @@ function Body({ d, p, phone }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hist, skus])
   const wi = useMemo(() => (sku && d.controls ? whatIfs(sku, d.controls, d.today, row, d.summary) : null), [sku, d.controls, d.today, row, d.summary])
+  // r29: the Variant balance section works on SKUs carrying the page's planning rate, exactly like the Variant balance tab (r15 planningSummary);
+  // on the raw payload rates the drawer showed other covers / "Result this month" / days to clear than the tab for the same product.
+  const planSkus = useMemo(() => skusOf(planningSummary(summary, d.plan), key), [summary, d.plan, key])
   const evaluation = useMemo(() => {
-    const e = evaluateProduct(skus, vi.get(key))
+    const e = evaluateProduct(planSkus, vi.get(key))
     return e
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skus, vi.inputs, key])
+  }, [planSkus, vi.inputs, key])
   const firstSale = skus.map(s => s.firstSale).filter(Boolean).sort()[0]
   const lt = row?.lt
   if (!sku || !row) return <SkelCard rows={6} />
@@ -169,7 +177,7 @@ function Body({ d, p, phone }) {
   const pg = productGrowthOf(summary, key, DM.productGrowth)
   const gbProd = { likeForLike: { last30: pg.lfl.last30, lastQuarter: pg.lfl.lastQuarter }, total: { last30: pg.total.last30, lastQuarter: pg.total.lastQuarter } }
   const noCost = row.orderCost == null && row.orderQty > 0
-  const addPo = () => { if (d.setQtyEdit) { d.setQtyEdit(row.sku, row.orderQty); setMsg(`${row.orderQty} units of ${sku.sku} added to the PO draft.`) } }
+  const addPo = () => { if (d.setQtyEdit) { d.setQtyEdit(row.sku, row.orderQty); setMsg(`${n0(row.orderQty)} units of ${sku.sku} added to the PO draft.`) } }
   const chn = splitShares(hist?.channels90 || sku.channels90), wh = splitShares(hist?.warehouses || sku.stockByWh)
   const grn = hist?.lastGrn || (sku.lastGrn ? { date: sku.lastGrn, qty: sku.lastGrnQty } : null)
   const wiLine = (label, qty, extra) => <div className="dp-ml"><span>{label}</span><b>{qty == null ? '–' : n0(qty)}{extra}</b></div>
@@ -342,7 +350,7 @@ function Body({ d, p, phone }) {
       {evaluation.triggered && (
         <section className="dp-card" aria-label="Variant balance">
           <div className="dp-ct"><div><h3>Variant balance by price</h3><Info text={INFO2.vbAll} label="About variant balance" /><span className="s">fast variants out · slow variants with extra stock</span></div></div>
-          <VariantBody d={d} ev={evaluation} skus={skus} inp={vi.get(key)} vi={vi} compact cards={phone} />
+          <VariantBody d={d} ev={evaluation} skus={planSkus} inp={vi.get(key)} vi={vi} compact cards={phone} />
         </section>
       )}
       {!d.access?.margin && !evaluation.triggered ? null : null}

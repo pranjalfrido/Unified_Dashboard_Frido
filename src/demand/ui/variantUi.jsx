@@ -162,7 +162,7 @@ export function VariantBody({ d, ev, skus, inp, vi, compact, cards = false, pane
     for (const r of ev.rows) if (r.role === 'fast') { const q = d.plan?.bySku?.[r.sku]?.orderQty; if (q > 0 && d.setQtyEdit) { d.setQtyEdit(r.sku, q); n++ } }
     vi.setNote?.(n ? `${n} fast variant${n > 1 ? 's' : ''} added to the PO draft (Order planner).` : 'No order quantity needed for the fast variants right now.')
   }
-  const exportList = () => exportCSV(priceListRows([ev]), `price_list_${String(ev.name || key).replace(/\W+/g, '_')}.csv`)
+  const exportList = () => exportCSV(priceListRows([ev], { withMargin: !!d.access?.margin }), `price_list_${String(ev.name || key).replace(/\W+/g, '_')}.csv`)   // r29: no CM1 % column without P&L / cost access
   const hasFast = ev.rows.some(r => r.role === 'fast')
   const [q, setQ] = useState('')
   const vrows = searchActive(q) ? ev.rows.filter(r => matchSearch(q, r.sku, variantLabel(r), r.colour, r.size, skus[0]?.category, ev.name)) : ev.rows
@@ -296,7 +296,7 @@ export function PhoneVariantSheet({ d, ev, skus, vi, onClose, availability, slow
   const [editing, setEditing] = useState(null)
   const [txt, setTxt] = useState('')
   const vrows = searchActive(q) ? ev.rows.filter(r => matchSearch(q, r.sku, r.colour, r.size, r.label, ev.name)) : ev.rows
-  const exportList = () => exportCSV(priceListRows([ev]), `price_list_${String(ev.name || key).replace(/\W+/g, '_')}.csv`)
+  const exportList = () => exportCSV(priceListRows([ev], { withMargin: !!d.access?.margin }), `price_list_${String(ev.name || key).replace(/\W+/g, '_')}.csv`)   // r29: no CM1 % column without P&L / cost access
   const commit = sku => { vi.setPrice(key, sku, txt === '' ? null : Number(txt)); setEditing(null) }
   const status = sheetStatusText(availability, slowUnits)
   return createPortal(

@@ -1,4 +1,5 @@
 // Flat arrays for exportCSV (src/utils.js). Session edits flow in via `edits`.
+import { fixText } from './format.js'
 
 const round = n => (n == null ? null : Math.round(n))
 const SRC_ORDER = { Import: 0, Domestic: 1, 'In-house': 2 }
@@ -26,7 +27,7 @@ export function poDraftRows(rows, edits = {}) {
     if (!(qty > 0)) continue
     const cartons = r.carton > 1 ? Math.ceil(qty / r.carton) : null
     const row = {
-      Source: r.source, Vendor: r.vendor || '(no vendor)', SKU: r.sku, Product: r.name, Status: r.status, 'Order by': r.orderBy || '',
+      Source: r.source, Vendor: r.vendor || '(no vendor)', SKU: r.sku, Product: fixText(r.name), Status: r.status, 'Order by': r.orderBy || '',
       'Lead time (days)': r.lt, 'Carton qty': r.carton ?? '', Cartons: cartons ?? '', 'Order qty': qty, Edited: edits[r.sku]?.qty != null ? 'Yes' : '', ...rateColumns(r),
     }
     out.push(row)
@@ -63,7 +64,7 @@ export function priceListRows(evaluations, { withMargin = true } = {}) {
 // Never exports cost; clearance prices only with withClearance (P&L users).
 export function slowDeadRows(rollup, { withClearance = false } = {}) {
   return (rollup?.rows || []).map(r => ({
-    SKU: r.sku, Product: r.name, Kind: r.kind, Units: r.units,
+    SKU: r.sku, Product: fixText(r.name), Kind: r.kind, Units: r.units,
     'Last sale': r.lastSale || '', 'Last GRN': r.lastGrn || '', 'Current price': round(r.priceNow) ?? '',
     ...(withClearance ? { 'Clearance price': r.clearance?.price != null ? round(r.clearance.price) : '', Note: r.clearance?.note || '' } : {}),
   }))
@@ -76,7 +77,7 @@ export const ruleText = l => (l.rule === 'suspect' && l.reason && CARTON_REASON_
 export function poAssumedRows(rows) {
   const out = []
   for (const r of rows || []) for (const l of r.poAssumedLines || []) out.push({
-    SKU: r.sku, Product: r.name || r.product || '', 'PO code': l.po, Status: l.status, Cartons: l.cartons ?? '', 'Pack size': l.pack ?? '', 'Typed pieces': l.typed ?? '',
+    SKU: r.sku, Product: fixText(r.name || r.product || ''), 'PO code': l.po, Status: l.status, Cartons: l.cartons ?? '', 'Pack size': l.pack ?? '', 'Typed pieces': l.typed ?? '',
     'Pieces used': l.pieces ?? '(left out)', 'Received (pcs)': l.received ?? 0, 'Pending counted (pcs)': l.counted ? l.pending : 0, 'Months of demand': l.monthsOfDemand ?? '', Counted: l.counted ? 'yes' : 'LEFT OUT', 'Left-out reason': l.counted ? '' : (CARTON_REASON_TEXT[l.reason] || ''), 'Rule used': ruleText(l),
   })
   return out.sort((a, b) => (a.Counted === 'yes') - (b.Counted === 'yes') || String(a.SKU).localeCompare(String(b.SKU)) || String(a['PO code']).localeCompare(String(b['PO code'])))

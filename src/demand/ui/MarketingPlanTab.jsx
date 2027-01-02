@@ -241,10 +241,12 @@ export default function MarketingPlanTab({ d, phone }) {
                 return (
                   <div key={p.key} className="mkp-card">
                     <div className="top">
-                      <button type="button" className="nm" aria-expanded={isOpen} onClick={() => tog(open, setOpen, p.key)}>
+                      {/* r29: a div with role=button, not a <button>: the ⓘ inside is itself a button (nested buttons = React DOM-nesting error) */}
+                      <div role="button" tabIndex={0} className="nm" aria-expanded={isOpen} onClick={() => tog(open, setOpen, p.key)}
+                        onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tog(open, setOpen, p.key) } }}>
                         <b title={p.name}>{cleanName(p.name)}</b>
                         <em>{n0(p.count)} SKU{p.count === 1 ? '' : 's'} · {productLastPush(p)} <Info text={MK_INFO.lastPush} label="About last push" /></em>
-                      </button>
+                      </div>
                       {ctl.toggle
                         ? <button type="button" role="switch" aria-checked={st === 'push'} aria-label={`Push ${p.name}`} className={`mkp-sw${st === 'push' ? ' on' : st === 'mixed' ? ' mix' : ''}`} onClick={() => setProductPush(p, st === 'push' ? null : true)} />
                         : <PushReadOnly value={st === 'push' ? true : st === 'no' ? false : null} />}

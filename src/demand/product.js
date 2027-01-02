@@ -289,7 +289,9 @@ export function productStatusLine(p, today, fmtDate = s => s, fmtMoney = v => St
   const tone = bad ? 'bad' : warn ? 'warn' : 'ok'
   const head = p.status === 'Overstock' ? 'Overstocked.' : bad ? 'Critical.' : warn ? 'Watch.' : 'Healthy.'
   const parts = []
-  if (oos) parts.push('Out of stock now.')
+  // r29: 'Out of stock now' only when there is no stock; with stock left in slow variants say what 'effectively' means (3D Eye Mask: 2,262 units, banner said out of stock)
+  if (p.stock <= 0) parts.push('Out of stock now.')
+  else if (oos) parts.push('Effectively out of stock: the variants buyers pick most are out.')
   else if (runs) parts.push(`Runs out ${fmtDate(runs)}.`)
   parts.push(inbound > 0 ? `${Math.round(inbound).toLocaleString('en-IN')} units are on the way.` : 'No PO on the way.')
   if (need.length && arrive) parts.push(`If ordered today, stock arrives ${fmtDate(arrive)}${gap > 0 ? `, so ${gap} days out of stock (about ${fmtMoney(p.gapLoss)} sales lost)` : ''}.`)

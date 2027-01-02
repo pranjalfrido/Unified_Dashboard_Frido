@@ -42,12 +42,13 @@ export function CardList({ rows, render, limit = 30, empty = 'Nothing here.', ke
 }
 
 // Bottom sheet with a radio-style option list. options = [[value, label], ...]. Picking one calls onPick(value) and closes.
-export function OptionSheet({ open, onClose, title, value, options, onPick, children }) {
+// stayOpen(v) = true keeps the sheet open after that pick (r29: 'Custom' needs its rate typed in the same sheet)
+export function OptionSheet({ open, onClose, title, value, options, onPick, children, stayOpen = null }) {
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="dp-opts" role="radiogroup" aria-label={title}>
         {options.map(([v, l]) => (
-          <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={`dp-opt${value === v ? ' on' : ''}`} onClick={() => { onPick(v); onClose() }}>
+          <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={`dp-opt${value === v ? ' on' : ''}`} onClick={() => { onPick(v); if (!stayOpen || !stayOpen(v)) onClose() }}>
             <span>{l}</span><i aria-hidden />
           </button>
         ))}
