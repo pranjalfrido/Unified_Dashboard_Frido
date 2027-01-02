@@ -72,8 +72,9 @@ const { chatInProcess } = await import('../server.js');
 const { buildSnapshot } = await import('../lib/snapshot.js');
 const { _setSnapshotForTest } = await import('../lib/fastPath.js');
 const { resolveDateRange } = await import('../lib/dateRange.js');
-const MTD = resolveDateRange('this month', new Date());
-_setSnapshotForTest(buildSnapshot({ 'pnl-data': { totalRev: 2000, mtdStart: MTD.start, mtdEnd: MTD.end, asOf: new Date(Date.now() - 30 * 60e3).toISOString(),
+const NOW = new Date(process.env.PULSE_NOW);   // the fixture snapshot uses the same fixed clock as the server
+const MTD = resolveDateRange('this month', NOW);
+_setSnapshotForTest(buildSnapshot({ 'pnl-data': { totalRev: 2000, mtdStart: MTD.start, mtdEnd: MTD.end, asOf: new Date(NOW.getTime() - 30 * 60e3).toISOString(),
   myntra: { resolvedDailySKU: [{ gross: 600, totalReturnRev: 200 }, { gross: 400, totalReturnRev: 134 }] }, flipkart: { resolvedDailySKU: [{ gross: 1000, totalReturnRev: 152 }] } } }));
 const { createWhatsApp } = await import('../lib/whatsapp.js');
 
