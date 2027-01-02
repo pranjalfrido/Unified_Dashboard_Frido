@@ -154,11 +154,11 @@ export default function CriticalTab({ d, phone, marketing }) {
             { h: 'Available', w: '130px', info: COL_INFO.availability, align: 'r', render: p => availBar(p.availability) },
             { h: 'Runs out', w: '80px', info: COL_INFO.runsOut, render: p => dateShort(p.runsOutDate) },
             { h: 'Cover', w: '76px', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined} style={{ whiteSpace: 'nowrap' }}>{coverText(p)}</span> },
-            { h: 'Order by', w: '150px', info: COL_INFO.orderBy, render: p => <OrderByText date={p.worst.orderBy} today={d.today} overdue={p.worst.overdue} /> },
+            { h: 'Order by', w: '164px', info: COL_INFO.orderBy, render: p => <OrderByText date={p.worst.orderBy} today={d.today} overdue={p.worst.overdue} /> },
             { h: 'Gap', w: '64px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{n0(p.gapDays)} d</b> : '0') },
             { h: '₹ lost in gap', w: '104px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{inrShort(p.gapLoss)}</b> },
             { h: 'At risk 30 d', w: '92px', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },
-            { h: 'Order qty', w: '96px', align: 'r', info: COL_INFO.orderQty, render: p => <span className="dp-qty"><span className="dp-qtyin-ro">{n0(toOrderOf(p))}</span></span> },
+            { h: 'Order qty', w: '112px', align: 'r', info: COL_INFO.orderQty, render: p => <span className="dp-qty"><span className="dp-qtyin-ro">{n0(toOrderOf(p))}</span></span> },
             { h: 'Notes', w: 'minmax(210px,1.1fr)', info: 'Short flags for the product: expedite (red), PO check, Check, Investigate, Backlog, Low sales, Custom rate. Hover a note for the full text.', render: p => <NotesCell notes={notesOf(p)} onOpen={() => d.openProduct(p.key)} /> },
             { h: '', w: '80px', render: p => (toOrderOf(p) > 0 ? <button type="button" className="dp-addlink" title="Add this product's order quantities to the PO draft" onClick={() => addPo(p)}>Add</button> : productExpedite(p.rows, dateShort) ? <button type="button" className="dp-addlink" title="Open the product to see which PO to expedite" onClick={() => d.openProduct(p.key)}>Expedite</button> : null) },
           ]}
