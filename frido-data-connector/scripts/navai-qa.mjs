@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { scrubAnswer } from '../lib/feedback.js';
-import { ROLES, SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, JUDGE_SYSTEM, judgePrompt, istDay, turnFits, parseJudge, turnScore, serverUsd, usd, clusters, pathOf, mean, FAIL_BELOW, mainTag } from './navai-qa-lib.mjs';
+import { ROLES, SEEDS, simulateConversations, replayConversations, feedbackConversations, interleave, codeChecks, JUDGE_SYSTEM, judgePrompt, istDay, turnFits, parseJudge, turnScore, serverUsd, usd, clusters, pathOf, mean, FAIL_BELOW, mainTag, pageFacts, judgeSystem, judgePrompt2, codeChecks2, cleanCodeTags, cleanJudge, withRetry, RUBRIC } from './navai-qa-lib.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
@@ -35,6 +35,10 @@ fs.mkdirSync(OUTDIR, { recursive: true });
 const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 const JUDGE = 'claude-haiku-5-5';
 const readJson = p => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+// page facts for the judge and the code check (each checked against its source file; stale ones are dropped and listed)
+const FACTS = pageFacts(rel => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'));
+const JUDGE_SYS = judgeSystem(FACTS.facts);
+if (FACTS.dropped.length) console.log(`page facts dropped (source changed): ${FACTS.dropped.map(d => d.why).join('; ')}`);
 
 // ── build the conversation list ──
 const logs = String(arg('logs', 'C:\\temp\\u\\qa-wa-raw.json,C:\\temp\\u\\qa-logs.json')).split(',').filter(p => fs.existsSync(p)).flatMap(readJson);
@@ -79,13 +83,18 @@ async function chat(messages, access) {
     return { status: r.status, text: String(j.text || j.error || ''), model: j.model || null, fast: !!j.fast, denied: !!j.denied, usage: j.usage || null, monthly: Number(j.monthlySpend), ms: Date.now() - t0, files: (j.files || []).length };
   } catch (e) { return { status: 0, text: `fetch failed: ${String(e.message).slice(0, 80)}`, ms: Date.now() - t0 }; }
 }
+// a failed / unparseable judge call is retried (at most 2 more tries), each retry only while it still fits the ₹ cap
+let judgeRetries = 0, judgeMissing = 0, dearestJudgeUsd = 0.5 / INR;
 async function judge(input) {
   if (!anthropic) return null;
-  try {
-    const resp = await anthropic.messages.create({ model: JUDGE, max_tokens: 300, thinking: { type: 'disabled' }, system: JUDGE_SYSTEM, messages: [{ role: 'user', content: judgePrompt(input) }] });
-    const c = usd(JUDGE, resp.usage); judgeUsd += c; spentUsd += c;
+  const r = await withRetry(async () => {
+    const resp = await anthropic.messages.create({ model: JUDGE, max_tokens: 300, thinking: { type: 'disabled' }, system: JUDGE_SYS, messages: [{ role: 'user', content: judgePrompt2(input) }] });
+    const c = usd(JUDGE, resp.usage); judgeUsd += c; spentUsd += c; dearestJudgeUsd = Math.max(dearestJudgeUsd, c);
     return parseJudge((resp.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
-  } catch (e) { return null; }
+  }, { tries: 3, wait: 1500, fits: () => spentUsd + dearestJudgeUsd <= capUsd });
+  if (r.attempts > 1) judgeRetries += r.attempts - 1;
+  if (!r.value) judgeMissing++;
+  return cleanJudge(r.value, input.question);
 }
 // ₹ cap before every turn (1 Jan 2027: the per-conversation check with parallel workers overshot ₹300 by ₹17): a turn starts only
 // when the spend so far + one dearest-turn estimate for it and for every turn still running stays under the cap
@@ -107,7 +116,7 @@ async function runConv(c) {
     // the restricted user's "expected refusal" for replayed questions: the question itself names a blocked topic
     const expectRefusal = c.role === 'restricted' && (c.expectRefusal ?? /\b(?:cm ?[12]|p ?& ?l|pnl|roas|ad ?spend|cogs|margin|rto|ndr|courier)\b/i.test([...prior, q].join(' ')));
     const ctx = { role: c.role, question: q, prior: [...prior], expectRefusal };
-    const codeTags = codeChecks(a, ctx);
+    const codeTags = codeChecks2(a, { ...ctx, facts: FACTS.facts });
     const j = await judge({ role: c.role, prior, question: q, text: a.text, codeTags, prevHead, askedOn: ASKED_ON });
     const score = turnScore(j, codeTags);
     const r = { conv: c.id, source: c.source, role: c.role, lang: c.lang, topic: c.topic || null, turn: i + 1, q, prior: [...prior], path: pathOf(a), model: a.model, ms: a.ms, status: a.status, files: a.files || 0, usd: Math.round(sc * 1e5) / 1e5, codeTags, judge: j, score, answer: scrubAnswer(a.text).slice(0, 4000) };
@@ -142,8 +151,9 @@ if (REJ) {
     for (let l; (l = lists.shift());) {
       let prevHead = '';
       for (const r of l) {
-        const j = await judge({ role: r.role, prior: r.prior, question: r.q, text: r.answer, codeTags: r.codeTags, prevHead, askedOn: ASKED_ON });
-        turns.push({ ...r, judge: j, score: turnScore(j, r.codeTags) });
+        const codeTags = cleanCodeTags(r.codeTags, { question: r.q, text: r.answer, facts: FACTS.facts });
+        const j = await judge({ role: r.role, prior: r.prior, question: r.q, text: r.answer, codeTags, prevHead, askedOn: ASKED_ON });
+        turns.push({ ...r, codeTags, judge: j, score: turnScore(j, codeTags) });
         prevHead = String(r.answer || '').split('\n').filter(x => x.trim()).slice(0, 2).join(' / ').slice(0, 300);
       }
     }
@@ -154,13 +164,13 @@ const mins = ((Date.now() - t0) / 60e3).toFixed(1);
 
 // ── results + report ──
 const outFile = path.join(OUTDIR, `results-${LABEL}.json`);
-fs.writeFileSync(outFile, JSON.stringify({ label: LABEL, base, at: new Date().toISOString(), spentInr: Math.round(spentUsd * INR), serverInr: Math.round(serverSpentUsd * INR), judgeInr: Math.round(judgeUsd * INR * 100) / 100, stopped, convs: doneConvs, turns }, null, 1));
+fs.writeFileSync(outFile, JSON.stringify({ label: LABEL, base, at: new Date().toISOString(), spentInr: Math.round(spentUsd * INR), serverInr: Math.round(serverSpentUsd * INR), judgeInr: Math.round(judgeUsd * INR * 100) / 100, rubric: RUBRIC, judgeRetries, judgeMissing, factsDropped: FACTS.dropped, stopped, convs: doneConvs, turns }, null, 1));
 const cl = clusters(turns);
 const by = (f) => { const m = new Map(); for (const t of turns) { const k = f(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t.score); } return [...m.entries()].map(([k, v]) => `| ${k} | ${v.length} | ${mean(v)} | ${v.filter(s => s < FAIL_BELOW).length} |`).join('\n'); };
 const md = [
   `# NavAI QA report — ${LABEL}`, '',
   `Run ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC against ${base} · ${doneConvs.length} conversations, ${turns.length} turns in ${mins} min · spent ₹${Math.round(spentUsd * INR)} (server ₹${Math.round(serverSpentUsd * INR)}, judge ₹${(judgeUsd * INR).toFixed(2)}) of the ₹${CAP_INR} cap${stopped ? ` · stopped: ${stopped}` : ''}.`,
-  `Judge: ${JUDGE} (score 0–100 per turn, capped by severe code checks). A turn below ${FAIL_BELOW} is a failure. Questions and answers are masked.`, '',
+  `Judge: ${JUDGE} (score 0–100 per turn, capped by severe code checks), rubric ${RUBRIC}: ${FACTS.facts.length} page facts${FACTS.dropped.length ? ` (${FACTS.dropped.length} dropped: source changed)` : ''}; judge retries ${judgeRetries}, turns with no judge score ${judgeMissing}. A turn below ${FAIL_BELOW} is a failure. Questions and answers are masked.`, '',
   `**Mean score ${mean(turns.map(t => t.score))} · failures ${turns.filter(t => t.score < FAIL_BELOW).length} of ${turns.length} turns (${Math.round(turns.filter(t => t.score < FAIL_BELOW).length / Math.max(1, turns.length) * 100)}%)**`, '',
   '| Source | Turns | Mean | Fails |', '| --- | ---: | ---: | ---: |', by(t => t.source), '',
   '| Role | Turns | Mean | Fails |', '| --- | ---: | ---: | ---: |', by(t => t.role), '',
