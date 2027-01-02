@@ -212,7 +212,7 @@ const TRANSFER_Q = /\b(?:send|transfer|move|replenish|ship)\b/i;
 const TRANSFER_LINE = /\bno transfer (?:is )?needed\b|\b(?:send|transfer|move)\b[^.\n|]{0,80}?\b\d[\d,]*\s*units\b/i;
 
 // markdown → ordered blocks
-function blocksOf(markdown) {
+function blocksOf(markdown, keepRe = null) {
   const lines = String(markdown || '').replace(/\r/g, '').split('\n');
   const tables = tablesOf(lines);
   const tAt = new Map(tables.map(t => [t.start, t]));
@@ -226,7 +226,7 @@ function blocksOf(markdown) {
     if (/^\s*#{1,6}\s+/.test(l)) { out.push({ type: 'title', text: plainText(l.replace(/^\s*#{1,6}\s+/, '')) }); continue; }
     const s = inline(l.replace(/^\s*>\s?/, ''));
     if (!s || POINTER.test(plainText(l))) continue;
-    out.push({ type: DEFN.test(plainText(l)) ? 'defn' : KEEP.test(s) ? 'keep' : 'prose', text: s });
+    out.push({ type: DEFN.test(plainText(l)) ? 'defn' : KEEP.test(s) || (keepRe && keepRe.test(plainText(l))) ? 'keep' : 'prose', text: s });
   }
   return out;
 }
@@ -234,9 +234,9 @@ function blocksOf(markdown) {
 // render: { text, more: [lines for "more"], link, hadTable, trimmed, kinds }
 // detailsHint: the markdown is an answer's WhatsApp short form (waText: the card's sections 1–4, the purchase-cost summary); the full
 // answer is kept for "details", so the reply always says how to get it.
-export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app', question = '', cap = true, maxChars = MAX_CHARS, detailsHint = false } = {}) {
+export function toWhatsApp(markdown, { baseUrl = 'https://frido-navigator.vercel.app', question = '', cap = true, maxChars = MAX_CHARS, detailsHint = false, keepRe = null } = {}) {
   markdown = stripTechnical(stripInternal(markdown)); // item E2: never send text written for the model; 31 Dec 2026: never SQL, column names or error text
-  const blocks = blocksOf(markdown);
+  const blocks = blocksOf(markdown, keepRe);
   const link = deepLink(markdown, baseUrl);
   // headline: the first text line before any table; a table-first answer leads with its first table's title row
   let headline = '';
@@ -302,6 +302,55 @@ export function fullMessages(markdown, opts = {}) {
   if (cur.trim()) msgs.push(cur.trim());
   return msgs.slice(0, 4);
 }
+// ── big tables (hotfix 2 Jan 2027; the caller checks NAVAI_HOTFIX_LISTS=1 — lib/hotfix.js) ─────────────────────────────────
+// A table with more than 25 rows or more than 6 columns is not sent in full on WhatsApp (it became a wall of "Read more"
+// messages, and fullMessages stops at 4 messages): the reply is a short summary — headline, top 5 rows, the insight and
+// action lines — plus a line with the Excel download link (the caller builds it). The dashboard keeps the full table.
+export const BIG_ROWS = 25;
+export const BIG_COLS = 6;
+const bodyRows = t => t.rows.filter(r => !isTotal(r) && !isTotal(r.slice(1)));
+const isBig = t => bodyRows(t).length > BIG_ROWS || t.head.length > BIG_COLS;
+export function bigTable(markdown) {
+  const t = tablesOf(String(markdown || '').replace(/\r/g, '').split('\n')).find(isBig);
+  return t ? { rows: bodyRows(t).length, cols: t.head.length } : null;
+}
+// the insight / action / check lines of an answer: kept in the summary however long it gets
+export const INSIGHT_RE = /^\s*(?:why|action|also|check|insight|data check)\b[^:]{0,60}:|more rows in the excel/i;
+// lines that point at the full list / "reply excel": the summary carries the link itself
+const FULL_POINTER = /ask for the full list|^reply '?excel'?\b|^excel attached/i;
+const SUMMARY_ROWS = 5;
+export function bigSummary(markdown, { baseUrl, question = '', fileLine = '' } = {}) {
+  const lines = String(markdown || '').replace(/\r/g, '').split('\n');
+  const tables = tablesOf(lines);
+  const headline = plainText(lines.find(l => l.trim() && !isRow(l)) || '').toLowerCase();
+  const out = [];
+  let at = 0;
+  for (const t of tables) {
+    out.push(...lines.slice(at, t.start));
+    at = t.end;
+    if (!isBig(t)) { out.push(...lines.slice(t.start, t.end)); continue; }
+    // the columns: # and the name, then up to 4 values — the ones the headline names first (CM2 on a CM2 loss list),
+    // then revenue / total, then the rest in the table's order
+    const h = t.head, numbered = /^#|^rank$|^no\.?$/i.test(h[0] || '') || bodyRows(t).every(r => /^\d{1,3}$/.test(r[0] || ''));
+    const nameCol = numbered ? 1 : 0;
+    const base = k => h[k].replace(/\s*\((?:₹|rs\.?|%)\)\s*$/i, '').replace(/\s*%$/, '').trim().toLowerCase();
+    const named = k => !!base(k) && new RegExp(`(?<![\\w])${base(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`).test(headline);
+    const rank = k => (named(k) ? 0 : /revenue|sales|total/i.test(h[k]) ? 1 : 2);
+    const vals = h.map((_, k) => k).filter(k => k > nameCol).sort((a, b) => rank(a) - rank(b) || a - b).slice(0, 4);
+    const keep = [...(numbered ? [0] : []), nameCol, ...vals];
+    const rowMd = r => `| ${keep.map(k => r[k] ?? '').join(' | ')} |`;
+    const body = bodyRows(t), tot = t.rows.filter(r => !body.includes(r));
+    out.push(rowMd(h), `| ${keep.map((k, i) => (i > (numbered ? 1 : 0) ? '---:' : '---')).join(' | ')} |`, ...body.slice(0, SUMMARY_ROWS).map(rowMd), ...tot.map(rowMd));
+    if (body.length > SUMMARY_ROWS) out.push('', `+${body.length - SUMMARY_ROWS} more rows in the Excel (${body.length} rows, ${h.length} columns).`);
+  }
+  out.push(...lines.slice(at));
+  const md = out.filter(l => !FULL_POINTER.test(plainText(l).trim())).join('\n');
+  const wa = toWhatsApp(md, { baseUrl, question, cap: true, maxChars: MSG_MAX, keepRe: INSIGHT_RE });
+  let text = wa.text.replace(/\n\nReply 'details' for the full answer\./, '');
+  if (fileLine) text = /\n\nView in Navigator: /.test(text) ? text.replace(/\n\nView in Navigator: /, `\n\n${fileLine}\n\nView in Navigator: `) : `${text}\n\n${fileLine}`;
+  return { text, link: wa.link, more: [] };
+}
+
 // "more": the next rows of the capped list
 export const MORE_ROWS = 10;
 export function moreMessage(rest, link) {
