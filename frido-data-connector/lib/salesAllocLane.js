@@ -9,6 +9,10 @@
 //   computeAllocation(file, filters)     → { units, revenue, asp, fillRate, momentumPct, mix, locations[], days }
 //   allocationAnswer(intent, text, deps) → { text, meta } | null (null = not an allocation question → the next lane)
 //
+// Product source (1 Jan 2027, mirrors src/productSource.js): the file's optional `productSource` column (Import / Domestic / In-house,
+// anything else "Not mapped") lets a question be narrowed to one source ("import sales allocation"). "Not mapped" SKUs only count under
+// All. A file written before the column existed has no source info: a source question then says so and shows the all-source view.
+//
 // Filters: product (sub-category) / category / SKU from the intent entity; a warehouse (BLR, PNQ …) is shown as that
 // location's row of the page's "Location-Wise Sales vs Allocation" card (the card is never filtered by location on the page:
 // demand = units whose nearest warehouse is that location, allocation = units shipped from it).
@@ -23,6 +27,16 @@ export const wantsAllocation = text => ALLOC.test(String(text || '')) && !NOT_AL
 
 // the same warehouse words as lib/intent.js (a product question can name one too: "allocation of PCP in BLR")
 const WAREHOUSE_WORDS = [['BLR', /\bblr\b|\bbangalore\b|\bbengaluru\b/i], ['GGN', /\bggn\b|\bgurgaon\b|\bgurugram\b/i], ['PNQ', /\bpnq\b|\bpune\b/i], ['MUM', /\bmum\b|\bmumbai\b|\bbhiwandi\b/i], ['KOL', /\bkol\b|\bkolkata\b/i], ['HYD', /\bhyd\b|\bhyderabad\b/i], ['CHN', /\bchn\b|\bchennai\b/i]];
+// Product source words: the same mapping as src/productSource.js (case and hyphen do not matter; anything else = Not mapped)
+const SOURCE_SLUG = { all: 'All', import: 'Import', imported: 'Import', domestic: 'Domestic', 'in-house': 'In-house', inhouse: 'In-house' };
+export const SOURCE_VALUES = ['Import', 'Domestic', 'In-house'];
+export const NOT_MAPPED = 'Not mapped';
+export const parseSource = v => SOURCE_SLUG[String(v ?? '').trim().toLowerCase()] || 'All';
+export const normalizeSource = raw => { const s = SOURCE_SLUG[String(raw ?? '').trim().toLowerCase()]; return s && s !== 'All' ? s : null; };
+export const sourceLabelOf = raw => normalizeSource(raw) || NOT_MAPPED;
+// a source named in the question: "import", "imported", "domestic", "in-house" / "inhouse" / "in house" (null = none named)
+const SOURCE_WORDS = [['Import', /\bimport(?:ed|s)?\b(?!\s+(?:duty|order|orders|shipment|shipments|landed|cost))/i], ['Domestic', /\bdomestic\b/i], ['In-house', /\bin[\s-]?house\b/i]];
+export const sourceFromText = text => { const hit = SOURCE_WORDS.filter(([, re]) => re.test(String(text || ''))); return hit.length === 1 ? hit[0][0] : null; };
 const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 // rawRowsCols = string columns first (each has a dict), then date's dict, then qty, rev (numbers)
@@ -34,14 +48,16 @@ export function compactAllocFile(j) {
   if (need.some(c => idx[c] == null)) return null;
   const col = {};
   for (const c of need.slice(0, 7)) { const a = new Uint32Array(n); const i = idx[c]; for (let r = 0; r < n; r++) a[r] = data[r][i] ?? 0xffffffff; col[c] = a; }
+  const hasSource = idx.productSource != null;        // absent in files written before 1 Jan 2027
+  if (hasSource) { const a = new Uint32Array(n); const i = idx.productSource; for (let r = 0; r < n; r++) a[r] = data[r][i] ?? 0xffffffff; col.productSource = a; }
   col.qty = new Float64Array(n); col.rev = new Float64Array(n);
   for (let r = 0; r < n; r++) { col.qty[r] = Number(data[r][idx.qty]) || 0; col.rev[r] = Number(data[r][idx.rev]) || 0; }
   const d = c => dict[c] || [];
   // SKU → product (sub-category) + category, first row wins: the product catalog for questions the intent did not resolve
   const skuMeta = new Map();
   for (let r = 0; r < n; r++) { const k = col.sku[r]; if (!skuMeta.has(k)) skuMeta.set(k, [col.subCategory[r], col.category[r]]); }
-  return { skuMeta, asOf: j.asOf || null, dateRange: j.dateRange || null, lastSalesDate: j.lastSalesDate || null, n, col,
-    dict: { sku: d('sku'), category: d('category'), subCategory: d('subCategory'), salesType: d('salesType'), location: d('location'), nearestWH: d('nearestWH'), date: d('date') } };
+  return { hasProductSource: hasSource, skuMeta, asOf: j.asOf || null, dateRange: j.dateRange || null, lastSalesDate: j.lastSalesDate || null, n, col,
+    dict: { sku: d('sku'), category: d('category'), subCategory: d('subCategory'), salesType: d('salesType'), location: d('location'), nearestWH: d('nearestWH'), date: d('date'), productSource: d('productSource') } };
 }
 
 // the page's default view (InventoryPage.jsx useStatic): end = latest sales date − 1 (partial day excluded), start = end − 6
@@ -54,11 +70,36 @@ export function defaultWindow(file) {
 
 const ids = (list, want) => { const s = new Set(); if (!want?.length) return null; const w = new Set(want.map(x => String(x).toLowerCase())); list.forEach((v, i) => { if (v != null && w.has(String(v).toLowerCase())) s.add(i); }); return s; };
 
-// filters: { start, end, category?: [names], subCategory?: [names], sku?: [codes] } — the page's filter rules, same order
-export function computeAllocation(file, { start, end, category, subCategory, sku } = {}) {
+// dict indices of the product-source values that belong to the selected source (null = All / no source info): Not mapped only under All
+const sourceIds = (file, productSource) => {
+  const sel = parseSource(productSource);
+  if (sel === 'All' || !file.hasProductSource) return null;
+  const s = new Set(); file.dict.productSource.forEach((v, i) => { if (normalizeSource(v) === sel) s.add(i); });
+  return s;
+};
+// per-source unit/revenue partition of a window (All = Import + Domestic + In-house + Not mapped); null without the column
+export function sourceTotals(file, { start, end, category, subCategory, sku } = {}) {
+  if (!file.hasProductSource) return null;
   const { col, dict, n } = file;
   const dateOk = new Uint8Array(dict.date.length); dict.date.forEach((d, i) => { dateOk[i] = d >= start && d <= end ? 1 : 0; });
   const catS = ids(dict.category, category), subS = ids(dict.subCategory, subCategory), skuS = ids(dict.sku, sku);
+  const out = { All: { units: 0, revenue: 0 }, Import: { units: 0, revenue: 0 }, Domestic: { units: 0, revenue: 0 }, 'In-house': { units: 0, revenue: 0 }, [NOT_MAPPED]: { units: 0, revenue: 0 } };
+  for (let r = 0; r < n; r++) {
+    if (!dateOk[col.date[r]]) continue;
+    if (catS && !catS.has(col.category[r])) continue;
+    if (subS && !subS.has(col.subCategory[r])) continue;
+    if (skuS && !skuS.has(col.sku[r])) continue;
+    const k = sourceLabelOf(dict.productSource[col.productSource[r]]);
+    out.All.units += col.qty[r]; out.All.revenue += col.rev[r]; out[k].units += col.qty[r]; out[k].revenue += col.rev[r];
+  }
+  return out;
+}
+
+// filters: { start, end, category?: [names], subCategory?: [names], sku?: [codes], productSource?: 'All'|'Import'|'Domestic'|'In-house' } — the page's filter rules, same order
+export function computeAllocation(file, { start, end, category, subCategory, sku, productSource } = {}) {
+  const { col, dict, n } = file;
+  const dateOk = new Uint8Array(dict.date.length); dict.date.forEach((d, i) => { dateOk[i] = d >= start && d <= end ? 1 : 0; });
+  const catS = ids(dict.category, category), subS = ids(dict.subCategory, subCategory), skuS = ids(dict.sku, sku), srcS = sourceIds(file, productSource);
   const iPNQ = dict.location.indexOf('PNQ'), iMUM = dict.location.indexOf('MUM'), iUnm = dict.location.indexOf('Unmapped');
   const whName = dict.nearestWH, locName = dict.location;
   let qty = 0, rev = 0, exactCorrect = 0;
@@ -68,6 +109,7 @@ export function computeAllocation(file, { start, end, category, subCategory, sku
     if (catS && !catS.has(col.category[r])) continue;
     if (subS && !subS.has(col.subCategory[r])) continue;
     if (skuS && !skuS.has(col.sku[r])) continue;
+    if (srcS && !srcS.has(col.productSource[r])) continue;
     const q = col.qty[r], v = col.rev[r];
     qty += q; rev += v;
     const dt = dict.date[col.date[r]]; daily.set(dt, (daily.get(dt) || 0) + q);
@@ -114,10 +156,11 @@ const signPct = p => (p == null ? 'n/a' : `${p > 0 ? '+' : p < 0 ? '−' : ''}${
 // intent: lib/intent.js parseIntent (entity, period). deps: { load: () => compact file, access: () => { ok, text } }
 // Top rows by SKU or product (sub-category) for the window + filters (NAVAI_AGENT_FIXES: "sku wise" / "more" after an allocation
 // question; the server passes deps.breakdown only then). Same filter rules as computeAllocation.
-export function allocationBreakdown(file, { start, end, category, subCategory, sku } = {}, by = 'sku', top = 20) {
+export function allocationBreakdown(file, { start, end, category, subCategory, sku, productSource } = {}, by = 'sku', top = 20) {
   const { col, dict, n } = file;
   const dateOk = new Uint8Array(dict.date.length); dict.date.forEach((d, i) => { dateOk[i] = d >= start && d <= end ? 1 : 0; });
   const catS = ids(dict.category, category), subS = ids(dict.subCategory, subCategory), skuS = ids(dict.sku, sku);
+  const srcS = sourceIds(file, productSource);
   const key = by === 'product' ? col.subCategory : col.sku, names = by === 'product' ? dict.subCategory : dict.sku;
   const agg = new Map(); let all = 0;
   for (let r = 0; r < n; r++) {
@@ -125,6 +168,7 @@ export function allocationBreakdown(file, { start, end, category, subCategory, s
     if (catS && !catS.has(col.category[r])) continue;
     if (subS && !subS.has(col.subCategory[r])) continue;
     if (skuS && !skuS.has(col.sku[r])) continue;
+    if (srcS && !srcS.has(col.productSource[r])) continue;
     const k = key[r], a = agg.get(k) || { qty: 0, rev: 0 }; a.qty += col.qty[r]; a.rev += col.rev[r]; all += col.qty[r]; agg.set(k, a);
   }
   const rows = [...agg.entries()].map(([k, a]) => ({ name: names[k] || '—', product: by === 'sku' ? (dict.subCategory[(file.skuMeta.get(k) || [])[0]] || '') : '', units: a.qty, revenue: a.rev, share: all ? a.qty / all : 0 }))
@@ -155,6 +199,12 @@ export async function allocationAnswer(intent, text, deps) {
   if (e?.level === 'product') { filters.subCategory = e.names?.length ? e.names : [e.name]; scope = filters.subCategory.length > 1 ? `${filters.subCategory.length} products (${filters.subCategory.slice(0, 3).join(', ')}${filters.subCategory.length > 3 ? ' …' : ''})` : filters.subCategory[0]; }
   else if (e?.level === 'category') { filters.category = [e.name]; scope = `${e.name} (category)`; }
   else if (e?.level === 'sku') { filters.sku = [e.name]; scope = `SKU ${e.name}`; }
+  // product source: the intent's (intent.productSource) or a source word in the question; a file without the column cannot split by source
+  const wantSource = parseSource(intent?.productSource) !== 'All' ? parseSource(intent.productSource) : (sourceFromText(text) || 'All');
+  if (wantSource !== 'All') {
+    if (file.hasProductSource) { filters.productSource = wantSource; scope += ` · ${wantSource} products`; }
+    else notes.push(`Product source (${wantSource}) is not in the Sales Allocation file yet (it is added on the next hourly refresh), so this shows all sources.`);
+  }
   const loc = ie?.level === 'warehouse' ? ie.name : (WAREHOUSE_WORDS.find(([, re]) => re.test(String(text || '')))?.[0] || null);
   const r = computeAllocation(file, filters);
   if (!r.units) {
@@ -184,9 +234,13 @@ export async function allocationAnswer(intent, text, deps) {
     L.push('', `**Top ${b.rows.length} of ${indianInt(b.count)} ${bdBy === 'product' ? 'products' : 'SKUs'} by units**`, '', `| # | ${bdBy === 'product' ? 'Product' : 'SKU | Product'} | Units | ${r.revenueAvailable ? 'Revenue | ' : ''}% of units |`, `| --- | --- | ${bdBy === 'product' ? '' : '--- | '}---: | ${r.revenueAvailable ? '---: | ' : ''}---: |`);
     b.rows.forEach((x, i) => L.push(`| ${i + 1} | ${x.name} | ${bdBy === 'product' ? '' : `${x.product || '—'} | `}${indianInt(x.units)} | ${r.revenueAvailable ? `${formatRupees(x.revenue)} | ` : ''}${pct0(x.share)} |`));
   }
+  if (filters.productSource) {
+    const t = sourceTotals(file, { ...filters, productSource: undefined });
+    if (t) L.push('', `Product source split of the same window (units): Import ${indianInt(t.Import.units)} · Domestic ${indianInt(t.Domestic.units)} · In-house ${indianInt(t['In-house'].units)} · Not mapped ${indianInt(t[NOT_MAPPED].units)} (Not mapped SKUs only count under All) = ${indianInt(t.All.units)} in total.`);
+  }
   if (notes.length) L.push('', ...notes);
   L.push('', `Sales = units whose nearest warehouse is that location; allocation = units shipped from it. Source: Inventory → Sales Allocation · ${rangeLabel(win.start, win.end)} · data as of ${istTime(file.asOf)}.`);
-  return { text: L.join('\n'), meta: { kind: loc ? 'allocation_location' : e ? 'allocation_product' : 'allocation', units: r.units, revenue: r.revenue, start: win.start, end: win.end, location: loc } };
+  return { text: L.join('\n'), meta: { kind: loc ? 'allocation_location' : e ? 'allocation_product' : 'allocation', productSource: filters.productSource || 'All', units: r.units, revenue: r.revenue, start: win.start, end: win.end, location: loc } };
 }
 
 // The product a question names, from the file's own SKU → product list (used when the intent has none: the SKU-master catalog
