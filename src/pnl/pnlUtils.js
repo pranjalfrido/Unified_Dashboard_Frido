@@ -140,6 +140,9 @@ export const OFFLINE_BAD_COGS_SKUS = new Set([
   'FR-WACWS-VS-MC-COM-6', 'FR-WCCS-BS-DB-COM-6', 'FR-WCCS-BS-IV-COM-6', 'FR-WCCS-BS-IW-COM-6',
   'FR-WCCS-BS-PH-COM-6', 'FR-WCCS-BS-SG-COM-6', 'FR-WCCS-TL-B-COM-6', 'FR-WCCS-TL-DS-COM-6',
   'FR-WCCS-TL-L-COM-6', 'FR-WCCS-TL-P-COM-6', 'FR-WCCS-TL-T-COM-6', 'FR-WCCS-TL-TU-COM-6',
+  // Added 2027-01-02 (confirmed with user): same bad-cost-sheet pattern found on Men's Comfort
+  // Dual Strap Sandals - Combo (425% COGS), a different combo SKU-code suffix (-CO6, not -COM-6/12).
+  'FR-MDSCS-CB-CO6', 'FR-MDSCS-DB-CO6', 'FR-MDSCS-AG-CO6',
 ])
 const OFFLINE_BAD_COGS_RATE = 0.6
 
