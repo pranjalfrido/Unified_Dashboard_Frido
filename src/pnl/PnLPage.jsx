@@ -851,19 +851,8 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // offSubCatData above are; "all" combines every sub-channel's units/weight per SKU first, so a
   // SKU sold across multiple sub-channels is costed once on its true combined total.
   const OFFLINE_TRANSPORT_PER_KG = 20
-  // Payment gateway fee = 1.1% of (gross, exc-GST) Sales revenue — confirmed 2026-08-20, applies
-  // only to sub-channels that actually take card/UPI payment at point of sale (B2B, Stockist);
-  // Miscellaneous settles by other means (credit terms / cash-and-carry) so no gateway
-  // fee applies there. Must be computed per (subChannel, sku) row BEFORE the cross-sub-channel
-  // aggregation below — collapsing rows into one bySku total first would lose which sub-channel
-  // each unit of revenue came from, silently applying (or skipping) the fee for the wrong rows
-  // once "all" combines multiple sub-channels for the same SKU.
-  const OFFLINE_PAYMENT_GW_RATE = 0.011
-  const offlinePaymentGwSubChannels = sc => {
-    const isB2B = sc === 'Shopify B2B' || sc?.startsWith('Offline_B2B')
-    const isStockist = sc?.startsWith('Stockist')
-    return isB2B || isStockist
-  }
+  // Payment gateway fee removed from offline S&D (2027-01-02, manager's call) — previously 1.1% of
+  // (gross, exc-GST) Sales revenue on B2B/Stockist sub-channels only.
   const offSndBySku = useMemo(() => {
     const rows = data?.offline?.skuRows
     if (!rows?.length || !sndRates) return {}
@@ -877,22 +866,19 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const bySku = {}
     filtered.forEach(row => {
       if (!row.sku) return
-      if (!bySku[row.sku]) bySku[row.sku] = { weightGms: 0, units: 0, unitWeightGms: row.unitWeightGms || 0, paymentGw: 0 }
+      if (!bySku[row.sku]) bySku[row.sku] = { weightGms: 0, units: 0, unitWeightGms: row.unitWeightGms || 0 }
       bySku[row.sku].weightGms += row.weightGms || 0
       bySku[row.sku].units += row.units || 0
       // unitWeightGms is constant per SKU (item-master value) — keep the first non-zero sighting
       // rather than overwrite with a later 0 from a sub-channel row missing the join.
       if (!bySku[row.sku].unitWeightGms && row.unitWeightGms) bySku[row.sku].unitWeightGms = row.unitWeightGms
-      if (offlinePaymentGwSubChannels(row.subChannel)) {
-        bySku[row.sku].paymentGw += (row.excRev || 0) * OFFLINE_PAYMENT_GW_RATE
-      }
     })
     const out = {}
-    Object.entries(bySku).forEach(([sku, { weightGms, units, unitWeightGms, paymentGw }]) => {
+    Object.entries(bySku).forEach(([sku, { weightGms, units, unitWeightGms }]) => {
       const transport = (weightGms / 1000) * OFFLINE_TRANSPORT_PER_KG
       const rate = fulfilmentForWeight(sndRates, unitWeightGms)
       const fulfilment = (rate ? rate.fulfilment : 0) * units
-      out[sku] = transport + fulfilment + paymentGw
+      out[sku] = transport + fulfilment
     })
     return out
   }, [data, offlineSub, sndRates])
@@ -2280,8 +2266,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       const transport = ((r.weightGms || 0) / 1000) * OFFLINE_TRANSPORT_PER_KG
       const rate = fulfilmentForWeight(sndRates, r.unitWeightGms || 0)
       const fulfilment = (rate ? rate.fulfilment : 0) * (r.units || 0)
-      const paymentGw = offlinePaymentGwSubChannels(sc) ? (r.excRev || 0) * OFFLINE_PAYMENT_GW_RATE : 0
-      g.snd += transport + fulfilment + paymentGw
+      g.snd += transport + fulfilment
     })
     return bySub
   }, [activeTab, data, cogsMonthlyMap, sndRates, filters.start, filters.end, offCategoryFilter, offSubCategoryFilter, offCategoryFinanceFilter]) // eslint-disable-line react-hooks/exhaustive-deps
