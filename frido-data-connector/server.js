@@ -83,6 +83,7 @@ import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js'
 import { setSchemaRunner, refreshSchema, getSchema, fixColumns, fixFromError, columnsNote, describeRequest, describeText, technicalColumns, allowlistedTables } from './lib/sqlSchema.js';
 import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { agent2On } from './lib/agent2.js';
+import { whyTotalsPlan } from './lib/agent2Why.js';
 import { returnReasonNote } from './lib/agent2Returns.js';
 import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
 import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
@@ -1603,16 +1604,28 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('category_totals_prerun'); }
         else T.count('category_totals_not_covered');
       }
+      // cause 3 (NAVAI_AGENT2): "why?" on a total from the previous question — sales totals → period_compare against the equal
+      // previous window; total ad spend → the why engine's ads node below (even with NAVAI_WHY off)
+      const whyTot = agent2On() && !preCompare && !isAcknowledgement(latestQ) ? whyTotalsPlan(latestQ, priorUserTexts, { now: new Date() }) : null;
+      if (whyTot?.kind === 'sales' && checkEndpoint(user, 'bq', { params: {} }).ok && checkEndpoint(user, 'bq', { paths: [whyTot.plan.scope] }).ok) {
+        const doneCmp = out.status('Comparing the two periods');
+        const r = periodCompare(whyTot.plan, { today: istDates().today, ads: mayReadAds(user) });
+        doneCmp();
+        if (r.ok) { preCompare = r; toolTexts.push(r.text); T.count('agent2_why_totals_sales'); }
+        else T.count('agent2_why_totals_not_covered');
+      }
+      const whyAds = whyTot?.kind === 'ads' && mayReadAds(user) && !preCompare ? whyTot : null;
       // navai/why (NAVAI_WHY=1): "why did <metric> change" — the metric's driver tree, both periods from the page's own source,
       // the premise check and the metric's analyst checklist, all computed in code (lib/why). The model narrates the findings.
       let whyPre = null;
-      if (whyEnabled() && intent && !preCompare && !isAcknowledgement(latestQ)) {
+      if (((whyEnabled() && intent) || whyAds) && !preCompare && !isAcknowledgement(latestQ)) {
         const doneW = out.status('Working out what drove the change');
         const whyDeps = {
           getSummary: pnlDeps.getSummary, access: pnlDeps.access, today: istDates().today,
           fetch: async (endpoint, params) => { if (!checkEndpoint(user, endpoint, { params }).ok) throw new Error(`no access to ${endpoint}`); return (await fetchEndpoint(endpoint, params)).data; },
         };
-        try { whyPre = await withDeadline(whyPrerun(intent, lastUserMsg, whyDeps), B.left() - 20000); } catch { whyPre = null; T.count('why_error'); }
+        try { whyPre = await withDeadline(whyPrerun(whyAds ? whyAds.intent : intent, whyAds ? whyAds.question : lastUserMsg, whyDeps), B.left() - 20000); } catch { whyPre = null; T.count('why_error'); }
+        if (whyAds && whyPre?.text) T.count('agent2_why_totals_ads');
         doneW();
         if (whyPre === TIMED_OUT) whyPre = null;
         if (whyPre?.text) { toolTexts.push(whyPre.text); T.count(whyPre.meta.kind === 'why' ? 'why_prerun' : 'why_cant_tell'); T.set('why_node', whyPre.meta.node); }
