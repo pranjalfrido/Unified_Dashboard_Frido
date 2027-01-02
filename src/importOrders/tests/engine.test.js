@@ -2,13 +2,11 @@
 // Supabase). One test per check in section 12 of the brief, plus the save rules they depend on.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { freshDb, call, as, fails, USERS } from "./pgHarness.js";
-import { orderTotals } from "../tracker.js";
 
 // PGlite is slow to start on some machines: the first test builds the database.
 vi.setConfig({ testTimeout: 120000, hookTimeout: 180000 });
 
 const U = USERS.importer;
-const TODAY = "2026-12-30";
 const ord = (o) => ({ pi_number: "PI-100", supplier_order_no: "5", order_date: "2026-11-02", supplier_name: "Ningbo Comfort Co", sku: "FR-3DEM-B1",
   product_description: "Memory foam cushion black", order_qty: "500", uom: "NOS", rate_usd: "2.4", inco_term: "FOB", ...o });
 const shp = (o) => ({ shipment_id: "FSH-1", supplier_name: "Ningbo Comfort Co", link_pi_number: "PI-100", sku: "FR-3DEM-B1", dispatched_qty: "200", uom: "NOS",
@@ -134,10 +132,11 @@ describe("section 12 checks", () => {
     const r = (await orderRow(db, "FR-3DEM-B1"))[0];
     expect(Number(r.shipped_qty)).toBe(350);
     expect(Number(r.pending_qty)).toBe(150);
-    const tr = await call.tracker(db, U, TODAY);
-    const b1 = tr.rows.filter((x) => x.sku === "FR-3DEM-B1");
-    expect(b1.map((x) => x.kind).sort()).toEqual(["pending", "shipment", "shipment"]);
-    expect(orderTotals(b1)).toMatchObject({ lines: 1, ordered: 500, shipped: 350, pending: 150 });
+    // The PI list and the tracker count the product once
+    const p = (await call.pis(db, U, null, ["PI-100"], null, 10)).rows[0];
+    expect([Number(p.ordered), Number(p.shipped), Number(p.pending)]).toEqual([800, 350, 450]);
+    const b1 = (await call.piTracker(db, U)).rows.filter((x) => x.sku === "FR-3DEM-B1");
+    expect(b1.map((x) => [Number(x.ordered), Number(x.shipped), Number(x.pending), x.status, x.shipments])).toEqual([[500, 350, 150, "Part shipped", "FSH-1, FSH-2"]]);
   });
 
   it("BOE and arrival date entered once show on every line and every order inside the shipment", async () => {

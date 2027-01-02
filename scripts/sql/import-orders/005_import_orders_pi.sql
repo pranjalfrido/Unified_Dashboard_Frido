@@ -687,9 +687,11 @@ BEGIN
        WHERE gk = g.gk AND coalesce(line_id::text, item_key || '#' || line_no) = g.k;
     END LOOP;
 
-    -- A new product needs a quantity above zero (a draft PI may save without it)
+    -- A new product needs a quantity above zero (a draft PI may save without it). Not asked for a PI
+    -- the file marks Closed or Cancelled (old sheets: finished orders with blank quantities).
     UPDATE _io_in SET errors = errors || 'Order Qty missing (a new product needs a quantity above zero)'::text
      WHERE line_id IS NULL AND item_key IS NOT NULL AND coalesce((l_patch->>'order_qty')::numeric, 0) <= 0
+       AND coalesce(o_patch->>'state', '') NOT IN ('Closed', 'Cancelled')
        AND NOT EXISTS (SELECT 1 FROM unnest(errors) e WHERE e LIKE 'Order Qty%');
 
     UPDATE _io_in SET first_of_group = true
@@ -2042,6 +2044,8 @@ DECLARE
   v_tokens text[] := public.import_orders_tokens(p_list);
   v_q text := '%' || replace(replace(coalesce(public.import_orders_squash(p_query), ''), '%', '\%'), '_', '\_') || '%';
   v_check boolean := public.import_orders_sku_check_ok();
+  -- SKU master keys read once (a lookup per shipped line through the view took seconds)
+  v_keys jsonb := coalesce((SELECT jsonb_object_agg(k, true) FROM public.import_sku_master), '{}'::jsonb);
   v_out jsonb;
 BEGIN
   IF NOT public.import_orders_can_use() THEN RAISE EXCEPTION 'You do not have access to Import Orders'; END IF;
@@ -2090,11 +2094,11 @@ BEGIN
       'needs_linking', (SELECT count(*) FROM public.import_shipment_lines WHERE import_shipment_id = p.id AND link_status = 'Needs linking'),
       'orders', coalesce((SELECT jsonb_agg(jsonb_build_object('id', so.id, 'pi_number', so.pi_label, 'supplier_name', so.supplier_name,
           'batch', nullif(so.batch, ''), 'supplier_invoice_no', so.supplier_invoice_no, 'supplier_invoice_date', so.supplier_invoice_date,
-          'lines', coalesce((SELECT jsonb_agg(jsonb_build_object('id', sl.id, 'sku', sl.sku, 'product_description', sl.product_description,
+          'lines', coalesce((SELECT jsonb_agg(jsonb_build_object('id', sl.id, 'sku', sl.sku, 'product_description', coalesce(sl.product_description, (SELECT d.product_description FROM public.import_order_lines d WHERE d.id = sl.order_line_id)),
               'dispatched_qty', sl.dispatched_qty, 'inward_qty', sl.inward_qty, 'uom', sl.uom, 'rate_usd', sl.rate_usd, 'category', sl.category,
               'link_status', sl.link_status,
               'sku_status', CASE WHEN sl.sku IS NULL THEN 'blank' WHEN NOT v_check THEN 'unknown'
-                                 WHEN EXISTS (SELECT 1 FROM public.import_sku_master m WHERE m.k = upper(public.import_orders_squash(sl.sku))) THEN 'found' ELSE 'missing' END)
+                                 WHEN v_keys ? upper(public.import_orders_squash(sl.sku)) THEN 'found' ELSE 'missing' END)
               ORDER BY sl.line_no, sl.item_key) FROM public.import_shipment_lines sl WHERE sl.import_shipment_order_id = so.id), '[]'::jsonb))
           ORDER BY so.pi_label NULLS LAST, so.batch) FROM so WHERE so.import_shipment_id = p.id), '[]'::jsonb)
       ) ORDER BY coalesce(p.actual_departure_date, p.est_departure_date, p.inward_date) DESC NULLS LAST, p.shipment_id DESC) FROM page p), '[]'::jsonb))
@@ -2125,7 +2129,7 @@ BEGIN
         'row_id', sl.id, 'order_line_id', sl.order_line_id, 'link_status', sl.link_status, 'shipment_order_id', sl.import_shipment_order_id,
         'pi_number', coalesce(o.pi_number, sl.link_pi_number), 'link_order_no', sl.link_order_no,
         'supplier_id', sl.supplier_id, 'supplier_name', sp.name, 'batch', nullif(sl.batch, ''), 'sku', sl.sku,
-        'product_description', sl.product_description, 'category', sl.category, 'line_no', sl.line_no, 'uom', sl.uom,
+        'product_description', coalesce(sl.product_description, (SELECT d.product_description FROM public.import_order_lines d WHERE d.id = sl.order_line_id)), 'category', sl.category, 'line_no', sl.line_no, 'uom', sl.uom,
         'rate_usd', sl.rate_usd, 'dispatched_qty', sl.dispatched_qty, 'inward_qty', sl.inward_qty,
         'supplier_invoice_no', sl.supplier_invoice_no, 'supplier_invoice_date', sl.supplier_invoice_date,
         'order_qty', ol.order_qty, 'pi_state', o.state,

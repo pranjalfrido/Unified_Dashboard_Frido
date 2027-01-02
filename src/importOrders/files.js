@@ -1,8 +1,9 @@
 // Templates, exports and error files for Import Orders.
 //
-// Template and export share the same columns; the export adds row_id and last_updated_at at the
-// end, so it can be edited and uploaded straight back (rows changed in the dashboard after the
-// export are flagged before saving). ID columns (PI, PO, SKU, Shipment Id, MBL, HBL, BOE No) are
+// Templates: one tab per PI / per shipment, the details once on top and the products below (copy
+// the tab for the next PI). The bulk edit export is one row per product with row_id and
+// last_updated_at at the end, so it can be edited and uploaded straight back (rows changed in the
+// dashboard after the export are flagged before saving). ID columns (PI, PO, SKU, Shipment Id, MBL, HBL, BOE No) are
 // text cells, so leading zeros survive Excel. Dates are written as DD-MM-YYYY.
 import * as XLSXStyle from "xlsx-js-style";
 import { addListValidations } from "../cn/xlsxDropdown.js";
@@ -83,15 +84,79 @@ function withInstructions(wb, kind, extraNote) {
   XLSXStyle.utils.book_append_sheet(wb, ws, "instructions");
 }
 
+// The new templates: details (label | value) on top, products below. Labels must be known headers
+// (schema.js) so parse.js can read the tab back.
+export const TEMPLATE_TABS = {
+  orders: {
+    tabs: ["PI 1", "PI 2"],
+    details: [["PI Number", true], ["Supplier", true], ["Order No."], ["Order Date"], ["PO Number"], ["Inco Term", false, "inco_term"],
+      ["Payment Status", false, "payment_status"], ["Advance Amount ($)"], ["Advance Payment Date"], ["Balance Amount ($)"], ["Balance Payment Date"], ["Ready by"]],
+    products: [["SKU"], ["Product"], ["Qty"], ["UOM", "uom"], ["Rate ($)"], ["Ready by"], ["Priority", "priority"], ["Remarks"]],
+    note: [
+      "One tab per PI: copy a tab for the next PI (any tab name). The PI's details once at the top, its products below.",
+      "PI Number and Supplier are required. Each product needs a SKU or a product name, and a quantity above zero (a PI without quantities is kept as a draft).",
+      "Ready by for a product is optional: blank = the PI's Ready by.",
+      "SKUs are checked against the SKU master. A SKU not in the master is shown as an alert but can still be saved. Write NEW SKU (or leave it blank) when there is none yet.",
+      "Saving a PI that is already saved updates it. Products missing from the file are not deleted. A blank cell keeps the saved value.",
+      "Dates: DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD or an Excel date.",
+    ],
+  },
+  shipments: {
+    tabs: ["Shipment 1", "Shipment 2"],
+    details: [["Shipment Id", true], ["Mode", false, "mode"], ["Est. Departure Date"], ["Actual Departure Date"], ["Est. Arrival Date"], ["Actual Arrival Date"],
+      ["MBL No"], ["HBL No"], ["Forwarder"], ["CHA"], ["Warehouse"], ["BOE No"], ["BOE Date"], ["Inward Date"]],
+    products: [["PI Number"], ["Batch"], ["SKU"], ["Product"], ["Qty shipped"], ["UOM", "uom"], ["Supplier"], ["Invoice No"]],
+    note: [
+      "One tab per shipment: copy a tab for the next shipment (any tab name). The shipment's details once at the top, the products below.",
+      "Each product: the PI Number and Batch it belongs to (BATCH NO. 2 or 2), then the SKU and the quantity shipped. One shipment can carry batches of several PIs and suppliers.",
+      "Supplier: leave blank to use the PI's supplier. Fill it for items not on any order (spare parts, samples, moulds).",
+      "Products that cannot be matched to a PI product are saved under Needs linking and are not counted as shipped until linked.",
+      "Saving a shipment that is already saved updates it. Products missing from the file are not deleted. A blank cell keeps the saved value.",
+      "Dates: DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD or an Excel date.",
+    ],
+  },
+};
+const TEMPLATE_PRODUCT_ROWS = 200;
+
+function templateTabSheet(t) {
+  const ws = {};
+  const put = (r, c, v, s) => { ws[XLSXStyle.utils.encode_cell({ r, c })] = { t: "s", v, ...(s ? { s } : {}) }; };
+  t.details.forEach(([label, req], r) => {
+    put(r, 0, req ? `${label} *` : label, HEAD.template.order);
+    put(r, 1, "", { numFmt: "@" });
+    ws[XLSXStyle.utils.encode_cell({ r, c: 1 })].z = "@";
+  });
+  const hr = t.details.length + 1;
+  t.products.forEach(([label], c) => put(hr, c, label, HEAD.template.line));
+  for (let r = hr + 1; r <= hr + TEMPLATE_PRODUCT_ROWS; r++) {
+    t.products.forEach(([label], c) => { if (!/qty|rate|batch/i.test(label)) { put(r, c, ""); ws[XLSXStyle.utils.encode_cell({ r, c })].z = "@"; } });
+  }
+  ws["!ref"] = XLSXStyle.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: hr + TEMPLATE_PRODUCT_ROWS, c: t.products.length - 1 } });
+  ws["!cols"] = t.products.map((_, c) => ({ wch: c === 0 ? 24 : c === 1 ? 30 : 14 }));
+  const lists = [
+    ...t.details.map(([, , ch], r) => (ch ? { ref: `B${r + 1}`, values: CHOICES[ch] } : null)),
+    ...t.products.map(([, ch], c) => (ch ? { ref: `${col(c)}${hr + 2}:${col(c)}${hr + 1 + TEMPLATE_PRODUCT_ROWS}`, values: CHOICES[ch] } : null)),
+  ].filter(Boolean);
+  return { ws, lists };
+}
+
 export function downloadTemplate(kind) {
-  const spec = KINDS[kind];
+  const spec = KINDS[kind], t = TEMPLATE_TABS[kind];
   const wb = XLSXStyle.utils.book_new();
-  XLSXStyle.utils.book_append_sheet(wb, buildSheet(kind, [], { template: true }), kind);
-  withInstructions(wb, kind, kind === "orders"
-    ? "Columns marked * are required. Yellow = the PI's columns (same on every row of a PI), light yellow = the product's columns."
-    : "Columns marked * are required. Blue = the shipment's columns (same on every row of a shipment), light yellow = the product's columns.");
-  const bytes = XLSXStyle.write(wb, { type: "array", bookType: "xlsx" });
-  download(addListValidations(new Uint8Array(bytes), dropdowns(kind, TEMPLATE_ROWS)), spec.templateFile, XLSX_TYPE);
+  const lists = [];
+  for (const name of t.tabs) {
+    const x = templateTabSheet(t);
+    XLSXStyle.utils.book_append_sheet(wb, x.ws, name);
+    lists.push(x.lists);
+  }
+  const rows = [["How to fill this file"], ...t.note.map((n, i) => [`${i + 1}. ${n}`])];
+  const ins = XLSXStyle.utils.aoa_to_sheet(rows);
+  ins["!cols"] = [{ wch: 140 }];
+  ins.A1.s = HEAD.export.order;
+  XLSXStyle.utils.book_append_sheet(wb, ins, "instructions");
+  let bytes = new Uint8Array(XLSXStyle.write(wb, { type: "array", bookType: "xlsx" }));
+  lists.forEach((l, i) => { bytes = addListValidations(bytes, l, `xl/worksheets/sheet${i + 1}.xml`); });
+  download(bytes, spec.templateFile, XLSX_TYPE);
 }
 
 export const exportValues = (kind, r) => [...KINDS[kind].fields.map((f) => cellValue(f, r[f.key])), ...EXPORT_EXTRA.map((k) => r[k] ?? "")];

@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import process from "node:process";
 import { freshDb, applyMigration, call, fails, USERS } from "./pgHarness.js";
 import { readWorkbook } from "../parse.js";
 import { cleanFile, skuBlank } from "../clean.js";

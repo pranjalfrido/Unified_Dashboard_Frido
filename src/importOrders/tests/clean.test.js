@@ -102,10 +102,11 @@ describe.skipIf(!FILES)("the team's real files (old format, first load)", () => 
     const db = await freshDb({ extraSkus: skus });
     const U = USERS.importer;
     const a = await call.orders(db, U, co.rows, { source: "upload", file_name: "orders.xlsx", partial: true });
-    // PIs with a product that has no quantity are kept as drafts (to fix); every other PI saves
-    expect(a).toMatchObject({ saved: true, summary: { drafts: 6, pis_saved: 109, errors: 20 } });
+    // Open PIs with a new product that has no quantity are kept as drafts (to fix); every other PI
+    // saves (a PI whose rows are all CLOSED needs no quantities)
+    expect(a).toMatchObject({ saved: true, summary: { drafts: 2, pis_saved: 113 } });
     const n = (await db.query("SELECT count(*)::int AS lines, count(*) FILTER (WHERE o.state = 'Draft')::int AS draft FROM import_order_lines l JOIN import_orders o ON o.id = l.import_order_id")).rows[0];
-    expect(n).toEqual({ lines: co.rows.length, draft: 24 });
+    expect(n).toEqual({ lines: co.rows.length, draft: 9 });
     const fy13 = (await db.query("SELECT count(*)::int AS n, sum(l.order_qty)::float AS qty, round(sum(l.order_qty * l.rate_usd), 2)::float AS value FROM import_order_lines l JOIN import_orders o ON o.id = l.import_order_id WHERE o.pi_number = 'XH20260921-FY13'")).rows[0];
     expect(fy13).toEqual({ n: 6, qty: 120000, value: 219000 });
     const again = (await call.orders(db, U, co.rows, { source: "upload", dry_run: true, partial: true })).summary;
