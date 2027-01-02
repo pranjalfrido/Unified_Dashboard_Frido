@@ -28,7 +28,7 @@ import { channelValues, periodName } from './pnlProduct.js';
 import { formatRupees, indianInt } from './format.js';
 import { istDates } from './dates.js';
 
-export const hotfixOn = (env = process.env) => env.NAVAI_HOTFIX_LISTS === '1';
+export { hotfixOn } from './hotfix.js'; // one switch reader for the whole hotfix
 
 // "show every row" words — case-insensitive, a few common typos ("ful", "complet", "lsit"), Hinglish
 const LISTW = String.raw`(?:list|lsit|lits|lst|lis|table|rows|data)`;

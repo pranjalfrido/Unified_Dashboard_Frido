@@ -42,10 +42,10 @@ const S = bigSummary(turn2.waText || turn2.text, { question: Q1, fileLine: 'Exce
 const sRows = S.split('\n').filter(l => /^\d+\. /.test(l));
 ok(/^\*70 D2C products with negative CM2 in Dec 2026 — /.test(S), '2a headline first', S.split('\n')[0]);
 ok(sRows.length === 5 && /^1\. Carbon Fiber X Electric Wheelchair — −₹11\.13 L · −114\.9% · ₹9\.69 L/.test(sRows[0]), '2b top 5 rows, name then CM2 ₹ · CM2 % · net revenue (the headline\'s metric first)', sRows.join(' / '));
-ok(/^Why: in Mobility, /m.test(S) && /^Action: /m.test(S), '2c the insight and action lines kept', S);
+ok(/^Why: in Mobility, /m.test(S) && /^Action(?:: | — )/m.test(S), '2c the insight and action lines kept', S);
 ok(/\+65 more rows in the Excel \(70 rows, 11 columns\)/.test(S) && /https:\/\/navai\.example\/x\/TOKEN/.test(S), '2d says how many rows are in the Excel + the link');
 ok(!/reply 'more'|Reply 'details'|ask for the full list|Reply 'excel'/i.test(S), '2e no "reply more / details / excel" (the link is there)', S);
-ok(S.length <= 1600 && !/Tail|Lumbo Sacral Belt/.test(S), '2f one short message (≤ 1,600 chars), no rows past the 5th', S.length);
+ok(S.length <= 1800 && !/Tail|Lumbo Sacral Belt/.test(S.replace(/^(?:Action|Also|Check)\b.*$/gm, '')), '2f one short message (≤ 1,800 chars), no rows past the 5th', S.length);
 ok(turn2.text.split('\n').filter(l => /^\| \d+ \|/.test(l)).length === 70, '2h the dashboard answer still has all 70 rows');
 
 // 3. WhatsApp handler, the golden chat

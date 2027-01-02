@@ -58,7 +58,7 @@ on(() => {
   ok(rows.length === 20 && rows.map(r => r[1]).join('|') === neg.slice(0, 20).map(r => r.sc).join('|'), '1b all 20 rows, sorted by CM2 ₹ (most negative first)', rows.map(r => r[1]).slice(0, 5));
   ok(new RegExp(`^\\*\\*${neg.length} D2C products with negative CM2 in 1–30 Dec 2026\\*\\*`).test(head) && /together −₹[\d.]+ (?:L|Cr) CM2 · Mobility −₹[\d.]+ L \(\d+% of it, 8 products\)/.test(head), '1c headline = count + total loss + top category\'s share', head);
   ok(/^Why: in Mobility, (?:COGS|ad spend|S&D) \d+% \+ /m.test(t1.text) && /costs above net revenue/.test(t1.text), '1d one insight line: which costs take Mobility below zero', t1.text.split('\n').slice(1, 3).join(' / '));
-  ok(/^Action: /m.test(t1.text) && (t1.text.match(/^Action: /gm) || []).length === 1, '1e one action line');
+  ok(process.env.NAVAI_HOTFIX_LISTS === '1' ? (t1.text.match(/^Action — /gm) || []).length >= 1 : /^Action: /m.test(t1.text) && (t1.text.match(/^Action: /gm) || []).length === 1, '1e one action line (hotfix on: one per top loss category)');
   ok(t1.waAll === true, '1f explicit count → WhatsApp sends every row');
   const cs = rows.find(r => r[1] === 'Cloud Seating Combo'), mp = rows.find(r => r[1] === 'Maternity Pillow');
   ok(mp && mp[4] === 'n/m' && /n\/m = low revenue — % not meaningful .*: .*Maternity Pillow/.test(t1.text), '1g |CM2 %| > 200% → n/m + named once under the table', mp);
@@ -82,7 +82,7 @@ on(() => {
   ok(!/not available|isn't available|not per (?:individual )?product/i.test(t2.text), '2f no false "not available"');
   ok(/GM %, CM1 %, CM2 % = ÷ net revenue/.test(t2.text) && !/gross ex GST/.test(t2.text), '2g one % basis (of net revenue), never CM1 % of gross ex GST');
   const fw = { ...wantsLossList(P(T[0]), T[0]), n: 20, detail: true, explicit: true };
-  ok(lossListText({ summary, want: fw, ...W }).xlsx?.items?.length === 20, '2h a wide list carries an Excel of its rows');
+  ok(lossListText({ summary, want: fw, ...W }).xlsx?.items?.length === (process.env.NAVAI_HOTFIX_LISTS === '1' ? neg.length : 20), '2h a wide list carries an Excel of its rows (hotfix on: every loss row)');
 });
 
 // ── 3. turn 3: "give me list of those top 20 products with mentioned details" ──────────────────────────────────────────────
@@ -164,7 +164,7 @@ off(() => {
   const x = await listWorkbook({ title: 'D2C loss list', level: 'product', items: neg.slice(0, 3).map((r, i) => ({ i: i + 1, name: r.sc, cat: r.cat, vals: r })) });
   ok(!x || (/\.xlsx$/.test(x.name) && x.data.length > 100), '9g the Excel attachment is built (xlsx library present)', x?.name);
   const r = await on(async () => lossListAnswer(P(T[0]), T[0], { access: () => ({ ok: true }), getSummary: async () => ({ summary, asOf: W.asOf, source: 'warm' }) }, { n: 20, detail: true, explicit: true }));
-  ok(r?.files?.length === 1 && /Excel attached with these rows\./.test(r.text) && /Reply 'excel' for the full table\./.test(r.waText || '') && r.waAll, '9h end to end: Excel attached on the dashboard, "excel" offered on WhatsApp, every row on WhatsApp');
+  ok(r?.files?.length === 1 && (process.env.NAVAI_HOTFIX_LISTS === '1' ? /Excel attached with all \d+ \(every column\)\./.test(r.text) && /Reply excel for all \d+/i.test(r.waText || '') : /Excel attached with these rows\./.test(r.text) && /Reply 'excel' for the full table\./.test(r.waText || '')) && r.waAll, '9h end to end: Excel attached on the dashboard, "excel" offered on WhatsApp, every row on WhatsApp');
 }
 
 console.log(bad ? `\ntest-top20-chat: ${bad} of ${n} FAILED` : `\ntest-top20-chat: all ${n} checks passed`);
