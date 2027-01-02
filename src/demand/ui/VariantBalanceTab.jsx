@@ -113,7 +113,7 @@ export default function VariantBalanceTab({ d, phone }) {
       <Card title="Products to rebalance" sub={phone ? `${n0(rows.length)} products · click one to see its variants` : `${n0(rows.length)} products · open one to see its variants`} info={INFO2.vbAll}
         ctl={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {!phone && <TableSearch value={q} onChange={setQ} shown={shownRows.length} total={rows.length} label="Search products" />}
-          {margin && rows.length > 0 && <button type="button" className="dp-btn" onClick={csv}>{phone ? 'Export all price lists' : '⤓ Export price lists'}</button>}</span>}>
+          {margin && rows.length > 0 && <button type="button" className="dp-btn" title="Download the suggested price lists as CSV" onClick={csv}>{phone ? 'Export all price lists' : 'Export'}</button>}</span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={shownRows.length} total={rows.length} label="Search products" /></div>}
         {phone ? (
           shownRows.length === 0 ? <div className="dp-mut" style={{ padding: '14px 0' }}>{rows.length ? 'No product matches your search.' : 'No product has fast variants out while a same-size variant holds extra stock.'}</div> : (

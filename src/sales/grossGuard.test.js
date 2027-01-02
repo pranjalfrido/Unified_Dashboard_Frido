@@ -56,12 +56,13 @@ describe.each(variants)('gross guard · %s', (_name, d) => {
     }
   })
   it('phone tiles: the gross tile of every channel and sub-tab is not ₹0 while orders > 0', () => {
-    const filters = { start: '2026-12-01', end: '2026-12-10' }
+    const filters = { start: d.mtdStart, end: d.mtdEnd }  // the window the cache itself holds, so a refresh never empties it
     const cases = [...ids.filter(i => i !== 'amazon').map(id => ({ id })), { id: 'amazon' }, { id: 'amazon', amzView: 'sc' }, { id: 'amazon', amzView: 'vc' }, ...D2C_SUBS.map(s => ({ id: 'shopify', d2cSub: s })), ...OFFLINE_SUBS.map(s => ({ id: 'offline', offlineSub: s }))]
+    const vcOrders = amazonScope(channelView(d, 'amazon'), d, 'vc').nOrders // Vendor Central may have no orders in a short window
     for (const c of cases) {
-      const p = buildParity({ ...c, data: d, prevState: null, filters, today: '2026-12-22' })
+      const p = buildParity({ ...c, data: d, prevState: null, filters, today: d.mtdEnd })
       if (p.hm.m.nOrders > 0 || p.hm.m.netRevenueCalc > 0) expect(p.hm.m.totalRev, JSON.stringify(c)).toBeGreaterThan(0)
-      if (p.extras?.vcGross && p.hm.m.nOrders > 0 && c.amzView !== 'sc') expect(p.extras.vcGross.value).toBeGreaterThan(0)
+      if (p.extras?.vcGross && vcOrders > 0 && c.amzView !== 'sc') expect(p.extras.vcGross.value).toBeGreaterThan(0)
     }
   })
 })
@@ -69,8 +70,8 @@ describe.each(variants)('gross guard · %s', (_name, d) => {
 describe('Amazon scoped hero names the sub-tab', () => {
   it('phone name for the SC / VC sub-tabs', () => {
     const [, d] = variants[0]
-    const f = { start: '2026-12-01', end: '2026-12-10' }
-    expect(buildParity({ id: 'amazon', amzView: 'vc', data: d, prevState: null, filters: f, today: '2026-12-22' }).name).toBe('Amazon Vendor Central')
-    expect(buildParity({ id: 'amazon', amzView: 'sc', data: d, prevState: null, filters: f, today: '2026-12-22' }).name).toBe('Amazon Seller Central')
+    const f = { start: d.mtdStart, end: d.mtdEnd }
+    expect(buildParity({ id: 'amazon', amzView: 'vc', data: d, prevState: null, filters: f, today: d.mtdEnd }).name).toBe('Amazon Vendor Central')
+    expect(buildParity({ id: 'amazon', amzView: 'sc', data: d, prevState: null, filters: f, today: d.mtdEnd }).name).toBe('Amazon Seller Central')
   })
 })

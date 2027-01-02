@@ -11,10 +11,11 @@
 //                                  A later run of the same day replaces it, so the day's last run = its close.
 //   --backfill --from D --to D     rebuild past days from the V5 history. Runs the hourly job's own SELECT
 //                                  (refresh_inventory_snapshot_hourly.mjs --print-select, so the rules can't
-//                                  drift) once per day with CURRENT_TIMESTAMP() replaced by that day's
-//                                  cutoff: every (Facility, SKU, Shelf, InventoryType) key takes its latest
+//                                  drift) once per day: every (Facility, SKU, Shelf, InventoryType) key takes its latest
 //                                  V5 sync that had landed by the cutoff (SYNC_LANDING_MARGIN_MIN), carried
-//                                  forward across days. Known gaps (KNOWN_GAPS) are skipped; stops if any
+//                                  forward across days. Staleness is measured as in the hourly job: against
+//                                  the feed's latest batch landed by that day (day_feed), not the clock, so
+//                                  a feed outage keeps the last good stock instead of zeroing it. Known gaps (KNOWN_GAPS) are skipped; stops if any
 //                                  OTHER day in the range has no build in the job history.
 //     --cutoffs-file F             use the approved per-day builds from a dry-run log instead of listing jobs
 //                                  again ("YYYY-MM-DD  last build HH:MM:SS IST  (job-id, ...)" lines). Each
@@ -38,6 +39,7 @@
 import { BigQuery } from '@google-cloud/bigquery'
 import { execFileSync } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
+import { pathToFileURL } from 'url'
 
 const PROJECT = 'frido-429506'
 const SNAP = `${PROJECT}.production.shelfwise_inventory_corrected`
@@ -151,7 +153,7 @@ async function runScript(script) {
 // days: [{ d, cutoffUs, extra? }] in date order (may skip known gaps).
 // marginMin: syncs stamped within this many minutes of a cutoff are treated as not landed yet.
 // asOfUs: read V5 FOR SYSTEM_TIME AS OF this instant (exactly what had landed; use marginMin 0 with it).
-function dailySelect(days, { source, marginMin, asOfUs = null }) {
+export function dailySelect(days, { source, marginMin, asOfUs = null }) {
   let s = execFileSync(process.execPath, ['scripts/refresh_inventory_snapshot_hourly.mjs', '--print-select'], { encoding: 'utf8' })
   s = s.replace(/\r\n/g, '\n')
   const must = (re, what) => { if (!re.test(s)) throw new Error(`hourly SELECT changed shape: ${what} not found`) }
@@ -169,6 +171,10 @@ function dailySelect(days, { source, marginMin, asOfUs = null }) {
   const bounds = days.map(x => `${landed(x) + 1}`).join(', ')
   const daysCte = `days AS (SELECT * FROM UNNEST([${days.map(x =>
     `STRUCT(DATE '${x.d}' AS d, TIMESTAMP_MICROS(${x.cutoffUs}) AS cutoff, ${x.extra ? sqlStr(x.extra) : 'CAST(NULL AS STRING)'} AS extra)`).join(',\n  ')}])),`
+  // the hourly feed CTE (one latest batch for the whole run) becomes day_feed (the latest batch landed by each day)
+  const feedCte = /-- the feed's own latest batch[^\n]*\nfeed AS \(SELECT MAX\(batch_ts\) AS feed_ts FROM base\),\n/
+  must(feedCte, 'feed CTE')
+  s = s.replace(feedCte, '')
   const latest = /latest_ts_per_key AS \([\s\S]*?\n\),\n/
   must(latest, 'latest_ts_per_key')
   s = s.replace(latest, `${daysCte}
@@ -190,6 +196,9 @@ latest_ts_per_key AS (
   FROM grid g LEFT JOIN key_day kd
     ON kd.Facility = g.Facility AND kd.ItemTypeSKUCode = g.ItemTypeSKUCode AND kd.Shelf = g.Shelf
     AND kd.InventoryType = g.InventoryType AND kd.bd = g.d
+),
+day_feed AS (  -- the feed's latest batch landed by each day: staleness is measured against this, not the cutoff clock
+  SELECT d, MAX(max_ts) AS feed_ts FROM latest_ts_per_key GROUP BY d
 ),
 bts AS (SELECT DISTINCT batch_ts FROM base WHERE batch_ts <= TIMESTAMP_MICROS(${days[days.length - 1].cutoffUs})),
 left_out AS (  -- syncs stamped inside the landing margin of a day's cutoff (not counted for that day)
@@ -216,13 +225,12 @@ notes AS (
   must(/t\.max_ts, t\.d, t\.cutoff/, 'raw_latest group by')
   s = s.replace('InventoryAllocation, InventorySync, last_seen_ts,\n    CASE', 'InventoryAllocation, InventorySync, last_seen_ts, d,\n    CASE')
   must(/last_seen_ts, d,\n/, 'corrected select')
-  const stale = 'TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), last_seen_ts, HOUR)'
+  const stale = 'TIMESTAMP_DIFF(feed_ts, last_seen_ts, HOUR)'
   const n = s.split(stale).length - 1
-  if (n !== 3) throw new Error(`expected 3 staleness checks in the hourly SELECT, found ${n}`)
-  s = s.split(stale).join('TIMESTAMP_DIFF(cutoff, last_seen_ts, HOUR)')
-  if (s.includes('CURRENT_TIMESTAMP()')) throw new Error('hourly SELECT has another CURRENT_TIMESTAMP()')
-  s = s.replace('END AS pack_qty\n  FROM raw_latest', 'END AS pack_qty, cutoff\n  FROM raw_latest')
-  must(/pack_qty, cutoff\n  FROM raw_latest/, 'cutoff into corrected')
+  if (n !== 3) throw new Error(`expected 3 staleness checks (against feed_ts) in the hourly SELECT, found ${n}`)
+  if (s.includes('CURRENT_TIMESTAMP()')) throw new Error('hourly SELECT has a CURRENT_TIMESTAMP()')
+  s = s.replace('END AS pack_qty\n  FROM raw_latest CROSS JOIN feed\n', 'END AS pack_qty, cutoff\n  FROM raw_latest JOIN day_feed USING (d)\n')
+  must(/pack_qty, cutoff\n  FROM raw_latest JOIN day_feed USING \(d\)\n/, 'cutoff + day_feed into corrected')
   s = s.replace('SELECT\n  ItemTypeSKUCode AS ItemSkuCode,', 'SELECT\n  d AS inventory_date,\n  MAX(cutoff) AS snapshot_cutoff,\n  ANY_VALUE(note) AS cutoff_note,\n  ItemTypeSKUCode AS ItemSkuCode,')
   must(/d AS inventory_date/, 'final select')
   s = s.replace('FROM corrected\nGROUP BY ItemTypeSKUCode, ItemTypeName, Facility, Shelf, InventoryAllocation, InventorySync',
@@ -374,7 +382,8 @@ async function check() {
   else console.log(`No unexpected missing dates ${from} -> ${to}.`)
 }
 
-try {
+const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+if (isMain) try {
   if (flag('--hourly')) await hourly()
   else if (flag('--backfill')) await backfill()
   else if (flag('--repair')) await repair()

@@ -375,8 +375,8 @@ export default function PnLChannelTab({ title, note, gross, net, units, orders, 
   // Margin watchlist / matrix / biggest fixes (PNL_MASTER_PLAN.md Part B §3): read the Financial View's
   // own rows, so every % here is the table's. The rules are off on In-progress tabs (no new
   // calculations there); the rows still feed the mobile Financial view list, as the laptop table.
-  const fvRows = useMemo(() => (buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate }).allRows),
-    [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate])
+  const fvRows = useMemo(() => (buildFinancialRows({ subCatData, skuData, adSpendMap: adSpendMap || {}, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, offlineOverride: tab === 'offline' }).allRows),
+    [subCatData, skuData, adSpendMap, sndBySku, mobilityNetBySubCat, netScale, cogsMonthlyMap, startDate, endDate, tab])
   const prevStatusM = prevSummary?.status || 'off'
   const margin = useMarginRules({
     rows: fvRows, tab: inProgress ? null : tab,
@@ -590,7 +590,7 @@ export default function PnLChannelTab({ title, note, gross, net, units, orders, 
         </div>
       )}
       <div ref={fvRef} style={{ scrollMarginTop: 80 }} />
-      <PnLFinancialTable subCatData={subCatData} skuData={skuData} adSpendMap={adSpendMap} sndBySku={sndBySku} title={`Financial View · ${title}${note ? ` · ${note}` : ''}`} showMarketing={showMarketing} includeUnmatched={includeUnmatched} mobilityNetBySubCat={mobilityNetBySubCat} netScale={netScale} cogsMonthlyMap={cogsMonthlyMap} startDate={startDate} endDate={endDate} hasReturnBreakdown={hasReturnBreakdown} spendAllocated={spendAllocated} headerInfo={marginInfo}
+      <PnLFinancialTable subCatData={subCatData} skuData={skuData} adSpendMap={adSpendMap} sndBySku={sndBySku} title={`Financial View · ${title}${note ? ` · ${note}` : ''}`} showMarketing={showMarketing} includeUnmatched={includeUnmatched} mobilityNetBySubCat={mobilityNetBySubCat} netScale={netScale} cogsMonthlyMap={cogsMonthlyMap} startDate={startDate} endDate={endDate} hasReturnBreakdown={hasReturnBreakdown} spendAllocated={spendAllocated} headerInfo={marginInfo} offlineOverride={tab === 'offline'}
         margin={margin} flagFilter={flagFilter} onClearFlag={() => setActiveRule(null)} onSimulate={onSimulate} simulateLabel={simulateLabel} highlightKey={highlightKey} />
     </div>
   )

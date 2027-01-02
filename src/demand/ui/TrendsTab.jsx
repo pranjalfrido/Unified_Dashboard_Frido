@@ -216,7 +216,7 @@ export default function TrendsTab({ d, phone }) {
           <Seg value={level} onChange={setLevel} label="Level" options={TREND_LEVELS} />
           <Seg value={sort} onChange={setSort} label="Sort" options={[['size', 'Biggest'], ['up', 'Growing'], ['down', 'Falling']]} />
           {!phone && <TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" small />}
-          {!phone && <button type="button" className="dp-btn" onClick={exportTrends}>⤓ Export</button>}
+          {!phone && <button type="button" className="dp-btn" onClick={exportTrends} title="Download trends as CSV">Export</button>}
         </span>}>
         {phone && <div className="dp-tsearch-row"><TableSearch value={q} onChange={setQ} shown={rows.length} total={total} label="Search trends table" /></div>}
         {phone ? <HeatLegend /> : <div className="dp-frow"><HeatLegend /><span className="dp-mut">{monthsUsedText(summary)}</span></div>}

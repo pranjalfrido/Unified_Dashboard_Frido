@@ -1,6 +1,6 @@
 // r23 chip trim: the red "PO line left out" chip only when the left-out line could change a decision.
 import { describe, it, expect } from 'vitest'
-import { planSku, defaultControls, leftOutInfo, chipDecision, CHIP_MIN_DAYS } from './plan.js'
+import { planSku, defaultControls, leftOutInfo, chipDecision } from './plan.js'
 import { fixtureSummary as S, fixtureToday as TODAY } from './fixtures.js'
 
 const left = o => ({ po: 'PO8', status: 'APPROVED', cartons: 500, pack: 100, typed: null, received: 0, pieces: null, rule: 'suspect', reason: 'overCeiling', pending: 0, counted: false, ...o })
@@ -25,9 +25,9 @@ describe('chipDecision', () => {
     for (const status of ['Critical', 'Watch', 'Overdue', 'Order now', 'Order soon']) expect(chipDecision({ ...base, status })).toBe(true)
     for (const status of ['OK', 'Overstock', 'Not for sale']) expect(chipDecision({ ...base, status })).toBe(false)
   })
-  it('left-out pieces covering >= 30 days: chip', () => {
-    expect(chipDecision({ ...base, poLeftOutDays: CHIP_MIN_DAYS })).toBe(true)
-    expect(chipDecision({ ...base, poLeftOutDays: CHIP_MIN_DAYS - 0.1 })).toBe(false)
+  it('r24: no 30-day test any more - a huge left-out line on a calm SKU (no order, not Critical/Watch) does not chip', () => {
+    expect(chipDecision({ ...base, poLeftOutDays: 400 })).toBe(false)
+    expect(chipDecision({ ...base, poLeftOutDays: Infinity })).toBe(false)
   })
 })
 
@@ -41,11 +41,11 @@ describe('planSku', () => {
   it('a left-out line on a SKU with an order gets the chip; poAssumed keeps its meaning', () => {
     const r = mk({ poAssumed: true, poLeftOut: true, poAssumedLines: [left({})] })
     expect(r.poAssumed).toBe(true); expect(r.poLeftOut).toBe(true)
-    expect(r.poChip).toBe(r.orderQty > 0 || ['Critical', 'Watch', 'Overdue', 'Order now', 'Order soon'].includes(r.status) || r.poLeftOutDays >= 30)
+    expect(r.poChip).toBe(r.orderQty > 0 || ['Critical', 'Watch', 'Overdue', 'Order now', 'Order soon'].includes(r.status))
   })
-  it('a huge left-out line always chips (>= 30 days); a tiny one on a calm SKU does not', () => {
+  it('r24: a huge left-out line chips only through order/Critical/Watch; a tiny one on a calm SKU does not', () => {
     const big = mk({ poAssumed: true, poLeftOut: true, poAssumedLines: [left({ cartons: 100000, pack: 100 })] })
-    expect(big.poChip).toBe(true)
+    expect(big.poChip).toBe(big.orderQty > 0 || ['Critical', 'Watch', 'Overdue', 'Order now', 'Order soon'].includes(big.status))
     const calm = mk({ poAssumed: true, poLeftOut: true, poAssumedLines: [left({ cartons: 1, pack: 1 })], stock: 1e6, putaway: 0, backlog: 0, openPo: 0 })
     expect(calm.orderQty).toBe(0)
     if (!['Critical', 'Watch', 'Overdue', 'Order now', 'Order soon'].includes(calm.status)) expect(calm.poChip).toBe(false)

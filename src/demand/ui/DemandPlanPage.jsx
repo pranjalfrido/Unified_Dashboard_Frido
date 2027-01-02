@@ -85,6 +85,19 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
   }, [phone, onDemandCtrl, d.summary, fresh.label, d.source, d.setSource, exportOn, onExport, openHow])
   // Active tab pill scrolls into view inside the strip.
   const stripRef = useRef(null)
+  // r25: the laptop tab row sticks right under the Inventory pill row: measure that row's real height (it changes with wrapping / the chips slot)
+  const rootRef = useRef(null)
+  useEffect(() => {
+    if (phone || !v2) return undefined
+    const bar = rootRef.current?.closest('.iv-root')?.querySelector('.iv-tabbar')
+    if (!bar || !rootRef.current) return undefined
+    const root = rootRef.current
+    const set = () => root.style.setProperty('--dp-tabtop', `${Math.round(bar.getBoundingClientRect().height)}px`)
+    set()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(set); ro.observe(bar)
+    return () => ro.disconnect()
+  }, [phone, v2])
   useEffect(() => {
     if (!phone) return
     const el = stripRef.current?.querySelector('.dp-tab.on')
@@ -97,7 +110,7 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
     <>
       {chipText && <span className="dp-planchip" data-testid="planning-chip" role="status">{chipText}<button type="button" onClick={resetAll}>Reset</button></span>}
       <div className="dp-srcseg" role="group" aria-label="Source filter (applies to every tab)" title="Source filter: applies to every tab"><span className="dp-srclbl">Source</span>{SOURCES.map(x => <button key={x} type="button" aria-pressed={d.source === x} className={d.source === x ? 'on' : ''} onClick={() => d.setSource(x)}>{x}</button>)}</div>
-      {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={() => { if (!runExport(tab)) exportPo() }} disabled={!d.plan}>⤓ Export</button>}
+      {!d.access.marketingOnly && <button type="button" className="dp-btn" onClick={() => { if (!runExport(tab)) exportPo() }} disabled={!d.plan}>Export</button>}
     </>
   )
   const asOf = !phone && d.summary ? <span className="dp-asof" data-testid="dp-asof">{fresh.since ? `Data as of ${fresh.since}` : fresh.label}<Info text={`Stock ${fresh.stockDay || '–'} · sales to ${dateShort(d.summary.asOf)} · refreshes nightly. The time is when the nightly demand file was built; stock is the latest warehouse snapshot at build time.`} label="About data freshness" /></span> : null
@@ -113,7 +126,7 @@ export default function DemandPlanPage({ isAdmin = false, allowedTabs = null, ph
   )
   return (
     <DemandCtx.Provider value={d}>
-      <div className={`dp${phone ? ' phone' : ''}`}>
+      <div ref={rootRef} className={`dp${phone ? ' phone' : ''}`}>
         <DpStyle />
         {phone && <style>{PHONE_CSS}</style>}
         <div className="dp-wrap">

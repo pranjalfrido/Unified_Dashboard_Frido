@@ -3,8 +3,15 @@ import pkg from 'pg'
 const { Pool } = pkg
 
 const bq = new BigQuery({ keyFilename: './sa_key.json', projectId: 'frido-429506' })
+// The Supabase connection string comes only from the environment (GitHub secret SUPABASE_URL in
+// .github/workflows/precompute-inventory.yml; .env locally). Never write it into this file.
+const connectionString = process.env.SUPABASE_URL
+if (!connectionString) {
+  console.error('export_to_supabase: SUPABASE_URL is not set. Set the SUPABASE_URL secret (GitHub) or SUPABASE_URL in .env (local) to the Supabase pooler connection string.')
+  process.exit(1)
+}
 const pool = new Pool({
-  connectionString: 'postgresql://postgres.dkvxaekxyqjjxcjoidqz:9564ZJPIfM7jB5mO@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres',
+  connectionString,
   ssl: { rejectUnauthorized: false },
   max: 3,
 })

@@ -2,7 +2,7 @@ import { netRevenueOf, getCogsForRange } from './pnlUtils.js'
 
 // The tab's cost summary (whole-range ₹ and %-of-covered-net), a pure function of one channel view's inputs. Moved unchanged out of PnLPage's
 // kpiSummary memo so the Overall comparison can run it for every channel; the only addition is cm1ExcRev (ex-GST revenue of the CM1-covered rows).
-export function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }) {
+export function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters, offlineOverride = false }) {
     if (inProgress) {
       return { net: activeData?.net ?? 0, cogs: null, gm: null, snd: null, cm1: null, spend: null, cm2: null, roas: null, cogsPct: null, gmPct: null, sndPct: null, cm1Pct: null, spendPct: null, cm2Pct: null }
     }
@@ -64,7 +64,7 @@ export function kpiSummaryOf({ inProgress, activeData, activeSndBySku, activeAdS
           // same date range.
           const skUnits = skR.units || 0
           const skAsp = skUnits > 0 ? skR.gross / skUnits : 0
-          const perUnitCogs = getCogsForRange({ sku, units: skUnits, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp: skAsp }).perUnitBlended
+          const perUnitCogs = getCogsForRange({ sku, units: skUnits, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp: skAsp, offlineOverride }).perUnitBlended
           if (perUnitCogs > 0 || netUnits > 0) { rowCogs += perUnitCogs * netUnits; rowNetCovered += skNet; rowAnyCosted = true }
           if (activeSndBySku && activeSndBySku[sku] != null) { rowSnd += activeSndBySku[sku]; rowSndNetCovered += skNet; rowAnySnd = true }
         })

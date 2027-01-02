@@ -71,6 +71,7 @@ jobs:
       - name: Sync raw tables to Supabase
         id: supa_sync
         env:
+          # Required: export_to_supabase.mjs reads its connection string only from this secret and stops if it is missing.
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: node export_to_supabase.mjs
 

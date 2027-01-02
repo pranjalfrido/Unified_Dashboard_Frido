@@ -109,6 +109,43 @@ export function netRevenueOf(d, scName, mobilityNetBySubCat = {}, catName, netSc
 // different COGS%/GM%/CM1%/CM2% for the same date range, inside the same tab).
 export const estimateCogsPerUnit = asp => asp > 0 ? asp * (asp < 5000 ? 0.4 : 0.5) : 0
 
+// Offline Sales only — these combo SKUs' product_cogs_monthly entry is known-bad (confirmed with
+// user 2027-01-02: cost values ~6-7x the SKU's own selling price, e.g. FR-CCASS-OG-M-COM-12 costs
+// ₹3,805/unit against a ₹528/unit ASP — a real but wrong upload, not a dashboard math bug). Until
+// the cost sheet itself is corrected at the source, Offline Sales treats these as if no cost-sheet
+// entry exists at all and prices them at a flat 60% of net selling price instead (not the general
+// 40/50%-of-ASP estimateCogsPerUnit tier above — an explicit, higher rate for this specific list,
+// confirmed with user). Scoped to Offline Sales only via the `offlineOverride` flag below; every
+// other channel keeps reading this SKU's real cost-sheet value unchanged.
+export const OFFLINE_BAD_COGS_SKUS = new Set([
+  'FR-ACAWS-BB-W-COM-6', 'FR-ACAWS-BP-W-COM-6', 'FR-ACAWS-DO-W-COM-6', 'FR-ACS-AQB-M-COM-6',
+  'FR-ACS-BLK-M-COM-6', 'FR-ACS-LBK-M-COM-6', 'FR-ACS-LBR-M-COM-6', 'FR-ACS-MUY-M-COM-6',
+  'FR-ACS-OLG-M-COM-6', 'FR-ACS-OWH-M-COM-6', 'FR-ACSL-CB-M-COM-12', 'FR-ACSL-CR-W-COM-6',
+  'FR-ACSL-CW-M-COM-6', 'FR-ACSL-MG-M-COM-6', 'FR-ACSL-MR-M-COM-6', 'FR-ACSL-NB-M-COM-6',
+  'FR-ACSL-W-LC-W-COM-6', 'FR-ACSL-W-MR-W-COM-6', 'FR-ACSL-W-PP-W-COM-6', 'FR-ASWS-CB-W-COM-6',
+  'FR-ASWS-DM-W-COM-6', 'FR-ASWS-SC-W-COM-6', 'FR-CCASS-CB-M-COM-12', 'FR-CCASS-CG-M-COM-12',
+  'FR-CCASS-NB-M-COM-12', 'FR-CCASS-OG-M-COM-12', 'FR-CCASS-SP-W-COM-12', 'FR-CCS-BL-W-COM-6',
+  'FR-CCS-CB-M-COM-6', 'FR-CCS-CG-M-COM-6', 'FR-CCS-DS-W-COM-6', 'FR-CCS-M-BL-COM-6',
+  'FR-PACS-BL-M-COM-6', 'FR-PACS-BR-M-COM-6', 'FR-WCFS-BF-COM-6', 'FR-WCFS-BN-COM-6',
+  'FR-WCFS-CB-COM-6', 'FR-WCFS-EG-COM-6', 'FR-WCFS-ID-COM-6', 'FR-WECFS-CB-COM-6',
+  'FR-WECFS-FG-COM-6', 'FR-WECFS-MM-COM-6', 'FR-WECFS-NS-COM-6', 'FR-WECFS-PM-COM-6',
+  'FR-WECFS-RP-COM-6', 'FR-WECFS-SG-COM-6', 'FR-CCS-P-W-COM-6', 'FR-CCS-T-W-COM-6',
+  'FR-CCS-TU-W-COM-6', 'FR-CCSWL-B-M-COM-6', 'FR-CCSWL-N-M-COM-6', 'FR-CCSWL-O-M-COM-6',
+  'FR-CCS-NB-M-COM-6', 'FR-CCS-OG-M-COM-6', 'FR-CCS-SP-W-COM-6', 'FR-CCS-SP-M-COM-6',
+  'FR-CFS-BLK-M-COM-6', 'FR-CFS-BR-M-COM-6', 'FR-CCS-M-T-COM-6', 'FR-UOVSS-B-M-COM-6',
+  'FR-WACS-DS-COM-12', 'FR-WACS-LG-COM-12', 'FR-WACS-RG-COM-12', 'FR-WACWS-BS-BN-COM-6',
+  'FR-WACWS-BS-MB-COM-6', 'FR-WACWS-BS-SC-COM-6', 'FR-WACWS-VS-SC-COM-6', 'FR-CCASS-SP-M-COM-12',
+  'FR-CCS-M-CNB-COM-6', 'FR-CCS-M-OG-COM-6', 'FR-CCS-M-SG-COM-6', 'FR-CCS-RG-W-COM-6',
+  'FR-MTSCS-CB-COM-6', 'FR-MTSCS-CBK-COM-6', 'FR-MTSCS-OLG-COM-6', 'FR-MTSCS-WBR-COM-6',
+  'FR-WACWS-VS-MC-COM-6', 'FR-WCCS-BS-DB-COM-6', 'FR-WCCS-BS-IV-COM-6', 'FR-WCCS-BS-IW-COM-6',
+  'FR-WCCS-BS-PH-COM-6', 'FR-WCCS-BS-SG-COM-6', 'FR-WCCS-TL-B-COM-6', 'FR-WCCS-TL-DS-COM-6',
+  'FR-WCCS-TL-L-COM-6', 'FR-WCCS-TL-P-COM-6', 'FR-WCCS-TL-T-COM-6', 'FR-WCCS-TL-TU-COM-6',
+  // Added 2027-01-02 (confirmed with user): same bad-cost-sheet pattern found on Men's Comfort
+  // Dual Strap Sandals - Combo (425% COGS), a different combo SKU-code suffix (-CO6, not -COM-6/12).
+  'FR-MDSCS-CB-CO6', 'FR-MDSCS-DB-CO6', 'FR-MDSCS-AG-CO6',
+])
+const OFFLINE_BAD_COGS_RATE = 0.6
+
 // ── Month-aware COGS (added 2026-10-18, replaces the flat public/cogs-data.json lookup) ──
 //
 // public.product_cogs_monthly (Supabase) holds one row per (sku, month), covering Feb 2022
@@ -154,7 +191,8 @@ export function cogsMonthlyMapOf(rows) {
 // date: any 'YYYY-MM-DD...' string (a daily-trend row's own date) or a 'YYYY-MM-01' month
 // already. asp: that row's own ASP (gross ÷ units), used only as the last resort if no real
 // cogsMonthlyMap entry exists for this sku+month AND no sub-category average is available either.
-export function getCogsPerUnit({ sku, date, cogsMonthlyMap, asp }) {
+export function getCogsPerUnit({ sku, date, cogsMonthlyMap, asp, offlineOverride = false }) {
+  if (offlineOverride && OFFLINE_BAD_COGS_SKUS.has(sku)) return asp > 0 ? asp * OFFLINE_BAD_COGS_RATE : 0
   const month = `${String(date).slice(0, 7)}-01`
   const entry = cogsMonthlyMap?.[sku]?.[month]
   if (entry && entry.cogs != null) return entry.cogs
@@ -174,18 +212,18 @@ export function getCogsPerUnit({ sku, date, cogsMonthlyMap, asp }) {
 // A single-month range collapses to exactly today's flat-rate behavior (one month, 100% of
 // units, one rate) — this only differs from a flat lookup when the range actually spans a COGS
 // rate change.
-export function getCogsForRange({ sku, units, startDate, endDate, cogsMonthlyMap, asp }) {
+export function getCogsForRange({ sku, units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride = false }) {
   if (!(units > 0)) return { totalCogs: 0, perUnitBlended: 0 }
   const months = monthsBetween(startDate, endDate)
   if (months.length <= 1) {
-    const rate = getCogsPerUnit({ sku, date: startDate, cogsMonthlyMap, asp })
+    const rate = getCogsPerUnit({ sku, date: startDate, cogsMonthlyMap, asp, offlineOverride })
     return { totalCogs: rate * units, perUnitBlended: rate }
   }
   const totalDays = months.reduce((s, m) => s + m.daysInRange, 0)
   let totalCogs = 0
   months.forEach(m => {
     const shareUnits = units * (m.daysInRange / totalDays)
-    const rate = getCogsPerUnit({ sku, date: m.month, cogsMonthlyMap, asp })
+    const rate = getCogsPerUnit({ sku, date: m.month, cogsMonthlyMap, asp, offlineOverride })
     totalCogs += rate * shareUnits
   })
   return { totalCogs, perUnitBlended: totalCogs / units }

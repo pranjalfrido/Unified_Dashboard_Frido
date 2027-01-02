@@ -851,19 +851,8 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // offSubCatData above are; "all" combines every sub-channel's units/weight per SKU first, so a
   // SKU sold across multiple sub-channels is costed once on its true combined total.
   const OFFLINE_TRANSPORT_PER_KG = 20
-  // Payment gateway fee = 1.1% of (gross, exc-GST) Sales revenue — confirmed 2026-08-20, applies
-  // only to sub-channels that actually take card/UPI payment at point of sale (B2B, Stockist);
-  // Miscellaneous settles by other means (credit terms / cash-and-carry) so no gateway
-  // fee applies there. Must be computed per (subChannel, sku) row BEFORE the cross-sub-channel
-  // aggregation below — collapsing rows into one bySku total first would lose which sub-channel
-  // each unit of revenue came from, silently applying (or skipping) the fee for the wrong rows
-  // once "all" combines multiple sub-channels for the same SKU.
-  const OFFLINE_PAYMENT_GW_RATE = 0.011
-  const offlinePaymentGwSubChannels = sc => {
-    const isB2B = sc === 'Shopify B2B' || sc?.startsWith('Offline_B2B')
-    const isStockist = sc?.startsWith('Stockist')
-    return isB2B || isStockist
-  }
+  // Payment gateway fee removed from offline S&D (2027-01-02, manager's call) — previously 1.1% of
+  // (gross, exc-GST) Sales revenue on B2B/Stockist sub-channels only.
   const offSndBySku = useMemo(() => {
     const rows = data?.offline?.skuRows
     if (!rows?.length || !sndRates) return {}
@@ -877,22 +866,19 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     const bySku = {}
     filtered.forEach(row => {
       if (!row.sku) return
-      if (!bySku[row.sku]) bySku[row.sku] = { weightGms: 0, units: 0, unitWeightGms: row.unitWeightGms || 0, paymentGw: 0 }
+      if (!bySku[row.sku]) bySku[row.sku] = { weightGms: 0, units: 0, unitWeightGms: row.unitWeightGms || 0 }
       bySku[row.sku].weightGms += row.weightGms || 0
       bySku[row.sku].units += row.units || 0
       // unitWeightGms is constant per SKU (item-master value) — keep the first non-zero sighting
       // rather than overwrite with a later 0 from a sub-channel row missing the join.
       if (!bySku[row.sku].unitWeightGms && row.unitWeightGms) bySku[row.sku].unitWeightGms = row.unitWeightGms
-      if (offlinePaymentGwSubChannels(row.subChannel)) {
-        bySku[row.sku].paymentGw += (row.excRev || 0) * OFFLINE_PAYMENT_GW_RATE
-      }
     })
     const out = {}
-    Object.entries(bySku).forEach(([sku, { weightGms, units, unitWeightGms, paymentGw }]) => {
+    Object.entries(bySku).forEach(([sku, { weightGms, units, unitWeightGms }]) => {
       const transport = (weightGms / 1000) * OFFLINE_TRANSPORT_PER_KG
       const rate = fulfilmentForWeight(sndRates, unitWeightGms)
       const fulfilment = (rate ? rate.fulfilment : 0) * units
-      out[sku] = transport + fulfilment + paymentGw
+      out[sku] = transport + fulfilment
     })
     return out
   }, [data, offlineSub, sndRates])
@@ -2151,7 +2137,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   const offlineCm1ByProduct = useMemo(() => {
     const d = channelData?.offline
     if (activeTool !== 'poApproval' || !d?.subCatData) return null
-    const { allRows } = buildFinancialRows({ subCatData: d.subCatData, skuData: d.skuData, sndBySku: offSndBySku, netScale: d.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end })
+    const { allRows } = buildFinancialRows({ subCatData: d.subCatData, skuData: d.skuData, sndBySku: offSndBySku, netScale: d.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end, offlineOverride: true })
     return Object.fromEntries(allRows.filter(r => r.cm1Pct != null).map(r => [`${r.cat}::${r.sc}`, r.cm1Pct]))
   }, [activeTool, channelData, offSndBySku, cogsMonthlyMap, filters.start, filters.end])
   const offlineProductGroups = useMemo(() => {
@@ -2167,7 +2153,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       g.gross += r.rev || 0
       g.excRev += r.excRev || 0
       const asp = r.units > 0 ? (r.rev || 0) / r.units : 0
-      const { perUnitBlended: cogsPerUnit } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp })
+      const { perUnitBlended: cogsPerUnit } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp, offlineOverride: true })
       g.cogsTotal += cogsPerUnit * (r.units || 0)
       const weightGm = offlineSkuWeightGm[r.sku]
       if (weightGm != null) { g.weightTotal += weightGm * (r.units || 0); g.weightKnownUnits += (r.units || 0) }
@@ -2213,7 +2199,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
   // range's net instead (as an earlier version of this did for cogsPct/sndPct/cm1Pct/cm2Pct)
   // silently disagreed with both of those by a few points whenever coverage is partial (COGS in
   // particular, since not every SKU has a cogs-data.json entry).
-  const kpiSummary = useMemo(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]) // eslint-disable-line react-hooks/exhaustive-deps -- filters.start/end ride along with activeData
+  const kpiSummary = useMemo(() => kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[activeTab], activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale, filters, offlineOverride: activeTab === 'offline' }), [activeTab, activeData, activeSndBySku, activeAdSpendMap, cogsMonthlyMap, activeMobilityNetBySubCat, activeNetScale]) // eslint-disable-line react-hooks/exhaustive-deps -- filters.start/end ride along with activeData
 
   // Offline CM2/CM3/EBITDA for the current sub-channel view, derived from kpiSummary.cm1.
   const offlinePnl = useMemo(() => {
@@ -2274,14 +2260,13 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
       if (!bySub[sc]) bySub[sc] = { cogs: 0, snd: 0, units: 0 }
       const g = bySub[sc]
       const asp = r.units > 0 ? (r.rev || 0) / r.units : 0
-      const { perUnitBlended } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp })
+      const { perUnitBlended } = getCogsForRange({ sku: r.sku, units: r.units || 0, startDate: filters.start, endDate: filters.end, cogsMonthlyMap, asp, offlineOverride: true })
       g.cogs += perUnitBlended * (r.units || 0)
       g.units += r.units || 0
       const transport = ((r.weightGms || 0) / 1000) * OFFLINE_TRANSPORT_PER_KG
       const rate = fulfilmentForWeight(sndRates, r.unitWeightGms || 0)
       const fulfilment = (rate ? rate.fulfilment : 0) * (r.units || 0)
-      const paymentGw = offlinePaymentGwSubChannels(sc) ? (r.excRev || 0) * OFFLINE_PAYMENT_GW_RATE : 0
-      g.snd += transport + fulfilment + paymentGw
+      g.snd += transport + fulfilment
     })
     return bySub
   }, [activeTab, data, cogsMonthlyMap, sndRates, filters.start, filters.end, offCategoryFilter, offSubCategoryFilter, offCategoryFinanceFilter]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2323,10 +2308,10 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     }
     return PNL_TABS.filter(t => t.id !== 'all' && channelData[t.id]).map(t => {
       const cd = channelData[t.id], inp = inputs[t.id] || {}
-      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: cd.mobilityNetBySubCat || {}, activeNetScale: cd.netScale ?? 1, filters })
+      const kpi = kpiSummaryOf({ inProgress: !!PNL_IN_PROGRESS[t.id], activeData: cd, activeSndBySku: inp.snd, activeAdSpendMap: inp.ad, cogsMonthlyMap, activeMobilityNetBySubCat: cd.mobilityNetBySubCat || {}, activeNetScale: cd.netScale ?? 1, filters, offlineOverride: t.id === 'offline' })
       // Ads (hidden pass, withChannelBE): this channel's per-product Gross ex GST and CM1 ₹ (same rows the Ads channel-tab probe reads), so Ads can show
       // breakeven ROAS per channel and per product on its Overall tab without one probe per channel.
-      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: cd.mobilityNetBySubCat || {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end }).allRows.filter(r => r.cm1 != null).map(r => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null
+      const margins = withChannelBE && cogsMonthlyMap ? buildFinancialRows({ subCatData: cd.subCatData, skuData: cd.skuData, adSpendMap: inp.ad || {}, sndBySku: inp.snd, mobilityNetBySubCat: cd.mobilityNetBySubCat || {}, netScale: cd.netScale ?? 1, cogsMonthlyMap, startDate: filters.start, endDate: filters.end, offlineOverride: t.id === 'offline' }).allRows.filter(r => r.cm1 != null).map(r => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }]) : null
       const salesKey = { shopify: 'Shopify', ebo: 'EBO', amazon: 'Amazon', flipkart: 'Flipkart', blinkit: 'Blinkit', cred: 'CRED', firstcry: 'Firstcry', instamart: 'Instamart', zepto: 'Zepto', myntra: 'Myntra', offline: 'offline_sales' }[t.id]
       const salesNet = salesKey ? data?.chMap?.[salesKey]?.netRev ?? null : null
       return { id: t.id, label: t.label, gross: cd.gross, net: cd.net, salesNet, prevGross: cd.prevGross, kpi, margins, allocated: t.id === 'ebo',
@@ -2373,7 +2358,7 @@ export default function PnLPage({ data: dataIn, filters, setFilters, activeTab: 
     ;(activeData.dailyPnL || []).forEach(d => { if (byDate[d.date]) Object.assign(byDate[d.date], d) })
     // withMargins (Ads watchlist, ADS_MASTER_PLAN.md Part B §1.5): each product's Gross ex GST and CM1 ₹
     // from this tab's own Financial View rows, for its breakeven ROAS (Gross ex GST ÷ CM1).
-    const margins = withMargins ? Object.fromEntries(buildFinancialRows({ subCatData: activeData.subCatData, skuData: activeData.skuData, adSpendMap: activeAdSpendMap || {}, sndBySku: activeSndBySku, mobilityNetBySubCat: activeMobilityNetBySubCat, netScale: activeNetScale, cogsMonthlyMap, startDate: filters.start, endDate: filters.end })
+    const margins = withMargins ? Object.fromEntries(buildFinancialRows({ subCatData: activeData.subCatData, skuData: activeData.skuData, adSpendMap: activeAdSpendMap || {}, sndBySku: activeSndBySku, mobilityNetBySubCat: activeMobilityNetBySubCat, netScale: activeNetScale, cogsMonthlyMap, startDate: filters.start, endDate: filters.end, offlineOverride: activeTab === 'offline' })
       .allRows.filter(r => r.cm1 != null).map(r => [r.sc, { cat: r.cat, excRev: r.excRev, cm1: r.cm1 }])) : null
     onSummary({
       gross: activeData.gross, net: activeData.net, returnRev: activeData.returnRev, orders: activeData.orders, units: activeData.units,

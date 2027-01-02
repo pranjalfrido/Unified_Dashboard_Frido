@@ -142,7 +142,7 @@ function cleanCell(fld, cell) {
   switch (fld.type) {
     case "date": {
       if (fld.key === "est_readiness_date" && typeof raw === "string" && /^(READY|COMPLETED)$/.test(squash(raw).toUpperCase())) {
-        return { val: null, extra: { readiness_confirmed: "true" }, fix: `"${squash(raw)}" → Ready = Yes` };
+        return { val: null, fix: `"${squash(raw)}": goods ready, no date — left blank` };
       }
       const d = parseDate(raw);
       return { val: d.iso, warn: d.warn ? `${fld.label}: ${d.warn}` : undefined };
@@ -171,7 +171,7 @@ function cleanCell(fld, cell) {
         return { val: null, warn: `Payment Status: "${t}" read as blank` };
       }
       if (fld.key === "mode") return { val: MODE[up] ?? canon(CHOICES.mode, t) ?? t };
-      return { val: canon(CHOICES[fld.key] ?? [], t) ?? up };
+      return { val: canon(CHOICES[fld.choices ?? fld.key] ?? [], t) ?? up };
     }
     case "upper": {
       let t = squash(fixGarbled(shownText)).toUpperCase();
@@ -268,12 +268,12 @@ export function cleanFile(kind, parsed, ctx = {}, decisions = {}) {
   for (const r of rows) {
     const n = note(r.line), o = r.orig, v = r.vals;
     if (kind === "orders") {
-      if (v.remarks && /\bHOLD\b/i.test(v.remarks) && !v.line_state) { v.line_state = "Hold"; n.fixes.push({ field: "Line State", from: "", to: "Hold", note: "HOLD in Remarks" }); }
+      // The PI's state is worked out from all its rows below (step 3b); here only each row's hint.
+      if (!v.state) r.stateHint = v.remarks && /\bHOLD\b/i.test(v.remarks) ? "Hold" : "Open";
       if (legacy) {
         const st = squash(o["Shipment Status"]).toUpperCase();
-        // CLOSED → Closed (even with HOLD in Remarks); any other status → Open
-        if (st === "CLOSED") { n.fixes.push({ field: "Line State", from: st, to: "Closed", note: "Shipment Status CLOSED" }); v.line_state = "Closed"; }
-        else if (!v.line_state) v.line_state = "Open";
+        // CLOSED → Closed (even with HOLD in Remarks)
+        if (st === "CLOSED" && !v.state) r.stateHint = "Closed";
         const num = (h) => { const k = Object.keys(o).find((x) => x.replace(/[^a-z]/gi, "").toUpperCase() === h); const x = k == null ? null : Number(o[k]); return Number.isFinite(x) ? x : null; };
         r.legacy = { rows: [o], sheet_intransit: num("INTRANSIT") ?? 0, sheet_under_production: num("UNDERPRODUCTION") ?? 0 };
       }
@@ -312,6 +312,25 @@ export function cleanFile(kind, parsed, ctx = {}, decisions = {}) {
     const v = r.vals, n = note(r.line);
     if (!v.row_id && !v.supplier_name && kind === "orders") n.errors.push("Company Name missing");
     if (kind === "shipments" && !v.row_id && !v.shipment_id && !legacy) n.errors.push("Shipment Id missing");
+  }
+
+  // 3b. One state per PI (orders): every row Closed → Closed; no row Open → Hold; otherwise the saved
+  //     state is kept (nothing is sent, so a re-upload never reopens a Hold, Closed or Draft PI).
+  if (kind === "orders") {
+    const byPi = new Map();
+    for (const r of rows) if (r.stateHint && r.vals.pi_number) {
+      const k = piKey(r.vals.pi_number);
+      if (!byPi.has(k)) byPi.set(k, []);
+      byPi.get(k).push(r);
+    }
+    for (const list of byPi.values()) {
+      const hints = list.map((r) => r.stateHint);
+      const st = hints.every((h) => h === "Closed") ? "Closed" : hints.includes("Open") ? null : "Hold";
+      if (!st) continue;
+      for (const r of list) r.vals.state = st;
+      note(list[0].line).fixes.push({ field: "PI State", from: "", to: st,
+        note: st === "Closed" ? "every row of this PI is CLOSED" : "HOLD in Remarks on every open row of this PI" });
+    }
   }
 
   // 4. Old register rows with no Shipment Id → grouped as OLD-… (BOE No, else MBL, else supplier + inward date + mode)
