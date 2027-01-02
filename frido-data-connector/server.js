@@ -85,6 +85,7 @@ import { whyEnabled, whyPrerun } from './lib/why/index.js';
 import { agent2On } from './lib/agent2.js';
 import { whyTotalsPlan } from './lib/agent2Why.js';
 import { returnReasonNote } from './lib/agent2Returns.js';
+import { headlineTotalFix, cogsRouteFor } from './lib/agent2Cogs.js';
 import { fetchEndpoint, fetchStaticFile } from './lib/dashboardApi.js';
 import { wantsAllocation, allocationAnswer, loadAllocFile } from './lib/salesAllocLane.js';
 import { runInventoryCost } from './lib/inventoryCost.js';
@@ -1041,6 +1042,9 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     let intentNames = pnlNames();
     if (!intentNames && !flow) { const c = await withDeadline(loadCat().catch(() => null), 3000); if (c && c !== TIMED_OUT) intentNames = pnlNames(); }
     try { intent = flow || isAcknowledgement(lastUserMsg) ? null : pinIntent(parseIntent(lastUserMsg, { history: priorUserTexts, names: intentNames }), clarifyPin); if (intent && agentFixesOn()) intent = shiftEmptyMonth(intent); } catch (e) { console.error('Intent parse skipped:', String(e?.message || e).slice(0, 120)); }
+    // cause 4: "actual COGS of <product>" goes to the P&L COGS path only for people who can open the P&L; a Product Cost-only
+    // person keeps today's rate-card answer
+    if (intent && agent2On()) intent = cogsRouteFor(intent, lastUserMsg, { pnl: checkEndpoint(user, 'pnl-data').ok, productCost: checkProductCost(user).ok });
     // NAVAI_AGENT_FIXES: right after a page refusal, a short continuation with no subject of its own ("which products?", "what
     // should we do?") gets the same refusal, never an answer about something else (QA run 1 Jan 2027)
     if (!flow && agentFixesOn()) {
@@ -1266,6 +1270,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       const done = out.status('Reading the COGS rate card');
       try { uc = await withDeadline(unitCostAnswer(intent, lastUserMsg, ucDeps), B.left() - 1500); } catch (e) { T.set('unit_cost', `error: ${String(e?.message || e).slice(0, 80)}`); } finally { done?.(); }
       if (uc === TIMED_OUT) uc = null;
+      if (uc?.text && agent2On()) { const ht = headlineTotalFix(uc.text); if (ht.fix) { T.count(`agent2_headline_total_${ht.fix}`); uc = { ...uc, text: ht.text }; } }
       if (uc?.text) {
         const ucTiming = T.finish({ path: 'unit_cost', kind: uc.meta?.kind || null, ...out.timingExtra() });
         log({ user: user.email, role: user.role, target: 'chat_unit_cost', allowed: !uc.denied, kind: uc.meta?.kind || null, intent: intentLog(intent) });
@@ -2050,6 +2055,8 @@ ${last.content}`;
         const cogsNote = [...toolTexts.join('\n').matchAll(/^COGS month used: (.+)$/gm)].map(m => m[1].trim()).at(-1) || null;
         const done = finishAnswer(finalText, { question: lastQuestion, limit: invAns ? null : lengthLimit(lastQuestion), top: invAns ? 25 : undefined, totals: claimWholes(toolTexts), pnlFacts: pnlFacts(toolTexts), cogsNote, unsettled: period.unsettled });
         if (done.text && done.text !== finalText) { for (const f of done.fixes) T.count(`answer_fix_${f}`); finalText = done.text; }
+        // cause 4 (NAVAI_AGENT2): the headline figure must equal the table's Total row (fixed to it, or the headline dropped)
+        if (agent2On()) { const ht = headlineTotalFix(finalText); if (ht.fix) { T.count(`agent2_headline_total_${ht.fix}`); finalText = ht.text; } }
         // a compare whose last day is still syncing: headline from the complete, same-weekday days; the day is never a driver
         if (syncCompare && CHANGE_Q.test(lastQuestion)) { const sf = syncFix(finalText, syncCompare, toolTexts); if (sf !== finalText) { T.count('answer_fix_sync_day'); finalText = sf; } }
         // "x% of the change" only when the part fits inside the net change; otherwise % of the previous period (period_compare headline)

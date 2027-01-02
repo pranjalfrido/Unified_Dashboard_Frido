@@ -17,6 +17,7 @@ import { METRICS, PNL_CHANNELS, periodType, sourcesFor } from './metricRegistry.
 import { fixTypo } from './questionNormalize.js';
 import { buildCatalog, matchProducts, tokens } from './productMatch.js';
 import { nowInstant } from './dates.js';
+import { productCogsToPnl } from './agent2Cogs.js';
 
 const lower = s => ' ' + String(s || '').toLowerCase().replace(/[’']/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim() + ' ';
 
@@ -39,6 +40,8 @@ export function findMetrics(text) {
   // COGS): "cost per unit" alone means the COGS rate card only when no other metric is named. S&D, ad spend / marketing, CM1 / CM2,
   // gross margin, ROAS, or freight / shipping / courier / logistics / packaging words → never the COGS rate card.
   if (ids.includes('unit_cost') && (ids.some(id => NOT_COGS.has(id)) || NOT_COGS_WORDS.test(t))) ids = ids.filter(id => id !== 'unit_cost');
+  // cause 4 (NAVAI_AGENT2): "actual / product COGS of <product>" = the P&L's booked COGS, not the Product Cost rate card
+  ids = productCogsToPnl(t, ids);
   // "P&L" with named P&L lines keeps only the named lines; "sales" next to a more specific sales metric is dropped
   const out = ids.length > 1 ? ids.filter(id => !(id === 'gross_revenue' && kept.find(f => f.id === id && /^ ?sales ?$/.test(t.slice(f.i, f.i + f.n))) && ids.some(x => x !== id && METRICS[x].family !== 'inventory'))) : ids;
   return { ids: out, spans: kept, negated };
