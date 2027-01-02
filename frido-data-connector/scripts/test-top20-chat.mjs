@@ -164,7 +164,7 @@ off(() => {
   const x = await listWorkbook({ title: 'D2C loss list', level: 'product', items: neg.slice(0, 3).map((r, i) => ({ i: i + 1, name: r.sc, cat: r.cat, vals: r })) });
   ok(!x || (/\.xlsx$/.test(x.name) && x.data.length > 100), '9g the Excel attachment is built (xlsx library present)', x?.name);
   const r = await on(async () => lossListAnswer(P(T[0]), T[0], { access: () => ({ ok: true }), getSummary: async () => ({ summary, asOf: W.asOf, source: 'warm' }) }, { n: 20, detail: true, explicit: true }));
-  ok(r?.files?.length === 1 && (process.env.NAVAI_HOTFIX_LISTS === '1' ? /Excel attached with all \d+ \(every column\)\./.test(r.text) && /Reply excel for all \d+/i.test(r.waText || '') : /Excel attached with these rows\./.test(r.text) && /Reply 'excel' for the full table\./.test(r.waText || '')) && r.waAll, '9h end to end: Excel attached on the dashboard, "excel" offered on WhatsApp, every row on WhatsApp');
+  ok(r?.files?.length === 1 && (process.env.NAVAI_HOTFIX_LISTS === '1' ? /Excel attached with all \d+(?: \(\d+ not shown here\))?, every column\./.test(r.text) && /Reply excel for all \d+/i.test(r.waText || '') : /Excel attached with these rows\./.test(r.text) && /Reply 'excel' for the full table\./.test(r.waText || '')) && r.waAll, '9h end to end: Excel attached on the dashboard, "excel" offered on WhatsApp, every row on WhatsApp');
 }
 
 console.log(bad ? `\ntest-top20-chat: ${bad} of ${n} FAILED` : `\ntest-top20-chat: all ${n} checks passed`);

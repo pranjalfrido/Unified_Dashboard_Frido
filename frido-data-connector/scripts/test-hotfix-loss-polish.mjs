@@ -60,7 +60,10 @@ ok(/^Check: Cloud Seating Combo \(net revenue ₹1\.19, −₹1\.57 L\); Heavy D
 ok(!/Ergoluxe Monitor Arm|Joystick Converter|Ortho Memory Foam/.test(chk), '1n near-zero rows with an immaterial loss (< ₹10 K) are not flagged');
 ok(/\nReply excel for all 70 \(50 not shown here\)\.$/.test(onT.text) && !/ask for the full list/.test(onT.text), '1o ends with "Reply excel for all 70"', L(onT.text).slice(-3).join(' / '));
 ok(onT.xlsx?.items.length === 70, '1p the Excel behind it has all 70 negative rows');
-ok(/\nExcel attached with all 70 \(every column\)\.$/.test(onA.text) && onA.files?.[0]?.rows === 70 && /\nReply excel for all 70 \(50 not shown here\)\.$/.test(onA.waText), '1q dashboard: "Excel attached with all 70", WhatsApp text keeps "Reply excel"', L(onA.text).slice(-2).join(' / '));
+ok(/\nExcel attached with all 70 \(50 not shown here\), every column\.$/.test(onA.text) && onA.files?.[0]?.rows === 70 && /\nReply excel for all 70 \(50 not shown here\)\.$/.test(onA.waText), '1q dashboard: "Excel attached with all 70", WhatsApp text keeps "Reply excel"', L(onA.text).slice(-2).join(' / '));
+{ const nums = t => new Set((String(t || '').match(/\d[\d,.]*/g) || []).map(x => x.replace(/,/g, '').replace(/\.$/, '')));
+  const dash = nums(onA.text), extra = [...nums(onA.waText)].filter(x => !dash.has(x));
+  ok(extra.length === 0, '1r WhatsApp text has no number the dashboard text lacks (canary WA-preview parity: "61 not shown")', extra.join(', ')); }
 ok(!offA.files && !offA.waText && offA.text === offT.text, '1r off: no file, the text exactly as lossListText before');
 
 // 2. switch off = unchanged; permissions unchanged

@@ -53,7 +53,7 @@ ok(all?.rows?.[0]?.[0] === 'Myntra' && all.rowHead.join('|') === 'Channel|Return
 const p1 = parseQuestion('Myntra return %', now);
 ok(p1.metric === 'returns_pct' && p1.scope === 'myntra' && p1.defaulted && p1.range?.start === '2026-12-01', `parse "Myntra return %": ${JSON.stringify(p1)}`);
 ok(parseQuestion('return %', now).metric === 'return_pct_d2c', 'plain "return %" stays the D2C Return Analysis metric');
-ok(parseQuestion('D2C return % last month', now).metric === 'return_pct_d2c', 'D2C return % stays on Return Analysis');
+ok(parseQuestion('D2C return % last month', now).metric === (process.env.NAVAI_HOTFIX_LISTS === '1' ? 'returns_pct' : 'return_pct_d2c'), 'D2C return % stays on Return Analysis (hotfix on: the Overview / Sales channel figure, test-hotfix-channel-returns)');
 const p2 = parseQuestion('Amazon returns % last month', now);
 ok(p2.metric === 'returns_pct' && p2.scope === 'amazon' && p2.range?.kind === 'last_month' && !p2.defaulted, `parse Amazon last month: ${JSON.stringify(p2)}`);
 const p3 = parseQuestion('return % by channel', now);

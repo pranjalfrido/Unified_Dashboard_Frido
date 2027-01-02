@@ -262,7 +262,7 @@ export async function lossListAnswer(intent, question, deps, opts = {}) {
     // hotfix (NAVAI_HOTFIX_LISTS=1): the file holds every loss row; the dashboard says it is attached, WhatsApp keeps "reply excel"
     if (r.xlsx?.all) {
       const n = r.xlsx.items.length;
-      return { ...rest, ...(file ? { files: [{ ...file, rows: n }], text: r.text.replace(/\nReply excel for all \d+[^\n]*$/, `\nExcel attached with all ${n} (every column).`), waText: r.text } : {}), meta: { kind: `pnl_loss_${want.level}`, metric: want.metric, tab, source: g.source } };
+      return { ...rest, ...(file ? { files: [{ ...file, rows: n }], text: r.text.replace(/\nReply excel for all \d+( \(\d+ not shown here\))?\.$/, (_, left) => `\nExcel attached with all ${n}${left || ''}, every column.`), waText: r.text } : {}), meta: { kind: `pnl_loss_${want.level}`, metric: want.metric, tab, source: g.source } };
     }
     return { ...rest, ...(file ? { files: [file], text: r.text.replace(/\nSource: /, '\nExcel attached with these rows.\nSource: '), waText: r.text.replace(/\nSource: /, "\nReply 'excel' for the full table.\nSource: ") } : {}), meta: { kind: `pnl_loss_${want.level}`, metric: want.metric, tab, source: g.source } };
   } finally { done?.(); }
