@@ -22,6 +22,7 @@ import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 import { ruleText } from '../exports.js'
+import { poNotes } from '../poNote.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -201,6 +202,7 @@ function Body({ d, p, phone }) {
     return { ...q, custom }
   })
   const chnMax = Math.max(0.0001, ...chn.map(c => c.pct))
+  const poN = poNotes(p.rows)
   return (
     <>
       <div className="dp-pnl-h">
@@ -210,12 +212,16 @@ function Body({ d, p, phone }) {
             <span className="dp-mut">{p.category ? p.category + ' · ' : ''}{skus.length} variant{skus.length === 1 ? '' : 's'} · first sale {firstSale ? dateShort(firstSale) + ' ' + firstSale.slice(0, 4) : '–'} · lead time {lt}d{row.ltFlagged ? ' (default)' : ''}{sku.vendor ? ' · ' + sku.vendor : ''}</span></div>
         </div>
         <div className="acts">
-          <button type="button" className="dp-btn" onClick={exportProduct}>⤓ Export</button>
+          <button type="button" className="dp-btn" onClick={exportProduct} title="Download this product as CSV">Export</button>
           <button type="button" className="dp-btn pri" disabled={!(draftQty > 0)} onClick={addPoAll}>Add to PO draft · {n0(draftQty)}</button>
           <button type="button" className="dp-x" aria-label="Close" onClick={d.closeProduct}>×</button>
         </div>
       </div>
       <div className={`dp-pban ${st.tone === 'bad' ? 'bad' : st.tone === 'warn' ? 'warn' : ''}`} data-testid="pp-banner"><b>{st.head}</b> {st.parts.join(' ')}</div>
+      {(poN.leftN > 0 || poN.convN > 0) && <div style={{ display: 'grid', gap: 6, marginTop: -4 }}>
+        {poN.leftN > 0 && <div className="dp-pnote left" data-testid="po-leftout-note">{poN.leftText}</div>}
+        {poN.convN > 0 && <div className="dp-pnote" data-testid="po-converted-note">{poN.convText}</div>}
+      </div>}
       <div className="dp-p6" data-testid="pp-strip">
         <div><div className="k">Stock (sellable)</div><div className="v">{n0(prodStock)}</div><div className="h">{admin && prodBlocked > 0 ? `blocked ${n0(prodBlocked)}` : 'units'}</div></div>
         <div><div className="k">Inbound</div><div className="v">{n0(prodInbound)}</div><div className="h">{prodInbound > 0 ? 'open POs' : 'no open PO'}</div></div>
@@ -262,8 +268,6 @@ function Body({ d, p, phone }) {
           <div className="dp-ml"><span>+ Sold while out of stock, not shipped</span><b>+ {n0(row.backlog)}</b></div>
           <div className="dp-ml"><span>− Stock {n0(row.stock)} · putaway {n0(row.putaway)} · open POs {n0(row.openPo)}{row.poSuspect && suspectQty != null ? ` (PO line of ${n0(suspectQty)} left out)` : ''}</span><b>− {n0(avail)}</b></div>
           {row.poChip && <div className="dp-ml" data-testid="po-assumed-note"><span><span className="dp-cst" style={{ color: '#b3261e', background: '#fde8e6' }}>PO line left out — check</span><Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /> {(sku.poAssumedLines || []).map(l => `${l.po}: ${l.cartons ? n0(l.cartons) + ' cartons × ' + (l.pack || '?') + ' = ' : ''}${l.pieces != null ? n0(l.pieces) + ' pcs' : 'left out'} (${ruleText(l)})`).join('; ')}</span><b>{n0((sku.poAssumedLines || []).reduce((a, l) => a + (l.counted ? l.pending : 0), 0))}</b></div>}
-          {!row.poChip && row.poLeftOut && <div className="dp-ml" data-testid="po-leftout-note"><span className="dp-mut">PO lines left out (not shown as a flag): {row.poLeftOutN} line{row.poLeftOutN === 1 ? '' : 's'} — see buyer export</span><b /></div>}
-          {!row.poChip && row.poConverted > 0 && <div className="dp-ml" data-testid="po-converted-note"><span className="dp-mut">PO qty converted from cartons: {row.poConverted} line{row.poConverted === 1 ? '' : 's'}</span><b /></div>}
           {Math.abs(roundLine) >= 1 && <div className="dp-ml"><span>+ Rounded to cartons / floor at 0 / your edits</span><b>{roundLine >= 0 ? '+' : '−'} {n0(Math.abs(roundLine))}</b></div>}
           {others.length > 0 && <div className="dp-ml"><span>+ Other variants ({othersText})</span><b>+ {n0(othersSum)}</b></div>}
           <div className="dp-ml tot"><span>Order now</span><b>{n0(prodOrder)}</b></div>
@@ -308,9 +312,9 @@ function Body({ d, p, phone }) {
             <tr key={r.sku}><td className="vl"><NameCell name={<b>{r.sku}</b>} meta={[r.colour, r.size && r.size !== r.colour ? r.size : null, admin && r.blockedStock > 0 ? `blocked ${n0(r.blockedStock)}` : null].filter(Boolean).join(' · ') || undefined}><CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <MarketingTag row={r} month={mkMonth} compact />}</NameCell></td>
               <td>{n0(r.stock)}</td>
               <td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td>
-              <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <div className="dp-bad" style={{ fontSize: 11 }}>{backlogText(r)}</div>}</td>
+              <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''} title={backlogText(r) || undefined} style={{ whiteSpace: 'nowrap' }}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <span className="dp-quiet">+backlog</span>}</td>
               <td title={r.rateCustom ? 'Custom rate' : `Plan rate: ${r.method}`} style={{ whiteSpace: 'nowrap' }}>{n1(r.rate)}{r.rateCustom && <span className="dp-mut" data-testid="pp-rate-custom" style={{ fontSize: 11 }}> custom</span>}</td>
-              <td><b>{n0(r.orderQty)}</b>{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td>
+              <td><span className="dp-qty"><span className="dp-qtyin-ro">{n0(r.orderQty)}</span></span>{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td>
               <td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}</td>
               <td className="l"><StatusPill status={r.status} /></td>
               <td className="l dp-act">{(() => { const air = airShipText(r, airShip(r)); return <>{air && <span data-testid="pp-airship">{air}</span>}{lines.length ? <ActionLines lines={lines} testid="pp-expedite" size={12} /> : !air && (r.orderQty > 0 ? <span>Order</span> : <span className="dp-mut">–</span>)}</> })()}</td></tr>) })}

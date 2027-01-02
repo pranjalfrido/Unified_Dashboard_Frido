@@ -24,7 +24,7 @@ const PH_SORT_DIR = { gapLoss: -1, gapDays: -1, qty: -1, name: 1 }
 const COVER_OPTS = [['auto', 'Lead + review'], ['60', '60 days'], ['90', '90 days']]
 const NO_FILTER = { category: '', abc: '', lifecycle: '', status: '' }   // a typed search is not a filter chip (it lives in the table header)
 // r18 laptop v3: ten default columns, the rest under "Columns" (remembered in this browser). Privacy: no cost column for anyone.
-const LCOLS = [['product', 300], ['status', 96], ['gap', 72], ['gapLoss', 112], ['qty', 128], ['orderBy', 156], ['cover', 108], ['cl', 150], ['normal', 76], ['rate', 190], ['now', 70], ['best', 70], ['forecast', 84], ['doi', 104], ['src', 84]]
+const LCOLS = [['product', 300], ['status', 96], ['gap', 72], ['gapLoss', 112], ['qty', 128], ['orderBy', 156], ['cover', 108], ['cl', 150], ['normal', 76], ['rate', 120], ['now', 70], ['best', 70], ['forecast', 84], ['doi', 104], ['src', 84]]
 const DEFAULT_LC = ['product', 'status', 'gap', 'gapLoss', 'qty', 'orderBy', 'cover', 'cl', 'normal', 'rate']
 const LC_LABEL = { now: 'Now rate', best: 'Best rate', forecast: 'Forecast rate', doi: 'Target DOI', src: 'Source column' }
 const LC_KEY = 'dp-planner-cols'
@@ -104,13 +104,12 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       else if (m === 'custom') d.setProductOverride(key, { method: 'custom', customTotal: Math.round(sum(rows, r => r.rate) * 10) / 10 })   // r15: product custom total, spread over its SKUs by sales share
       else d.setProductOverride(key, m ? { method: m } : { method: null })
     }
+    // r25: the method is chosen in the settings row above; a row only shows a quiet marker when it was overridden (custom rates are typed in the product drawer).
+    void apply
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-        {edited && <i className="dp-dot" title="Edited this session" />}
+      <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 2 }}>
         <b>{n1(sum(rows, r => r.rate))}</b>
-        <Sel label="Planning method" ed={edited} value={val} onChange={apply} options={[['', METHOD_LABEL[globalMethod]], ...METHODS]} style={{ width: 86 }} />
-        {single && val === 'custom' && <Num label="Custom rate" w={50} ed value={ov[r0.sku]?.customRate} onChange={v => d.setSkuOverride(r0.sku, { customRate: v })} />}
-        {!single && val === 'custom' && <Num label="Custom rate for the product" w={50} ed value={pov[key]?.customTotal} onChange={v => d.setProductOverride(key, { customTotal: v })} />}
+        {edited && <span className="dp-quiet" data-testid="rate-override" title={`Overridden for this ${single ? 'SKU' : 'product'} (${(METHOD_LABEL[val] || val).toLowerCase()}); change it in the product drawer`}>{(METHOD_LABEL[val] || val).toLowerCase()}</span>}
       </span>
     )
   }
@@ -123,10 +122,10 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   }
   const qtyCell = r => {
     const edited = qtyEdits[r.sku]?.qty != null
-    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{edited && <i className="dp-dot" title="Edited this session" />}<Num label="Order qty" w={64} ed={edited} value={effQty(r, qtyEdits)} onChange={v => d.setQtyEdit(r.sku, v)} />
-      <button type="button" className="dp-btn" style={{ padding: '1px 6px', fontSize: 11 }} aria-label="How this order quantity is worked out" title="How is this worked out?" onClick={() => setBk(r)}>how</button></span>
+    return <span className="dp-qty">{edited && <i className="dp-dot" title="Edited this session" />}<input className={`dp-in dp-qtyin${edited ? ' ed' : ''}`} aria-label="Order qty" inputMode="numeric" defaultValue={effQty(r, qtyEdits)} key={`${r.sku}-${effQty(r, qtyEdits)}`}
+      onBlur={e => { const v = e.target.value.trim(); if (v === '') { d.setQtyEdit(r.sku, null) } else if (Number(v) !== effQty(r, qtyEdits)) { d.setQtyEdit(r.sku, Number(v)) } }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+      <button type="button" className="how" aria-label="How this order quantity is worked out" title="How is this worked out?" onClick={() => setBk(r)}>how</button></span>
   }
-
   // r11: admin-only Check chip, draft PO note and 'Not in stock table' tag for a set of SKU rows.
   const admin = !!d.access?.admin
   const invChip = rs => <InvestigateChip chip={investigateChipFor(skuIdx, rs, !d.access?.marketingOnly)} />
@@ -157,7 +156,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const first = it.t === 'p'
       ? <span title={fullName} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
           <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16, lineHeight: '20px' }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
-          <NameCell name={<><ProductLink d={d} k={key}>{it.p.name}</ProductLink>{it.p.effectivelyOos && <span title="Effectively out of stock" className="dp-bad"> ●</span>}</>}
+          <NameCell name={<><ProductLink d={d} k={key}>{it.p.name}</ProductLink></>}
             meta={<><SourceChip source={it.p.source} /><span>· {it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span></>}
             extra={<ActionLines lines={expActions(it.p.rows)} testid="pl-expedite" size={11} />}>
             {suspect.length > 0 && <PoBadge />}{it.p.rows.some(r => r.poChip) && <PoAssumedBadge />}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <MarketingTag rows={it.p.rows} month={mkMonth} />}
@@ -173,14 +172,14 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const bl = backlogText({ backlogDays: backlog })
     return cellsFor({
       product: first, status: <span title={STATUS_INFO[status]}><StatusPill status={status} /></span>,
-      gap: gd > 0 ? <b className="dp-bad">{n0(gd)} d</b> : <span className="dp-mut">0</span>,
-      gapLoss: gl > 0 ? <b className="dp-bad">{inrShort(gl)}</b> : <span className="dp-mut">–</span>,
-      qty: single ? qtyCell(base || rs[0]) : <b>{n0(qty)}</b>,
+      gap: gd > 0 ? <b className={status === 'Critical' || status === 'Overdue' ? 'dp-bad' : 'dp-neutral'}>{n0(gd)} d</b> : <span className="dp-mut">0</span>,
+      gapLoss: gl > 0 ? <b className={status === 'Critical' || status === 'Overdue' ? 'dp-bad' : 'dp-neutral'}>{inrShort(gl)}</b> : <span className="dp-mut">–</span>,
+      qty: single ? qtyCell(base || rs[0]) : <span className="dp-qty"><span className="dp-qtyin-ro">{n0(qty)}</span><span className="how-sp" /></span>,
       orderBy: ob ? <OrderByText date={ob} today={d.today} overdue={overdue} /> : <span className="dp-mut">–</span>,
-      cover: <span>{cover == null ? '–' : coverText({ coverDays: cover })}{bl && <><br /><span className="dp-mut" style={{ fontSize: 11 }}>{bl}</span></>}</span>,
+      cover: <span title={bl || undefined} style={{ whiteSpace: 'nowrap' }}>{cover == null ? '–' : coverText({ coverDays: cover })}{bl && <span className="dp-quiet" title={bl}>+backlog</span>}</span>,
       src: <SourceChip source={it.p.source} />, class: <span>{r0.abc}{r0.xyz}</span>,
-      cl: <span className="cls"><b>{r0.abc}{r0.xyz}</b><span style={{ color: r0.lifecycle === 'Fallen star' ? '#b5483b' : undefined }}>{r0.lifecycle}</span></span>,
-      lifecycle: <span style={{ color: r0.lifecycle === 'Fallen star' ? '#b5483b' : undefined }}>{r0.lifecycle}</span>,
+      cl: <span className="cls"><b>{r0.abc}{r0.xyz}</b><span>{r0.lifecycle}</span></span>,
+      lifecycle: <span>{r0.lifecycle}</span>,
       now: n1(rate('now')), normal: n1(rate('normal')), best: <span className="dp-mut" title={single && base?.rateWindow?.start ? `${base.rateWindow.size}-day window ${base.rateWindow.start} to ${base.rateWindow.end}` : undefined}>{n1(rate('best'))}</span>, forecast: n1(rate('forecast')),
       rate: methodCell(rs, key, single), doi: doiCell(rs, key, single),
     })
@@ -341,10 +340,10 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     <Card className="dp-plcard" top={settingsRow} inlineSub title={`${n0(prods?.length)} products`} sub={laptopSub} info={`Rates are units/day. Not-for-sale items are excluded. ${LEGEND_TEXT.line}`}
       ctl={<>
         <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />
-        <button type="button" className="dp-btn" onClick={copy}>Copy</button>
-        <button type="button" className="dp-btn" onClick={exportSummary}>By source &amp; vendor</button>
-        {assumedSkus.length > 0 && <button type="button" className="dp-btn" onClick={exportAssumed} data-testid="po-assumed-export">PO lines check ({n0(assumedN)} left out)</button>}
-        <button type="button" className="dp-btn pri" onClick={exportPo}>⤓ PO draft CSV</button>
+        <button type="button" className="dp-btn" onClick={copy} title="Copy the PO draft to the clipboard">Copy</button>
+        <button type="button" className="dp-btn" onClick={exportSummary} title="PO summary by source and vendor (CSV)">By vendor</button>
+        {assumedSkus.length > 0 && <button type="button" className="dp-btn" onClick={exportAssumed} data-testid="po-assumed-export" title={`PO lines check: every unclear PO line and whether it was counted or left out (${n0(assumedN)} SKUs with a line left out), as CSV for the buyers`}>PO check ({n0(assumedN)})</button>}
+        <button type="button" className="dp-btn pri" onClick={exportPo} title="Download the PO draft (CSV)">PO draft</button>
       </>}>
       <div className="dp-frow">
         <div className="dp-fl">

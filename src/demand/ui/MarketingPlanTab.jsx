@@ -178,7 +178,7 @@ export default function MarketingPlanTab({ d, phone }) {
   const actions = (
     <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
       {ctl.upload && <><input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={upload} aria-label="Upload CSV" /><button type="button" className="dp-btn" onClick={() => fileRef.current?.click()}>⤒ Upload CSV</button><Info text={MK_INFO.csvUpload} label="About CSV upload" /></>}
-      <button type="button" className="dp-btn" onClick={exportPlan}>⤓ Export CSV</button><Info text={MK_INFO.csvExport} label="About CSV export" />
+      <button type="button" className="dp-btn" onClick={exportPlan} title="Download the marketing plan as CSV">Export</button><Info text={MK_INFO.csvExport} label="About CSV export" />
     </span>
   )
   const rankLabel = list === 'dont' ? '₹ at risk' : '₹ revenue potential'
