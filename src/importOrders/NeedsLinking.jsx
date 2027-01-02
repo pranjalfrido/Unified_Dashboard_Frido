@@ -104,7 +104,7 @@ export default function NeedsLinking({ flash, onChanged }) {
       </div>
 
       <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, overflow: "auto", background: C.card, maxHeight: "62vh" }}>
-        <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
+        <table data-no-stk style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
           <thead><tr>
             <th style={th("left", { width: 30 })}><input type="checkbox" aria-label="Tick all shown" checked={!!shown.length && shown.every((r) => sel.has(r.shipment_line_id))} onChange={(e) => setSel(e.target.checked ? new Set(shown.map((r) => r.shipment_line_id)) : new Set())} /></th>
             {["Shipment", "Status", "Supplier", "SKU", "Product", "Category", "Qty", "PI / Batch / Order No. / Invoice on the row", "Link to order line"].map((h) => <th key={h} style={th(h === "Qty" ? "right" : "left")}>{h}</th>)}
@@ -179,7 +179,7 @@ function Finder({ row, onClose, onPick }) {
           </form>
           {res && !res.length && <div style={banner("warn")}>No order lines found.</div>}
           {res && res.length > 0 && (
-            <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
+            <table data-no-stk style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
               <thead><tr>{["PI", "Supplier", "SKU", "Product", "Pending", ""].map((h) => <th key={h} style={th(h === "Pending" ? "right" : "left")}>{h}</th>)}</tr></thead>
               <tbody>{res.map((c) => (
                 <tr key={c.row_id}>
