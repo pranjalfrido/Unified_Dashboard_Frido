@@ -149,7 +149,7 @@ off(() => {
   ok(neg.slice(0, 20).every(r => all.includes(r.sc)) && !/reply 'more'/.test(all), '8b all 20 products in the messages, no "reply more"');
   ok(/reply 'more'/.test(toWhatsApp(t2.text, { question: T[1] }).text), '8c (the capped form would have cut it — the reason for waAll)');
   const wa = fs.readFileSync(new URL('../lib/whatsapp.js', import.meta.url), 'utf8');
-  ok(/if \(r\.waAll\)/.test(wa) && /fullMessages\(r\.waText \|\| r\.text/.test(wa) && /listMore/.test(wa), '8d whatsapp.js: waAll answers go out in full; "more" after them reaches the list lane');
+  ok(/if \(r\.waAll(?:\)| \|\|)/.test(wa) && /fullMessages\(r\.waText \|\| r\.text/.test(wa) && /listMore/.test(wa), '8d whatsapp.js: waAll answers go out in full; "more" after them reaches the list lane');
 }
 
 // ── 9. server wiring + helpers ───────────────────────────────────────────────────────────────────────────────────────────
