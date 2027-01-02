@@ -5,7 +5,7 @@ import { netRevenueOf, getCogsForRange, cogsTierSplit } from './pnlUtils.js'
 // biggest fixes and the mobile product list all read the identical numbers.
 export const MIN_REV_FOR_RATIOS = 100
 
-export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate }) {
+export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBySku, mobilityNetBySubCat = {}, netScale = 1, cogsMonthlyMap, startDate, endDate, offlineOverride = false }) {
   // Net Revenue / netUnits / totalReturnRev — single canonical formula, shared with
   // PnLPage.jsx's netOf()/amzDailyPnL/kpiSummary via ./pnlUtils.js (see that file's header
   // comment for the exact formula and the mobility-override behavior).
@@ -45,7 +45,7 @@ export function buildFinancialRows({ subCatData, skuData, adSpendMap = {}, sndBy
         ? { ...rStandard, net: whitelistNet * (rStandard.net / standardNetTotal) }
         : rStandard
       const asp = r.units > 0 ? r.gross / r.units : 0
-      const { perUnitBlended: perUnitCogs } = getCogsForRange({ sku, units: r.units, startDate, endDate, cogsMonthlyMap, asp })
+      const { perUnitBlended: perUnitCogs } = getCogsForRange({ sku, units: r.units, startDate, endDate, cogsMonthlyMap, asp, offlineOverride })
       if (perUnitCogs > 0 || r.netUnits > 0) {
         cogs += perUnitCogs * r.netUnits
         // share of this SKU's COGS ₹ that is the ASP guess (read-only; feeds the "~" marker, changes no figure)
