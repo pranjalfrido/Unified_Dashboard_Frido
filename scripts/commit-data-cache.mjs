@@ -9,6 +9,7 @@
 //   - its timestamps go into public/data-status.json (always committed, a few KB), which the app reads for every "updated /
 //     data till" label, so freshness stays right when a big file is skipped.
 // A file the run did not generate keeps its previous entry in data-status.json.
+// status.flags.inventoryStock = inv-data-7d.json's stockFreshness ({ stale, staleSince, thresholdHours }): one place to see a dead feed.
 // Writes the list of paths to `git add` to --out and prints what will be pushed (MB). Touches no database.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -37,6 +38,8 @@ export function planCommit({ generatedDir, publicDir, now = new Date() }) {
     const text = fs.readFileSync(gen, 'utf8')
     const fresh = JSON.parse(text)
     status.files[name] = extractStamps(fresh)
+    // data-status flag: is the inventory stock data itself stale (its latest Unicommerce batch, src/inventory/stockFreshness.js)?
+    if (name === 'inv-data-7d.json' && fresh.stockFreshness) status.flags = { ...(status.flags || {}), inventoryStock: fresh.stockFreshness }
     let changed = true
     if (fs.existsSync(dest)) { try { changed = !sameApartFromStamps(readJson(dest), fresh) } catch { changed = true } }
     fs.writeFileSync(dest, text)   // the working tree always gets the fresh copy (later steps of the run read it); only a changed file is listed for commit

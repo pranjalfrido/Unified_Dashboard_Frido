@@ -440,7 +440,7 @@ export default function ProductTableV2({ m: model, rowsRef }) {
                     </tr>
                     {isOpen && skus.map(sk_ => {
                       const skAsp = sk_.units > 0 ? sk_.gross / sk_.units : 0
-                      const skPerUnitCogs = getCogsForRange({ sku: sk_.sku, units: sk_.units, startDate, endDate, cogsMonthlyMap, asp: skAsp }).perUnitBlended
+                      const skPerUnitCogs = getCogsForRange({ sku: sk_.sku, units: sk_.units, startDate, endDate, cogsMonthlyMap, asp: skAsp, offlineOverride: tab === 'offline' }).perUnitBlended
                       const costed = skPerUnitCogs > 0 || sk_.netUnits > 0
                       const skCogs = costed ? skPerUnitCogs * sk_.netUnits : 0
                       const skGm = costed ? sk_.net - skCogs : null

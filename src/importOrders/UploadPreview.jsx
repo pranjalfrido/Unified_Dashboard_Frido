@@ -1,143 +1,212 @@
-// Upload: read → clean → questions → check (database dry run) → preview → save → report.
-//
-// Nothing is saved until the user clicks Save. The check runs the real save inside a transaction
-// that is rolled back, so the preview shows exactly what Save will do: New, Updated (old → new),
-// Unchanged, Warnings, Errors, plus every automatic fix and every skipped row. Errors block Save;
-// warnings do not. After an old register is saved, the calculated quantities are compared with the
-// old order sheet (section 8 of the spec).
-//
-// One Upload button for both files: the type (Orders / Shipments) is detected from the headers and
-// shown at the top; the user can change it. Every saved upload can be undone from Uploads.
+// Upload Excel: three steps, the same for PIs and shipments.
+//   1. Choose file (and download the templates).
+//   2. Check and fix: the file's PIs (or shipments) on the left with a status — New, Updates a saved
+//      PI, To check, To fix — and the selected one on the right, editable, so mistakes are fixed here
+//      without uploading again. Saved PIs show old → new. When rows of one PI disagree on a PI
+//      detail, the values are shown to choose from. The check runs the real save in a transaction
+//      that is rolled back, so it shows exactly what Save will do.
+//   3. Saved: each PI is saved completely or not at all. PIs without errors are saved; PIs with
+//      errors are kept as drafts (shipments with errors: kept as drafts when new, else skipped).
+//      Undo upload takes the whole upload back (asks first if a row changed after it).
+// Both the new templates (one tab per PI / shipment) and the current sheets (one row per product)
+// are read (parse.js). Nothing is saved until Save.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, Save, Download, RefreshCw, CheckCircle2 } from "lucide-react";
-import { KINDS, detectKind } from "./schema.js";
+import { X, Save, Download, RefreshCw, CheckCircle2, Upload, Undo2, FileSpreadsheet } from "lucide-react";
+import { KINDS, detectKind, CHOICES } from "./schema.js";
 import { readSheet, parseAoa } from "./parse.js";
-import { cleanFile, openQuestions } from "./clean.js";
-import { getContext, saveHeaderMap, saveRows, legacyCheck } from "./api.js";
-import { downloadErrorFile, exportTable, dmy } from "./files.js";
-import { C, overlay, modal, ghostBtn, primaryBtn, disabled, banner, th, fmtNum } from "./ui.js";
-
-const EXTRA_LABELS = { supplier_id: "Company Name", order_line_id: "Linked order line", link_status: "Link", line_no: "Line No.", legacy_data: "Original file data" };
-const groupKey = (msg) => msg.replace(/"[^"]*"/g, "…").replace(/\([^)]*\)/g, "(…)").replace(/\b[A-Z0-9][A-Z0-9/.-]*\d[A-Z0-9/.-]*\b/g, "#").replace(/\d+(\.\d+)?/g, "#");
+import { cleanFile, openQuestions, piKey } from "./clean.js";
+import { getContext, saveHeaderMap, saveRows, legacyCheck, undoUpload } from "./api.js";
+import { downloadErrorFile, downloadTemplate, exportTable, dmy } from "./files.js";
+import { checkSku, skuCounts } from "./skuCheck.js";
+import { SkuBadge, SkuSummary } from "./SkuStatus.jsx";
+import { useSkuMaster } from "./skuMaster.js";
+import { C, overlay, modal, ghostBtn, primaryBtn, disabled, banner, th, input } from "./ui.js";
 
 const NO_DECISIONS = { suppliers: {}, dups: {}, drags: {}, swaps: {} };
+// Warnings that only say some information is not filled in: they do not make a PI "To check".
+const QUIET = /missing$|^No SKU assigned yet$|is not in the SKU master$/;
+const LINE_COLS = {
+  orders: ["sku", "product_description", "order_qty", "uom", "rate_usd", "est_readiness_date", "priority", "remarks"],
+  shipments: ["link_pi_number", "batch", "supplier_name", "sku", "product_description", "dispatched_qty", "inward_qty", "supplier_invoice_no"],
+};
+const STATUS = {
+  fix: { label: "To fix", bg: "#FEF2F2", fg: "#991B1B", bd: "#FCA5A5" },
+  check: { label: "To check", bg: "#FFFBEB", fg: "#92400E", bd: "#FDE68A" },
+  update: { label: "Updates a saved", bg: "#EFF6FF", fg: "#1E40AF", bd: "#BFDBFE" },
+  new: { label: "New", bg: "#F0FDF4", fg: "#166534", bd: "#BBF7D0" },
+  same: { label: "No change", bg: "#F9FAFB", fg: "#6B7280", bd: "#E5E7EB" },
+};
+const s = (v) => (v == null ? "" : String(v));
 
-export default function UploadPreview({ file, onClose, onSaved }) {
+export default function UploadPreview({ file: given, onClose, onSaved }) {
+  const master = useSkuMaster();
+  const [file, setFile] = useState(given ?? null);
   const [sheet, setSheet] = useState(null);
   const [ctx, setCtx] = useState(null);
   const [chosen, setChosen] = useState(null);
   const detected = useMemo(() => (sheet && ctx ? detectKind(sheet.aoa, ctx.header_maps).kind : null), [sheet, ctx]);
   const kind = chosen ?? detected ?? "orders";
   const spec = KINDS[kind];
-  const labels = useMemo(() => ({ ...EXTRA_LABELS, ...Object.fromEntries(spec.fields.map((f) => [f.key, f.label])) }), [spec]);
+  const groupFields = useMemo(() => spec.fields.filter((f) => (kind === "orders" ? f.group === "order" : f.group === "shipment" || f.group === "boe")).filter((f) => !["pi_number", "shipment_id"].includes(f.key)), [spec, kind]);
+  const labels = useMemo(() => ({ supplier_id: "Company Name", order_line_id: "Linked order line", link_status: "Link", legacy_data: "Original file data", ...Object.fromEntries(spec.fields.map((f) => [f.key, f.label])) }), [spec]);
   const [overrides, setOverrides] = useState({});
   const [decisions, setDecisions] = useState(NO_DECISIONS);
-  // The check result belongs to one cleaned file: changing an answer makes it stale (shown as none).
+  const [edits, setEdits] = useState({});           // line → { field: value }
+  const [groupEdits, setGroupEdits] = useState({}); // group → { field: value } (the PI's / shipment's details)
   const [resultOf, setResultOf] = useState(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const [tab, setTab] = useState(null);
+  const [sel, setSel] = useState(null);
+  const [listFilter, setListFilter] = useState("all");
   const [confirmStale, setConfirmStale] = useState(false);
   const [report, setReport] = useState(null);
+  const [undone, setUndone] = useState(null);
+  const fileRef = useRef(null);
 
   useEffect(() => {
+    if (!file) return undefined;
     let live = true;
-    Promise.all([getContext(), Promise.resolve(readSheet(file.buffer, file.name))])
-      .then(([c, s]) => { if (live) { setCtx(c); setSheet(s); } })
+    Promise.all([getContext(), Promise.resolve().then(() => readSheet(file.buffer, file.name))])
+      .then(([c, sh]) => { if (live) { setCtx(c); setSheet(sh); } })
       .catch((e) => live && setErr(`Couldn't read the file: ${e.message}`));
     return () => { live = false; };
   }, [file]);
 
-  const changeKind = (k) => { setChosen(k); setOverrides({}); setDecisions(NO_DECISIONS); setTab(null); setErr(""); };
+  const pickFile = (e) => {
+    const f = e.target.files?.[0];
+    if (fileRef.current) fileRef.current.value = "";
+    if (!f) return;
+    if (!/\.(xlsx|csv)$/i.test(f.name)) { setErr("Upload an .xlsx or .csv file."); return; }
+    const reader = new FileReader();
+    reader.onload = () => { setErr(""); setFile({ name: f.name, buffer: new Uint8Array(reader.result) }); };
+    reader.readAsArrayBuffer(f);
+  };
+
+  const resetFor = () => { setOverrides({}); setDecisions(NO_DECISIONS); setEdits({}); setGroupEdits({}); setSel(null); setErr(""); };
+  const changeKind = (k) => { setChosen(k); resetFor(); };
   const parsed = useMemo(() => (sheet && ctx ? parseAoa(kind, sheet.aoa, sheet.shown, ctx.header_maps, overrides) : null), [sheet, ctx, kind, overrides]);
   const cleaned = useMemo(() => (parsed && parsed.headerLine != null ? cleanFile(kind, parsed, ctx, decisions) : null), [parsed, ctx, kind, decisions]);
-  const result = resultOf && resultOf.of === cleaned ? resultOf.res : null;
+  const gkOf = useCallback((r) => (kind === "orders" ? (r.pi_number ? piKey(r.pi_number) : `row ${r.line}`) : (r.shipment_id ? piKey(r.shipment_id) : `row ${r.line}`)), [kind]);
+
+  // The rows sent: the cleaned file with the edits made here
+  const rows = useMemo(() => {
+    if (!cleaned) return null;
+    return cleaned.rows.map((r) => {
+      const g = groupEdits[gkOf(r)] || {};
+      const e = edits[r.line] || {};
+      const out = { ...r, ...g, ...e };
+      for (const [k, v] of Object.entries(out)) if (v === "") delete out[k];
+      return out;
+    });
+  }, [cleaned, edits, groupEdits, gkOf]);
+  const result = resultOf && resultOf.of === rows ? resultOf.res : null;
   const open = cleaned ? openQuestions(cleaned.questions) : [];
-  const clientErrors = cleaned ? [...cleaned.info].filter(([, v]) => v.errors.length).length : 0;
 
   const check = useCallback(async () => {
-    if (!cleaned) return;
-    setBusy("Checking the file against the saved data…"); setErr("");
+    if (!rows?.length) return;
+    setBusy("Checking against the saved data…"); setErr("");
     try {
-      const res = await saveRows(kind, cleaned.rows, { source: "upload", fileName: file.name, dryRun: true, suppliers: cleaned.suppliers });
-      setResultOf({ of: cleaned, res }); setConfirmStale(false);
+      const res = await saveRows(kind, rows, { source: "upload", fileName: file.name, dryRun: true, partial: true, suppliers: cleaned.suppliers });
+      setResultOf({ of: rows, res }); setConfirmStale(false);
     } catch (e) { setErr(`Couldn't check the file: ${e.message}`); }
     finally { setBusy(""); }
-  }, [cleaned, kind, file.name]);
+  }, [rows, kind, file, cleaned]);
 
-  // Run the check by itself when there is nothing to answer; changing an answer clears the result.
-  // (a failed check is not retried by itself: the error stays until the user changes something)
+  // Check by itself once nothing is left to answer, and again shortly after an edit.
   const failedFor = useRef(null);
   useEffect(() => {
-    if (!cleaned || open.length || result || busy || !cleaned.rows.length || failedFor.current === cleaned) return undefined;
-    const t = setTimeout(() => { failedFor.current = cleaned; check(); }, 0);
+    if (!rows || open.length || result || busy || !rows.length || failedFor.current === rows) return undefined;
+    const t = setTimeout(() => { failedFor.current = rows; check(); }, resultOf ? 700 : 0);
     return () => clearTimeout(t);
-  }, [cleaned, open.length, result, busy, check]);
+  }, [rows, open.length, result, busy, check, resultOf]);
 
   const save = async () => {
     setBusy("Saving…"); setErr("");
     try {
-      const res = await saveRows(kind, cleaned.rows, { source: "upload", fileName: file.name, dryRun: false, confirmStale, suppliers: cleaned.suppliers });
-      if (!res.saved) { setResultOf({ of: cleaned, res }); setErr(res.needs_confirm ? "Some rows were changed in the dashboard after your export. Tick the box to overwrite them." : "Nothing saved — the data changed since the check. Look at the preview again."); return; }
+      const res = await saveRows(kind, rows, { source: "upload", fileName: file.name, dryRun: false, partial: true, confirmStale, suppliers: cleaned.suppliers });
+      if (!res.saved) {
+        setResultOf({ of: rows, res });
+        setErr(res.needs_confirm ? "Some rows were changed in the dashboard after your export. Tick the box to overwrite them." : "Nothing saved — the data changed since the check. Look at the list again.");
+        return;
+      }
       const lc = kind === "shipments" && cleaned.legacy ? await legacyCheck().catch(() => null) : null;
-      setReport({ res, lc });
+      setReport({ res, lc, groups: groups.map((g) => ({ key: g.key, label: g.label, status: g.status, result: g.result })) });
       onSaved?.();
     } catch (e) { setErr(`Save failed — nothing was saved: ${e.message}`); }
     finally { setBusy(""); }
   };
 
-  const mapHeader = async (h, field) => {
-    setOverrides((o) => ({ ...o, [h.norm]: field }));
-    if (field) saveHeaderMap(kind, h.norm, field).catch(() => {});
+  const undo = async (confirm = false) => {
+    setBusy("Undoing the upload…"); setErr("");
+    try {
+      const r = await undoUpload(report.res.upload_id, confirm);
+      if (r.needs_confirm) {
+        setBusy("");
+        if (window.confirm(`${r.conflicts.length} row${r.conflicts.length === 1 ? " was" : "s were"} changed after this upload (${r.conflicts.slice(0, 4).map((c) => c.what).join(", ")}). Undo anyway?`)) await undo(true);
+        return;
+      }
+      setUndone(r); onSaved?.();
+    } catch (e) { setErr(`Undo failed: ${e.message}`); } finally { setBusy(""); }
   };
-  const decide = (type, key, value) => setDecisions((d) => ({ ...d, [type]: { ...d[type], [key]: value } }));
 
-  // Rows of the preview, merged: client fixes / warnings / errors + the database result.
-  const view = useMemo(() => {
-    if (!cleaned) return null;
+  const mapHeader = (h, field) => { setOverrides((o) => ({ ...o, [h.norm]: field })); if (field) saveHeaderMap(kind, h.norm, field).catch(() => {}); };
+  const decide = (type, k, value) => setDecisions((d) => ({ ...d, [type]: { ...d[type], [k]: value } }));
+  const editRow = (line, f, v) => setEdits((e) => ({ ...e, [line]: { ...(e[line] || {}), [f]: v } }));
+  const editGroup = (g, f, v) => setGroupEdits((e) => ({ ...e, [g]: { ...(e[g] || {}), [f]: v } }));
+
+  // PIs / shipments of the file with their rows, check results and status
+  const groups = (() => {
+    if (!rows) return [];
     const byLine = new Map((result?.rows || []).map((r) => [r.line, r]));
-    const all = cleaned.rows.map((r) => {
-      const c = cleaned.info.get(r.line) ?? { fixes: [], warnings: [], errors: [] };
-      const s = byLine.get(r.line);
-      const errors = [...c.errors, ...(s?.errors || [])];
-      return { line: r.line, key: s?.key ?? [r.pi_number ?? r.shipment_id, r.sku ?? r.product_description].filter(Boolean).join(" · "),
-        action: errors.length ? "error" : s?.action, changes: (s?.changes || []).filter((x) => x.field !== "item_key"),
-        warnings: [...c.warnings, ...(s?.warnings || [])], errors, fixes: c.fixes, stale: s?.stale };
-    });
-    return {
-      all,
-      new: all.filter((r) => r.action === "new"), update: all.filter((r) => r.action === "update"),
-      unchanged: all.filter((r) => r.action === "unchanged"), warnings: all.filter((r) => r.warnings.length),
-      errors: all.filter((r) => r.errors.length), fixes: all.filter((r) => r.fixes.length),
-    };
-  }, [cleaned, result]);
-
-  const warnTypes = useMemo(() => {
     const m = new Map();
-    for (const r of view?.all || []) for (const w of r.warnings) { const k = groupKey(w); m.set(k, (m.get(k) ?? 0) + 1); }
-    return [...m].sort((a, b) => b[1] - a[1]);
-  }, [view]);
+    for (const r of rows) {
+      const k = gkOf(r);
+      if (!m.has(k)) m.set(k, { key: k, label: kind === "orders" ? r.pi_number ?? k : r.shipment_id ?? k, rows: [] });
+      const c = cleaned.info.get(r.line) ?? { fixes: [], warnings: [], errors: [] };
+      const sr = byLine.get(r.line);
+      m.get(k).rows.push({ row: r, fixes: c.fixes, errors: [...c.errors, ...(sr?.errors || [])], warnings: [...c.warnings, ...(sr?.warnings || [])],
+        action: sr?.action, changes: (sr?.changes || []).filter((x) => x.field !== "item_key"), stale: sr?.stale, result: sr?.group_result, existing: !!sr?.row_id || ["update", "unchanged"].includes(sr?.action) });
+    }
+    return [...m.values()].map((g) => {
+      const differ = groupFields.filter((f) => new Set(g.rows.map((x) => s(x.row[f.key])).filter(Boolean)).size > 1 && !(groupEdits[g.key] || {})[f.key]).map((f) => f.key);
+      const errs = g.rows.some((x) => x.errors.length);
+      const loud = g.rows.some((x) => x.warnings.some((w) => !QUIET.test(w))) || differ.length > 0 || g.rows.some((x) => x.stale)
+        || g.rows.some((x) => checkSku(x.row.sku, master).status === "missing");
+      const existing = g.rows.some((x) => x.existing);
+      const same = result && g.rows.every((x) => x.action === "unchanged");
+      const status = errs ? "fix" : loud ? "check" : same ? "same" : existing ? "update" : "new";
+      return { ...g, differ, status, result: g.rows[0]?.result ?? null };
+    });
+  })();
 
-  const tabs = view && result ? [
-    ["new", "New", view.new.length], ["update", "Updated", view.update.length], ["unchanged", "Unchanged", view.unchanged.length],
-    ["warnings", "Warnings", view.warnings.length], ["errors", "Errors", view.errors.length], ["fixes", "Fixes", view.fixes.length],
-    ["skipped", "Skipped", cleaned.skipped.length + cleaned.merged.length],
-  ] : [];
-  const curTab = tab ?? (view?.errors.length ? "errors" : view?.update.length ? "update" : "new");
-  const canSave = result && !view.errors.length && !open.length && !clientErrors && (!result.needs_confirm || confirmStale) && (result.summary.added + result.summary.updated > 0);
+  const counts = useMemo(() => Object.fromEntries(Object.keys(STATUS).map((k) => [k, groups.filter((g) => g.status === k).length])), [groups]);
+  const shownGroups = groups.filter((g) => listFilter === "all" || g.status === listFilter);
+  const current = groups.find((g) => g.key === sel) ?? shownGroups[0] ?? null;
+  const willSave = groups.filter((g) => g.result === "saved" && g.status !== "same").length;
+  const willDraft = groups.filter((g) => g.result === "draft").length;
+  const willSkip = groups.filter((g) => g.result === "skipped").length;
+  const canSave = result && !open.length && (!result.needs_confirm || confirmStale) && (result.summary.added + result.summary.updated > 0 || willDraft > 0);
+  const step = !file ? 1 : report ? 3 : 2;
+  const noun = kind === "orders" ? "PI" : "shipment";
+  const skuC = useMemo(() => {
+    if (result?.rows) {
+      const c = { found: 0, missing: 0, blank: 0, unknown: 0 };
+      for (const r of result.rows) if (c[r.sku_status] != null) c[r.sku_status]++;
+      return master && !master.available ? { ...c, unknown: 1 } : c;
+    }
+    return master && rows ? skuCounts(rows.map((r) => r.sku), master) : null;
+  }, [result, rows, master]);
 
   return (
-    <div style={overlay} role="dialog" aria-modal="true" aria-label="Upload preview">
-      <div style={modal(1180)}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px", borderBottom: `1px solid ${C.border}` }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: C.t1 }}>{report ? "Saved" : "Check before saving"} · {spec.label}</div>
-            <div style={{ fontSize: 12, color: C.t3 }}>{file.name}{cleaned?.legacy ? " · old file: first-time load rules" : ""}</div>
-          </div>
-          {!report && detected && (
-            <label style={{ marginLeft: 16, fontSize: 12.5, color: C.t2, display: "inline-flex", alignItems: "center", gap: 6 }}>
+    <div style={overlay} role="dialog" aria-modal="true" aria-label="Upload Excel">
+      <div style={{ ...modal(1320), height: "90vh" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 18px", borderBottom: `1px solid ${C.border}` }}>
+          <div style={{ fontSize: 15, fontWeight: 800 }}>Upload Excel</div>
+          <Steps step={step} />
+          {step === 2 && detected && (
+            <label style={{ fontSize: 12.5, color: C.t2, display: "inline-flex", alignItems: "center", gap: 6 }}>
               File type
-              <select aria-label="File type" value={kind} disabled={!!busy} onChange={(e) => changeKind(e.target.value)} style={sel}>
+              <select aria-label="File type" value={kind} disabled={!!busy} onChange={(e) => changeKind(e.target.value)} style={input}>
                 {Object.values(KINDS).map((k) => <option key={k.kind} value={k.kind}>{k.label}{k.kind === detected ? " (detected)" : ""}</option>)}
               </select>
             </label>
@@ -145,30 +214,47 @@ export default function UploadPreview({ file, onClose, onSaved }) {
           <button onClick={onClose} aria-label="Close" style={{ ...ghostBtn, marginLeft: "auto", padding: 6 }}><X size={14} /></button>
         </div>
 
-        <div style={{ padding: "14px 18px", overflow: "auto", flex: 1 }}>
+        <div style={{ padding: "12px 18px", overflow: "auto", flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
           {err && <div style={banner("error")} role="alert">{err}</div>}
           {busy && <div style={banner("warn")} role="status">{busy}</div>}
-          {!parsed && !err && <div style={{ color: C.t3, fontSize: 13 }}>Reading the file…</div>}
-          {parsed && parsed.headerLine == null && (
-            <div style={banner("error")}>Couldn't find the header row. It needs at least two of: {spec.keyFields.map((k) => labels[k]).join(", ")}. Download the template to see the columns.</div>
+
+          {step === 1 && (
+            <div style={{ maxWidth: 640, margin: "30px auto", textAlign: "center" }}>
+              <FileSpreadsheet size={36} style={{ color: C.accent }} />
+              <div style={{ fontSize: 15, fontWeight: 700, margin: "10px 0 6px" }}>Choose a PI or shipment file</div>
+              <div style={{ fontSize: 12.5, color: C.t3, marginBottom: 16 }}>The new templates (one tab per PI or per shipment) and the team's current sheets (one row per product) both work. The type is detected from the headers.</div>
+              <button style={primaryBtn} onClick={() => fileRef.current?.click()}><Upload size={13} /> Choose file</button>
+              <input ref={fileRef} type="file" accept=".xlsx,.csv" onChange={pickFile} style={{ display: "none" }} aria-label="File to upload" />
+              <div style={{ marginTop: 18, display: "flex", gap: 8, justifyContent: "center" }}>
+                <button style={ghostBtn} onClick={() => downloadTemplate("orders")}><Download size={13} /> PI template</button>
+                <button style={ghostBtn} onClick={() => downloadTemplate("shipments")}><Download size={13} /> Shipment template</button>
+              </div>
+            </div>
           )}
 
-          {report ? <Report kind={kind} report={report} cleaned={cleaned} warnTypes={warnTypes} /> : cleaned && (
+          {step === 2 && !parsed && !err && <div style={{ color: C.t3, fontSize: 13 }}>Reading the file…</div>}
+          {step === 2 && parsed && parsed.headerLine == null && (
+            <div style={banner("error")}>Couldn't find the products. A tab needs a header row with at least two of: {spec.keyFields.map((k) => labels[k]).join(", ")}. Download the template to see the layout.</div>
+          )}
+
+          {step === 2 && cleaned && (
             <>
-              <Summary cleaned={cleaned} parsed={parsed} result={result} />
-
-              {parsed.ignored.length > 0 && (
-                <div style={banner("warn")}>
-                  Ignored: {parsed.ignored.join(", ")}. Shipped, Pending and In Transit are worked out from the shipments, so these columns are not read.
-                </div>
-              )}
-
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10, fontSize: 12.5, color: C.t2, alignItems: "center" }}>
+                <b style={{ color: C.t1 }}>{file.name}</b>
+                <span>· {sheet.tabs ? `${sheet.tabs} tab${sheet.tabs === 1 ? "" : "s"}` : "one table"} · {rows.length} product row{rows.length === 1 ? "" : "s"} · {groups.length} {noun}{groups.length === 1 ? "" : "s"}</span>
+                {cleaned.empty > 0 && <span>· {cleaned.empty} empty rows ignored</span>}
+                {cleaned.skipped.length > 0 && <span>· {cleaned.skipped.length} rows skipped</span>}
+                {cleaned.merged.length > 0 && <span>· {cleaned.merged.length} duplicates merged</span>}
+                {cleaned.legacy && <span style={{ color: "#92400E" }}>· current sheet: first-load rules</span>}
+              </div>
+              {skuC && <SkuSummary counts={skuC} />}
+              {parsed.ignored.length > 0 && <div style={banner("warn")}>Ignored: {parsed.ignored.join(", ")}. Shipped, Pending, In transit and Under production are worked out from the shipments.</div>}
               {parsed.unknown.length > 0 && (
-                <Section title={`Columns not recognised (${parsed.unknown.length})`} note="Pick the field each column belongs to, or ignore it. Your choice is remembered for next time.">
+                <Section title={`Columns not recognised (${parsed.unknown.length})`} note="Pick the field each column belongs to, or ignore it. Your choice is remembered.">
                   {parsed.unknown.map((h) => (
                     <div key={h.norm} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, fontSize: 12.5 }}>
                       <span style={{ minWidth: 220, fontFamily: "monospace" }}>{h.header}</span>
-                      <select aria-label={`Map column ${h.header}`} value={overrides[h.norm] ?? ""} onChange={(e) => mapHeader(h, e.target.value)} style={sel}>
+                      <select aria-label={`Map column ${h.header}`} value={overrides[h.norm] ?? ""} onChange={(e) => mapHeader(h, e.target.value)} style={input}>
                         <option value="">— ignore this column —</option>
                         <option value="-">Ignore (remember)</option>
                         {spec.fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
@@ -177,60 +263,233 @@ export default function UploadPreview({ file, onClose, onSaved }) {
                   ))}
                 </Section>
               )}
-
-              {cleaned.questions.length > 0 && (
-                <Questions questions={cleaned.questions} decide={decide} setDecisions={setDecisions} />
+              {cleaned.questions.length > 0 && <Questions questions={cleaned.questions} decide={decide} setDecisions={setDecisions} />}
+              {open.length > 0 && <div style={banner("warn")}>Answer the {open.length} question{open.length === 1 ? "" : "s"} marked * to check the file.</div>}
+              {!result && !busy && !open.length && rows.length > 0 && (
+                <div style={{ margin: "6px 0 10px" }}><button style={primaryBtn} onClick={check}><RefreshCw size={13} /> Check again</button></div>
               )}
 
-              {!result && !busy && cleaned.rows.length > 0 && (
-                <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0" }}>
-                  <button style={disabled(primaryBtn, open.length > 0)} disabled={open.length > 0} onClick={check}><RefreshCw size={13} /> Check file</button>
-                  {open.length > 0 && <span style={{ fontSize: 12.5, color: C.t3 }}>Answer the {open.length} question{open.length === 1 ? "" : "s"} marked * first.</span>}
-                </div>
-              )}
-
-              {result && view && (
-                <>
-                  <div role="tablist" style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, margin: "14px 0 10px", flexWrap: "wrap" }}>
-                    {tabs.map(([k, label, n]) => (
-                      <button key={k} role="tab" aria-selected={curTab === k} onClick={() => setTab(k)}
-                        style={{ background: "transparent", border: "none", borderBottom: `2px solid ${curTab === k ? C.accent : "transparent"}`, padding: "7px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
-                          color: curTab === k ? C.accent : k === "errors" && n ? C.red : C.t2 }}>
-                        {label} <span style={{ fontFamily: "monospace", color: C.t3 }}>{n.toLocaleString("en-IN")}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {curTab === "warnings" && warnTypes.length > 0 && (
-                    <div style={{ fontSize: 12, color: C.t2, marginBottom: 8, display: "flex", flexWrap: "wrap", gap: 6 }}>
-                      {warnTypes.slice(0, 12).map(([k, n]) => <span key={k} style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 6, padding: "2px 8px" }}>{k} · {n}</span>)}
+              {groups.length > 0 && (
+                <div style={{ display: "flex", gap: 12, flex: 1, minHeight: 360 }}>
+                  <div style={{ width: 300, flexShrink: 0, border: `1px solid ${C.border}`, borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 8, borderBottom: `1px solid ${C.border}` }}>
+                      {[["all", `All ${groups.length}`], ...Object.entries(STATUS).filter(([k]) => counts[k]).map(([k, v]) => [k, `${v.label}${k === "update" ? ` ${noun}` : ""} ${counts[k]}`])].map(([k, l]) => (
+                        <button key={k} onClick={() => setListFilter(k)} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${listFilter === k ? C.accent : C.border}`, background: listFilter === k ? "#EAF1EC" : C.card, color: listFilter === k ? C.accent : C.t2 }}>{l}</button>
+                      ))}
                     </div>
-                  )}
-                  <RowTable key={curTab} tab={curTab} view={view} cleaned={cleaned} labels={labels} />
-                </>
+                    <div style={{ overflow: "auto", flex: 1 }}>
+                      {shownGroups.map((g) => {
+                        const st = STATUS[g.status];
+                        return (
+                          <button key={g.key} onClick={() => setSel(g.key)} style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, padding: "7px 10px", border: "none", borderBottom: `1px solid ${C.border}`, textAlign: "left", cursor: "pointer", fontFamily: "inherit",
+                            background: current?.key === g.key ? "#EAF1EC" : C.card }}>
+                            <span style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontFamily: "monospace", fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.label}</div>
+                              <div style={{ fontSize: 11, color: C.t3 }}>{g.rows.length} product{g.rows.length === 1 ? "" : "s"}{g.result === "draft" ? " · kept as draft" : g.result === "skipped" ? " · not saved" : ""}</div>
+                            </span>
+                            <span style={{ fontSize: 10.5, fontWeight: 600, padding: "1px 7px", borderRadius: 999, background: st.bg, color: st.fg, border: `1px solid ${st.bd}`, whiteSpace: "nowrap" }}>{st.label}{g.status === "update" ? ` ${noun}` : ""}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 10, overflow: "auto", padding: 12 }}>
+                    {current
+                      ? <GroupDetail key={current.key} kind={kind} noun={noun} g={current} groupFields={groupFields} labels={labels} master={master} checked={!!result}
+                          lineLabel={(line) => sheet.lineLabels?.[line - 1] ?? `row ${line}`} onEditRow={editRow} onEditGroup={(f, v) => editGroup(current.key, f, v)} />
+                      : <div style={{ color: C.t3, fontSize: 13 }}>Nothing in this list.</div>}
+                  </div>
+                </div>
               )}
             </>
           )}
+
+          {step === 3 && report && <Report kind={kind} noun={noun} report={report} cleaned={cleaned} undone={undone} onUndo={() => undo(false)} busy={!!busy} />}
         </div>
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", padding: "12px 18px", borderTop: `1px solid ${C.border}`, flexWrap: "wrap" }}>
-          {!report && result?.needs_confirm && (
+          {step === 2 && result?.needs_confirm && (
             <label style={{ fontSize: 12.5, color: "#92400E", marginRight: "auto", display: "flex", gap: 6, alignItems: "center" }}>
               <input type="checkbox" checked={confirmStale} onChange={(e) => setConfirmStale(e.target.checked)} />
               {result.summary.stale} row{result.summary.stale === 1 ? " was" : "s were"} changed in the dashboard after your export. Overwrite with the file's values?
             </label>
           )}
-          {!report && view?.errors.length > 0 && (
-            <button style={ghostBtn} onClick={() => downloadErrorFile(kind, parsed, new Map(view.errors.map((r) => [r.line, r])), file.name)}><Download size={13} /> Error file</button>
+          {step === 2 && result && (
+            <span style={{ fontSize: 12.5, color: C.t2, marginRight: result.needs_confirm ? 0 : "auto" }}>
+              Save will keep {willSave} {noun}{willSave === 1 ? "" : "s"}{willDraft ? ` · ${willDraft} kept as draft${willDraft === 1 ? "" : "s"} (to fix)` : ""}{willSkip ? ` · ${willSkip} not saved (errors)` : ""}{counts.same ? ` · ${counts.same} unchanged` : ""}
+            </span>
           )}
-          <button style={ghostBtn} onClick={onClose}>{report ? "Close" : "Cancel"}</button>
-          {!report && <button style={disabled(primaryBtn, !canSave || !!busy)} disabled={!canSave || !!busy} onClick={save}><Save size={13} /> Save{result ? ` ${(result.summary.added + result.summary.updated).toLocaleString("en-IN")} rows` : ""}</button>}
+          {step === 2 && groups.some((g) => g.status === "fix") && (
+            <button style={ghostBtn} onClick={() => downloadErrorFile(kind, parsed, new Map(groups.flatMap((g) => g.rows).filter((x) => x.errors.length).map((x) => [x.row.line, x])), file.name)}><Download size={13} /> Error file</button>
+          )}
+          <button style={ghostBtn} onClick={onClose}>{step === 3 ? "Close" : "Cancel"}</button>
+          {step === 2 && <button style={disabled(primaryBtn, !canSave || !!busy)} disabled={!canSave || !!busy} onClick={save}><Save size={13} /> Save</button>}
         </div>
       </div>
     </div>
   );
 }
 
-const sel = { fontSize: 12.5, padding: "5px 8px", border: `1px solid ${C.border}`, borderRadius: 6, background: C.card, color: C.t1, fontFamily: "inherit" };
+function Steps({ step }) {
+  return (
+    <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
+      {["Choose file", "Check and fix", "Saved"].map((l, i) => (
+        <span key={l} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: step === i + 1 ? C.accent : step > i + 1 ? C.t2 : C.t3, fontWeight: step === i + 1 ? 700 : 500 }}>
+          <span style={{ width: 18, height: 18, borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, background: step >= i + 1 ? C.accent : C.border, color: step >= i + 1 ? "#fff" : C.t2 }}>{i + 1}</span>
+          {l}{i < 2 && <span style={{ color: C.t3 }}>›</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const showVal = (v) => (v == null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dmy(String(v)) : String(v));
+
+// One PI / shipment of the file: its details once (a choice where rows disagree), old → new for a
+// saved one, and its products, editable.
+function GroupDetail({ kind, noun, g, groupFields, labels, master, checked, lineLabel, onEditRow, onEditGroup }) {
+  const cols = LINE_COLS[kind];
+  const present = groupFields.filter((f) => g.rows.some((x) => s(x.row[f.key]) !== "") || g.differ.includes(f.key));
+  const headChanges = new Map();
+  for (const x of g.rows) for (const c of x.changes) if (groupFields.some((f) => f.key === c.field) || c.field === "state" || c.field === "supplier_id") headChanges.set(c.field, c);
+  const st = STATUS[g.status];
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 14, fontWeight: 800 }}>{kind === "orders" ? "PI" : "Shipment"} <span style={{ fontFamily: "monospace" }}>{g.label}</span></div>
+        <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: st.bg, color: st.fg, border: `1px solid ${st.bd}` }}>{st.label}{g.status === "update" ? ` ${noun}` : ""}</span>
+        {checked && <span style={{ fontSize: 12, color: C.t3 }}>{g.result === "draft" ? `Will be kept as a draft (fix the errors, then save the ${noun} again)` : g.result === "skipped" ? "Will not be saved until the errors are fixed" : g.status === "same" ? "Nothing changes" : "Will be saved"}</span>}
+      </div>
+
+      {g.differ.length > 0 && <div style={banner("warn")}>Rows of this {noun} have different values for {g.differ.map((k) => labels[k]).join(", ")}. Choose the one to keep.</div>}
+      {[...headChanges.values()].length > 0 && (
+        <div style={{ fontSize: 12.5, border: "1px solid #BFDBFE", background: "#EFF6FF", borderRadius: 8, padding: "6px 10px", marginBottom: 8 }}>
+          <b>Changes to the saved {noun}:</b> {[...headChanges.values()].map((c) => `${labels[c.field] ?? c.field} ${showVal(c.old)} → ${showVal(c.new)}`).join(" · ")}
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 8, marginBottom: 12 }}>
+        {present.map((f) => {
+          const vals = [...new Set(g.rows.map((x) => s(x.row[f.key])).filter(Boolean))];
+          const cur = vals.length === 1 ? vals[0] : "";
+          const list = CHOICES[f.choices ?? f.key];
+          return (
+            <label key={f.key} style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11.5, color: C.t2 }}>{f.label}
+              {vals.length > 1
+                ? <select aria-label={f.label} value="" onChange={(e) => onEditGroup(f.key, e.target.value)} style={{ ...input, borderColor: "#F59E0B", background: "#FFFBEB" }}>
+                    <option value="">Choose: {vals.length} values</option>
+                    {vals.map((v) => <option key={v} value={v}>{showVal(v)} (rows {g.rows.filter((x) => s(x.row[f.key]) === v).map((x) => x.row.line).slice(0, 4).join(", ")})</option>)}
+                  </select>
+                : list && f.type === "choice"
+                  ? <select aria-label={f.label} value={cur} onChange={(e) => onEditGroup(f.key, e.target.value)} style={input}><option value="">—</option>{list.map((c) => <option key={c}>{c}</option>)}</select>
+                  : <input aria-label={f.label} type={f.type === "date" ? "date" : "text"} value={cur} onChange={(e) => onEditGroup(f.key, e.target.value)} style={input} />}
+            </label>
+          );
+        })}
+      </div>
+
+      <div style={{ overflow: "auto", border: `1px solid ${C.border}`, borderRadius: 8 }}>
+        <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12 }}>
+          <thead><tr>
+            <th style={th("left", { padding: "7px 8px", position: "static" })}>Row</th>
+            {cols.map((k) => <th key={k} style={th("left", { padding: "7px 8px", position: "static" })}>{labels[k] ?? k}</th>)}
+            <th style={th("left", { padding: "7px 8px", position: "static" })}>Check</th>
+          </tr></thead>
+          <tbody>
+            {g.rows.map((x) => {
+              const r = x.row;
+              const bg = x.errors.length ? "#FEF2F2" : C.card;
+              const td = { padding: "3px 6px", borderBottom: "1px solid #F0ECE3", background: bg, verticalAlign: "top" };
+              const lineChanges = x.changes.filter((c) => cols.includes(c.field));
+              return (
+                <tr key={r.line}>
+                  <td style={{ ...td, fontFamily: "monospace", color: C.t3, whiteSpace: "nowrap", paddingTop: 7 }} title={lineLabel(r.line)}>{r.line}</td>
+                  {cols.map((k) => (
+                    <td key={k} style={td}>
+                      <input aria-label={`${labels[k] ?? k} row ${r.line}`} value={s(r[k])} onChange={(e) => onEditRow(r.line, k, e.target.value)}
+                        style={{ ...input, padding: "3px 5px", width: ["product_description", "remarks", "supplier_name"].includes(k) ? 180 : ["sku", "link_pi_number", "supplier_invoice_no"].includes(k) ? 130 : 80,
+                          fontFamily: ["sku", "link_pi_number"].includes(k) ? "monospace" : "inherit", background: lineChanges.some((c) => c.field === k) ? "#FEF3C7" : C.card }} />
+                      {k === "sku" && <div style={{ marginTop: 2 }}><SkuBadge value={r.sku} master={master} compact onUse={(v) => onEditRow(r.line, "sku", v)} /></div>}
+                    </td>
+                  ))}
+                  <td style={{ ...td, minWidth: 220, fontSize: 11.5, paddingTop: 6 }}>
+                    {x.errors.map((e, i) => <div key={`e${i}`} style={{ color: C.red }}>{e}</div>)}
+                    {lineChanges.map((c, i) => <div key={`c${i}`} style={{ color: "#1E40AF" }}>{labels[c.field] ?? c.field}: {showVal(c.old)} → {showVal(c.new)}</div>)}
+                    {x.stale && <div style={{ color: "#92400E" }}>Changed in the dashboard after the export</div>}
+                    {x.warnings.filter((w) => !/is not in the SKU master$|^No SKU assigned yet$/.test(w)).slice(0, 3).map((w, i) => <div key={`w${i}`} style={{ color: QUIET.test(w) ? C.t3 : "#92400E" }}>{w}</div>)}
+                    {x.fixes.length > 0 && <div style={{ color: C.t3 }} title={x.fixes.map((f) => `${f.field}: ${f.from === "" ? "" : `"${f.from}" → `}${f.to === "" ? "blank" : `"${f.to}"`}${f.note ? ` (${f.note})` : ""}`).join("\n")}>{x.fixes.length} fix{x.fixes.length === 1 ? "" : "es"} made (hover)</div>}
+                    {checked && !x.errors.length && x.action === "new" && <div style={{ color: C.green }}>New</div>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// After saving: what was saved, drafts, Undo upload, and for a current register the check against
+// the order sheet.
+function Report({ kind, noun, report, cleaned, undone, onUndo, busy }) {
+  const { res, lc, groups } = report;
+  const s_ = res.summary;
+  const drafts = groups.filter((g) => g.result === "draft");
+  const skipped = groups.filter((g) => g.result === "skipped");
+  const tiles = [
+    [kind === "orders" ? "PIs saved" : "Shipments saved", kind === "orders" ? s_.pis_saved : groups.filter((g) => g.result === "saved").length],
+    ["Kept as drafts", s_.drafts ?? drafts.length], ["Products added", s_.added], ["Updated", s_.updated], ["Unchanged", s_.unchanged],
+    ...(kind === "shipments" ? [["Linked", s_.linked], ["Needs linking", s_.needs_linking]] : []),
+    ["Suppliers created", s_.suppliers_added], ["Rows skipped", cleaned.skipped.length],
+  ];
+  return (
+    <div>
+      {undone
+        ? <div style={banner("ok")}>Upload undone: {undone.restored} put back, {undone.removed} removed.</div>
+        : <div style={banner("ok")}><CheckCircle2 size={14} style={{ verticalAlign: -2 }} /> Saved.
+            {res.upload_id && <button style={{ ...ghostBtn, padding: "2px 10px", marginLeft: 10, display: "inline-flex" }} disabled={busy} onClick={onUndo}><Undo2 size={12} /> Undo upload</button>}
+          </div>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        {tiles.map(([k, v]) => (
+          <div key={k} style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 10px", minWidth: 100 }}>
+            <div style={{ fontSize: 10.5, color: C.t3, textTransform: "uppercase" }}>{k}</div>
+            <div style={{ fontSize: 16, fontWeight: 800, fontFamily: "monospace" }}>{Number(v ?? 0).toLocaleString("en-IN")}</div>
+          </div>
+        ))}
+      </div>
+      {drafts.length > 0 && (
+        <Section title={`Kept as drafts (${drafts.length})`} note={`Open them on ${kind === "orders" ? "Orders (filter: Drafts)" : "Shipments"} to fix and save.`}>
+          <div style={{ fontFamily: "monospace", fontSize: 12.5 }}>{drafts.map((g) => g.label).join(", ")}</div>
+        </Section>
+      )}
+      {skipped.length > 0 && (
+        <Section title={`Not saved (${skipped.length})`} note={`These ${noun}s had errors. Fix the file and upload them again.`}>
+          <div style={{ fontFamily: "monospace", fontSize: 12.5 }}>{skipped.map((g) => g.label).join(", ")}</div>
+        </Section>
+      )}
+      {cleaned.skipped.length > 0 && (
+        <Section title="Rows skipped">
+          {cleaned.skipped.map((x) => <div key={x.line} style={{ fontSize: 12.5 }}>Row {x.line}: {x.reason}</div>)}
+        </Section>
+      )}
+      {lc && (
+        <Section title="Check against the order sheet"
+          note={`${lc.matching} of ${lc.linked_order_lines} linked products match the sheet's Intransit and Under production.`}
+          right={lc.mismatches.length > 0 && <button style={{ ...ghostBtn, padding: "3px 8px" }} onClick={() => exportTable(MISMATCH_COLS, lc.mismatches, "import_orders_check_vs_sheet", "xlsx", "differences")}><Download size={12} /> Differences</button>}>
+          <div style={{ fontSize: 12.5 }}>Closed shipments with no inward date: <b>{lc.closed_without_inward.length}</b> · Shipment lines: {lc.counts.linked} linked · {lc.counts.needs_linking} need linking · {lc.counts.not_on_order} not on an order.</div>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+const MISMATCH_COLS = [
+  { label: "Supplier", key: "supplier_name" }, { label: "PI", key: "pi_number" }, { label: "SKU", key: "sku" }, { label: "Order Qty", key: "order_qty" },
+  { label: "Sheet Intransit", key: "sheet_intransit" }, { label: "Calc. In Transit", key: "calc_in_transit" },
+  { label: "Sheet Under production", key: "sheet_under_production" }, { label: "Calc. not shipped", key: "calc_not_shipped" },
+  { label: "Product", key: "product_description" }, { label: "Shipped", key: "shipped_qty" },
+];
 
 function Section({ title, note, children, right }) {
   return (
@@ -241,26 +500,6 @@ function Section({ title, note, children, right }) {
         <span style={{ marginLeft: "auto" }}>{right}</span>
       </div>
       {children}
-    </div>
-  );
-}
-
-function Summary({ cleaned, parsed, result }) {
-  const s = result?.summary;
-  const items = [
-    ["Rows read", parsed.rows.length], ["Empty rows ignored", cleaned.empty], ["Skipped", cleaned.skipped.length],
-    ["Duplicates merged/removed", cleaned.merged.length],
-    ...(s ? [["New", s.added], ["Updated", s.updated], ["Unchanged", s.unchanged], ["With warnings", s.warnings], ["Errors", s.errors]] : []),
-    ...(s && s.linked != null ? [["Linked to an order", s.linked], ["Needs linking", s.needs_linking]] : []),
-  ];
-  return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-      {items.map(([k, v]) => (
-        <div key={k} style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 10px", minWidth: 92 }}>
-          <div style={{ fontSize: 10.5, color: C.t3, textTransform: "uppercase", letterSpacing: 0.4 }}>{k}</div>
-          <div style={{ fontSize: 16, fontWeight: 800, color: k === "Errors" && v ? C.red : C.t1, fontFamily: "monospace" }}>{Number(v ?? 0).toLocaleString("en-IN")}</div>
-        </div>
-      ))}
     </div>
   );
 }
@@ -327,103 +566,4 @@ function Questions({ questions, decide, setDecisions }) {
     </>
   );
 }
-
-const showVal = (v) => (v == null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : dmy(String(v)));
-
-function RowTable({ tab, view, cleaned, labels }) {
-  const [limit, setLimit] = useState(300);
-  if (tab === "skipped") {
-    const rows = [...cleaned.skipped.map((s) => ({ line: s.line, text: `Skipped: ${s.reason}` })),
-      ...cleaned.merged.map((m) => ({ line: m.line, text: m.how === "combined" ? `Combined into row ${m.into}` : `Removed: duplicate of row ${m.into}` }))].sort((a, b) => a.line - b.line);
-    if (!rows.length) return <Empty />;
-    return <Table heads={["Row", "Reason"]} rows={rows.map((r) => [r.line, r.text])} />;
-  }
-  const list = view[tab] || [];
-  if (!list.length) return <Empty />;
-  const detail = (r) => {
-    if (tab === "errors") return <span style={{ color: C.red }}>{r.errors.join("; ")}</span>;
-    if (tab === "warnings") return r.warnings.join("; ");
-    if (tab === "fixes") return r.fixes.map((f) => `${f.field}: ${f.from === "" ? "" : `"${f.from}" → `}${f.to === "" ? "blank" : `"${f.to}"`}${f.note ? ` (${f.note})` : ""}`).join("; ");
-    if (tab === "update") return r.changes.map((c) => `${labels[c.field] ?? c.field}: ${showVal(c.old)} → ${showVal(c.new)}`).join("; ") + (r.stale ? "  ⚠ changed in the dashboard after export" : "");
-    return r.warnings.length ? <span style={{ color: "#92400E" }}>{r.warnings.length} warning{r.warnings.length === 1 ? "" : "s"}</span> : "";
-  };
-  return (
-    <>
-      <Table heads={["Row", "Line", tab === "update" ? "Old → new" : tab === "fixes" ? "What was fixed" : "Reason"]}
-        rows={list.slice(0, limit).map((r) => [r.line, r.key, detail(r)])} />
-      {list.length > limit && <button style={{ ...ghostBtn, marginTop: 8 }} onClick={() => setLimit((l) => l + 500)}>Show more ({(list.length - limit).toLocaleString("en-IN")} left)</button>}
-    </>
-  );
-}
-
-const Empty = () => <div style={{ fontSize: 12.5, color: C.t3, padding: "16px 0" }}>Nothing here.</div>;
-
-function Table({ heads, rows }) {
-  return (
-    <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "auto", maxHeight: "46vh" }}>
-      <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
-        <thead><tr>{heads.map((h, i) => <th key={h} style={th("left", { width: i === 0 ? 60 : i === 1 ? 300 : undefined })}>{h}</th>)}</tr></thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>{r.map((c, j) => <td key={j} style={{ padding: "7px 12px", borderBottom: "1px solid #F0ECE3", verticalAlign: "top", fontFamily: j === 0 ? "monospace" : "inherit", color: j === 0 ? C.t3 : C.t1 }}>{c}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-// After saving: the load report (and, for an old register, the check against the old order sheet).
-function Report({ kind, report, cleaned, warnTypes }) {
-  const { res, lc } = report;
-  const s = res.summary;
-  const lines = [
-    ["Rows saved", s.rows], ["New lines", s.added], ["Updated", s.updated], ["Unchanged", s.unchanged],
-    ...(kind === "orders" ? [["PIs created", s.orders_added]] : [["Shipments created", s.shipments_added], ["BOEs added", s.boes_added], ["Linked", s.linked], ["Needs linking", s.needs_linking]]),
-    ["Suppliers created", s.suppliers_added], ["Empty rows ignored", cleaned.empty], ["Rows skipped", cleaned.skipped.length],
-  ];
-  return (
-    <div>
-      <div style={banner("ok")}><CheckCircle2 size={14} style={{ verticalAlign: -2 }} /> Saved. {s.added.toLocaleString("en-IN")} added, {s.updated.toLocaleString("en-IN")} updated, {s.unchanged.toLocaleString("en-IN")} unchanged.{res.upload_id ? " To take this upload back, use Uploads → Undo." : ""}</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-        {lines.map(([k, v]) => (
-          <div key={k} style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 10px", minWidth: 100 }}>
-            <div style={{ fontSize: 10.5, color: C.t3, textTransform: "uppercase" }}>{k}</div>
-            <div style={{ fontSize: 16, fontWeight: 800, fontFamily: "monospace" }}>{Number(v ?? 0).toLocaleString("en-IN")}</div>
-          </div>
-        ))}
-      </div>
-      {cleaned.skipped.length > 0 && (
-        <Section title="Rows skipped (add them in the grid)">
-          {cleaned.skipped.map((x) => <div key={x.line} style={{ fontSize: 12.5 }}>Row {x.line}: {x.reason}</div>)}
-        </Section>
-      )}
-      {warnTypes.length > 0 && (
-        <Section title="Warnings by type">
-          {warnTypes.map(([k, n]) => <div key={k} style={{ fontSize: 12.5 }}>{k} — <b>{n}</b></div>)}
-        </Section>
-      )}
-      {lc && (
-        <Section title="Check against the old order sheet"
-          note={`${lc.matching} of ${lc.linked_order_lines} linked order lines match the sheet's Intransit and Under production.`}
-          right={lc.mismatches.length > 0 && <button style={{ ...ghostBtn, padding: "3px 8px" }} onClick={() => exportTable(MISMATCH_COLS, lc.mismatches, "import_orders_check_vs_sheet", "xlsx", "differences")}><Download size={12} /> Differences</button>}>
-          {lc.mismatches.length > 0 && <Table heads={MISMATCH_COLS.slice(0, 9).map((c) => c.label)} rows={lc.mismatches.slice(0, 50).map((m) => MISMATCH_COLS.slice(0, 9).map((c) => (c.num ? fmtNum(m[c.key]) : m[c.key])))} />}
-          <div style={{ fontSize: 12.5, marginTop: 8 }}>
-            Closed shipments with no factory arrival date: <b>{lc.closed_without_inward.length}</b>
-            {lc.closed_without_inward.length > 0 && <button style={{ ...ghostBtn, padding: "2px 8px", marginLeft: 8, display: "inline-flex" }} onClick={() => exportTable([{ label: "Shipment Id", key: "shipment_id" }, { label: "Supplier", key: "supplier_name" }, { label: "BOE No", key: "boe_no" }, { label: "Mode", key: "mode" }], lc.closed_without_inward, "import_shipments_closed_without_inward", "xlsx")}><Download size={12} /> List</button>}
-          </div>
-          <div style={{ fontSize: 12.5, marginTop: 4 }}>Shipment lines: {lc.counts.linked} linked · {lc.counts.needs_linking} need linking · {lc.counts.not_on_order} not on an order.</div>
-        </Section>
-      )}
-    </div>
-  );
-}
-
-const MISMATCH_COLS = [
-  { label: "Supplier", key: "supplier_name" }, { label: "PI", key: "pi_number" }, { label: "SKU", key: "sku" },
-  { label: "Line State", key: "line_state" }, { label: "Order Qty", key: "order_qty", num: true },
-  { label: "Sheet Intransit", key: "sheet_intransit", num: true }, { label: "Calc. In Transit", key: "calc_in_transit", num: true },
-  { label: "Sheet Under production", key: "sheet_under_production", num: true }, { label: "Calc. not shipped", key: "calc_not_shipped", num: true },
-  { label: "Product", key: "product_description" }, { label: "Shipped", key: "shipped_qty", num: true },
-];
 

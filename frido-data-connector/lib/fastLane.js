@@ -77,6 +77,8 @@ export const metricDomain = id => (/_d2c$/.test(id) ? 'd2c' : ['doi', 'critical_
   : ['shipments', 'delivered_pct', 'rto_pct', 'fasr_pct', 'rasr_pct', 'z_rto_pct', 'z_rto_share_of_rto', 'ndr_pct', 'ndr_resolved_pct', 'cancel_pct', 'edd_breach_pct', 'multi_att_del_pct', 's2d_days', 'o2d_days', 'processing_days', 'pickup_days', 'rto_tat_days', 'intransit_buckets'].includes(id) ? 'logistics' : 'sales');
 
 import { CHANNEL_WORDS } from './channels.js';   // one channel list (lib/channels.js)
+import { hotfixOn } from './hotfix.js';
+const RETURN_ANALYSIS = /return analysis|overall return rate|rto|cir\b|cancell?ation|break ?down|split|components?|actual status|actuals? only/i;   // Return Analysis asked by name or by its components
 const COURIERS = ['bluedart', 'delhivery', 'shadowfax', 'xpressbees', 'ekart', 'dtdc', 'ecomexpress', 'amazonshipping', 'shiprocket', 'smartr', 'porter'];
 
 const LIST_METRICS = new Set(['critical_low_skus']);
@@ -159,6 +161,10 @@ export function parseQuestion(text, now) {
   // Returns % of another channel (27 Dec 2026): the Sales page's own number (Overview channel table / Sales → channel tab),
   // not the D2C Return Analysis and not the P&L; "returns % by channel" = the Overview's table of every channel
   if (metric === 'return_pct_d2c' && ((chans.length === 1 && chans[0][0] !== 'd2c') || (!chans.length && br.breakdown === 'channel'))) { metric = 'returns_pct'; domain = 'sales'; scope = 'all'; }
+  // hotfix 2 Jan 2027 (NAVAI_HOTFIX_LISTS=1): "D2C return %" = the same channel figure as every other channel (Overview channel
+  // table = Sales → D2C Returns tile, resolved: the latest days use each SKU's settled rate), not the Return Analysis actual-status
+  // figure (17.3% vs the page's 21.1% for Dec 2026). The Return Analysis number stays when it is asked for by name.
+  if (metric === 'return_pct_d2c' && chans.length === 1 && chans[0][0] === 'd2c' && hotfixOn() && !RETURN_ANALYSIS.test(text)) { metric = 'returns_pct'; domain = 'sales'; scope = 'all'; }
   if (chans.length) {
     const ch = chans[0][0];
     if (domain === 'sales') scope = ch;

@@ -13,6 +13,7 @@ import { cssVar } from './theme.js'
 import { ALERT_RULES, ADS_RULES, CUSTOMER_RULES } from './config/metricTargets.js'
 import { INVENTORY_HEALTH_KEYS } from './permissionTree.js'
 import { trackEvent } from './track.js'
+import { staleStockAlert } from './inventory/stockFreshness.js'
 
 const tok = (name, fallback) => cssVar(name, fallback)
 
@@ -380,10 +381,12 @@ export function computeCombinedAlerts(data, logisticsData, invSnapshotData, base
   const lStuckCritical = parseInt(lkpi.critical_stuck) || 0
 
   const invSummary = invSnapshotData?.summary || {}
+  // Stock data itself stale (its latest Unicommerce load > 3 h old): one 'stale since' alert instead of stockout alerts built from a dead feed.
+  const stockFeedStaleAlert = staleStockAlert(invSnapshotData, INVENTORY_HEALTH_KEYS)
 
   // #1 Top-20 SKU stockout risk (inventory) — logic/threshold unchanged, click-nav added.
   const topSkuStockoutAlert = (() => {
-    if (!invSnapshotData?.skus?.length || !data?.skuRows?.length) return null
+    if (stockFeedStaleAlert || !invSnapshotData?.skus?.length || !data?.skuRows?.length) return null
     const topProductsMap = {}
     for (const r of data.skuRows) {
       const key = r.sku || 'Unknown'
@@ -405,7 +408,7 @@ export function computeCombinedAlerts(data, logisticsData, invSnapshotData, base
   })()
 
   // #2 Fleet-wide stockout risk (inventory) — ALERT_RULES.fleetStockoutSkus (> 250, unchanged).
-  const fleetStockoutAlert = invSnapshotData && (invSummary.criticalLowCount || 0) > ALERT_RULES.fleetStockoutSkus
+  const fleetStockoutAlert = invSnapshotData && !stockFeedStaleAlert && (invSummary.criticalLowCount || 0) > ALERT_RULES.fleetStockoutSkus
     ? { type: 'amber', title: `${fmtN(invSummary.criticalLowCount)} SKUs at stockout risk`, body: `Critical + Low stock status count above ${ALERT_RULES.fleetStockoutSkus} SKUs.`, key: 'fleetStockout', requiredPermission: INVENTORY_HEALTH_KEYS, nav: { page: 'inventory', sub: 'health' } }
     : null
 
@@ -546,6 +549,7 @@ export function computeCombinedAlerts(data, logisticsData, invSnapshotData, base
   })()
 
   return [
+    stockFeedStaleAlert,
     topSkuStockoutAlert,
     fleetStockoutAlert,
     deliveryAlert,

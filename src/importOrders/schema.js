@@ -1,6 +1,11 @@
-// Import Orders: the two upload files (Orders, Shipments), their columns, and the header names of
+// Import Orders: the two upload files (PIs, Shipments), their columns, and the header names of
 // the import team's old files. Must match import_orders_spec() in
-// scripts/sql/import-orders/002_import_orders_engine.sql.
+// scripts/sql/import-orders/005_import_orders_pi.sql.
+//
+// Files come in two shapes, both read into the same rows (parse.js):
+//   - the new templates: one tab per PI / per shipment, its details once on top, products below;
+//   - the team's current sheets and bulk edit exports: one row per product, the PI's / shipment's
+//     details repeated on each row.
 //
 // type: text · upper (text in capitals) · digits (only the digits are kept: "ORDER NO. 9" → 9) ·
 //       num · int · date · choice · bool
@@ -12,10 +17,9 @@ export const CHOICES = {
   inco_term: ["EXW", "FCA", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"],
   payment_status: ["Unpaid", "Sent for Payment", "Advance Paid", "Fully Paid", "Paid - type not stated"],
   priority: ["Normal", "Important"],
-  line_state: ["Open", "Hold", "Closed", "Cancelled"],
+  pi_state: ["Open", "Hold", "Closed", "Cancelled"],
   mode: ["Sea", "Air", "Road", "Courier"],
   uom: ["NOS", "PAIRS", "SET", "BOX"],
-  readiness_confirmed: ["Yes", "No"],
 };
 
 const f = (key, label, type, group, extra = {}) => ({ key, label, type, group, ...extra });
@@ -28,7 +32,7 @@ const ORDER_FIELDS = [
   f("po_number", "PO Number", "text", "order", { w: 110, aliases: ["PO No", "PO"] }),
   f("sku", "SKU", "upper", "line", { w: 150, aliases: ["SKU Code"], desc: "Leave as NEW SKU (or blank) when the real SKU is not known yet." }),
   f("product_description", "Product Description", "text", "line", { w: 260, aliases: ["Description", "Product", "Product Name"] }),
-  f("order_qty", "Order Qty", "num", "line", { w: 90, aliases: ["Order Quantity", "Quantity"] }),
+  f("order_qty", "Order Qty", "num", "line", { w: 90, aliases: ["Order Quantity", "Quantity", "Qty"] }),
   f("uom", "UOM", "upper", "line", { w: 80, aliases: ["Unit"], choices: "uom" }),
   f("rate_usd", "Rate ($)", "num", "line", { w: 90, aliases: ["Rate", "Rate USD"] }),
   f("inco_term", "Inco Term", "choice", "order", { w: 90, aliases: ["Inco Terms", "Incoterms", "Incoterm"] }),
@@ -38,23 +42,21 @@ const ORDER_FIELDS = [
   f("advance_payment_date", "Advance Payment Date", "date", "order", { w: 130 }),
   f("balance_amount_usd", "Balance Amount ($)", "num", "order", { w: 110, aliases: ["Balance Amount"] }),
   f("balance_payment_date", "Balance Payment Date", "date", "order", { w: 130 }),
-  f("readiness_lead_time_days", "Lead Time (days)", "int", "line", { w: 90, aliases: ["Lead Time"] }),
-  f("est_readiness_date", "Est. Readiness Date", "date", "line", { w: 130, aliases: ["Readiness Date", "Est Readiness"], desc: "Type READY or COMPLETED when the goods are ready. Blank = order date + lead time." }),
-  f("readiness_confirmed", "Ready", "bool", "line", { w: 70, choices: "readiness_confirmed", desc: "Yes when the supplier has confirmed the goods are ready." }),
-  f("line_state", "Line State", "choice", "line", { w: 100, desc: "Open, Hold, Closed or Cancelled. HOLD in Remarks sets Hold." }),
+  f("est_readiness_date", "Ready by", "date", "line", { w: 130, aliases: ["Est. Readiness Date", "Readiness Date", "Est Readiness", "Ready by date"], desc: "Optional. Blank = same as the PI's ready-by date." }),
+  f("state", "PI State", "choice", "order", { w: 100, choices: "pi_state", desc: "Open, Hold, Closed or Cancelled. Blank keeps the saved state. HOLD in Remarks sets Hold." }),
   f("remarks", "Remarks", "text", "line", { w: 180 }),
   f("line_no", "Line No.", "int", "line", { w: 70, desc: "Leave blank. 2, 3 … only when the same product is on one PI more than once as separate lines." }),
 ];
 
 const SHIPMENT_FIELDS = [
   f("shipment_id", "Shipment Id", "upper", "shipment", { req: true, w: 110, aliases: ["Shipemnt Id", "Shipment No", "Shipment"] }),
-  f("supplier_name", "Company Name", "text", "line", { req: true, w: 220, aliases: ["Vendor Name", "Vendor", "Supplier", "Supplier Name"], desc: "The supplier of this line. One shipment can carry goods of several suppliers." }),
+  f("supplier_name", "Company Name", "text", "line", { w: 220, aliases: ["Vendor Name", "Vendor", "Supplier", "Supplier Name"], desc: "The supplier of this line. Blank = the supplier of its PI. One shipment can carry goods of several suppliers." }),
   f("link_pi_number", "PI Number", "text", "line", { w: 150, aliases: ["PI No", "PI"], desc: "Used to find the order line. 'XH20260522-FY8-3' (PI + batch) is understood." }),
   f("batch", "Batch", "digits", "line", { w: 70, aliases: ["Batch No"], desc: "The batch of the PI. Only the digits are kept: BATCH NO. 2 → 2." }),
   f("link_order_no", "Order No.", "digits", "line", { w: 80, aliases: ["Order Number"] }),
   f("sku", "SKU", "upper", "line", { w: 150, aliases: ["SKU Code"] }),
   f("product_description", "Product Description", "text", "line", { w: 240, aliases: ["Description", "Product"] }),
-  f("dispatched_qty", "Dispatched Qty", "num", "line", { w: 100, aliases: ["Qty", "Quantity"] }),
+  f("dispatched_qty", "Dispatched Qty", "num", "line", { w: 100, aliases: ["Qty", "Quantity", "Qty shipped", "Shipped Qty", "Qty Dispatched"] }),
   f("uom", "UOM", "upper", "line", { w: 80, aliases: ["Unit"], choices: "uom" }),
   f("rate_usd", "Rate ($)", "num", "line", { w: 90, aliases: ["Rate", "Rate USD"] }),
   f("mode", "Mode", "choice", "shipment", { w: 90 }),
@@ -87,6 +89,8 @@ const SHIPMENT_FIELDS = [
 const ORDER_LEGACY = ["S no", "Intransit", "Under production", "Total quote", "ETD (departure)", "ETA (arrival)", "Shipment Status"];
 // Worked out from shipments, never read from a file (Shipped and Pending are read-only on Orders).
 // The old file's Intransit / Under production stay in legacy_data only for the first-load check.
+// Columns of the earlier version that are no longer entered (lead time, ready flag, line state).
+export const ORDER_RETIRED = ["Lead Time (days)", "Lead Time", "Ready", "Line State"];
 export const ORDER_CALC_HEADERS = ["Shipped", "Shipped Qty", "Pending", "Pending Qty", "In Transit", "In Transit Qty", "Intransit",
   "Under production", "Inwarded", "Inwarded Qty", "Closed Short", "Closed Short Qty", "Order Value ($)", "Supplier Delay (days)", "Needs info"];
 const SHIPMENT_LEGACY = [
@@ -97,7 +101,7 @@ const SHIPMENT_LEGACY = [
 
 export const KINDS = {
   orders: {
-    kind: "orders", label: "Orders", noun: "order line", templateFile: "import_orders_template.xlsx", exportPrefix: "import_orders",
+    kind: "orders", label: "PIs", noun: "product", group: "PI", templateFile: "import_pi_template.xlsx", exportPrefix: "import_orders",
     fields: ORDER_FIELDS,
     keyFields: ["pi_number", "sku", "product_description"],
     legacyHeaders: ORDER_LEGACY,
@@ -107,12 +111,9 @@ export const KINDS = {
       { key: "in_transit_qty", label: "In Transit", type: "num", w: 80 },
       { key: "pending_qty", label: "Pending", type: "num", w: 80 },
       { key: "closed_short_qty", label: "Closed Short", type: "num", w: 90 },
-      { key: "supplier_delay_days", label: "Supplier Delay (days)", type: "num", w: 100 },
-      { key: "pending_status", label: "Status", type: "text", w: 130 },
-      { key: "needs_info", label: "Needs info", type: "list", w: 150 },
     ],
     notes: [
-      "One row per product in a PI. The PI's own columns (Order No., dates, supplier, payment) repeat on every row of that PI.",
+      "New template: one tab per PI. The PI's details once at the top, its products below. Current sheets with one row per product (the PI's columns repeated) also work.",
       "Uploading a row that is already saved updates it. Rows missing from the file are never deleted.",
       "Shipped, Pending and In Transit are worked out from shipments. Such columns in a file are ignored.",
       "A blank cell keeps the saved value. To clear a value, clear it in the dashboard grid.",
@@ -121,7 +122,7 @@ export const KINDS = {
     ],
   },
   shipments: {
-    kind: "shipments", label: "Shipments", noun: "shipment line", templateFile: "import_shipments_template.xlsx", exportPrefix: "import_shipments",
+    kind: "shipments", label: "Shipments", noun: "shipped product", group: "shipment", templateFile: "import_shipment_template.xlsx", exportPrefix: "import_shipments",
     fields: SHIPMENT_FIELDS,
     keyFields: ["shipment_id", "sku", "product_description"],
     legacyHeaders: SHIPMENT_LEGACY,
@@ -132,7 +133,7 @@ export const KINDS = {
       { key: "line_value", label: "Value ($)", type: "num", w: 100 },
     ],
     notes: [
-      "One row per product in a shipment. The shipment's own columns (mode, dates, MBL, BOE, inward) repeat on every row of that shipment and are stored once.",
+      "New template: one tab per shipment. The shipment's details once at the top, its products below with their PI Number and Batch. Current registers with one row per product also work.",
       "One shipment can carry several PIs, batches and suppliers. Company Name, PI Number and Batch are per row.",
       "PI Number / Order No. are used to link the row to its order line. Rows that cannot be linked are saved as Needs linking.",
       "Spare parts, samples and moulds that are not on any order are fine: mark them Not on an order on the Needs Linking screen.",
@@ -155,6 +156,7 @@ export function headerMap(kind, savedMaps = []) {
   const m = new Map();
   if (kind === "orders") for (const h of ORDER_CALC_HEADERS) m.set(normHead(h), "~calc");
   for (const h of spec.legacyHeaders) m.set(normHead(h), "~legacy");
+  if (kind === "orders") for (const h of ORDER_RETIRED) m.set(normHead(h), "~ignore");
   for (const fl of spec.fields) for (const a of [fl.label, ...(fl.aliases || [])]) m.set(normHead(a), fl.key);
   for (const k of EXPORT_EXTRA) m.set(normHead(k), k);
   for (const s of savedMaps || []) if (s.kind === kind) m.set(s.header_key, s.field === "-" ? "~ignore" : s.field);

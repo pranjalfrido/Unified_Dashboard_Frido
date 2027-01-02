@@ -7,12 +7,12 @@
 import { DETAIL_RE, explicitCount } from './listShared.js';
 
 // words that point back at the earlier list
-const REFER = /\b(?:those|these|that|same|above|previous|earlier|this|the)\s+(?:\d{1,3}\s+)?(?:top\s+\d{1,3}\s+)?(?:list|products?|items?|rows?|ones|categor(?:y|ies))\b|\bmentioned (?:details|columns|fields|metrics)\b|\b(?:same|that|this|the|full|whole|complete|entire) list\b|\ball\s+\d{1,3}\b(?!\s*(?:days?|weeks?|months?))|\bgive me (?:the )?list\b|\badd (?:the )?(?:columns?|fields?)\b|\b(?:add|include|also show)\b[^.?\n]{0,30}\b(?:asp|gm\s?%?|cm\s?-?[12]\s?%?|units|net revenue)\b|\bsame (?:for|with|but)\b/i;
-const STRONG = /\b(?:those|these|same|above|previous|earlier|mentioned)\b|\b(?:that|this) list\b/i;
+export const REFER = /\b(?:those|these|that|same|above|previous|earlier|this|the)\s+(?:\d{1,3}\s+)?(?:top\s+\d{1,3}\s+)?(?:list|products?|items?|rows?|ones|categor(?:y|ies))\b|\bmentioned (?:details|columns|fields|metrics)\b|\b(?:same|that|this|the|full|whole|complete|entire) list\b|\ball\s+\d{1,3}\b(?!\s*(?:days?|weeks?|months?))|\bgive me (?:the )?list\b|\badd (?:the )?(?:columns?|fields?)\b|\b(?:add|include|also show)\b[^.?\n]{0,30}\b(?:asp|gm\s?%?|cm\s?-?[12]\s?%?|units|net revenue)\b|\bsame (?:for|with|but)\b/i;
+export const STRONG = /\b(?:those|these|same|above|previous|earlier|mentioned)\b|\b(?:that|this) list\b/i;
 // a page of more rows
 export const MORE_RE = /^\s*(?:(?:show|give|send)\s+(?:me\s+)?)?(?:more|next(?:\s+\d{1,3})?(?:\s+(?:rows|products|items))?|the rest|rest|remaining|baaki(?: dikhao)?|aur(?: dikhao)?|aage)\s*(?:please|pls)?\s*[.!?]*\s*$/i;
 // data the P&L list does not hold → a new question, not this list again
-const NOT_LIST = /\b(?:stock|inventory|doi|oos|why|reason|kyu|kyon|explain|rto|ndr|courier|delivery|trend|forecast|predict|campaign|returns? reasons?|sku[- ]?wise|by sku|state|city|pincode|customers?)\b/i;
+export const NOT_LIST = /\b(?:stock|inventory|doi|oos|why|reason|kyu|kyon|explain|rto|ndr|courier|delivery|trend|forecast|predict|campaign|returns? reasons?|sku[- ]?wise|by sku|state|city|pincode|customers?)\b/i;
 
 const rowsShown = t => String(t || '').split('\n').map(l => /^\|\s*(\d{1,3})\s*\|/.exec(l)).filter(Boolean).map(m => Number(m[1]));
 

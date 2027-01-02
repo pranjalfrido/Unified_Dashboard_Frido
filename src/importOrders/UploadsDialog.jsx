@@ -66,10 +66,10 @@ export default function UploadsDialog({ onClose, onUndone }) {
                   return (
                     <tr key={u.id} style={{ color: u.undone_at ? C.t3 : C.t1 }}>
                       <td style={{ ...td, whiteSpace: "nowrap" }}>{when(u.created_at)}{u.mine ? "" : <div style={{ fontSize: 11, color: C.t3 }}>by someone else</div>}</td>
-                      <td style={td}>{u.kind === "orders" ? "Orders" : "Shipments"}</td>
+                      <td style={td}>{{ orders: "PI upload", shipments: "Shipment upload", pi: "PI saved on screen", shipment: "Shipment saved on screen" }[u.kind] ?? u.kind}</td>
                       <td style={{ ...td, maxWidth: 260, wordBreak: "break-all" }}>{u.file_name || "—"}</td>
                       <td style={td}>
-                        {s.added ?? 0} added · {s.updated ?? 0} updated
+                        {u.kind === "pi" || u.kind === "shipment" ? `${s.pi_number ?? s.shipment_id ?? ""} · ${u.changes ?? 0} change${u.changes === 1 ? "" : "s"}` : `${s.added ?? 0} added · ${s.updated ?? 0} updated${s.drafts ? ` · ${s.drafts} kept as drafts` : ""}`}
                         {u.undone_at && <div style={{ fontSize: 11.5 }}>Undone {when(u.undone_at)}{u.undo_result ? `: ${u.undo_result.restored} put back, ${u.undo_result.removed} removed` : ""}</div>}
                       </td>
                       <td style={{ ...td, textAlign: "right" }}>

@@ -43,7 +43,7 @@ const rupees = s => { const m = /^(−?)₹([\d.,]+)\s*(Cr|L|K)?$/.exec(s); if (
   ok(rows[0][1] === 'Prod B' && rows[1][1] === 'Prod D' && rows[2][1] === 'Prod A', `golden: order is by CM2, not CM1 (${rows.slice(0, 3).map(x => x[1])})`);
   ok(rows.every(x => /%$/.test(x[4])), 'golden: every line shows CM2 %');
   ok(!rows.some(x => x[1] === 'Prod C'), 'golden: a positive-CM2 product is never listed');
-  ok(/^\*\*18 D2C products with negative CM2/.test(head) && /8 more with negative CM2 — ask for the full list\./.test(r.text), 'golden: count of all negatives + "N more"');
+  ok(/^\*\*18 D2C products with negative CM2/.test(head) && (process.env.NAVAI_HOTFIX_LISTS === '1' ? /Reply excel for all 18/i.test(r.waText || r.text) : /8 more with negative CM2 — ask for the full list\./.test(r.text)), 'golden: count of all negatives + "N more"');
   ok(/Loss = negative CM2/.test(r.text), 'golden: says loss means negative CM2 when no margin was named');
 }
 // 2. CM1 named: ranked by CM1, CM1 column, negatives only

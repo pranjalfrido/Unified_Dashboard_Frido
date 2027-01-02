@@ -14,6 +14,7 @@ import { normalizeText } from './normalize.js';
 import { PNL_CHANNELS } from './metricRegistry.js';
 import { istDates, istTime } from './dates.js';
 import { formatRupees, indianInt } from './format.js';
+import { hotfixOn } from './hotfix.js';
 import { listsOn, DETAIL_RE, explicitCount, listCells, detailCols, anomalyOf, ANOMALY_NOTE, listWorkbook } from './listShared.js';
 
 export const LOSS_RE = /\b(?:loss(?:es)?|loss[- ]?making|losing(?: money)?|negative|unprofitable|in (?:the )?red|below (?:zero|0|break[- ]?even)|less than (?:zero|0)|bleeding|burning(?: cash)?|not profitable|minus)\b/i;
@@ -113,6 +114,10 @@ export function lossListText({ summary, want, start, end, asOf, notes = [] }) {
   if (want.defaultedMetric) head.push(`Loss = negative ${M.label} (the last margin the P&L page computes per ${want.level}). Ask for CM1 or gross margin for another one.`);
   // one insight (which cost drives the loss in that category) + one action line, from the page's own rows
   const why = !want.v2 ? [] : driverLines(want.level === 'product' ? topCat : { cat: shown[0].name, rows: shown[0].rows }, want.metric);
+  // hotfix 2 Jan 2027 (NAVAI_HOTFIX_LISTS=1, product lists): an action line per top loss category, a second insight (small loss on
+  // large revenue), a data check for near-zero revenue with a real loss, and "reply excel for all N" at the end
+  const polish = want.level === 'product' && hotfixOn(process.env) ? polishLines({ neg, byCat, total, metric: want.metric }) : null;
+  if (polish) { const ai = why.findIndex(l => /^Action: /.test(l)); why.splice(ai >= 0 ? ai : why.length, ai >= 0 ? 1 : 0, ...polish.actions, ...polish.extra); }
   const flagged = [];
   let lines;
   if (want.detail) {
@@ -125,11 +130,16 @@ export function lossListText({ summary, want, start, end, asOf, notes = [] }) {
     shown.forEach((x, i) => { const a = want.v2 && anomalyOf({ net: x.net, [M.p]: x.p }); if (a) flagged.push(x.name); lines.push(`| ${[off + i + 1, x.name, ...(want.level === 'category' ? [] : [x.cat || '—']), signed(x.v), a ? 'n/m' : pctText(x.p), formatRupees(x.net || 0)].join(' | ')} |`); });
   }
   const left = neg.length - off - shown.length;
-  if (left > 0) lines.push('', `${left} more with negative ${M.label} — ask for the full list.`);
+  if (left > 0 && !polish) lines.push('', `${left} more with negative ${M.label} — ask for the full list.`);
   if (flagged.length) lines.push('', `${ANOMALY_NOTE}: ${flagged.join(', ')}.`);
   const facts = shown.map(x => ({ name: x.name, metric: want.metric, value: x.v, pct: x.p }));
   const basis = want.detail ? 'GM %, CM1 %, CM2 % = ÷ net revenue (the P&L page\'s own % columns).' : `${M.label} % = ${M.label} ÷ net revenue (the page's own % column).`;
   const xlsx = want.detail && (want.explicit || shown.length > 10) ? { title: `${ch} ${what} with negative ${M.label} · ${when}`, level: want.level, items: shown.map((x, i) => ({ ...x, i: off + i + 1 })) } : null;
+  if (polish) {
+    const all = { title: `${ch} ${what} with negative ${M.label} · ${when}`, level: want.level, items: neg.map((x, i) => ({ ...x, i: i + 1 })), all: true };
+    const tail = `Reply excel for all ${neg.length}${left > 0 ? ` (${left} not shown here)` : ''}.`;
+    return { text: [...head, ...why, ...notes, ...lines, '', basis, src, tail].join('\n'), tableKeys: [], facts, xlsx: all, ...(want.v2 && want.explicit ? { waAll: true } : {}) };
+  }
   return { text: [...head, ...why, ...notes, ...lines, '', basis, src].join('\n'), tableKeys: [], facts, ...(xlsx ? { xlsx } : {}), ...(want.v2 && want.explicit ? { waAll: true } : {}) };
 }
 
@@ -153,6 +163,75 @@ function driverLines(group, metric) {
     : big === 'COGS' ? `Action: check price vs purchase cost on the ${group.cat} products below (COGS ${pct(pos[0][1])}% of net revenue).`
       : `Action: check shipping / fulfilment cost per unit on the ${group.cat} products below (S&D ${pct(pos[0][1])}% of net revenue).`;
   return [insight, action];
+}
+
+// ── hotfix 2 Jan 2027: loss-list polish (NAVAI_HOTFIX_LISTS=1) ───────────────────────────────────────────────────────────
+// Costs are shares of the group's net revenue from its own loss rows: COGS = net − GM, S&D = GM − CM1, ads = CM1 − CM2 (only the
+// costs inside the asked margin). The lever: ad spend when it is ≥ 25% of net revenue (the quickest cost to cut), else the biggest
+// cost; COGS ≥ 60% adds "check price vs COGS", S&D ≥ 25% adds "check shipping cost". The product type is the head noun shared by
+// the loss rows carrying most of the group's loss ("wheelchairs"), else the two biggest loss products by name.
+const ADS_LEVER = 25, COGS_HIGH = 60, SND_HIGH = 25;
+const ACTION_GROUPS = 3, ACTION_SHARE = 0.1;          // up to 3 categories, each ≥ 10% of the total loss (the top one always)
+const SHALLOW_PCT = -10, SHALLOW_NET = 10e5, FIX_PCT = 5; // "small loss on large revenue": rows at CM2 0 to −10%, ≥ ₹10 L net
+const NEAR_ZERO_NET = 1000, MATERIAL = 10000;          // data check: net revenue under ₹1,000 with ≥ ₹10 K loss or cost
+const headNoun = name => {
+  const words = String(name || '').replace(/\s+-\s+.*$/, '').replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(w => /^[a-z][a-z&'-]*$/i.test(w));
+  while (words.length && TAIL_WORDS.test(words[words.length - 1])) words.pop();   // "Formal Socks Pack of 5" → socks
+  return words.length ? words[words.length - 1].toLowerCase() : '';
+};
+const TAIL_WORDS = /^(?:of|and|for|with|the|a|an|pack|set|pcs|pieces?)$/i;
+const plural = w => (/(?:ss|x|ch|sh)$/.test(w) ? `${w}es` : /s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`);
+function productType(rows) {
+  const loss = rows.reduce((s, r) => s + Math.max(0, -(r.cm2 ?? 0)), 0);
+  const by = new Map();
+  for (const r of rows) { const h = headNoun(r.sc); if (h) { const e = by.get(h) || by.set(h, { v: 0, n: 0 }).get(h); e.v += Math.max(0, -(r.cm2 ?? 0)); e.n++; } }
+  // a product type is shared: ≥ 2 rows with the same head noun, carrying ≥ half of the group's loss
+  const [top, e] = [...by].filter(([, x]) => x.n >= 2).sort((a, b) => b[1].v - a[1].v)[0] || [];
+  if (top && loss > 0 && e.v / loss >= 0.5) return `loss-making ${plural(top)}`;
+  const two = [...rows].sort((a, b) => (a.cm2 ?? 0) - (b.cm2 ?? 0)).slice(0, 2).map(r => r.sc);
+  return two.length > 1 ? `${two[0]} and ${two[1]}` : two[0];
+}
+const lakh = v => formatRupees(Math.abs(v));
+function polishLines({ neg, byCat, total, metric }) {
+  const rowsOf = c => c.rows.filter(Boolean);
+  const cats = [...byCat.values()].filter(c => c.cat).sort((a, b) => a.v - b.v);
+  const actions = [];
+  cats.forEach((c, i) => {
+    if (actions.length >= ACTION_GROUPS || (i > 0 && !(total < 0 && c.v / total >= ACTION_SHARE))) return;
+    const rows = rowsOf(c), v = valuesOf(rows);
+    if (!v || !(v.net > 0) || v.gm == null) return;
+    const pct = x => Math.round(x / v.net * 100);
+    const cost = { COGS: v.net - v.gm };
+    if (metric !== 'gm' && v.cm1 != null) cost['S&D'] = v.gm - v.cm1;
+    if (metric === 'cm2' && v.cm1 != null && v.cm2 != null) cost.ads = v.cm1 - v.cm2;
+    const p = Object.fromEntries(Object.entries(cost).map(([k, x]) => [k, pct(x)]));
+    const type = productType(rows);
+    const lever = p.ads >= ADS_LEVER ? 'ads' : Object.keys(p).sort((a, b) => p[b] - p[a])[0];
+    const main = lever === 'ads' ? `ad spend ${p.ads}% of net revenue → cut/pause ads on ${type}`
+      : lever === 'COGS' ? `COGS ${p.COGS}% of net revenue → check price vs COGS on ${type}`
+        : `S&D ${p['S&D']}% of net revenue → check shipping / fulfilment cost on ${type}`;
+    const also = [];
+    if (lever !== 'COGS' && p.COGS >= COGS_HIGH) also.push(`COGS ${p.COGS}% is also high → check price vs COGS`);
+    if (lever !== 'S&D' && p['S&D'] >= SND_HIGH) also.push(`S&D ${p['S&D']}% is also high → check shipping cost`);
+    actions.push(`Action — ${c.cat} (${signed(c.v)}, ${c.n} ${c.n === 1 ? 'product' : 'products'}): ${main}${also.length ? `; ${also.join('; ')}` : ''}.`);
+  });
+  const extra = [];
+  // a different pattern: a category losing a little on a lot of revenue → a small price / cost fix recovers the loss
+  const shallow = cats.map(c => {
+    const rs = rowsOf(c).filter(r => r.net > 0 && r.cm2 < 0 && r.cm2 / r.net * 100 >= SHALLOW_PCT);
+    return { c, rs, net: rs.reduce((s, r) => s + r.net, 0), loss: rs.reduce((s, r) => s + r.cm2, 0) };
+  }).filter(x => x.net >= SHALLOW_NET).sort((a, b) => b.net - a.net)[0];
+  if (shallow) {
+    const fix = shallow.net * FIX_PCT / 100, whole = fix >= -shallow.loss;
+    extra.push(`Also: in ${shallow.c.cat}, ${shallow.rs.length} ${shallow.rs.length === 1 ? 'product loses' : 'products lose'} a little on a lot — ${pctText(shallow.loss / shallow.net * 100)} CM2 on ${formatRupees(shallow.net)} net revenue; a ~${FIX_PCT}% price/cost fix recovers ~${whole ? `${lakh(shallow.loss)} (their whole loss)` : `${lakh(fix)} of their ${lakh(shallow.loss)} loss`}.`);
+  }
+  // implausible revenue: costs or a loss with (almost) no sales → a data / mapping problem, not a product to act on
+  const odd = neg.filter(x => x.row && (x.net ?? 0) < NEAR_ZERO_NET && (Math.abs(x.v) >= MATERIAL || (x.row.net ?? 0) - (x.row.gm ?? 0) >= MATERIAL));
+  if (odd.length) {
+    const names = odd.slice(0, 3).map(x => `${x.name} (net revenue ${formatRupees(Math.max(0, x.net || 0))}, ${signed(x.v)})`);
+    extra.push(`Check: ${names.join('; ')}${odd.length > 3 ? ` and ${odd.length - 3} more` : ''} — near-zero revenue with a real loss; check data/mapping before acting on ${odd.length === 1 ? 'it' : 'them'}.`);
+  }
+  return { actions, extra };
 }
 
 // → null (not a loss list) | { text, tableKeys, meta } | { denied, text }
@@ -180,6 +259,11 @@ export async function lossListAnswer(intent, question, deps, opts = {}) {
     const r = lossListText({ summary: g.summary, want, start: period.start, end: period.end, asOf: g.asOf, notes });
     const file = r.xlsx ? await listWorkbook(r.xlsx).catch(() => null) : null;
     const { xlsx, ...rest } = r;
+    // hotfix (NAVAI_HOTFIX_LISTS=1): the file holds every loss row; the dashboard says it is attached, WhatsApp keeps "reply excel"
+    if (r.xlsx?.all) {
+      const n = r.xlsx.items.length;
+      return { ...rest, ...(file ? { files: [{ ...file, rows: n }], text: r.text.replace(/\nReply excel for all \d+( \(\d+ not shown here\))?\.$/, (_, left) => `\nExcel attached with all ${n}${left || ''}, every column.`), waText: r.text } : {}), meta: { kind: `pnl_loss_${want.level}`, metric: want.metric, tab, source: g.source } };
+    }
     return { ...rest, ...(file ? { files: [file], text: r.text.replace(/\nSource: /, '\nExcel attached with these rows.\nSource: '), waText: r.text.replace(/\nSource: /, "\nReply 'excel' for the full table.\nSource: ") } : {}), meta: { kind: `pnl_loss_${want.level}`, metric: want.metric, tab, source: g.source } };
   } finally { done?.(); }
 }

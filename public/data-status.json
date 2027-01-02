@@ -1,72 +1,72 @@
 {
- "generatedAt": "2027-01-02T08:33:24.409Z",
+ "generatedAt": "2027-01-02T10:42:20.164Z",
  "files": {
   "inv-data-7d.json": {
-   "asOf": "2027-01-02T08:18:35.194Z",
+   "asOf": "2027-01-02T10:28:32.147Z",
    "d2cUnits365AsOf": "2027-01-01T21:18:51.452Z",
    "bestWindowAsOf": "2027-01-01T21:19:07.778Z",
    "lastSnapshotUpdated": "2026-12-31T15:44:53.823Z"
   },
   "inv-data-15d.json": {
-   "asOf": "2027-01-02T08:18:35.675Z",
+   "asOf": "2027-01-02T10:28:32.604Z",
    "d2cUnits365AsOf": "2027-01-01T21:18:51.452Z",
    "bestWindowAsOf": "2027-01-01T21:19:07.778Z",
    "lastSnapshotUpdated": "2026-12-31T15:44:53.823Z"
   },
   "inv-data-30d.json": {
-   "asOf": "2027-01-02T08:18:36.240Z",
+   "asOf": "2027-01-02T10:28:32.981Z",
    "d2cUnits365AsOf": "2027-01-01T21:18:51.452Z",
    "bestWindowAsOf": "2027-01-01T21:19:07.778Z",
    "lastSnapshotUpdated": "2026-12-31T15:44:53.823Z"
   },
   "sales-alloc-data.json": {
-   "asOf": "2027-01-02T08:21:38.821Z"
+   "asOf": "2027-01-02T10:31:00.051Z"
   },
   "inward-data.json": {
-   "asOf": "2027-01-02T08:22:00.324Z"
+   "asOf": "2027-01-02T10:31:17.067Z"
   },
   "logistics-data.json": {
-   "asOf": "2027-01-02T08:22:16.284Z"
+   "asOf": "2027-01-02T10:31:31.278Z"
   },
   "logistics-data-cod.json": {
-   "asOf": "2027-01-02T08:22:16.292Z"
+   "asOf": "2027-01-02T10:31:31.283Z"
   },
   "logistics-data-prepaid.json": {
-   "asOf": "2027-01-02T08:22:16.295Z"
+   "asOf": "2027-01-02T10:31:31.285Z"
   },
   "logistics-data-forward.json": {
-   "asOf": "2027-01-02T08:22:16.300Z"
+   "asOf": "2027-01-02T10:31:31.288Z"
   },
   "logistics-data-reverse.json": {
-   "asOf": "2027-01-02T08:22:16.304Z"
+   "asOf": "2027-01-02T10:31:31.291Z"
   },
   "logistics-cost-data.json": {
    "asOf": "2027-01-01T02:25:31.903Z",
    "heavyAsOf": "2026-12-24T21:34:05.333Z"
   },
   "ads-data.json": {
-   "asOf": "2027-01-02T08:27:48.525Z"
+   "asOf": "2027-01-02T10:36:57.427Z"
   },
   "pnl-data.json": {
-   "asOf": "2027-01-02T08:28:08.397Z"
+   "asOf": "2027-01-02T10:37:14.939Z"
   },
   "pnl-data-lastmonth.json": {
-   "asOf": "2027-01-02T08:28:28.189Z"
+   "asOf": "2027-01-02T10:37:31.748Z"
   },
   "sales-data.json": {
-   "asOf": "2027-01-02T08:28:08.397Z"
+   "asOf": "2027-01-02T10:37:14.939Z"
   },
   "sales-data-lastmonth.json": {
-   "asOf": "2027-01-02T08:28:28.189Z"
+   "asOf": "2027-01-02T10:37:31.748Z"
   },
   "sales-data-noads.json": {
-   "asOf": "2027-01-02T08:28:08.397Z"
+   "asOf": "2027-01-02T10:37:14.939Z"
   },
   "sales-data-lastmonth-noads.json": {
-   "asOf": "2027-01-02T08:28:28.189Z"
+   "asOf": "2027-01-02T10:37:31.748Z"
   },
   "alerts-data.json": {
-   "generatedAt": "2027-01-02T08:22:34.998Z"
+   "generatedAt": "2027-01-02T10:31:50.828Z"
   },
   "alerts-phase2.json": {
    "generatedAt": "2027-01-01T21:23:24.207Z",
@@ -74,30 +74,37 @@
    "targetsComputedAt": "2026-12-26T21:22:45.089Z"
   },
   "customer-data.json": {
-   "asOf": "2027-01-02T08:22:23.990Z"
+   "asOf": "2027-01-02T10:31:39.457Z"
   },
   "return-analysis-data.json": {
-   "asOf": "2027-01-02T08:22:31.224Z"
+   "asOf": "2027-01-02T10:31:47.267Z"
   },
   "oos-data.json": {
-   "asOf": "2027-01-02T08:22:34.855Z",
-   "views.{}.generatedAt": "2027-01-02T08:22:34.855Z"
+   "asOf": "2027-01-02T10:31:50.713Z",
+   "views.{}.generatedAt": "2027-01-02T10:31:50.713Z"
   },
   "logistics-data-forward-cod.json": {
-   "asOf": "2027-01-02T08:22:16.309Z"
+   "asOf": "2027-01-02T10:31:31.292Z"
   },
   "logistics-data-forward-prepaid.json": {
-   "asOf": "2027-01-02T08:22:16.312Z"
+   "asOf": "2027-01-02T10:31:31.294Z"
   },
   "logistics-data-reverse-cod.json": {
-   "asOf": "2027-01-02T08:22:16.316Z"
+   "asOf": "2027-01-02T10:31:31.296Z"
   },
   "logistics-data-reverse-prepaid.json": {
-   "asOf": "2027-01-02T08:22:16.316Z"
+   "asOf": "2027-01-02T10:31:31.297Z"
   },
   "actions-summary.json": {
-   "asOf": "2027-01-02T08:28:08.397Z",
-   "generatedAt": "2027-01-02T08:33:22.873Z"
+   "asOf": "2027-01-02T10:37:14.939Z",
+   "generatedAt": "2027-01-02T10:42:19.152Z"
+  }
+ },
+ "flags": {
+  "inventoryStock": {
+   "stale": true,
+   "staleSince": "2026-12-31T15:44:53.823Z",
+   "thresholdHours": 3
   }
  }
 }

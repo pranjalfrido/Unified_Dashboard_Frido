@@ -13,7 +13,8 @@
 // Logs: masked number, question, timing, lane, status — never the answer text or any token.
 import { ratingOf, feedbackEntry } from './feedback.js';
 import { createHmac, timingSafeEqual } from 'crypto';
-import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage } from './waFormat.js';
+import { toWhatsApp, menuMessage, QUICK, fullMessages, moreMessage, bigTable, bigSummary } from './waFormat.js';
+import { hotfixOn } from './hotfix.js';
 import { onboardOn, welcomeText, noQuestion, withTip } from './waOnboard.js';
 import { labelsOn, LABEL_LINE } from './answerLabel.js';
 import { auditOn, auditEntry } from './auditLog.js';
@@ -130,6 +131,20 @@ export function createWhatsApp(deps = {}) {
   const sentAns = new Map();   // sent message id (wamid) → { q, markdown, lane, ms }: what a 👍 / 👎 reaction refers to
 
   // m has already passed triage (below): known number, enabled user with NavAI access → who.
+  // hotfix 2 Jan 2027 (NAVAI_HOTFIX_LISTS=1): a table over 25 rows or 6 columns → a short summary (headline, top 5 rows, the
+  // insight and action lines) + a 24 h Excel link to every row (the same signed links as "excel"; access checked on download).
+  // No link store / NAVAI_PUBLIC_URL → the summary points at the Navigator page instead. The dashboard keeps the full table.
+  async function bigReply({ md, full, file, q, e164, email, who }) {
+    const pub = String(env.NAVAI_PUBLIC_URL || '').replace(/\/$/, '');
+    const big = bigTable(md) || bigTable(full);
+    let line = 'All rows: open the Navigator page below (download from there).';
+    if (deps.links && pub) {
+      const f = file || await workbookFromMarkdown(full || md, { title: q || 'NavAI answer' }).catch(() => null);
+      if (f) { const ln = deps.links.put({ owner: e164, email, access: who.access, file: f }); const rows = f.rows || big?.rows; line = `Excel with ${rows ? `all ${rows} rows` : 'every row'} — valid 24 hours, only for you:\n${pub}/x/${ln.token}`; }
+    }
+    return bigSummary(md, { baseUrl, question: q, fileLine: line }).text;
+  }
+
   async function handleOne(m, e164, who) {
     const t0 = now();
     const masked = maskPhone(e164 || m.from);
@@ -181,6 +196,7 @@ export function createWhatsApp(deps = {}) {
       if (!last) { await meta.text(m.from, NOTHING_YET); return L({ email, allowed: true, status: 'layout_nothing' }); }
       if (c === 'more') { const mm = moreMessage(last.rest, last.link); last.rest = mm.rest; await meta.text(m.from, mm.text); }
       else if (c === 'excel') await meta.text(m.from, EXCEL_REPLY(last.link));
+      else if (hotfixOn(env) && bigTable(last.markdown)) await meta.text(m.from, await bigReply({ md: last.markdown, full: last.markdown, file: last.file, q: last.q, e164, email, who }));
       else for (const part of fullMessages(last.markdown, { baseUrl, question: last.q })) await meta.text(m.from, part);
       return L({ email, allowed: true, status: `layout_${c}` });
     }
@@ -210,13 +226,16 @@ export function createWhatsApp(deps = {}) {
     // an answer with a WhatsApp short form (waText: order / AWB card sections 1–4, purchase-cost summary) sends that; "details" sends r.text
     const wa = toWhatsApp(r.waText || r.text, { baseUrl, question: q, detailsHint: !!r.waText });
     // an explicit count ("top 20", "all 20", "full list") on a list lane: every row, split into 2–3 messages, never "reply more"
-    if (r.waAll) {
-      const parts = fullMessages(r.waText || r.text, { baseUrl, question: q });
-      lastAns.set(e164, { markdown: r.text, rest: [], link: wa.link, q, followUps: [], listMore: true, lane, ms: now() - t0, ...(r.files?.[0] ? { file: r.files[0] } : {}) });
+    // hotfix (NAVAI_HOTFIX_LISTS=1): a big table → summary + Excel link (bigReply); a list of ≤ 25 rows and ≤ 6 columns that the
+    // short form would cap at 5 rows → every row, split into 2–3 messages (no "reply more")
+    const hf = hotfixOn(env), big = hf && !!bigTable(r.waText || r.text);
+    if (r.waAll || big || (hf && wa.more.length > 0)) {
+      const parts = big ? [await bigReply({ md: r.waText || r.text, full: r.text, file: r.files?.[0], q, e164, email, who })] : fullMessages(r.waText || r.text, { baseUrl, question: q });
+      lastAns.set(e164, { markdown: r.text, rest: [], link: wa.link, q, followUps: [], listMore: !!r.waAll || !hf, lane, ms: now() - t0, ...(r.files?.[0] ? { file: r.files[0] } : {}) });
       let ok = true, chars = 0;
       for (const part of parts) { const sent = await meta.text(m.from, part); ok = ok && !!sent?.ok; chars += part.length; if (sent?.id) sentAns.set(sent.id, { q, markdown: r.text, lane, ms: now() - t0 }); }
       store.push(e164, { role: 'user', content: q }, { role: 'assistant', content: r.text });
-      return L({ email, allowed: true, status: ok ? 'answered' : 'send_failed', lane, question: q.slice(0, 300), checking: checkingSent, chars, table: true, parts: parts.length });
+      return L({ email, allowed: true, status: ok ? 'answered' : 'send_failed', lane, question: q.slice(0, 300), checking: checkingSent, chars, table: true, parts: parts.length, ...(big ? { big: true } : {}) });
     }
     // the answer's label line (NAVAI_LABELS=1 only, lib/answerLabel.js) is kept in the short form, just before the Navigator link
     if (labels) { const lab = LABEL_LINE.exec(r.waText || r.text)?.[0]; if (lab && !wa.text.includes(lab)) wa.text = /\n\nView in Navigator: /.test(wa.text) ? wa.text.replace(/\n\nView in Navigator: /, `\n\n${lab}\n\nView in Navigator: `) : `${wa.text}\n\n${lab}`; }

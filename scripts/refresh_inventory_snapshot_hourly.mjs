@@ -43,10 +43,21 @@
 // RawInvt (blocked -> RawBlockedInvt), no pack-qty scaling; RTD blocked is not counted, same as
 // Vadgaon_OPS.
 //
+// STALENESS IS MEASURED AGAINST THE FEED, NOT THE CLOCK (since 2 Jan 2027): a row counts as stale when its
+// last sync is more than STALE_HOURS_THRESHOLD hours older than the feed's OWN latest batch (feed_ts =
+// MAX(batch_ts) over the source), not than CURRENT_TIMESTAMP(). While the feed is healthy the two are within
+// about an hour of each other. During a feed outage (Unicommerce stopped loading on 31 Dec 21:14 IST) the
+// clock rule zeroed every shelf 36 h later (stock 1,018,416 -> 1,171 on 2 Jan 10:48 IST); the feed rule
+// keeps the last good snapshot, and src/inventory/stockFreshness.js marks it "stale since <time>".
+// Before the rebuild the script reads the feed's latest batch: an empty source keeps the previous table
+// (no rebuild), and a feed older than STOCK_STALE_HOURS logs a GitHub Actions warning. The daily history
+// replay (scripts/inventory-daily-snapshot.mjs) uses the same rule with each day's own latest landed batch.
+//
 // `node scripts/refresh_inventory_snapshot_hourly.mjs --print-select` prints the SELECT only
 // (no table write) — used by the verification scripts so they test this exact SQL.
 
 import { BigQuery } from '@google-cloud/bigquery'
+import { feedDecision } from '../src/inventory/stockFreshness.js'
 
 const STALE_HOURS_THRESHOLD = 36
 
@@ -80,6 +91,8 @@ WITH base AS (
     AND NOT REGEXP_CONTAINS(IFNULL(Shelf, ''), r'(?i)(QC|Reject|Return|rtn|bad)')
     AND NOT (Facility = 'Vadgaon_Mobility' AND REGEXP_CONTAINS(IFNULL(Shelf, ''), r'(?i)(DEFAULT|RESERVE)'))
 ),
+-- the feed's own latest batch: staleness is measured against this, never against the clock
+feed AS (SELECT MAX(batch_ts) AS feed_ts FROM base),
 latest_ts_per_key AS (
   SELECT Facility, ItemTypeSKUCode, Shelf, InventoryType, MAX(batch_ts) AS max_ts
   FROM base GROUP BY Facility, ItemTypeSKUCode, Shelf, InventoryType
@@ -102,7 +115,7 @@ corrected AS (
     InventoryAllocation, InventorySync, last_seen_ts,
     CASE
       WHEN Quantity > 0
-        AND TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), last_seen_ts, HOUR) > ${STALE_HOURS_THRESHOLD}
+        AND TIMESTAMP_DIFF(feed_ts, last_seen_ts, HOUR) > ${STALE_HOURS_THRESHOLD}
         AND NOT REGEXP_CONTAINS(Shelf, r'^(RTN|DEMO)')
       THEN 0
       ELSE Quantity
@@ -116,7 +129,7 @@ corrected AS (
     -- correction brought it to 31,007 (~6% of live).
     CASE
       WHEN (Quantity > 0 OR IFNULL(QuantityBlocked, 0) > 0)
-        AND TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), last_seen_ts, HOUR) > ${STALE_HOURS_THRESHOLD}
+        AND TIMESTAMP_DIFF(feed_ts, last_seen_ts, HOUR) > ${STALE_HOURS_THRESHOLD}
         AND NOT REGEXP_CONTAINS(Shelf, r'^(RTN|DEMO)')
       THEN 0
       ELSE IFNULL(QuantityBlocked, 0)
@@ -125,7 +138,7 @@ corrected AS (
     -- latest-sync total sat in stale combos before this fix (checked 19-Sept-2026).
     CASE
       WHEN (Quantity > 0 OR IFNULL(QuantityBlocked, 0) > 0 OR IFNULL(QuantityNotFound, 0) > 0)
-        AND TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), last_seen_ts, HOUR) > ${STALE_HOURS_THRESHOLD}
+        AND TIMESTAMP_DIFF(feed_ts, last_seen_ts, HOUR) > ${STALE_HOURS_THRESHOLD}
         AND NOT REGEXP_CONTAINS(Shelf, r'^(RTN|DEMO)')
       THEN 0
       ELSE IFNULL(QuantityNotFound, 0)
@@ -138,7 +151,7 @@ corrected AS (
       ))
       ELSE 1
     END AS pack_qty
-  FROM raw_latest
+  FROM raw_latest CROSS JOIN feed
 )
 SELECT
   ItemTypeSKUCode AS ItemSkuCode,
@@ -196,6 +209,26 @@ if (process.argv.includes('--print-select')) {
 const query = `CREATE OR REPLACE TABLE \`frido-429506.production.shelfwise_inventory_corrected\` AS\n${selectSql}`
 
 const bq = new BigQuery({ keyFilename: './sa_key.json', projectId: 'frido-429506' })
+
+// Freshness gate: read the feed's latest batch first (one column of the source).
+const [[feedRow]] = await bq.query({
+  query: `SELECT COUNT(*) AS n, MAX(TIMESTAMP_MILLIS(CAST(_daton_batch_runtime AS INT64))) AS feed_ts FROM \`${SOURCE_TABLE}\``,
+})
+const feedTs = feedRow.feed_ts?.value || feedRow.feed_ts || null
+const gate = feedDecision({ rows: Number(feedRow.n || 0), feedTs: feedTs ? new Date(feedTs).toISOString() : null })
+if (gate.message) {
+  console.log(`::${gate.level} title=${gate.title}::${gate.message}`)
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const { appendFileSync } = await import('node:fs')
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${gate.title}\n${gate.message}\n`)
+  }
+}
+if (gate.action === 'keep') {
+  console.log('Kept production.shelfwise_inventory_corrected as it is (no rebuild).')
+  process.exit(0)
+}
+console.log(`Feed latest batch: ${gate.feedLabel}${gate.stale ? ' (STALE)' : ''}`)
+
 const [job] = await bq.createQueryJob({ query })
 console.log(`Job ${job.id} started...`)
 const [rows] = await job.getQueryResults()

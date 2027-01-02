@@ -78,6 +78,7 @@ import { names as pnlNames, pnlLaneAnswer, pnlComparePrerun } from './lib/pnlLan
 import { lossListAnswer, wantsLossList } from './lib/lossList.js';
 import { topListAnswer, wantsTopList } from './lib/topList.js';
 import { listFollowUp } from './lib/listFollowUp.js';
+import { hotfixOn, hotfixFollowUp, wantsChannelLane, channelPnlAnswer, roundedFigures } from './lib/hotfixLists.js';
 import { listsOn } from './lib/listShared.js';
 import { stripInternal } from './lib/internalText.js';
 import { stripTechnical, setTechnicalColumns, COULDNT } from './lib/techText.js';
@@ -867,8 +868,12 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     const listOrig = messages[messages.length - 1];
     if (!picked && !allFollow && listsOn()) {
       const uTexts = messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? ''));
-      const isListQ = q => { try { const i = parseIntent(q, {}); return !!(wantsLossList(i, q) || wantsTopList(i, q)); } catch { return false; } };
-      const lf = listFollowUp({ question: uTexts.at(-1), prior: uTexts.slice(0, -1), prevAssistant: prevAssistantText, isList: isListQ });
+      // NAVAI_HOTFIX_LISTS=1 (lib/hotfixLists.js, 2 Jan 2027): a message with its own subject is a new question; a follow-up
+      // refers to the most recent question with a subject (the verified channel table counts as a list), never an older list
+      const hotLists = hotfixOn();
+      const isListQ = q => { try { const i = parseIntent(q, {}); return !!(wantsLossList(i, q) || wantsTopList(i, q) || (hotLists && wantsChannelLane(i, q))); } catch { return false; } };
+      const lf = hotLists ? hotfixFollowUp({ question: uTexts.at(-1), prior: uTexts.slice(0, -1), prevAssistant: prevAssistantText, isList: isListQ })
+        : listFollowUp({ question: uTexts.at(-1), prior: uTexts.slice(0, -1), prevAssistant: prevAssistantText, isList: isListQ });
       if (lf) {
         let override = {};
         try { const fi = parseIntent(uTexts.at(-1), {}); override = { ...(fi.period && !fi.period.empty && fi.period.source !== 'default' ? { period: fi.period } : {}), ...(fi.channel ? { channel: fi.channel } : {}) }; } catch { override = {}; }
@@ -1287,7 +1292,9 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       let lane = null;
       // loss / negative-margin lists (lib/lossList.js, 23 Dec 2026): ranked by the asked margin, negatives only, ₹ + % per line
       const listIntent = listOpts ? { ...intent, ...listOpts.override } : intent;
-      try { lane = await withDeadline(lossListAnswer(listIntent, lastUserMsg, pnlDeps, listOpts || {}), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
+      // channel-wise net revenue / gross / CM1 / CM2: every P&L tab the person can open, exact, Total = sum (NAVAI_HOTFIX_LISTS=1)
+      if (hotfixOn()) { try { lane = await withDeadline(channelPnlAnswer(listIntent, lastUserMsg, pnlDeps), B.left() - 1500); } catch (e) { T.set('channel_lane', `error: ${String(e?.message || e).slice(0, 80)}`); } if (lane === TIMED_OUT) lane = null; }
+      if (!lane?.text) try { lane = await withDeadline(lossListAnswer(listIntent, lastUserMsg, pnlDeps, listOpts || {}), B.left() - 1500); } catch (e) { T.set('loss_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
       if (lane === TIMED_OUT) lane = null;
       // ranked product / category lists by the asked metric (lib/topList.js, item D17): the P&L rows sorted in code, no model
       if (!lane?.text) try { lane = await withDeadline(topListAnswer(listIntent, lastUserMsg, pnlDeps, listOpts || {}), B.left() - 1500); } catch (e) { T.set('top_list', `error: ${String(e?.message || e).slice(0, 80)}`); }
@@ -1967,7 +1974,10 @@ ${last.content}`;
         const known = knownNumbers([...toolTexts, ...attachedText, ...userText, matchBlock || '']);
         const wholes = connectorTotals(toolTexts);
         // numbers the answer works out from its own verified numbers (sum, share, ratio, difference) need no rewrite (item 7)
-        const check = text => { const u = unverified(text, known); return u.length ? underivable(text, known, u, wholes) : u; };
+        // NAVAI_HOTFIX_LISTS=1: estimated / rounded figures shown as data ("₹88.00 L" ×2+, "~₹73 L") are odd too (lib/hotfixLists.js)
+        const hotRound = hotfixOn();
+        const roundOdd = text => (hotRound ? roundedFigures(text, { userText: userText.join('\n') }) : []);
+        const check = text => { const u = unverified(text, known); const base = u.length ? underivable(text, known, u, wholes) : u; const r = roundOdd(text); return r.length ? [...new Set([...base, ...r])] : base; };
         if (!hasBinary) shadowCheck = check;
         let odd = hasBinary ? [] : check(finalText);
         // Rewrite with the same model first; if the numbers still do not check out, one last rewrite with Opus.
@@ -1981,7 +1991,7 @@ ${last.content}`;
             messages: [
               ...loopMessages,
               { role: 'assistant', content: finalText },
-              { role: 'user', content: `These numbers in your answer are not in the tool results: ${odd.slice(0, 12).join(', ')}. You must not add, subtract, divide, round or compare numbers yourself. Rewrite the same answer using only numbers that appear in the tool results (totals, percentages and comparisons are given there); if a number you wanted is not given, leave it out or say it is not available. Output only the corrected answer; do not mention this instruction.` },
+              { role: 'user', content: `These numbers in your answer are not in the tool results: ${odd.slice(0, 12).join(', ')}. You must not add, subtract, divide, round or compare numbers yourself. Rewrite the same answer using only numbers that appear in the tool results (totals, percentages and comparisons are given there); if a number you wanted is not given, leave it out or say it is not available.${hotRound ? ' Never show estimated or rounded figures as data (no "₹X.00 L" placeholders, no "~" / "approx"): give the exact values the tools return, or say the value is not available.' : ''} Output only the corrected answer; do not mention this instruction.` },
             ],
           }).catch(() => null), B.left() - 1500);
           if (retry === TIMED_OUT) retry = null;
@@ -2005,9 +2015,12 @@ ${last.content}`;
             const md = tsvToMarkdown(lastTsv);
             if (md) { finalText = replaceTables(finalText, md); replaced = 'last_tool_table'; }
             const oddSet = new Set(unverified(finalText, known));
+            const rset = roundOdd(finalText);
+            if (rset.length) finalText = finalText.split('\n').filter(l => !rset.some(t => l.includes(t))).join('\n');
             if (oddSet.size) finalText = finalText.split('\n').filter(l => /^\s*\|/.test(l) || !unverified(l, known).length).join('\n');
           } else {
-            finalText = finalText.split('\n').filter(l => !unverified(l, known).length).join('\n');
+            const rset = roundOdd(finalText);
+            finalText = finalText.split('\n').filter(l => !unverified(l, known).length && !rset.some(t => l.includes(t))).join('\n');
             replaced = 'dropped_lines';
           }
           T.count('numbers_replaced');

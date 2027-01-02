@@ -1692,15 +1692,47 @@ const InventoryHealthInner = React.memo(function InventoryHealthInner({ data, fi
   )
 })
 
+// TEMP: warehouse data feed (Daton/Uniware sync into Unicommerce_V5_Inventory_Shelfwise_Inventory)
+// has been stuck since 31-Dec-2026 15:44 UTC, so Health's numbers are not trustworthy right now.
+// Remove this flag and the <MaintenanceOverlay> below once the feed is confirmed fixed.
+const HEALTH_UNDER_MAINTENANCE = true
+
+function MaintenanceOverlay() {
+  return (
+    <div style={{
+      position: 'absolute', inset: 0, zIndex: 50,
+      backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
+      background: 'rgba(15, 17, 21, 0.35)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+    }}>
+      <div style={{
+        background: '#fff', borderRadius: 16, padding: '32px 40px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.25)', textAlign: 'center', maxWidth: 380,
+      }}>
+        <div style={{ fontSize: 32, marginBottom: 12 }}>🛠️</div>
+        <div style={{ fontSize: 18, fontWeight: 700, color: '#111', marginBottom: 8 }}>
+          Inventory Health is under maintenance
+        </div>
+        <div style={{ fontSize: 14, color: '#666', lineHeight: 1.5 }}>
+          We're fixing a data feed issue. Numbers on this page may be inaccurate right now. Check back shortly.
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function InventoryHealthPage({ data, filters, setFilters, sidebarTop, asOf, lastSalesDate, allowedTabs, isAdmin = false, invMobile, onMenu, v2 = null }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   if (!data) return null
   return (
-    <InventoryHealthInner
-      data={data} filters={filters} setFilters={setFilters}
-      sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
-      asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={onMenu} v2={v2}
-    />
+    <div style={{ position: 'relative' }}>
+      <InventoryHealthInner
+        data={data} filters={filters} setFilters={setFilters}
+        sidebarTop={sidebarTop} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
+        asOf={asOf} lastSalesDate={lastSalesDate} allowedTabs={allowedTabs} isAdmin={isAdmin} invMobile={invMobile} onMenu={onMenu} v2={v2}
+      />
+      {HEALTH_UNDER_MAINTENANCE && <MaintenanceOverlay />}
+    </div>
   )
 }
 
