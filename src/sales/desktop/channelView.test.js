@@ -29,7 +29,10 @@ describe('channel view = the Overview channel row', () => {
     })
     it(`${id}: daily rows add up to the gross`, () => {
       const v = channelView(d, id)
-      near(v.dailyArr.reduce((s, r) => s + r[k], 0), v.totalRev, 2)
+      // Flipkart / Myntra: the headline gross is real orders only; their daily series also carries estimate-filled days, so it can only be larger
+      const sum = v.dailyArr.reduce((s, r) => s + r[k], 0)
+      if (CHANNELS[id].estimate) expect(sum).toBeGreaterThanOrEqual(v.totalRev - 2)
+      else near(sum, v.totalRev, 2)
     })
   }
   it('Return % is the Overview channel-row value', () => {
