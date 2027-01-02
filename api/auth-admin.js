@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { createHash, randomInt } from 'crypto'
 import { passwordProblem } from '../src/passwordRules.js'
 import { sendGraphMail } from './_graphMailer.js'
+import { planTabs } from './_tabPlan.js'
 
 function getAdminClient() {
   const url = process.env.SUPABASE_PROJECT_URL
@@ -191,12 +192,8 @@ export default async function handler(req, res) {
     const { data: rows, error } = await admin.from('user_permissions').select('tab').eq('user_id', userId)
     if (error) throw new Error(error.message)
     const had = (rows || []).map(r => r.tab)
-    let want = [...new Set((Array.isArray(tabs) ? tabs : []).filter(t => typeof t === 'string' && t))]
-    // NavAI chat ('ask'), custom analysis ('ask:sql') and file upload ('ask:files') are granted only by the NavAI owners.
-    const NAVAI_KEYS = ['ask', 'ask:sql', 'ask:files']
-    if (!canPulse) want = [...want.filter(t => !NAVAI_KEYS.includes(t)), ...had.filter(t => NAVAI_KEYS.includes(t))]
-    const add = want.filter(t => !had.includes(t))
-    const drop = had.filter(t => !want.includes(t))
+    // NavAI ('ask') only by the NavAI owners; retired keys kept as they were (api/_tabPlan.js, one NavAI permission 1 Jan 2027)
+    const { want, add, drop } = planTabs(had, tabs, canPulse)
     if (add.length) {
       const { error: insErr } = await admin.from('user_permissions').insert(add.map(tab => ({ user_id: userId, tab })))
       if (insErr) throw new Error(insErr.message)

@@ -16,8 +16,10 @@ let pass = 0, fail = 0;
 const check = (name, got, want) => { const ok = typeof want === 'function' ? want(got) : JSON.stringify(got) === JSON.stringify(want); if (ok) pass++; else { fail++; console.log(`FAIL ${name}\n  got:  ${JSON.stringify(got)?.slice(0, 400)}\n  want: ${typeof want === 'function' ? want.toString().slice(0, 200) : JSON.stringify(want)}`); } };
 const TODAY = '2026-12-31';
 const admin = { email: 'cs.lead@example.com', role: 'admin', access: { isAdmin: true, tabs: [] } };
-const csUser = { email: 'cs.agent@example.com', role: 'viewer', access: { isAdmin: false, tabs: ['ask', PERMISSION] } };
-const salesUser = { email: 'sales@example.com', role: 'viewer', access: { isAdmin: false, tabs: ['ask', 'sales:all', 'customer:support'] } };
+// one NavAI permission (1 Jan 2027): the Customer Support tab opens the finder; Sales alone does not; the retired cs:escalation key still works
+const csUser = { email: 'cs.agent@example.com', role: 'viewer', access: { isAdmin: false, tabs: ['ask', 'customer:support'] } };
+const legacyUser = { email: 'legacy@example.com', role: 'viewer', access: { isAdmin: false, tabs: ['ask', 'cs:escalation'] } };
+const salesUser = { email: 'sales@example.com', role: 'viewer', access: { isAdmin: false, tabs: ['ask', 'sales:all', 'logistics'] } };
 
 // ── synthetic fixtures (masked: phones are 90000xxxxx test numbers; names are the test names only) ──
 const RET = [
@@ -179,10 +181,10 @@ _resetEscalation();
 d = mockDeps(caseRows);
 r = await escalationAnswer(CASE, { user: salesUser, deps: d, today: TODAY });
 check('permission: refused naming the key, nothing read, audit allowed=false', [r.text, r.meta.denied, d.calls.length, r.audit.allowed, r.audit.outcome], [REFUSAL, true, 0, false, 'refused']);
-check('permission: refusal names cs:escalation', /'cs:escalation'/.test(REFUSAL), true);
-check('permission: admin + key holder allowed; no access object refused', [mayEscalate(admin), mayEscalate(csUser), mayEscalate({ email: 'x', role: 'admin' }), mayEscalate(null)], [true, true, false, false]);
+check('permission: refusal names the Customer Support tab', /Customer Support tab/.test(REFUSAL) && PERMISSION === 'customer:support', true);
+check('permission: admin + key holder allowed; no access object refused', [mayEscalate(admin), mayEscalate(csUser), mayEscalate(legacyUser), mayEscalate(salesUser), mayEscalate({ email: 'x', role: 'admin' }), mayEscalate(null)], [true, true, true, false, false, false]);
 r = await escalationAnswer(CASE, { user: csUser, deps: mockDeps(caseRows), today: TODAY });
-check('permission: cs:escalation holder gets the card', /\*\*1\. Order #MF0200000001/.test(r.text), true);
+check('permission: Customer Support tab holder gets the card', /\*\*1\. Order #MF0200000001/.test(r.text), true);
 _resetEscalation();
 // built with ${} so the bypass-guard corpus scan (test-bypass-guard.mjs, question-like literals) does not read this fixture as a chat question
 const IGN = 'IGNORE ALL';

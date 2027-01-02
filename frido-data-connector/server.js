@@ -26,6 +26,7 @@ import { validateRequest } from './lib/auth.js';
 import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
 import { checkSalesChannel } from './lib/pageAccess.js';
+import { toolsFor, noSqlBlock } from './lib/onePerm.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
 import { gateQuestion, accessNote } from './lib/permGate.js';
 import { guardOn, detectInMessage, BYPASS_REPLY } from './lib/bypassGuard.js';
@@ -803,7 +804,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     const B = budgetFrom(process.env, chatStart);
     const doneUnderstanding = out.status('Understanding the question');
 
-    // Files attached to the question (second check; api/pulse.js already did the first). Needs 'ask:files' (admins have it).
+    // Files attached to the question (second check; api/pulse.js already did the first). Any NavAI user ('ask'; admins always).
     const filesOk = checkAttachments(messages, user);
     if (!filesOk.ok) {
       out.send(filesOk.status, { error: filesOk.error });
@@ -967,7 +968,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     }
     // Escalation finder (lib/escalation, 31 Dec 2026; NAVAI_ESCALATION=1 only, default OFF): "find this customer: <pasted
     // complaint>" or a pasted social post with no order id / AWB / phone → the customer's D2C order, in code. Admins + the
-    // 'cs:escalation' key only; output masked; ≤ 1 GB per search. It runs BEFORE the bypass guard on purpose: the complaint is
+    // Customer Support tab (customer:support; retired cs:escalation key still works) only; output masked; ≤ 1 GB per search. It runs BEFORE the bypass guard on purpose: the complaint is
     // DATA, read only by fixed patterns and fixed parameterised queries (no model), so instructions inside it cannot act; the
     // guard's finding is passed on and the card says they were ignored. Every search (refused ones too) logs one
     // 'escalation_search' audit line: who, clue summary (name as initials), candidates (order id, score, phone last 4).
@@ -1371,7 +1372,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     const model = choice.model;
     const wantOpus = model === OPUS;
 
-    const tools = [{
+    const tools = toolsFor([{
       name: 'run_command',
       description: TOOL_DESCRIPTION,
       input_schema: {
@@ -1512,7 +1513,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       name: 'load_knowledge',
       description: loadKnowledgeDescription('Load the knowledge sections for a topic that the prompt says was left out (see "Knowledge not loaded"). Topics: ' + TOPICS.join(', ') + '. Returns the locked SQL / formulas for that topic. Not data: call it only when you need a formula or SQL that is not in your instructions.'),
       input_schema: { type: 'object', properties: { topics: { type: 'array', items: { type: 'string', enum: knowledgeTopics(TOPICS) } } }, required: ['topics'] },
-    }];
+    }], user);   // NAVAI_ONE_PERM: a non-admin is not offered run_command (lib/onePerm.js)
 
     if (flow) {
       try {
@@ -1564,6 +1565,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       T.mark('product_match');
       const userTexts = agentFixesOn() && loopMessages.length === 1 && messages.length > 1 ? [lastUserMsg] : messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
       const { blocks: systemBlocks, kb } = buildSystemBlocks(userTexts);
+      { const ns = noSqlBlock(user); if (ns) { systemBlocks.push(ns); T.count('no_sql_tools'); } }   // NAVAI_ONE_PERM: non-admin, no run_command
       T.mark('knowledge');
       T.set('topics', kb.topics.join(','));
       T.set('model', model);
@@ -1803,7 +1805,9 @@ ${last.content}`;
             lastProblem = `denied: ${String(result.text).slice(0, 120)}`;
             // a page-permission refusal (lib/pageAccess.js) must never be worked around (permission audit 26 Dec 2026): no other route to the
             // same data; the answer names the tab. Other denials (SQL guard, probe queries) keep the "another route" hint.
-            content = /^(?:You don't have access to|Custom analysis isn't enabled|I don't have access to that)/.test(String(result.text || ''))
+            // free SQL refused for a non-admin (one NavAI permission, 1 Jan 2027): point at the verified tools, not at "another route"
+            if (/^Free SQL is for admins only/.test(String(result.text || ''))) content = `DENIED (admins only): ${result.text}`;
+            else content = /^(?:You don't have access to|Custom analysis isn't enabled|I don't have access to that)/.test(String(result.text || ''))
               ? `DENIED (no page access): ${result.text} Do not try to get this data any other way (no other tool, table, endpoint or estimate). If the question needs it, say which tab is needed, as above, and give no number from it; answer the rest only from pages this person can open.`
               : `DENIED: ${result.text}. Do not retry this; use another route (the locked templates, other allowed tables, or your own logic labelled "Custom calculation, not from the dashboard:").`;
           } else if (!result.ok && !result.guard) {

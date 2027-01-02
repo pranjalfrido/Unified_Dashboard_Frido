@@ -1,6 +1,6 @@
 // Targets (item 28, 31 Dec 2026): 2027 monthly net revenue targets + benchmarks from knowledge/notebook/targets.json, and the
-// judge line ("97% of target · at risk"). Visible only to admins and to people with the 'targets' permission key; everyone else
-// is told the targets need that key (no number). Pure apart from reading the JSON once.
+// judge line ("97% of target · at risk"). Visible to admins and to anyone with a P&L tab (one NavAI permission, 1 Jan 2027; the
+// retired keys overview:targets and 'targets' still work); everyone else is told which tab they need (no number). Pure apart from reading the JSON once.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,8 +10,9 @@ let T = null;
 export function targets() { if (!T) T = JSON.parse(fs.readFileSync(path.join(here, '..', 'knowledge', 'notebook', 'targets.json'), 'utf8')); return T; }
 export const _setTargets = t => { T = t; };
 
-export const mayTargets = user => !user || user.access === undefined || !!user.access?.isAdmin || (user.access?.tabs || []).includes('targets');
-export const TARGETS_REFUSAL = "Targets are visible only to people with the 'targets' permission. Ask your admin if you need them.";
+const pnlTab = t => t === 'pnl' || (t.startsWith('pnl:') && !t.startsWith('pnl:product-cost'));
+export const mayTargets = user => !user || user.access === undefined || !!user.access?.isAdmin || (user.access?.tabs || []).some(t => pnlTab(t) || t === 'overview:targets' || t === 'targets');
+export const TARGETS_REFUSAL = "Targets are visible to people with a P&L tab on the dashboard. Ask your admin if you need them.";
 export const wantsTarget = q => /\btargets?\b|\bon track\b|\bahead of plan\b|\bbehind plan\b|\blakshya\b/i.test(String(q || ''));
 
 export function targetFor(month) { const v = targets().net_revenue_cr_2027?.[month]; return Number.isFinite(v) ? v * 1e7 : null; }

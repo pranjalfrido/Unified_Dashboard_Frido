@@ -10,6 +10,7 @@ import { productGrowthOf } from '../trends.js'
 
 const { growthBoth, coverText, backlogText, sortVariantRows } = DM
 import { INFO2 } from './infoText2.js'
+import { KPI_INFO } from './infoText.js'
 import { BestSub } from './rateUi.jsx'
 import { resolveSkuRate, defaultChoice, estW } from '../rateChoice.js'
 import { matchSearch, searchActive } from '../search.js'
@@ -20,6 +21,7 @@ import { coverDaysText } from '../plan.js'
 import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
+import { ruleText } from '../exports.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -259,6 +261,9 @@ function Body({ d, p, phone }) {
           <div className="dp-ml"><span>+ Safety stock ({row.abc} class{row.safetyFloorApplied ? ', floor applied' : ''}, {n0(row.safetyDays)} days)</span><b>+ {n0(safetyLine)}</b></div>
           <div className="dp-ml"><span>+ Sold while out of stock, not shipped</span><b>+ {n0(row.backlog)}</b></div>
           <div className="dp-ml"><span>− Stock {n0(row.stock)} · putaway {n0(row.putaway)} · open POs {n0(row.openPo)}{row.poSuspect && suspectQty != null ? ` (PO line of ${n0(suspectQty)} left out)` : ''}</span><b>− {n0(avail)}</b></div>
+          {row.poChip && <div className="dp-ml" data-testid="po-assumed-note"><span><span className="dp-cst" style={{ color: '#b3261e', background: '#fde8e6' }}>PO line left out — check</span><Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /> {(sku.poAssumedLines || []).map(l => `${l.po}: ${l.cartons ? n0(l.cartons) + ' cartons × ' + (l.pack || '?') + ' = ' : ''}${l.pieces != null ? n0(l.pieces) + ' pcs' : 'left out'} (${ruleText(l)})`).join('; ')}</span><b>{n0((sku.poAssumedLines || []).reduce((a, l) => a + (l.counted ? l.pending : 0), 0))}</b></div>}
+          {!row.poChip && row.poLeftOut && <div className="dp-ml" data-testid="po-leftout-note"><span className="dp-mut">PO lines left out (not shown as a flag): {row.poLeftOutN} line{row.poLeftOutN === 1 ? '' : 's'} — see buyer export</span><b /></div>}
+          {!row.poChip && row.poConverted > 0 && <div className="dp-ml" data-testid="po-converted-note"><span className="dp-mut">PO qty converted from cartons: {row.poConverted} line{row.poConverted === 1 ? '' : 's'}</span><b /></div>}
           {Math.abs(roundLine) >= 1 && <div className="dp-ml"><span>+ Rounded to cartons / floor at 0 / your edits</span><b>{roundLine >= 0 ? '+' : '−'} {n0(Math.abs(roundLine))}</b></div>}
           {others.length > 0 && <div className="dp-ml"><span>+ Other variants ({othersText})</span><b>+ {n0(othersSum)}</b></div>}
           <div className="dp-ml tot"><span>Order now</span><b>{n0(prodOrder)}</b></div>

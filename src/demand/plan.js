@@ -145,6 +145,22 @@ export function statusOf(c, rules = RULES) {
   return 'OK'
 }
 
+// r24 chip rule (r23 trim, 30-day test dropped). A SKU with a live PO line that was left out (poLeftOut) gets the red chip only when that line could
+//  change a decision: (a) the SKU has an order at the active plan (orderQty > 0), or (b) it is Critical / Watch (the same SKU-level buckets as the
+//  Critical & watch tab: Critical, Overdue, Order now, Order soon, Watch). Every other left-out line stays in the buyer export and as a note on the product page.
+//  poLeftOutPieces / poLeftOutDays (left-out pieces = larger of cartons x pack and typed pieces; days against max(Normal, Forecast)) are kept as information only.
+export const CHIP_STATUSES = ['Critical', 'Overdue', 'Order now', 'Order soon', 'Watch']
+export function leftOutInfo(sku) {
+  const lines = (sku.poAssumedLines || []).filter(l => l && !l.counted)
+  const n = lines.length || (sku.poLeftOut || sku.poAssumed ? 1 : 0)
+  const pieces = lines.reduce((a, l) => a + Math.max((num(l.cartons) ?? 0) * (num(l.pack) ?? 0), num(l.typed) ?? 0), 0)
+  const dem = Math.max(num(sku.rates?.normal) ?? 0, num(sku.rates?.forecast) ?? 0)
+  return { poLeftOut: !!(sku.poLeftOut ?? sku.poAssumed), poLeftOutN: n, poLeftOutPieces: pieces, poLeftOutDays: dem > 0 ? pieces / dem : pieces > 0 ? Infinity : 0 }
+}
+export function chipDecision(r) {
+  return r.orderQty > 0 || CHIP_STATUSES.includes(r.status)
+}
+
 const memo = new WeakMap()
 export function planSku(sku, controls, today, summary = null) {
   const t = toDateStr(today)
@@ -238,7 +254,7 @@ function compute(sku, controls, today, mk = null, summary = null) {
     overdue: gap > 0 && orderQty > 0,
     gapDays: gap, salesAtRisk: fc * gap * asp, salesAtRisk30: fc * gap30 * asp,
     unitCost, asp, forecastRate: fc,
-    gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0,
+    gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0, poAssumed: !!sku.poAssumed, poConverted: num(sku.poConverted) ?? 0, ...leftOutInfo(sku),
     shortUntilInbound, expedite, orderArrives: addDays(today, Math.round(lt)), blockedStock: num(sku.blockedStock) ?? 0,
     inboundGapDays, inboundEtaAssumed: inboundEtaDays != null && !sku.openPoEta, inboundEtaUsed: inboundEtaDays != null ? addDays(today, inboundEtaDays) : null,
     gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,
@@ -249,6 +265,8 @@ function compute(sku, controls, today, mk = null, summary = null) {
   row.status = statusOf({
     notForSale: row.notForSale, rate, stock, putaway, abc, availableDays, lt, gapDays: gap, inboundGapDays, orderQty, daysToOrderBy, source, coverDays, lifecycle: row.lifecycle,
   })
+  // r23: the red "PO line left out" chip only when the left-out line could change a decision (see chipDecision)
+  row.poChip = row.poLeftOut && chipDecision(row)
   return row
 }
 

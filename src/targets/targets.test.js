@@ -3,7 +3,7 @@ import { targetAccess, TARGET_GROUPS, groupOfChannel } from './targetAccess.js'
 import { cardState, cardModel, groupDaily, groupShares, channelTargets, channelPlan, biggestGap, bridge, splitLevers, monthBounds } from './targetModel.js'
 import { skuNet, pushLever, unblockLever, returnsLever, recoveryLever, buildLevers } from './leverModel.js'
 import { isNonPushable, NON_PUSHABLE_CATEGORIES } from '../config/metricTargets.js'
-import { PERMISSION_TREE, getAllLeafKeys, BULK_EXCLUDED_KEYS } from '../permissionTree.js'
+import { PERMISSION_TREE, getAllLeafKeys, BULK_EXCLUDED_KEYS, RETIRED_KEYS } from '../permissionTree.js'
 
 const T = { months: { '2027-01': 513052490.8, '2027-02': 518336931.5 } }
 const days = (from, n, net = 1.5e7, gross = 2e7) => Array.from({ length: n }, (_, i) => ({ date: `${from.slice(0, 8)}${String(Number(from.slice(8)) + i).padStart(2, '0')}`, revenue: gross, netRevenue: net }))
@@ -148,9 +148,15 @@ describe('access (every case in the brief)', () => {
   it('group names resolve', () => { expect(groupOfChannel('Blinkit')).toBe('quick'); expect(groupOfChannel('Nykaa')).toBe('marketplace') })
 })
 describe('permission key', () => {
-  it('overview:targets sits under Overview, flagged NEW, and Select all never grants it', () => {
-    const ov = PERMISSION_TREE.find(n => n.key === 'overview'), k = ov.children.find(c => c.key === 'overview:targets')
-    expect(k.isNew).toBe(true); expect(BULK_EXCLUDED_KEYS).toContain('overview:targets'); expect(getAllLeafKeys(ov)).toContain('overview:targets')
+  // one NavAI permission (1 Jan 2027): Targets come with any P&L tab (or admin); overview:targets is retired (not shown, still honoured)
+  it('overview:targets is retired: not in the tree, still honoured for existing holders; any P&L tab opens Targets', () => {
+    const ov = PERMISSION_TREE.find(n => n.key === 'overview')
+    expect(getAllLeafKeys(ov)).not.toContain('overview:targets'); expect(BULK_EXCLUDED_KEYS).toEqual([]); expect(RETIRED_KEYS).toContain('overview:targets')
+    expect(targetAccess({ tabs: ['overview', 'overview:targets'] }).targets).toBe(true)
+    expect(targetAccess({ tabs: ['pnl:amazon'] }).targets).toBe(true)
+    expect(targetAccess({ tabs: ['overview', 'overview:sales', 'pnl:amazon'] }).card).toBe(true)
+    expect(targetAccess({ tabs: ['pnl:product-cost:domestic', 'overview', 'overview:sales'] }).targets).toBe(false)
+    expect(targetAccess({ tabs: ['overview', 'overview:sales', 'sales:all'] }).targets).toBe(false)
   })
 })
 
