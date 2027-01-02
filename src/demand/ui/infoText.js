@@ -21,7 +21,7 @@ export const KPI_INFO = {
   overdue: 'Overdue = even if you order today the stock runs out before it arrives. Gap = days without stock; ₹ lost = rate x gap days x selling price.',
   gapLoss: 'Sales lost in the gap: planning rate x days without stock (if ordered today) x selling price, summed over all products.',
   noCost: 'These SKUs have no unit cost (no rate card and no PO price). Their ₹ at cost shows "no cost", never ₹0, and they are left out of cost totals.',
-  poAssumed: 'At least one open PO line of this SKU was left out of open PO because its quantity is unclear (Unicommerce carton lines have two copies, cartons and typed pieces, that do not agree) and no reading passed the checks. A reading counts only if it is plausible against 12-month sales, the pending quantity is at most 12 months (Import) or 6 months (Domestic / In-house) of the higher of Normal and Forecast, and at most the largest single past PO for that SKU (in pieces). The flag is shown only when that could change a decision: the SKU has an order, is Critical or Watch, or the left-out quantity would cover 30 days or more of demand. Please check the PO and confirm; every line and the reason is in the PO lines check CSV.',
+  poAssumed: 'At least one open PO line of this SKU was left out of open PO because its quantity is unclear (Unicommerce carton lines have two copies, cartons and typed pieces, that do not agree) and no reading passed the checks. A reading counts only if it is plausible against 12-month sales, the pending quantity is at most 12 months (Import) or 6 months (Domestic / In-house) of the higher of Normal and Forecast, and at most the largest single past PO for that SKU (in pieces). The flag is shown only when that could change a decision: the SKU has an order, or is Critical or Watch. Other SKUs keep the left-out line in the PO lines check CSV and as a note on the product page. Please check the PO and confirm; every line and the reason is in the PO lines check CSV.',
   poSuspect: 'The open PO line was far above what the SKU sells in a year (for example a placeholder like 99,990), so it is left out of Available stock until it is corrected.',
   healthMatrix: 'Each product sits in one box by stock cover and demand trend. Click a box to see those products in the Order planner.',
   topCritical: 'Critical products ranked by rupees lost in the gap (days without stock if you order today). Overdue = even if you order today the stock runs out before it arrives.',
@@ -62,7 +62,7 @@ export const COL_INFO = {
   lastPush: 'The most recent ad push window found in history, with its ad spend.',
 }
 export const CONTROL_INFO = {
-  method: 'Which rate the whole table plans on. Forecast is the default. Per-row choices (marked with a dot) override this.',
+  method: 'Which rate the whole table plans on. Forecast is the default. Per-row choices (marked with a dot) override this. "× Forecast" plans every row at its Forecast times the number you type (1.0 = Forecast).',
   doi: 'Days of cover to order for: lead time + review + safety (default), or a fixed 60 or 90 days.',
   safety: 'By class: z x demand spread x square root of lead time (95% for A, 90% for B, 85% for C), never below a floor of 30 / 10 / 7 days by source. Or a fixed number of days.',
 }

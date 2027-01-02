@@ -185,7 +185,7 @@ describe('CSV', () => {
     const entries = { 'ORT-HEEL-PROT': { push: true, adSpend: 1000, uplift: 2 } }
     const csv = exportMarketingCsv(rows(entries), month)
     const head = csv.split('\n')[0]
-    expect(head).toBe('sku,product,month,base_units,push_units,push,ad_spend,uplift,support,stock_plus_inbound,last_push_lift,note')
+    expect(head).toBe('sku,product,sku_name,month,base_units,push_units,push,ad_spend,uplift,support,stock_plus_inbound,last_push_lift,note')
     expect(head).not.toMatch(/cost|cm1|margin|rev/i)
     const back = parse(csv)
     expect(back.entries['ORT-HEEL-PROT']).toMatchObject({ push: true, adSpend: 1000, uplift: 2 })

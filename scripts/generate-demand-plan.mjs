@@ -15,6 +15,7 @@ import { COGS_BANDS } from '../src/config/cogsBands.js'
 import { INCOMING_SQL } from '../api/_inward_core.js'
 import { investigateRule, INVESTIGATE_RULE, INVESTIGATE_TEXT } from '../src/demand/investigate.js'
 import { normalizeSource } from '../src/productSource.js'
+import { fixText } from '../src/demand/format.js'   // r30: item-master names that arrive double-encoded are repaired here too (same fixText as the screens)
 import { resolveCartonLine, isSuspectPoQty, unknownRule, FLAG_RULE, sanityFlags, KNOWN_DAYS_MIN, knownInStockDays, stockMode, DAY, mean, std, pct, trimmed, saleMask, dayTypes as dayTypesPure, stockStatus, knownCalendar, stockDayCounts, rateDayIdx, winStats as winStatsPure, splitPoLines, pushUplift, windowUplift, resolvePush, costEstimate, resolveAttrs, PO_RULE, yoyWindows, productInStock, demandAcc, demandMerge, demandFinish, seasonalityIndex, PRODUCT_SEAS, classifySlowDead, incomingPoLines, saleDayRef, effectiveStock, bestSalesWindows, splitProductRate, TINY_STOCK } from './demandPure.mjs'
 
 import { pickFrozenSeason, frozenBlock, buildFrozenSeason, applyFrozenBlock, SEASON_FROZEN_FILE } from './demandPure.mjs'
@@ -660,7 +661,7 @@ async function main() {
     const firstSale = r.firstSale, lastSale = r.lastSale
     const daysSinceFirst = firstSale ? Math.round((dN - T(firstSale)) / DAY) : null
     const lastSaleDays = lastSale ? Math.round((dN - T(lastSale)) / DAY) : null
-    const base = { sku: it.sku, product: productKey, name: it.name, category, subCategory }
+    const base = { sku: it.sku, product: productKey, name: fixText(it.name), category, subCategory }
     const source = normalizeSource(it.source)   // src/productSource.js: the one Product_Source mapping (Inventory tabs use it too)
     const ltOk = it.lead_time > 0
     const srcForDef = source || 'Domestic'
@@ -704,7 +705,7 @@ async function main() {
     const investigate = investigateRule(r2(bestRate), r2(now30), inStockDays30, nfs)
     out.push({
       inStockDays30, investigate,
-      sku: it.sku, _k: k, product: productKey, name: it.name, category, subCategory, source,
+      sku: it.sku, _k: k, product: productKey, name: fixText(it.name), category, subCategory, source,
       size, colour, sizeKnown, attrFrom, vendor: p?.vendor || null, carton: packOf(sn.code || it.sku), moq: null,
       lt: ltOk ? it.lead_time : R.defaultLeadTime[srcForDef], ltFrom: ltOk ? 'master' : 'default',
       stock: sn.stock, putaway: sn.putaway, openPo: poSplit.openPo, openPoEta: poSplit.openPoEta, openPoSuspect: poSplit.openPoSuspect, openPoRaw: poSplit.openPoRaw, openPoSuspectQty: poSplit.openPoSuspectQty, openPoLines: poLinesNow.filter(l => +l.qty > 0).map(l => ({ po: l.po, status: l.status || 'APPROVED', ordered: l.ordered ?? null, received: l.received ?? null, pending: l.qty, created: l.created || null, eta: l.eta || null, counted: !isSuspectPoQty(+l.qty, units12m) })),

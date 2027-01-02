@@ -30,6 +30,14 @@ export function buildHistorySeries(weeks, { forecast = 0, low = null, high = nul
   return { bars, fc, max: niceMax(max) }
 }
 
+// r30 (O3): the history chart shows up to 104 weeks, but only from the first sale: a young product has fewer. The heading says how much it really shows.
+export function historySpanText(nWeeks, maxWeeks = 104) {
+  const n = Math.min(Math.max(0, nWeeks || 0), maxWeeks)
+  if (!n) return 'no history yet'
+  const months = Math.max(1, Math.round((n * 7) / 30.44))
+  return n >= maxWeeks ? 'last 24 months' : `last ${months} month${months === 1 ? '' : 's'}`
+}
+
 // Legend / caption text of the history charts.
 export const STOCK_CHART_CAPTION = 'Grey = out of stock · hatched = no stock data · dashed = forecast'
 // "20 Oct" from summary.stockHistoryStart (falls back to stockDataFrom). null when the payload has no stock history date.

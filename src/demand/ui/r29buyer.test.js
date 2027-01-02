@@ -57,8 +57,9 @@ describe('double-encoded item-master names', () => {
   })
   it('PO draft and PO lines check CSVs carry the repaired name', () => {
     const r = { sku: 'X1', name: 'Chair \u00ef\u00bf\u00bd Black', source: 'Import', vendor: 'V', status: 'Critical', lt: 60, carton: 1, orderQty: 5, rate: 1, method: 'forecast' }
-    expect(poDraftRows([r])[0].Product).toBe('Chair \u2013 Black')
-    expect(poAssumedRows([{ sku: 'X1', name: 'Pillow \u00e2\u20ac\u201c Grey', poAssumedLines: [{ po: 'P1', counted: false, rule: 'suspect' }] }])[0].Product).toBe('Pillow \u2013 Grey')
+    // r30: Product = the screen product name; the repaired item-master name moves to "SKU name"
+    expect(poDraftRows([{ ...r, product: 'Cat::Office Chair' }])[0]).toMatchObject({ Product: 'Office Chair', 'SKU name': 'Chair \u2013 Black' })
+    expect(poAssumedRows([{ sku: 'X1', name: 'Pillow \u00e2\u20ac\u201c Grey', product: 'Cat::Pillow', poAssumedLines: [{ po: 'P1', counted: false, rule: 'suspect' }] }])[0]).toMatchObject({ Product: 'Pillow', 'SKU name': 'Pillow \u2013 Grey' })
   })
 })
 

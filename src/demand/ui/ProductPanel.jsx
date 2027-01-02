@@ -24,6 +24,7 @@ import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from '
 import { ruleText } from '../exports.js'
 import { planningSummary } from '../choiceRates.js'
 import { poNotes, poLineShort } from '../poNote.js'
+import { bestWarningNote } from '../bestWarning.js'
 import { lastRealVendor } from '../vendor.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
@@ -212,6 +213,7 @@ function Body({ d, p, phone }) {
   })
   const chnMax = Math.max(0.0001, ...chn.map(c => c.pct))
   const poN = poNotes(p.rows)
+  const bestW = bestWarningNote(p.rows)
   const vendorName = lastRealVendor([sku, ...skus.filter(s => s !== sku)])
   return (
     <>
@@ -231,12 +233,14 @@ function Body({ d, p, phone }) {
       {(poN.leftN > 0 || poN.convN > 0) && <div style={{ display: 'grid', gap: 6, marginTop: -4 }}>
         {poN.leftN > 0 && <div className="dp-pnote left" data-testid="po-leftout-note">{poN.leftText}</div>}
         {poN.convN > 0 && <div className="dp-pnote" data-testid="po-converted-note">{poN.convText}</div>}
+        {poN.etaN > 0 && <div className="dp-pnote" data-testid="po-eta-passed-note">{poN.etaText}</div>}
+        {bestW && <div className="dp-pnote" data-testid="best-warning-note" title={bestW.title}>{bestW.text}</div>}
       </div>}
       <div className="dp-p6" data-testid="pp-strip">
         <div><div className="k">Stock (sellable)</div><div className="v">{n0(prodStock)}</div><div className="h">{admin && prodBlocked > 0 ? `blocked ${n0(prodBlocked)}` : 'units'}</div></div>
         <div><div className="k">Inbound</div><div className="v">{n0(prodInbound)}</div><div className="h">{prodInbound > 0 ? 'open POs' : 'no open PO'}</div></div>
         <div><div className="k">Cover</div><div className={`v${prodCover === 0 ? ' dp-bad' : ''}`}>{prodCover == null ? '–' : coverDaysText(prodCover)}</div><div className="h">{lowCover ? `${variantTag(p.rows, lowCover.sku)} only ${coverDaysText(lowCover.coverDays)}` : `at ${method} ${n1(row.rate)}/day`}</div></div>
-        <div><div className="k">Runs out</div><div className="v">{firstOut?.runsOutDate ? dateShort(firstOut.runsOutDate) : '–'}</div><div className="h">{firstOut?.runsOutDate ? `${variantTag(p.rows, firstOut.sku)} first` : 'no run-out'}</div></div>
+        <div><div className="k">First variant out</div><div className="v" data-testid="pp-first-out">{firstOut?.runsOutDate ? dateShort(firstOut.runsOutDate) : '–'}</div><div className="h" title={firstOut?.runsOutDate ? `The whole product runs out ${p.runsOutDate ? dateShort(p.runsOutDate) : 'later'} (see the banner): this is the first single variant to run out` : undefined}>{firstOut?.runsOutDate ? `(${firstOut.sku})` : 'no run-out'}</div></div>
         <div><div className="k">Order qty</div><div className="v">{n0(prodOrder)}</div><div className="h">{p.rows.filter(r => r.orderQty > 0).length} SKU{p.rows.filter(r => r.orderQty > 0).length === 1 ? '' : 's'}</div></div>
         <div><div className="k">₹ lost in gap</div><div className={`v${prodGapLoss > 0 ? ' dp-bad' : ''}`}>{prodGapLoss > 0 ? inrShort(prodGapLoss) : '–'}</div><div className="h">{prodGapLoss > 0 ? 'if ordered today' : 'no gap'}</div></div>
       </div>
@@ -326,7 +330,7 @@ function Body({ d, p, phone }) {
               <td className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''} title={backlogText(r) || undefined} style={{ whiteSpace: 'nowrap' }}>{r.stock <= 0 && !(r.coverDays > 0) ? <b>OOS</b> : coverText(r)}{backlogText(r) && <span className="dp-quiet">+backlog</span>}</td>
               <td title={r.rateCustom ? 'Custom rate' : `Plan rate: ${r.method}`} style={{ whiteSpace: 'nowrap' }}>{n1(r.rate)}{r.rateCustom && <span className="dp-mut" data-testid="pp-rate-custom" style={{ fontSize: 11 }}> custom</span>}</td>
               <td><span className="dp-qty"><span className="dp-qtyin-ro">{n0(r.orderQty)}</span></span>{r.poSuspect && <div className="dp-bad" style={{ fontSize: 11 }}>PO looks wrong</div>}</td>
-              <td className={r.gapDays > 0 || r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}{r.inboundGapDays > 0 && <div style={{ fontSize: 11 }}>{n0(r.inboundGapDays)} d before inbound</div>}</td>
+              <td className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</td>
               <td className="l"><StatusPill status={r.status} /></td>
               <td className="l dp-act">{(() => { const air = airShipText(r, airShip(r)); return <>{air && <span data-testid="pp-airship">{air}</span>}{lines.length ? <ActionLines lines={lines} testid="pp-expedite" size={12} /> : !air && (r.orderQty > 0 ? <span>Order</span> : <span className="dp-mut">–</span>)}</> })()}</td></tr>) })}
         </tbody></table></div>

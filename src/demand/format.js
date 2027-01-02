@@ -24,5 +24,8 @@ export function fixText(s) {
   return t.replace(/(\p{L})\uFFFD(?=s\b)/gu, "$1'").replace(/ \uFFFD /g, ' \u2013 ').replace(/\uFFFD/g, '')
 }
 
+// r30 (item 6): the product name as the screens show it (planner / drawer / Critical): the part of the product key after 'Category::'. The item-master name is the SKU name.
+export const screenProductName = r => (r ? String(r.product || '').split('::').pop() || r.subCategory || r.name || '' : '')
+
 // SKU-level name everywhere: "SKU code · sub-category" (never the item-master product name, never size/colour text).
 export const skuLabel = r => (r ? `${r.sku}${r.subCategory ? ` · ${r.subCategory}` : ''}` : '')

@@ -45,18 +45,18 @@ describe('Expedite PO for a Critical SKU with order 0', () => {
       openPoLines: [{ po: 'PO-LATE', pending: 1000, eta: eta(40), counted: true }, { po: 'PO-1', pending: 4000, eta: eta(25), counted: true }, { po: 'PO-X', pending: 99999, eta: eta(10), counted: false }] })
     const r = planSku(s, { ...defaultControls(), method: 'forecast' }, TODAY)
     expect(r.status).toBe('Critical')
-    if (r.orderQty === 0) { expect(r.expedite.po).toBe('PO-1'); expect(expediteLine(r, d => d)).toBe(`Expedite PO PO-1 (ETA ${eta(25)}) — gap ${r.inboundGapDays} d`) }
+    if (r.orderQty === 0) { expect(r.expedite.po).toBe('PO-1'); expect(expediteLine(r, d => d)).toBe(`Expedite PO PO-1 (ETA ${eta(25)})${Math.round(r.gapDays) > 0 ? ` — gap ${Math.round(r.gapDays)} d` : ''}`) }
     else expect(r.expedite).toBe(null)
   })
   it('earliest counted ETA wins; no ETA -> largest pending; none -> generic text', () => {
     expect(expeditePo({ openPoLines: [{ po: 'B', pending: 9, eta: '2027-02-01', counted: true }, { po: 'A', pending: 1, eta: '2027-01-01', counted: true }] }).po).toBe('A')
     expect(expeditePo({ openPoLines: [{ po: 'S', pending: 5, eta: null, counted: true }, { po: 'L', pending: 50, eta: null, counted: true }] }).po).toBe('L')
     expect(expeditePo({ openPoLines: [] })).toBe(null)
-    const r = { expedite: { po: null, eta: null }, inboundEtaUsed: '2027-01-10', inboundGapDays: 6.2 }
+    const r = { expedite: { po: null, eta: null }, inboundEtaUsed: '2027-01-10', inboundGapDays: 6.2, gapDays: 6.2 }
     expect(expediteLine(r, d => d)).toBe('Expedite the open PO (ETA 2027-01-10) — gap 6 d')
   })
   it('product level: one PO -> its line; several -> "N POs to expedite"', () => {
-    const a = { sku: 'FR-A', expedite: { po: 'P1' }, inboundEtaUsed: '2027-01-10', inboundGapDays: 5, notForSale: false }, b = { sku: 'FR-B', expedite: { po: 'P2' }, inboundEtaUsed: '2027-01-12', inboundGapDays: 9, notForSale: false }
+    const a = { sku: 'FR-A', expedite: { po: 'P1' }, inboundEtaUsed: '2027-01-10', inboundGapDays: 5, gapDays: 5, notForSale: false }, b = { sku: 'FR-B', expedite: { po: 'P2' }, inboundEtaUsed: '2027-01-12', inboundGapDays: 9, gapDays: 9, notForSale: false }
     expect(productExpedite([a], d => d).text).toMatch(/^Expedite PO P1/)
     expect(productExpedite([a, b], d => d).text).toMatch(/^2 POs to expedite \(worst: B, gap 9 d\)/)
     expect(productExpedite([{ sku: 'C', notForSale: false }], d => d)).toBe(null)
@@ -88,7 +88,7 @@ describe.skipIf(!fs.existsSync(P))('Anti-Slip Bath Mat on the real payload', () 
     for (const k of ['8040-SG1', '8040-WB1', '6060-SG1']) { expect(L(k).shortUntil).toBeGreaterThan(0); expect(L(k).inboundEta).toBe('2027-03-17') }
     // Critical because the single PO arrives after the stock runs out, and nothing to order: Expedite action with the PO code
     const crit = bg.rows.filter(r => r.status === 'Critical' && r.orderQty === 0 && r.inboundGapDays > 0)
-    for (const r of crit) { expect(r.expedite).toBeTruthy(); expect(expediteLine(r, d => d)).toMatch(/^Expedite (PO \S+|the open PO) \(ETA .*\) — gap \d+ d$/) }
+    for (const r of crit) { expect(r.expedite).toBeTruthy(); expect(expediteLine(r, d => d)).toMatch(/^Expedite (PO \S+|the open PO) \(ETA .*\)( — gap \d+ d)?$/) }
     expect(bg.bucket).toBe('critical')
   })
 })

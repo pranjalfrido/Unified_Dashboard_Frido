@@ -55,6 +55,12 @@ const yoyPick = y => (y ? { lfl: nn(y.lfl), total: nn(y.total), mixChanged: !!y.
 const salesPick = g => (g ? { unitsYoy: nn(g.unitsYoy), revYoy: nn(g.revYoy), unitsThis: nn(g.unitsThis), unitsLast: nn(g.unitsLast), revThis: nn(g.revThis), revLast: nn(g.revLast) } : { unitsYoy: null, revYoy: null, unitsThis: null, unitsLast: null, revThis: null, revLast: null })
 const salesSku = a => (Array.isArray(a) ? salesPick({ unitsThis: a[0], unitsLast: a[1], revThis: a[2], revLast: a[3], unitsYoy: a[1] > 0 ? a[0] / a[1] - 1 : null, revYoy: a[3] > 0 ? a[2] / a[3] - 1 : null }) : salesPick(null))
 export const MIN_OWN_MONTHS = 18
+// r30 (item 8): 'YYYY-MM-DD' of the first sale when the row was launched after the last-year window ended (no same period last year), else null. Category rows: null.
+const newSinceOf = (summary, firstSales) => {
+  const end = summary?.salesYoY?.windows?.lastEnd || null
+  const f = (firstSales || []).filter(Boolean).sort()[0]
+  return end && f && f > end ? f : null
+}
 
 // Rows for the Trends table. level = 'category' | 'product' (= sub-category) | 'sku'.
 // Row: { key, label, sub, category, product, season:number[12]|null, seasonOwn, trend12Own, yoy:{lfl,total,mixChanged}, lfl:{last30,lastQuarter}, total:{last30,lastQuarter}, trend12m, rev12m, amp }
@@ -96,14 +102,14 @@ export function trendsRows(summary, level = 'category', { productGrowth } = {}) 
     const nameOf = new Map((summary?.products || []).map(p => [p.key, p]))
     return [...by.entries()].map(([key, s]) => {
       const p = nameOf.get(key), g = productGrowthOf(summary, key, productGrowth), se = seasonOf(key, s.category), tr = trendOf(key, s.category)
-      return { key, label: p?.name || s.subCategory || key, sub: s.category, category: s.category, product: key, season: se.season, seasonOwn: se.own, histMonths: se.own ? nn(summary?.productHistory?.[key]?.monthsInStock) : null, trend12Own: tr.own, amp: amp(se.season), rev12m: rev.get(key) || 0,
+      return { newSince: newSinceOf(summary, (summary?.skus || []).filter(x => x.product === key && !x.notForSale).map(x => x.firstSale)), key, label: p?.name || s.subCategory || key, sub: s.category, category: s.category, product: key, season: se.season, seasonOwn: se.own, histMonths: se.own ? nn(summary?.productHistory?.[key]?.monthsInStock) : null, trend12Own: tr.own, amp: amp(se.season), rev12m: rev.get(key) || 0,
         yoy: yoyPick(Y.byProduct?.[key]), sales: salesPick(SY.byProduct?.[key]),
         lfl: { last30: g.lfl.last30, lastQuarter: g.lfl.lastQuarter }, total: { last30: g.total.last30, lastQuarter: g.total.lastQuarter }, trend12m: g.lfl.trend12m ?? tr.v }
     }).sort((a, b) => b.rev12m - a.rev12m)
   }
   return skus.map(s => {
     const se = seasonOf(s.product, s.category), tr = trendOf(s.product, s.category)
-    return { key: s.sku, label: skuLabel(s), sub: s.category, category: s.category, product: s.product, season: se.season, seasonOwn: se.own, histMonths: se.own ? nn(summary?.productHistory?.[s.product]?.monthsInStock) : null, trend12Own: tr.own, amp: amp(se.season), rev12m: s.rev12m || 0,
+    return { newSince: newSinceOf(summary, [s.firstSale]), key: s.sku, label: skuLabel(s), sub: s.category, category: s.category, product: s.product, season: se.season, seasonOwn: se.own, histMonths: se.own ? nn(summary?.productHistory?.[s.product]?.monthsInStock) : null, trend12Own: tr.own, amp: amp(se.season), rev12m: s.rev12m || 0,
       yoy: { lfl: nn(s.yoy12), total: null, mixChanged: false, newShare: null }, sales: salesSku(SY.bySku?.[s.sku]),
       lfl: { last30: nn(s.yoy30), lastQuarter: nn(s.yoyQ) }, total: { last30: null, lastQuarter: null }, trend12m: tr.v }
   }).sort((a, b) => b.rev12m - a.rev12m)

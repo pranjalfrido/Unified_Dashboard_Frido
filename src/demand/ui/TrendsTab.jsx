@@ -84,8 +84,9 @@ function Heat({ r, showNums }) {
     </span>
   )
 }
-const Yt = ({ y }) => (<><G v={y.total} />{y.mixChanged && <span className="dp-mixchg" data-testid="mix-changed" style={{ display: 'block' }}>mostly new SKUs<Info text={T_INFO.mix} label="About mostly new SKUs" /></span>}</>)
-const G = ({ v, d = 0 }) => <span className={`dp-gn ${pctCls(v)}`}>{growthText(v, d)}</span>
+const Yt = ({ y, n = null }) => (<><G v={y.total} n={n} />{y.mixChanged && <span className="dp-mixchg" data-testid="mix-changed" style={{ display: 'block' }}>mostly new SKUs<Info text={T_INFO.mix} label="About mostly new SKUs" /></span>}</>)
+// r30 (item 8): a blank growth cell on a product launched after the last-year window is "new" (nothing to compare with), not missing data. Ergo Furniture is mostly new launches.
+const G = ({ v, d = 0, n = null }) => (v == null && n ? <span className="dp-gn dp-mut" title={`Launched ${n}: no same period last year to compare with`} data-testid="trend-new">new</span> : <span className={`dp-gn ${pctCls(v)}`}>{growthText(v, d)}</span>)
 
 // Phone seasonality card (mockup screen 8): Category = full-width heatmap (all categories, J-D, 1 decimal, vertical scroll); Product / SKU = cards that open the product page.
 function PhoneSeasonality({ level, setLevel, sort, setSort, q, setQ, rows, total, d }) {
@@ -111,9 +112,9 @@ function PhoneSeasonality({ level, setLevel, sort, setSort, q, setQ, rows, total
               </button>
               {openRow === r.key && (
                 <div className="det">
-                  <span className="dp-mut">Units sold YoY <G v={r.sales.unitsYoy} /></span><span className="dp-mut">Revenue YoY <G v={r.sales.revYoy} /></span>
-                  <span className="dp-mut">Demand, same SKUs <G v={r.yoy.lfl} /></span><span className="dp-mut">Demand, all SKUs <G v={r.yoy.total} /></span>
-                  <span className="dp-mut">30 days <G v={r.lfl.last30} /></span><span className="dp-mut">Quarter <G v={r.lfl.lastQuarter} /></span>
+                  <span className="dp-mut">Units sold YoY <G n={r.newSince} v={r.sales.unitsYoy} /></span><span className="dp-mut">Revenue YoY <G n={r.newSince} v={r.sales.revYoy} /></span>
+                  <span className="dp-mut">Demand, same SKUs <G n={r.newSince} v={r.yoy.lfl} /></span><span className="dp-mut">Demand, all SKUs <G n={r.newSince} v={r.yoy.total} /></span>
+                  <span className="dp-mut">30 days <G n={r.newSince} v={r.lfl.last30} /></span><span className="dp-mut">Quarter <G n={r.newSince} v={r.lfl.lastQuarter} /></span>
                 </div>
               )}
             </div>
@@ -130,8 +131,8 @@ function PhoneSeasonality({ level, setLevel, sort, setSort, q, setQ, rows, total
                   <div className="ct">{level === 'sku' ? `${r.category || ''}${r.sub ? ` · ${r.sub}` : ''}` : r.category || ''}</div>
                   <div className="nums">
                     <span>12-month revenue<b>{inrShort(r.rev12m)}</b></span>
-                    <span>Units YoY<b><G v={r.sales.unitsYoy} /></b></span>
-                    <span>30 days<b><G v={r.lfl.last30} /></b></span>
+                    <span>Units YoY<b><G n={r.newSince} v={r.sales.unitsYoy} /></b></span>
+                    <span>30 days<b><G n={r.newSince} v={r.lfl.last30} /></b></span>
                   </div>
                 </div>
                 <span className="chev" aria-hidden="true">›</span>
@@ -227,10 +228,10 @@ export default function TrendsTab({ d, phone }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{name(r)}</span><span className="dp-mut" style={{ fontSize: 11 }}>{inrShort(r.rev12m)}</span></div>
                 <Heat r={r} />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 10px', fontSize: 12, marginTop: 6 }}>
-                  <span className="dp-mut">Units sold YoY <G v={r.sales.unitsYoy} /></span><span className="dp-mut">Revenue YoY <G v={r.sales.revYoy} /></span>
-                  <span className="dp-mut">Demand YoY · like-for-like <G v={r.yoy.lfl} /></span><span className="dp-mut">Demand YoY · total <Yt y={r.yoy} /></span>
-                  <span className="dp-mut">30 days · like-for-like <G v={r.lfl.last30} /></span><span className="dp-mut">30 days · total <G v={r.total.last30} /></span>
-                  <span className="dp-mut">Quarter · like-for-like <G v={r.lfl.lastQuarter} /></span><span className="dp-mut">Quarter · total <G v={r.total.lastQuarter} /></span>
+                  <span className="dp-mut">Units sold YoY <G n={r.newSince} v={r.sales.unitsYoy} /></span><span className="dp-mut">Revenue YoY <G n={r.newSince} v={r.sales.revYoy} /></span>
+                  <span className="dp-mut">Demand YoY · like-for-like <G n={r.newSince} v={r.yoy.lfl} /></span><span className="dp-mut">Demand YoY · total <Yt y={r.yoy} n={r.newSince} /></span>
+                  <span className="dp-mut">30 days · like-for-like <G n={r.newSince} v={r.lfl.last30} /></span><span className="dp-mut">30 days · total <G n={r.newSince} v={r.total.last30} /></span>
+                  <span className="dp-mut">Quarter · like-for-like <G n={r.newSince} v={r.lfl.lastQuarter} /></span><span className="dp-mut">Quarter · total <G n={r.newSince} v={r.total.lastQuarter} /></span>
                 </div>
               </div>
             )} />
@@ -261,7 +262,7 @@ export default function TrendsTab({ d, phone }) {
               <tr key={r.key}>
                 <td className="l"><div className="dp-nm" title={r.label}>{name(r)}</div>{r.sub && <div className="dp-mut dp-nm" title={`${r.sub} · ${inrShort(r.rev12m)} / 12m`} style={{ fontSize: 11 }}>{r.sub} · {inrShort(r.rev12m)} / 12m</div>}</td>
                 <td className="hm"><Heat r={r} showNums /></td>
-                <td className="bl"><G v={r.sales.unitsYoy} /></td><td><G v={r.sales.revYoy} /></td><td className="bl"><G v={r.yoy.lfl} /></td><td><Yt y={r.yoy} /></td><td className="bl"><G v={r.lfl.last30} /></td><td><G v={r.total.last30} /></td><td className="bl"><G v={r.lfl.lastQuarter} /></td><td><G v={r.total.lastQuarter} /></td>
+                <td className="bl"><G n={r.newSince} v={r.sales.unitsYoy} /></td><td><G n={r.newSince} v={r.sales.revYoy} /></td><td className="bl"><G n={r.newSince} v={r.yoy.lfl} /></td><td><Yt y={r.yoy} n={r.newSince} /></td><td className="bl"><G n={r.newSince} v={r.lfl.last30} /></td><td><G n={r.newSince} v={r.total.last30} /></td><td className="bl"><G n={r.newSince} v={r.lfl.lastQuarter} /></td><td><G n={r.newSince} v={r.total.lastQuarter} /></td>
               </tr>))}</tbody>
           </table></div>
         )}

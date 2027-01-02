@@ -20,7 +20,7 @@ export function isDefault(choice) {
 export function planningLabel(choice) {
   const c = choice || defaultChoice()
   const nProd = Object.keys(c.custom?.product || {}).length, nSku = Object.keys(c.custom?.sku || {}).length
-  const base = c.method === 'best' ? `Best ${c.window}-day${c.excludeSale ? ' (sale days excluded)' : ''}` : c.method === 'custom' ? 'Custom' : c.method.charAt(0).toUpperCase() + c.method.slice(1)
+  const base = c.method === 'best' ? `Best ${c.window}-day${c.excludeSale ? ' (sale days excluded)' : ''}` : c.method === 'custom' ? '× Forecast' : c.method.charAt(0).toUpperCase() + c.method.slice(1)
   const extra = c.method !== 'custom' && (nProd || nSku) ? ` + custom rate on ${[nProd ? `${nProd} product${nProd > 1 ? 's' : ''}` : '', nSku ? `${nSku} SKU${nSku > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}` : ''
   return `Planning at: ${base} (your choice)${extra} · Reset to Forecast`
 }
@@ -29,7 +29,7 @@ export function planningChipText(choice, rateEdits = 0) {
   const c = choice || defaultChoice()
   const nCustom = Object.keys(c.custom?.product || {}).length + Object.keys(c.custom?.sku || {}).length + (rateEdits || 0)
   if (isDefault(c) && !rateEdits) return null
-  const base = c.method === 'best' ? `Best ${c.window}d${c.excludeSale ? ' · no sale days' : ''}` : c.method === 'custom' ? 'Custom' : c.method.charAt(0).toUpperCase() + c.method.slice(1)
+  const base = c.method === 'best' ? `Best ${c.window}d${c.excludeSale ? ' · no sale days' : ''}` : c.method === 'custom' ? '× Forecast' : c.method.charAt(0).toUpperCase() + c.method.slice(1)
   return `${[base, ...(nCustom ? [`${nCustom} custom rate${nCustom > 1 ? 's' : ''}`] : [])].join(' · ')} · `
 }
 export const showPlanningLabel = choice => !isDefault(choice)
@@ -82,7 +82,9 @@ export function resolveSkuRate(sku, choice, ctx = {}, override = {}) {
   if (method === 'custom') {
     if (ownCustom != null) return { rate: ownCustom, type: 'custom', window: null, custom: true, estFromProduct: false }
     if (prodCustom != null) { const share = ctx.share ?? skuShare(ctx.summary, sku); return { rate: prodCustom * share, type: 'custom', window: null, custom: true, estFromProduct: false } }
-    return { rate: fb, type: 'forecast', window: null, custom: false, estFromProduct: false }
+    // r30: the global "Custom" is now "× Forecast": every SKU without its own typed rate plans at Forecast x the multiplier (default 1.0)
+    const mult = okNum(ctx.mult) ?? 1
+    return { rate: fb * mult, type: 'mult', mult, window: null, custom: false, estFromProduct: false }
   }
   if (method === 'best') {
     const win = okWin(override.window ?? c.window), xs = override.excludeSale ?? c.excludeSale

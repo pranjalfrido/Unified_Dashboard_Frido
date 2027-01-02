@@ -339,11 +339,11 @@ export function productOrderMix(rows, edits = null) {
 }
 
 // r13: "Expedite PO <code> (ETA <date>) — gap N d" for a SKU that is Critical only because its inbound arrives after it runs out (order 0). null otherwise.
-export function expediteLine(r, fmt = d => d) {
+export function expediteLine(r, fmt = d => d, gap = r?.gapDays) {
   const e = r?.expedite
   if (!e) return null
   const eta = r.inboundEtaUsed || e.eta
-  return `Expedite ${e.po ? `PO ${e.po}` : 'the open PO'}${eta ? ` (ETA ${fmt(eta)})` : ''} — gap ${Math.round(r.inboundGapDays || 0)} d`
+  return `Expedite ${e.po ? `PO ${e.po}` : 'the open PO'}${eta ? ` (ETA ${fmt(eta)})` : ''}${Math.round(gap || 0) > 0 ? ` — gap ${Math.round(gap)} d` : ''}`
 }
 // r15: "Order N now (arrives ~<date>)" for a SKU that gets an order; arrival = today + the SKU's lead time.
 export function orderNowLine(r, fmt = d => d, qty = null) {
@@ -354,13 +354,15 @@ export function orderNowLine(r, fmt = d => d, qty = null) {
 // Both actions of one Critical SKU, in order: [order line?, expedite line?]
 // Variants table action: where the What-if card's air-ship applies (there is a gap to cover) the action reads 'Order + air-ship N' (or 'Air-ship N' when no order is needed)
 export const airShipText = (r, air) => (air && air.units > 0 ? `${(r?.orderQty || 0) > 0 ? 'Order + air-ship' : 'Air-ship'} ${Math.round(air.units).toLocaleString('en-IN')}` : null)
-export const skuActions = (r, fmt, qty = null) => (r?.expedite ? [orderNowLine(r, fmt, qty), expediteLine(r, fmt)].filter(Boolean) : [])
+export const skuActions = (r, fmt, qty = null, gap = r?.gapDays) => (r?.expedite ? [orderNowLine(r, fmt, qty), expediteLine(r, fmt, gap)].filter(Boolean) : [])
 // Product level: the worst SKU (largest gap) and the number of POs to expedite. (largest gap) and the number of POs to expedite.
 export function productExpedite(rows, fmt) {
-  const list = sellable(rows).filter(r => r.expedite).sort((a, b) => (b.inboundGapDays || 0) - (a.inboundGapDays || 0))
+  const list = sellable(rows).filter(r => r.expedite).sort((a, b) => (b.gapDays || 0) - (a.gapDays || 0) || (b.inboundGapDays || 0) - (a.inboundGapDays || 0))
   if (!list.length) return null
   const pos = new Set(list.map(r => r.expedite.po || r.sku))
-  return { skus: list.length, actions: [...(list.length === 1 || pos.size === 1 ? skuActions(list[0], fmt) : [orderNowLine(list[0], fmt)].filter(Boolean)), ...(list.length === 1 || pos.size === 1 ? [] : [`${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(list[0].inboundGapDays)} d)`])], pos: pos.size, worst: list[0], text: list.length === 1 || pos.size === 1 ? expediteLine(list[0], fmt) : `${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(list[0].inboundGapDays)} d)` }
+  // r30: the gap in the note is the PRODUCT gap (the Gap column of Planner / Critical / drawer): the longest days out of stock among the sellable variants
+  const pg = Math.max(0, ...sellable(rows).map(r => r.gapDays || 0))
+  return { skus: list.length, actions: [...(list.length === 1 || pos.size === 1 ? skuActions(list[0], fmt, null, pg) : [orderNowLine(list[0], fmt)].filter(Boolean)), ...(list.length === 1 || pos.size === 1 ? [] : [`${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(pg)} d)`])], pos: pos.size, worst: list[0], text: list.length === 1 || pos.size === 1 ? expediteLine(list[0], fmt, pg) : `${pos.size} POs to expedite (worst: ${list[0].sku.replace(/^FR-/, '')}, gap ${Math.round(pg)} d)` }
 }
 
 // r13: heading and text of the per-SKU supply mix card
@@ -379,6 +381,7 @@ export function shortAction(lines) {
   if (multi) return `Expedite ${multi[1]} POs · gap ${multi[2]} d`
   const one = ls.map(t => /^Expedite .*gap (\d+) d$/.exec(t)).find(Boolean)
   if (one) return `Expedite 1 PO · gap ${one[1]} d`
+  if (ls.some(t => /^Expedite /.test(t))) return 'Expedite 1 PO'
   const ord = ls[0].replace(/ \(arrives.*\)$/, '')
   return ord
 }

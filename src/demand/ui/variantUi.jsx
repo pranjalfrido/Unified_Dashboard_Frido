@@ -138,12 +138,14 @@ export function effectText(r, margin = true) {
   return r.note || '–'
 }
 
+// r30: price inputs show thousands separators (1,299); only digits are kept when typing
+const groupIN = s => (s === '' || s == null ? '' : Number(s).toLocaleString('en-IN'))
 export function PriceBox({ r, onChange, disabled }) {
   const [txt, setTxt] = useState(null)
   const shown = txt ?? (r.newPrice != null ? String(Math.round(r.newPrice)) : '')
   const commit = () => { if (txt != null) { onChange(txt === '' ? null : Number(txt)); setTxt(null) } }
   if (r.priceNow == null) return <span className="dp-mut">–</span>
-  return <input className={`dp-in dp-pin${r.changed ? ' ed' : ''}`} inputMode="numeric" aria-label={`Suggested price ${r.sku}`} disabled={disabled} value={shown}
+  return <input className={`dp-in dp-pin${r.changed ? ' ed' : ''}`} inputMode="numeric" aria-label={`Suggested price ${r.sku}`} disabled={disabled} value={groupIN(shown)}
     onChange={e => setTxt(e.target.value.replace(/[^0-9]/g, ''))} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
 }
 
@@ -326,7 +328,7 @@ export function PhoneVariantSheet({ d, ev, skus, vi, onClose, availability, slow
                     : <div><em>Demand</em><b>{Math.round((r.rateBefore / totalNormal) * 100)}%</b></div>}
                 </div>
                 {editing === r.sku && (
-                  <div className="pm ro"><span className="pe">Price ₹<input className="dp-in ed" inputMode="numeric" autoFocus aria-label={`Suggested price ${r.sku}`} value={txt}
+                  <div className="pm ro"><span className="pe">Price ₹<input className="dp-in ed" inputMode="numeric" autoFocus aria-label={`Suggested price ${r.sku}`} value={groupIN(txt)}
                     onChange={e => setTxt(e.target.value.replace(/[^0-9]/g, ''))} onBlur={() => commit(r.sku)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /></span></div>
                 )}
                 {editing !== r.sku && !noCost && r.priceNow != null && (

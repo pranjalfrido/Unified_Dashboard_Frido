@@ -7,10 +7,11 @@ import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 import { DpStyle, ActionLines, PlanningLine, Info, TableSearch, Skel, Sheet, StatusPill, PoAssumedBadge, n0, n1, dateShort, inrShort, cleanName } from './kit.jsx'
-import { buildHistorySeries, demoHistory, STOCK_CHART_CAPTION, stockNote } from './diveHelpers.js'
+import { buildHistorySeries, demoHistory, STOCK_CHART_CAPTION, stockNote, historySpanText } from './diveHelpers.js'
 import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { poNotes } from '../poNote.js'
+import { bestWarningNote } from '../bestWarning.js'
 import { lastRealVendor } from '../vendor.js'
 import { productGrowthOf } from '../trends.js'
 import { productStatusLine, productOrderMix, skuActions, mixText } from '../product.js'
@@ -68,7 +69,7 @@ function MiniChart({ series, loading }) {
   const mid = fc.map((f, i) => `${x(bars.length + i) + step / 2},${y(f.mid)}`)
   return (
     <div className="dp-pp-chart" ref={ref}>
-      {loading ? <Skel h={h} /> : <svg width={w} height={h} role="img" aria-label="Weekly units, last 24 months, with forecast" style={{ display: 'block' }}>
+      {loading ? <Skel h={h} /> : <svg width={w} height={h} role="img" aria-label={`Weekly units, ${historySpanText(series.bars.length)}, with forecast`} style={{ display: 'block' }}>
         <defs><pattern id="dp-hatch-m" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#f7f9f8" /><line x1="0" y1="0" x2="0" y2="5" stroke="#d9dfdb" strokeWidth="1.6" /></pattern></defs>
         {bars.map((b, i) => b.unk && <rect key={`u${i}`} x={x(i)} y={T} width={step + 0.5} height={ph} fill="url(#dp-hatch-m)" />)}
         {bars.map((b, i) => b.oos && <rect key={`o${i}`} x={x(i)} y={T} width={step} height={ph} fill="#eceeed" />)}
@@ -111,6 +112,7 @@ export default function ProductPage({ d, p }) {
   const live = skus.filter(s => !s.notForSale)
   const liveRows = p.rows.filter(r => !r.notForSale)
   const rows = liveRows.length ? liveRows : p.rows
+  const bestW = bestWarningNote(p.rows)
   const poN = poNotes(p.rows)   // product level: any variant with a left-out / converted PO line
   const [res, setRes] = useState({ key: null, h: null })
   const [q, setQ] = useState('')
@@ -213,8 +215,8 @@ export default function ProductPage({ d, p }) {
           <div className="dp-pp-t"><span className="k">Order</span><div className="v">{n0(orderTotal)}</div></div>
         </div>
 
-        <section className="dp-card" aria-label="Daily demand">
-          <div className="dp-ct"><div><h3>Daily demand, last 24 months</h3></div><Info text={INFO2.dvChart + ' Hatched = no stock data.' + stockNote(summary, 'chart')} label="About the history chart" /></div>
+        <section className="dp-card" aria-label="Weekly demand">
+          <div className="dp-ct"><div><h3>Weekly demand, {historySpanText(series.bars.length)}</h3></div><Info text={INFO2.dvChart + ' Hatched = no stock data.' + stockNote(summary, 'chart')} label="About the history chart" /></div>
           <MiniChart series={series} loading={loading} />
           <div className="dp-mut" style={{ fontSize: 11, marginTop: 4 }}>{STOCK_CHART_CAPTION}</div>
         </section>
@@ -235,6 +237,7 @@ export default function ProductPage({ d, p }) {
           </div>
         </section>
 
+        {bestW && <div className="dp-mut" data-testid="best-warning-note" title={bestW.title} style={{ fontSize: 12, margin: '0 4px' }}>{bestW.text}</div>}
         <SkuNeedCard model={needModel} planText={planText} forecastTotal={mt.forecast} methods={methodsList} onPick={setM} onForecast={() => setM('forecast')} />
         {msg && <div className="dp-mut" style={{ fontSize: 12, marginTop: -4 }}>{msg}</div>}
 
@@ -245,6 +248,7 @@ export default function ProductPage({ d, p }) {
           {rows.some(r => r.poChip) && <div style={{ textAlign: 'right' }}><PoAssumedBadge /></div>}
           {poN.leftN > 0 && <div className="dp-mut" data-testid="po-leftout-note" style={{ fontSize: 11.5, textAlign: 'right' }}>{poN.leftText}</div>}
           {poN.convN > 0 && <div className="dp-mut" data-testid="po-converted-note" style={{ fontSize: 11.5, textAlign: 'right' }}>{poN.convText}</div>}
+          {poN.etaN > 0 && <div className="dp-mut" data-testid="po-eta-passed-note" style={{ fontSize: 11.5, textAlign: 'right' }}>{poN.etaText}</div>}
           {draft > 0 && <div className="dp-mut" data-testid="draft-po-line" style={{ fontSize: 11.5, textAlign: 'right' }}>Draft PO: {n0(draft)} units (not counted)</div>}
         </section>
 
@@ -256,10 +260,10 @@ export default function ProductPage({ d, p }) {
             <div key={r.sku} className="dp-pp-sku" data-testid="pp-sku">
               <div className="hd"><div><div className="nm">{r.sku}<CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}</div><div className="sb">{[r.colour, r.size].filter(Boolean).join(' · ') || '–'}</div></div><StatusPill status={r.status} /></div>
               <div className="g"><div><span className="k">Stock</span><b>{n0(r.stock)}</b></div><div><span className="k">Rate/day</span><b>{n1(r.rate)}</b></div><div><span className="k">Order qty</span><b>{n0(r.orderQty)}</b></div></div>
-              <div className="g" data-testid="pp-sku-inbound"><div><span className="k">Inbound</span><b>{n0(r.openPo)}</b>{r.openPo > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> · {r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</span>}</div><div><span className="k">Cover</span><b className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? 'OOS' : coverText(r)}</b></div><div><span className="k">Gap</span><b className={r.inboundGapDays > 0 ? 'dp-bad' : ''}>{r.inboundGapDays > 0 ? `${n0(r.inboundGapDays)} d` : '–'}</b></div></div>
+              <div className="g" data-testid="pp-sku-inbound"><div><span className="k">Inbound</span><b>{n0(r.openPo)}</b>{r.openPo > 0 && <span className="dp-mut" style={{ fontSize: 11 }}> · {r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</span>}</div><div><span className="k">Cover</span><b className={r.coverDays != null && r.coverDays < 14 ? 'dp-bad' : ''}>{r.stock <= 0 && !(r.coverDays > 0) ? 'OOS' : coverText(r)}</b></div><div><span className="k">Gap</span><b className={r.gapDays > 0 ? 'dp-bad' : ''}>{r.gapDays > 0 ? `${n0(r.gapDays)} d` : '–'}</b></div></div>
               <div className="dp-mut" data-testid="pp-sku-rate" style={{ fontSize: 11.5, marginTop: 4 }}>{r.rateCustom ? <b>Custom (your rate)</b> : r.rateType === 'best' ? `Best ${r.rateWindow?.size ?? d.rateChoice.window}-day${r.rateWindow?.start ? ` · ${dateShort(r.rateWindow.start)}–${dateShort(r.rateWindow.end)}` : ''}${r.rateEst ? ' · est. from product' : ''}` : `Planning at ${r.rateType}`}</div>
               <div style={{ marginTop: 4 }}><CustomRate d={d} scope="sku" id={r.sku} shown={r.rate} testid="sku-custom-rate" /></div>
-              {r.inboundGapDays > 0 && <div className="dp-bad" style={{ fontSize: 11.5, marginTop: 4 }}>Runs out {n0(r.inboundGapDays)} days before the inbound arrives.</div>}
+              {r.gapDays > 0 && <div className="dp-bad" style={{ fontSize: 11.5, marginTop: 4 }}>Out of stock {n0(r.gapDays)} days before new stock can arrive.</div>}
               <ActionLines lines={skuActions(r, dateShort)} testid="pp-expedite" size={12} />
               {admin && r.blockedStock > 0 && <div className="dp-mut" data-testid="pp-blocked" style={{ fontSize: 11.5, marginTop: 2 }}><MutedTag>Blocked {n0(r.blockedStock)}</MutedTag><Info text={BLOCKED_INFO} label="About blocked stock" /></div>}
             </div>))}

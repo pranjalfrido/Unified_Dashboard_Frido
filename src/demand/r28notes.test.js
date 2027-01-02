@@ -134,7 +134,7 @@ describe('Notes column helper', () => {
     expect(n.list.map(x => x.label + x.title).join(' ')).not.toMatch(/cost|margin|cogs|cm1|cm2|s&d/i)
   })
   it('only the expedite is red and it comes first, short, with the full lines on hover', () => {
-    const r = row({ expedite: { po: 'PO1', eta: '2027-02-01', pending: 100 }, inboundGapDays: 74, poChip: true })
+    const r = row({ expedite: { po: 'PO1', eta: '2027-02-01', pending: 100 }, inboundGapDays: 74, gapDays: 74, poChip: true })
     const n = buildNotes([r], { ...base, single: true, fmt: s => s })
     const red = n.list.filter(x => x.tone === 'red')
     expect(red.length).toBe(1); expect(n.list[0].id).toBe('expedite')

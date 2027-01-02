@@ -1,10 +1,11 @@
 // Laptop "Notes" column (Order planner, Critical & watch). The flags that used to sit as chips inside the product cell become short grey words with a small dot
 // in one column at the right. Pure: buildNotes(rows, ctx) -> { list, shown, more, moreTitle }.
 //   tone: 'red' (only an expedite), 'amber' (PO check), 'grey' (everything else). Max NOTE_MAX notes are shown, the rest become "+N" (hover lists them).
-//   Priority: Expedite, PO check, Check, Investigate, Backlog, Low sales, Custom rate, Draft PO, Not in stock table, Marketing push.
+//   Priority: Expedite, Old Best peak (r30), PO check, PO ETA passed, Check, Investigate, Backlog, Low sales, Custom rate, Draft PO, Not in stock table, Marketing push.
 //   No cost / margin wording anywhere.
 import { productExpedite, shortAction } from './product.js'
 import { poNotes } from './poNote.js'
+import { bestWarningNote } from './bestWarning.js'
 import { investigateChipFor } from './investigate.js'
 import { checkChip, draftOf, draftNote, notInStock, NOT_IN_STOCK_TAG } from './ui/checkFlags.js'
 
@@ -22,6 +23,8 @@ export function buildNotes(rows, ctx = {}) {
   const ex = productExpedite(rs, fmt || (s => s))
   if (ex) list.push({ id: 'expedite', label: shortAction(ex.actions) || 'Expedite', tone: 'red', title: ex.actions.join('\n') })
   const left = poNotes(rs)
+  const bw = bestWarningNote(rs)   // r30: only while planning at Best; it qualifies every order figure on the row, so it comes right after an Expedite
+  if (bw) list.push({ id: 'best', label: 'Old Best peak', tone: 'grey', testid: 'best-warning', title: bw.title })
   const suspect = live.filter(r => r.poSuspect)
   if (live.some(r => r.poChip) || suspect.length) {
     const lines = []
@@ -29,6 +32,7 @@ export function buildNotes(rows, ctx = {}) {
     if (suspect.length) lines.push(`PO quantity looks wrong on ${suspect.length === 1 ? suspect[0].sku : `${suspect.length} SKUs`}: left out of stock until corrected`)
     list.push({ id: 'po', label: 'PO check', tone: 'amber', action: 'product', testid: 'po-assumed', title: `PO check - ${lines.join('. ')}. Click to open the product's PO lines.` })
   }
+  if (left.etaN > 0) list.push({ id: 'etapassed', label: 'PO ETA passed', tone: 'amber', testid: 'po-eta-passed', title: left.etaText })
   const ck = checkChip(summary, rs, admin)
   if (ck) list.push({ id: 'check', label: 'Check', tone: 'grey', testid: 'check-chip', title: ck.title })
   const inv = investigateChipFor(idx, rs, showInvestigate)

@@ -72,7 +72,7 @@ describe('rate choice', () => {
 })
 
 describe('Critical SKU actions and mix cell', () => {
-  const r = { sku: 'FR-A', orderQty: 120, orderArrives: '2027-03-05', expedite: { po: 'PO-7', eta: '2027-03-17' }, inboundEtaUsed: '2027-03-17', inboundGapDays: 12, notForSale: false }
+  const r = { sku: 'FR-A', orderQty: 120, orderArrives: '2027-03-05', expedite: { po: 'PO-7', eta: '2027-03-17' }, inboundEtaUsed: '2027-03-17', inboundGapDays: 12, gapDays: 12, notForSale: false }
   it('shows BOTH actions when the SKU also gets an order, only Expedite when it does not', () => {
     expect(skuActions(r, x => x)).toEqual(['Order 120 now (arrives ~2027-03-05)', 'Expedite PO PO-7 (ETA 2027-03-17) — gap 12 d'])
     expect(skuActions({ ...r, orderQty: 0 }, x => x)).toEqual(['Expedite PO PO-7 (ETA 2027-03-17) — gap 12 d'])

@@ -5,7 +5,7 @@ import { poAssumedRows } from '../exports.js'
 import { STATUS_ORDER, filterRows, poDraftRows, poSummary, coverText, backlogText } from '../index.js'
 import { exportCSV } from '../../utils.js'
 import { ActionLines, BestWindowSwitch, Card, Seg, TableSearch, TableFoot, PAGE, useMaxTableH, NameCell, OrderByText, orderByPlain, Info, StatusPill, SourceChip, NotesCell, PoBadge, VirtualRows, SkelCard, ProductLink, Sheet, cleanName as cleanNm, useLazyCompute, inrShort, n0, n1, dateShort } from './kit.jsx'
-import { effQty, parseQtyInput, flatItems, groupCover, sortProducts, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
+import { effQty, productOrderBy, parseQtyInput, flatItems, groupCover, sortProducts, rowName, breakdownOf, LEGEND_TEXT, searchFilter, productFields } from './plannerModel.js'
 import { COL_INFO, CONTROL_INFO, STATUS_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
 import { buildNotes, hasNote, NOTE_FILTERS } from '../notes.js'
@@ -15,7 +15,7 @@ import { investigateChipFor } from '../investigate.js'
 import { resolveSkuRate } from '../rateChoice.js'
 import { checkChip, draftOf, draftNote } from './checkFlags.js'
 
-const METHODS = [['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast'], ['custom', 'Custom']]
+const METHODS = [['now', 'Now'], ['normal', 'Normal'], ['best', 'Best'], ['forecast', 'Forecast'], ['custom', '× Forecast']]
 const METHOD_LABEL = Object.fromEntries(METHODS)
 const BUCKET_LABEL = { critical: 'Critical', watch: 'Watch', healthy: 'Healthy', fallenStar: 'Fallen stars', stable: 'Stable sellers', overstock: 'Overstock / dormant' }
 const SORTABLE = { product: 'name', status: 'status', gap: 'gapDays', gapLoss: 'gapLoss', qty: 'qty' }
@@ -90,7 +90,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const assumedSkus = useMemo(() => summary.skus.filter(s => s.poAssumed || s.poConverted > 0), [summary]), assumedN = assumedSkus.filter(s => s.poAssumed).length
   const leftLines = useMemo(() => assumedSkus.reduce((a, s) => a + (s.poAssumedLines || []).filter(l => !l.counted).length, 0), [assumedSkus])
   const chipSkus = useMemo(() => plan.rows.filter(r => r.poChip).length, [plan])
-  const exportAssumed = () => exportCSV(poAssumedRows(assumedSkus), `PO_lines_check_${d.today}.csv`)
+  const exportAssumed = () => exportCSV(poAssumedRows(summary.skus.filter(s => s.poAssumed || s.poConverted > 0 || (s.openPoLines || []).some(l => l.counted !== false && +l.pending > 0 && l.eta && String(l.eta).slice(0, 10) < d.today)), d.today), `PO_lines_check_${d.today}.csv`)
   const exportSummary = () => exportCSV(poSummary(visibleRows, qtyEdits).map(g => ({ Source: g.source, Vendor: g.vendor, Lines: g.lines, Units: g.units })), `PO_summary_${d.today}.csv`)
   const copy = () => {
     const rows = poDraftRows(visibleRows, qtyEdits)
@@ -130,8 +130,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const rate = x => (x === 'best' ? sum(rs, r => { const s = skuIdx.get(r.sku); return s ? resolveSkuRate(s, { ...d.rateChoice, method: 'best' }, { summary }).rate : 0 }) : sum(rs, r => skuIdx.get(r.sku)?.rates?.[x]))   // r15: Best = each SKU's own window at the page-wide window
     const qty = sum(rs, r => effQty(r, qtyEdits))
     const { cover, backlog } = groupCover(rs)
-    const ob = rs.filter(r => effQty(r, qtyEdits) > 0 && r.orderBy).map(r => r.orderBy).sort()[0]
-    const overdue = rs.some(r => r.overdue && effQty(r, qtyEdits) > 0)
+    const { date: ob, overdue } = productOrderBy(rs, qtyEdits)
     const status = it.t === 'p' ? it.p.status : it.r.status
     const key = it.p.key
     const gd = it.t === 'p' ? it.p.gapDays : it.r.gapDays
@@ -181,7 +180,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       <span key={id}>
         {sk ? <button type="button" className="dp-link" style={{ font: 'inherit', textTransform: 'inherit', letterSpacing: 'inherit', color: on ? 'var(--g)' : 'inherit' }} aria-label={`Sort by ${label}`}
           onClick={() => setSort(x => (x.key === sk ? { key: sk, dir: -x.dir } : { key: sk, dir: asc }))}>{label}{on ? (sort.dir < 0 ? ' ↓' : ' ↑') : ''}</button> : label}
-        <Info text={info} />
+        <Info text={info} label={`About ${label}`} />
       </span>
     )
   })
@@ -229,8 +228,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const live = p.rows.filter(r => !r.notForSale)
     const r0 = p.rows[0] || {}
     const { cover } = groupCover(live.length ? live : p.rows)
-    const ob = p.rows.filter(r => effQty(r, qtyEdits) > 0 && r.orderBy).map(r => r.orderBy).sort()[0]
-    const overdue = p.rows.some(r => r.overdue && effQty(r, qtyEdits) > 0)
+    const { date: ob, overdue } = productOrderBy(p.rows, qtyEdits)
     const gapped = GAPPED.has(p.status)
     const boxes = gapped
       ? [['Gap', p.gapDays > 0 ? `${n0(p.gapDays)} d` : '0', p.gapDays > 0 ? 'bad' : ''], ['₹ lost in gap', p.gapLoss > 0 ? inrShort(p.gapLoss) : '–', p.gapLoss > 0 ? 'bad' : ''], ['Order qty', n0(qty)]]
@@ -259,8 +257,8 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const renderPhoneSheets = () => (
     <>
       <OptionSheet open={ps === 'rate'} onClose={() => setPs(null)} title="Planning rate" value={controls.method} options={METHODS} stayOpen={m => m === 'custom'}
-        onPick={m => d.setControls({ method: m, customRate: m === 'custom' ? (controls.customRate ?? 1) : controls.customRate })}>
-        {controls.method === 'custom' && <div style={{ marginTop: 10 }}><span className="dp-mut">Custom rate per day </span><Num label="Custom rate per day" w={70} ed value={controls.customRate} onChange={v => d.setControls({ customRate: v })} /></div>}
+        onPick={m => d.setControls({ method: m, mult: m === 'custom' ? (controls.mult ?? 1) : controls.mult })}>
+        {controls.method === 'custom' && <div style={{ marginTop: 10 }}><span className="dp-mut">× Forecast </span><Num label="Multiple of Forecast" w={70} ed value={controls.mult ?? 1} onChange={v => d.setControls({ mult: v })} /></div>}
         <div style={{ marginTop: 10 }}><BestWindowSwitch d={d} /></div>
         <p className="dp-mut" style={{ fontSize: 12 }}>{CONTROL_INFO.method}</p>
       </OptionSheet>
@@ -295,16 +293,16 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   }, [colOpen])
   const settingsRow = (
     <div className="dp-settings" data-testid="dp-settings-row">
-      <div className="grp"><span className="gl">Rate<Info text={CONTROL_INFO.method} /></span>
-        <Seg dark label="Rate method" value={controls.method} onChange={m => d.setControls({ method: m, customRate: m === 'custom' ? (controls.customRate ?? 1) : controls.customRate })} options={METHODS} />
-        {controls.method === 'custom' && <Num label="Custom rate per day" w={60} ed value={controls.customRate} onChange={v => d.setControls({ customRate: v })} />}</div>
+      <div className="grp"><span className="gl">Rate<Info text={CONTROL_INFO.method} label="About Rate" /></span>
+        <Seg dark label="Rate method" value={controls.method} onChange={m => d.setControls({ method: m, mult: m === 'custom' ? (controls.mult ?? 1) : controls.mult })} options={METHODS} />
+        {controls.method === 'custom' && <Num label="Multiple of Forecast" w={60} ed value={controls.mult ?? 1} onChange={v => d.setControls({ mult: v })} />}</div>
       <div className="grp"><span className="gl">Window</span>
         <span className={isBest ? undefined : 'dp-seg-dis'} title={isBest ? undefined : 'The window only applies when the rate is Best'}>
           <Seg label="Best window" value={c.window} onChange={w => d.setRateChoice(p => ({ ...p, window: w }))} options={[7, 15, 30].map(w => [w, `${w}d`])} dark={isBest} /></span></div>
       <span className="sep" />
-      <div className="grp"><span className="gl">Cover<Info text={CONTROL_INFO.doi} /></span>
+      <div className="grp"><span className="gl">Cover<Info text={CONTROL_INFO.doi} label="About Cover" /></span>
         <Seg label="Days of cover" value={controls.doiRule === 'auto' ? 'auto' : String(controls.fixedDoi)} onChange={v => d.setControls(v === 'auto' ? { doiRule: 'auto' } : { doiRule: 'fixed', fixedDoi: Number(v) })} options={[['auto', 'Auto'], ['60', '60 d'], ['90', '90 d']]} /></div>
-      <div className="grp"><span className="gl">Safety<Info text={CONTROL_INFO.safety} /></span>
+      <div className="grp"><span className="gl">Safety<Info text={CONTROL_INFO.safety} label="About Safety" /></span>
         <Seg label="Safety rule" value={controls.safetyRule} onChange={v => d.setControls({ safetyRule: v })} options={[['statistical', 'By class'], ['fixed', 'Fixed']]} />
         {controls.safetyRule === 'fixed' && <Num label="Safety days" w={50} ed value={controls.fixedSafetyDays} onChange={v => d.setControls({ fixedSafetyDays: v ?? 14 })} />}</div>
       <label className="ex"><input type="checkbox" aria-label="Exclude sale days" checked={!!c.excludeSale} onChange={e => { const v = e.target.checked; d.setRateChoice(p => ({ ...p, excludeSale: v })) }} />Exclude sale days</label>

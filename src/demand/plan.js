@@ -10,7 +10,7 @@ export const daysBetween = (a, b) => Math.round((Date.parse(toDateStr(b)) - Date
 // ── controls ──
 export function defaultControls() {
   return {
-    method: 'forecast', customRate: null, bw: 30, xs: false,
+    method: 'forecast', customRate: null, mult: 1, bw: 30, xs: false,   // r30: mult = the global "× Forecast" multiplier (method 'custom'); customRate stays for per-SKU typed rates
     doiRule: 'auto', fixedDoi: 60,
     safetyRule: 'statistical', fixedSafetyDays: 14,
     review: { ...RULES.reviewDays }, floorDays: { ...RULES.floorDays }, defaultLt: { ...RULES.defaultLeadTime }, z: { ...RULES.z },
@@ -122,6 +122,56 @@ export function safetyStock({ rate, sigma, lt, abc, source, rule = 'statistical'
 // Product level = sum of the variants' max(0, stock + putaway - backlog) / sum of their planning rates (one variant's shortage is not paid for by another's stock).
 export const runOutDays = (stock, putaway, backlog, rate) => (rate > 0 ? Math.max(0, (stock || 0) + (putaway || 0) - (backlog || 0)) / rate : Infinity)
 
+// r30 (item 4): ONE gap definition, used by Planner, Critical, the expedite note, the drawer and the phone:
+//   gap = days out of stock until the NEXT stock arrives = max(0, min(first open-PO ETA, a new order placed today arrives after lt days) - days of stock).
+// etaDays = days from today to the first valid open-PO ETA (null: no PO; a PO without a date is taken to land at lt, the documented fallback); a past ETA counts as today.
+export function gapToNextStock({ runOutDays: d0, etaDays = null, lt = 0 }) {
+  if (!Number.isFinite(d0)) return 0
+  const next = Math.min(etaDays == null ? Infinity : Math.max(0, etaDays), Math.max(0, lt))
+  return Math.max(0, next - d0)
+}
+// r30 (item 1): days without stock inside the next `horizon` days when an open PO counts only from its ETA (lines: [{ etaDays, qty }]), not from now.
+// Walks the timeline: stock lasts d0 days; each PO line lands on its day (a past ETA = today) and adds qty / rate days of cover; every stretch with no cover is out of stock.
+export function outDaysWithin(horizon, { runOutDays: d0, lines = [], rate }) {
+  if (!(rate > 0) || !Number.isFinite(d0) || !(horizon > 0)) return 0
+  let t = Math.max(0, d0), out = 0
+  for (const l of [...lines].sort((a, b) => a.etaDays - b.etaDays)) {
+    const e = Math.max(0, l.etaDays)
+    if (e > t) { out += Math.max(0, Math.min(e, horizon) - Math.min(t, horizon)); t = e }
+    t += Math.max(0, l.qty) / rate
+  }
+  return out + Math.max(0, horizon - Math.min(t, horizon))
+}
+// open PO arrivals for the timeline: the counted lines with their own ETAs; when the lines do not add up to the open PO, or there are none, the whole open PO lands on the first ETA.
+export function poArrivals(sku, today, lt) {
+  const openPo = sku.openPo || 0
+  if (!(openPo > 0)) return []
+  const ls = (sku.openPoLines || []).filter(l => l.counted !== false && +l.pending > 0)
+  const tot = ls.reduce((a, l) => a + +l.pending, 0)
+  if (ls.length && Math.abs(tot - openPo) <= Math.max(1, openPo * 0.01)) return ls.map(l => ({ etaDays: l.eta ? daysBetween(today, l.eta) : Math.round(lt), qty: +l.pending }))
+  return [{ etaDays: sku.openPoEta ? daysBetween(today, sku.openPoEta) : Math.round(lt), qty: openPo }]
+}
+// r30 (item 9): counted open PO lines whose ETA is already past (still pending).
+export function poEtaPassedInfo(sku, today) {
+  const ls = (sku.openPoLines || []).filter(l => l.counted !== false && +l.pending > 0 && l.eta && String(l.eta).slice(0, 10) < today)
+  if (!ls.length) return { n: 0, units: 0, oldest: null, latest: null }
+  const etas = ls.map(l => String(l.eta).slice(0, 10)).sort()
+  return { n: ls.length, units: ls.reduce((a, l) => a + +l.pending, 0), oldest: etas[0], latest: etas[etas.length - 1] }
+}
+// r30 (item 2): a Best plan whose window started more than 90 days ago, or whose rate is above 2x Forecast, is from an old / ad-driven peak. Warning only, never a cap.
+export const BEST_OLD_DAYS = 90, BEST_HIGH_X = 2
+export function bestWarningOf(sku, rr, today) {
+  if (!rr || rr.type !== 'best') return null
+  const w = rr.window, fcR = sku?.rates?.forecast
+  const ageDays = w?.start ? daysBetween(w.start, today) : null
+  const ratio = fcR > 0 ? rr.rate / fcR : null
+  const old = ageDays != null && ageDays > BEST_OLD_DAYS, high = ratio != null && ratio > BEST_HIGH_X
+  if (!old && !high) return null
+  const bw = w ? sku?.best?.[`w${w.size}`] : null
+  const adSpend = bw && bw.start === w.start && bw.end === w.end && Number.isFinite(Number(bw.adSpend)) ? Number(bw.adSpend) : null
+  return { start: w?.start ?? null, end: w?.end ?? null, ageDays, ratio, old, high, adSpend, rate: rr.rate, forecast: fcR ?? null }
+}
+
 // r13: which open PO to expedite. Counted lines only (suspect lines are not in the open PO), earliest ETA first, then the largest pending.
 export function expeditePo(sku) {
   const ls = (sku.openPoLines || []).filter(l => l.counted !== false && +l.pending > 0 && l.po)
@@ -194,8 +244,8 @@ function compute(sku, controls, today, mk = null, summary = null) {
   const method = e.method || 'forecast'
   const pushApplied = !!mk && !mk.overridden
   // r15: ONE resolver (rateChoice.js). SKU custom > product custom total (spread by share) > legacy global custom rate.
-  const rr = resolveSkuRate(sku, { method: controls.method, window: controls.bw, excludeSale: controls.xs }, { summary, share: e.customTotal != null ? skuShare(summary, sku) : 1 },
-    { method, window: controls.bw, excludeSale: controls.xs, customRate: controls.overrides?.[sku.sku]?.customRate ?? (e.customTotal == null ? e.customRate : null), customTotal: e.customTotal })
+  const rr = resolveSkuRate(sku, { method: controls.method, window: controls.bw, excludeSale: controls.xs }, { summary, share: e.customTotal != null ? skuShare(summary, sku) : 1, mult: num(controls.mult) ?? 1 },
+    { method, window: controls.bw, excludeSale: controls.xs, customRate: controls.overrides?.[sku.sku]?.customRate ?? (e.customTotal == null ? controls.productOverrides?.[sku.product]?.customRate ?? null : null), customTotal: e.customTotal })
   const rate = rr.rate * (pushApplied ? mk.season * mk.x : 1)
   const abc = sku.abc || 'C'
   const ss = safetyStock({ rate, sigma: sku.sigma, lt, abc, source, rule: e.safetyRule, fixedDays: num(e.fixedSafetyDays) ?? 14, zTable: controls.z, floorTable: controls.floorDays, overrideDays: num(e.safetyDays), halfZ: rr.type === 'best' })
@@ -226,8 +276,11 @@ function compute(sku, controls, today, mk = null, summary = null) {
   const d0 = stockoutDays
   const etaDays = openPo > 0 && sku.openPoEta ? daysBetween(today, sku.openPoEta) : null
   const gapBefore = etaDays != null && finite(d0) ? Math.max(0, Math.min(Math.max(0, etaDays), lt) - d0) : 0
-  const gap = finite(availableDays) ? gapBefore + Math.max(0, lt - (availableDays + gapBefore)) : 0
-  const gap30 = finite(availableDays) ? Math.max(0, Math.min(lt, RULES.salesAtRiskHorizonDays) - availableDays) : 0
+  const gap = rate > 0 ? gapToNextStock({ runOutDays: d0, etaDays: openPo > 0 ? (sku.openPoEta ? etaDays : Math.round(lt)) : null, lt }) : 0   // r30: one definition (see gapToNextStock)
+  // r30: 30-day exposure: open PO counts only from its ETA (not from now); horizon = the days before a new order could land, at most 30
+  const gap30 = rate > 0 ? outDaysWithin(Math.min(lt, RULES.salesAtRiskHorizonDays), { runOutDays: d0, lines: poArrivals(sku, today, lt), rate }) : 0
+  const etaPassed = poEtaPassedInfo(sku, today)
+  const bestWarn = bestWarningOf(sku, rr, today)
   if (openPo > 0 && !sku.openPoEta) flags.push('Open PO counted without arrival date')
   // r12: stock runs out before the inbound arrives -> Critical, with the gap in days (inbound ETA - run-out date). Needs a planning rate and a valid open PO.
   // No ETA on the PO: assume it arrives at today + the SKU's lead time (documented fallback), so the SKU is not hidden from Critical.
@@ -257,6 +310,7 @@ function compute(sku, controls, today, mk = null, summary = null) {
     gapLoss: fc * gap * asp, lostInGapUnits: fc * gap, backlogDays, poSuspect, openPoSuspectQty: num(sku.openPoSuspectQty) ?? 0, poAssumed: !!sku.poAssumed, poConverted: num(sku.poConverted) ?? 0, ...leftOutInfo(sku),
     shortUntilInbound, expedite, orderArrives: addDays(today, Math.round(lt)), blockedStock: num(sku.blockedStock) ?? 0,
     inboundGapDays, inboundEtaAssumed: inboundEtaDays != null && !sku.openPoEta, inboundEtaUsed: inboundEtaDays != null ? addDays(today, inboundEtaDays) : null,
+    poEtaPassedN: etaPassed.n, poEtaPassedUnits: etaPassed.units, poEtaPassedOldest: etaPassed.oldest, bestWarning: bestWarn,
     gapBeforeInbound: gapBefore, inboundEta: openPo > 0 ? sku.openPoEta ?? null : null, gapBeforeLoss: fc * gapBefore * asp,
     costKnown: unitCost != null, costEstimate: sku.costEstimate === true, costNote: sku.costNote ?? null, sizeKnown: sku.sizeKnown ?? null,
     marketingPush: !!mk, marketingApplied: pushApplied, marketingX: mk ? mk.x : null, marketingFrom: mk ? mk.from : null, marketingOverridden: !!mk && mk.overridden,

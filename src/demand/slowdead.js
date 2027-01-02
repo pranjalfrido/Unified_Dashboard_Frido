@@ -33,7 +33,7 @@ export function slowDeadRollup(skus, { cm1Floor = RULES.cm1Floor, targetDays = R
     add(s.slowDead === 'Dead' ? totals.dead : totals.slow, units, cost)
     const handled = !!variantTriggered?.has?.(s.product)
     rows.push({
-      sku: s.sku, product: s.product, name: subName(s), category: s.category, size: s.size ?? null, colour: s.colour ?? null,
+      sku: s.sku, product: s.product, name: subName(s), skuName: s.name ?? null, category: s.category, size: s.size ?? null, colour: s.colour ?? null,
       kind: s.slowDead, units, cost, lastSale: s.lastSale ?? null, lastSaleDays: s.lastSaleDays ?? null, lastGrn: s.lastGrn ?? null, doi: s.doi ?? null, rate30: rate30Of(s),
       // r15: planning rate (the user's choice: Forecast / Now / Normal / Best window / Custom) -> days to clear. s.planRate is set by planningSummary(); without it the 30-day sales rate is used. Slow / Dead itself stays sales-based.
       rate: s.planRate != null ? s.planRate : rate30Of(s),

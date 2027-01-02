@@ -71,6 +71,11 @@ export function supplyDemandRows(list, kind, plan, skuIdx) {
 }
 // Pure helpers for the Order planner table.
 export function effQty(r, edits) { return edits?.[r.sku]?.qty != null ? edits[r.sku].qty : r.orderQty }
+// r30 (O2): ONE "Order by" for a product on Planner AND Critical: the earliest order-by date among the variants that have an order; none ordering -> null (shown as a dash).
+export function productOrderBy(rows, edits) {
+  const ord = (rows || []).filter(r => effQty(r, edits) > 0 && r.orderBy)
+  return { date: ord.map(r => r.orderBy).sort()[0] || null, overdue: ord.some(r => r.overdue) }
+}
 // r29: per-row edits for the laptop planning chip. Custom rates are already counted from the rate choice (they live in choice.custom AND in
 // controls.overrides as method 'custom'), and a reset custom rate leaves an empty {} behind: count only overrides with a real non-custom value.
 const CUSTOM_KEYS = new Set(['customRate', 'customTotal'])

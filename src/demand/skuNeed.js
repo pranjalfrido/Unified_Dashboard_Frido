@@ -12,7 +12,8 @@ const sizeShort = s => (s ? String(s).replace(/\s*mm\b/gi, '').replace(/\s*[xX×
 
 export function methodLabel(choice, method) {
   if (method === 'best') return `Best ${choice?.window ?? 30}-day`
-  if (method === 'custom') return 'Custom'
+  if (method === 'custom') return '× Forecast'
+  if (method === 'mult') return '× Forecast'
   return method ? method.charAt(0).toUpperCase() + method.slice(1) : 'Forecast'
 }
 
@@ -53,7 +54,7 @@ export function skuNeedModel(rows, edits = null, fmt = d => d) {
     const sum = work.reduce((a, w) => a + w.sign * w.v, 0)
     const round = order - sum
     if (Math.abs(round) >= 0.5) work.push({ key: 'round', label: order <= 0 ? '+ floor at 0 (already covered)' : '+ rounding / your edit', v: Math.abs(round), sign: round >= 0 ? 1 : -1 })
-    const lostNote = lost > 0 ? (hasPo ? `${fmtN(lost)} lost before the PO lands${r.expedite || r.inboundGapDays > 0 ? ' · expedite PO to cut this' : ''}` : `${fmtN(lost)} lost before a new order could arrive`) : null
+    const lostNote = lost > 0 ? (hasPo ? `${fmtN(lost)} lost before the PO lands${r.expedite || r.gapDays > 0 ? ' · expedite PO to cut this' : ''}` : `${fmtN(lost)} lost before a new order could arrive`) : null
     return {
       sku: l.sku, code: code(l.sku), colour: r.colour || null, size: sizeShort(r.size) || null, order, orderText: fmtN(order),
       need, has, pct, covered, coverText: covered ? 'covered' : `${pct}% covered`, detail, work, lostNote, lost,

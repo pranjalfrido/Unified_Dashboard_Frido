@@ -1,6 +1,7 @@
 // View 4: Supply vs demand. Supply-limited -> Supply team; demand-limited -> Marketing/Category (Normal vs Now, last ad push).
 import { useState } from 'react'
 import { supplyDemandLists } from '../index.js'
+import { fixText } from '../format.js'
 import { supplyDemandView } from '../choiceRates.js'
 import { ProductCard, CardList, useRegisterExport } from './phoneUi.jsx'
 import { Card, Table, TableSearch, ProductLink, SkelCard, Kpi, NameCell, useLazyCompute, inrShort, n0, n1 } from './kit.jsx'
@@ -20,7 +21,7 @@ export default function SupplyDemandTab({ d, phone }) {
   useRegisterExport(d, phone, 'supply', () => {
     if (!lists) return
     const idx = new Map(summary.skus.map(x => [x.sku, x])), names = new Map(d.products.map(p => [p.key, p.name]))
-    const rowsOf = (list, kind) => supplyDemandRows(list, kind, plan, idx).map(r => ({ List: kind === 'demand' ? 'Demand-limited' : kind === 'both' ? 'Both (supply)' : 'Supply-limited', SKU: r.sku, Product: names.get(r.product) || '', [`${cmp} / day`]: n1(r.target ?? r.normal), 'Now / day': n1(r.now), '₹ at risk / below Normal (30 d)': Math.round(r.lost || 0), Why: r.reason }))
+    const rowsOf = (list, kind) => supplyDemandRows(list, kind, plan, idx).map(r => ({ List: kind === 'demand' ? 'Demand-limited' : kind === 'both' ? 'Both (supply)' : 'Supply-limited', SKU: r.sku, Product: names.get(r.product) || '', 'SKU name': fixText(plan.bySku?.[r.sku]?.name || ''), [`${cmp} / day`]: n1(r.target ?? r.normal), 'Now / day': n1(r.now), '₹ at risk / below Normal (30 d)': Math.round(r.lost || 0), Why: r.reason }))
     exportCSV([...rowsOf(lists.supply, 'supply'), ...rowsOf(lists.both, 'both'), ...rowsOf(lists.demand, 'demand')], `supply_demand_${d.today}.csv`)
   })
   if (!lists) return <><SkelCard rows={6} /><SkelCard rows={6} /></>
@@ -39,7 +40,7 @@ export default function SupplyDemandTab({ d, phone }) {
     return r.oosDays90 > 0 ? `Out ${Math.round(r.oosDays90)} of ${r.knownDays90 > 0 ? Math.round(r.knownDays90) : 90} d` : (r.stock <= 0 ? 'Out of stock now' : 'Stock is low')
   }
   const whyChip = (r, kind) => <span className="dp-pill dp-why" title={r.reason} style={{ background: '#eef0ef', color: '#46514b', fontWeight: 500 }}>{whyShort(r, kind)}</span>
-  const exp = (rows, kind) => exportCSV(rows.map(r => ({ SKU: r.sku, Product: prodName.get(r.product) || '', [`${cmp} / day`]: tgt(r), 'Now / day': n1(r.now), [kind === 'supply' ? '₹ at risk (30 d)' : `₹ below ${cmp} (30 d)`]: Math.round(r.lost || 0), Why: r.reason })), `supply_demand_${kind}_${d.today}.csv`)
+  const exp = (rows, kind) => exportCSV(rows.map(r => ({ SKU: r.sku, Product: prodName.get(r.product) || '', 'SKU name': fixText(plan.bySku?.[r.sku]?.name || ''), [`${cmp} / day`]: tgt(r), 'Now / day': n1(r.now), [kind === 'supply' ? '₹ at risk (30 d)' : `₹ below ${cmp} (30 d)`]: Math.round(r.lost || 0), Why: r.reason })), `supply_demand_${kind}_${d.today}.csv`)
   const nameCell = r => <span title={r.label} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><ProductLink d={d} k={r.product}>{r.label}</ProductLink></span>
   const tgt = r => n1(r.target ?? r.normal)
   const card = (r, bad) => <ProductCard name={r.label} meta={r.reason} chip={<b className={bad ? 'dp-bad' : ''}>{inrShort(r.lost)}</b>} onOpen={() => d.openProduct(r.product)}

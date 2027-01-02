@@ -1,11 +1,12 @@
 // Flat arrays for exportCSV (src/utils.js). Session edits flow in via `edits`.
-import { fixText } from './format.js'
+import { fixText, screenProductName } from './format.js'
+import { bestWarningCell } from './bestWarning.js'
 
 const round = n => (n == null ? null : Math.round(n))
 const SRC_ORDER = { Import: 0, Domestic: 1, 'In-house': 2 }
 
 // r15: rate columns of every planning CSV: rate type used, window (7/15/30 + dates), the rate, custom yes/no.
-const RATE_LABEL = { forecast: 'Forecast', now: 'Now', normal: 'Normal', best: 'Best', custom: 'Custom' }
+const RATE_LABEL = { forecast: 'Forecast', now: 'Now', normal: 'Normal', best: 'Best', custom: 'Custom', mult: '× Forecast' }
 export function rateColumns(r) {
   const w = r.rateWindow
   return {
@@ -27,8 +28,8 @@ export function poDraftRows(rows, edits = {}) {
     if (!(qty > 0)) continue
     const cartons = r.carton > 1 ? Math.ceil(qty / r.carton) : null
     const row = {
-      Source: r.source, Vendor: r.vendor || '(no vendor)', SKU: r.sku, Product: fixText(r.name), Status: r.status, 'Order by': r.orderBy || '',
-      'Lead time (days)': r.lt, 'Carton qty': r.carton ?? '', Cartons: cartons ?? '', 'Order qty': qty, Edited: edits[r.sku]?.qty != null ? 'Yes' : '', ...rateColumns(r),
+      Source: r.source, Vendor: r.vendor || '(no vendor)', SKU: r.sku, Product: screenProductName(r), 'SKU name': fixText(r.name), Status: r.status, 'Order by': r.orderBy || '',
+      'Lead time (days)': r.lt, 'Carton qty': r.carton ?? '', Cartons: cartons ?? '', 'Order qty': qty, Edited: edits[r.sku]?.qty != null ? 'Yes' : '', ...rateColumns(r), 'Best warning': bestWarningCell(r),
     }
     out.push(row)
   }
@@ -64,7 +65,7 @@ export function priceListRows(evaluations, { withMargin = true } = {}) {
 // Never exports cost; clearance prices only with withClearance (P&L users).
 export function slowDeadRows(rollup, { withClearance = false } = {}) {
   return (rollup?.rows || []).map(r => ({
-    SKU: r.sku, Product: fixText(r.name), Kind: r.kind, Units: r.units,
+    SKU: r.sku, Product: fixText(r.name), 'SKU name': fixText(r.skuName || ''), Kind: r.kind, Units: r.units,
     'Last sale': r.lastSale || '', 'Last GRN': r.lastGrn || '', 'Current price': round(r.priceNow) ?? '',
     ...(withClearance ? { 'Clearance price': r.clearance?.price != null ? round(r.clearance.price) : '', Note: r.clearance?.note || '' } : {}),
   }))
@@ -74,11 +75,21 @@ export function slowDeadRows(rollup, { withClearance = false } = {}) {
 export const CARTON_RULE_TEXT = { master: 'Item-master carton size', cartons: 'Cartons x pack (plausible vs 12-month sales)', typed: 'Typed pieces (cartons x pack not plausible)', typedOnly: 'Typed pieces (no carton copy)', suspect: 'Left out (no plausible reading)' }
 export const CARTON_REASON_TEXT = { implausible: 'no plausible reading vs 12-month sales', overCeiling: 'more than the demand ceiling (12 months Import / 6 months other, of the higher of Normal and Forecast)', over6m: 'more than 6 months of Normal demand', overPast: 'more than the largest single past PO', noPast: 'no past PO received to check against' }
 export const ruleText = l => (l.rule === 'suspect' && l.reason && CARTON_REASON_TEXT[l.reason] ? `Left out: ${CARTON_REASON_TEXT[l.reason]}` : (CARTON_RULE_TEXT[l.rule] || l.rule))
-export function poAssumedRows(rows) {
+const etaOf = (r, po) => ((r.openPoLines || []).find(x => x.po === po) || {}).eta || ''
+const etaPassedOf = (eta, today) => !!eta && !!today && String(eta).slice(0, 10) < today
+export function poAssumedRows(rows, today = null) {
   const out = []
   for (const r of rows || []) for (const l of r.poAssumedLines || []) out.push({
-    SKU: r.sku, Product: fixText(r.name || r.product || ''), 'PO code': l.po, Status: l.status, Cartons: l.cartons ?? '', 'Pack size': l.pack ?? '', 'Typed pieces': l.typed ?? '',
+    SKU: r.sku, Product: screenProductName(r), 'SKU name': fixText(r.name || ''), 'PO code': l.po, Status: l.status, ETA: l.eta || etaOf(r, l.po) || '', 'ETA passed': etaPassedOf(l.eta || etaOf(r, l.po), today) ? 'yes' : '', Cartons: l.cartons ?? '', 'Pack size': l.pack ?? '', 'Typed pieces': l.typed ?? '',
     'Pieces used': l.pieces ?? '(left out)', 'Received (pcs)': l.received ?? 0, 'Pending counted (pcs)': l.counted ? l.pending : 0, 'Months of demand': l.monthsOfDemand ?? '', Counted: l.counted ? 'yes' : 'LEFT OUT', 'Left-out reason': l.counted ? '' : (CARTON_REASON_TEXT[l.reason] || ''), 'Rule used': ruleText(l),
   })
+  // r30 (item 9): counted open PO lines whose ETA is already past and that have no carton question: one row each, so the buyer can chase the vendor for a new date
+  for (const r of rows || []) {
+    const have = new Set((r.poAssumedLines || []).map(l => l.po))
+    for (const l of r.openPoLines || []) {
+      if (l.counted === false || !(+l.pending > 0) || have.has(l.po) || !etaPassedOf(l.eta, today)) continue
+      out.push({ SKU: r.sku, Product: screenProductName(r), 'SKU name': fixText(r.name || ''), 'PO code': l.po, Status: l.status, ETA: l.eta, 'ETA passed': 'yes', Cartons: '', 'Pack size': '', 'Typed pieces': '', 'Pieces used': l.pending, 'Received (pcs)': l.received ?? 0, 'Pending counted (pcs)': l.pending, 'Months of demand': '', Counted: 'yes', 'Left-out reason': '', 'Rule used': 'Open PO (ETA passed: ask the vendor for a new date)' })
+    }
+  }
   return out.sort((a, b) => (a.Counted === 'yes') - (b.Counted === 'yes') || String(a.SKU).localeCompare(String(b.SKU)) || String(a['PO code']).localeCompare(String(b['PO code'])))
 }

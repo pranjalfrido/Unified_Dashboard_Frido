@@ -11,7 +11,7 @@ import MarketingTag from './MarketingTag.jsx'
 import { ProductCard, StatusChip, CardList, useRegisterExport, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor, investigateRows, INVESTIGATE_TEXT } from '../investigate.js'
 import { productExpedite } from '../product.js'
-import { skuLabel, CAL_TITLE, CAL_INFO, searchFilter, productFields, skuFields } from './plannerModel.js'
+import { skuLabel, CAL_TITLE, CAL_INFO, searchFilter, productFields, skuFields, productOrderBy } from './plannerModel.js'
 
 const SRCS = ['Import', 'Domestic', 'In-house']
 const isPastOrd = (x, t) => !!x && x < t
@@ -22,12 +22,12 @@ function CalendarChart({ cal, sel, onSel }) {
   const [ref, { w, h }] = useBoxSize({ w: 900, h: 220 })
   const cols = [{ label: 'Overdue', slot: cal.overdue }, ...cal.weeks.map(x => ({ label: dateShort(x.weekStart), slot: x }))]
   const max = Math.max(1, ...cols.map(c => c.slot.count))
-  const padL = 30, padB = 22, padT = 14, bw = Math.max(14, (w - padL) / cols.length)
+  const padL = 30, padR = 8, padB = 22, padT = 14, bw = Math.max(14, (w - padL - padR) / cols.length)   // r30: padR keeps the gridlines and the last column inside the card
   const ph = Math.max(60, h - padB - padT)
   return (
     <div ref={ref} style={{ width: '100%', height: 230 }}>
-      <svg width={w} height={h} role="img" aria-label="Order-by calendar: SKUs to order each week by source">
-        {[0, 0.5, 1].map(t => <g key={t}><line x1={padL} x2={w} y1={padT + ph * (1 - t)} y2={padT + ph * (1 - t)} stroke="#e3e9e5" /><text x={padL - 6} y={padT + ph * (1 - t) + 4} fontSize="11" textAnchor="end" fill="#76807b">{Math.round(max * t)}</text></g>)}
+      <svg width={w} height={h} style={{ display: 'block', overflow: 'hidden' }} role="img" aria-label="Order-by calendar: SKUs to order each week by source">
+        {[0, 0.5, 1].map(t => <g key={t}><line x1={padL} x2={w - padR} y1={padT + ph * (1 - t)} y2={padT + ph * (1 - t)} stroke="#e3e9e5" /><text x={padL - 6} y={padT + ph * (1 - t) + 4} fontSize="11" textAnchor="end" fill="#76807b">{Math.round(max * t)}</text></g>)}
         {cols.map((c, i) => {
           let y = padT + ph
           const x = padL + i * bw + bw * 0.18, wd = bw * 0.64
@@ -154,7 +154,7 @@ export default function CriticalTab({ d, phone, marketing }) {
             { h: 'Available', w: '130px', info: COL_INFO.availability, align: 'r', render: p => availBar(p.availability) },
             { h: 'Runs out', w: '80px', info: COL_INFO.runsOut, render: p => dateShort(p.runsOutDate) },
             { h: 'Cover', w: '76px', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined} style={{ whiteSpace: 'nowrap' }}>{coverText(p)}</span> },
-            { h: 'Order by', w: '164px', info: COL_INFO.orderBy, render: p => <OrderByText date={p.worst.orderBy} today={d.today} overdue={p.worst.overdue} /> },
+            { h: 'Order by', w: '164px', info: COL_INFO.orderBy, render: p => { const ob = productOrderBy(p.rows, d.qtyEdits); return ob.date ? <OrderByText date={ob.date} today={d.today} overdue={ob.overdue} /> : <span className="dp-mut">–</span> } },
             { h: 'Gap', w: '64px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{n0(p.gapDays)} d</b> : '0') },
             { h: '₹ lost in gap', w: '104px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{inrShort(p.gapLoss)}</b> },
             { h: 'At risk 30 d', w: '92px', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },

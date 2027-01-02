@@ -58,7 +58,8 @@ describe('order maths (hand calculated)', () => {
     expect(r.daysToOrderBy).toBe(16 - 20 - 10); expect(r.orderBy).toBe(addDays(TODAY, -14)); expect(r.overdue).toBe(true)
   })
   it('sales at risk = forecast x days without stock before arrival x ASP', () => {
-    expect(r.gapDays).toBe(4); expect(r.salesAtRisk).toBe(10 * 4 * 1000); expect(r.salesAtRisk30).toBe(10 * 4 * 1000)
+    // r30: the open PO has no ETA, so it lands at the lead time (20 d): out of stock from day 11 to day 20
+    expect(r.gapDays).toBe(9); expect(r.salesAtRisk).toBe(10 * 9 * 1000); expect(r.salesAtRisk30).toBe(10 * 9 * 1000)
   })
   it('cost is null (not zero) when unit cost is missing', () => {
     const x = planSku(base({ unitCost: null }), C, TODAY)
@@ -130,7 +131,12 @@ describe('dynamic recalculation', () => {
   })
   it('best and custom methods', () => {
     expect(planAll(S, withGlobal(C, { method: 'best' }), TODAY).bySku['VAJRA-GC-BLK'].rate).toBe(9.8)
-    expect(planAll(S, withGlobal(C, { method: 'custom', customRate: 11 }), TODAY).bySku['VAJRA-GC-BLK'].rate).toBe(11)
+    // r30: the global "Custom" is "× Forecast" (default 1.0); a typed per-SKU rate still wins
+    const fcRate = planAll(S, C, TODAY).bySku['VAJRA-GC-BLK'].rate
+    expect(planAll(S, withGlobal(C, { method: 'custom' }), TODAY).bySku['VAJRA-GC-BLK'].rate).toBeCloseTo(fcRate, 9)
+    expect(planAll(S, withGlobal(C, { method: 'custom', mult: 1.5 }), TODAY).bySku['VAJRA-GC-BLK'].rate).toBeCloseTo(fcRate * 1.5, 9)
+    expect(planAll(S, withGlobal(C, { method: 'custom', mult: 1.5 }), TODAY).bySku['VAJRA-GC-BLK'].rateType).toBe('mult')
+    expect(planAll(S, withSkuOverride(withGlobal(C, { method: 'custom', mult: 1.5 }), 'VAJRA-GC-BLK', { method: 'custom', customRate: 11 }), TODAY).bySku['VAJRA-GC-BLK'].rate).toBe(11)
   })
   it('global fixed DOI replaces LT + review + safety', () => {
     const r = planAll(S, withGlobal(C, { doiRule: 'fixed', fixedDoi: 60 }), TODAY).bySku['ORT-HEEL-PROT']

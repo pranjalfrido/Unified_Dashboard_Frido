@@ -6,7 +6,7 @@ import { addDays, toDateStr, resolveUplift, usedUplift, seasonAtMonth, DEFAULT_P
 export const NO_LIFT_TEXT = "Last push didn't lift sales"
 export const PUSH_RUNNING_TEXT = 'Push running — not measured yet'
 export { NO_LIFT_X }
-import { skuLabel, fixText } from './format.js'
+import { skuLabel, fixText, screenProductName } from './format.js'
 
 export const MIN_RESPONSE_X = 1.15            // a SKU "responds to ads" when its measured uplift is at least this
 export const UPLIFT_MIN = 1, UPLIFT_MAX = 10  // allowed expected uplift in CSV / input
@@ -267,12 +267,12 @@ const q = v => { const s = safe(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"
 // CSV of the plan: no rupee, cost or margin columns.
 export function exportMarketingCsv(rows, month) {
   const key = asMonth(month)?.key || ''
-  const head = ['sku', 'product', 'month', 'base_units', 'push_units', 'push', 'ad_spend', 'uplift', 'support', 'stock_plus_inbound', 'last_push_lift', 'note']
+  const head = ['sku', 'product', 'sku_name', 'month', 'base_units', 'push_units', 'push', 'ad_spend', 'uplift', 'support', 'stock_plus_inbound', 'last_push_lift', 'note']
   const lines = [head.join(',')]
   for (const r of rows || []) {
     const lm = r.lastPush?.running ? r.lastPush.prev : r.lastPush   // r10: a running push is not measured; show the previous measured one
     const lp = lm && lm.x != null && Number.isFinite(Number(lm.x)) ? Math.round(Number(lm.x) * 100) / 100 : ''
-    lines.push([r.sku, fixText(r.productName), key, Math.round(r.baseUnits), Math.round(r.pushUnits), r.entry?.push ? 'yes' : 'no', r.entry?.adSpend ?? '', r.entry?.uplift ?? '', r.support?.status ?? '', Math.round(r.stockPlusInbound), lp, r.pushRunning ? PUSH_RUNNING_TEXT : r.noLift ? NO_LIFT_TEXT : ''].map(q).join(','))
+    lines.push([r.sku, screenProductName(r), fixText(r.productName), key, Math.round(r.baseUnits), Math.round(r.pushUnits), r.entry?.push ? 'yes' : 'no', r.entry?.adSpend ?? '', r.entry?.uplift ?? '', r.support?.status ?? '', Math.round(r.stockPlusInbound), lp, r.pushRunning ? PUSH_RUNNING_TEXT : r.noLift ? NO_LIFT_TEXT : ''].map(q).join(','))
   }
   return lines.join('\n') + '\n'
 }
