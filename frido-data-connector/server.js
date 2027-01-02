@@ -27,6 +27,7 @@ import { authorizeToolCall } from './lib/authz.js';
 import { buildContent, checkAttachments, describeAttachments, FILE_SAFETY_PROMPT } from './lib/attachments.js';
 import { checkSalesChannel } from './lib/pageAccess.js';
 import { toolsFor, noSqlBlock } from './lib/onePerm.js';
+import { stockFreshOn, staleStockBlock, staleStockText, indexFreshness } from './lib/stockFresh.js';
 import { normaliseAccess, checkEndpoint, checkPnl, checkOos, checkCn, checkRawSql, checkInventoryCost, checkProductCost, checkPurchaseCost, redactPayload, mayReadAds } from './lib/pageAccess.js';
 import { gateQuestion, accessNote } from './lib/permGate.js';
 import { guardOn, detectInMessage, BYPASS_REPLY } from './lib/bypassGuard.js';
@@ -402,7 +403,8 @@ async function executeInventoryOpportunity(user, args, chatSettings, outFiles, a
       sales: async () => { guardSql(SALES_SQL); const [rows] = await getBQ().query({ query: SALES_SQL, useLegacySql: false, maximumBytesBilled: '10000000000' }); return rows; },
       firstSales: async () => queryRows('SELECT product_code, sku_first_sales_date FROM item_master'),
     };
-    const { res, ctx, notes } = await runInventoryOpportunity(args || {}, deps, chatSettings, OPP_DEFAULTS);
+    const { res, ctx, notes, stale } = await runInventoryOpportunity(args || {}, deps, chatSettings, OPP_DEFAULTS);
+    if (stale) return { ok: true, text: staleStockText(stale), skus: new Map(), sql: 'inventory_opportunity (stock data stale: not run)' };
     let text, attached = false;
     if (args?.mode === 'plan') text = asMarkdown ? planMarkdown(res, ctx, notes) : planText(res, ctx);
     else {
@@ -1157,6 +1159,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
         grid: () => currentGrid(),
         fetchAds: async () => { const f = (await withDeadline(fetchEndpoint('ads-data', {}), 6000))?.data; return f?.ads?.adsDailyByCategory ? { rows: f.ads.adsDailyByCategory } : null; },
         catalog: cat,
+        ...(stockFreshOn() ? { stockFresh: async () => { const f = indexFreshness((await getSnapshot())?.inventory); return f.stale ? f : null; } } : {}),
       });
       // P&L / returns / logistics / tickets series (NAVAI_ANALYST_DATA=1 only): the pages' own reads, each behind its tab check
       if (analystDataOn()) Object.assign(providers, makeMoreProviders({
@@ -1566,6 +1569,10 @@ async function handleChatCore(req, res, inject = null, audit = null) {
       const userTexts = agentFixesOn() && loopMessages.length === 1 && messages.length > 1 ? [lastUserMsg] : messages.filter(m => m.role === 'user').map(m => String(m.content ?? m.text ?? '')).slice(-4);
       const { blocks: systemBlocks, kb } = buildSystemBlocks(userTexts);
       { const ns = noSqlBlock(user); if (ns) { systemBlocks.push(ns); T.count('no_sql_tools'); } }   // NAVAI_ONE_PERM: non-admin, no run_command
+      if (stockFreshOn()) {   // NAVAI_STOCK_FRESH: stock data older than 3 h -> the agent quotes no stock number and does not reason from stock
+        const sb = staleStockBlock((await getSnapshot().catch(() => null))?.inventory, { canSeeStock: checkEndpoint(user, 'inv-data-7d', {}).ok });
+        if (sb) { systemBlocks.push(sb); T.count('stale_stock_note'); }
+      }
       T.mark('knowledge');
       T.set('topics', kb.topics.join(','));
       T.set('model', model);

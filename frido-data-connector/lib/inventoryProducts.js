@@ -15,7 +15,8 @@
 // go back to the agent to ask which one. A product question never falls back to the company total.
 import { buildCatalog, matchProducts, tokens } from './productMatch.js';
 import { indianInt } from './format.js';
-import { inventoryDataTime, istTime } from './dates.js';
+import { inventoryDataTime, istTime, nowInstant } from './dates.js';
+import { staleOf, indexFreshness, staleStockText } from './stockFresh.js';
 
 export const MAX_MATCHES = 15, SKU_ROWS = 25;
 const BANDS = { critical: 2, low: 15, sufficient: 45 };
@@ -59,7 +60,8 @@ export function buildInventoryIndex(data) {
   }
   // the 7-day sales window behind every avg sale (it moves one day each morning; 21 Dec 2026: FR-OPC-M1 went 173 → 315/day when
   // 13–19 Dec became 14–20 Dec, and two answers an hour apart looked inconsistent)
-  return { asOf: data.lastSnapshotUpdated || data.asOf || null, time: inventoryDataTime(data), win: windowText(data.avgSaleWindow), rows };
+  return { asOf: data.lastSnapshotUpdated || data.asOf || null, time: inventoryDataTime(data), win: windowText(data.avgSaleWindow), rows,
+    ...(data.stockFreshness ? { stockFreshness: data.stockFreshness } : {}) };
 }
 
 // ── aggregation (page rules) ─────────────────────────────────────────────────
@@ -131,6 +133,9 @@ export function inventoryAnswer(idx, question, opts = {}) {
   const q = String(question || '');
   if (!idx?.rows?.length) return { ok: false, product: false, reason: 'no inventory index' };
   if (!isInventoryQuestion(q)) return { ok: false, product: false, reason: 'not an inventory question' };
+  // NAVAI_STOCK_FRESH: stock data older than 3 h (its own latest load) -> the stale line, no stock number (lib/stockFresh.js)
+  const st = staleOf(indexFreshness(idx, opts.now ?? nowInstant()));
+  if (st) return { ok: true, kind: 'stale', text: staleStockText(st), stale: true };
   const loc = locationOf(q);
   const cat = catalogOf(idx, opts.names);
   // size / colour words are SKU words, never product words ("black L" must not widen the product match)
@@ -336,6 +341,8 @@ function skuText(idx, r, loc) {
 // The agent tool: product names and / or SKU codes → the same answer text (all of them, product totals + SKU rows).
 export function inventoryProductsTool(idx, input = {}, opts = {}) {
   if (!idx?.rows?.length) return `${INSTRUCTION} the stock file could not be read right now; say the product stock is not available and try again shortly.`;
+  const st = staleOf(indexFreshness(idx, opts.now ?? nowInstant()));
+  if (st) return `${INSTRUCTION} ${staleStockText(st)}`;
   const names = [...(input.products || []), ...(input.skus || [])].map(String).filter(Boolean);
   // item E2: "critical low stock", "low SKUs", "out of stock items" passed as a product name = no product named →
   // the company-wide Critical / Low list (the same answer as the fast lane), never a question back
@@ -468,6 +475,8 @@ function coverDays(q) {
 export function transferAnswer(idx, question, opts = {}) {
   const q = String(question || '');
   if (!idx?.rows?.length || !isTransferQuestion(q)) return { ok: false, reason: 'not a transfer question' };
+  const st = staleOf(indexFreshness(idx, opts.now ?? nowInstant()));
+  if (st) return { ok: true, kind: 'stale', text: staleStockText(st), stale: true };
   const dest = transferDest(q), from = locAfter(q, 'from');
   const { days, given } = coverDays(q);
   const words = stripLocations(q).replace(/\d+\s*(?:-\s*)?(?:days?|weeks?|months?)\b/gi, ' ').replace(TRANSFER_WORDS, ' ').replace(SC_WORDS, ' ');

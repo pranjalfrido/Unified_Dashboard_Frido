@@ -13,6 +13,7 @@ import { getGrid, refreshGrid, GRID_MAX_BYTES, setGridRunner, gridRunner, curren
 import { getSnapshot } from './snapshotLive.js';
 import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInventoryAsk, isTransferQuestion, transferAnswer } from './inventoryProducts.js';
 import { maxAgeHours } from './snapshot.js';
+import { staleOf, indexFreshness, staleStockText, staleStockWa } from './stockFresh.js';
 import { cachedSkuNames } from './productMatch.js';
 
 // Daily sales grid (lib/salesGrid.js): the server configures the BigQuery runner once at start-up (configureSalesGrid) and the
@@ -71,7 +72,9 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     // Transfer quantity (21 Dec 2026): need = days × destination avg sale − destination stock, computed here (no model call).
     if (snap.inventory && isTransferQuestion(text)) {
       const fresh = (now.getTime() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d');
-      const tr = fresh ? transferAnswer(snap.inventory, text, { names: cachedSkuNames() }) : { ok: false, reason: 'stale stock file' };
+      // NAVAI_STOCK_FRESH: stale stock data (older than 3 h by its own load time) is answered with the stale line, not declined
+      const st = staleOf(indexFreshness(snap.inventory, now));
+      const tr = st || fresh ? transferAnswer(snap.inventory, text, { names: cachedSkuNames(), now }) : { ok: false, reason: 'stale stock file' };
       if (tr.ok) {
         if (!checkEndpoint(user, 'inv-data-7d', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
         T?.set('fast_lane', `answered: ${tr.kind}`);
@@ -86,7 +89,8 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     const invQ = ask?.text || (isInventoryQuestion(text) ? text : null);
     if (snap.inventory && invQ) {
       const fresh = (now.getTime() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d');
-      const inv = fresh ? inventoryAnswer(snap.inventory, invQ, { names: cachedSkuNames() }) : { ok: false, product: true, reason: 'stale stock file' };
+      const st = staleOf(indexFreshness(snap.inventory, now));
+      const inv = st || fresh ? inventoryAnswer(snap.inventory, invQ, { names: cachedSkuNames(), now }) : { ok: false, product: true, reason: 'stale stock file' };
       if (inv.ok) {
         if (!checkEndpoint(user, 'inv-data-7d', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
         T?.set('fast_lane', `answered: inventory ${inv.kind}${ask?.followUp ? ' (follow-up)' : ''}`);
@@ -121,6 +125,15 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
       if (r.ok) a = fastAnswer(snap, r.canonical, { now });
     }
     T?.set('fast_lane', a.ok ? 'answered' : a.reason);
+    // NAVAI_STOCK_FRESH: an Inventory Health metric (DOI, critical / low SKUs, dead stock) declined because the stock file is stale
+    if (!a.ok && /^stale: inv-data-/.test(a.reason || '')) {
+      const st = staleOf(indexFreshness(snap.inventory || { asOf: snap.sources?.['inv-data-7d']?.asOf }, now));
+      if (st) {
+        if (!checkEndpoint(user, 'inv-data-7d', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access', routed }; }
+        T?.set('fast_lane', 'answered: inventory stale');
+        return { text: staleStockText(st), waText: staleStockWa(st), meta: { metric: 'inventory_stale', scope: 'company', key: 'inventory_stale', source: 'inv-data-7d', asOf: st.since, routed } };
+      }
+    }
     if (!a.ok) return { declined: a.reason, routed };
     const [endpoint, args] = accessFor(a.metric);
     if (!checkEndpoint(user, endpoint, args).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access', routed }; }

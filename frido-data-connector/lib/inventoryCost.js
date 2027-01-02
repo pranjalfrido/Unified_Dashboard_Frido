@@ -11,6 +11,7 @@
 import { groupProducts, totalsOf, statusFor, hasStock, byValue, cogsRateLabel } from './inventoryCostGroup.js';
 import { formatTsv, indianInt, formatRupees } from './format.js';
 import { inventoryDataTime } from './dates.js';
+import { staleOf, fileFreshness, staleStockText } from './stockFresh.js';
 
 const pad = n => String(n).padStart(2, '0');
 const monthStart = (y, m) => `${y}-${pad(m)}-01`;
@@ -160,6 +161,9 @@ export async function runInventoryCost(args, deps, now = Date.now()) {
   const body = { startMonth: monthStart(back.getUTCFullYear(), back.getUTCMonth() + 1), endMonth: monthStart(y, m) };
   const [file, cogsResp] = await Promise.all([deps.invFile('inv-data-7d'), deps.cogsMonthly(body)]);
   const cogs = buildCogs(cogsResp?.rows);
+  // NAVAI_STOCK_FRESH: stock older than 3 h by its own load time -> no valuation of stale stock
+  const st = staleOf(fileFreshness(file, now));
+  if (st) return { text: staleStockText(st), rows: [], cogs, stale: true };
   const rows = regularRows(file).map(s => valueRow(s, cogs));
   return { text: buildInventoryCostText({ rows, cogs, asOf: file ? inventoryDataTime(file) : null, window: `${file?.avgSaleWindowDays || 7} days`, args }), rows, cogs };
 }

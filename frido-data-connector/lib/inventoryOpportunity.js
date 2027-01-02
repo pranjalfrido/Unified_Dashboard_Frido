@@ -10,6 +10,7 @@
 import { regularRows, valueRow, buildCogs } from './inventoryCost.js';
 import { formatTsv, indianInt, formatRupees } from './format.js';
 import { inventoryDataTime } from './dates.js';
+import { staleOf, fileFreshness } from './stockFresh.js';
 
 // Selling price and 60/90-day units: one BigQuery query on the consumer-channel sales table (every channel in it is B2C: Shopify, Amazon,
 // Flipkart, Myntra, Blinkit ... offline/EBO stores), the dashboard's MasterSKU, same exclusions as the Gross Revenue formula.
@@ -346,6 +347,9 @@ export async function runInventoryOpportunity(args, deps, chatSettings, defaults
     Promise.all(want.map(d => deps.invFile(`inv-data-${d}d`))), deps.cogsMonthly(body), deps.sales(), deps.firstSales(),
   ]);
   const files = Object.fromEntries(want.map((d, i) => [d, fileList[i]]));
+  // NAVAI_STOCK_FRESH: stock older than 3 h by its own load time -> the caller answers the stale line (no plan, no Excel)
+  const st = staleOf(fileFreshness(files[7] || files[30], now));
+  if (st) return { stale: st, notes: [] };
   const cogs = buildCogs(cogsResp?.rows);
   const sales = new Map();
   for (const r of salesRows) {

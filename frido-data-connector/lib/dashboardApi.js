@@ -6,6 +6,7 @@
 // a hit moves the entry to the back of the queue, and identical requests in flight share one download.
 import { formatValueByName, formatTsv, indianInt, formatRupees } from './format.js';
 import { istTime, inventoryDataTime, istDates } from './dates.js';
+import { staleOf, fileFreshness, staleStockNote } from './stockFresh.js';
 import { logisticsScope, logisticsMetricsText } from './logisticsMetrics.js';
 import { salesMetricsText, customerMetricsText } from './pageMetrics.js';
 import { getGrid, byScope, gridRunner, GRID_START } from './salesGrid.js';
@@ -333,6 +334,11 @@ export async function runDashboardApi(args = {}, seen, opts = {}) {
   const data = typeof opts.redact === 'function' ? opts.redact(endpoint, got.data) : got.data;
   let head = `dashboard_api ${endpoint} (${ENDPOINTS[endpoint]}) · params ${JSON.stringify(params)}${cached ? ` · cached${ageMin ? ` (fetched ${ageMin} min ago)` : ''}` : ''}
 ${verificationLine(endpoint, args)}`;
+  // NAVAI_STOCK_FRESH: a stock file whose own latest load is older than 3 h is given to the model without its numbers
+  if (/^inv-data-|^inventory(-oos)?$/.test(endpoint) && data) {
+    const st = staleOf(fileFreshness(data));
+    if (st) return { text: `${head}\n${staleStockNote(st)}`, staleStock: true };
+  }
   head += pageMetricsBlock(endpoint, data, lscope, params, seen);
   // one inventory data time (the stock snapshot, IST); the raw UTC asOf / lastSnapshotUpdated strings are not quoted
   if (/^inv-data-|^inventory$/.test(endpoint) && data) head += `\nDATA TIME: stock snapshot ${inventoryDataTime(data)} — quote only this time for inventory, never asOf or lastSnapshotUpdated.`;

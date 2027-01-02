@@ -12,7 +12,9 @@ import { scopeOfRow } from '../salesGrid.js';
 const num = v => Number(v?.value ?? v) || 0;
 const str = v => String(v?.value ?? v ?? '');
 
-export function makeProviders({ run, grid, fetchAds, catalog } = {}) {
+// stockFresh (NAVAI_STOCK_FRESH): async () => the stock data's freshness (lib/stockFresh.js); when stale, the stock history
+// after its last good load is left out (those days were rebuilt from a dead feed and read as stock-outs).
+export function makeProviders({ run, grid, fetchAds, catalog, stockFresh } = {}) {
   const skusOf = items => {
     const out = [];
     for (const it of items || []) {
@@ -45,6 +47,11 @@ export function makeProviders({ run, grid, fetchAds, catalog } = {}) {
       if (!skus.length) throw new Error('no SKUs for this product');
       if (!run) throw new Error('no query runner');
       const rows = (await run(stockSql({ start, end, skus }))).map(r => ({ d: str(r.d), sku: str(r.master_sku), rtd: num(r.rtd) }));
+      const f = stockFresh ? await stockFresh().catch(() => null) : null;
+      if (f?.stale && f.since) {
+        const lastGood = new Date(Date.parse(f.since) + 5.5 * 3600e3).toISOString().slice(0, 10);   // IST day of the last good load
+        return { rows: rows.filter(r => r.d <= lastGood), source: `Inventory history (stock data stale since ${f.time}: days after ${lastGood} left out)` };
+      }
       return { rows, source: 'Inventory history' };
     },
   };
