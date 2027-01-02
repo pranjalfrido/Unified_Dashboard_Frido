@@ -327,6 +327,17 @@ export const DP_CSS = `
 .dp:not(.phone) .dp-chk.left{color:#a8382c!important;background:#fdf0ee!important;border-color:#f0cdc8}
 .dp:not(.phone) .dp-nm2 .dp-mut{margin-left:0!important}
 .dp:not(.phone) .dp-act .dp-bad,.dp:not(.phone) .dp-nm3 .dp-bad{font-weight:600}
+/* r28: Notes column (short grey words + a small dot; only an expedite is red) and the quiet "Add" / "Expedite" text link */
+.dp:not(.phone) .dp-notes{display:flex;flex-wrap:wrap;gap:1px 10px;align-items:center;font-size:12px;color:#4a544f;line-height:1.35;white-space:normal;min-width:0}
+.dp:not(.phone) .dp-note{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;white-space:nowrap}
+.dp:not(.phone) .dp-note i{width:6px;height:6px;border-radius:50%;background:#aab2ae;flex-shrink:0}
+.dp:not(.phone) .dp-note.amber i{background:#d39a2e}
+.dp:not(.phone) .dp-note.red{color:var(--bad)}.dp:not(.phone) .dp-note.red i{background:var(--bad)}
+.dp:not(.phone) .dp-note u{text-decoration:none;border-bottom:1px dotted #aab2ae}
+.dp:not(.phone) button.dp-note{cursor:pointer}
+.dp:not(.phone) .dp-notemore{color:#858f8a;font-size:11.5px;cursor:help}
+.dp:not(.phone) .dp-addlink{background:none;border:0;padding:0;font:inherit;font-size:12.5px;font-weight:600;color:var(--g);cursor:pointer}
+.dp:not(.phone) .dp-addlink:hover{text-decoration:underline}
 /* H. KPI values: red only for alerts; amber / green values become ink */
 .dp:not(.phone) .dp-kpi.warn .v,.dp:not(.phone) .dp-kpi.good .v{color:var(--tx)}
 /* H. Summary: the health matrix keeps red / amber / green for critical / watch / healthy only; the other tiles are neutral, the "why" bars are one green + greys */
@@ -477,6 +488,21 @@ export function PoBadge({ qty }) {
 // r22: shown ONLY when at least one live PO line of the SKU was left out (no plausible reading / over the ceiling / over the largest past PO). Accepted carton conversions get no chip, just a note on the product page.
 export function PoAssumedBadge() {
   return <span className="dp-chk left" title="PO line left out - check" data-testid="po-assumed" style={{ color: '#b3261e', background: '#fde8e6', borderColor: '#f2b8b5' }}>PO line left out — check<Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /></span>
+}
+// r28: the Notes column cell (laptop). notes = buildNotes(...) from ../notes.js. Only the expedite is red; PO check (amber dot) opens the product when clicked. Hover = full text.
+export function NotesCell({ notes, onOpen }) {
+  if (!notes || !notes.list.length) return <span className="dp-notes" />
+  return (
+    <span className="dp-notes" data-testid="dp-notes">
+      {notes.shown.map(n => {
+        const inner = <><i aria-hidden="true" /><u>{n.label}</u></>
+        return n.action && onOpen
+          ? <button key={n.id} type="button" className={`dp-note ${n.tone}`} data-testid={n.testid} data-note={n.id} title={n.title} aria-label={n.title} onClick={e => { e.stopPropagation(); onOpen() }}>{inner}</button>
+          : <span key={n.id} className={`dp-note ${n.tone}`} data-testid={n.testid} data-note={n.id} title={n.title} aria-label={n.title}>{inner}</span>
+      })}
+      {notes.more > 0 && <span className="dp-notemore" title={notes.moreTitle} data-testid="dp-notemore">+{notes.more}</span>}
+    </span>
+  )
 }
 // Search box in a table's own header (top-right of the card; top of the list on phone). Shows "N of M" while filtering.
 export function TableSearch({ value, onChange, shown, total, label = 'Search table', placeholder = 'Search SKU, product, category', small = false }) {
