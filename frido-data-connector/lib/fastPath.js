@@ -15,7 +15,9 @@ import { inventoryAnswer, isInventoryQuestion, mayBeInventoryChat, resolveInvent
 import { maxAgeHours } from './snapshot.js';
 import { cachedSkuNames } from './productMatch.js';
 import { agent2On } from './agent2.js';
+import { bareChannelOf, bareChannelCard } from './agent2Cards.js';
 import { returnReasonAnswer } from './agent2Returns.js';
+import { mayReadAds } from './pageAccess.js';
 
 // Daily sales grid (lib/salesGrid.js): the server configures the BigQuery runner once at start-up (configureSalesGrid) and the
 // grid loads in the background; tests never configure it, so no test can run a live query. A question that needs the grid
@@ -77,6 +79,20 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     const snap = await loadSnapshot();
     T?.mark('fast_snapshot');
     if (!snap) return null;
+    // cause 2 (NAVAI_AGENT2): a bare channel question as the chat's first message ("Amazon?") → yesterday / MTD / last month card
+    const userTurns = (messages || []).filter(m => m?.role === 'user').length;
+    const bare = agent2On() && userTurns <= 1 ? bareChannelOf(text) : null;
+    if (bare) {
+      const see = w => (w === 'sales' ? checkEndpoint(user, 'bq', {}).ok && checkEndpoint(user, 'bq', { paths: [bare] }).ok
+        : w === 'cm2' ? checkEndpoint(user, 'pnl-data', {}).ok : w === 'roas' ? mayReadAds(user) : false);
+      if (!see('sales')) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }
+      const card = bareChannelCard(snap, bare, { now, grid: currentGrid(), canSee: see });
+      if (card.ok) {
+        T?.set('fast_lane', `answered: bare channel card (${bare})`);
+        return { text: card.text, waText: card.waText, meta: { metric: 'channel_glance_card', scope: bare, key: `channel_glance|${bare}`, source: 'pnl-data', asOf: null } };
+      }
+      T?.set('fast_lane', `bare channel: ${card.reason}`);
+    }
     // Product / SKU / warehouse stock (item 15): answered from the snapshot's per-SKU index. A product inventory question the
     // lane cannot answer (several unrelated matches, a size that fits 0 or 2+ SKUs) goes to the agent; it never gets the company total.
     // Transfer quantity (21 Dec 2026): need = days × destination avg sale − destination stock, computed here (no model call).
