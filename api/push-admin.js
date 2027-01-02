@@ -143,7 +143,7 @@ export default async function handler(req, res) {
     const invData = await loadJson('inv-data.json', req)
     if (!alertsData || !invData) return res.status(200).json({ alerts: [], error: 'Alert data not available' })
 
-    const alerts = computePhase1StaticAlerts(alertsData, invData?.summary)
+    const alerts = computePhase1StaticAlerts(alertsData, invData?.summary, invData)
     const generatedAt = alertsData?.generatedAt || null
     const ageMinutes = generatedAt ? Math.round((Date.now() - new Date(generatedAt)) / 60000) : null
 

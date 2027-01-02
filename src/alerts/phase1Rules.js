@@ -12,19 +12,23 @@
 
 import { ALERT_RULES } from '../config/metricTargets.js'
 import { INVENTORY_HEALTH_KEYS } from '../permissionTree.js'
+import { staleStockAlert } from '../inventory/stockFreshness.js'
 
 // alertsData = parsed alerts-data.json  (logistics + returns + zeroOrders blocks)
 // invSummary = invSnapshotData?.summary  (criticalLowCount)
 // Returns array of alert objects with { type, title, body, key, requiredPermission, nav, category }
 // category is one of: 'logistics' | 'sales_returns' | 'inventory'
-export function computePhase1StaticAlerts(alertsData, invSummary) {
+export function computePhase1StaticAlerts(alertsData, invSummary, invMeta = null, now = Date.now()) {
   const alerts = []
+  // invMeta = the inventory file (lastSnapshotUpdated / stockFreshness): stale stock data -> a 'stale since' alert, no stockout alert
+  const staleAlert = staleStockAlert(invMeta, INVENTORY_HEALTH_KEYS, now)
+  if (staleAlert) alerts.push(staleAlert)
   const logCache = alertsData?.logistics || null
   const retCache = alertsData?.returns || null
 
   // #2 Fleet-wide stockout risk
   const criticalLowCount = invSummary?.criticalLowCount || 0
-  if (criticalLowCount > ALERT_RULES.fleetStockoutSkus) {
+  if (!staleAlert && criticalLowCount > ALERT_RULES.fleetStockoutSkus) {
     alerts.push({ type: 'amber', title: `${criticalLowCount} SKUs at stockout risk`, body: `Critical + Low stock count above ${ALERT_RULES.fleetStockoutSkus} SKUs.`, key: 'fleetStockout', requiredPermission: INVENTORY_HEALTH_KEYS, nav: { page: 'inventory', sub: 'health' }, category: 'inventory' })
   }
 

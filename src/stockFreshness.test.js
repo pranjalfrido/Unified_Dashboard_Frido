@@ -12,6 +12,9 @@ import { stockFreshness, stockFreshnessFlag, staleStockMessage, feedDecision, is
 import StaleStockBanner from './inventory/StaleStockBanner.jsx'
 import { dailySelect } from '../scripts/inventory-daily-snapshot.mjs'
 import { planCommit } from '../scripts/commit-data-cache.mjs'
+import { computePhase1StaticAlerts } from './alerts/phase1Rules.js'
+import { computeCombinedAlerts } from './utils.js'
+import { vi } from 'vitest'
 
 // the real outage: last Unicommerce batch 31 Dec 15:44:53 UTC; stock collapsed at the 2 Jan 05:18 UTC build
 const LAST = '2026-12-31T15:44:53.000Z'
@@ -93,5 +96,33 @@ describe('Inventory page banner', () => {
     const html = renderToStaticMarkup(createElement(StaleStockBanner, { lastLoad: LAST, now: COLLAPSE }))
     expect(html).toContain('role="alert"')
     expect(html).toContain('Inventory data is stale since 31 Dec 21:14 IST')
+  })
+})
+
+describe('alerts and briefs: stale stock replaces the stockout alerts', () => {
+  const invStale = { lastSnapshotUpdated: LAST, summary: { criticalLowCount: 900 }, skus: [{ sku: 'A', stockStatus: 'Out of Stock' }] }
+  it('push briefs (phase 1): stale -> one "stale since" alert, no fleet stockout', () => {
+    const a = computePhase1StaticAlerts({}, invStale.summary, invStale, COLLAPSE)
+    expect(a.map(x => x.key)).toEqual(['invFeedStale'])
+    expect(a[0]).toMatchObject({ category: 'inventory', title: 'Inventory data is stale' })
+    expect(a[0].body).toMatch(/stale since 31 Dec 21:14 IST/)
+  })
+  it('push briefs (phase 1): fresh -> the fleet stockout alert as before; no metadata -> as before', () => {
+    expect(computePhase1StaticAlerts({}, invStale.summary, invStale, HEALTHY).map(x => x.key)).toEqual(['fleetStockout'])
+    expect(computePhase1StaticAlerts({}, invStale.summary).map(x => x.key)).toEqual(['fleetStockout'])
+  })
+  it('the bell: stale -> stale alert for inventory users, no top-20 / fleet stockout alerts', () => {
+    vi.useFakeTimers(); vi.setSystemTime(COLLAPSE)
+    try {
+      const data = { skuRows: [{ sku: 'A', rev: 100 }] }
+      const keys = computeCombinedAlerts(data, null, invStale, [], { is_admin: false }).map(x => x.key)
+      expect(keys).toContain('invFeedStale')
+      expect(keys).not.toContain('fleetStockout')
+      expect(keys).not.toContain('top20Stockout')
+      vi.setSystemTime(HEALTHY)
+      const fresh = computeCombinedAlerts(data, null, invStale, [], { is_admin: false }).map(x => x.key)
+      expect(fresh).not.toContain('invFeedStale')
+      expect(fresh).toContain('fleetStockout')
+    } finally { vi.useRealTimers() }
   })
 })

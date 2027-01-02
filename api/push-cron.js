@@ -125,7 +125,16 @@ export async function runSend(slot, dryRun = false, req = null) {
   const invSummary = alertsData?.inventory?.summary || alertsData?.summary || null
 
   // Phase 1 static alerts (from alerts-data.json)
-  const phase1Alerts = computePhase1StaticAlerts(alertsData, invSummary)
+  // Stock data freshness for the brief: data-status.json (a few KB) has the inventory file's stock load time + flag.
+  let invMeta = null
+  try {
+    const st = await readStatic('data-status.json', req)
+    const inv = st?.files?.['inv-data-7d.json'] || {}
+    invMeta = { lastSnapshotUpdated: inv.lastSnapshotUpdated || null, stockFreshness: st?.flags?.inventoryStock || null }
+  } catch (err) {
+    console.error('push-cron: data-status load failed (no stock-freshness line):', err.message)
+  }
+  const phase1Alerts = computePhase1StaticAlerts(alertsData, invSummary, invMeta)
 
   // ── 2. Get active subscriptions + prefs + permissions ─────────────────────
   const { data: subs } = await admin
