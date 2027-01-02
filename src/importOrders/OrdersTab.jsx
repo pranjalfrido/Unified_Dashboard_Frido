@@ -9,7 +9,8 @@ import { exportRows, exportTable, dmy } from "./files.js";
 import BulkSearch from "./BulkSearch.jsx";
 import { Chip } from "./Chip.jsx";
 import { SkuBadge } from "./SkuStatus.jsx";
-import { C, ghostBtn, primaryBtn, banner, th, fmtNum, input } from "./ui.js";
+import { C, ghostBtn, primaryBtn, banner, th, fmtNum, input, wrap } from "./ui.js";
+import TableBox from "./TableBox.jsx";
 
 const FILTERS = [["", "All PIs"], ["open", "Open and on hold"], ["sku_alerts", "SKU alerts"], ["draft", "Drafts"]];
 const SKU_TEXT = { missing: "Not in SKU master", blank: "SKU not assigned", found: "Found", unknown: "SKU check not available" };
@@ -96,44 +97,43 @@ export default function OrdersTab({ flash, refreshKey, onEditPi, onNewPi, onCopy
       )}
       {data?.not_found?.length > 0 && <div style={banner("warn")}>Not found: {data.not_found.join(", ")}</div>}
 
-      <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, overflow: "auto", maxHeight: "calc(var(--app-h, 100vh) - 270px)", background: C.card }}>
-        <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
+      <TableBox>
+        <table data-no-stk style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
           <thead><tr>
-            {["", "PI Number", "Supplier", "State", "Products", "Ordered", "Shipped", "Pending", "Value ($)", "Payment", "Ready by", "SKU alerts", ""].map((h, i) => (
-              <th key={i} style={th(["Products", "Ordered", "Shipped", "Pending", "Value ($)"].includes(h) ? "right" : "left")}>{h}</th>
+            {["", "PI Number", "Supplier", "State", "Ordered", "Shipped", "Pending", "Value ($)", "Payment", "Ready by", "SKU alerts", ""].map((h, i) => (
+              <th key={i} style={th(["Ordered", "Shipped", "Pending", "Value ($)"].includes(h) ? "right" : "left")}>{h}</th>
             ))}
           </tr></thead>
           <tbody>
-            {data && !rows.length && <tr><td colSpan={13} style={{ padding: 20, color: C.t3 }}>No PIs{filter || q || list ? " match" : " yet. Add one with New PI or Upload Excel"}.</td></tr>}
+            {data && !rows.length && <tr><td colSpan={12} style={{ padding: 20, color: C.t3 }}>No PIs{filter || q || list ? " match" : " yet. Add one with New PI or Upload Excel"}.</td></tr>}
             {rows.map((p) => {
               const isOpen = open.has(p.id);
-              const td = { padding: "8px 12px", borderBottom: "1px solid #F0ECE3", whiteSpace: "nowrap", cursor: "pointer", background: isOpen ? "#F7FAF8" : C.card };
+              const td = { padding: "8px 8px", borderBottom: "1px solid #F0ECE3", whiteSpace: "nowrap", cursor: "pointer", background: isOpen ? "#F7FAF8" : C.card };
               const num = { ...td, textAlign: "right", fontFamily: "monospace" };
               return (
                 <Fragment key={p.id}>
                   <tr onClick={() => toggle(p.id)}>
                     <td style={{ ...td, width: 22, color: C.t3 }}>{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</td>
-                    <td style={{ ...td, fontFamily: "monospace", fontWeight: 600 }}>{p.pi_number}</td>
-                    <td style={{ ...td, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis" }} title={p.supplier_name}>{p.supplier_name}</td>
+                    <td style={{ ...td, fontFamily: "monospace", fontWeight: 600 }}>{p.pi_number}<div style={{ fontFamily: "inherit", fontWeight: 400, fontSize: 11, color: C.t3 }}>{p.products} product{Number(p.products) === 1 ? "" : "s"}</div></td>
+                    <td style={{ ...td, ...wrap, minWidth: 130 }}>{p.supplier_name}</td>
                     <td style={td}><Chip value={p.state} /></td>
-                    <td style={num}>{p.products}</td>
                     <td style={num}>{fmtNum(p.ordered)}</td>
                     <td style={num}>{fmtNum(p.shipped)}</td>
-                    <td style={num}>{fmtNum(p.pending)}{Number(p.closed_short) > 0 && <div style={{ fontSize: 10.5, color: C.t3 }}>closed short {fmtNum(p.closed_short)}</div>}</td>
+                    <td style={num}>{fmtNum(p.pending)}{Number(p.closed_short) > 0 && <div style={{ fontSize: 10.5, color: C.t3, whiteSpace: "normal" }}>closed short {fmtNum(p.closed_short)}</div>}</td>
                     <td style={num}>{fmtNum(p.value)}</td>
-                    <td style={td}>{p.payment_status ?? ""}</td>
+                    <td style={{ ...td, ...wrap, minWidth: 90 }}>{p.payment_status ?? ""}</td>
                     <td style={td}>{dmy(p.ready_by)}</td>
-                    <td style={td}>{p.sku_alerts > 0 && <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "#FEF2F2", color: "#991B1B", border: "1px solid #FCA5A5" }}>{p.sku_alerts} SKU{p.sku_alerts === 1 ? "" : "s"} to fix</span>}</td>
+                    <td style={td}>{p.sku_alerts > 0 && <span title="Products with a SKU not in the SKU master or no SKU" style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "#FEF2F2", color: "#991B1B", border: "1px solid #FCA5A5" }}>{p.sku_alerts} to fix</span>}</td>
                     <td style={{ ...td, cursor: "default" }} onClick={(e) => e.stopPropagation()}>
                       <span style={{ display: "inline-flex", gap: 4 }}>
-                        <button title="Edit PI" aria-label={`Edit PI ${p.pi_number}`} style={{ ...ghostBtn, padding: "3px 8px" }} onClick={() => onEditPi(p.id)}><Pencil size={12} /> Edit</button>
-                        {["Open", "Hold"].includes(p.state) && <button title="Create shipment" aria-label={`Create shipment for ${p.pi_number}`} style={{ ...ghostBtn, padding: "3px 8px" }} onClick={() => onCreateShipment([p.pi_number])}><Ship size={12} /></button>}
-                        <button title="Copy as new PI" aria-label={`Copy ${p.pi_number} as new PI`} style={{ ...ghostBtn, padding: "3px 8px" }} onClick={() => onCopyPi(p.id)}><Copy size={12} /></button>
+                        <button title="Edit PI" aria-label={`Edit PI ${p.pi_number}`} style={{ ...ghostBtn, padding: "4px 7px" }} onClick={() => onEditPi(p.id)}><Pencil size={12} /></button>
+                        {["Open", "Hold"].includes(p.state) && <button title="Create shipment" aria-label={`Create shipment for ${p.pi_number}`} style={{ ...ghostBtn, padding: "4px 7px" }} onClick={() => onCreateShipment([p.pi_number])}><Ship size={12} /></button>}
+                        <button title="Copy as new PI" aria-label={`Copy ${p.pi_number} as new PI`} style={{ ...ghostBtn, padding: "4px 7px" }} onClick={() => onCopyPi(p.id)}><Copy size={12} /></button>
                       </span>
                     </td>
                   </tr>
                   {isOpen && (
-                    <tr><td colSpan={13} style={{ padding: "4px 12px 12px 40px", borderBottom: `1px solid ${C.border}`, background: "#F7FAF8" }}>
+                    <tr><td colSpan={12} style={{ padding: "4px 12px 12px 40px", borderBottom: `1px solid ${C.border}`, background: "#F7FAF8" }}>
                       <ProductTable pi={p} />
                     </td></tr>
                   )}
@@ -142,7 +142,7 @@ export default function OrdersTab({ flash, refreshKey, onEditPi, onNewPi, onCopy
             })}
           </tbody>
         </table>
-      </div>
+      </TableBox>
       {data && rows.length < Number(data.total) && (
         <button style={{ ...ghostBtn, marginTop: 8 }} onClick={() => setLimit((l) => l + 300)}>Show more ({(Number(data.total) - rows.length).toLocaleString("en-IN")} left)</button>
       )}
@@ -154,7 +154,7 @@ export default function OrdersTab({ flash, refreshKey, onEditPi, onNewPi, onCopy
 function ProductTable({ pi }) {
   const heads = ["SKU", "SKU check", "Product", "Ordered", "Shipped", "Pending", "Rate ($)", "Ready by", "Priority", "Shipments"];
   return (
-    <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
+    <table data-no-stk style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
       <thead><tr>{heads.map((h) => <th key={h} style={{ textAlign: ["Ordered", "Shipped", "Pending", "Rate ($)"].includes(h) ? "right" : "left", padding: "6px 8px", color: C.t3, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.4, borderBottom: `1px solid ${C.border}` }}>{h}</th>)}</tr></thead>
       <tbody>
         {pi.lines.map((l) => {
@@ -164,14 +164,14 @@ function ProductTable({ pi }) {
             <tr key={l.id}>
               <td style={{ ...td, fontFamily: "monospace" }}>{l.sku ?? "—"}</td>
               <td style={td}><SkuBadge status={l.sku_status} /></td>
-              <td style={td}>{l.product_description}</td>
+              <td style={{ ...td, ...wrap }}>{l.product_description}</td>
               <td style={num}>{l.order_qty == null ? "—" : fmtNum(l.order_qty)}</td>
               <td style={num}>{fmtNum(l.shipped_qty)}</td>
               <td style={num}>{l.pending_qty == null ? "—" : fmtNum(l.pending_qty)}{Number(l.closed_short_qty) > 0 && <span style={{ color: C.t3 }}> (closed short {fmtNum(l.closed_short_qty)})</span>}</td>
               <td style={num}>{fmtNum(l.rate_usd, 4)}</td>
               <td style={td}>{dmy(l.ready_by)}</td>
               <td style={td}>{l.priority === "Important" ? "Important" : ""}</td>
-              <td style={{ ...td, fontFamily: "monospace", fontSize: 11.5 }}>{(l.shipment_ids || []).join(", ")}</td>
+              <td style={{ ...td, ...wrap, fontFamily: "monospace", fontSize: 11.5 }}>{(l.shipment_ids || []).join(", ")}</td>
             </tr>
           );
         })}
