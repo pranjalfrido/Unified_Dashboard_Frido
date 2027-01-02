@@ -47,20 +47,22 @@ const SUPABASE_STUBS = `
 // extraSkus: more SKUs for the SKU master (the real-file tests load every SKU in the files).
 // The migrated database is built once per SKU list and each test gets a clone (starting PGlite is slow).
 const templates = new Map();
-async function build(extraSkus) {
+export const MIGRATIONS = ["001_import_orders_schema.sql", "002_import_orders_engine.sql", "003_import_orders_reads.sql", "005_import_orders_pi.sql"];
+export const applyMigration = (db, f) => db.exec(sql(`scripts/sql/import-orders/${f}`));
+
+// before005: stop before 005 (to test moving the data of the earlier version)
+async function build(extraSkus, before005) {
   const db = new PGlite();
   await db.exec(SUPABASE_STUBS);
   if (extraSkus.length) {
     await db.query("INSERT INTO public.item_master (product_code, name) SELECT x, x FROM unnest($1::text[]) x", [extraSkus]);
   }
-  for (const f of ["001_import_orders_schema.sql", "002_import_orders_engine.sql", "003_import_orders_reads.sql"]) {
-    await db.exec(sql(`scripts/sql/import-orders/${f}`));
-  }
+  for (const f of MIGRATIONS.filter((m) => !(before005 && m.startsWith("005")))) await applyMigration(db, f);
   return db;
 }
-export async function freshDb({ extraSkus = [] } = {}) {
-  const key = extraSkus.join(",");
-  if (!templates.has(key)) templates.set(key, build(extraSkus));
+export async function freshDb({ extraSkus = [], before005 = false } = {}) {
+  const key = extraSkus.join(",") + (before005 ? "|before005" : "");
+  if (!templates.has(key)) templates.set(key, build(extraSkus, before005));
   return (await templates.get(key)).clone();
 }
 
@@ -97,6 +99,14 @@ export const call = {
   tracker: fn("import_orders_tracker", ["date"]),
   needsLinking: fn("import_orders_needs_linking", []),
   legacyCheck: fn("import_orders_legacy_check", []),
+  savePi: fn("import_orders_save_pi", ["jsonb"]),
+  piDetail: fn("import_orders_pi_detail", ["uuid"]),
+  piHistory: fn("import_orders_pi_history", ["uuid"]),
+  pis: fn("import_orders_pis", ["text", "text[]", "text", "int"]),
+  shipmentList: fn("import_orders_shipments", ["text", "text[]", "int"]),
+  piLines: fn("import_orders_pi_lines", ["text[]"]),
+  piTracker: fn("import_orders_pi_tracker", []),
+  skuMaster: fn("import_orders_sku_master", []),
 };
 
 export async function fails(promise) {

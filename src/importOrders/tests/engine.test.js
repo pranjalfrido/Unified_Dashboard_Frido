@@ -2,13 +2,11 @@
 // Supabase). One test per check in section 12 of the brief, plus the save rules they depend on.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { freshDb, call, as, fails, USERS } from "./pgHarness.js";
-import { orderTotals } from "../tracker.js";
 
 // PGlite is slow to start on some machines: the first test builds the database.
 vi.setConfig({ testTimeout: 120000, hookTimeout: 180000 });
 
 const U = USERS.importer;
-const TODAY = "2026-12-30";
 const ord = (o) => ({ pi_number: "PI-100", supplier_order_no: "5", order_date: "2026-11-02", supplier_name: "Ningbo Comfort Co", sku: "FR-3DEM-B1",
   product_description: "Memory foam cushion black", order_qty: "500", uom: "NOS", rate_usd: "2.4", inco_term: "FOB", ...o });
 const shp = (o) => ({ shipment_id: "FSH-1", supplier_name: "Ningbo Comfort Co", link_pi_number: "PI-100", sku: "FR-3DEM-B1", dispatched_qty: "200", uom: "NOS",
@@ -134,10 +132,11 @@ describe("section 12 checks", () => {
     const r = (await orderRow(db, "FR-3DEM-B1"))[0];
     expect(Number(r.shipped_qty)).toBe(350);
     expect(Number(r.pending_qty)).toBe(150);
-    const tr = await call.tracker(db, U, TODAY);
-    const b1 = tr.rows.filter((x) => x.sku === "FR-3DEM-B1");
-    expect(b1.map((x) => x.kind).sort()).toEqual(["pending", "shipment", "shipment"]);
-    expect(orderTotals(b1)).toMatchObject({ lines: 1, ordered: 500, shipped: 350, pending: 150 });
+    // The PI list and the tracker count the product once
+    const p = (await call.pis(db, U, null, ["PI-100"], null, 10)).rows[0];
+    expect([Number(p.ordered), Number(p.shipped), Number(p.pending)]).toEqual([800, 350, 450]);
+    const b1 = (await call.piTracker(db, U)).rows.filter((x) => x.sku === "FR-3DEM-B1");
+    expect(b1.map((x) => [Number(x.ordered), Number(x.shipped), Number(x.pending), x.status, x.shipments])).toEqual([[500, 350, 150, "Part shipped", "FSH-1, FSH-2"]]);
   });
 
   it("BOE and arrival date entered once show on every line and every order inside the shipment", async () => {
@@ -318,10 +317,10 @@ describe("section 12 checks", () => {
     await call.piAction(db, U, ["PI-100"], "payment", { payment_status: "Advance Paid", advance_amount_usd: 500, advance_payment_date: "2026-11-10" });
     expect((await orderRow(db, "PI-100"))[0]).toMatchObject({ payment_status: "Advance Paid" });
     await call.piAction(db, U, ["pi-100"], "hold", {});
-    expect((await orderRow(db, "PI-100")).every((r) => r.line_state === "Hold")).toBe(true);
+    expect((await orderRow(db, "PI-100")).every((r) => r.state === "Hold")).toBe(true);
     await call.piAction(db, U, ["PI-100"], "close", {});
     const closed = await orderRow(db, "PI-100");
-    expect(closed.every((r) => r.line_state === "Closed" && Number(r.pending_qty) === 0)).toBe(true);
+    expect(closed.every((r) => r.state === "Closed" && Number(r.pending_qty) === 0)).toBe(true);
     expect(await call.nextShipmentId(db, U)).toBe(`FSH${istYY()}001`); // FSH + year (India time) + running number
     await call.shipments(db, U, [shp({ line: 2, shipment_id: "FSH26041", link_pi_number: "PI-200", sku: "FR-TNP-CB1", supplier_name: "Shenzhen Rest Ltd" })], { source: "grid" });
     expect(await call.nextShipmentId(db, U)).toBe("FSH26042");

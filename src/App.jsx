@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple, ChartLineUp } from '@phosphor-icons/react'
+import { SquaresFour, ChartBar, TrendUp, PlayCircle, Cube, Truck, Users, FileText, Receipt, Coins, Path, ShoppingCart, Package, Tray, Bell, Calculator, EnvelopeSimple, ChartLineUp, Boat } from '@phosphor-icons/react'
 import NavAIIcon from './ask/NavAIIcon.jsx'
 import FeedbackProvider from './feedback/FeedbackProvider.jsx'
 import { useFeedback } from './feedback/feedbackCtx.js'
@@ -46,6 +46,7 @@ import CustomerSupportPage, { ExportMenu as CsExportMenu } from './CustomerSuppo
 import AgentActivityPage from './AgentActivityPage.jsx'
 import UsageAnalyticsPage from './UsageAnalyticsPage.jsx'
 import PurchaseLedgerPage from './PurchaseLedgerPage.jsx'
+import ImportOrdersPage from './importOrders/ImportOrdersPage.jsx'
 import PackagingBomPage from './PackagingBomPage.jsx'
 import CourierAllocationPage from './CourierAllocationPage.jsx'
 import { publishPhoneHeaderExtras } from './shell/phoneHeaderExtras.js'
@@ -68,7 +69,8 @@ import { monthsLabel } from './responsive/monthRange.js'
 import { usePnlTool, runPnlToolReset } from './pnl/pnlToolStore.js'
 import D2CReturnAnalysisTab from './sales/D2CReturnAnalysisTab.jsx'
 import HourlyLink from './sales/d2c/hourly/HourlyLink.jsx'
-import { HourlyDatePill, HourlyVs, HourlyStatus } from './sales/d2c/hourly/HourlyHeaderControls.jsx'
+import { HourlyDatePill, HourlyVs, HourlyPhoneHeader } from './sales/d2c/hourly/HourlyHeaderControls.jsx'
+import { reloadHourly, exportHourly, askHourly, canAskHourly } from './sales/d2c/hourly/hourlyModel.js'
 import { HOURLY_NAV } from './sales/d2c/hourly/hourlyModel.js'
 import AskFridoPage from './ask/AskFridoPage.jsx'
 import { useIsMobile, useBreakpoint } from './responsive/useBreakpoint.js'
@@ -121,11 +123,12 @@ import { PERF_CSS } from './logistics/perfV2/perfCss.js'
 import { PC_V2_CSS } from './pnl/pcV2/pcV2Css.js'
 import { PNL_V2_CSS } from './pnl/desktop/PnLFrameV2.jsx'
 import { buildNavModel } from './shell/navModel.js'
+import { canOpenDemand } from './demand/ui/marketingLink.js'
 import { pathForNav } from './shell/navPaths.js'
 import { useSalesPrev } from './overview/desktop/useSalesPrev.js'
 import ScrollTabs from './sales/desktop/ScrollTabs.jsx'
 import FilterDrawer from './shell/FilterDrawer.jsx'
-import { chipsFor, useInlineFlyout } from './shell/filterKit.js'
+import { chipsFor, useInlineFlyout, useFlyoutPosition } from './shell/filterKit.js'
 import SearchableSelect from './shell/SearchableSelect.jsx'
 import AdsDesktopV2 from './ads/desktop/AdsDesktopV2.jsx'
 import { breakevenOf, PNL_ID, ADS_V2_TABS, AD_CHANNELS, channelTableRows } from './ads/desktop/adsV2Data.js'
@@ -174,6 +177,7 @@ import { rsTotal, rsUnit } from './responsive/phoneMoney.js'
 import { useSalesParity, applyParity, flowCard, dailyNetTile } from './sales/salesParityMobile.js'
 import TopStatesMobile from './overview/TopStatesMobile.jsx'
 import MobilePageHeader from './responsive/MobilePageHeader.jsx'
+import { INTL_SUB_TABS, intlSubId, setIntlSub, useIntlPlatform } from './sales/international/intlPlatform.js'
 import ActionMenu from './responsive/ActionMenu.jsx'
 import BottomSheet from './responsive/BottomSheet.jsx'
 import MixBar from './responsive/MixBar.jsx'
@@ -191,6 +195,7 @@ import { seriesFor, buildDailyByChannel, computeAdsRules, OVERALL_CHANNELS, TOTA
 import { adsOrders, tabBreakeven, channelBreakevens, overallBeByProd, beLine, credView, pctChange as adsPctChange } from './ads/adsParityMobile.js'
 import { SalesFilterButton } from './sales/SalesFilters.jsx'
 import { InvFilterButton } from './inventory/mobile/InvFilters.jsx'
+import { warehouseName } from './inventory/desktop/incoming/posModel.js'
 import { invStripItems, invRemoveFilter, invClearFilters } from './inventory/mobile/invFilterState.js'
 import { invCaption } from './inventory/mobile/invCaption.js'
 import LogPerfFilterButton from './logistics/mobile/LogPerfFilters.jsx'
@@ -3740,10 +3745,11 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
             ...(hasHealth ? [{ id: 'health', label: 'Health & Overview' }] : []),
             ...(hasSales ? [{ id: 'sales', label: 'Sales & Allocation' }] : []),
             ...(hasInward ? [{ id: 'inward', label: 'Inward' }] : []),
-            ...(hasInward ? [{ id: 'incoming', label: 'Incoming (open POs)' }] : []),
+            ...(hasInward ? [{ id: 'incoming', label: 'POs' }] : []),
+            ...(hasDemandAccess(allowedTabs) ? [{ id: 'demand', label: 'Demand planning' }] : []),
           ]
           const hasBothInv = subTabs.length > 1
-          const defaultInvTab = hasHealth ? 'health' : hasSales ? 'sales' : 'inward'
+          const defaultInvTab = hasHealth ? 'health' : hasSales ? 'sales' : hasInward ? 'inward' : 'demand'
           return (
             <Fragment key="inventory">
             <div onClick={() => { setPage('inventory'); setInvTab(defaultInvTab) }}
@@ -3967,7 +3973,7 @@ if (i.id === 'pnl') return hasPnlAccess(allowedTabs) || !!canProductCost // Chan
 // "All pages") and a launcher with every other page. Only pages this user may open are passed in,
 // with the same rules as the Sidebar (main pages) and as the pages themselves (tools).
 const NAV_ICONS = { overview: SquaresFour, sales: ChartBar, pnl: TrendUp, inventory: Cube, logistics: Truck, customer: Users, ads: PlayCircle, documents: FileText, ask: NavAIIcon, feedback: Tray,
-  notifications: Bell, cogs: Coins, 'courier-allocation': Path, 'cn-received': Receipt, 'logistics-ledger': Receipt, 'logistics-cn': Receipt, 'purchase-ledger': ShoppingCart, 'packaging-bom': Package, 'usage-analytics': ChartLineUp }
+  notifications: Bell, cogs: Coins, 'courier-allocation': Path, 'cn-received': Receipt, 'logistics-ledger': Receipt, 'logistics-cn': Receipt, 'purchase-ledger': ShoppingCart, 'import-orders': Boat, 'packaging-bom': Package, 'usage-analytics': ChartLineUp }
 function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, theme, setTheme, onSignOut, canProductCost }) {
   const fbk = useFeedback()
   const can = id => {
@@ -3985,6 +3991,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
     if (id === 'logistics-ledger') return hasDocSubAccess(allowedTabs, 'logistics-ledger')
     if (id === 'logistics-cn') return hasDocSubAccess(allowedTabs, 'logistics-cn')
     if (id === 'purchase-ledger') return hasDocSubAccess(allowedTabs, 'purchase-ledger')
+    if (id === 'import-orders') return hasDocSubAccess(allowedTabs, 'import-orders')
     if (id === 'packaging-bom') return hasDocSubAccess(allowedTabs, 'packaging-bom')
     if (id === 'documents') return hasDocsAccess(allowedTabs)
     return allowedTabs.includes(id)
@@ -4000,7 +4007,7 @@ function BottomNav({ page, setPage, setInvTab, allowedTabs, profile, userId, the
     if (id === 'inventory') {
       const hasHealth = !allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')
       const hasSales = !allowedTabs || allowedTabs.includes('inventory:sales')
-      if (setInvTab) return setInvTab(hasHealth ? 'health' : hasSales ? 'sales' : 'inward') // navigates to inventory + that sub-tab
+      if (setInvTab) return setInvTab(hasHealth ? 'health' : hasSales ? 'sales' : hasDemandAccess(allowedTabs) && !hasInwardAccess(allowedTabs) ? 'demand' : 'inward') // navigates to inventory + that sub-tab
     }
     setPage(id)
   }
@@ -4796,7 +4803,7 @@ function MobileInvFilterPanel({ invTab, setInvTab, inventoryDateControl, onClose
       {/* Scrollable filter list */}
       <div style={{ flex: 1, overflowY: 'auto', paddingRight: 10, borderTop: `1px solid ${PV.border}` }}>
         {invTab === 'inward' || invTab === 'incoming' ? (
-          <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>No filters for {invTab === 'incoming' ? 'Incoming' : 'Inward'}</div>
+          <div style={{ padding: 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>No filters for {invTab === 'incoming' ? 'POs' : 'Inward'}</div>
         ) : currentSlicers.length === 0 ? (
           <div style={{ padding: isPhoneShell() ? 12 : 24, fontSize: 13, color: PV.sub, textAlign: 'center' }}>{isPhoneShell() ? <MListLoading rows={4} label="Loading filters" /> : 'Loading…'}</div>
         ) : currentSlicers.map((slicer, si) => {
@@ -5360,8 +5367,8 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   // Live users (admins only): "Live users (N)" in the phone ⋯ menu opens this sheet.
   const [liveOpen, setLiveOpen] = useState(false)
   const liveCount = useLiveCount(isAdmin)
-  const titles = { overview: 'Overview', sales: 'Sales Analytics', pnl: 'P&L Analytics', ads: 'Ads Analytics', intelligence: 'Intelligence', logistics: 'Performance Analytics', 'logistics-cost': 'Cost Analytics', 'courier-allocation': 'Courier Allocation', 'cn-received': 'CN Received', inventory: 'Inventory, Sales & Allocation', customer: 'Customer Intelligence', 'customer-support': 'Customer Support', documents: 'Documents', cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'logistics-cn': 'Logistics Credit Notes', feedback: 'Feedback' }
-  const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward', incoming: 'Incoming' }
+  const titles = { overview: 'Overview', sales: 'Sales Analytics', pnl: 'P&L Analytics', ads: 'Ads Analytics', intelligence: 'Intelligence', logistics: 'Performance Analytics', 'logistics-cost': 'Cost Analytics', 'courier-allocation': 'Courier Allocation', 'cn-received': 'CN Received', inventory: 'Inventory, Sales & Allocation', customer: 'Customer Intelligence', 'customer-support': 'Customer Support', documents: 'Documents', cogs: 'COGS Ledger', 'logistics-ledger': 'Logistics Bill Ledger', 'logistics-cn': 'Logistics Credit Notes', 'import-orders': 'Import Orders', feedback: 'Feedback' }
+  const invTitles = { health: 'Inventory Health', sales: 'Sales & Allocation', inward: 'Inward', incoming: 'POs', demand: 'Demand planning' }
   const salesChannelLabel = TABS.find(t => t.id === salesActiveTab)?.label || 'Sales Analytics'
   const adsTitle = page === 'ads' ? (adsSelPlatform ? `${adsSelPlatform} Ads Analytics` : 'Overview') : null
   const pageTitle = page === 'inventory' ? (invTitles[invTab] || titles.inventory) : page === 'sales' ? salesChannelLabel : page === 'ads' ? adsTitle : titles[page]
@@ -5370,6 +5377,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   const bp = useBreakpoint()
   const pnlTool = usePnlTool()
   const raBasis = useRaBasis()
+  const intlPf = useIntlPlatform() // Sales › International store sub-tab (src/sales/international/intlPlatform.js)
   // Phones (≤768px and phone landscape): every page uses the shared Ivory MobilePageHeader
   // (HEADER_MOBILE_PROMPT.md): title · context, then always date · filter · ⋯ (notifications are the
   // first ⋯ item, a red dot on ⋯ while there are any), optional chips / sub-tabs / "Filtered:" strip,
@@ -5398,6 +5406,8 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
   )
   if (phone) {
     const notifications = { count: combinedAlerts.length, onOpen: () => setTimeout(() => setAlertsOpen(true), 350) }
+    const PO_STATUS_LABEL = { due30: 'Due in 30 days', later: 'Due later', arriving: 'Late, still arriving', stale: 'Late, no GRN 30d+', noeta: 'No expected date' }
+    const poWh = (k, v) => (k === 'warehouse' ? warehouseName(v) : v)
     const datePill = (f, setF, refresh, busy) => <div className="tnav-right"><DateRangePicker filters={f} setFilters={setF} onRefresh={refresh} loading={busy} /></div>
     // Admins: "Live users (N)" is the last ⋯ item on every page (not in the green header itself).
     const liveItem = isAdmin ? { id: 'live-users', label: liveCount == null ? 'Live users' : `Live users (${liveCount})`, onSelect: () => setTimeout(() => setLiveOpen(true), 350) } : null
@@ -5417,12 +5427,43 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       const hasHealth = !allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail')
       const hasSales = !allowedTabs || allowedTabs.includes('inventory:sales')
       const hasInward = hasInwardAccess(allowedTabs)
-      const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'Incoming' }].filter(Boolean)
+      const subTabs = [hasHealth && { id: 'health', label: 'Inventory Health' }, hasSales && { id: 'sales', label: 'Sales & Allocation' }, hasInward && { id: 'inward', label: 'Inward' }, hasInward && { id: 'incoming', label: 'POs' }, hasDemandAccess(allowedTabs) && { id: 'demand', label: 'Demand planning' }].filter(Boolean)
+      if (invTab === 'demand') {
+        // Inventory → Demand planning: no date or filter sheet in the header (tabs, filters and the product list live in the page).
+        // ⋯ menu: data date note, Product source radio (global filter), export this tab, how it works. Data comes from DemandPlanPage via InventoryPage (ctrl.invDemand).
+        const dm = ctrl?.invDemand
+        const M = C.m
+        const dmItems = dm ? [
+          { id: 'dm-source', render: () => (
+            <div role="radiogroup" aria-label="Product source" style={{ borderTop: `1px solid ${M.line}`, padding: '10px 0 6px' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: M.muted, paddingBottom: 4 }}>Product source</div>
+              {dm.sources.map(x => (
+                <button key={x} type="button" role="radio" aria-checked={dm.source === x} onClick={() => dm.setSource(x)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, border: 'none', background: 'none', padding: 0, fontFamily: 'var(--font)', fontSize: 14, fontWeight: dm.source === x ? 700 : 500, color: M.ink, textAlign: 'left', cursor: 'pointer' }}>
+                  <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${dm.source === x ? '#1f4d3a' : M.line}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{dm.source === x && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1f4d3a' }} />}</span>
+                  {x === 'All' ? 'All sources' : x}
+                </button>
+              ))}
+            </div>) },
+          ...(dm.onExport ? [{ id: 'dm-export', label: '⤓ Export this tab (CSV)', onSelect: dm.onExport }] : []),
+          { id: 'dm-how', label: 'ⓘ How demand planning works', onSelect: () => setTimeout(dm.onHowItWorks, 350) },
+        ] : []
+        return H({ title: 'Inventory', menu: { items: dmItems, title: 'Inventory · Demand planning',
+            note: dm?.asOfText ? <><div style={{ fontWeight: 700, color: M.ink }}>{dm.asOfText} · refreshes nightly</div><div>Stock may differ slightly from Inventory Health during the day.</div></> : 'Built nightly from sales and stock history' },
+          subTabs: subTabs.length > 1 ? subTabs : null, activeSub: 'demand', onSub: setInvTab })
+      }
       if (invTab === 'incoming') {
-        // Inventory → Incoming (open POs): no date or filter (status + search are in the page body).
+        // Inventory → POs: PO date pill (1st of month → today by default; filters by the date each PO was raised, no
+        // refetch) and a filter icon opening the POs filter sheet (source / warehouse / status), like Inward.
         const ic = ctrl?.invIncoming
+        const pf = ic?.filters || {}
+        const poStrip = [['source', 'Source'], ['warehouse', 'Warehouse'], ['status', 'Status']].filter(([k]) => pf[k]?.length)
+          .map(([k, label]) => ({ key: k, label, text: k === 'status' ? (PO_STATUS_LABEL[pf[k][0]] || pf[k][0]) : pf[k].length > 1 ? `${poWh(k, pf[k][0])} +${pf[k].length - 1}` : poWh(k, pf[k][0]) }))
         return H({ title: 'Inventory',
-          menu: { items: ctrl?.onRefresh ? [{ id: 'refresh', label: 'Refresh data', onSelect: ctrl.onRefresh }] : [], title: 'Inventory · Incoming', note: ic?.note || 'Open POs from Unicommerce · stock as on Inventory Health' },
+          date: ctrl?.filters && datePill(ctrl.filters, ctrl.setFilters, undefined, false),
+          filter: ic?.openFilters && <HeaderFilterIcon count={ic.filterCount} onClick={ic.openFilters} label="PO filters" />,
+          strip: ic?.setFilters ? { items: poStrip, onRemove: key => ic.setFilters(f => { const n = { ...f }; delete n[key]; return n }), onClear: () => ic.setFilters({}) } : undefined,
+          menu: { items: ctrl?.onRefresh ? [{ id: 'refresh', label: 'Refresh data', onSelect: ctrl.onRefresh }] : [], title: 'Inventory · POs', note: ic?.note || 'Open POs from Unicommerce · stock as on Inventory Health' },
           subTabs: subTabs.length > 1 ? subTabs : null, activeSub: 'incoming', onSub: setInvTab })
       }
       if (invTab === 'inward') {
@@ -5573,16 +5614,20 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
         : tab === 'amazon' ? [{ id: 'all', label: 'Overall' }, { id: 'sc', label: 'Seller Central' }, { id: 'vc', label: 'Vendor Central' }]
         : tab === 'offline' ? OFFLINE_SUB_OPTIONS
         : tab === 'ebo' ? EBO_SUB_OPTIONS.map(o => ({ id: o.url, label: o.label }))
+        : tab === 'international' ? INTL_SUB_TABS.map(o => ({ id: o.id, label: o.label }))
         : null
-      const activeSub = tab === 'shopify' ? (d2cActive ? d2cActive.toLowerCase() : 'overall') : tab === 'amazon' ? salesChannelView : tab === 'offline' ? salesOfflineSub : tab === 'ebo' ? eboSubOf(filters.subChannel).url : null
-      const onSub = id => { if (tab === 'shopify' || tab === 'ebo') goToSalesSub?.(id); else if (tab === 'amazon') setSalesChannelView(id); else if (tab === 'offline') setSalesOfflineSub(id) }
+      const activeSub = tab === 'shopify' ? (d2cActive ? d2cActive.toLowerCase() : 'overall') : tab === 'amazon' ? salesChannelView : tab === 'offline' ? salesOfflineSub : tab === 'ebo' ? eboSubOf(filters.subChannel).url : tab === 'international' ? intlSubId(intlPf) : null
+      const onSub = id => { if (tab === 'shopify' || tab === 'ebo') goToSalesSub?.(id); else if (tab === 'amazon') setSalesChannelView(id); else if (tab === 'offline') setSalesOfflineSub(id); else if (tab === 'international') setIntlSub(id) }
       // The sub-channel is the D2C sub-tab, not a filter, so it stays out of the "Filtered:" strip.
       const strip = { items: activeSalesFilters(filters).filter(i => i.key !== 'subChannel'), onRemove: key => setFilters(setSalesFilter(key, [])), onClear: () => setFilters(clearAllSalesFilters) }
       const date = datePill(filters, setFilters, onRefresh, loading)
       const filter = <SalesFilterButton data={salesData} filters={filters} setFilters={setFilters} activeTab={tab} subCatFirstOrderMap={subCatFirstOrderMap} />
       if (tab === 'shopify' && salesHourly) {
-        // Sales → D2C → Today's hourly sales: ‹ back to D2C; the page has its own date picker and store toggle.
-        return H({ onBack: () => goToSalesSub?.('overall'), backLabel: 'D2C', title: 'Hourly sales', sub: 'D2C · vs yesterday same time' })
+        // Sales → D2C → Hourly sales: the D2C phone header (date pill, ⋯, channel chips with D2C active); the sub-tabs pick
+        // the store. A chip opens that channel's overview (D2C → the D2C overview).
+        return <HourlyPhoneHeader H={H} chips={chips}
+          onChip={id => { setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })); navigateAction({ page: 'sales', sub: id, sub2: 'overall' }) }}
+          menuItems={[{ id: 'hr-refresh', label: 'Refresh', onSelect: reloadHourly }, { id: 'hr-export', label: 'Export CSV', onSelect: exportHourly }, ...(canAskHourly() ? [{ id: 'hr-ask', label: 'Ask NavAI about today', onSelect: askHourly }] : [])]} />
       }
       if (tab === 'shopify' && shopifyView === 'returns') {
         // Sales → D2C → Return Analysis: ‹ back to D2C, no channel chips or sub-tabs (D2C only).
@@ -5605,7 +5650,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
     }
     // Every other screen (Documents, NavAI, the internal tools …): the same header,
     // ‹ back for the tools opened from another page, a date pill where the page has a date range.
-    const back = { cogs: 'documents', 'logistics-ledger': 'documents', 'logistics-cn': 'documents', 'purchase-ledger': 'documents', 'packaging-bom': 'documents', 'courier-allocation': 'logistics-cost', 'cn-received': 'logistics-cost', notifications: 'documents' }[page]
+    const back = { cogs: 'documents', 'logistics-ledger': 'documents', 'logistics-cn': 'documents', 'purchase-ledger': 'documents', 'import-orders': 'documents', 'packaging-bom': 'documents', 'courier-allocation': 'logistics-cost', 'cn-received': 'logistics-cost', notifications: 'documents' }[page]
     const backLabels = { documents: 'Documents', 'logistics-cost': 'Logistics cost', sales: 'Sales' }
     const phoneTitles = { ...titles, ask: 'NavAI', 'purchase-ledger': 'Purchase Ledger', 'packaging-bom': 'Packaging BOM' }
     const hasDate = ['intelligence'].includes(page)
@@ -5656,7 +5701,7 @@ function Topnav({ logCostCtrl, cnCtrl, pcCtrl, allowedTabs, salesMenu, goToSales
       <LivePill isAdmin={isAdmin} />
       <FeedbackHeaderButtons />
       <AlertsBell alerts={combinedAlerts} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={userId} onNav={onAlertNav} onOpenNotifSettings={() => setPage('notifications')} />
-      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'target-plan' && page !== 'usage-analytics' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
+      {page !== 'inventory' && page !== 'cogs' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'logistics-ledger' && page !== 'import-orders' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'target-plan' && page !== 'usage-analytics' && !(page === 'pnl' && pnlActiveTab === 'product-cost') /* Product Cost Analysis has its own month range */ && (
         <div className="tnav-right">
           <div style={{ opacity: dateBlurred ? 0.35 : 1, pointerEvents: dateBlurred ? 'none' : 'auto', transition: 'opacity 0.2s', position: 'relative' }} title={dateBlurred ? 'Segments & RFM: the 12 months up to the end date (the start date is not used)' : undefined}>
             <DateRangePicker filters={filters} setFilters={setFilters}
@@ -7053,6 +7098,31 @@ const TABS = [
   { id: 'offline', label: 'Offline Sales', ch: 'offline_sales', logo: '/offline-sales.png' },
 ]
 const CHANNEL_LOGOS = Object.fromEntries(TABS.filter(t => t.logo).map(t => [t.ch, t.logo]))
+// Sales > D2C > Hourly (desktop): the same channel pill strip as the Sales page, D2C active. A pill opens that channel's Sales tab.
+// Filters do not apply to hourly sales (its store tabs pick MyFrido / Mobility); Export downloads the hourly CSV.
+function HourlyChannelStrip({ allowedTabs, onPick }) {
+  const right = (
+    <div className="rc2" style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
+      <button type="button" className="tool-btn" onClick={exportHourly}>↓ Export</button>
+      <button type="button" className="tool-btn" disabled title="Filters don't apply to hourly sales: use the store tabs below" style={{ opacity: 0.5, cursor: 'not-allowed' }}>Filters</button>
+    </div>
+  )
+  return (
+    <ScrollTabs activeKey="shopify" right={right}>
+      {TABS.map(tab => {
+        const allowed = !allowedTabs || allowedTabs.includes(SALES_KEY_MAP[tab.id])
+        return (
+          <button key={tab.id} type="button" onClick={() => { if (allowed && tab.id !== 'shopify') onPick(tab.id) }}
+            className={`stab${tab.id === 'shopify' ? ' active' : ''}`}
+            style={{ ...(tab.id === 'all' ? { fontWeight: 700, fontSize: 13 } : {}), ...(!allowed ? { opacity: 0.35, cursor: 'not-allowed' } : {}) }}>
+            {tab.logo && <img src={tab.logo} alt="" style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, objectFit: 'contain', filter: tab.id === 'cred' ? 'invert(1)' : 'none' }} />}
+            {tab.label}
+          </button>
+        )
+      })}
+    </ScrollTabs>
+  )
+}
 const OFFLINE_SUB_OPTIONS = [
   { id: 'all', label: 'Overall' },
   { id: 'b2b', label: 'B2B' },
@@ -7151,6 +7221,7 @@ function VoucherDropdown({ voucherList, selected, onChange }) {
     </div>
   )
 }
+
 
 const CHART_METRICS = [
   { id: 'rev', label: 'Gross Revenue', key: ch => ch },
@@ -16262,7 +16333,7 @@ function ChannelTab({ matrixOnly = false, data, channel, filters, setFilters, ch
   const mirror = MIRROR_MARKETS.find(m => m.channel === channel)
   if (mirror) return <FirstcryTab key={mirror.id} id={mirror.id} chName={mirror.channel} matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
   if (channel === 'Myntra') return <MyntraTab matrixOnly={matrixOnly} data={data} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-  if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" data={{ intl: { rev: data.international?.totals?.rev || 0, orders: data.international?.totals?.orders || 0 } }} /> : <InternationalPlaceholderTab />
+  if (channel === 'International') return salesMobile ? <SalesMobileView channel="international" start={rangeStart} end={rangeEnd} data={{ intl: { rev: data.international?.totals?.rev || 0, orders: data.international?.totals?.orders || 0 } }} /> : <InternationalPlaceholderTab />
   const chOrders = data.orders.filter(o => o.channel === channel)
   const chRows = data.rows.filter(r => r.Channel === channel)
   const rev = chOrders.reduce((s, o) => s + o.rev, 0)
@@ -17501,6 +17572,7 @@ function SalesPage({ desktopV2 = false, prevLoaders = null, data, filters, setFi
     const items = salesDetailReady ? opts.map(([key, label]) => ({ id: `export-${key}`, label, group: 'Export (CSV)', strong: key === 'all', onSelect: () => run(key) })) : []
     if (activeTab === 'shopify' && shopifyView === 'returns') items.unshift({ id: 'back', label: '← Back to D2C overview', onSelect: () => setShopifyView('overview') }, ...(raMenu || []))
     if (activeTab === 'shopify' && shopifyView !== 'returns') items.unshift({ id: 'hourly', label: "Today's hourly sales", group: 'View', onSelect: () => navigateAction(HOURLY_NAV) }, { id: 'returns', label: 'Return analysis', group: 'View', onSelect: openReturns })
+    if (activeTab === 'all') items.unshift({ id: 'hourly', label: "Today's D2C hourly sales", group: 'View', onSelect: () => navigateAction(HOURLY_NAV) })
     onMenu(items)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onMenu, activeTab, channelView, shopifyView, data, filters, raMenu, salesDetailReady])
@@ -21299,7 +21371,7 @@ function ScheduledEmailsPage({ onBack }) {
 }
 
 // v2 (new desktop layout): line icons like the sidebar and a three-column grid; phone / tablet / old layout keep the emoji cards.
-const DOC_LINE_ICONS = { cogs: Coins, 'logistics-ledger': Truck, 'logistics-cn': Calculator, 'purchase-ledger': Receipt, 'packaging-bom': Package, 'scheduled-emails': EnvelopeSimple, notifications: Bell }
+const DOC_LINE_ICONS = { cogs: Coins, 'logistics-ledger': Truck, 'logistics-cn': Calculator, 'purchase-ledger': Receipt, 'import-orders': Boat, 'packaging-bom': Package, 'scheduled-emails': EnvelopeSimple, notifications: Bell }
 function DocumentsPage({ setPage, isAdmin, allowedTabs, v2 = false }) {
   const docs = [
     {
@@ -21325,6 +21397,12 @@ function DocumentsPage({ setPage, isAdmin, allowedTabs, v2 = false }) {
       title: 'Purchase Ledger',
       description: 'Upload domestic, import & packaging purchase data.',
       icon: '🧾',
+    },
+    {
+      id: 'import-orders',
+      title: 'Import Orders',
+      description: 'Track import orders, shipments, BOE and inward, SKU by SKU.',
+      icon: '🚢',
     },
     {
       id: 'packaging-bom',
@@ -21377,7 +21455,7 @@ const SALES_KEYS = ['sales:all','sales:shopify','sales:ebo','sales:amazon','sale
 const ADS_KEYS = ['ads:all','ads:d2c','ads:amazon','ads:blinkit','ads:zepto','ads:instamart','ads:flipkart','ads:myntra','ads:cred']
 const PNL_KEYS = ['pnl:all','pnl:shopify','pnl:ebo','pnl:amazon','pnl:flipkart','pnl:blinkit','pnl:cred','pnl:firstcry','pnl:instamart','pnl:zepto','pnl:myntra','pnl:international','pnl:offline']
 const COST_KEYS = ['logistics:cost:all','logistics:cost:b2c','logistics:cost:b2b']
-const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:packaging-bom']
+const DOCS_KEYS = ['documents:cogs', 'documents:logistics-ledger', 'documents:logistics-cn', 'documents:purchase-ledger', 'documents:import-orders', 'documents:packaging-bom']
 const TAB_PRIORITY = ['overview', ...SALES_KEYS, ...ADS_KEYS, ...PNL_KEYS, ...PC_KEYS, 'logistics', ...COST_KEYS, 'inventory', 'inventory:detail', 'inventory:sales', 'inventory:inward', 'customer', 'customer:support', 'customer:agent-activity', 'documents', ...DOCS_KEYS]
 const permKeyToPage = {
   'logistics': 'logistics',
@@ -21386,7 +21464,7 @@ const permKeyToPage = {
   'customer:support': 'customer-support',
   'customer:agent-activity': 'agent-activity',
   'documents:cogs': 'cogs', 'documents:logistics-ledger': 'logistics-ledger', 'documents:logistics-cn': 'logistics-cn',
-  'documents:purchase-ledger': 'purchase-ledger', 'documents:packaging-bom': 'packaging-bom',
+  'documents:purchase-ledger': 'purchase-ledger', 'documents:import-orders': 'import-orders', 'documents:packaging-bom': 'packaging-bom',
   ...Object.fromEntries(SALES_KEYS.map(k => [k, 'sales'])),
   ...Object.fromEntries(ADS_KEYS.map(k => [k, 'ads'])),
   ...Object.fromEntries(PNL_KEYS.map(k => [k, 'pnl'])),
@@ -21407,7 +21485,8 @@ function hasDocSubAccess(allowedTabs, subKey) { return !allowedTabs || allowedTa
 function hasInwardAccess(allowedTabs) {
   return !allowedTabs || allowedTabs.includes('inventory:inward') || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:sales')
 }
-function hasInventoryAccess(allowedTabs) { return !allowedTabs || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:sales') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:inward') }
+function hasDemandAccess(allowedTabs) { return canOpenDemand(allowedTabs) } // inventory:demand OR inventory:demand:marketing
+function hasInventoryAccess(allowedTabs) { return !allowedTabs || canOpenDemand(allowedTabs) || allowedTabs.includes('inventory') || allowedTabs.includes('inventory:sales') || allowedTabs.includes('inventory:detail') || allowedTabs.includes('inventory:inward') }
 
 // The /api/bq filter body for the current filters - the exact rules the Dashboard's fetch effect
 // has always applied (productAge → subCategory, D2C sub-channels sharing the ShopifyIndia request, …).
@@ -21667,6 +21746,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       page === 'logistics-ledger' ? hasDocSubAccess(allowedTabs, 'logistics-ledger') :
       page === 'logistics-cn' ? hasDocSubAccess(allowedTabs, 'logistics-cn') :
       page === 'purchase-ledger' ? hasDocSubAccess(allowedTabs, 'purchase-ledger') :
+      page === 'import-orders' ? hasDocSubAccess(allowedTabs, 'import-orders') :
       page === 'packaging-bom' ? hasDocSubAccess(allowedTabs, 'packaging-bom') :
       page === 'documents' ? hasDocsAccess(allowedTabs) :
       page === 'notifications' ? !!session?.user?.id :
@@ -22677,9 +22757,9 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   // Feedback: what the person is looking at (read when the form opens) and how an admin re-opens it.
   const fbk = useFeedback()
   useEffect(() => {
-    const labels = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', logistics: 'Logistics', 'logistics-cost': 'Logistics cost', 'courier-allocation': 'Courier allocation', 'cn-received': 'CN received', inventory: 'Inventory', customer: 'Customer', 'customer-support': 'Customer support', documents: 'Documents', ask: 'NavAI', profile: 'Profile', cogs: 'COGS ledger', 'logistics-ledger': 'Logistics bill ledger', 'logistics-cn': 'Logistics credit notes', 'purchase-ledger': 'Purchase ledger', 'packaging-bom': 'Packaging BOM', feedback: 'Feedback' }
+    const labels = { overview: 'Overview', sales: 'Sales', pnl: 'P&L', ads: 'Ads', logistics: 'Logistics', 'logistics-cost': 'Logistics cost', 'courier-allocation': 'Courier allocation', 'cn-received': 'CN received', inventory: 'Inventory', customer: 'Customer', 'customer-support': 'Customer support', documents: 'Documents', ask: 'NavAI', profile: 'Profile', cogs: 'COGS ledger', 'logistics-ledger': 'Logistics bill ledger', 'logistics-cn': 'Logistics credit notes', 'purchase-ledger': 'Purchase ledger', 'import-orders': 'Import orders', 'packaging-bom': 'Packaging BOM', feedback: 'Feedback' }
     const channel = page === 'sales' ? (TABS.find(t => t.id === activeTab)?.label || activeTab)
-      : page === 'pnl' ? pnlActiveTab : page === 'ads' ? (adsSelPlatform || 'All') : page === 'inventory' ? (invTab === 'sales' ? 'Sales & Allocation' : invTab === 'inward' ? 'Inward' : invTab === 'incoming' ? 'Incoming' : 'Inventory Health') : ''
+      : page === 'pnl' ? pnlActiveTab : page === 'ads' ? (adsSelPlatform || 'All') : page === 'inventory' ? (invTab === 'sales' ? 'Sales & Allocation' : invTab === 'inward' ? 'Inward' : invTab === 'incoming' ? 'POs' : invTab === 'demand' ? 'Demand planning' : 'Inventory Health') : ''
     const extra = {}
     for (const [k, v] of Object.entries(filters)) { if (k === 'start' || k === 'end') continue; if (Array.isArray(v) ? v.length : v) extra[k] = v }
     fbk.publishView({ page: labels[page] || page, path: location.pathname, channel, subChannel: filters.subChannel || (page === 'sales' && salesSub2 !== 'overall' ? salesSub2 : ''), start: filters.start, end: filters.end, dateRange: `${filters.start} to ${filters.end}`, filters: extra })
@@ -22763,7 +22843,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
   useSidebarShortcut(newShell ? sbPrefs.toggleRail : null)
   const navGroups = !newShell ? null : buildNavModel({
     allowedTabs, canProductCost, isAdmin: !!profile?.is_admin, page: page === 'target-plan' ? 'overview' : page, invTab, pnlSub: page === 'pnl' ? pnlActiveTab : null,
-    access: { sales: hasSalesAccess, ads: hasAdsAccess, pnl: hasPnlAccess, cost: hasCostAccess, courierAlloc: hasCourierAllocAccess, docs: hasDocsAccess, inward: hasInwardAccess, inventory: hasInventoryAccess },
+    access: { sales: hasSalesAccess, ads: hasAdsAccess, pnl: hasPnlAccess, cost: hasCostAccess, courierAlloc: hasCourierAllocAccess, docs: hasDocsAccess, inward: hasInwardAccess, inventory: hasInventoryAccess, demand: hasDemandAccess },
     pnlPagesFor,
     go: { setPage, setInvTab, pnlSub: id => setPnlActiveTab(id === 'product-cost' ? 'product-cost' : defaultPnlTab) },
     defaults: { sales: defaultSalesTab, pnl: defaultPnlTab, ads: defaultAdsPlatform },
@@ -22802,8 +22882,8 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
             datePicker={page === 'customer' ? <DateRangePicker filters={filters} setFilters={setFilters} humanLabel /> : page === 'agent-activity' ? null /* as on main: no global date picker on Agent Activity */ : csRange ? <DateRangePicker filters={csRange} setFilters={setCsRange} humanLabel /> : null}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : showDesktopHeader ? (
-          <DesktopHeaderV2 title={costHeaderV2 ? (page === 'courier-allocation' ? 'Courier allocation' : page === 'cn-received' ? 'CN received' : 'Cost analytics') : pcHeaderV2 ? 'Product cost analysis' : page === 'logistics' ? 'Performance analytics' : page === 'sales' ? (salesHourly ? 'Hourly' : 'Sales') : page === 'pnl' ? 'P&L' : page === 'ads' ? 'Ads' : 'Overview'} asOf={page === 'logistics' || costHeaderV2 || salesHourly ? null : data?.asOf} prev={pcHeaderV2 || costHeaderV2 ? null : prevRange(filters.start, filters.end)} onRefresh={costHeaderV2 ? (page === 'logistics-cost' ? costDesk?.onReload : null) : pcHeaderV2 ? pcCtrl?.reload : page === 'logistics' ? logisticsFilterUI?.onRefresh : salesHourly ? null /* the hourly page has its own Refresh */ : onRefreshMain} loading={costHeaderV2 ? (page === 'logistics-cost' && !!costDesk?.loading) : pcHeaderV2 ? false : page === 'logistics' ? !!logisticsFilterUI?.loading : loading}
-            crumb={costHeaderV2 ? (page === 'logistics-cost' || page === 'courier-allocation' ? 'Logistics' : 'Logistics › Cost analytics') : pcHeaderV2 ? 'P&L' : page === 'logistics' ? 'Logistics' : salesHourly ? 'Sales · D2C' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : salesHourly ? <HourlyStatus /> : null} noDate={page === 'courier-allocation'} onBack={salesHourly ? () => goToSalesSub('overall') : null} backLabel="D2C" estimates={salesHourly ? null : page === 'sales' ? salesEstimateInfo(data, activeTab) : page === 'pnl' ? salesEstimateInfo(data, pnlActiveTab) : page === 'ads' && ['Blinkit', 'Zepto', 'Instamart'].includes(adsSelPlatform) ? { comingIn: 1, note: `${adsSelPlatform}'s ad report can arrive about a day late, so the latest day's spend may still change.` } : null} statusWarn={page === 'courier-allocation' && caWarn} status={page === 'courier-allocation' ? (caStatus || 'Courier allocation') : costHeaderV2 && page === 'logistics-cost' && costDesk?.invoicesTo ? <CostInvoicesText invoicesTo={costDesk.invoicesTo} asOf={costDesk.asOf} /> : pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={salesHourly ? <HourlyVs /> : costHeaderV2 ? (page === 'logistics-cost' ? <CostVsPrev prev={costDesk?.prev} /> : <span />) : pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
+          <DesktopHeaderV2 title={costHeaderV2 ? (page === 'courier-allocation' ? 'Courier allocation' : page === 'cn-received' ? 'CN received' : 'Cost analytics') : pcHeaderV2 ? 'Product cost analysis' : page === 'logistics' ? 'Performance analytics' : page === 'sales' ? 'Sales' : page === 'pnl' ? 'P&L' : page === 'ads' ? 'Ads' : 'Overview'} asOf={page === 'logistics' || costHeaderV2 || salesHourly ? null : data?.asOf} prev={pcHeaderV2 || costHeaderV2 ? null : prevRange(filters.start, filters.end)} onRefresh={costHeaderV2 ? (page === 'logistics-cost' ? costDesk?.onReload : null) : pcHeaderV2 ? pcCtrl?.reload : page === 'logistics' ? logisticsFilterUI?.onRefresh : salesHourly ? reloadHourly : onRefreshMain} loading={costHeaderV2 ? (page === 'logistics-cost' && !!costDesk?.loading) : pcHeaderV2 ? false : page === 'logistics' ? !!logisticsFilterUI?.loading : loading}
+            crumb={costHeaderV2 ? (page === 'logistics-cost' || page === 'courier-allocation' ? 'Logistics' : 'Logistics › Cost analytics') : pcHeaderV2 ? 'P&L' : page === 'logistics' ? 'Logistics' : null} badge={pcHeaderV2 ? <PcPreviewChip /> : null} noDate={page === 'courier-allocation'} estimates={salesHourly ? null : page === 'sales' ? salesEstimateInfo(data, activeTab) : page === 'pnl' ? salesEstimateInfo(data, pnlActiveTab) : page === 'ads' && ['Blinkit', 'Zepto', 'Instamart'].includes(adsSelPlatform) ? { comingIn: 1, note: `${adsSelPlatform}'s ad report can arrive about a day late, so the latest day's spend may still change.` } : null} statusWarn={page === 'courier-allocation' && caWarn} status={page === 'courier-allocation' ? (caStatus || 'Courier allocation') : costHeaderV2 && page === 'logistics-cost' && costDesk?.invoicesTo ? <CostInvoicesText invoicesTo={costDesk.invoicesTo} asOf={costDesk.asOf} /> : pcHeaderV2 && pcCtrl?.calculatedAt ? <PcCalcText at={pcCtrl.calculatedAt} /> : null} right={salesHourly ? <HourlyVs /> : costHeaderV2 ? (page === 'logistics-cost' ? <CostVsPrev prev={costDesk?.prev} /> : <span />) : pcHeaderV2 ? <PcCostedMonth value={pcCtrl?.value} /> : null}
             datePicker={salesHourly ? <HourlyDatePill /> : costHeaderV2 ? (page === 'logistics-cost' && costDesk?.months?.length > 0 ? <MonthRangePicker months={costDesk.months} value={costDesk.value} onApply={costDesk.onApply} title="Billing months" /> : null) : pcHeaderV2 ? (pcCtrl?.months?.length > 0 ? <MonthRangePicker months={pcCtrl.months} value={pcCtrl.value} onApply={pcCtrl.onApply} title="Purchase months" /> : null) : <DateRangePicker filters={filters} setFilters={setFilters} humanLabel />}
             bell={<AlertsBell explain alerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} targets={targetAlerts} targetsAt={targetsAt} computedAt={alertsComputedAt} userId={session?.user?.id} onNav={navAlert} onOpenNotifSettings={() => setPage('notifications')} />} />
         ) : <Topnav logCostCtrl={logCostCtrl} cnCtrl={cnCtrl} pcCtrl={pcCtrl} allowedTabs={allowedTabs} salesMenu={salesMenu} goToSalesSub={goToSalesSub} shopifyView={shopifyView} salesHourly={salesHourly} subCatFirstOrderMap={subCatFirstOrderMap} logisticsFilterUI={logisticsFilterUI} page={page} setPage={setPage} customerTab={customerTab} setCustomerTab={setCustomerTab} onCustRefresh={() => setCustRefresh(t => t + 1)} csRange={csRange} setCsRange={setCsRange} csExport={csExport} onCsRefresh={() => setCsRefresh(t => t + 1)} invTab={invTab} setInvTab={setInvTab} combinedAlerts={[...fbk.notices.map(n => ({ type: n.status === 'done' ? 'green' : 'blue', title: n.status === 'done' ? 'Your feedback was fixed' : "Your feedback: won't do", body: n.admin_reply })), ...combinedAlerts]} lFilters={lFilters} setLFilters={setLFilters} logisticsFilterOpts={logisticsFilterOpts} costFilters={costFilters} setCostFilters={setCostFilters} onRefresh={onRefreshMain} loading={loading} filters={filters} setFilters={setFilters} rawRows={rawRows} inventoryDateControl={inventoryDateControl} salesActiveTab={activeTab} setSalesActiveTab={setActiveTab} salesData={dataAny} salesChannelView={salesChannelView} setSalesChannelView={setSalesChannelView} salesOfflineSub={salesOfflineSub} setSalesOfflineSub={setSalesOfflineSub} adsSelPlatform={adsSelPlatform} setAdsSelPlatform={setAdsSelPlatform} pnlActiveTab={pnlActiveTab} setPnlActiveTab={setPnlActiveTab} pnlAmzView={pnlAmzView} setPnlAmzView={setPnlAmzView} pnlOfflineSub={pnlOfflineSub} setPnlOfflineSub={setPnlOfflineSub} pnlD2cSubCh={pnlD2cSubCh} setPnlD2cSubCh={setPnlD2cSubCh} isAdmin={!!profile?.is_admin} canProductCost={canProductCost} alertsComputedAt={alertsComputedAt} onAlertNav={navAlert} userId={session?.user?.id} targetAlerts={targetAlerts} targetsAt={targetsAt} forceAlertsOpen={alertsOpenFromSW} onForceAlertsHandled={() => setAlertsOpenFromSW(false)} />}
@@ -22822,7 +22902,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         {page === 'overview' && <OverviewFilterStrip filters={filters} setFilters={setFilters} />}
-        <LoadingOverlay loading={(loading || fetchPending) && !((newShell || !bpShell.isDesktop) && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'target-plan' && page !== 'scheduled-emails' && page !== 'notifications'} />
+        <LoadingOverlay loading={(loading || fetchPending) && !((newShell || !bpShell.isDesktop) && !data) && page !== 'inventory' && page !== 'logistics' && page !== 'logistics-cost' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'import-orders' && page !== 'logistics-cn' && page !== 'customer' && page !== 'documents' && page !== 'profile' && page !== 'feedback' && page !== 'purchase-ledger' && page !== 'packaging-bom' && page !== 'customer-support' && page !== 'agent-activity' && page !== 'ask' && page !== 'target-plan' && page !== 'scheduled-emails' && page !== 'notifications'} />
         {error && newShell && data && <div style={{ margin: '12px var(--gut, 16px) 0' }}><CardError retry={() => refetchMain(true)} detail={error} /></div>}
         {error && !bpShell.isDesktop && data && (
           <div style={{ margin: '12px 12px 0' }}>
@@ -22850,7 +22930,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           </div>
         )}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {!data && !loading && !fetchPending && !mainNotYetAsked && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && page !== 'target-plan' && page !== 'usage-analytics' && (
+          {!data && !loading && !fetchPending && !mainNotYetAsked && !error && !(newShell && page === 'agent-activity') && page !== 'logistics' && page !== 'customer-support' && page !== 'inventory' && page !== 'documents' && page !== 'cogs' && page !== 'logistics-ledger' && page !== 'import-orders' && page !== 'logistics-cn' && page !== 'logistics-cost' && page !== 'profile' && page !== 'courier-allocation' && page !== 'cn-received' && page !== 'ads' && page !== 'packaging-bom' && page !== 'ask' && page !== 'target-plan' && page !== 'usage-analytics' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
               <div style={{ width: 64, height: 64, borderRadius: 18, background: C.acl, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📊</div>
               <div style={{ textAlign: 'center' }}>
@@ -22880,11 +22960,19 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
                 : <OverviewPage targetAccess={tAccess} onOpenTargetPlan={ym => navigate(`/target-plan?month=${ym}`)} can={k => !!profile?.is_admin || hasPermission(allowedTabs, k)} sections={ovSections} accessFailed={ovAccessFailed} data={data} combinedAlerts={combinedAlerts} logisticsData={logisticsData} logisticsRangeLabel={logisticsRangeLabel} filters={filters} salesAllocData={salesAllocData} invSnapshotData={invSnapshotData} overviewCustData={overviewCustData} prevLoaders={prevLoaders} onOpenInventory={openInventoryHealth} onOpenAds={hasAdsAccess(allowedTabs) ? () => goTo('ads') : undefined} logisticsError={tileError(logisticsData, logisticsError)} onRetryLogistics={retryLogistics} custError={tileError(overviewCustData, overviewCustError)} onRetryCust={retryCust} invError={tileError(invSnapshotData, invSnapshotError)} onRetryInv={retryInv} />}
             </div>
           )}
-          {salesHourly && hasSalesAccess(allowedTabs) && (
-            <div className="page-scroll" style={{ padding: bpShell.isDesktop ? '8px 4px' : '8px 12px' }}>
+          {salesHourly && hasSalesAccess(allowedTabs) && (bpShell.isDesktop ? (
+            // Desktop: the Sales page shell (channel pills with D2C active, Filters / Export), then the page with its sub-tab row.
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+              <HourlyChannelStrip allowedTabs={allowedTabs} onPick={id => { setFilters(f => ({ ...f, subChannel: '', voucher: '', channelGroup: [], category: [], subCategory: [], sku: [], paymentType: '', productAge: '' })); goTo('sales', id, 'overall') }} />
+              <div className="page-scroll pg-strip">
+                <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading hourly sales…</div>}><D2CHourlyPage canAsk={!allowedTabs || allowedTabs.includes('ask')} /></Suspense>
+              </div>
+            </div>
+          ) : (
+            <div className="page-scroll" style={{ padding: '8px 12px' }}>
               <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: C.t3, fontSize: 13 }}>Loading hourly sales…</div>}><D2CHourlyPage canAsk={!allowedTabs || allowedTabs.includes('ask')} /></Suspense>
             </div>
-          )}
+          ))}
           {page === 'sales' && !salesHourly && data && hasSalesAccess(allowedTabs) && <SalesPage desktopV2={newShell} prevLoaders={prevLoaders} data={data} filters={filters} setFilters={setFilters} activeTab={activeTab} setActiveTab={setActiveTab} fetchData={fetchData} channelView={salesChannelView} setChannelView={setSalesChannelView} offlineSub={salesOfflineSub} setOfflineSub={setSalesOfflineSub} shopifyView={shopifyView} setShopifyView={setShopifyView} d2cSubChannelFromUrl={d2cSubChannelFromUrl} eboSubChannelFromUrl={eboSubChannelFromUrl} onD2cSubChange={goToSalesSub} allowedTabs={allowedTabs} subCatFirstOrderMap={subCatFirstOrderMap} setPage={setPage} onMenu={setSalesMenu} />}
           {page === 'pnl' && pnlActiveTab === 'product-cost' && <ProductCostPage v2={newShell} sub={urlSub2} sources={pcSources} onSub={s => goTo('pnl', 'product-cost', s)} onCtrl={setPcCtrl} />}
           {page === 'pnl' && pnlActiveTab !== 'product-cost' && data && hasPnlAccess(allowedTabs) && <PnLPage desktopV2={newShell} filtersSlot={newShell ? (() => { const pc = Object.keys(data?.catMap || {}).filter(Boolean).sort(); const sel = filters.category?.length > 0 ? filters.category : null; const psc = [...new Set(Object.keys(data?.subCatMap || {}).filter(k => !sel || sel.includes(k.split('::')[0])).map(k => k.split('::')[1]).filter(Boolean))].sort(); return (<FilterIconPopover drawer chips={[...chipsFor('Category', filters.category, v => setFilters(f => ({ ...f, category: v, subCategory: [] })), 'category'), ...chipsFor('Sub-category', filters.subCategory, v => setFilters(f => ({ ...f, subCategory: v })), 'subCategory')]} onClear={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} activeCount={(filters.category?.length || 0) + (filters.subCategory?.length || 0)}><SearchableSelect multi options={pc} value={filters.category || []} onChange={v => setFilters(f => ({ ...f, category: v, subCategory: [] }))} placeholder="All Categories" /><SearchableSelect multi options={psc} value={filters.subCategory || []} onChange={v => setFilters(f => ({ ...f, subCategory: v }))} placeholder="All Sub-categories" dropdownWidth={320} /><button onClick={() => setFilters(f => ({ ...f, category: [], subCategory: [] }))} className="fclr">✕ Clear</button></FilterIconPopover>) })() : null} data={data} filters={filters} setFilters={setFilters} activeTab={pnlActiveTab} setActiveTab={setPnlActiveTab} amzChannelView={pnlAmzView} setAmzChannelView={setPnlAmzView} offlineSub={pnlOfflineSub} setOfflineSub={setPnlOfflineSub} d2cSubCh={pnlD2cSubCh} setD2cSubCh={setPnlD2cSubCh} allowedTabs={allowedTabs} loadPeriod={loadPnlPeriod} />}
@@ -22974,6 +23062,11 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
           {page === 'purchase-ledger' && (
             <div className="page-scroll">
               <PurchaseLedgerPage onBack={() => goTo('documents')} />
+            </div>
+          )}
+          {page === 'import-orders' && (
+            <div className="page-scroll">
+              <ImportOrdersPage onBack={() => goTo('documents')} />
             </div>
           )}
           {page === 'packaging-bom' && (
