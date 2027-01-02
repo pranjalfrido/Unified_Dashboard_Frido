@@ -525,6 +525,8 @@ const EXPECT = {
   513: "null", 514: "last_week 2026-12-07..2026-12-13", 515: "null",   // 31 Dec live top-20 chat (list follow-ups re-run row 506; the follow-ups are recorded only)
   532: "mtd 2026-12-01..2026-12-14", 533: "mtd 2026-12-01..2026-12-14", 534: "compare 2026-12-01..2026-12-14 vs 2026-11-01..2026-11-14", 535: "null", 536: "null", 537: "mtd 2026-12-01..2026-12-14",   // 1 Jan 2027 agent fixes (NAVAI_AGENT_FIXES; conversations recorded by their first turn)
   538: "null", 539: "mtd 2026-12-01..2026-12-14",   // 1 Jan 2027 stock family + month start (the 1st-of-month behaviour is pinned in test-agent-fixes)
+  540: "null", 541: "null", 542: "null", 543: "null", 544: "null", 545: "null", 546: "null", 547: "null",   // demand planning + product source rows (main #270, 2 Jan 2027):
+  548: "null", 549: "null", 550: "null", 551: "null", 552: "null", 553: "null", 554: "null",   // page definitions, no period in the question
 };
 
 const rows = readCsv(path.join(here, '..', '..', 'docs', 'pulse_test_set.csv'));
