@@ -95,7 +95,6 @@ import { startTiming } from './lib/timing.js';
 import { tryFastLane, fastLaneOn, configureSalesGrid, salesGrid } from './lib/fastPath.js';
 import { followUpMetricClash } from './lib/fastLane.js';
 import { contextUserTexts } from './lib/chatContext.js';
-import { agent2On } from './lib/agent2.js';
 import { revenueDefNote, revenueLabelFix, tidyAnswer, runNaCorrection, correctionFits } from './lib/agent2Answer.js';
 import { agentFixesOn, newQuestionOnly, refusalCarry, shiftEmptyMonth, shiftNote, followUpNote, scrubInternal, allocationFollowUp, emptyMonthToDate, monthStartRewrites, monthStartNote, monthStartLead, monthStartAnswer } from './lib/agentFixes.js';
 import { wantsProductSales, productSalesAnswer, productSetFor, PS_MAX_BYTES } from './lib/productSales.js';
