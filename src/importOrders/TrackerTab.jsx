@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, Download } from "lucide-react";
 import { piTracker } from "./api.js";
 import { exportTable } from "./files.js";
-import { C, ghostBtn, th, fmtNum, input } from "./ui.js";
+import { C, ghostBtn, th, fmtNum, input, wrap } from "./ui.js";
+import TableBox from "./TableBox.jsx";
 
 const STATUSES = ["Not shipped", "Part shipped", "Fully shipped", "On hold", "Closed", "Cancelled"];
 const TONE = {
@@ -17,6 +18,8 @@ const COLS = [
   { label: "Ordered", key: "ordered", num: true }, { label: "Shipped", key: "shipped", num: true }, { label: "Pending", key: "pending", num: true },
   { label: "Shipments", key: "shipments" }, { label: "Status", key: "status" },
 ];
+// Text columns wrap (with a minimum width) so the table fits the page instead of scrolling sideways.
+const WRAP = { supplier_name: 120, product_description: 160, shipments: 90 };
 const LIMIT = 500;
 
 export default function TrackerTab({ flash, refreshKey }) {
@@ -58,15 +61,15 @@ export default function TrackerTab({ flash, refreshKey }) {
         <button style={ghostBtn} disabled={!shown.length} onClick={() => exportTable(COLS, shown, "import_orders_tracker", "xlsx", "tracker")}><Download size={13} /> Export</button>
         <span style={{ fontSize: 12, color: C.t3 }}>{rows ? `${shown.length.toLocaleString("en-IN")} products` : "Loading…"}</span>
       </div>
-      <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, overflow: "auto", maxHeight: "calc(var(--app-h, 100vh) - 260px)", background: C.card }}>
-        <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
+      <TableBox>
+        <table data-no-stk style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
           <thead><tr>{COLS.map((c) => <th key={c.key} style={th(c.num ? "right" : "left")}>{c.label}</th>)}</tr></thead>
           <tbody>
             {rows && !shown.length && <tr><td colSpan={COLS.length} style={{ padding: 20, color: C.t3 }}>Nothing here.</td></tr>}
             {shown.slice(0, limit).map((r) => (
               <tr key={r.order_line_id}>
                 {COLS.map((c) => {
-                  const td = { padding: "7px 12px", borderBottom: "1px solid #F0ECE3", whiteSpace: c.key === "product_description" ? "normal" : "nowrap", textAlign: c.num ? "right" : "left", fontFamily: c.num || c.key === "pi_number" || c.key === "sku" ? "monospace" : "inherit" };
+                  const td = { padding: "7px 8px", borderBottom: "1px solid #F0ECE3", ...(WRAP[c.key] ? { ...wrap, minWidth: WRAP[c.key] } : { whiteSpace: "nowrap" }), textAlign: c.num ? "right" : "left", fontFamily: c.num || c.key === "pi_number" || c.key === "sku" ? "monospace" : "inherit" };
                   if (c.key === "status") { const t = TONE[r.status] ?? TONE.Closed; return <td key={c.key} style={td}><span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: t.bg, color: t.fg }}>{r.status}</span></td>; }
                   return <td key={c.key} style={td}>{c.num ? (r[c.key] == null ? "—" : fmtNum(r[c.key])) : r[c.key] ?? ""}</td>;
                 })}
@@ -74,7 +77,7 @@ export default function TrackerTab({ flash, refreshKey }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
       {shown.length > limit && <button style={{ ...ghostBtn, marginTop: 8 }} onClick={() => setLimit((l) => l + LIMIT)}>Show more ({(shown.length - limit).toLocaleString("en-IN")} left)</button>}
     </div>
   );
