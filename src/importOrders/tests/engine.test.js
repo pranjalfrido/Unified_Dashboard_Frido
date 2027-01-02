@@ -318,10 +318,10 @@ describe("section 12 checks", () => {
     await call.piAction(db, U, ["PI-100"], "payment", { payment_status: "Advance Paid", advance_amount_usd: 500, advance_payment_date: "2026-11-10" });
     expect((await orderRow(db, "PI-100"))[0]).toMatchObject({ payment_status: "Advance Paid" });
     await call.piAction(db, U, ["pi-100"], "hold", {});
-    expect((await orderRow(db, "PI-100")).every((r) => r.line_state === "Hold")).toBe(true);
+    expect((await orderRow(db, "PI-100")).every((r) => r.state === "Hold")).toBe(true);
     await call.piAction(db, U, ["PI-100"], "close", {});
     const closed = await orderRow(db, "PI-100");
-    expect(closed.every((r) => r.line_state === "Closed" && Number(r.pending_qty) === 0)).toBe(true);
+    expect(closed.every((r) => r.state === "Closed" && Number(r.pending_qty) === 0)).toBe(true);
     expect(await call.nextShipmentId(db, U)).toBe(`FSH${istYY()}001`); // FSH + year (India time) + running number
     await call.shipments(db, U, [shp({ line: 2, shipment_id: "FSH26041", link_pi_number: "PI-200", sku: "FR-TNP-CB1", supplier_name: "Shenzhen Rest Ltd" })], { source: "grid" });
     expect(await call.nextShipmentId(db, U)).toBe("FSH26042");
