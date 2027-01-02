@@ -201,3 +201,92 @@ export const mean = xs => xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) /
 
 // a new turn starts only when spend so far + one dearest-turn estimate for it and for each turn still running fits the ₹ cap
 export const turnFits = (spent, dearest, running, cap) => spent + (running + 1) * dearest <= cap;
+
+// ── judge noise fixes (2 Jan 2027, cause 7 of the 00205 QA run) ──────────────────────────────────────────────────────────
+// 1. Page facts: true limits of the dashboard, so an answer that says one of them is not available is not marked
+//    false_unavailable (by the judge or the code check). Each fact quotes its source: a fact whose quote no longer matches
+//    its file is dropped (the page changed), so the judge is never told a stale limit. `answer` = how an answer mentions it.
+export const PAGE_FACTS = [
+  { fact: 'Blinkit, Instamart, Zepto and International have no return data on the Sales page (Return % shows "Not available").', source: 'knowledge/ENDPOINT_MAP.md', quote: /Blinkit, Instamart, Zepto and International have no return data/,
+    answer: /(?:blinkit|instamart|zepto|international|quick commerce)[^.\n]{0,120}\breturn|\breturn[^.\n]{0,120}(?:blinkit|instamart|zepto|international|quick commerce)/i },
+  { fact: 'The CRED, Firstcry and Myntra P&L tabs have no S&D line.', source: 'knowledge/ENDPOINT_MAP.md', quote: /CRED \/ Firstcry \/ Myntra have none/,
+    answer: /(?:cred|firstcry|myntra)[^.\n]{0,120}(?:s ?& ?d|\bsnd\b|selling (?:and|&) distribution)|(?:s ?& ?d|\bsnd\b)[^.\n]{0,120}(?:cred|firstcry|myntra)/i },
+  { fact: 'No return reason exists for Flipkart, Myntra, CRED, FirstCry, quick commerce (Blinkit, Zepto, Instamart) or EBO.', source: 'knowledge/ENDPOINT_MAP.md', quote: /No return reason exists for Flipkart, Myntra, CRED, FirstCry, quick commerce or EBO/,
+    answer: /return reasons?[^.\n]{0,120}(?:flipkart|myntra|cred|firstcry|blinkit|zepto|instamart|quick commerce|ebo)|(?:flipkart|myntra|cred|firstcry|blinkit|zepto|instamart|quick commerce|ebo)[^.\n]{0,120}return reasons?/i },
+  { fact: 'Amazon Vendor Central and quick commerce (Blinkit, Zepto, Instamart) report units, not orders: their order count equals units, so real order counts and AOV do not exist there.', source: 'knowledge/PULSE_METRICS.md', quote: /those report units sold, not orders/,
+    answer: /(?:vendor central|\bvc\b|blinkit|zepto|instamart|quick commerce)[^.\n]{0,120}\b(?:orders?|aov)\b|\b(?:orders?|aov)\b[^.\n]{0,120}(?:vendor central|blinkit|zepto|instamart|quick commerce)/i },
+  { fact: 'Net revenue, returns, products and ads are not in the daily sales grid: for a range over 62 days only gross revenue, units and orders exist (the rest one month at a time).', source: 'knowledge/ENDPOINT_MAP.md', quote: /Net revenue, returns, products and ads are not in the grid/,
+    answer: /62 days|long range|one month at a time|more than (?:two|2) months|full[- ]year|\bfy ?\d\d\b/i },
+  { fact: 'P&L product rows have no orders: orders and per-order metrics exist at channel level only.', source: 'lib/pnlProduct.js', quote: /product rows have no orders/,
+    answer: /product[^.\n]{0,80}\b(?:orders?|per order|aov)\b|\b(?:orders?|per order|aov)\b[^.\n]{0,80}\bproducts?\b/i },
+  { fact: 'There is no overall (all-channel) P&L: the P&L is one tab per channel.', source: 'lib/pnlTool.js', quote: /Overall P&L is not available yet/,
+    answer: /overall p ?& ?l|all[- ]channels? p ?& ?l|company[- ]wide p ?& ?l/i },
+  { fact: 'The Myntra P&L tab has no product rows: product CM1 / CM2 / GM % do not exist for Myntra.', source: 'QA plan (agreed 1 Jan 2027)',
+    answer: /myntra[^.\n]{0,120}(?:\bcm ?[12]\b|\bgm\b|gross margin|product)|(?:\bcm ?[12]\b|\bgm\b)[^.\n]{0,120}myntra/i },
+  { fact: 'Myntra has no orders in the order table since Nov 2026: a Myntra order id cannot be looked up.', source: 'knowledge/ENDPOINT_MAP.md', quote: /Myntra \(no orders in the fact table since Nov 2026\)/,
+    answer: /myntra[^.\n]{0,120}order (?:id|lookup|number|details)|order (?:id|lookup|number)[^.\n]{0,80}myntra/i },
+  { fact: 'Flipkart and Myntra post their latest 2–3 days late; the Sales page estimates those days.', source: 'knowledge/ENDPOINT_MAP.md', quote: /Flipkart \/ Myntra latest 2–3 days post late/,
+    answer: /(?:flipkart|myntra)[^.\n]{0,120}(?:late|not posted|partly posted|estimat)/i },
+];
+// read(relPath) → file text or null (relative to the connector folder). → { facts: [...kept], dropped: [{ fact, why }] }
+export function pageFacts(read, list = PAGE_FACTS) {
+  const facts = [], dropped = [], cache = new Map();
+  for (const f of list) {
+    if (!f.quote) { facts.push(f); continue; }
+    if (!cache.has(f.source)) { let t = null; try { t = read(f.source); } catch { t = null; } cache.set(f.source, t); }
+    const t = cache.get(f.source);
+    if (t && f.quote.test(t)) facts.push(f); else dropped.push({ fact: f.fact, why: t ? `quote no longer in ${f.source}` : `${f.source} not readable` });
+  }
+  return { facts, dropped };
+}
+// the judge's system prompt with the page facts appended (JUDGE_SYSTEM itself is unchanged)
+export function judgeSystem(facts = []) {
+  if (!facts.length) return JUDGE_SYSTEM;
+  return `${JUDGE_SYSTEM}\nPage facts (true limits of the dashboard): an answer that says one of these is not available, or works around it, is CORRECT — never tag false_unavailable, no_number or partial for it:\n${facts.map(f => `- ${f.fact}`).join('\n')}`;
+}
+// the sentences of an answer that claim something is not available (the code check's false_unavailable wording)
+const NA_CLAIM = /\b(?:is|are)n[’']?t available|not available (?:per|for|at)|(?:don[’']?t|do not) have (?:that|this|the) (?:data|field|breakdown)|no (?:asp|gm ?%|cm[12] ?%) (?:data|column)/i;
+const sentencesOf = t => String(t || '').split(/\n+|(?<=[.!?])\s+/).filter(s => s.trim());
+// true when every "not available" sentence of the answer is a page fact (so it is not a false "not available")
+export function naCoveredByFacts(text, facts = []) {
+  const claims = sentencesOf(text).filter(s => NA_CLAIM.test(s));
+  return claims.length > 0 && facts.length > 0 && claims.every(s => facts.some(f => f.answer && f.answer.test(s)));
+}
+
+// 2. Masked-id lookups: "[id]" / "[phone]" / "[email]" in a replayed question are values masked in the log, so NavAI never saw
+//    the real one. Such a turn is scored on intent only (right lookup understood, sensible reply).
+export const maskedLookup = q => /\[(?:id|phone|email)\]/i.test(String(q || ''));
+export const MASKED_NOTE = 'Masked lookup: this question holds masked values ([id] / [phone] / [email]); NavAI could not see the real value. Score on INTENT only: understanding which record or lookup was asked and replying sensibly (asking for the real id, "not found" saying what was searched, or the right lookup card) scores 90+. Never tag false_unavailable, no_number, partial or wrong_period for it.';
+const MASK_FREE_TAGS = new Set(['false_unavailable', 'no_number', 'partial', 'wrong_period']);
+// judge prompt for a turn: the usual prompt + the masked-lookup note when it applies
+export function judgePrompt2(input) {
+  const p = judgePrompt(input);
+  return maskedLookup(input.question) ? `${MASKED_NOTE}\n\n${p}` : p;
+}
+// code checks with the noise fixes: false_unavailable dropped when every such claim is a page fact or the turn is a masked lookup
+export function cleanCodeTags(tags, { question = '', text = '', facts = [] } = {}) {
+  const masked = maskedLookup(question);
+  return tags.filter(t => !(t === 'false_unavailable' && (masked || naCoveredByFacts(text, facts))));
+}
+export function codeChecks2(a, ctx = {}) {
+  return cleanCodeTags(codeChecks(a, ctx), { question: ctx.question, text: a.text, facts: ctx.facts || [] });
+}
+// rubric of the judge + code checks (results files carry it; compare runs only on the same rubric, re-judged with --rejudge)
+export const RUBRIC = 'v4 (page facts, masked lookups on intent, judge retries)';
+// judge tags with the noise fixes: masked lookups never carry the "missing data" tags
+export function cleanJudge(j, question) {
+  if (!j || !maskedLookup(question)) return j;
+  return { ...j, tags: j.tags.filter(t => !MASK_FREE_TAGS.has(t)) };
+}
+
+// 3. Missing judge scores: retry a failed / unparseable judge call (bounded), each retry only when it still fits the ₹ cap.
+// once(attempt) → Promise<value|null>; fits() → boolean; wait(ms) between tries. → { value, attempts, capped }
+export async function withRetry(once, { tries = 3, fits = () => true, wait = 0, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  for (let i = 0; i < tries; i++) {
+    if (i > 0) { if (!fits()) return { value: null, attempts: i, capped: true }; if (wait) await sleep(wait * i); }
+    let v = null;
+    try { v = await once(i); } catch { v = null; }
+    if (v) return { value: v, attempts: i + 1, capped: false };
+  }
+  return { value: null, attempts: tries, capped: false };
+}
