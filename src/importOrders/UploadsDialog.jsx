@@ -58,7 +58,7 @@ export default function UploadsDialog({ onClose, onUndone }) {
           {!list && <div style={{ color: C.t3, fontSize: 13 }}>Loading…</div>}
           {list && !list.length && <div style={{ color: C.t3, fontSize: 13 }}>No uploads yet.</div>}
           {list && list.length > 0 && (
-            <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
+            <table data-no-stk style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
               <thead><tr>{["When", "Type", "File", "Result", ""].map((h) => <th key={h} style={th("left")}>{h}</th>)}</tr></thead>
               <tbody>
                 {list.map((u) => {

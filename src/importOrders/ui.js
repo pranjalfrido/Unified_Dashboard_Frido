@@ -41,9 +41,13 @@ export const banner = (kind) => ({
 });
 
 export const th = (align = "left", extra = {}) => ({
-  position: "sticky", top: 0, zIndex: 2, background: C.head, textAlign: align, padding: "10px 12px", fontSize: 11, fontWeight: 700,
-  color: C.t2, textTransform: "uppercase", letterSpacing: 0.4, borderBottom: `1px solid ${C.border}`, whiteSpace: "nowrap", ...extra,
+  position: "sticky", top: 0, zIndex: 3, background: C.head, textAlign: align, padding: "9px 10px", fontSize: 11, fontWeight: 700,
+  color: C.t2, textTransform: "uppercase", letterSpacing: 0.4, borderBottom: `1px solid ${C.border}`, whiteSpace: "normal", verticalAlign: "bottom", boxShadow: `1px 0 0 ${C.head}`, ...extra,
 });
+
+// List tables (see TableBox.jsx): text columns wrap so the table fits the width.
+export const tableBox = { border: `1px solid ${C.border}`, borderRadius: 10, background: C.card };
+export const wrap = { whiteSpace: "normal", overflowWrap: "anywhere" };
 
 export const fmtNum = (v, d = 2) => (v === "" || v == null || !Number.isFinite(Number(v)) ? "" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: d }));
 
