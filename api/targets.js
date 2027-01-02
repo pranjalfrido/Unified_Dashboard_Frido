@@ -1,5 +1,5 @@
 // Net revenue targets (api/data/targets/net_revenue_2027.json). Served ONLY here, never from public/.
-// No session: 401. Signed in but without Targets access (any P&L tab or the retired overview:targets key; admins always): 403.
+// No session: 401. Signed in but without Targets access (any P&L channel tab; admins always): 403.
 // The same check as the page and the card (src/targets/targetAccess.js). Month → ₹ only; channel targets are split in the app.
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'

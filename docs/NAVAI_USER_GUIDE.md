@@ -12,7 +12,7 @@ Which numbers you get is decided only by your dashboard tabs (and, for admins, t
 | Questions, follow-ups, analysis, Excel, charts | everyone with NavAI, for the tabs they have |
 | Attaching files (images, PDF, Excel/CSV, Word) | everyone with NavAI. A file never unlocks data: NavAI still answers only from your tabs |
 | Finding a customer from a complaint (escalation finder) | people with the Customer Support tab, and admins |
-| Net revenue targets | people with any P&L tab, and admins |
+| Net revenue targets | people with any P&L channel tab (Product Cost alone does not count), and admins; the old "targets" permission no longer opens them (2 Jan 2027) |
 | Custom queries beyond the dashboard pages | admins only. Everyone else gets answers from the dashboard's own numbers |
 
 ## How to ask

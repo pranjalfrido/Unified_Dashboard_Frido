@@ -40,7 +40,7 @@ describe('buildPlan', () => {
     expect(p.daily).toHaveLength(31); expect(p.heldBack.channels.length).toBeGreaterThan(0); expect(p.nextTarget).toBe(2.8e8)
   })
   it('Amazon-only user: only Amazon rows and products, hidden lever value merges into the grey bar', () => {
-    const a = targetAccess({ isAdmin: false, tabs: ['overview', 'overview:sales', 'overview:targets', 'sales:amazon'] })
+    const a = targetAccess({ isAdmin: false, tabs: ['overview', 'overview:sales', 'pnl:amazon', 'sales:amazon'] })
     const p = run({ access: a }), full = run()
     expect(p.channels.map(c => c.id)).toEqual(['amazon'])
     expect(p.products.every(x => x.sku === 'A')).toBe(true)

@@ -66,14 +66,14 @@ describe('bridge and lever visibility', () => {
     const sum = b.steps.filter(s => ['start', 'lever', 'other', 'open'].includes(s.kind)).reduce((a, s) => a + s.value, 0); expect(sum).toBe(140)
   })
   it('levers the person cannot see merge into ONE grey bar and the bridge still adds up', () => {
-    const acc = targetAccess({ isAdmin: false, tabs: ['overview:targets', 'overview', 'sales:amazon'] }) // no inventory, ads
+    const acc = targetAccess({ isAdmin: false, tabs: ['pnl:amazon', 'overview', 'sales:amazon'] }) // no inventory, ads
     const { visible, otherValue } = splitLevers(levers, acc)
     expect(visible.map(l => l.id)).toEqual(['returns', 'recovery']); expect(otherValue).toBe(17)
     const b = bridge({ projected: 100, target: 140, levers: visible, otherValue })
     expect(b.steps.filter(s => s.kind === 'other')).toHaveLength(1)
     expect(b.steps.filter(s => ['start', 'lever', 'other', 'open'].includes(s.kind)).reduce((a, s) => a + s.value, 0)).toBe(140)
     expect(splitLevers(levers, targetAccess({ isAdmin: true })).otherValue).toBe(0)
-    expect(splitLevers(levers, targetAccess({ isAdmin: false, tabs: ['overview', 'overview:targets', 'sales:d2c', 'inventory', 'ads:all'] })).visible.map(l => l.id)).toEqual(['push', 'unblock']) // returns/recovery act on Amazon: not visible
+    expect(splitLevers(levers, targetAccess({ isAdmin: false, tabs: ['overview', 'pnl:amazon', 'sales:d2c', 'inventory', 'ads:all'] })).visible.map(l => l.id)).toEqual(['push', 'unblock']) // returns/recovery act on Amazon: not visible
   })
 })
 describe('lever maths', () => {
@@ -122,13 +122,13 @@ describe('non-pushable stock', () => {
 describe('access (every case in the brief)', () => {
   const U = {
     admin: { isAdmin: true, tabs: [] },
-    mgr: { tabs: ['overview', 'overview:sales', 'overview:targets', 'sales:all', 'inventory', 'ads:all', 'pnl:all'] },
-    targetsNoSales: { tabs: ['overview:targets'] },
+    mgr: { tabs: ['overview', 'overview:sales', 'pnl:amazon', 'sales:all', 'inventory', 'ads:all', 'pnl:all'] },
+    targetsNoSales: { tabs: ['pnl:amazon'] },
     salesNoTargets: { tabs: ['overview', 'overview:sales', 'sales:all'] },
-    amazonOnly: { tabs: ['overview', 'overview:sales', 'overview:targets', 'sales:amazon'] },
-    noInv: { tabs: ['overview', 'overview:targets', 'sales:all', 'ads:all', 'pnl:all'] },
-    noAds: { tabs: ['overview', 'overview:targets', 'sales:all', 'inventory', 'pnl:all'] },
-    noPnl: { tabs: ['overview', 'overview:targets', 'sales:all', 'inventory', 'ads:all'] },
+    amazonOnly: { tabs: ['overview', 'overview:sales', 'pnl:amazon', 'sales:amazon'] },
+    noInv: { tabs: ['overview', 'pnl:amazon', 'sales:all', 'ads:all', 'pnl:all'] },
+    noAds: { tabs: ['overview', 'pnl:amazon', 'sales:all', 'inventory', 'pnl:all'] },
+    noPnl: { tabs: ['overview', 'sales:all', 'inventory', 'ads:all'] },
   }
   const A = Object.fromEntries(Object.entries(U).map(([k, v]) => [k, targetAccess(v)]))
   it('admin sees everything', () => { expect(A.admin.card && A.admin.page && A.admin.inventory && A.admin.ads && A.admin.pnl).toBe(true); expect(A.admin.groups).toHaveLength(TARGET_GROUPS.length) })
@@ -137,8 +137,8 @@ describe('access (every case in the brief)', () => {
   it('overview:sales WITHOUT targets: no card, no page (today\'s gross pace card)', () => { expect(A.salesNoTargets.card).toBe(false); expect(A.salesNoTargets.page).toBe(false); expect(A.salesNoTargets.targets).toBe(false) })
   it('targets + sales:amazon only: Amazon rows only', () => { expect(A.amazonOnly.card).toBe(true); expect(A.amazonOnly.groups).toEqual(['amazon']) })
   it('a merged group needs EVERY member channel', () => {
-    expect(targetAccess({ tabs: ['overview', 'overview:targets', 'sales:blinkit'] }).groups).toEqual([])
-    expect(targetAccess({ tabs: ['overview', 'overview:targets', 'sales:blinkit', 'sales:zepto', 'sales:instamart'] }).groups).toEqual(['quick'])
+    expect(targetAccess({ tabs: ['overview', 'pnl:amazon', 'sales:blinkit'] }).groups).toEqual([])
+    expect(targetAccess({ tabs: ['overview', 'pnl:amazon', 'sales:blinkit', 'sales:zepto', 'sales:instamart'] }).groups).toEqual(['quick'])
   })
   it('lever areas: inventory / ads / P&L', () => {
     expect([A.noInv.inventory, A.noInv.ads, A.noInv.pnl]).toEqual([false, true, true])
@@ -148,11 +148,12 @@ describe('access (every case in the brief)', () => {
   it('group names resolve', () => { expect(groupOfChannel('Blinkit')).toBe('quick'); expect(groupOfChannel('Nykaa')).toBe('marketplace') })
 })
 describe('permission key', () => {
-  // one NavAI permission (1 Jan 2027): Targets come with any P&L tab (or admin); overview:targets is retired (not shown, still honoured)
-  it('overview:targets is retired: not in the tree, still honoured for existing holders; any P&L tab opens Targets', () => {
+  // Targets come with any P&L channel tab (or admin); overview:targets is retired (not shown) and grants nothing since 2 Jan 2027
+  it('overview:targets is retired: not in the tree, grants nothing; any P&L tab opens Targets', () => {
     const ov = PERMISSION_TREE.find(n => n.key === 'overview')
     expect(getAllLeafKeys(ov)).not.toContain('overview:targets'); expect(BULK_EXCLUDED_KEYS).toEqual([]); expect(RETIRED_KEYS).toContain('overview:targets')
-    expect(targetAccess({ tabs: ['overview', 'overview:targets'] }).targets).toBe(true)
+    expect(targetAccess({ tabs: ['overview', 'overview:targets'] }).targets).toBe(false)
+    expect(targetAccess({ tabs: ['overview', 'overview:sales', 'overview:targets'] }).card).toBe(false)
     expect(targetAccess({ tabs: ['pnl:amazon'] }).targets).toBe(true)
     expect(targetAccess({ tabs: ['overview', 'overview:sales', 'pnl:amazon'] }).card).toBe(true)
     expect(targetAccess({ tabs: ['pnl:product-cost:domestic', 'overview', 'overview:sales'] }).targets).toBe(false)

@@ -1065,7 +1065,7 @@ async function handleChatCore(req, res, inject = null, audit = null) {
     }
     // item 20 (NAVAI_UNDERSTAND=1): "how did you calculate this?" explains the last answer this person got (never its numbers)
     if (!flow && understandOn()) {
-      // item 28: "what is the target for March 2027" / "2027 targets" (admins + the 'targets' key only; no number for anyone else)
+      // item 28: "what is the target for March 2027" / "2027 targets" (admins + any P&L channel tab only; no number for anyone else)
       if (/^(?:what(?:'s| is| are)? (?:the )?|show (?:me )?(?:the )?)?(?:net revenue )?targets?\b[^?]*\b(?:2027|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\b[^?]*\??$|^2027 targets?\??$/i.test(lastUserMsg.trim())) {
         const ta = targetAnswer(lastUserMsg, user);
         sendMeta = ta.denied ? { path: 'gate', denied: true } : { path: 'understanding' };

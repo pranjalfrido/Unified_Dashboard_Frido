@@ -8,7 +8,7 @@ import { todayIST } from '../overview/desktop/salesTrendData.js'
 import TargetPlanDesktop from './TargetPlanDesktop.jsx'
 import TargetPlanPhone from './TargetPlanPhone.jsx'
 
-// /target-plan?month=YYYY-MM. Access: overview:targets with the Overview Sales section (admins always), checked here AND by /api/targets (403).
+// /target-plan?month=YYYY-MM. Access: any P&L channel tab with the Overview Sales section (admins always), checked here AND by /api/targets (403).
 // Without it nothing is fetched and the page says "no access": no target number is on screen.
 export default function TargetPlanRoute({ access, search, navigate, prevLoaders, phone, onOpenPage }) {
   const allowed = !!access?.page

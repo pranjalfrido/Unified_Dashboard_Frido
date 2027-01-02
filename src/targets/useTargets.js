@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { authFetch } from '../authFetch.js'
 
-// Month targets from /api/targets (session + overview:targets checked on the server). Fetched only when `enabled` (the person's access says so);
+// Month targets from /api/targets (session + a P&L tab checked on the server). Fetched only when `enabled` (the person's access says so);
 // 401 / 403 / any failure means "no targets": the caller falls back to today's card. Kept for the session.
 let memo = null
 export function useTargets(enabled) {

@@ -15,14 +15,14 @@ describe('/api/targets', () => {
     expect((await call({}, client())).code).toBe(401)
     const r = await call({ authorization: 'Bearer nope' }, client()); expect(r.code).toBe(401); expect(r.body.months).toBeUndefined()
   })
-  it('signed in without overview:targets -> 403 (Overview Sales alone is not enough)', async () => {
-    for (const tabs of [[], ['overview'], ['overview', 'overview:sales'], ['sales:all'], ['overview', 'ask']]) {
+  it('signed in without a P&L tab -> 403 (Overview Sales alone, or the retired overview:targets key, is not enough)', async () => {
+    for (const tabs of [[], ['overview'], ['overview', 'overview:sales'], ['sales:all'], ['overview', 'ask'], ['overview', 'overview:targets'], ['overview', 'overview:sales', 'overview:targets']]) {
       const r = await call({ authorization: 'Bearer good' }, client({ tabs })); expect(r.code).toBe(403); expect(r.body.months).toBeUndefined()
     }
   })
-  it('inactive -> 403; admin and a holder of overview:targets get the months', async () => {
+  it('inactive -> 403; admin and a P&L tab holder get the months', async () => {
     expect((await call({ authorization: 'Bearer good' }, client({ prof: { is_admin: false, is_active: false } }))).code).toBe(403)
-    for (const c of [client({ prof: { is_admin: true, is_active: true } }), client({ tabs: ['overview', 'overview:targets'] })]) {
+    for (const c of [client({ prof: { is_admin: true, is_active: true } }), client({ tabs: ['overview', 'pnl:amazon'] })]) {
       const r = await call({ authorization: 'Bearer good' }, c)
       expect(r.code).toBe(200); expect(r.headers['Cache-Control']).toBe('no-store')
       expect(Object.keys(r.body.months)).toHaveLength(13); expect(r.body.months['2027-01']).toBeGreaterThan(5e8); expect(r.body.months['2026-12']).toBe(541700000)
@@ -34,13 +34,13 @@ describe('/api/targets', () => {
     expect(f.notes).toMatch(/netRevenueCalc/)
     expect(existsSync(new URL('../public/net_revenue_2027.json', import.meta.url))).toBe(false)
   })
-  it('the permission map ties the route to P&L tabs (and the retired overview:targets key)', () => {
+  it('the permission map ties the route to P&L tabs only', () => {
     const { specs } = requirementFor('/api/targets')
-    expect(specs).toEqual(['pnl-channel', 'overview:targets'])
+    expect(specs).toEqual(['pnl-channel'])
     expect(isAllowed(specs, { admin: false, tabs: ['pnl:myntra'] })).toBe(true)
     expect(isAllowed(specs, { admin: false, tabs: ['pnl:product-cost:domestic'] })).toBe(false)
     expect(isAllowed(specs, { admin: false, tabs: ['overview', 'overview:sales'] })).toBe(false)
-    expect(isAllowed(specs, { admin: false, tabs: ['overview:targets'] })).toBe(true)
+    expect(isAllowed(specs, { admin: false, tabs: ['overview:targets'] })).toBe(false)
     expect(isAllowed(specs, { admin: true, tabs: [] })).toBe(true)
   })
 })

@@ -1,4 +1,4 @@
-// Net revenue target figures must come out of ONE route only: /api/targets (session + overview:targets, admins always).
+// Net revenue target figures must come out of ONE route only: /api/targets (session + a P&L channel tab, admins always).
 // This test scans the repo for the month figures outside api/data/targets and tests, and for any other reader of the targets file.
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
@@ -70,9 +70,9 @@ describe('target figures stay inside /api/targets', () => {
     expect(src).not.toMatch(/targets\//)
   })
 
-  it('the permission map serves the route only to P&L tabs (and the retired overview:targets key) and nothing else lists it', async () => {
+  it('the permission map serves the route only to P&L tabs (the retired overview:targets key grants nothing) and nothing else lists it', async () => {
     const { requirementFor } = await import('../../api/_permissionMap.js')
-    expect(requirementFor('/api/targets').specs).toEqual(['pnl-channel', 'overview:targets'])
+    expect(requirementFor('/api/targets').specs).toEqual(['pnl-channel'])
     const html = scan(['public']).filter(f => /\.(html|json)$/.test(f)).filter(f => /api\/targets/.test(readFileSync(f, 'utf8'))).map(rel)
     expect(html).toEqual([])
   })

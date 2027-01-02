@@ -21649,7 +21649,7 @@ function Dashboard({ session, profile, allowedTabs, onSignOut, onProfileUpdated 
       return
     }
     const isPageAllowed = page === 'profile' ? true :
-      page === 'target-plan' ? true : // the page itself shows "No access" (direct URL) and /api/targets refuses without overview:targets
+      page === 'target-plan' ? true : // the page itself shows "No access" (direct URL) and /api/targets refuses without a P&L tab
       page === 'feedback' ? true :
       page === 'logistics' ? (!allowedTabs || allowedTabs.includes('logistics')) :
       // Has its own key ('logistics:courier-alloc'), checked here because the generic

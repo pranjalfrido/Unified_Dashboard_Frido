@@ -13,10 +13,16 @@ tabs and the admin role. Branch `navai/one-permission`.
 | `overview:targets` (dashboard) / `targets` (connector — a key the dashboard never granted, so non-admins never got targets in NavAI) | any P&L channel tab (not Product Cost alone) or admin; the card and page still also need the Overview Sales section | `src/targets/targetAccess.js`, `api/_permissionMap.js`, `lib/targets.js` |
 
 **Migration.** The four keys are gone from Team members (`src/permissionTree.js RETIRED_KEYS`). Rows that hold them keep working:
-`overview:targets` still opens Targets (2 of its 3 holders have no P&L tab on 1 Jan 2027), `cs:escalation` still opens the finder
+`cs:escalation` still opens the finder
 (0 holders). Saving a member never adds or removes a retired key (`api/_tabPlan.js`). `ask:files` (1 holder) now grants nothing
 extra. `ask:sql` (2 holders, both non-admin) no longer opens free SQL — by decision: SQL is admins only; they get the verified lanes.
 Read-only count from `user_permissions`, 1 Jan 2027; no rows were changed.
+
+**Update 2 Jan 2027 — targets key no longer honoured (decided by Suraj).** Targets = any P&L channel tab or admin, nothing else.
+`overview:targets` (dashboard) and `targets` (connector) grant nothing: `targetAccess`, `/api/targets` (permission map spec
+`pnl-channel` only) and the connector's `mayTargets`. `overview:targets` stays in `RETIRED_KEYS`, so saving a member still never adds
+or removes it. Affected: **Hemant Kale** and **Syed Alamdaar Hussain** (held `overview:targets`, no P&L tab) lose the target card,
+the Target plan page and NavAI target answers; Arif Khan keeps them (has a P&L tab). 0 holders of the connector `targets` key.
 
 **Prompt cache.** The tool list now has two variants (admin with `run_command`, everyone else without), not one per permission set,
 so there are two cached prefixes instead of one.

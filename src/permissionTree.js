@@ -199,7 +199,7 @@ export const INVENTORY_HEALTH_KEYS = ['inventory', 'inventory:detail']
 export const BULK_EXCLUDED_KEYS = []
 
 // Keys no longer shown in Team members (1 Jan 2027, one NavAI permission). Rows that still hold them keep working while people
-// move over: overview:targets (and the connector's old 'targets') still opens Targets, cs:escalation still opens the escalation
-// finder; ask:files and ask:sql grant nothing extra any more (file upload comes with 'ask'; custom SQL is admins only).
+// move over: cs:escalation still opens the escalation finder; overview:targets grants nothing since 2 Jan 2027 (Targets = any
+// P&L channel tab or admin); ask:files and ask:sql grant nothing extra any more (file upload comes with 'ask'; custom SQL is admins only).
 // Saving a member in Team members never adds these and never removes them (api/auth-admin.js setTabs).
 export const RETIRED_KEYS = ['ask:sql', 'ask:files', 'cs:escalation', 'overview:targets']

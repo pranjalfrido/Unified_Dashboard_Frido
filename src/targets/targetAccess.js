@@ -2,8 +2,7 @@
 // Pure JS, no imports from the app (api/targets.js imports it too). `tabs` = stored permission keys (array; anything else grants nothing).
 import { overviewSections } from '../../api/_overviewSections.js'
 
-// Retired key (1 Jan 2027): Targets now come with any P&L tab (or admin). Existing holders of this key keep Targets.
-export const TARGETS_KEY = 'overview:targets'
+// Targets come with any P&L channel tab (or admin). The old overview:targets key grants nothing since 2 Jan 2027 (decided by Suraj).
 
 // Channel groups of the Target plan page: same grouping as the mockup. `keys` = the Sales keys that open each member channel.
 // A group is shown only to someone who may open EVERY member (or holds sales:all), so a merged row never leaks a channel.
@@ -24,7 +23,7 @@ export function targetAccess({ isAdmin = false, tabs = null } = {}) {
   const admin = !!isAdmin
   const t = Array.isArray(tabs) ? tabs : []
   const pnlTab = t.some(k => k === 'pnl' || (k.startsWith('pnl:') && !k.startsWith('pnl:product-cost')))
-  const targets = admin || pnlTab || has(t, TARGETS_KEY)
+  const targets = admin || pnlTab
   // The Sales section of the Overview (api/_overviewSections.js: on with the Overview page, admins always)
   const salesSection = overviewSections({ admin, tabs: t }).sales === true
   const card = targets && salesSection

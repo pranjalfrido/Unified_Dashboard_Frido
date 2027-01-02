@@ -12,7 +12,7 @@ const dailyArr = days(1, 31, { a: 50, s: 30 })
 const rows = dailyArr.map(d => ({ date: d.date, revenue: d.Amazon + d.Shopify, netRevenue: d.Amazon * 0.8 + d.Shopify }))
 const shares = { amazon: 0.5, offline: 0, d2c: 0.5, marketplace: 0, quick: 0, ebo: 0 }
 const admin = targetAccess({ isAdmin: true })
-const amazonOnly = targetAccess({ tabs: ['overview', 'overview:sales', 'overview:targets', 'sales:amazon'] })
+const amazonOnly = targetAccess({ tabs: ['overview', 'overview:sales', 'pnl:amazon', 'sales:amazon'] })
 const noTargets = targetAccess({ tabs: ['overview', 'overview:sales', 'sales:all'] })
 const mk = (start, end, today) => {
   const r = rows.filter(x => x.date <= end)
@@ -72,7 +72,7 @@ describe('net target card', () => {
     expect(none.rows[2].value).toBe('None behind')
     const b = view('2027-01-01', '2027-01-31', '2027-02-10', amazonOnly)
     expect(b.rows[0].value).toMatch(/^Amazon /); expect(b.rows[1].value).toMatch(/^Amazon /)
-    const noGroup = view('2027-01-01', '2027-01-13', '2027-01-14', targetAccess({ tabs: ['overview', 'overview:sales', 'overview:targets'] }))
+    const noGroup = view('2027-01-01', '2027-01-13', '2027-01-14', targetAccess({ tabs: ['overview', 'overview:sales', 'pnl:amazon'] }))
     expect(noGroup.rows.map(r => r.label)).not.toContain('Biggest channel gap')
   })
 })

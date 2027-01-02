@@ -23,6 +23,6 @@ ok(noSqlBlock(cs, ON)?.text === NO_SQL_NOTE && noSqlBlock(admin, ON) === null &&
 ok(/dashboard_api/.test(NO_SQL_NOTE) && /period_compare/.test(NO_SQL_NOTE) && /Never say "custom analysis isn't enabled"/.test(NO_SQL_NOTE), 'note names the verified tools and bans the old refusal');
 for (const [name, x] of [['admin', admin], ['Sales+Inventory', salesInv], ['Logistics', logi], ['Customer Support', cs]]) ok(canUseFiles(x), `file upload: any NavAI user (${name})`);
 ok(mayEscalate(admin) && mayEscalate(cs) && mayEscalate(u(false, ['ask', 'cs:escalation'])) && !mayEscalate(salesInv) && !mayEscalate(logi), 'escalation finder: Customer Support tab or admin (retired key still works)');
-ok(mayTargets(admin) && mayTargets(u(false, ['ask', 'pnl:all'])) && mayTargets(u(false, ['overview:targets'])) && !mayTargets(salesInv) && !mayTargets(cs) && !mayTargets(u(false, ['pnl:product-cost:overall'])), 'targets: any P&L channel tab or admin (retired keys still work; Product Cost alone is not P&L)');
+ok(mayTargets(admin) && mayTargets(u(false, ['ask', 'pnl:all'])) && !mayTargets(u(false, ['overview:targets'])) && !mayTargets(u(false, ['targets'])) && !mayTargets(salesInv) && !mayTargets(cs) && !mayTargets(u(false, ['pnl:product-cost:overall'])), 'targets: any P&L channel tab or admin (retired keys grant nothing; Product Cost alone is not P&L)');
 console.log(`\ntest-one-perm: ${n - bad}/${n} passed`);
 if (bad) process.exit(1);

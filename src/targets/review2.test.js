@@ -33,7 +33,7 @@ const mk = (access, extra = {}) => buildPlan({ ym: '2027-01', today: '2027-01-14
 describe('review 1: phone and laptop show the same numbers', () => {
   // The same quantities (lever ₹, other teams' levers, still open, the gap) must show on both pages, each in its own money format.
   const quantities = plan => [...plan.levers.map(l => l.value), plan.otherValue, plan.open, plan.proj.projected, plan.proj.gap].filter(v => v >= 5e4)
-  for (const [name, acc] of [['admin', targetAccess({ isAdmin: true })], ['amazon only', targetAccess({ tabs: ['overview', 'overview:targets', 'sales:amazon'] })]]) {
+  for (const [name, acc] of [['admin', targetAccess({ isAdmin: true })], ['amazon only', targetAccess({ tabs: ['overview', 'pnl:amazon', 'sales:amazon'] })]]) {
     it(`${name}: lever ₹, other teams' levers, still open, projected and gap are on both pages`, () => {
       const plan = mk(acc), props = { ym: '2027-01', plan, status: 'ready', access: acc, targets: T, today: '2027-01-14', setYm() {}, onBack() {}, onOpenPage() {} }
       const lap = renderToStaticMarkup(h(TargetPlanDesktop, props)), ph = renderToStaticMarkup(h(TargetPlanPhone, props))
