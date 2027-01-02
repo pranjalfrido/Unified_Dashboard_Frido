@@ -1,6 +1,6 @@
 {
  "ref": "origin/main",
- "commit": "d03d6d688bcdf3b573c1b47e446b30e9e367d646",
+ "commit": "88c6e888e09f1a90d77090f6461b3d93af6aaa98",
  "inputs": [
   {
    "path": "api/_d2cNet.js",
@@ -87,6 +87,10 @@
    "blob": "f848637043cde8fa35a9f29d4ccb7cf42a593517"
   },
   {
+   "path": "src/inventory/stockFreshness.js",
+   "blob": "8097943d5f7b8883ce165a077aed53d0b6303464"
+  },
+  {
    "path": "src/offlineNet.js",
    "blob": "c33ad40b9926e10ec770021418ab4d9eaf0540cd"
   },
@@ -160,11 +164,11 @@
   },
   {
    "path": "src/pnl/PnLChannelTab.jsx",
-   "blob": "6bcc7adf56248c8b2d25b8d60967bb8d265d9c0a"
+   "blob": "34835dd02c808db840c864fad5a68d9aedcbef3f"
   },
   {
    "path": "src/pnl/PnLFinancialTable.jsx",
-   "blob": "c7da6927a2df2b159f741083ca8497c91491e5aa"
+   "blob": "7b05ada7feaf45e1e76512563b81e83fd0ff4211"
   },
   {
    "path": "src/pnl/PnLMobileView.jsx",
@@ -172,7 +176,7 @@
   },
   {
    "path": "src/pnl/PnLPage.jsx",
-   "blob": "aacea57bba8acc971e81a7527d0279c71959e215"
+   "blob": "5d29467e7fc7e4ed2c208f7d5320f5f89fdcf993"
   },
   {
    "path": "src/pnl/PriceSimulator.jsx",
@@ -196,7 +200,7 @@
   },
   {
    "path": "src/pnl/desktop/PnLChannelTabV2.jsx",
-   "blob": "4d9abb6b581683660ea85bbb375f46f0b334d0e3"
+   "blob": "e52fb8b42fa200639d93b2b347ce9e3037b87dce"
   },
   {
    "path": "src/pnl/desktop/PnLFrameV2.jsx",
@@ -212,11 +216,11 @@
   },
   {
    "path": "src/pnl/desktop/PnLProductTableV2.jsx",
-   "blob": "8f2917363fa01cc885c9b784eb5e504e0c81938f"
+   "blob": "d3e6ff8b0e536ae27a8e0875026266ea564b85dd"
   },
   {
    "path": "src/pnl/desktop/PnLWatchV2.jsx",
-   "blob": "4c9b51adbd4462f9491a2501b20b7bb0071727c1"
+   "blob": "b2f6d2fb02f28718d0f18bdb663e5d9902500639"
   },
   {
    "path": "src/pnl/desktop/pnlV2Data.js",
@@ -228,15 +232,15 @@
   },
   {
    "path": "src/pnl/financialRows.js",
-   "blob": "8434228bda3813e69b5b1e1d011fba8e3292aee0"
+   "blob": "672d8876609c6ebfec722e79de09fb51b7f4a2df"
   },
   {
    "path": "src/pnl/kpiSummary.js",
-   "blob": "1c70ef18138cb10dd232fc3d652ebba896a0f42a"
+   "blob": "42ba32c8865ad313cec60a736b92245f1541f1c1"
   },
   {
    "path": "src/pnl/offlinePartyRows.js",
-   "blob": "bf0d6cd2ec48f8f645c610017b8c77a5abf31966"
+   "blob": "c00cb80387013bcf74dc40b3103cca50fd823a6a"
   },
   {
    "path": "src/pnl/pnlActionRules.js",
@@ -252,7 +256,7 @@
   },
   {
    "path": "src/pnl/pnlUtils.js",
-   "blob": "36457b29adce2b61d853712afd307ae14fbfd8e7"
+   "blob": "6d24bf936d5772535a05ad0b35cdcaebb1f2f4ec"
   },
   {
    "path": "src/pnl/toolPhoneCss.js",
@@ -492,7 +496,7 @@
   },
   {
    "path": "src/utils.js",
-   "blob": "58cfb3228263e434d5b9b944771306bf631e2c78"
+   "blob": "ea1f29a92107d82f91a32f2f0d10ea1ba2d200ef"
   },
   {
    "path": "src/viewTrack.js",
