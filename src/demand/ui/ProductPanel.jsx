@@ -16,13 +16,14 @@ import { resolveSkuRate, defaultChoice, estW } from '../rateChoice.js'
 import { matchSearch, searchActive } from '../search.js'
 import MarketingTag from './MarketingTag.jsx'
 import ProductPage, { WhyMix } from './ProductPage.jsx'
-import { productOrderMix, skuActions, mixHeading, productStatusLine, airShipText } from '../product.js'
+import { productOrderMix, skuActions, productStatusLine, airShipText } from '../product.js'
 import { coverDaysText } from '../plan.js'
 import { CheckChip, MutedTag, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor } from '../investigate.js'
 import { checkChip, draftOf, notInStock, NOT_IN_STOCK_TAG, BLOCKED_INFO } from './checkFlags.js'
 import { ruleText } from '../exports.js'
-import { poNotes } from '../poNote.js'
+import { poNotes, poLineShort } from '../poNote.js'
+import { lastRealVendor } from '../vendor.js'
 
 const FIXTURE = import.meta.env.VITE_DEMAND_FIXTURE === '1'
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -203,13 +204,14 @@ function Body({ d, p, phone }) {
   })
   const chnMax = Math.max(0.0001, ...chn.map(c => c.pct))
   const poN = poNotes(p.rows)
+  const vendorName = lastRealVendor([sku, ...skus.filter(s => s !== sku)])
   return (
     <>
       <div className="dp-pnl-h">
         <div style={{ minWidth: 0 }}>
           <h2>{p.name}</h2>
           <div className="m"><SourceChip source={p.source} /><Pill>{p.abc}{sku.xyz}</Pill><Pill color="#1f5a3d" bg="#e4f1e9">{p.lifecycle}</Pill><StatusPill status={p.status} />{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}
-            <span className="dp-mut">{p.category ? p.category + ' · ' : ''}{skus.length} variant{skus.length === 1 ? '' : 's'} · first sale {firstSale ? dateShort(firstSale) + ' ' + firstSale.slice(0, 4) : '–'} · lead time {lt}d{row.ltFlagged ? ' (default)' : ''}{sku.vendor ? ' · ' + sku.vendor : ''}</span></div>
+            <span className="dp-mut">{p.category ? p.category + ' · ' : ''}{skus.length} variant{skus.length === 1 ? '' : 's'} · first sale {firstSale ? dateShort(firstSale) + ' ' + firstSale.slice(0, 4) : '–'} · lead time {lt}d{row.ltFlagged ? ' (default)' : ''}{vendorName ? ' · ' + vendorName : ''}</span></div>
         </div>
         <div className="acts">
           <button type="button" className="dp-btn" onClick={exportProduct} title="Download this product as CSV">Export</button>
@@ -267,7 +269,8 @@ function Body({ d, p, phone }) {
           <div className="dp-ml"><span>+ Safety stock ({row.abc} class{row.safetyFloorApplied ? ', floor applied' : ''}, {n0(row.safetyDays)} days)</span><b>+ {n0(safetyLine)}</b></div>
           <div className="dp-ml"><span>+ Sold while out of stock, not shipped</span><b>+ {n0(row.backlog)}</b></div>
           <div className="dp-ml"><span>− Stock {n0(row.stock)} · putaway {n0(row.putaway)} · open POs {n0(row.openPo)}{row.poSuspect && suspectQty != null ? ` (PO line of ${n0(suspectQty)} left out)` : ''}</span><b>− {n0(avail)}</b></div>
-          {row.poChip && <div className="dp-ml" data-testid="po-assumed-note"><span><span className="dp-cst" style={{ color: '#b3261e', background: '#fde8e6' }}>PO line left out — check</span><Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /> {(sku.poAssumedLines || []).map(l => `${l.po}: ${l.cartons ? n0(l.cartons) + ' cartons × ' + (l.pack || '?') + ' = ' : ''}${l.pieces != null ? n0(l.pieces) + ' pcs' : 'left out'} (${ruleText(l)})`).join('; ')}</span><b>{n0((sku.poAssumedLines || []).reduce((a, l) => a + (l.counted ? l.pending : 0), 0))}</b></div>}
+          {row.poChip && <div className="dp-ml dp-ml-po" data-testid="po-assumed-note"><span><span className="dp-cst" style={{ color: '#b3261e', background: '#fde8e6' }}>PO line left out — check</span><Info text={KPI_INFO.poAssumed} label="About the assumed PO quantity" /></span><b>{n0((sku.poAssumedLines || []).reduce((a, l) => a + (l.counted ? l.pending : 0), 0))}</b></div>}
+          {row.poChip && (sku.poAssumedLines || []).map((l, i) => <div key={i} className="dp-mut" data-testid="po-line-short" title={`${l.po}: ${l.cartons ? n0(l.cartons) + ' cartons × ' + (l.pack || '?') + ' = ' : ''}${l.pieces != null ? n0(l.pieces) + ' pcs' : 'left out'} (${ruleText(l)})`} style={{ fontSize: 11.5, paddingLeft: 2 }}>{poLineShort(l)}</div>)}
           {Math.abs(roundLine) >= 1 && <div className="dp-ml"><span>+ Rounded to cartons / floor at 0 / your edits</span><b>{roundLine >= 0 ? '+' : '−'} {n0(Math.abs(roundLine))}</b></div>}
           {others.length > 0 && <div className="dp-ml"><span>+ Other variants ({othersText})</span><b>+ {n0(othersSum)}</b></div>}
           <div className="dp-ml tot"><span>Order now</span><b>{n0(prodOrder)}</b></div>
@@ -300,7 +303,7 @@ function Body({ d, p, phone }) {
       </div>
 
       {mix.mixOff && <section className="dp-card" aria-label="Why order per SKU">
-        <div className="dp-ct"><div><h3>{mixHeading(mix)}</h3><Info text={INFO2.dvOrderMaths} label="About order maths" /><span className="s">whole product, per SKU</span></div></div>
+        <div className="dp-ct"><div><h3>{mix.total > 0 ? 'Per-SKU need' : 'Supply mix'}</h3><Info text={INFO2.dvOrderMaths} label="About order maths" /><span className="s">whole product, per SKU</span></div></div>
         <WhyMix mix={mix} />
       </section>}
 
@@ -308,7 +311,7 @@ function Body({ d, p, phone }) {
         <div className="dp-ct"><div><h3>Variants <span className="dp-mut" style={{ fontWeight: 500 }}>· {vAll.length}</span></h3><Info text={INFO2.dvVariants + (admin ? ' ' + BLOCKED_INFO : '')} label="About variants" /></div><div>{vSearch}</div></div>
         {vRows.length === 0 && <div className="dp-mut" style={{ padding: '10px 0', fontSize: 12 }}>No variant matches your search.</div>}
         <div className="dp-vwrap dp-flush"><table className="dp-vt dp-vt3"><thead><tr><th>SKU</th><th>Stock</th><th>Inbound</th><th>Cover</th><th>Plan rate</th><th>Order qty</th><th>Gap</th><th className="l">Status</th><th className="l">Action</th></tr></thead><tbody>
-          {vRows.slice(0, vmore).map(r => { const s = skus.find(x => x.sku === r.sku); const lines = skuActions(r, dateShort); return (
+          {vRows.slice(0, vmore).map(r => { const lines = skuActions(r, dateShort); return (
             <tr key={r.sku}><td className="vl"><NameCell name={<b>{r.sku}</b>} meta={[r.colour, r.size && r.size !== r.colour ? r.size : null, admin && r.blockedStock > 0 ? `blocked ${n0(r.blockedStock)}` : null].filter(Boolean).join(' · ') || undefined}><CheckChip chip={checkChip(summary, [r], admin)} /><InvestigateChip chip={investigateChipFor(skuMap, [r], !d.access?.marketingOnly)} />{notInStock(skuMap, r) && <MutedTag testid="not-in-stock-tag">{NOT_IN_STOCK_TAG}</MutedTag>}{r.marketingPush && <MarketingTag row={r} month={mkMonth} compact />}</NameCell></td>
               <td>{n0(r.stock)}</td>
               <td>{n0(r.openPo)}{r.openPo > 0 && <div className="dp-mut" style={{ fontSize: 11 }}>{r.inboundEtaAssumed ? '~' : ''}{dateShort(r.inboundEtaUsed)}</div>}</td>

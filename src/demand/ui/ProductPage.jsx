@@ -11,6 +11,7 @@ import { buildHistorySeries, whatIfs, demoHistory, STOCK_CHART_CAPTION, stockNot
 import { skusOf, GrowthPair } from './variantUi.jsx'
 import * as DM from '../index.js'
 import { poNotes } from '../poNote.js'
+import { lastRealVendor } from '../vendor.js'
 import { productGrowthOf } from '../trends.js'
 import { productStatusLine, productOrderLines, productOrderMix, skuActions, mixHeading, mixText } from '../product.js'
 import { coverText, coverDaysText } from '../plan.js'
@@ -162,7 +163,7 @@ export default function ProductPage({ d, p }) {
   const gbAll = DM.growthBoth(summary)
   const primary = rows.find(r => r.orderQty > 0) || rows[0]
   const first = skus.find(s => s.sku === primary?.sku) || live[0] || skus[0]
-  const vendor = primary?.vendor || rows.find(r => r.vendor)?.vendor
+  const vendor = lastRealVendor([first, ...rows, ...skus].filter(Boolean))
   const grn = hist?.lastGrn || DM.productLastGrn(skus)
   const lt = Math.round(Math.max(0, ...rows.map(r => r.lt || 0)))
   const seasonal = rows.some(r => r.lifecycle === 'Seasonal') ? 'Seasonal' : p.lifecycle

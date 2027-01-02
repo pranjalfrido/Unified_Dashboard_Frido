@@ -20,6 +20,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom'
 import { inrShort, inrUnit, pctText } from '../format.js'
 import { COL_INFO, KPI_INFO } from './infoText.js'
+import { shortAction } from '../product.js'
 import { BEST_WINDOWS, BEST_INFO, planningLabel, isDefault, defaultChoice } from '../rateChoice.js'
 
 export { inrShort, inrUnit, pctText }
@@ -339,7 +340,8 @@ export const DP_CSS = `
 .dp:not(.phone) .dp-qty{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px}
 .dp:not(.phone) .dp-qtyin{width:76px;height:28px;text-align:right;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;border:1px solid transparent;background:transparent;border-radius:6px;padding:0 8px}
 .dp:not(.phone) .dp-qtyin:hover{border-color:var(--ln);background:#fff}.dp:not(.phone) .dp-qtyin:focus{border-color:var(--g);background:#fff;outline:0}.dp:not(.phone) .dp-qtyin.ed{border-color:#9fcab2;background:#f4f9f6}
-.dp:not(.phone) .dp-qty .how{border:0;background:none;color:var(--mu);font-size:11px;cursor:pointer;padding:0 2px;text-decoration:underline dotted}
+.dp:not(.phone) .dp-qty .dp-info{flex:none;margin:0}
+.dp-pnl .dp-ml-po{align-items:center}
 .dp:not(.phone) .dp-qtyin-ro{display:inline-block;width:76px;text-align:right;padding:0 9px;font-weight:700;font-variant-numeric:tabular-nums}.dp:not(.phone) .dp-qty .how-sp{display:inline-block;width:24px}
 .dp:not(.phone) .dp-quiet{color:var(--mu);font-size:11px;font-weight:500;margin-left:6px}
 /* J. short button labels never wrap */
@@ -457,7 +459,12 @@ export function PlanningLine({ d }) {
 }
 
 // r15: one line per action of a Critical SKU: 'Order N now (arrives ~date)' and 'Expedite PO <code> (ETA <date>)'.
-export const ActionLines = ({ lines, testid, size = 11.5, block = true }) => (lines && lines.length ? <>{lines.map((t, i) => (block ? <div key={i} className="dp-bad" data-testid={testid} style={{ fontSize: size, fontWeight: 700 }}>{t}</div> : <span key={i}><br /><span className="dp-bad" data-testid={testid} style={{ fontSize: size, fontWeight: 700 }}>{t}</span></span>))}</> : null)
+export const ActionLines = ({ lines, testid, size = 11.5, block = true }) => {
+  const t = shortAction(lines)
+  if (!t) return null
+  const full = lines.join(' · ')
+  return block ? <div className="dp-bad" data-testid={testid} title={full} style={{ fontSize: size, fontWeight: 700, whiteSpace: 'nowrap' }}>{t}</div> : <span><br /><span className="dp-bad" data-testid={testid} title={full} style={{ fontSize: size, fontWeight: 700 }}>{t}</span></span>
+}
 
 export function Pill({ children, color = '#18221d', bg = '#eef2ef', title, st }) { return <span className="dp-pill" data-st={st} title={title} style={{ color, background: bg }}>{children}</span> }
 export function StatusPill({ status }) { const [c, b] = STATUS_COL[status] || STATUS_COL.OK; return <Pill color={c} bg={b} st={status}>{status}</Pill> }

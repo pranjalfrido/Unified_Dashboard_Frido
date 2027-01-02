@@ -21,3 +21,11 @@ describe('product-level PO notes (r25)', () => {
     expect(poNotes([row('A', { poConverted: 2 }), row('B', { poConverted: 1 })]).convText).toBe('PO qty converted from cartons: 3 lines (A 2, B 1)')
   })
 })
+
+import { poLineShort } from './poNote.js'
+describe('r26 poLineShort', () => {
+  it('short PO-left-out line', () => {
+    expect(poLineShort({ po: 'PO/24/00031', cartons: 3250, pack: 120, counted: false })).toBe('PO …031 · 3,250 cartons × 120 — left out (implausible)')
+    expect(poLineShort({ po: 'P9', pieces: 500, counted: true })).toBe('PO …P9 · 500 pcs — counted')
+  })
+})

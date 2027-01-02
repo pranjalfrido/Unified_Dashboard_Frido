@@ -79,12 +79,13 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
   const items = useMemo(() => (prods ? flatItems(prods.slice(0, pmore), expanded, skuIdx) : []), [prods, expanded, skuIdx, pmore])
   const toggle = k => setExpanded(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
   const ov = controls.overrides || {}, pov = controls.productOverrides || {}
-  const globalMethod = controls.method
 
   const visibleRows = useMemo(() => (prods || []).flatMap(p => p.rows), [prods])
   const exportPo = () => exportCSV(poDraftRows(visibleRows, qtyEdits), `PO_draft_${d.today}.csv`)
   useRegisterExport(d, phone, 'planner', exportPo)
   const assumedSkus = useMemo(() => summary.skus.filter(s => s.poAssumed || s.poConverted > 0), [summary]), assumedN = assumedSkus.filter(s => s.poAssumed).length
+  const leftLines = useMemo(() => assumedSkus.reduce((a, s) => a + (s.poAssumedLines || []).filter(l => !l.counted).length, 0), [assumedSkus])
+  const chipSkus = useMemo(() => plan.rows.filter(r => r.poChip).length, [plan])
   const exportAssumed = () => exportCSV(poAssumedRows(assumedSkus), `PO_lines_check_${d.today}.csv`)
   const exportSummary = () => exportCSV(poSummary(visibleRows, qtyEdits).map(g => ({ Source: g.source, Vendor: g.vendor, Lines: g.lines, Units: g.units })), `PO_summary_${d.today}.csv`)
   const copy = () => {
@@ -124,7 +125,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
     const edited = qtyEdits[r.sku]?.qty != null
     return <span className="dp-qty">{edited && <i className="dp-dot" title="Edited this session" />}<input className={`dp-in dp-qtyin${edited ? ' ed' : ''}`} aria-label="Order qty" inputMode="numeric" defaultValue={effQty(r, qtyEdits)} key={`${r.sku}-${effQty(r, qtyEdits)}`}
       onBlur={e => { const v = e.target.value.trim(); if (v === '') { d.setQtyEdit(r.sku, null) } else if (Number(v) !== effQty(r, qtyEdits)) { d.setQtyEdit(r.sku, Number(v)) } }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-      <button type="button" className="how" aria-label="How this order quantity is worked out" title="How is this worked out?" onClick={() => setBk(r)}>how</button></span>
+      <button type="button" className="dp-info" aria-label="How this order quantity is worked out" title="How is this worked out?" onClick={() => setBk(r)}>i</button></span>
   }
   // r11: admin-only Check chip, draft PO note and 'Not in stock table' tag for a set of SKU rows.
   const admin = !!d.access?.admin
@@ -157,7 +158,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
       ? <span title={fullName} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
           <button type="button" className="dp-link" aria-label={expanded.has(key) ? 'Collapse' : 'Expand'} onClick={() => toggle(key)} style={{ width: 16, lineHeight: '20px' }}>{it.p.rows.length > 0 ? (expanded.has(key) ? '▾' : '▸') : ''}</button>
           <NameCell name={<><ProductLink d={d} k={key}>{it.p.name}</ProductLink></>}
-            meta={<><SourceChip source={it.p.source} /><span>· {it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}{it.p.why ? ` · low sales: ${it.p.why}-limited` : ''}</span></>}
+            meta={<><SourceChip source={it.p.source} /><span>· {it.p.category}{it.p.rows.length > 1 ? ` · ${it.p.rows.length} variants` : ''}</span>{it.p.why && <Info text={`Low sales here are ${it.p.why}-limited.`} label="Why sales are low" />}</>}
             extra={<ActionLines lines={expActions(it.p.rows)} testid="pl-expedite" size={11} />}>
             {suspect.length > 0 && <PoBadge />}{it.p.rows.some(r => r.poChip) && <PoAssumedBadge />}{adminChip(it.p.rows)}{noteTags(it.p.rows, it.p.rows.length === 1)}{it.p.rows.some(r => r.marketingPush) && <MarketingTag rows={it.p.rows} month={mkMonth} />}
           </NameCell>
@@ -342,7 +343,7 @@ export default function OrderPlannerTab({ d, phone, marketing }) {
         <TableSearch value={q} onChange={setQ} shown={prods?.length ?? 0} total={base?.length ?? 0} label="Search order planner" />
         <button type="button" className="dp-btn" onClick={copy} title="Copy the PO draft to the clipboard">Copy</button>
         <button type="button" className="dp-btn" onClick={exportSummary} title="PO summary by source and vendor (CSV)">By vendor</button>
-        {assumedSkus.length > 0 && <button type="button" className="dp-btn" onClick={exportAssumed} data-testid="po-assumed-export" title={`PO lines check: every unclear PO line and whether it was counted or left out (${n0(assumedN)} SKUs with a line left out), as CSV for the buyers`}>PO check ({n0(assumedN)})</button>}
+        {assumedSkus.length > 0 && <button type="button" className="dp-btn" onClick={exportAssumed} data-testid="po-assumed-export" title={`${n0(chipSkus)} SKUs need a check. Download every unclear PO line (counted or left out, ${n0(assumedN)} SKUs have a line left out) as CSV for the buyers`}>PO check ({n0(leftLines)} lines)</button>}
         <button type="button" className="dp-btn pri" onClick={exportPo} title="Download the PO draft (CSV)">PO draft</button>
       </>}>
       <div className="dp-frow">

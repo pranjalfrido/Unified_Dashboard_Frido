@@ -15,3 +15,11 @@ export function poNotes(rows, label = r => r.sku) {
     convText: conv.length ? `PO qty converted from cartons: ${plural(sum(conv), 'line')}${conv.length > 1 ? ` (${conv.map(x => `${x.name} ${x.n}`).join(', ')})` : ''}` : '',
   }
 }
+
+// r26: one short line per PO line in "Why order": "PO …031 · 3,250 cartons × 120 — left out (implausible)". full = the long reading (for the tooltip).
+export function poLineShort(l, reasonWord = 'implausible') {
+  const n = v => Number(v).toLocaleString('en-IN')
+  const code = String(l.po || '').slice(-3)
+  const qty = l.cartons ? `${n(l.cartons)} cartons × ${l.pack || '?'}` : (l.pieces != null ? `${n(l.pieces)} pcs` : (l.typed != null ? `${n(l.typed)} typed` : ''))
+  return `PO …${code}${qty ? ` · ${qty}` : ''} — ${l.counted ? 'counted' : `left out (${reasonWord})`}`
+}

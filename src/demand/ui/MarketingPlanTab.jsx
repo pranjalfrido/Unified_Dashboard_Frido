@@ -54,7 +54,8 @@ const CSS = `
 .dp:not(.phone) .mk-vin .mk-vh{position:static;text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:600;height:34px;background:#f8faf9}
 .dp:not(.phone) .mk-vin .mk-v{height:44px;background:#fff}.dp:not(.phone) .mk-vin .mk-v>div:first-child{padding-left:0}
 .dp:not(.phone) .mk-vin .mk-v>div{overflow:visible}
-.dp:not(.phone) .dp-mknote{max-width:440px;height:auto;min-height:22px;white-space:normal;line-height:1.3;padding:2px 8px}
+.dp:not(.phone) .dp-mknote{flex:none;height:20px;white-space:nowrap;line-height:1;padding:0 8px;font-size:10.5px;display:inline-flex;align-items:center}
+.dp:not(.phone) .dp-frow{flex-wrap:nowrap}.dp:not(.phone) .dp-frow .dp-fl{flex-wrap:nowrap;min-width:0}.dp:not(.phone) .dp-frow .dp-sel{width:auto;max-width:200px;flex:none}
 .dp:not(.phone) .dp-fb{display:inline-flex;align-items:center;gap:4px}
 /* r8 C */
 .mkp-set{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -358,7 +359,7 @@ export default function MarketingPlanTab({ d, phone }) {
               <Info text={MK_INFO.listSuggested} label="About the lists" /></span>
             {filters}
           </div>
-          <span className="dp-tag run dp-mknote" title={MK_NOTE_SAVE}>{MK_NOTE_SAVE}</span>
+          <span className="dp-tag run dp-mknote" title={MK_NOTE_SAVE}>{phone ? MK_NOTE_SAVE : 'Saved in session'}</span>
         </div>
         {(ctl.readOnlyNote || report || bar || topBar) && <div style={{ display: 'grid', gap: 8, paddingBottom: 8 }}>
           {ctl.readOnlyNote && <div className="dp-note" role="note">{MK_NOTE_VIEW}</div>}
