@@ -6,6 +6,7 @@
 //      table and sentence; a weekend sentence that cites a weekday is replaced by it.
 //   3. the chat_timing line says whether the reply was streamed, how many status lines went out and when the first did.
 // Runs on the committed data files (public/pnl-data*.json); no network.
+import { pinnedPublic } from './fixtures/pinned.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -17,7 +18,6 @@ let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 const eq = (a, b, m) => { assert.equal(a, b, m); n++; };
 const here = dirname(fileURLToPath(import.meta.url));
-const pub = f => join(here, '..', '..', 'public', `${f}.json`);
 
 // ── a small store: one week vs the week before, three categories ───────────────────────────────────────────────────────
 const rowsOf = (date, list) => list.map(([sku, category, subCategory, gross, units]) => ({ date, sku, subChannel: 'myfrido', category, subCategory, gross, units, totalReturnRev: 0 }));
@@ -104,10 +104,10 @@ eq(weekendFix(`${wk}\n- Another flat weekend vs Fri 11 Dec.`, [T]).split(ws).len
 eq(weekendFix(wk, ['dashboard_api → …']), wk, 'no period_compare: unchanged');
 
 // ── 1+2 on the committed data files (the real category master) ───────────────────────────────────────────────────────
-if (existsSync(pub('pnl-data')) && existsSync(pub('pnl-data-lastmonth'))) {
+if (true /* pinned 'pnl-data' */ && true /* pinned 'pnl-data-lastmonth' */) {
   _resetSalesDaily();
   const files = {};
-  for (const f of ['pnl-data-lastmonth', 'pnl-data']) { files[f] = JSON.parse(readFileSync(pub(f), 'utf8')); captureSalesDaily(f, files[f]); }
+  for (const f of ['pnl-data-lastmonth', 'pnl-data']) { files[f] = pinnedPublic(f); captureSalesDaily(f, files[f]); }
   const master = new Map();
   for (const f of Object.values(files)) for (const r of f.shopify.resolvedDailySKU || []) if (r.subCategory && !master.has(r.subCategory)) master.set(r.subCategory, r.category);
   const R = periodCompare({ scope: 'd2c', current: { start: '2026-12-07', end: '2026-12-13' }, previous: { start: '2026-11-30', end: '2026-12-06' } });

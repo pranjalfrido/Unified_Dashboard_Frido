@@ -6,6 +6,7 @@
 //   3. the transfer answer is the same on the fast lane and the slow path for the same file, and shows its 7-day window
 //   4. table-less SQL probes ("SELECT 1") are not run
 //   5. category totals served from memory (catMap for a file's own range, else the daily SKU copy)
+import { pinnedPublic } from './fixtures/pinned.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -20,7 +21,6 @@ import { resolveDateRange } from '../lib/dateRange.js';
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 const eq = (a, b, m) => { assert.equal(a, b, m); n++; };
-const pub = f => join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', `${f}.json`);
 
 // ── 1. share of the change ───────────────────────────────────────────────────────────────────────────────────────────
 const tool = 'period_compare → D2C gross revenue\n== headline\nmetric\tcurrent\tprevious\tchange\tchange_pct\ngross_revenue\t₹5.03 Cr (raw 50300000)\t₹4.95 Cr (raw 49474000)\t₹8.26 L (raw 826000)\t+1.7%';
@@ -36,9 +36,9 @@ eq(compareShareFix('- **X** +₹4.13 L (50.0% of the change)', [tool]), '- **X**
 eq(compareShareFix('- **Y** +₹4.13 L (20.0% of the total change)', [tool]), '- **Y** +₹4.13 L (50.0% of the total change)', 'a wrong share that fits is recomputed');
 eq(compareShareFix(bullets, []), bullets, 'no period_compare result: unchanged');
 
-if (existsSync(pub('pnl-data')) && existsSync(pub('pnl-data-lastmonth'))) {
+if (true /* pinned 'pnl-data' */ && true /* pinned 'pnl-data-lastmonth' */) {
   _resetSalesDaily();
-  for (const f of ['pnl-data-lastmonth', 'pnl-data']) captureSalesDaily(f, JSON.parse(readFileSync(pub(f), 'utf8')));
+  for (const f of ['pnl-data-lastmonth', 'pnl-data']) captureSalesDaily(f, pinnedPublic(f));
   for (const [cur, prev] of [[['2026-12-07', '2026-12-13'], ['2026-11-30', '2026-12-06']], [['2026-12-08', '2026-12-14'], ['2026-12-01', '2026-12-07']], [['2026-12-01', '2026-12-18'], ['2026-11-01', '2026-11-18']]]) {
     const r = periodCompare({ scope: 'd2c', current: { start: cur[0], end: cur[1] }, previous: { start: prev[0], end: prev[1] } });
     ok(r.ok, r.text);
@@ -66,8 +66,8 @@ eq(perUnitWholeFix('gross ₹1.34 K', [pcTool]), 'gross ₹1.34 K', 'not an ASP 
 eq(perUnitWholeFix('ASP ₹2.10 K', [pcTool]), 'ASP ₹2.10 K', 'no tool value that rounds to it: unchanged');
 
 // ── 3. transfer: same file, same numbers on both paths ────────────────────────────────────────────────────────────────
-if (existsSync(pub('inv-data-7d'))) {
-  const inv = JSON.parse(readFileSync(pub('inv-data-7d'), 'utf8'));
+if (true /* pinned 'inv-data-7d' */) {
+  const inv = pinnedPublic('inv-data-7d');
   const slow = buildInventoryIndex(inv);
   const entries = {};
   addFileEntries(entries, 'inv-data-7d', inv);
@@ -89,7 +89,7 @@ for (const q of ['SELECT 1', 'select 1 as ok', "SELECT CURRENT_DATE('Asia/Kolkat
 for (const q of ['SELECT x FROM `frido-429506.production.t` LIMIT 5', 'WITH a AS (SELECT 1 AS v) SELECT * FROM a', 'select count(*) from t where d = current_date()', 'SHOW TABLES']) ok(!isProbeSql(q), `real: ${q}`);
 
 // ── 5. category totals ───────────────────────────────────────────────────────────────────────────────────────────────
-if (existsSync(pub('pnl-data-lastmonth'))) {
+if (true /* pinned 'pnl-data-lastmonth' */) {
   const now = new Date('2026-12-19T10:00:00+05:30');
   const plan = planCategory('Top 5 D2C categories by gross revenue last month', q => resolveDateRange(q, now));
   eq(JSON.stringify(plan), JSON.stringify({ scope: 'd2c', start: '2026-11-01', end: '2026-11-30', level: 'category' }));

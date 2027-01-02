@@ -4,6 +4,7 @@
 //   canary5 (C:\temp\navai-canary5-6q.json): 3 regressions fixed here — neg_cm2 (list → never the channel card), myfrido
 //   (sub-channel kept), pnl (waterfall + COGS basis, no "n/a").  canary8 (C:\temp\navai-canary8.json): 209 (90-day headline
 //   = ₹ total), 203 (no-row verified against the Amazon tab, related rows), 207 (family headline = family total).
+import { pinnedPublic } from './fixtures/pinned.mjs';
 import './fixtures/pnl-offline.mjs';
 process.env.PULSE_NOW = '2026-12-19T15:00:00Z';
 const { savedPayload } = await import('./fixtures/pnl-offline.mjs');
@@ -81,7 +82,7 @@ const clean = t => !ASKS.test(t) && !/\btop of \d+|\bthe largest of \d+/i.test(t
   ok(/sub-channel: MyFrido ONLY/.test(intentBlock(i)) && /entity: sub-channel MyFrido/.test(intentBlock(i)), 'c5 myfrido: block says MyFrido only');
   // canary 00124: the scope comes from the number, never the label. Same range, the Sales page's saved files (1–18 Dec):
   // MyFrido < D2C and MyFrido + Mobility = D2C (to the rupee).
-  for (const f of ['pnl-data-lastmonth', 'pnl-data']) captureSalesDaily(f, JSON.parse(readFileSync(new URL(`../../public/${f}.json`, import.meta.url), 'utf8')));
+  for (const f of ['pnl-data-lastmonth', 'pnl-data']) captureSalesDaily(f, pinnedPublic(f));
   const rng = { current: { start: '2026-12-01', end: '2026-12-18' }, previous: { start: '2026-11-01', end: '2026-11-18' } };
   const pc = Object.fromEntries(['myfrido', 'mobility', 'd2c'].map(sc => [sc, periodCompare({ scope: sc, ...rng })]));
   const raw = t => Number((t.match(/^gross_revenue\t₹[^\t]+ \(raw (-?\d+)\)/m) || [])[1]);
