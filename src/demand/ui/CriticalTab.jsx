@@ -1,15 +1,17 @@
 // View 3: Critical & watch. Critical list, fallen stars, stock-outs before inbound arrives, order-by calendar (next 9 weeks by source).
-import { useMemo, useState } from 'react'
-import { orderCalendar, RULES, coverText, backlogText, poDraftRows } from '../index.js'
+import { useEffect, useMemo, useState } from 'react'
+import { coverText, backlogText, poDraftRows } from '../index.js'
+import { criticalModel, productOrderQty } from '../criticalModel.js'
+import { buildNotes, hasNote, NOTE_FILTERS } from '../notes.js'
 import { exportCSV } from '../../utils.js'
 import { useBoxSize } from '../../shell/useBoxSize.js'
-import { ActionLines, Kpi, Seg, NameCell, OrderByText, orderByPlain, Card, Table, TableSearch, ProductLink, SourceChip, cleanName, StatusPill, PoBadge, PoAssumedBadge, SkelCard, useLazyCompute, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
+import { ActionLines, NotesCell, Kpi, Seg, NameCell, OrderByText, orderByPlain, Card, Table, TableSearch, ProductLink, SourceChip, cleanName, StatusPill, PoBadge, PoAssumedBadge, SkelCard, inrShort, n0, n1, dateShort, pctText, SOURCE_COL } from './kit.jsx'
 import { KPI_INFO, COL_INFO } from './infoText.js'
 import MarketingTag from './MarketingTag.jsx'
 import { ProductCard, StatusChip, CardList, useRegisterExport, InvestigateChip } from './phoneUi.jsx'
 import { investigateChipFor, investigateRows, INVESTIGATE_TEXT } from '../investigate.js'
 import { productExpedite } from '../product.js'
-import { skuLabel, stockoutRows, CAL_TITLE, CAL_INFO, searchFilter, productFields, skuFields } from './plannerModel.js'
+import { skuLabel, CAL_TITLE, CAL_INFO, searchFilter, productFields, skuFields } from './plannerModel.js'
 
 const SRCS = ['Import', 'Domestic', 'In-house']
 const isPastOrd = (x, t) => !!x && x < t
@@ -54,23 +56,12 @@ export default function CriticalTab({ d, phone, marketing }) {
   const [qB, setQB] = useState('')
   const [qL, setQL] = useState('')
   const [qI, setQI] = useState('')
-  const data = useLazyCompute(() => {
-    const idx = new Map(summary.skus.map(s => [s.sku, s]))
-    const critical = products.filter(p => p.bucket === 'critical').sort((a, b) => (b.gapLoss || 0) - (a.gapLoss || 0) || b.salesAtRisk30 - a.salesAtRisk30)
-      .map(p => { const w = [...p.rows].sort((a, b) => (a.availableDays ?? 1e9) - (b.availableDays ?? 1e9))[0]; return { ...p, worst: w } })
-    const sortG = (a, b) => (b.gapLoss || 0) - (a.gapLoss || 0) || b.salesAtRisk30 - a.salesAtRisk30
-    const withWorst = p => { const w = [...p.rows].sort((a, b) => (a.availableDays ?? 1e9) - (b.availableDays ?? 1e9))[0]; return { ...p, worst: w } }
-    const watch = products.filter(p => p.bucket === 'watch').sort(sortG).map(withWorst)
-    const expedite = products.filter(p => productExpedite(p.rows, dateShort)).sort(sortG).map(withWorst)
-    const fallen = plan.rows.filter(r => r.lifecycle === 'Fallen star' && !r.notForSale && r.stock > 0).map(r => {
-      const s = idx.get(r.sku); const now = s?.rates?.now ?? 0, normal = s?.rates?.normal ?? 0
-      return { ...r, now, normal, drop: normal > 0 ? 1 - now / normal : 0, gapRs: Math.max(0, normal - now) * 30 * (s?.asp || 0) }
-    }).sort((a, b) => b.gapRs - a.gapRs)
-    const before = stockoutRows(plan.rows, idx)
-    const invest = plan.rows.map(r => ({ ...r, rates: idx.get(r.sku)?.rates || r.rates, investigate: idx.get(r.sku)?.investigate, inStockDays30: idx.get(r.sku)?.inStockDays30 })).filter(r => !r.notForSale && investigateRows([r]).length).sort((a, b) => (b.rates.best - b.rates.now) - (a.rates.best - a.rates.now))
-    const cal = orderCalendar(plan.rows, d.today, RULES.calendarWeeks)
-    return { critical, watch, expedite, fallen, before, invest, idx, cal }
-  }, [plan, products, summary, d.today])
+  const [noteF, setNoteF] = useState('')   // Notes filter: '' | po | investigate | expedite | check
+  // r28: the lists are a pure view of d.plan / d.products (criticalModel), the same rows the Summary and the Planner use. Nothing is kept from an earlier plan:
+  // the old deferred snapshot (useLazyCompute) could keep showing the previous rate choice's numbers, so after the first paint it is a plain memo of the current plan.
+  const [ready, setReady] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setReady(true), 0); return () => clearTimeout(t) }, [])
+  const data = useMemo(() => (ready ? criticalModel(plan, products, summary, d.today) : null), [ready, plan, products, summary, d.today])
   const slotList = useMemo(() => {
     if (!data) return []
     const slot = sel === 0 ? data.cal.overdue : data.cal.weeks[sel - 1]
@@ -79,20 +70,18 @@ export default function CriticalTab({ d, phone, marketing }) {
   useRegisterExport(d, phone, 'critical', () => exportCSV(poDraftRows(data ? data.critical.flatMap(p => p.rows) : [], d.qtyEdits), `PO_draft_critical_${d.today}.csv`))
   if (!data) return <><SkelCard rows={6} /><SkelCard rows={6} /></>
   const segList = data.critical ? (seg === 'watch' ? data.watch : seg === 'expedite' ? data.expedite : data.critical) : []
-  const critShown = searchFilter(segList, qC, productFields)
+  const noteCtx = { idx: data.idx, summary, admin: !!d.access?.admin, showInvestigate: !d.access?.marketingOnly, overrides: d.controls?.overrides || {}, productOverrides: d.controls?.productOverrides || {}, fmt: dateShort }
+  const noteArgs = p => ({ ...noteCtx, key: p.key, single: p.rows.length === 1, why: p.why })
+  const critShown = searchFilter(noteF ? segList.filter(p => hasNote(p.rows, noteF, noteArgs(p))) : segList, qC, productFields)
   const fallenShown = searchFilter(data.fallen, qF, r => skuFields({ ...r, label: skuLabel(r) }, plan))
   const invShown = searchFilter(data.invest, qI, r => skuFields({ ...r, label: skuLabel(r) }, plan))
   const invChip = rows => <InvestigateChip chip={investigateChipFor(data.idx, rows, !d.access?.marketingOnly)} />
   const beforeShown = searchFilter(data.before, qB, r => skuFields(r, plan))
   const slotShown = searchFilter(slotList, qL, r => skuFields(r, plan))
   const srch = (q, setQ, shown, total, label) => <TableSearch value={q} onChange={setQ} shown={shown.length} total={total} label={label} />
-  // laptop v3: product cell = name + meta line (+ chips line); the Action column carries the button / expedite tag
-  const toOrderOf = p => p.rows.reduce((a, r) => a + (r.notForSale ? 0 : r.orderQty || 0), 0)
-  const critRowH3 = p => {
-    const exp = productExpedite(p.rows, dateShort)?.actions?.length || 0
-    const chips = (p.rows.some(r => r.poSuspect) ? 1 : 0) + (p.rows.some(r => r.poChip) ? 1 : 0) + (p.rows.some(r => r.marketingPush) ? 1 : 0) + (invChip(p.rows)?.props?.chip ? 1 : 0)
-    return Math.max(48 + (chips ? 18 : 0), exp ? 14 + exp * 32 + (toOrderOf(p) > 0 ? 30 : 0) : 0)
-  }
+  // r28: product cell = two lines (name; source · category · variants); every flag is in the Notes column; the Action column is a quiet "Add" / "Expedite" text link
+  const toOrderOf = p => productOrderQty(p, d.qtyEdits)
+  const notesOf = p => buildNotes(p.rows, noteArgs(p))
   const addPo = p => p.rows.forEach(r => { if (!r.notForSale && r.orderQty > 0) d.setQtyEdit(r.sku, r.orderQty) })
   const availBar = a => { const v = a == null ? null : Math.round(a * 100); return v == null ? '–' : <span className="dp-avail"><span className="dp-mbar"><i style={{ width: `${Math.min(100, Math.max(0, v))}%`, background: v < 50 ? '#b8372b' : v < 80 ? '#d39a2e' : '#5d977a' }} /></span>{v}%</span> }
   const expN = data.expedite.reduce((a, p) => a + (productExpedite(p.rows, dateShort)?.skus || 0), 0)
@@ -148,7 +137,7 @@ export default function CriticalTab({ d, phone, marketing }) {
       <div className="dp-kpis">
         <Kpi tone="bad" label="Critical" value={`${n0(data.critical.length)} products`} sub="run out before a new order can land" info={KPI_INFO.criticalNow} />
         <Kpi tone="warn" label="Watch" value={`${n0(data.watch.length)} products`} sub="order soon: cover is getting low" />
-        <Kpi tone="bad" label="₹ lost in gap" value={inrShort(data.critical.reduce((a, p) => a + (p.gapLoss || 0), 0))} sub="if all overdue orders are placed today" />
+        <Kpi tone="bad" label="₹ lost in gap" value={inrShort(data.critical.reduce((a, p) => a + (p.gapLoss || 0), 0))} sub="critical products, if ordered today" />
         <Kpi label="Expedite" value={`${n0(expN)} SKUs`} sub="gap closes only if a PO arrives earlier" />
         <Kpi tone="warn" label="Investigate" value={`${n0(data.invest.length)} SKUs`} sub="selling far below usual while in stock" info={INVESTIGATE_TEXT} />
       </div>
@@ -156,20 +145,22 @@ export default function CriticalTab({ d, phone, marketing }) {
         ctl={<>
           <Seg label="Critical, watch or expedite" value={seg} onChange={v => setSeg(v)} options={[['critical', `Critical ${data.critical.length}`], ['watch', `Watch ${data.watch.length}`], ['expedite', `Expedite ${data.expedite.length}`]]} />
           {srch(qC, setQC, critShown, segList.length, 'Search critical products')}
+          <select className={`dp-sel${noteF ? ' ed' : ''}`} aria-label="Notes filter" value={noteF} onChange={e => setNoteF(e.target.value)}><option value="">Notes: all</option>{NOTE_FILTERS.map(([v, l]) => <option key={v} value={v}>Show: {l}</option>)}</select>
           <button type="button" className="dp-btn" title="Download these products as a PO draft (CSV)" onClick={() => exportCSV(poDraftRows(critRows(), d.qtyEdits), `PO_draft_${seg}_${d.today}.csv`)}>Export</button>
         </>}>
-        <Table rows={critShown} phone={phone} rowHOf={critRowH3} rowKey={p => p.key} minWidth={1180}
+        <Table rows={critShown} phone={phone} rowHOf={() => 52} rowKey={p => p.key} minWidth={1320}
           cols={[
-            { h: 'Product', w: 'minmax(260px,1.7fr)', render: p => <NameCell name={<ProductLink d={d} k={p.key}>{p.name}</ProductLink>} meta={<><SourceChip source={p.source} /><span>· {p.category}{p.rows.length > 1 ? ` · ${p.rows.length} variants` : ''}</span></>}>{invChip(p.rows)}{p.rows.some(r => r.poSuspect) && <PoBadge />}{p.rows.some(r => r.poChip) && <PoAssumedBadge />}{p.rows.some(r => r.marketingPush) && <MarketingTag rows={p.rows} month={mkMonth} />}</NameCell> },
-            { h: 'Available', w: '144px', info: COL_INFO.availability, align: 'r', render: p => availBar(p.availability) },
-            { h: 'Runs out', w: '84px', info: COL_INFO.runsOut, align: 'r', render: p => dateShort(p.runsOutDate) },
-            { h: 'Cover', w: '120px', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined} style={{ whiteSpace: 'nowrap' }}>{coverText(p)}{backlogText(p.worst) && <span className="dp-quiet">+backlog</span>}</span> },
+            { h: 'Product', w: 'minmax(250px,1.6fr)', render: p => <NameCell name={<ProductLink d={d} k={p.key}>{p.name}</ProductLink>} meta={<><SourceChip source={p.source} /><span>· {p.category}{p.rows.length > 1 ? ` · ${p.rows.length} variants` : ''}</span></>} /> },
+            { h: 'Available', w: '130px', info: COL_INFO.availability, align: 'r', render: p => availBar(p.availability) },
+            { h: 'Runs out', w: '80px', info: COL_INFO.runsOut, render: p => dateShort(p.runsOutDate) },
+            { h: 'Cover', w: '76px', info: COL_INFO.cover, align: 'r', render: p => <span title={backlogText(p.worst) || undefined} style={{ whiteSpace: 'nowrap' }}>{coverText(p)}</span> },
             { h: 'Order by', w: '164px', info: COL_INFO.orderBy, render: p => <OrderByText date={p.worst.orderBy} today={d.today} overdue={p.worst.overdue} /> },
-            { h: 'Gap', w: '70px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{n0(p.gapDays)} d</b> : '0') },
-            { h: '₹ lost in gap', w: '112px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{inrShort(p.gapLoss)}</b> },
-            { h: 'At risk 30 d', w: '100px', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },
-            { h: 'Order qty', w: '110px', align: 'r', info: COL_INFO.orderQty, render: p => <span className="dp-qty"><span className="dp-qtyin-ro">{n0(toOrderOf(p))}</span></span> },
-            { h: 'Action', w: 'minmax(200px,1.1fr)', render: p => <span className="dp-act">{toOrderOf(p) > 0 && <button type="button" className="dp-btn sm" onClick={() => addPo(p)}>Add to PO</button>}<Exp rows={p.rows} /></span> },
+            { h: 'Gap', w: '64px', info: COL_INFO.gap, align: 'r', render: p => (p.gapDays > 0 ? <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{n0(p.gapDays)} d</b> : '0') },
+            { h: '₹ lost in gap', w: '104px', info: COL_INFO.gapLoss, align: 'r', render: p => <b className={seg === 'critical' ? 'dp-bad' : 'dp-neutral'}>{inrShort(p.gapLoss)}</b> },
+            { h: 'At risk 30 d', w: '92px', info: COL_INFO.atRisk, align: 'r', render: p => inrShort(p.salesAtRisk30) },
+            { h: 'Order qty', w: '112px', align: 'r', info: COL_INFO.orderQty, render: p => <span className="dp-qty"><span className="dp-qtyin-ro">{n0(toOrderOf(p))}</span></span> },
+            { h: 'Notes', w: 'minmax(210px,1.1fr)', info: 'Short flags for the product: expedite (red), PO check, Check, Investigate, Backlog, Low sales, Custom rate. Hover a note for the full text.', render: p => <NotesCell notes={notesOf(p)} onOpen={() => d.openProduct(p.key)} /> },
+            { h: '', w: '80px', render: p => (toOrderOf(p) > 0 ? <button type="button" className="dp-addlink" title="Add this product's order quantities to the PO draft" onClick={() => addPo(p)}>Add</button> : productExpedite(p.rows, dateShort) ? <button type="button" className="dp-addlink" title="Open the product to see which PO to expedite" onClick={() => d.openProduct(p.key)}>Expedite</button> : null) },
           ]}
           phoneRow={() => null} />
       </Card>

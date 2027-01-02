@@ -8,7 +8,8 @@ import BulkSearch from "./BulkSearch.jsx";
 import NeedsLinking from "./NeedsLinking.jsx";
 import { Chip } from "./Chip.jsx";
 import { SkuBadge } from "./SkuStatus.jsx";
-import { C, ghostBtn, primaryBtn, chipBtn, banner, th, fmtNum, input, overlay, modal, field, disabled } from "./ui.js";
+import { C, ghostBtn, primaryBtn, chipBtn, banner, th, fmtNum, input, overlay, modal, field, disabled, wrap } from "./ui.js";
+import TableBox from "./TableBox.jsx";
 
 export default function ShipmentsTab({ flash, refreshKey, onEditShipment, onNewShipment, onChanged }) {
   const [query, setQuery] = useState("");
@@ -89,8 +90,8 @@ export default function ShipmentsTab({ flash, refreshKey, onEditShipment, onNewS
       )}
       {data?.not_found?.length > 0 && <div style={banner("warn")}>Not found: {data.not_found.join(", ")}</div>}
 
-      <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, overflow: "auto", maxHeight: "calc(var(--app-h, 100vh) - 270px)", background: C.card }}>
-        <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
+      <TableBox>
+        <table data-no-stk style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12.5 }}>
           <thead><tr>
             {["", "Shipment Id", "Status", "PIs", "Suppliers", "Mode", "Departure", "Arrival", "Inward", "BOE", "Qty", "Value ($)", ""].map((h, i) => (
               <th key={i} style={th(["Qty", "Value ($)"].includes(h) ? "right" : "left")}>{h}</th>
@@ -100,7 +101,7 @@ export default function ShipmentsTab({ flash, refreshKey, onEditShipment, onNewS
             {data && !rows.length && <tr><td colSpan={13} style={{ padding: 20, color: C.t3 }}>No shipments{q || list ? " match" : " yet"}.</td></tr>}
             {rows.map((x) => {
               const isOpen = open.has(x.id);
-              const td = { padding: "8px 12px", borderBottom: "1px solid #F0ECE3", whiteSpace: "nowrap", cursor: "pointer", background: isOpen ? "#F7FAF8" : C.card };
+              const td = { padding: "8px 8px", borderBottom: "1px solid #F0ECE3", whiteSpace: "nowrap", cursor: "pointer", background: isOpen ? "#F7FAF8" : C.card };
               const num = { ...td, textAlign: "right", fontFamily: "monospace" };
               return (
                 <Fragment key={x.id}>
@@ -108,19 +109,19 @@ export default function ShipmentsTab({ flash, refreshKey, onEditShipment, onNewS
                     <td style={{ ...td, width: 22, color: C.t3 }}>{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</td>
                     <td style={{ ...td, fontFamily: "monospace", fontWeight: 600 }}>{x.shipment_id}</td>
                     <td style={td}><Chip value={x.state === "Draft" ? "Draft" : x.status} />{x.needs_linking > 0 && <span style={{ fontSize: 10.5, color: "#92400E", marginLeft: 6 }}>{x.needs_linking} to link</span>}</td>
-                    <td style={{ ...td, fontFamily: "monospace", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }} title={x.pis.join(", ")}>{x.pis.join(", ") || "—"}</td>
-                    <td style={{ ...td, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }} title={x.suppliers.join(", ")}>{x.suppliers.join(", ")}</td>
+                    <td style={{ ...td, ...wrap, minWidth: 110, fontFamily: "monospace" }}>{x.pis.join(", ") || "—"}</td>
+                    <td style={{ ...td, ...wrap, minWidth: 140 }}>{x.suppliers.join(", ")}</td>
                     <td style={td}>{x.mode ?? ""}</td>
                     <td style={td}>{dmy(x.actual_departure_date ?? x.est_departure_date)}</td>
                     <td style={td}>{dmy(x.expected_arrival)}</td>
                     <td style={td}>{dmy(x.inward_date)}</td>
-                    <td style={{ ...td, fontFamily: "monospace" }}>{x.boes.map((b) => b.boe_no).join(", ")}</td>
+                    <td style={{ ...td, ...wrap, fontFamily: "monospace" }}>{x.boes.map((b) => b.boe_no).join(", ")}</td>
                     <td style={num}>{fmtNum(x.qty)}</td>
                     <td style={num}>{fmtNum(x.value)}</td>
                     <td style={{ ...td, cursor: "default" }} onClick={(e) => e.stopPropagation()}>
                       <span style={{ display: "inline-flex", gap: 4 }}>
-                        <button aria-label={`Edit shipment ${x.shipment_id}`} style={{ ...ghostBtn, padding: "3px 8px" }} onClick={() => onEditShipment(x.shipment_id)}><Pencil size={12} /> Edit</button>
-                        {x.state !== "Cancelled" && <button title="Add BOE or inward date" aria-label={`Add BOE or inward date to ${x.shipment_id}`} style={{ ...ghostBtn, padding: "3px 8px" }} onClick={() => setBoe(x)}><FileCheck2 size={12} /> BOE / inward</button>}
+                        <button title="Edit shipment" aria-label={`Edit shipment ${x.shipment_id}`} style={{ ...ghostBtn, padding: "4px 7px" }} onClick={() => onEditShipment(x.shipment_id)}><Pencil size={12} /></button>
+                        {x.state !== "Cancelled" && <button title="Add BOE or inward date" aria-label={`Add BOE or inward date to ${x.shipment_id}`} style={{ ...ghostBtn, padding: "4px 7px" }} onClick={() => setBoe(x)}><FileCheck2 size={12} /> BOE</button>}
                       </span>
                     </td>
                   </tr>
@@ -131,13 +132,13 @@ export default function ShipmentsTab({ flash, refreshKey, onEditShipment, onNewS
                           <div style={{ fontSize: 12, fontWeight: 700, color: C.t2, marginBottom: 2 }}>
                             {o.pi_number ? <>PI <span style={{ fontFamily: "monospace" }}>{o.pi_number}</span></> : "Not on a PI"}{o.batch ? ` · batch ${o.batch}` : ""}{o.supplier_name ? ` · ${o.supplier_name}` : ""}{o.supplier_invoice_no ? ` · invoice ${o.supplier_invoice_no}` : ""}
                           </div>
-                          <table style={{ borderCollapse: "collapse", fontSize: 12 }}>
+                          <table data-no-stk style={{ borderCollapse: "collapse", fontSize: 12 }}>
                             <tbody>
                               {o.lines.map((l) => (
                                 <tr key={l.id}>
                                   <td style={{ padding: "3px 8px", fontFamily: "monospace", width: 160 }}>{l.sku ?? "—"}</td>
                                   <td style={{ padding: "3px 8px", width: 150 }}><SkuBadge status={l.sku_status} compact /></td>
-                                  <td style={{ padding: "3px 8px", width: 320 }}>{l.product_description}</td>
+                                  <td style={{ padding: "3px 8px", ...wrap, width: 320 }}>{l.product_description}</td>
                                   <td style={{ padding: "3px 8px", textAlign: "right", fontFamily: "monospace", width: 100 }}>{fmtNum(l.dispatched_qty)}</td>
                                   <td style={{ padding: "3px 8px", textAlign: "right", fontFamily: "monospace", width: 100, color: C.t3 }}>{l.inward_qty != null ? `inward ${fmtNum(l.inward_qty)}` : ""}</td>
                                   <td style={{ padding: "3px 8px", width: 120 }}>{l.link_status !== "Linked" && <Chip value={l.link_status} />}</td>
@@ -154,7 +155,7 @@ export default function ShipmentsTab({ flash, refreshKey, onEditShipment, onNewS
             })}
           </tbody>
         </table>
-      </div>
+      </TableBox>
       {data && rows.length < Number(data.total) && (
         <button style={{ ...ghostBtn, marginTop: 8 }} onClick={() => setLimit((l) => l + 300)}>Show more ({(Number(data.total) - rows.length).toLocaleString("en-IN")} left)</button>
       )}

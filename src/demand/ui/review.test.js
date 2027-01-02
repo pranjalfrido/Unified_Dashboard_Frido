@@ -74,7 +74,9 @@ describe('rendered', () => {
     s.root.unmount()
 
     const p = await mount(h(Probe, { tab: 'planner', filter: { search: 'RF-PO-SUSPECT' } }))
-    expect(p.div.textContent).toContain('PO quantity looks wrong')
+    // r28: the suspect PO is a "PO check" note in the Notes column (full text on hover), not a chip in the product cell
+    const poNote = p.div.querySelector('[data-note=po]')
+    expect(poNote).toBeTruthy(); expect(poNote.textContent).toBe('PO check'); expect(poNote.title).toContain('PO quantity looks wrong')
     expect(p.div.textContent).toContain('Gap (d)')
     expect(p.div.textContent).toContain('₹ lost in gap')
     expect(p.div.querySelector('.dp-noclip')).toBeTruthy()

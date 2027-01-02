@@ -344,6 +344,9 @@ function Steps({ step }) {
   );
 }
 
+// Share of the products table each column gets (the Row column is a fixed 44px).
+const colWeight = (k) => (["product_description", "supplier_name"].includes(k) ? 24 : k === "remarks" ? 15 : ["sku", "link_pi_number", "supplier_invoice_no"].includes(k) || k.endsWith("_date") ? 14 : k === "priority" ? 11 : k === "uom" ? 6 : 8);
+
 const showVal = (v) => (v == null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dmy(String(v)) : String(v));
 
 // One PI / shipment of the file: its details once (a choice where rows disagree), old → new for a
@@ -389,11 +392,12 @@ function GroupDetail({ kind, noun, g, groupFields, labels, master, checked, line
         })}
       </div>
 
-      <div style={{ overflow: "auto", border: `1px solid ${C.border}`, borderRadius: 8 }}>
-        <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: 12 }}>
+      <div style={{ overflowX: "auto", border: `1px solid ${C.border}`, borderRadius: 8 }}>
+        <table data-no-stk style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", minWidth: 760, fontSize: 12, tableLayout: "fixed" }}>
+          <colgroup><col style={{ width: 44 }} />{cols.map((k) => <col key={k} style={{ width: `${colWeight(k)}%` }} />)}</colgroup>
           <thead><tr>
-            <th style={th("left", { padding: "7px 8px", position: "static" })}>Row</th>
-            {cols.map((k) => <th key={k} style={th("left", { padding: "7px 8px", position: "static" })}>{labels[k] ?? k}</th>)}
+            <th style={th("left", { padding: "7px 6px", position: "static" })}>Row</th>
+            {cols.map((k) => <th key={k} title={labels[k] ?? k} style={th("left", { padding: "7px 6px", position: "static", overflow: "hidden", textOverflow: "ellipsis" })}>{labels[k] ?? k}</th>)}
           </tr></thead>
           <tbody>
             {g.rows.map((x) => {
@@ -417,7 +421,7 @@ function GroupDetail({ kind, noun, g, groupFields, labels, master, checked, line
                   {cols.map((k) => (
                     <td key={k} style={cell}>
                       <input aria-label={`${labels[k] ?? k} row ${r.line}`} type={k.endsWith("_date") && (s(r[k]) === "" || /^\d{4}-\d{2}-\d{2}$/.test(s(r[k]))) ? "date" : "text"} value={s(r[k])} onChange={(e) => onEditRow(r.line, k, e.target.value)}
-                        style={{ ...input, padding: "3px 5px", width: ["product_description", "remarks", "supplier_name"].includes(k) ? 180 : ["sku", "link_pi_number", "supplier_invoice_no"].includes(k) || k.endsWith("_date") ? 130 : 80,
+                        style={{ ...input, padding: "3px 5px", width: "100%", boxSizing: "border-box", minWidth: 0,
                           fontFamily: ["sku", "link_pi_number"].includes(k) ? "monospace" : "inherit", background: lineChanges.some((c) => c.field === k) ? "#FEF3C7" : C.card }} />
                       {k === "sku" && <div style={{ marginTop: 2 }}><SkuBadge value={r.sku} master={master} compact onUse={(v) => onEditRow(r.line, "sku", v)} /></div>}
                     </td>
