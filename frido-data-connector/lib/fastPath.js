@@ -19,6 +19,8 @@ import { agent2On } from './agent2.js';
 import { bareChannelOf, bareChannelCard } from './agent2Cards.js';
 import { returnReasonAnswer } from './agent2Returns.js';
 import { mayReadAds } from './pageAccess.js';
+// a definition / how-is-it-calculated question (English + Hinglish)
+export const DEFINITION_Q = /\b(?:how (?:is|do (?:you|we)|does) .*(?:calculat|comput|worked? out|measur|defin)|how to calculate|kaise (?:nikal|calculate|banta|nikalte|compute)|formula|definition|define|meaning of|kya (?:hota|matlab)|matlab kya|what (?:is|does) (?:the )?(?:doi|days of inventory|dead stock|critical|low stock|days of cover)(?: mean)?\??$)/i;
 
 // Daily sales grid (lib/salesGrid.js): the server configures the BigQuery runner once at start-up (configureSalesGrid) and the
 // grid loads in the background; tests never configure it, so no test can run a live query. A question that needs the grid
@@ -117,6 +119,9 @@ export async function tryFastLane({ text, messages = null, user, attachments = [
     if (snap.inventory && invQ) {
       const fresh = (now.getTime() - new Date(snap.inventory.asOf).getTime()) / 3600e3 <= maxAgeHours('inv-data-7d');
       const st = staleOf(indexFreshness(snap.inventory, now));
+      // NAVAI_STOCK_FRESH (QA 2 Jan 2027): "DOI kaise nikalte ho" / "how is DOI calculated" asks for the formula, not a stock number:
+      // while stock is stale it goes to the agent (which explains it and, by the stale note, quotes no stock number)
+      if (st && DEFINITION_Q.test(text)) { T?.set('fast_lane', 'definition question (stale stock): agent'); return { declined: 'definition question' }; }
       const inv = st || fresh ? inventoryAnswer(snap.inventory, invQ, { names: cachedSkuNames(), now }) : { ok: false, product: true, reason: 'stale stock file' };
       if (inv.ok) {
         if (!checkEndpoint(user, 'inv-data-7d', {}).ok) { T?.set('fast_lane', 'no page access'); return { declined: 'no page access' }; }

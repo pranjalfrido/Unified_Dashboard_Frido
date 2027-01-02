@@ -98,6 +98,12 @@ export function normalizeForLane(text, { typos = true } = {}) {
   let t = ' ' + raw.toLowerCase().replace(/[’']/g, "'") + ' ';
   const hinglish = looksHinglish(t);
   for (const [re, to] of HINGLISH_PHRASES) t = t.replace(re, to);
+  // hotfix 2 Jan 2027 (NAVAI_HOTFIX_LISTS=1): "abhi ka / abhi ki / abhi" = "current" ("abhi ka drr" = "current drr", the 7-day rate), so the
+  // lane answers it instead of the agent (QA 2 Jan: the agent once wrote a return-% table for it)
+  if (process.env.NAVAI_HOTFIX_LISTS === '1' && /\babhi\b/.test(t)) {
+    const u = t.replace(/\babhi(?: (?:ka|ki|ke))?\b/g, ' ');
+    t = (/\b(?:drr|run ?rate)\b/.test(u) ? u.replace(/\b(drr|run ?rate)\b/, 'current $1') : `current ${u}`).replace(/\s+/g, ' ').trim();
+  }
   if (hinglish) t = t.replace(HINGLISH_FILLER, ' ');
   const fixes = [];
   if (typos) t = t.replace(/[a-z][a-z-]*[a-z]/g, w => { const f = fixTypo(w); if (f) { fixes.push([w, f]); return f; } return w; });
