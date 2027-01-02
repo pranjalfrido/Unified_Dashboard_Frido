@@ -41,7 +41,7 @@ export const banner = (kind) => ({
 });
 
 export const th = (align = "left", extra = {}) => ({
-  position: "sticky", top: 0, zIndex: 3, background: C.head, textAlign: align, padding: "9px 10px", fontSize: 11, fontWeight: 700,
+  position: "sticky", top: "var(--io-stick, 0px)", zIndex: 3, background: C.head, textAlign: align, padding: "9px 10px", fontSize: 11, fontWeight: 700,
   color: C.t2, textTransform: "uppercase", letterSpacing: 0.4, borderBottom: `1px solid ${C.border}`, whiteSpace: "normal", verticalAlign: "bottom", boxShadow: `1px 0 0 ${C.head}`, ...extra,
 });
 
